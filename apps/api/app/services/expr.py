@@ -125,29 +125,15 @@ class Parser:
             raise ExpressionError(f"期望 {op}，实际得到 {tok.value!r}")
 
     def parse(self, depth: int = 0) -> tuple:
+        """解析入口。
+
+        必须委托给 parse_binary(1) 处理整个优先级链。
+        若在此处自行循环，右操作数会以同优先级继续递归，
+        导致 a/b/c 被解析成 a/(b/c)（服务器实测发现：21710/21.71/8 算成 8000）。
+        """
         if depth > MAX_DEPTH:
             raise ExpressionError(f"表达式嵌套过深（>{MAX_DEPTH}）")
-        node = self.parse_primary(depth)
-        while True:
-            tok = self.peek()
-            if tok is None:
-                return node
-            # and/or 以字面量出现。
-            # 右操作数用同优先级 + 1（而非 prec-1），
-            # 否则比较运算（优先级更高）会先在左侧被吞掉，
-            # 导致 "1 > 2 or 2 < 4" 之类表达式算错（服务器实测发现）。
-            if tok.kind == "name" and tok.value in ("and", "or"):
-                self.next()
-                right = self.parse_binary(self._prec(tok.value) + 1, depth + 1)
-                node = ("logic", tok.value, node, right)
-                continue
-            if tok.kind == "op" and tok.value in _BINARY_PRECEDENCE:
-                prec = self._prec(tok.value)
-                self.next()
-                right = self.parse_binary(prec, depth + 1)
-                node = ("binary", tok.value, node, right)
-                continue
-            return node
+        return self.parse_binary(1, depth)
 
     @staticmethod
     def _prec(op: str) -> int:
@@ -167,6 +153,8 @@ class Parser:
             if op is None or self._prec(op) < min_prec:
                 return left
             self.next()
+            # 右操作数用 prec+1，使同优先级不进入内层循环 → 左结合。
+            # （parse() 已统一委托到 parse_binary(1)，此处是唯一的结合性来源）
             right = self.parse_binary(self._prec(op) + 1, depth + 1)
             left = ("logic", op, left, right) if op in ("and", "or") else ("binary", op, left, right)
 
@@ -268,6 +256,16 @@ def evaluate(node: tuple, variables: dict, steps: list[int] | None = None) -> ob
         return _binary(op, left, right)
     if kind == "call":
         name = node[1]
+        # COALESCE 天然用于"变量可能缺失"的场景：
+        # 未定义变量应视为空值，而不是抛错——否则它永远无法作为兜底。
+        if name == "COALESCE":
+            args = []
+            for a in node[2]:
+                try:
+                    args.append(evaluate(a, variables, steps))
+                except ExpressionError:
+                    args.append(None)
+            return _call(name, args)
         args = [evaluate(a, variables, steps) for a in node[2]]
         return _call(name, args)
     raise ExpressionError(f"未知节点类型：{kind}")
