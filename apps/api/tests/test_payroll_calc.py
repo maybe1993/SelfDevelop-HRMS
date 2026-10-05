@@ -61,10 +61,28 @@ class TestFieldValidation:
         assert "base_salay" in str(e.value)
 
     def test_similar_field_suggested(self):
-        """报错应给出近似字段，帮助 HR 快速改正。"""
+        """少打一个字母也要给出建议（服务器实测：原先永不触发）。
+
+        base_salay 与 base_salary 互不包含，子串匹配救不了这种笔误，
+        必须用编辑距离。
+        """
         with pytest.raises(PayrollRuleError) as e:
             validate_fields(item("X", "base_salay"))
         assert "base_salary" in str(e.value)
+        assert "基本工资" in str(e.value), "建议应附字段中文说明"
+
+    def test_suggestion_for_transposed_letters(self):
+        with pytest.raises(PayrollRuleError) as e:
+            validate_fields(item("X", "si_emplyee"))
+        assert "si_employee" in str(e.value)
+
+    def test_no_suggestion_for_unrelated_name(self):
+        """完全不像的字段名不该硬凑建议，改而列出可用字段。"""
+        with pytest.raises(PayrollRuleError) as e:
+            validate_fields(item("X", "zzzz"))
+        msg = str(e.value)
+        assert "你是否想用" not in msg
+        assert "可用字段" in msg
 
     def test_item_reference_allowed(self):
         """引用其他薪资项不应被当作未知字段。"""
@@ -74,6 +92,28 @@ class TestFieldValidation:
         """字段白名单每一项都要有中文说明，便于前端提示。"""
         for k, v in FIELD_SPECS.items():
             assert v, f"字段 {k} 缺少说明"
+
+
+class TestEditDistanceSuggestion:
+    def test_identical_is_zero(self):
+        from app.services.payroll_calc import _edit_distance
+        assert _edit_distance("abc", "abc") == 0
+
+    def test_one_insertion(self):
+        from app.services.payroll_calc import _edit_distance
+        assert _edit_distance("base_salary", "base_salay") == 1
+
+    def test_transposition(self):
+        from app.services.payroll_calc import _edit_distance
+        assert _edit_distance("abc", "acb") == 2
+
+    def test_closest_returns_none_when_too_far(self):
+        from app.services.payroll_calc import _closest_field
+        assert _closest_field("zzzz") is None
+
+    def test_closest_finds_typo(self):
+        from app.services.payroll_calc import _closest_field
+        assert _closest_field("base_salay") == "base_salary"
 
 
 class TestGraphValidation:

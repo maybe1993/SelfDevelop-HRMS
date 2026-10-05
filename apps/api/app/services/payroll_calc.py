@@ -153,6 +153,35 @@ def validate_item(item: SalaryItem, all_codes: set[str]) -> None:
         )
 
 
+def _edit_distance(a: str, b: str) -> int:
+    """Levenshtein 距离（两行 DP，字段名很短，无需优化）。"""
+    if a == b:
+        return 0
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def _closest_field(name: str) -> str | None:
+    """找出与 name 最接近的合法字段名。
+
+    子串匹配救不了"少打一个字母"这类笔误（base_salay 与 base_salary
+    互不包含，服务器实测发现），因此用编辑距离。
+    阈值取 3 且不超过名字长度的一半——太远就没有参考价值了。
+    """
+    best, best_d = None, 99
+    for k in FIELD_SPECS:
+        d = _edit_distance(name, k)
+        if d < best_d:
+            best, best_d = k, d
+    limit = min(3, max(1, len(name) // 2))
+    return best if best_d <= limit else None
+
+
 def validate_fields(item: SalaryItem, all_codes: set[str] | None = None) -> None:
     """校验公式引用的变量都在字段白名单或已声明薪资项内。
 
@@ -170,12 +199,16 @@ def validate_fields(item: SalaryItem, all_codes: set[str] | None = None) -> None
     known = set(FIELD_SPECS.keys()) | set(all_codes or set())
     bad = unknown - known
     if bad:
-        hints = {
-            b: next((k for k in FIELD_SPECS if b in k or k in b), "")
-            for b in bad
-        }
-        suggestion = {k: v for k, v in hints.items() if v}
-        extra = f"你是否想用：{suggestion}" if suggestion else "请参考 FIELD_SPECS"
+        suggestion: dict[str, str] = {}
+        for b in bad:
+            best = _closest_field(b)
+            if best:
+                suggestion[b] = f"{best}（{FIELD_SPECS[best]}）"
+        extra = (
+            f"你是否想用：{suggestion}"
+            if suggestion
+            else f"可用字段：{sorted(FIELD_SPECS)[:8]} …（共 {len(FIELD_SPECS)} 个）"
+        )
         raise PayrollRuleError(
             f"薪资项「{item.name}」引用了未知变量：{sorted(bad)}。{extra}"
         )
