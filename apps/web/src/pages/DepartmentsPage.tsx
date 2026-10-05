@@ -8,6 +8,7 @@ import {
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
+import type { DataNode as TreeNode } from 'antd/es/tree'
 import { ApiError, orgApi, type Department } from '../api/client'
 import {
   ErrorState, FirstRunEmpty, LoadingSkeleton, NoResultEmpty, PageHeader,
@@ -38,20 +39,17 @@ export default function DepartmentsPage() {
     void load()
   }, [load])
 
-  const treeData = useMemo(() => {
-    const byId = new Map<number, Department>()
-    rows.forEach((d) => byId.set(d.id, { ...d, children: [] as never[] }))
-    const roots: unknown[] = []
-    byId.forEach((node) => {
-      const list = (node as { children?: unknown[] }).children ?? []
-      if (node.parent_id && byId.has(node.parent_id)) {
-        const parent = byId.get(node.parent_id)!
-        const pl = (parent as { children?: unknown[] }).children ?? []
-        pl.push(node)
-        ;(parent as { children?: unknown[] }).children = pl
-      } else {
-        roots.push(node)
-      }
+  // 部门树：用独立的 TreeNode 类型，不污染 Department（此前用 as never 掩盖了类型问题）
+  const treeData = useMemo<TreeNode[]>(() => {
+    const nodes = new Map<number, TreeNode>()
+    rows.forEach((d) => nodes.set(d.id, { key: d.id, title: `${d.name}（${d.code}）`, children: [] }))
+
+    const roots: TreeNode[] = []
+    nodes.forEach((node) => {
+      const dept = rows.find((r) => r.id === node.key)!
+      const parent = dept.parent_id !== null ? nodes.get(dept.parent_id) : undefined
+      if (parent) parent.children!.push(node)
+      else roots.push(node)
     })
     return roots
   }, [rows])
@@ -120,13 +118,9 @@ export default function DepartmentsPage() {
           {treeData.length > 0 && (
             <Card size="small" title="部门树" style={{ marginBottom: 16 }}>
               <Tree
-                treeData={treeData as never}
+                treeData={treeData}
                 defaultExpandAll
                 showLine
-                titleRender={(node) => {
-                  const d = node as unknown as Department
-                  return `${d.name}（${d.code}）`
-                }}
               />
             </Card>
           )}

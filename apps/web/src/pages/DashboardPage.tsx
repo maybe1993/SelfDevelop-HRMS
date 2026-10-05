@@ -2,7 +2,7 @@
  * 工作台：登录后的第一屏。
  * 目标是让人一眼看到「今天要处理什么」，而不是罗列所有菜单。
  */
-import { Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag } from 'antd'
+import { Card, Col, Row, Statistic, Typography, Space, Button, Empty } from 'antd'
 import {
   TeamOutlined, ApartmentOutlined, ClockCircleOutlined, FileTextOutlined,
 } from '@ant-design/icons'

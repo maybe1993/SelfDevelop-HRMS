@@ -3,7 +3,7 @@
  * 菜单按角色隐藏（仅体验），真正的权限判定在服务端。
  */
 import { useState } from 'react'
-import { Layout, Menu, Avatar, Dropdown, Space, Typography, theme, Tag } from 'antd'
+import { Layout, Menu, Avatar, Dropdown, Space, Typography, theme } from 'antd'
 import {
   DashboardOutlined,
   TeamOutlined,
