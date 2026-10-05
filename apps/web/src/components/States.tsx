@@ -72,20 +72,22 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const message = isApi
     ? (error as ApiError).message
     : '加载失败，请检查网络后重试'
+  // 同上：AntD Result 不透传 data-testid，用 wrapper 承载
   return (
-    <Result
-      status="warning"
-      title="加载失败"
-      subTitle={message}
-      data-testid="error-state"
-      extra={
-        onRetry && (
-          <Button type="primary" onClick={onRetry}>
-            重试
-          </Button>
-        )
-      }
-    />
+    <div data-testid="error-state">
+      <Result
+        status="warning"
+        title="加载失败"
+        subTitle={message}
+        extra={
+          onRetry && (
+            <Button type="primary" onClick={onRetry}>
+              重试
+            </Button>
+          )
+        }
+      />
+    </div>
   )
 }
 
@@ -107,12 +109,14 @@ export function ForbiddenState({ permission }: { permission?: string }) {
     }
   }
 
+  // 注意：AntD 的 Result 组件不透传 data-testid 到 DOM，
+  // 因此用外层 wrapper 承载 testid（已在服务端实测中验证）。
   return (
-    <Result
-      status="403"
-      title="无权访问该功能"
-      subTitle="该功能需要相应的系统权限。请联系系统管理员为你开通，开通后即可正常使用。"
-      data-testid="forbidden-state"
+    <div data-testid="forbidden-state">
+      <Result
+        status="403"
+        title="无权访问该功能"
+        subTitle="该功能需要相应的系统权限。请联系系统管理员为你开通，开通后即可正常使用。"
       extra={[
         <Button key="copy" onClick={copy}>
           复制申请说明
@@ -122,16 +126,17 @@ export function ForbiddenState({ permission }: { permission?: string }) {
         </Button>,
       ]}
     >
-      {permission && (
-        <Alert
-          type="info"
-          showIcon
-          message={`缺少权限：${permission}`}
-          description="若你认为应当拥有该权限，请联系管理员。"
-          style={{ maxWidth: 480, margin: '0 auto' }}
-        />
-      )}
-    </Result>
+        {permission && (
+          <Alert
+            type="info"
+            showIcon
+            message={`缺少权限：${permission}`}
+            description="若你认为应当拥有该权限，请联系管理员。"
+            style={{ maxWidth: 480, margin: '0 auto' }}
+          />
+        )}
+      </Result>
+    </div>
   )
 }
 
