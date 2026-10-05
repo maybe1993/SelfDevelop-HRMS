@@ -114,13 +114,18 @@ def _split_by_break(payload: ShiftCreate) -> list[ShiftSegment]:
     if be <= bs:
         return [ShiftSegment(start, end, "work")]
 
+    # 引擎用**两套**机制，二者都必须满足：
+    #   1) work_minutes = sum(段.kind=="work")  → 标准工时
+    #   2) 实际出勤 = 打卡跨度 − 与 kind=="rest" 段的重叠 → 出勤时长
+    # 因此既要把工作段切开（保证 1），也要保留休息段（保证 2）。
+    # 只切分不留 rest 段，会让午休不被扣除，出勤凭空多 1 小时。
     segments = []
     if bs > start:
         segments.append(ShiftSegment(start, bs, "work"))
+    segments.append(ShiftSegment(bs, be, "rest"))
     if end > be:
         segments.append(ShiftSegment(be, end, "work"))
-    # 完全被休息覆盖的班次不可能，兜底至少给一段
-    return segments or [ShiftSegment(start, end, "work")]
+    return segments
 
 
 # ---------- 班次 ----------

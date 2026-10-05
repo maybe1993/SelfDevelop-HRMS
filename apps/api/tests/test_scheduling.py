@@ -289,10 +289,39 @@ class TestBreakSplitting:
     def test_no_break_full_span(self):
         assert self._shift().work_minutes == 540
 
-    def test_break_splits_into_two_segments(self):
+    def test_break_splits_into_two_work_segments(self):
+        """工作段被切成两段：09:00-12:00 与 13:00-18:00，净 480。"""
         s = self._shift(bs=720, be=780)
-        assert len(s.segments) == 2
+        works = [g for g in s.segments if g.kind == "work"]
+        assert len(works) == 2
         assert s.work_minutes == 480
+
+    def test_break_also_kept_as_rest_segment(self):
+        """必须同时保留 rest 段：引擎用它从打卡跨度里扣午休。
+
+        （服务器实测：只切分不留 rest 段 → 出勤 600 而非 540，
+        午休凭空算进工资。）
+        """
+        s = self._shift(bs=720, be=780)
+        rests = [g for g in s.segments if g.kind == "rest"]
+        assert len(rests) == 1
+        assert (rests[0].start_minute, rests[0].end_minute) == (720, 780)
+
+    def test_rest_segment_lets_engine_deduct_lunch(self):
+        """端到端语义：跨度 600 扣 60 午休 = 540 净出勤。"""
+        from app.services.attendance_calc import PunchRow, summarize_day
+        from app.services.attendance_rules import PunchRule, Shift
+        from datetime import date as _d
+
+        s = Shift(code="D", name="D", segments=self._shift(bs=720, be=780).segments)
+        res = summarize_day(
+            work_date=_d(2026, 10, 15),
+            rows=[PunchRow(_d(2026, 10, 15), "punch_in", 540, "C-1"),
+                  PunchRow(_d(2026, 10, 15), "punch_out", 1140, "C-2")],
+            shift=s, rule=PunchRule(),
+        )
+        assert res.actual_minutes == 540, f"净出勤应为 540，实际 {res.actual_minutes}"
+        assert res.workday_ot_minutes == 60, "超出标准 480 的 60 分钟应计加班"
 
     def test_break_at_start(self):
         s = self._shift(bs=540, be=600)
