@@ -19,10 +19,14 @@ export interface ImportErrorItem {
 }
 
 export interface PrecheckResult {
+  // 字段名与后端 ImportResult.to_dict() 完全一致（attendance_import.py）
   total_rows: number
+  success_rows: number
+  duplicate_rows: number
   failed_rows: number
   error_summary: Record<string, number>
   errors: ImportErrorItem[]
+  status?: ImportStatus
 }
 
 /** 错误码 → 可读中文 + 修正建议。

@@ -305,15 +305,15 @@ export default function AttendanceImportPage() {
       {step === 2 && precheck && (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Descriptions bordered size="small" column={4}>
-            <Descriptions.Item label="总行数">{precheck.total}</Descriptions.Item>
+            <Descriptions.Item label="总行数">{precheck.total_rows}</Descriptions.Item>
             <Descriptions.Item label="可导入">
               <Text strong style={{ color: '#389e0d' }}>
-                {precheck.total - precheck.failed}
+                {precheck.success_rows - precheck.failed_rows}
               </Text>
             </Descriptions.Item>
             <Descriptions.Item label="存在问题">
-              <Text strong style={{ color: precheck.failed ? '#cf1322' : '#8c8c8c' }}>
-                {precheck.failed}
+              <Text strong style={{ color: precheck.failed_rows ? '#cf1322' : '#8c8c8c' }}>
+                {precheck.failed_rows}
               </Text>
             </Descriptions.Item>
             <Descriptions.Item label="重复行">
@@ -321,18 +321,18 @@ export default function AttendanceImportPage() {
             </Descriptions.Item>
           </Descriptions>
 
-          {precheck.failed === 0 ? (
+          {precheck.failed_rows === 0 ? (
             <Alert
               type="success"
               showIcon
               message="全部数据校验通过，可以导入"
-              description={`共 ${precheck.total} 行，均可正常导入。`}
+              description={`共 ${precheck.total_rows} 行，均可正常导入。`}
             />
           ) : (
             <Alert
               type="warning"
               showIcon
-              message={`确认后将导入 ${precheck.total - precheck.failed} 行，${precheck.failed} 行存在问题需修正`}
+              message={`确认后将导入 ${precheck.success_rows - precheck.failed_rows} 行，${precheck.failed_rows} 行存在问题需修正`}
               description="存在问题行不会导入，可下载明细修正后重新上传。"
               action={
                 <Button size="small" icon={<DownloadOutlined />} onClick={downloadErrors}>
@@ -379,7 +379,7 @@ export default function AttendanceImportPage() {
               onClick={() => void runImport()}
               data-testid="confirm-import"
             >
-              确认导入 {precheck.total - precheck.failed} 行
+              确认导入 {precheck.success_rows - precheck.failed_rows} 行
             </Button>
           </Space>
         </Space>
