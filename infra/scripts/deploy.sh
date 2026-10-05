@@ -90,10 +90,18 @@ main() {
   cd "$DEPLOY_DIR"
 
   if [ ! -f .env ]; then
-    warn ".env 不存在，从模板创建（请随后填入真实口令）"
-    cp .env.example .env && chmod 600 .env
-    warn "已生成 .env，部署前请编辑其中的 <占位符>；本次将使用默认占位值继续"
+    die ".env 不存在。请从 .env.example 复制并填入真实口令后再部署"
   fi
+
+  # 关键口令非空校验：空口令会导致 redis 崩溃、postgres 用空密码启动
+  for key in POSTGRES_PASSWORD REDIS_PASSWORD SECRET_KEY CSRF_SECRET; do
+    val=$(grep -E "^${key}=" .env | head -1 | cut -d= -f2- || true)
+    [ -z "$val" ] && die ".env 中 ${key} 为空——拒绝部署（曾导致 redis 崩溃重启）"
+    case "$val" in
+      *"<"*) die ".env 中 ${key} 仍是模板占位符——请填入真实值" ;;
+    esac
+  done
+  echo "  .env 关键口令校验通过"
 
   log "构建镜像（服务器上构建，适配 x86_64）"
   export IMAGE_TAG="$(git rev-parse --short HEAD)"
