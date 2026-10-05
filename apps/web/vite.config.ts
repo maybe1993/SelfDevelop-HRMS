@@ -1,12 +1,12 @@
 /// <reference types="node" />
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 // 前端构建在服务器容器内执行（项目要求：不在本地部署服务）
 // 本地仅用于类型检查/静态分析。
 //
-// 注意：测试配置独立在 vitest.config.ts。
-// vitest 2.x 自带一份 vite 类型，混用会导致两套 Vite 类型树冲突。
+// 版本对齐说明：vitest 必须与 vite 大版本一致，
+// 否则会装两份 vite，导致插件类型树冲突（服务器实测踩过）。
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -32,5 +32,11 @@ export default defineConfig({
         },
       },
     },
+  },
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/test/setup.ts'],
+    exclude: ['e2e/**', 'node_modules/**'],
   },
 })
