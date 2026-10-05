@@ -75,16 +75,29 @@ class InvalidTransition(Exception):
 
 
 def can_transition(src: str, action: str) -> bool:
+    """该状态下能否执行该动作。
+
+    调动等「不改变状态」的动作在 ALLOWED_TRANSITIONS 里没有条目，
+    但它们合法——判定口径必须与 apply_event 一致，否则两处互相矛盾。
+    """
+    if action in STATUS_PRESERVING_ACTIONS:
+        # 保状态动作只在**在职**状态下合法：离职员工不能被调动，
+        # 否则会静默修改一个已经离职的人的档案。
+        return src in (STATUS_PROBATION, STATUS_ACTIVE)
     return any(t.src == src and t.action == action for t in ALLOWED_TRANSITIONS)
 
 
 def next_status(src: str, action: str) -> str:
-    """返回迁移后的状态；非法迁移抛 InvalidTransition（fail-closed）。"""
-    if src not in VALID_STATUSES:
-        raise InvalidTransition(f"未知状态「{src}」，无法执行「{action}」")
+    """返回迁移后的状态；非法迁移抛 InvalidTransition（fail-closed）。
+
+    先查迁移表再校验状态：迁移表是白名单的**唯一事实来源**，
+    表中存在 ("", hire) 就说明空状态（尚未入职）是合法起点。
+    """
     for t in ALLOWED_TRANSITIONS:
         if t.src == src and t.action == action:
             return t.dst
+    if src not in VALID_STATUSES:
+        raise InvalidTransition(f"未知状态「{src}」，无法执行「{action_label(action)}」")
     raise InvalidTransition(
         f"当前状态「{status_label(src)}」下不能执行「{action_label(action)}」"
     )
@@ -98,7 +111,12 @@ def apply_event(employee, action: str, *, effective_date: date, **fields) -> Non
     src = employee.status
 
     if action in STATUS_PRESERVING_ACTIONS:
-        # 调动不改状态，但必须记录
+        if employee.status not in (STATUS_PROBATION, STATUS_ACTIVE):
+            raise InvalidTransition(
+                f"当前状态「{status_label(employee.status)}」下不能执行"
+                f"「{action_label(action)}」"
+            )
+        # 调动不改状态，但要记录变更
         for k, v in fields.items():
             if v is not None:
                 setattr(employee, k, v)

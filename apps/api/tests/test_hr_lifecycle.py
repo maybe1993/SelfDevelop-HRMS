@@ -79,6 +79,34 @@ class TestAllowedTransitions:
         assert can_transition(STATUS_ACTIVE, EVENT_TRANSFER)
         assert can_transition(STATUS_PROBATION, EVENT_TRANSFER)
 
+    def test_cannot_transfer_left_employee(self):
+        """离职员工不能被调动——否则会静默修改已离职者的档案。"""
+        assert not can_transition(STATUS_LEFT, EVENT_TRANSFER)
+
+    def test_transfer_left_employee_raises(self):
+        emp = FakeEmp(status=STATUS_LEFT, department_id=1)
+        with pytest.raises(InvalidTransition):
+            apply_event(emp, EVENT_TRANSFER, effective_date=TODAY, department_id=9)
+        assert emp.department_id == 1, "离职员工的档案被改动了"
+
+
+class TestHireFromEmptyState:
+    """首次入职的起始状态是空串，必须是合法起点。"""
+
+    def test_next_status_allows_empty(self):
+        # 服务器实测：迁移表允许 ("", hire)，但状态白名单不含 "",
+        # 若先校验状态再查表，首次入职会被误拒。
+        assert next_status("", EVENT_HIRE) == STATUS_PROBATION
+
+    def test_can_transition_allows_empty(self):
+        assert can_transition("", EVENT_HIRE)
+
+    def test_apply_hire_from_empty(self):
+        emp = FakeEmp(status="")
+        apply_event(emp, EVENT_HIRE, effective_date=TODAY)
+        assert emp.status == STATUS_PROBATION
+        assert emp.hire_date == TODAY
+
 
 class TestInvalidTransitionFailsClosed:
     """非法迁移必须抛错，不能静默放行。"""
