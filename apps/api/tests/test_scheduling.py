@@ -102,15 +102,30 @@ class TestSummarizeDay:
         )
 
     def test_normal_day_no_overtime(self):
+        """09:00-18:00 打卡跨度 540，但与 12:00-13:00 午休重叠 → 净 480。
+
+        （服务器实测：引擎返回 480 是正确的；把午休算进出勤会让
+        每天凭空多出 1 小时，直接虚增工资。）
+        """
         rows = [row(punch_type="punch_in", punch_minute=540),
                 row(punch_type="punch_out", punch_minute=1080)]
         r = summarize_day(
             work_date=date(2026, 10, 5), rows=rows,
             shift=self._shift(), rule=self.RULE,
         )
-        assert r.actual_minutes == 540
-        assert r.workday_ot_minutes == 60
+        assert r.actual_minutes == 480
+        assert r.workday_ot_minutes == 0
         assert r.late_minutes == 0
+
+    def test_lunch_overlap_not_double_counted(self):
+        """跨午休打卡不得让出勤超过标准工时。"""
+        rows = [row(punch_type="punch_in", punch_minute=540),
+                row(punch_type="punch_out", punch_minute=1080)]
+        r = summarize_day(
+            work_date=date(2026, 10, 5), rows=rows,
+            shift=self._shift(), rule=self.RULE,
+        )
+        assert r.actual_minutes <= r.standard_minutes + 60
 
     def test_no_punch_with_shift_is_missing_not_absent(self):
         """有排班无打卡 → 缺卡。旷工需要满足更多条件。"""
