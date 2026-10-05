@@ -80,25 +80,47 @@ def _to_shift(row: AttendanceShift) -> Shift:
     跨日班次（end <= start）用同一分钟数的单段表示，引擎内部会 +1440。
     休息时段作为 kind="rest" 段，**不计入** work_minutes（避免重复扣减）。
     """
-    segments = [
-        ShiftSegment(
-            start_minute=row.start_minute, end_minute=row.end_minute, kind="work"
-        )
-    ]
-    if row.break_start_minute is not None and row.break_end_minute is not None:
-        segments.append(
-            ShiftSegment(
-                start_minute=row.break_start_minute,
-                end_minute=row.break_end_minute,
-                kind="rest",
-            )
-        )
     return Shift(
         code=row.code,
         name=row.name,
-        segments=tuple(segments),
+        segments=tuple(
+            _split_by_break(
+                ShiftCreate(
+                    code=row.code, name=row.name,
+                    start_minute=row.start_minute, end_minute=row.end_minute,
+                    break_start_minute=row.break_start_minute,
+                    break_end_minute=row.break_end_minute,
+                )
+            )
+        ),
         day_type="workday",
     )
+
+
+def _split_by_break(payload: ShiftCreate) -> list[ShiftSegment]:
+    """按休息时段把工作段切成多段。
+
+    例：09:00-18:00、午休 12:00-13:00 → [09:00-12:00, 13:00-18:00]，
+    净工时 480。休息时段不在班次内（如 12:00-13:00 本身不上班）时原样返回。
+    """
+    start, end = payload.start_minute, payload.end_minute
+    b_start, b_end = payload.break_start_minute, payload.break_end_minute
+
+    if b_start is None or b_end is None or b_end <= b_start:
+        return [ShiftSegment(start, end, "work")]
+
+    # 休息时段必须落在班次范围内，否则配置本身有误
+    bs, be = max(start, b_start), min(end, b_end)
+    if be <= bs:
+        return [ShiftSegment(start, end, "work")]
+
+    segments = []
+    if bs > start:
+        segments.append(ShiftSegment(start, bs, "work"))
+    if end > be:
+        segments.append(ShiftSegment(be, end, "work"))
+    # 完全被休息覆盖的班次不可能，兜底至少给一段
+    return segments or [ShiftSegment(start, end, "work")]
 
 
 # ---------- 班次 ----------
@@ -147,8 +169,14 @@ async def create_shift(
         code=payload.code, name=payload.name,
         segments=(ShiftSegment(payload.start_minute, payload.end_minute, "work"),),
     )
-    # 标准工时由引擎算出（休息段本就不计入 work 之和），不手工填，
-    # 避免配置值与实际时段不一致导致算薪出错。
+    # 引擎语义：标准工时 = kind=="work" 段之和，rest 段不参与。
+    # 因此午休必须体现为"把工作段切开"，而不是附加一个 rest 段
+    # ——附加 rest 段不会减少 work 之和，09:00-18:00 仍会被算成 540。
+    shift = Shift(
+        code=payload.code, name=payload.name,
+        segments=tuple(_split_by_break(payload)),
+        day_type="workday",
+    )
     standard = shift.work_minutes
 
     row = AttendanceShift(

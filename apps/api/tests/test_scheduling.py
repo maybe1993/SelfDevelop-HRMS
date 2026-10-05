@@ -268,6 +268,53 @@ class TestOvertimePay:
         assert r["workday"] == "2.50"
 
 
+class TestBreakSplitting:
+    """休息时段必须把工作段切开（服务器实测：附加 rest 段不减工时，标准工时会虚高 1 小时）。"""
+
+    def _shift(self, **kw):
+        from app.api.scheduling import _split_by_break
+        from app.services.attendance_rules import Shift
+        from app.api.scheduling import ShiftCreate
+
+        payload = ShiftCreate(
+            code="D", name="常日班",
+            start_minute=kw.get("start", 540),
+            end_minute=kw.get("end", 1080),
+            break_start_minute=kw.get("bs"),
+            break_end_minute=kw.get("be"),
+        )
+        return Shift(code="D", name="常日班",
+                     segments=tuple(_split_by_break(payload)))
+
+    def test_no_break_full_span(self):
+        assert self._shift().work_minutes == 540
+
+    def test_break_splits_into_two_segments(self):
+        s = self._shift(bs=720, be=780)
+        assert len(s.segments) == 2
+        assert s.work_minutes == 480
+
+    def test_break_at_start(self):
+        s = self._shift(bs=540, be=600)
+        assert s.work_minutes == 480
+
+    def test_break_at_end(self):
+        s = self._shift(bs=1020, be=1080)
+        assert s.work_minutes == 480
+
+    def test_break_outside_range_ignored(self):
+        """配置错误的休息时段不应把工时算成 0 或负数。"""
+        s = self._shift(bs=600, be=1200)
+        assert s.work_minutes > 0
+
+    def test_invalid_break_ignored(self):
+        assert self._shift(bs=780, be=720).work_minutes == 540
+
+    def test_standard_matches_actual_expected(self):
+        """09:00-18:00 含 1 小时午休 = 480 分钟（8 小时），不是 540。"""
+        assert self._shift(bs=720, be=780).work_minutes == 480
+
+
 class TestShiftConflict:
     def test_no_conflict(self):
         a = [(date(2026, 10, 5), 1, 10)]
