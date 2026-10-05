@@ -243,12 +243,28 @@ def parse_decimal(
 
 
 # ---------- 幂等 ----------
+def _sanitize(part: str) -> str:
+    """净化批次号片段：只保留字母数字与 - _ .，其余替换为 _。
+
+    不能简单截断——截断会把区分不同来源系统的信息丢掉，
+    导致 partner-a/B1 与 partner-b/B1 生成相同批次号（服务器实测）。
+    """
+    cleaned = "".join(c if (c.isalnum() or c in "-_.") else "_" for c in part.strip())
+    return cleaned or "X"
+
+
 def build_batch_no(source_system: str, client_batch_no: str, work_date: date | None = None) -> str:
-    """生成系统侧批次号，便于对账与追溯。"""
-    parts = [source_system.upper()[:8], client_batch_no]
+    """生成系统侧批次号，便于对账与追溯。
+
+    必须完整保留 source_system：不同外部系统的同名批次不能相互碰撞，
+    否则 A 系统的重试会命中 B 系统的批次记录。
+    """
+    parts = [_sanitize(source_system).upper(), _sanitize(client_batch_no)]
     if work_date:
         parts.append(work_date.strftime("%Y%m%d"))
-    return "-".join(parts)[:120]
+    joined = "-".join(parts)
+    # 只在超长时截断整体，且保留前段来源信息
+    return joined[:120]
 
 
 def classify_existing(
