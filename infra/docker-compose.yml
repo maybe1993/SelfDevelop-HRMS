@@ -102,6 +102,26 @@ services:
         max-size: "20m"
         max-file: "5"
 
+  web:
+    build:
+      context: ..
+      dockerfile: infra/docker/web.Dockerfile
+    image: hrms-web:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    networks: [hrnet]
+    healthcheck:
+      # 容器内 nginx 默认监听 IPv6，必须显式用 127.0.0.1（曾踩坑：localhost 解析 IPv4 失败）
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    cpus: "0.3"
+    mem_limit: 128m
+    logging: *logopt
+
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -112,6 +132,8 @@ services:
       - ${HRMS_ROOT:-..}/infra/nginx/hrms.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       api:
+        condition: service_started
+      web:
         condition: service_started
     networks: [hrnet]
     healthcheck:

@@ -1,0 +1,189 @@
+/**
+ * 后端 API 客户端。
+ *
+ * 关键约定（见 docs/design/frontend-page-design.md）：
+ * 1. CSRF 双提交：自动从 cookie 读取 csrf_token 并放入请求头
+ * 2. 错误文案统一处理：把后端 code 映射为可读中文，绝不直接抛"系统异常"
+ * 3. 会话失效（401）统一跳转登录，而不是各处自行判断
+ * 4. 敏感数据不由前端持久化（不写 localStorage）
+ */
+
+export interface ApiErrorBody {
+  code: string
+  message: string
+  permission?: string
+  errors?: { field: string; message: string }[]
+}
+
+export class ApiError extends Error {
+  status: number
+  code: string
+  fieldErrors: Record<string, string>
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message || '请求失败')
+    this.status = status
+    this.code = body.code || 'UNKNOWN'
+    this.fieldErrors = {}
+    for (const e of body.errors ?? []) {
+      this.fieldErrors[e.field] = e.message
+    }
+  }
+}
+
+/** 读取 CSRF cookie（非 HttpOnly，供双提交）。 */
+export function getCookie(name: string): string | null {
+  const match = document.cookie.match(new RegExp(`(^|;\\s*)${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[2]) : null
+}
+
+const BASE = '/api'
+
+type Listener = () => void
+const unauthorizedListeners = new Set<Listener>()
+
+/** 会话失效时通知（由路由层注册跳转登录）。 */
+export function onUnauthorized(fn: Listener): () => void {
+  unauthorizedListeners.add(fn)
+  return () => unauthorizedListeners.delete(fn)
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  options: { skipCsrf?: boolean } = {}
+): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+  // 非 GET 才需要 CSRF；登录接口由后端豁免
+  if (method !== 'GET' && !options.skipCsrf) {
+    const token = getCookie('csrf_token')
+    if (token) headers['X-CSRF-Token'] = token
+  }
+
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    // 会话走 Cookie
+    credentials: 'same-origin',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+  if (response.status === 401) {
+    unauthorizedListeners.forEach((fn) => fn())
+    throw new ApiError(401, {
+      code: 'UNAUTHENTICATED',
+      message: '登录状态已失效，请重新登录',
+    })
+  }
+
+  if (!response.ok) {
+    let payload: ApiErrorBody = { code: 'UNKNOWN', message: '请求失败，请稍后重试' }
+    try {
+      payload = await response.json()
+    } catch {
+      // 非 JSON 响应（如网关 502 HTML）：给出可行动提示而非"系统异常"
+      if (response.status === 502 || response.status === 503) {
+        payload = {
+          code: 'SERVICE_UNAVAILABLE',
+          message: '服务暂时不可用，正在自动重试。若持续失败请联系管理员。',
+        }
+      }
+    }
+    throw new ApiError(response.status, payload)
+  }
+
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>('GET', path),
+  post: <T>(path: string, body?: unknown, opts?: { skipCsrf?: boolean }) =>
+    request<T>('POST', path, body, opts),
+  patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
+  delete: <T>(path: string) => request<T>('DELETE', path),
+}
+
+/* ---------------- 认证 ---------------- */
+
+export interface LoginResult {
+  message: string
+  must_change_password: boolean
+  csrf_token: string
+  user: { id: number; username: string; employee_id: number | null }
+}
+
+export interface CurrentUser {
+  user_id: number
+  username: string
+  employee_id: number | null
+  permissions: string[]
+  roles: string[]
+}
+
+export const authApi = {
+  /** 登录。skipCsrf：此时还没有 csrf_token cookie。 */
+  login: (username: string, password: string) =>
+    api.post<LoginResult>('/v1/auth/login', { username, password }, { skipCsrf: true }),
+  logout: () => api.post<{ message: string }>('/v1/auth/logout'),
+  me: () => api.get<CurrentUser>('/v1/auth/me'),
+  changePassword: (old_password: string, new_password: string) =>
+    api.post<{ message: string }>('/v1/auth/change-password', { old_password, new_password }),
+}
+
+/* ---------------- 组织架构 ---------------- */
+
+export interface Department {
+  id: number
+  code: string
+  name: string
+  parent_id: number | null
+  level: number
+  status: string
+  sort_no: number
+}
+
+export interface Employee {
+  id: number
+  employee_no: string
+  name: string
+  department_id: number | null
+  position_id: number | null
+  manager_id: number | null
+  status: string
+  hire_date: string | null
+  /** 无权限查看金额时后端返回 '***' */
+  base_salary?: number | string
+}
+
+export interface Page<T> {
+  total: number
+  items: T[]
+}
+
+export const orgApi = {
+  listDepartments: () => api.get<Department[]>('/v1/departments'),
+  createDepartment: (body: { code: string; name: string; parent_id?: number | null }) =>
+    api.post<Department>('/v1/departments', body),
+  updateDepartment: (
+    id: number,
+    body: { name?: string; parent_id?: number | null; status?: string },
+  ) => api.patch<Department>(`/v1/departments/${id}`, body),
+  listEmployees: (params: {
+    keyword?: string
+    department_id?: number
+    status?: string
+    page?: number
+    page_size?: number
+  }) => {
+    const qs = new URLSearchParams()
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v))
+    }
+    return api.get<Page<Employee>>(`/v1/employees?${qs.toString()}`)
+  },
+  getEmployee: (id: number) => api.get<Employee>(`/v1/employees/${id}`),
+}

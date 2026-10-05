@@ -58,6 +58,8 @@ build/
 npm-debug.log*
 yarn-error.log*
 pnpm-lock.yaml.bak
+coverage/
+.playwright/
 
 # ===== 运行时与临时 =====
 *.log

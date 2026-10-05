@@ -1,0 +1,33 @@
+/* 全局基础样式。组件样式优先用 ConfigProvider token，避免散落的硬编码颜色。 */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+}
+
+/* 数字列右对齐，便于竖排比较金额/数量 */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 键盘可达性：焦点必须可见（无障碍 WCAG） */
+:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+/* 尊重系统的减少动效设置 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,36 @@
+# 前端多阶段构建（服务器上构建，适配 x86_64）
+#
+# 原则同 API：功能优先。慢用镜像加速解决，不削减依赖。
+# Node 源较慢，使用国内镜像（实测提升明显）。
+
+FROM node:22-alpine AS builder
+
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+ENV NPM_CONFIG_REGISTRY=${NPM_REGISTRY}
+
+WORKDIR /build
+
+# 依赖层单独缓存：仅 package.json 变化时才重装
+COPY apps/web/package.json ./
+RUN npm install --no-audit --no-fund
+
+COPY apps/web/ .
+RUN npm run build
+
+
+FROM nginx:1.27-alpine AS runtime
+
+RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g' \
+        /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+RUN apk add --no-cache tzdata 2>/dev/null || true
+
+ENV TZ=Asia/Shanghai
+
+# SPA 静态资源 + history 回退
+COPY infra/nginx/web.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /build/dist /usr/share/nginx/html
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1

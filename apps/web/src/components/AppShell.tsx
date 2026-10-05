@@ -1,0 +1,152 @@
+/**
+ * 应用外壳：导航 + 顶栏。
+ * 菜单按角色隐藏（仅体验），真正的权限判定在服务端。
+ */
+import { useState } from 'react'
+import { Layout, Menu, Avatar, Dropdown, Space, Typography, theme, Tag } from 'antd'
+import {
+  DashboardOutlined,
+  TeamOutlined,
+  ApartmentOutlined,
+  UserOutlined,
+  LogoutOutlined,
+  KeyOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+} from '@ant-design/icons'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import type { CurrentUser } from '../api/client'
+
+const { Header, Sider, Content } = Layout
+const { Text } = Typography
+
+interface Props {
+  user: CurrentUser
+  onLogout: () => void
+  children: React.ReactNode
+}
+
+export function AppShell({ user, onLogout, children }: Props) {
+  const [collapsed, setCollapsed] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { token } = theme.useToken()
+
+  const isSuper = user.roles.includes('super_admin') || user.roles.includes('system_admin')
+
+  // 无权限的菜单直接不显示，而不是灰化——避免用户点了才知道没权限
+  const items = [
+    { key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> },
+    ...(isSuper || user.permissions.includes('employee:read')
+      ? [{ key: '/employees', icon: <TeamOutlined />, label: <Link to="/employees">员工花名册</Link> }]
+      : []),
+    ...(isSuper || user.permissions.includes('department:read')
+      ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
+      : []),
+  ]
+
+  // 高亮当前页（用最长前缀匹配，避免子路由不高亮）
+  const selected = items
+    .map((i) => i.key)
+    .filter((k) => location.pathname === k || (k !== '/' && location.pathname.startsWith(k)))
+    .sort((a, b) => b.length - a.length)[0]
+
+  const handleLogout = async () => {
+    try {
+      const { authApi } = await import('../api/client')
+      await authApi.logout()
+    } catch {
+      // 即使登出接口失败也要清理本地状态，避免用户被困在界面里
+    }
+    onLogout()
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Sider
+        collapsible
+        collapsed={collapsed}
+        trigger={null}
+        width={216}
+        theme="light"
+        style={{ borderRight: `1px solid ${token.colorBorderSecondary}` }}
+      >
+        <div
+          style={{
+            height: 56,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            padding: collapsed ? 0 : '0 20px',
+            fontWeight: 600,
+            color: token.colorPrimary,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+          }}
+        >
+          {collapsed ? 'HR' : '人事管理系统'}
+        </div>
+        <Menu
+          mode="inline"
+          selectedKeys={selected ? [selected] : []}
+          items={items}
+          style={{ borderInlineEnd: 'none', paddingTop: 8 }}
+        />
+      </Sider>
+
+      <Layout>
+        <Header
+          style={{
+            background: token.colorBgContainer,
+            padding: '0 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottom: `1px solid ${token.colorBorderSecondary}`,
+            height: 56,
+            lineHeight: '56px',
+          }}
+        >
+          <Space>
+            <span
+              onClick={() => setCollapsed(!collapsed)}
+              style={{ cursor: 'pointer', fontSize: 16 }}
+              data-testid="toggle-sider"
+              aria-label={collapsed ? '展开菜单' : '收起菜单'}
+            >
+              {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            </span>
+            <Text type="secondary" style={{ fontSize: 13 }}>
+              {isSuper ? '超级管理员' : '员工'}
+            </Text>
+          </Space>
+
+          <Dropdown
+            menu={{
+              items: [
+                { key: 'pwd', icon: <KeyOutlined />, label: '修改密码' },
+                { type: 'divider' },
+                { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', danger: true },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'logout') void handleLogout()
+                if (key === 'pwd') navigate('/change-password')
+              },
+            }}
+          >
+            <Space style={{ cursor: 'pointer' }} data-testid="user-menu">
+              <Avatar size="small" icon={<UserOutlined />} />
+              <span>{user.username}</span>
+            </Space>
+          </Dropdown>
+        </Header>
+
+        <Content style={{ padding: 20, background: token.colorBgLayout }}>
+          {children}
+        </Content>
+      </Layout>
+    </Layout>
+  )
+}

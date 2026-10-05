@@ -1,0 +1,96 @@
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Spin } from 'antd'
+import { AppShell } from './components/AppShell'
+import LoginPage from './pages/LoginPage'
+import DashboardPage from './pages/DashboardPage'
+import EmployeesPage from './pages/EmployeesPage'
+import DepartmentsPage from './pages/DepartmentsPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
+import ForbiddenPage from './pages/ForbiddenPage'
+import { authApi, onUnauthorized, type CurrentUser } from './api/client'
+
+export default function App() {
+  const [user, setUser] = useState<CurrentUser | null>(null)
+  const [booting, setBooting] = useState(true)
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  // 启动时校验会话
+  useEffect(() => {
+    let cancelled = false
+    authApi
+      .me()
+      .then((u) => {
+        if (!cancelled) setUser(u)
+      })
+      .catch(() => {
+        if (!cancelled) setUser(null)
+      })
+      .finally(() => {
+        if (!cancelled) setBooting(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // 会话失效时统一跳登录，并记住原路径便于回跳
+  useEffect(() => {
+    return onUnauthorized(() => {
+      setUser(null)
+      const from = location.pathname + location.search
+      if (from !== '/login') {
+        navigate(`/login?redirect=${encodeURIComponent(from)}`, { replace: true })
+      }
+    })
+  }, [navigate, location])
+
+  if (booting) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+        data-testid="app-booting"
+      >
+        <Spin size="large" tip="正在加载…">
+          <div style={{ padding: 32 }} />
+        </Spin>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage onSuccess={setUser} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    )
+  }
+
+  return (
+    <Routes>
+      <Route path="/login" element={<Navigate to="/" replace />} />
+      <Route path="/change-password" element={<ChangePasswordPage />} />
+      <Route
+        path="*"
+        element={
+          <AppShell user={user} onLogout={() => setUser(null)}>
+            <Routes>
+              <Route path="/" element={<DashboardPage user={user} />} />
+              <Route path="/employees" element={<EmployeesPage />} />
+              <Route path="/departments" element={<DepartmentsPage />} />
+              <Route path="/403" element={<ForbiddenPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AppShell>
+        }
+      />
+    </Routes>
+  )
+}
