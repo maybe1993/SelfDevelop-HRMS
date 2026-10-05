@@ -50,6 +50,7 @@ export function AppShell({ user, onLogout, children }: Props) {
           icon: <CloudUploadOutlined />,
           label: '考勤管理',
           children: [
+            { key: '/attendance', label: <Link to="/attendance">考勤工作台</Link> },
             { key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> },
           ],
         }]

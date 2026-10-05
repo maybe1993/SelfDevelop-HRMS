@@ -1,0 +1,137 @@
+/**
+ * 排班与日考勤展示层格式化工具。
+ *
+ * 单独抽出便于单测：格式化算错会让 HR 误判工资（8 小时看成 9 小时），
+ * 属于必须测的核心逻辑，不该埋在组件里。
+ */
+
+/** 分钟 → HH:MM。跨日（>=1440）前缀「次日」。 */
+export function formatMinute(minute: number): string {
+  if (minute === null || minute === undefined || Number.isNaN(minute)) return '—'
+  const m = ((minute % 1440) + 1440) % 1440
+  const h = Math.floor(m / 60)
+  const mm = m % 60
+  const prefix = minute >= 1440 ? '次日 ' : ''
+  return `${prefix}${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+}
+
+/** 分钟 → 可读时长。0 显示为「—」而不是「0 分钟」，避免误读为有数据。 */
+export function formatDuration(minutes: number): string {
+  if (!minutes || minutes <= 0) return '—'
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  if (h && m) return `${h} 小时 ${m} 分`
+  if (h) return `${h} 小时`
+  return `${m} 分`
+}
+
+export interface ExceptionTag {
+  text: string
+  color: string
+}
+
+export const EXCEPTION_LABELS: Record<string, ExceptionTag> = {
+  late: { text: '迟到', color: 'orange' },
+  early: { text: '早退', color: 'orange' },
+  absent: { text: '旷工', color: 'red' },
+  missing_punch: { text: '缺卡', color: 'gold' },
+  no_schedule: { text: '未排班', color: 'default' },
+}
+
+/**
+ * 解析 exceptions 字符串。
+ * 未知标签**保留原文**而不是丢弃：后端新增异常类型时，
+ * 前端至少要让 HR 看到原文，而不是静默少显示一个异常。
+ */
+export function parseExceptions(raw: string | null | undefined): ExceptionTag[] {
+  if (!raw) return []
+  return raw
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean)
+    .map((k) => EXCEPTION_LABELS[k] ?? { text: k, color: 'default' })
+}
+
+export interface MonthCell {
+  date: string
+  day: number
+  inMonth: boolean
+  isWeekend: boolean
+  isToday: boolean
+}
+
+/** 生成月历网格（周一为一周之首，含上下月补白）。 */
+export function buildMonthGrid(year: number, month: number, today: Date): MonthCell[] {
+  const first = new Date(year, month - 1, 1)
+  // getDay(): 0=周日 → 转成周一为 0
+  const lead = (first.getDay() + 6) % 7
+  const cells: MonthCell[] = []
+
+  for (let i = 0; i < 42; i += 1) {
+    const d = new Date(year, month - 1, 1 - lead + i)
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const weekday = d.getDay()
+    cells.push({
+      date: iso,
+      day: d.getDate(),
+      inMonth: d.getMonth() === month - 1,
+      isWeekend: weekday === 0 || weekday === 6,
+      isToday:
+        d.getFullYear() === today.getFullYear() &&
+        d.getMonth() === today.getMonth() &&
+        d.getDate() === today.getDate(),
+    })
+  }
+  return cells
+}
+
+export function monthRange(year: number, month: number): { start: string; end: string } {
+  const last = new Date(year, month, 0).getDate()
+  return {
+    start: `${year}-${String(month).padStart(2, '0')}-01`,
+    end: `${year}-${String(month).padStart(2, '0')}-${String(last).padStart(2, '0')}`,
+  }
+}
+
+export interface MonthSummary {
+  days: number
+  standardMinutes: number
+  actualMinutes: number
+  workdayOt: number
+  restdayOt: number
+  holidayOt: number
+  totalOt: number
+  absentDays: number
+  lateDays: number
+  missingDays: number
+}
+
+/** 月度汇总。与后端 summary_by_day 字段语义一致。 */
+export function summarize(rows: {
+  standard_minutes: number
+  actual_minutes: number
+  workday_ot_minutes: number
+  restday_ot_minutes: number
+  holiday_ot_minutes: number
+  is_absent: boolean
+  is_missing_punch: boolean
+  late_minutes: number
+  early_leave_minutes: number
+}[]): MonthSummary {
+  const sum = (f: (r: (typeof rows)[number]) => number) =>
+    rows.reduce((acc, r) => acc + f(r), 0)
+  return {
+    days: rows.length,
+    standardMinutes: sum((r) => r.standard_minutes),
+    actualMinutes: sum((r) => r.actual_minutes),
+    workdayOt: sum((r) => r.workday_ot_minutes),
+    restdayOt: sum((r) => r.restday_ot_minutes),
+    holidayOt: sum((r) => r.holiday_ot_minutes),
+    totalOt: sum(
+      (r) => r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes,
+    ),
+    absentDays: rows.filter((r) => r.is_absent).length,
+    lateDays: rows.filter((r) => r.late_minutes > 0 || r.early_leave_minutes > 0).length,
+    missingDays: rows.filter((r) => r.is_missing_punch).length,
+  }
+}
