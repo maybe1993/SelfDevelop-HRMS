@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Button, Card, Input, Select, Space, Table, Tag, Tooltip, App,
+  Button, Card, Input, Select, Space, Table, Tag, App,
 } from 'antd'
 import { ReloadOutlined, SearchOutlined, ClearOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'

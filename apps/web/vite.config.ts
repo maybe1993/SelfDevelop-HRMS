@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite'
+/// <reference types="node" />
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 // 前端构建在服务器容器内执行（项目要求：不在本地部署服务）

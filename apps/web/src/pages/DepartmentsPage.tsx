@@ -123,7 +123,10 @@ export default function DepartmentsPage() {
                 treeData={treeData as never}
                 defaultExpandAll
                 showLine
-                titleRender={(node: Department) => `${node.name}（${node.code}）`}
+                titleRender={(node) => {
+                  const d = node as unknown as Department
+                  return `${d.name}（${d.code}）`
+                }}
               />
             </Card>
           )}

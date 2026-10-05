@@ -2,7 +2,7 @@
  * 前端关键行为测试。
  * 重点验证易用性规范中的强制项真的生效，而不只是"页面能渲染"。
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
