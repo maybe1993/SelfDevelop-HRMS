@@ -6,6 +6,16 @@ from app.models.attendance import (  # noqa: F401
     DailyAttendance,
     PunchRecord,
 )
+from app.models.payroll import (  # noqa: F401
+    PayrollAdjustment,
+    PayrollDetail,
+    PayrollDetailItem,
+    PayrollTask,
+    PayslipIssue,
+    SalaryItem,
+    SalaryScheme,
+    TaxLedger,
+)
 from app.models.hr import (  # noqa: F401
     Contract,
     LifecycleEvent,

@@ -1,0 +1,615 @@
+"""算薪任务 API：试算、锁定、调整单。
+
+对应 docs/design/payroll-engine.md §8。
+
+两条硬约束在这里落地：
+- **锁定后只增不改**：锁定接口只改 status，绝不碰任何金额；
+  修正只能走 /payroll/details/{id}/adjustments 追加。
+- **幂等**：同一 (方案, 期间, 规则版本) 重复触发返回既有任务，
+  个税台账只在锁定时累加一次。
+
+易用性：每次操作返回人话消息说明"做了什么、为什么"，
+并明确指出"重算是安全的，不会重复累加"。
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timezone
+from decimal import Decimal
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.models.hr import SalaryProfile
+from app.models.payroll import (
+    PayrollAdjustment,
+    PayrollDetail,
+    PayrollDetailItem,
+    PayrollTask,
+    SalaryItem,
+    SalaryScheme,
+    TaxLedger,
+)
+from app.models.system import Employee
+from app.services.payroll_calc import (
+    PayrollRuleError, SalaryItem as CalcItem, run_payroll, validate_graph,
+)
+from app.services.payroll_state import (
+    DETAIL_LOCKED, TASK_CALCULATED, TASK_DRAFT, TASK_LOCKED,
+    PayrollStateError, assert_can_lock, idempotency_key, net_after_adjustments,
+    validate_adjustment,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["payroll"])
+
+
+# ---------- Schemas ----------
+class CalculateRequest(BaseModel):
+    period: str = Field(pattern=r"^\d{4}-\d{2}$", description="算薪期间 YYYY-MM")
+    scheme_id: int
+    employee_ids: list[int] | None = Field(
+        default=None, description="为空表示该方案下全部在职员工"
+    )
+
+
+class AdjustmentRequest(BaseModel):
+    adjust_type: str = Field(pattern="^(supplement|reversal|correction)$")
+    amount: Decimal
+    reason: str = Field(min_length=1, max_length=500)
+
+
+# ---------- 方案与薪资项 ----------
+@router.get("/payroll/schemes", response_model=list[dict])
+async def list_schemes(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    if not principal.has_permission("payroll:read"):
+        raise Forbidden("payroll:read")
+    rows = (
+        await db.execute(
+            select(SalaryScheme).order_by(SalaryScheme.code, SalaryScheme.version)
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": s.id, "code": s.code, "name": s.name, "version": s.version,
+            "status": s.status,
+            "effective_from": s.effective_from.isoformat(),
+            "description": s.description,
+        }
+        for s in rows
+    ]
+
+
+@router.get("/payroll/schemes/{scheme_id}/items", response_model=list[dict])
+async def list_scheme_items(
+    scheme_id: int, db: DbSession, principal: CurrentPrincipal
+) -> list[dict]:
+    """薪资项列表。前端公式编辑器用它展示可用变量与校验结果。"""
+    if not principal.has_permission("payroll:read"):
+        raise Forbidden("payroll:read")
+    rows = (
+        await db.execute(
+            select(SalaryItem)
+            .where(SalaryItem.scheme_id == scheme_id)
+            .order_by(SalaryItem.calc_order, SalaryItem.code)
+        )
+    ).scalars().all()
+    return [
+        {
+            "id": i.id, "code": i.code, "name": i.name, "formula": i.formula,
+            "item_type": i.item_type, "calc_order": i.calc_order,
+            "taxable": i.taxable, "allow_negative": i.allow_negative,
+        }
+        for i in rows
+    ]
+
+
+@router.post("/payroll/schemes/{scheme_id}/validate", response_model=dict)
+async def validate_scheme(
+    scheme_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """发布前静态校验（不发布，只报告）。
+
+    返回每一条薪资项的校验结论与具体问题，
+    让 HR 知道该改哪一条、改成什么。
+    """
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+
+    rows = (
+        await db.execute(
+            select(SalaryItem).where(SalaryItem.scheme_id == scheme_id)
+        )
+    ).scalars().all()
+    if not rows:
+        raise NotFound("该方案尚未配置薪资项")
+
+    items = [
+        CalcItem(
+            code=r.code, name=r.name, formula=r.formula,
+            item_type=r.item_type, calc_order=r.calc_order,
+            allow_negative=r.allow_negative,
+        )
+        for r in rows
+    ]
+
+    problems = []
+    for it in items:
+        try:
+            validate_graph([i for i in items if i.code == it.code] + [
+                CalcItem(code=c.code, name=c.name, formula="1", calc_order=0)
+                for c in items if c.code != it.code
+            ])
+        except PayrollRuleError as e:
+            problems.append({"code": it.code, "name": it.name, "message": str(e)})
+
+    if not problems:
+        try:
+            order = validate_graph(items)
+            return {
+                "valid": True,
+                "message": f"校验通过，共 {len(items)} 个薪资项",
+                "calc_order": [i.code for i in order],
+            }
+        except PayrollRuleError as e:
+            problems.append({"code": "-", "name": "整体", "message": str(e)})
+
+    return {
+        "valid": False,
+        "message": f"发现 {len(problems)} 处问题，请修正后再发布",
+        "problems": problems,
+    }
+
+
+# ---------- 试算 ----------
+@router.post("/payroll/calculate", response_model=dict)
+async def calculate(
+    payload: CalculateRequest, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """试算（可重复执行，结果幂等）。
+
+    试算**不写个税台账**——台账只在锁定时累加（P3/P4）。
+    重复执行会覆盖草稿工资单，但金额稳定不变。
+    """
+    if not principal.has_permission("payroll:calculate"):
+        raise Forbidden("payroll:calculate")
+
+    scheme = await db.get(SalaryScheme, payload.scheme_id)
+    if scheme is None:
+        raise NotFound("薪资方案不存在")
+    if scheme.status != "published":
+        raise NotFound(
+            f"方案「{scheme.name}」当前为{scheme.status}，只有「已发布」的方案才能算薪"
+        )
+
+    item_rows = (
+        await db.execute(
+            select(SalaryItem)
+            .where(SalaryItem.scheme_id == scheme.id)
+            .order_by(SalaryItem.calc_order, SalaryItem.code)
+        )
+    ).scalars().all()
+    if not item_rows:
+        raise NotFound("该方案尚未配置薪资项，无法算薪")
+
+    calc_items = [
+        CalcItem(
+            code=r.code, name=r.name, formula=r.formula,
+            item_type=r.item_type, calc_order=r.calc_order,
+            allow_negative=r.allow_negative,
+        )
+        for r in item_rows
+    ]
+    try:
+        validate_graph(calc_items)
+    except PayrollRuleError as e:
+        raise NotFound(f"薪资项配置有误，无法算薪：{e}")
+
+    # 幂等：同 (方案, 期间, 版本) 返回既有任务
+    key = idempotency_key(scheme.id, payload.period, "v1")
+    task = (
+        await db.execute(select(PayrollTask).where(PayrollTask.idempotency_key == key))
+    ).scalar_one_or_none()
+
+    reused = task is not None
+    if task is None:
+        task = PayrollTask(
+            period=payload.period, scheme_id=scheme.id, status=TASK_DRAFT,
+            rule_version="v1", idempotency_key=key, created_by=principal.employee_id,
+        )
+        db.add(task)
+        await db.flush()
+    elif task.status == TASK_LOCKED:
+        raise NotFound(
+            f"{payload.period} 的工资已锁定，不能重新试算覆盖。"
+            f"如需修正请使用调整单追加补发或冲回。"
+        )
+
+    # 取员工
+    stmt = select(Employee).where(Employee.status != "left")
+    if payload.employee_ids:
+        stmt = stmt.where(Employee.id.in_(payload.employee_ids))
+    employees = (await db.execute(stmt)).scalars().all()
+
+    if not employees:
+        raise NotFound("没有符合条件的在职员工，无法算薪")
+
+    # 取薪资档案（年薪逐人配置）
+    profiles = (
+        await db.execute(
+            select(SalaryProfile).where(
+                SalaryProfile.employee_id.in_([e.id for e in employees]),
+                SalaryProfile.status == "active",
+            )
+        )
+    ).scalars().all()
+    profile_map: dict[int, SalaryProfile] = {}
+    for p in profiles:
+        # 取生效日期最新的一条
+        cur = profile_map.get(p.employee_id)
+        if cur is None or (p.effective_from or date.min) > (cur.effective_from or date.min):
+            profile_map[p.employee_id] = p
+
+    missing_profile = [e.employee_no for e in employees if e.id not in profile_map]
+    if missing_profile:
+        raise NotFound(
+            f"以下员工尚未配置薪资档案，无法算薪：{missing_profile}。"
+            f"请先在「人事档案」中补齐。"
+        )
+
+    # 试算结果用 UPSERT 覆盖草稿（幂等）
+    total_net = Decimal("0")
+    total_tax = Decimal("0")
+    computed = 0
+
+    for emp in employees:
+        prof = profile_map[emp.id]
+        fields = _build_fields(prof)
+        try:
+            summary = run_payroll(calc_items, fields, tax=None)
+        except PayrollRuleError as e:
+            raise NotFound(f"员工「{emp.name}」算薪失败：{e}")
+
+        stmt_detail = pg_insert(PayrollDetail).values(
+            task_id=task.id, employee_id=emp.id, period=payload.period,
+            gross_pay=summary.gross_pay, si_employee=summary.si_employee,
+            hf_employee=summary.hf_employee, taxable_income=summary.taxable_income,
+            tax=summary.tax, net_pay=summary.net_pay, status="draft",
+        )
+        stmt_detail = stmt_detail.on_conflict_do_update(
+            constraint="uq_payroll_detail_task_emp",
+            set_={
+                "gross_pay": stmt_detail.excluded.gross_pay,
+                "si_employee": stmt_detail.excluded.si_employee,
+                "hf_employee": stmt_detail.excluded.hf_employee,
+                "taxable_income": stmt_detail.excluded.taxable_income,
+                "tax": stmt_detail.excluded.tax,
+                "net_pay": stmt_detail.excluded.net_pay,
+            },
+        )
+        await db.execute(stmt_detail)
+        total_net += summary.net_pay
+        total_tax += summary.tax
+        computed += 1
+
+    task.status = TASK_CALCULATED
+    task.employee_count = computed
+    task.total_net = total_net
+    task.total_tax = total_tax
+    task.rule_snapshot = json.dumps(
+        {
+            "scheme_code": scheme.code,
+            "scheme_version": scheme.version,
+            "items": [
+                {"code": i.code, "name": i.name, "formula": i.formula,
+                 "item_type": i.item_type}
+                for i in calc_items
+            ],
+            "calculated_at": datetime_now_iso(),
+        },
+        ensure_ascii=False,
+    )
+
+    await db.commit()
+
+    return {
+        "task_id": task.id,
+        "period": payload.period,
+        "status": task.status,
+        "employee_count": computed,
+        "total_net": str(total_net),
+        "total_tax": str(total_tax),
+        "reused_task": reused,
+        "message": (
+            f"已为 {computed} 名员工完成 {payload.period} 试算。"
+            f"可反复重新试算，结果不会重复累加；确认无误后再锁定。"
+        ),
+    }
+
+
+async def _accumulate_tax_ledger(db, task: PayrollTask, details: list) -> None:
+    """把本次工资累加进个税台账（仅在锁定时调用）。
+
+    - 用 ON CONFLICT DO UPDATE 保持每人每年一行
+    - months_paid 自增，决定减除费用 5000×N
+    - 乐观锁：并发锁定同一员工时靠 version 防止丢更新
+    """
+    year = int(task.period[:4])
+    month = int(task.period[5:7])
+
+    for d in details:
+        stmt = pg_insert(TaxLedger).values(
+            employee_id=d.employee_id,
+            tax_year=year,
+            cumulative_income=d.gross_pay,
+            cumulative_special_deduction=Decimal(
+                str(Decimal(d.si_employee or 0) + Decimal(d.hf_employee or 0))
+            ),
+            cumulative_tax_paid=d.tax,
+            months_paid=month,
+        )
+        stmt = stmt.on_conflict_do_update(
+            constraint="uq_tax_ledger_emp_year",
+            set_={
+                "cumulative_income": TaxLedger.cumulative_income + d.gross_pay,
+                "cumulative_special_deduction": TaxLedger.cumulative_special_deduction
+                + Decimal(str(Decimal(d.si_employee or 0) + Decimal(d.hf_employee or 0))),
+                "cumulative_tax_paid": TaxLedger.cumulative_tax_paid + d.tax,
+                "months_paid": month,
+                "version": TaxLedger.version + 1,
+            },
+        )
+        await db.execute(stmt)
+
+
+def datetime_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _build_fields(prof: SalaryProfile) -> dict:
+    """把薪资档案转成公式可见的字段。
+
+    未使用的字段统一给 0——表达式引擎对未定义变量是 fail-closed 的，
+    调用方必须显式给 0 才能表达"本月就是 0"。
+    """
+    def d(v) -> Decimal:
+        return Decimal(str(v)) if v is not None else Decimal("0")
+
+    return {
+        "base_salary": d(prof.monthly_salary),
+        "position_salary": Decimal("0"),
+        "meal_allowance": Decimal("0"),
+        "performance_bonus": Decimal("0"),
+        "standard_workdays": Decimal("21.71"),
+        "daily_work_hours": Decimal("8"),
+        "monthly_salary_days": Decimal("21.75"),
+        "workday_ot_rate": Decimal("1.5"),
+        "restday_ot_rate": Decimal("2"),
+        "holiday_ot_rate": Decimal("3"),
+        "actual_minutes": Decimal("0"),
+        "standard_minutes": Decimal("0"),
+        "workday_ot_minutes": Decimal("0"),
+        "restday_ot_minutes": Decimal("0"),
+        "holiday_ot_minutes": Decimal("0"),
+        "absent_days": Decimal("0"),
+        "leave_days": Decimal("0"),
+        "late_minutes": Decimal("0"),
+        "si_employee": Decimal("0"),
+        "hf_employee": Decimal("0"),
+        "si_employer": Decimal("0"),
+        "hf_employer": Decimal("0"),
+        "si_base": Decimal("0"),
+        "hf_base": Decimal("0"),
+        "standard_days": Decimal("0"),
+        "actual_days": Decimal("0"),
+        "employed_days": Decimal("0"),
+        "calendar_days": Decimal("0"),
+        "attendance_factor": Decimal("1"),
+    }
+
+
+# ---------- 锁定 ----------
+@router.post("/payroll/tasks/{task_id}/lock", response_model=dict)
+async def lock_task(
+    task_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """锁定任务。
+
+    **只改 status，绝不改金额**（P3）。
+    重复锁定同一任务返回幂等成功——第二次不会重复累加个税台账。
+    """
+    if not principal.has_permission("payroll:lock"):
+        raise Forbidden("payroll:lock")
+
+    task = await db.get(PayrollTask, task_id)
+    if task is None:
+        raise NotFound("算薪任务不存在")
+
+    if task.status == TASK_LOCKED:
+        return {
+            "task_id": task.id,
+            "status": task.status,
+            "message": "该任务此前已锁定，本次操作未做任何修改（幂等）。",
+            "idempotent": True,
+        }
+
+    count = (
+        await db.execute(
+            select(func.count(PayrollDetail.id)).where(PayrollDetail.task_id == task.id)
+        )
+    ).scalar_one()
+
+    try:
+        assert_can_lock(task.status, count)
+    except PayrollStateError as e:
+        raise NotFound(e.message)
+
+    details = (
+        await db.execute(select(PayrollDetail).where(PayrollDetail.task_id == task.id))
+    ).scalars().all()
+
+    # 个税台账只在锁定时累加（P3/P4）——试算绝不写入。
+    # 否则反复试算会让累计收入虚高，次月个税被多扣。
+    await _accumulate_tax_ledger(db, task, details)
+
+    for d in details:
+        d.status = DETAIL_LOCKED
+
+    task.status = TASK_LOCKED
+    task.locked_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    return {
+        "task_id": task.id,
+        "status": task.status,
+        "employee_count": count,
+        "message": (
+            f"已锁定 {task.period} 的工资，共 {count} 人。"
+            f"锁定后金额不可修改；如需修正请创建调整单。"
+        ),
+        "idempotent": False,
+    }
+
+
+# ---------- 调整单 ----------
+@router.post("/payroll/details/{detail_id}/adjustments", status_code=201)
+async def create_adjustment(
+    detail_id: int,
+    payload: AdjustmentRequest,
+    db: DbSession,
+    principal: CurrentPrincipal,
+) -> dict:
+    """追加调整单（P3：锁定后只增不改）。"""
+    if not principal.has_permission("payroll:adjust"):
+        raise Forbidden("payroll:adjust")
+
+    detail = await db.get(PayrollDetail, detail_id)
+    if detail is None:
+        raise NotFound("工资单不存在")
+
+    try:
+        validate_adjustment(
+            adjust_type=payload.adjust_type,
+            amount=payload.amount,
+            reason=payload.reason,
+            detail_status=detail.status,
+        )
+    except PayrollStateError as e:
+        raise NotFound(e.message)
+
+    adj = PayrollAdjustment(
+        detail_id=detail.id,
+        adjust_type=payload.adjust_type,
+        amount=payload.amount,
+        reason=payload.reason,
+        status="pending",
+    )
+    db.add(adj)
+    detail.status = "adjusted"
+    await db.commit()
+    await db.refresh(adj)
+
+    return {
+        "id": adj.id,
+        "detail_id": detail.id,
+        "adjust_type": adj.adjust_type,
+        "amount": str(adj.amount),
+        "message": (
+            "调整单已创建。原工资单金额未被修改，"
+            "最终净额 = 原单金额 + 调整单金额。"
+        ),
+    }
+
+
+# ---------- 查询 ----------
+@router.get("/payroll/details/{detail_id}", response_model=dict)
+async def get_detail(
+    detail_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """工资单详情——含每个薪资项的公式，满足"可解释"。"""
+    if not principal.has_permission("payroll:read"):
+        raise Forbidden("payroll:read")
+
+    detail = await db.get(PayrollDetail, detail_id)
+    if detail is None:
+        raise NotFound("工资单不存在")
+
+    emp = await db.get(Employee, detail.employee_id)
+    items = (
+        await db.execute(
+            select(PayrollDetailItem)
+            .where(PayrollDetailItem.detail_id == detail_id)
+            .order_by(PayrollDetailItem.id)
+        )
+    ).scalars().all()
+    adjustments = (
+        await db.execute(
+            select(PayrollAdjustment).where(PayrollAdjustment.detail_id == detail_id)
+        )
+    ).scalars().all()
+
+    adj_amounts = [a.amount for a in adjustments]
+    final_net = net_after_adjustments(detail.net_pay, adj_amounts)
+
+    return {
+        "id": detail.id,
+        "employee_id": detail.employee_id,
+        "employee_name": emp.name if emp else "",
+        "period": detail.period,
+        "status": detail.status,
+        "gross_pay": str(detail.gross_pay),
+        "si_employee": str(detail.si_employee),
+        "hf_employee": str(detail.hf_employee),
+        "tax": str(detail.tax),
+        "net_pay": str(detail.net_pay),
+        "final_net_pay": str(final_net),
+        "items": [
+            {
+                "code": i.item_code, "name": i.item_name,
+                "amount": str(i.amount), "item_type": i.item_type,
+                "formula": i.formula_used,
+            }
+            for i in items
+        ],
+        "adjustments": [
+            {
+                "id": a.id, "type": a.adjust_type, "amount": str(a.amount),
+                "reason": a.reason, "status": a.status,
+            }
+            for a in adjustments
+        ],
+    }
+
+
+@router.get("/payroll/tasks", response_model=list[dict])
+async def list_tasks(
+    db: DbSession,
+    principal: CurrentPrincipal,
+    period: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> list[dict]:
+    if not principal.has_permission("payroll:read"):
+        raise Forbidden("payroll:read")
+
+    stmt = select(PayrollTask).order_by(PayrollTask.period.desc(), PayrollTask.id.desc())
+    if period:
+        stmt = stmt.where(PayrollTask.period == period)
+    rows = (await db.execute(stmt.limit(limit))).scalars().all()
+
+    labels = {
+        TASK_DRAFT: "草稿", TASK_CALCULATED: "试算完成",
+        TASK_LOCKED: "已锁定", "void": "已作废",
+    }
+    return [
+        {
+            "id": t.id, "period": t.period, "status": t.status,
+            "status_label": labels.get(t.status, t.status),
+            "employee_count": t.employee_count,
+            "total_net": str(t.total_net) if t.total_net is not None else None,
+            "total_tax": str(t.total_tax) if t.total_tax is not None else None,
+            "locked_at": t.locked_at.isoformat() if t.locked_at else None,
+        }
+        for t in rows
+    ]

@@ -48,6 +48,8 @@ class TestNoDuplicateTables:
             "employee", "department", "position",
             "contract", "lifecycle_event", "salary_profile",
             "punch_record", "daily_attendance",
+            "salary_scheme", "salary_item", "payroll_task",
+            "payroll_detail", "tax_ledger", "payroll_adjustment",
         ):
             assert t in Base.metadata.tables, f"缺少表 {t}"
 
