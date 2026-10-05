@@ -1,0 +1,161 @@
+"""审批模板校验（纯逻辑）。
+
+对应 docs/design/approval-engine.md §3。
+
+配置错误的模板一旦发布，会导致申请卡死、待办丢失、审批人收不到，
+因此发布前必须静态校验，**任一项不通过即拒绝发布**。
+"""
+from __future__ import annotations
+
+from app.models.approval import (
+    BUSINESS_TYPES,
+    NODE_APPROVAL,
+    NODE_CC_OR,
+    NODE_CONDITION,
+    NODE_END,
+    NODE_NOTIFY,
+    NODE_TRANSFER,
+)
+from app.services.expr import ExpressionError, parse as parse_expr
+
+VALID_NODE_TYPES = frozenset(
+    {NODE_APPROVAL, NODE_CONDITION, NODE_CC_OR, NODE_NOTIFY, NODE_TRANSFER, NODE_END}
+)
+
+VALID_APPROVER_RULE_TYPES = frozenset(
+    {"direct_manager", "department_manager", "role", "specified_user", "position", "expression"}
+)
+
+
+class TemplateValidationError(Exception):
+    """模板非法。message 用可直接展示给 HR 的中文说明。"""
+
+
+def validate_definition(definition: object) -> list[str]:
+    """校验模板定义，返回错误列表（空列表 = 合法）。
+
+    收集**全部**错误而不是遇到第一个就抛错——
+    HR 配错时一次性看到所有问题，比改一次报一个更友好。
+    """
+    errors: list[str] = []
+
+    if not isinstance(definition, dict):
+        return ["模板定义必须是对象"]
+
+    nodes = definition.get("nodes")
+    if not nodes or not isinstance(nodes, list):
+        return ["模板必须包含 nodes 节点列表"]
+
+    node_keys: set[str] = set()
+    for idx, node in enumerate(nodes):
+        label = f"第 {idx + 1} 个节点"
+        if not isinstance(node, dict):
+            errors.append(f"{label}：节点定义必须是对象")
+            continue
+
+        key = node.get("id")
+        if not key or not isinstance(key, str):
+            errors.append(f"{label}：缺少节点 id")
+        else:
+            if key in node_keys:
+                errors.append(f"{label}：节点 id「{key}」重复")
+            node_keys.add(key)
+
+        ntype = node.get("type")
+        if ntype not in VALID_NODE_TYPES:
+            errors.append(
+                f"{label}：节点类型「{ntype}」无效，应为 {sorted(VALID_NODE_TYPES)}"
+            )
+            continue
+
+        if not node.get("name"):
+            errors.append(f"{label}：缺少节点名称")
+
+        # 审批类节点必须有审批人规则
+        if ntype in (NODE_APPROVAL, NODE_CC_OR):
+            rule = node.get("approver_rule")
+            if not isinstance(rule, dict):
+                errors.append(f"{label}：审批节点必须配置 approver_rule")
+            else:
+                rtype = rule.get("type")
+                if rtype not in VALID_APPROVER_RULE_TYPES:
+                    errors.append(
+                        f"{label}：审批人规则类型「{rtype}」无效，"
+                        f"应为 {sorted(VALID_APPROVER_RULE_TYPES)}"
+                    )
+                if rtype == "specified_user" and not rule.get("user_ids"):
+                    errors.append(f"{label}：指定审批人时必须填写 user_ids")
+                if rtype == "role" and not rule.get("role"):
+                    errors.append(f"{label}：按角色审批时必须填写 role")
+
+            if ntype == NODE_CC_OR:
+                need = node.get("need_all_or")
+                if need not in ("all", "any", "count"):
+                    errors.append(
+                        f"{label}：会签模式「{need}」无效，应为 all/any/count"
+                    )
+                if need == "count":
+                    m = node.get("min_approvals")
+                    if not isinstance(m, int) or m < 1:
+                        errors.append(f"{label}：计数会签必须配置 min_approvals（≥1）")
+
+            rs = node.get("reject_strategy")
+            if rs is not None and rs not in ("to_previous", "to_applicant"):
+                errors.append(
+                    f"{label}：驳回策略「{rs}」无效，应为 to_previous/to_applicant"
+                )
+
+        # 条件节点必须有合法表达式
+        if ntype == NODE_CONDITION:
+            cond = node.get("condition")
+            expr = cond.get("expr") if isinstance(cond, dict) else None
+            if not expr:
+                errors.append(f"{label}：条件节点必须配置 condition.expr")
+            else:
+                try:
+                    parse_expr(expr)
+                except ExpressionError as exc:
+                    errors.append(f"{label}：条件表达式语法错误——{exc}")
+            branches = node.get("branches")
+            if not isinstance(branches, dict) or not branches:
+                errors.append(f"{label}：条件节点必须配置 branches（true/false）")
+
+    # 起点与终点
+    if not errors:
+        first = nodes[0]
+        if first.get("type") == NODE_END:
+            errors.append("第一个节点不能是结束节点")
+        if not any(n.get("type") == NODE_END for n in nodes if isinstance(n, dict)):
+            errors.append("模板缺少结束节点（type=end）")
+
+    # 引用完整性：条件分支指向的节点必须存在
+    for idx, node in enumerate(nodes):
+        if not isinstance(node, dict) or node.get("type") != NODE_CONDITION:
+            continue
+        branches = node.get("branches") or {}
+        if not isinstance(branches, dict):
+            continue
+        for side, targets in branches.items():
+            if not isinstance(targets, list):
+                errors.append(f"第 {idx + 1} 个节点：branches.{side} 必须是节点 id 列表")
+                continue
+            for t in targets:
+                if t not in node_keys:
+                    errors.append(
+                        f"第 {idx + 1} 个节点：branches.{side} 指向不存在的节点「{t}」"
+                    )
+
+    return errors
+
+
+def validate_business_type(business_type: str) -> None:
+    """业务类型必须在 IDEA.md 要求的 10 类场景内。"""
+    if business_type not in BUSINESS_TYPES:
+        raise TemplateValidationError(
+            f"业务类型「{business_type}」无效，应为 {sorted(BUSINESS_TYPES)}"
+        )
+
+
+def build_dedup_key(instance_id: int, node_key: str, assignee_id: int) -> str:
+    """待办去重键（INV-031：同一实例同一节点同一审批人只产生一条待办）。"""
+    return f"{instance_id}:{node_key}:{assignee_id}"
