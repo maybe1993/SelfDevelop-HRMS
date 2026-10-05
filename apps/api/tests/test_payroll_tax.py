@@ -175,7 +175,18 @@ class TestComputeTaxSingleMonth:
         assert led.cumulative_tax_paid == D("0")
 
     def test_result_carries_rate(self):
+        """5 万月薪 − 5000 起征点 = 45000，落在第二档 10%（不是 3%）。
+
+        服务器实测纠正：原断言写 0.03 是我算错了档位。
+        """
         r = compute_tax(TaxInput(income=D("50000"), month_index=1), ledger())
+        assert r.cumulative_taxable == D("45000")
+        assert r.tax_rate == D("0.10")
+
+    def test_low_income_carries_low_rate(self):
+        """收入较低时才落在 3% 档。"""
+        r = compute_tax(TaxInput(income=D("20000"), month_index=1), ledger())
+        assert r.cumulative_taxable == D("15000")
         assert r.tax_rate == D("0.03")
 
 
@@ -210,15 +221,18 @@ class TestCumulativeMethod:
         assert last.cumulative_tax_due == cumulative_tax(D("45000"))
 
     def test_threshold_scales_with_months(self):
-        """减除费用随月份增长，5 月是 25000。"""
+        """减除费用随月份增长：5 月累计减除 5000×5 = 25000。
+
+        服务器实测纠正：原注释写成 15000、断言 135000，都算错了。
+        """
         led = ledger()
         last = None
         for m in range(1, 6):
             last = compute_tax(TaxInput(income=D("30000"), month_index=m), led)
             led = last.ledger_after
-        # 累计收入 150000 − 15000(5000×5) = 135000，无其他扣除
+        # 累计收入 150000 − 25000(5000×5) = 125000，无其他扣除
         assert led.cumulative_income == D("150000")
-        assert last is not None and last.cumulative_taxable == D("135000")
+        assert last is not None and last.cumulative_taxable == D("125000")
 
     def test_cumulative_paid_tracks_month_tax(self):
         led = ledger()
