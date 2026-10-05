@@ -63,6 +63,18 @@ FIELD_SPECS: dict[str, str] = {
     # 在册天数
     "employed_days": "当月在册天数",
     "calendar_days": "当月自然天数",
+    # 派生金额（由系统按考勤算出，供公式引用）
+    "daily_rate": "日薪",
+    "hourly_rate": "时薪",
+    "workday_ot_pay": "工作日加班费",
+    "restday_ot_pay": "休息日加班费",
+    "holiday_ot_pay": "法定节假日加班费",
+    "total_ot_pay": "加班费合计",
+    "total_ot_minutes": "加班分钟合计",
+    "early_leave_minutes": "早退分钟",
+    "leave_minutes": "请假分钟",
+    "missing_punch_days": "缺卡天数",
+    "annual_salary": "年薪",
     # 其他
     "attendance_factor": "出勤折算系数",
 }

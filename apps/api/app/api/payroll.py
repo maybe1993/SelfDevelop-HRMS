@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
 from app.models.payroll import (
     PayrollAdjustment,
@@ -34,6 +35,11 @@ from app.models.payroll import (
     TaxLedger,
 )
 from app.models.system import Employee
+from app.services.payroll_inputs import (
+    aggregate_attendance,
+    build_payroll_fields,
+    period_bounds,
+)
 from app.services.payroll_calc import (
     FIELD_SPECS,
     PayrollRuleError,
@@ -405,14 +411,46 @@ async def calculate(
             f"请先在「人事档案」中补齐。"
         )
 
+    if missing_attendance:
+        raise NotFound(
+            f"以下员工本月没有考勤汇总记录，无法算薪：{missing_attendance}。"
+            f"请先在「考勤工作台」执行重算，再回来算薪。"
+            f"（若本月确实无排班，请先配置班次或导入考勤数据。）"
+        )
+
     # 试算结果用 UPSERT 覆盖草稿（幂等）
     total_net = Decimal("0")
     total_tax = Decimal("0")
     computed = 0
 
+    # 取当月考勤（算薪联动考勤的真实来源）
+    start, end = period_bounds(payload.period)
+    attendance_rows = (
+        await db.execute(
+            select(DailyAttendance).where(
+                DailyAttendance.employee_id.in_([e.id for e in employees]),
+                DailyAttendance.work_date >= start,
+                DailyAttendance.work_date <= end,
+            )
+        )
+    ).scalars().all()
+    att_map: dict[int, list] = {}
+    for r in attendance_rows:
+        att_map.setdefault(r.employee_id, []).append(r)
+
+    missing_attendance = []
     for emp in employees:
         prof = profile_map[emp.id]
-        fields = _build_fields(prof)
+        agg = aggregate_attendance(att_map.get(emp.id, []))
+        if agg.scheduled_days == 0:
+            missing_attendance.append(emp.employee_no)
+
+        fields = build_payroll_fields(
+            profile=prof,
+            attendance=agg,
+            period=payload.period,
+            employed_days=_employed_days_in_period(emp, start, end),
+        )
         try:
             summary = run_payroll(calc_items, fields, tax=None)
         except PayrollRuleError as e:
@@ -514,46 +552,24 @@ def datetime_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _build_fields(prof: SalaryProfile) -> dict:
-    """把薪资档案转成公式可见的字段。
+def _employed_days_in_period(emp, start, end) -> int:
+    """员工在算薪期间的在册天数（用于入离职折算）。
 
-    未使用的字段统一给 0——表达式引擎对未定义变量是 fail-closed 的，
-    调用方必须显式给 0 才能表达"本月就是 0"。
+    - 全月在职 → 整月天数
+    - 月中入职 → 从入职日到月末
+    - 月中离职 → 从月初到离职日
+    两端都没有则退回整月（表示无考勤记录，由上层拦截报错）。
     """
-    def d(v) -> Decimal:
-        return Decimal(str(v)) if v is not None else Decimal("0")
+    from datetime import date as _date
 
-    return {
-        "base_salary": d(prof.monthly_salary),
-        "position_salary": Decimal("0"),
-        "meal_allowance": Decimal("0"),
-        "performance_bonus": Decimal("0"),
-        "standard_workdays": Decimal("21.71"),
-        "daily_work_hours": Decimal("8"),
-        "monthly_salary_days": Decimal("21.75"),
-        "workday_ot_rate": Decimal("1.5"),
-        "restday_ot_rate": Decimal("2"),
-        "holiday_ot_rate": Decimal("3"),
-        "actual_minutes": Decimal("0"),
-        "standard_minutes": Decimal("0"),
-        "workday_ot_minutes": Decimal("0"),
-        "restday_ot_minutes": Decimal("0"),
-        "holiday_ot_minutes": Decimal("0"),
-        "absent_days": Decimal("0"),
-        "leave_days": Decimal("0"),
-        "late_minutes": Decimal("0"),
-        "si_employee": Decimal("0"),
-        "hf_employee": Decimal("0"),
-        "si_employer": Decimal("0"),
-        "hf_employer": Decimal("0"),
-        "si_base": Decimal("0"),
-        "hf_base": Decimal("0"),
-        "standard_days": Decimal("0"),
-        "actual_days": Decimal("0"),
-        "employed_days": Decimal("0"),
-        "calendar_days": Decimal("0"),
-        "attendance_factor": Decimal("1"),
-    }
+    hire = emp.hire_date.date() if emp.hire_date else None
+    leave = emp.leave_date.date() if emp.leave_date else None
+
+    eff_start = max(start, hire) if hire else start
+    eff_end = min(end, leave) if leave else end
+    if eff_end < eff_start:
+        return 0
+    return (eff_end - eff_start).days + 1
 
 
 # ---------- 锁定 ----------
