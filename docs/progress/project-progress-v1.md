@@ -1,0 +1,85 @@
+# 项目进度快照 v1
+
+> **快照日期**：2026-10-05
+> **口径说明**：本文件只记录**当前可验证的事实**。执行分期、阶段顺序与门禁以主计划 [`docs/project-master-plan.md`](../project-master-plan.md) 为准；本文件不另行定义流程。
+> **阶段**：Gate 0/1（需求与方案文档阶段）— **尚未获得开工授权，无业务代码**。
+
+---
+
+## 1. 三种口径严格区分
+
+### 1.1 已验证事实（本次会话真实执行并回读确认）
+
+| # | 事实 | 验证方式 |
+|---|---|---|
+| V1 | 服务器 `47.103.70.98` SSH 可达 | `nc -z -w 8` 成功 |
+| V2 | Ubuntu 24.04.2 LTS，内核 6.8.0-63，4 vCPU Intel Xeon Platinum | 远程只读巡检输出 |
+| V3 | 14 GiB 内存（10 GiB 空闲）+ 4 GiB swap；`/` 40G 已用 11G，**可用 27G** | `free -h` / `df -h` |
+| V4 | **Docker 29.1.3 已装，但 `docker compose` 未安装** | `docker compose version` → `compose_none` |
+| V5 | 已有容器 `new-api-for-dev`（Up 10 days，43000→3000）；宿主机 nginx:80；宿主机 PostgreSQL 16 仅 loopback:5432 | `docker ps` / `ss -tlnp` |
+| V6 | 阿里云 `ecs.e-c1m4.xlarge`，cn-shanghai（**经济型 e 系列 = 共享 CPU，无性能承诺**） | 云元数据接口 |
+| V7 | 本地为 macOS **arm64** 且**未安装 Docker** | `uname -m` / `command -v docker` |
+| V8 | `IDEA.md` 第 32 行原含服务器明文 root 口令，与 IDEA.md「不推送敏感信息」冲突 | `grep` 扫描确认 |
+| V9 | 明文口令已从 `IDEA.md` 移除，移入被忽略的 `local-secrets.local.md` | `grep -rn '1QAZ'` 复查无残留 |
+| V10 | `.gitignore` 已实测生效：`.env`/`*.sql`/`*.csv` 备份被拒；`.env.example`/docs 放行 | `git check-ignore` 逐项断言 |
+| V11 | `local-secrets.local.md` 一度**会**被 `git add -A` 纳入（`.gitignore` 漏 `*.local.md`），已补规则并复验 | `git add -A --dry-run` 对照 |
+
+### 1.2 文档声明（已写入文件，**尚未经用户评审**）
+
+- `docs/project-master-plan.md`：范围、W0–W9 波次、Gate 0–4 定义。
+- `docs/adr/ADR-001-technology-stack.md`：推荐技术选型（**待用户确认**）。
+- `docs/design/payroll-engine.md`：薪资引擎设计，含 20 条黄金用例。
+- `docs/reviews/phase0-requirements-review-v1.md`：需求评审记录（状态：待评审）。
+- `README.md` / `.gitignore` / `IDEA.md`(已脱敏)。
+
+### 1.3 未验证 / 未开始（不得表述为完成）
+
+- ❌ 任何业务代码（HRMMS 模块、前后端应用）
+- ❌ 任何镜像构建
+- ❌ 任何服务器写入操作（本次仅只读巡检）
+- ❌ 数据库、容器、网络的实际运行态
+- ❌ 任何测试执行（单元/集成/E2E 均未运行，因为无代码）
+- ❌ 远程 Git 仓库（`IDEA.md` 记「仓库待新建」，**未创建**）
+- ❌ 生产/预发布环境（`待确认`）
+
+---
+
+## 2. 波次状态
+
+| 波次 | 名称 | 状态 | 阻断项 |
+|---|---|---|---|
+| W0 | 工程基座 | ⬜ 未开始 | Gate 2 未授权 |
+| W1 | 系统基座（组织/权限/会话/审计） | ⬜ 未开始 | Gate 2 未授权 |
+| W2 | 审批流引擎 | ⬜ 未开始 | Gate 2 未授权 |
+| W3 | 人事管理（含合同） | ⬜ 未开始 | Gate 2 未授权 |
+| W4 | 考勤管理 + 外部导入接口 | ⬜ 未开始 | Gate 2 未授权 |
+| W5 | 薪资管理 | ⬜ 未开始 | Gate 2 未授权 |
+| W6 | 社保福利 | ⬜ 未开始 | Gate 2 未授权 |
+| W7 | 培训管理 | ⬜ 未开始 | Gate 2 未授权 |
+| W8 | 员工端 | ⬜ 未开始 | Gate 2 未授权 |
+| W9 | 集成验收 | ⬜ 未开始 | Gate 2 未授权 |
+
+---
+
+## 3. 本次会话发现的待办前置动作（部署前必须完成）
+
+| # | 事项 | 状态 |
+|---|---|---|
+| A1 | 服务器安装 `docker-compose-plugin`（否则无法满足 IDEA.md 的 compose 部署要求） | ⬜ 未执行（需 Gate 2 后随 W0 一并执行） |
+| A2 | 与既有服务隔离方案定稿（端口/卷/内存限额，见 `runtime-and-delivery-baseline.md`） | 📄 设计中 |
+| A3 | 服务器 SSH 改密钥登录、轮换已暴露的 root 口令 | ⬜ 待用户决定 |
+| A4 | 创建 GitHub 私有仓库并回填地址 | ⬜ 待用户提供仓库名与归属 |
+| A5 | 确认云安全组策略（当前 `iptables INPUT policy ACCEPT`，完全依赖云安全组） | ⬜ 待确认 |
+
+---
+
+## 4. 下一动作（阻塞于用户）
+
+**需要用户裁定才能继续：**
+
+1. **技术选型**：是否采纳 ADR-001 推荐方案（Python 3.12 + FastAPI + PostgreSQL 16 + Celery + React 18 + Ant Design 5，模块化单体）。
+2. **待决策清单**：`docs/requirements/open-questions.md` 中标记为阻断项的条目。
+3. **业务口径确认**：9 条默认薪资/考勤口径是否与实际一致。
+4. **开工授权**：Gate 2 明确指令。
+
+> 在获得 Gate 2 授权前，**不编写业务代码、不构建镜像、不部署、不推送远程仓库**。

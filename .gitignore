@@ -1,0 +1,72 @@
+# ===== 凭据与秘密：绝不入库（IDEA.md 强制要求）=====
+.env
+.env.*
+!.env.example
+*.env.local
+secrets/
+*.local.md
+local-secrets*.md
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+*_password*
+*_secret*
+*.keystore
+docker/secrets/
+
+# ===== 数据库与数据备份：绝不入库 =====
+*.sql
+*.sql.gz
+*.dump
+*.tar.gz.bak
+backups/
+dump/
+pgdata/
+data/postgres/
+
+# ===== 考勤/薪资导入原始数据：含员工个人信息，绝不入库 =====
+*.csv
+*.xlsx
+*.xls
+/import/
+/exports/
+raw_payload*
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# ===== 前端 =====
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-lock.yaml.bak
+
+# ===== 运行时与临时 =====
+*.log
+logs/
+tmp/
+.cache/
+.DS_Store
+
+# ===== 开发者本地 =====
+.idea/
+.vscode/
+*.swp
