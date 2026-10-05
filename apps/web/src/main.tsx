@@ -7,7 +7,7 @@ import App from './App'
 import './index.css'
 
 // 中文界面（IDEA.md：默认简体中文）
-ConfigProvider 的 locale 与主题在此统一，避免各页面重复配置
+// locale 与主题统一在此配置，避免各页面重复设置
 const container = document.getElementById('root')
 if (!container) throw new Error('缺少 #root 挂载点')
 
