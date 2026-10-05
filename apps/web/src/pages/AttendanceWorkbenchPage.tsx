@@ -183,7 +183,7 @@ export default function AttendanceWorkbenchPage() {
         description="考勤数据由外部系统导入。修改排班后重新计算，结果始终一致，可放心重复执行。"
       />
 
-      {error && <ErrorState error={error} onRetry={load} />}
+      {error !== null && <ErrorState error={error} onRetry={load} />}
       {loading && <LoadingSkeleton rows={6} />}
 
       {!loading && !error && (
