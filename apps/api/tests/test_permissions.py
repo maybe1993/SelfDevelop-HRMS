@@ -2,6 +2,8 @@
 
 对应 docs/design/rbac-and-security-design.md，覆盖 INV-040/041/043。
 """
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from app.services.permissions import (
@@ -131,8 +133,20 @@ class TestEmployeeAccess:
     def test_no_scope_denied(self):
         assert self.access(p(), 4, 10) is False
 
-    def test_target_without_department_denied(self):
-        assert self.access(p(scopes=[(SCOPE_COMPANY, frozenset())]), 4, None) is False
+    def test_company_scope_sees_employee_without_department(self):
+        """全公司范围的管理员应能看到尚未分配部门的员工。
+
+        反过来设计会让这类记录对所有人不可见，成为"孤儿数据"，
+        比"多看到一条无部门记录"的风险更大。
+        """
+        assert self.access(p(scopes=[(SCOPE_COMPANY, frozenset())]), 4, None) is True
+
+    def test_dept_scope_denied_when_target_has_no_department(self):
+        """部门范围的用户不应看到无部门归属的员工（无法判定其是否属于本部门）。"""
+        assert self.access(p(scopes=[(SCOPE_DEPT, frozenset())]), 4, None) is False
+
+    def test_self_scope_denied_for_other_without_department(self):
+        assert self.access(p(scopes=[(SCOPE_SELF, frozenset())]), 4, None) is False
 
 
 class TestFieldMasking:

@@ -68,7 +68,7 @@ class TestLockoutPolicy:
 
     def test_naive_datetime_treated_as_utc(self):
         """服务器时区差异不应导致锁定判断错误。"""
-        naive_future = datetime.utcnow() + timedelta(minutes=5)
+        naive_future = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5)
         assert is_locked(LockoutState(failed_attempts=5, locked_until=naive_future)) is True
 
     def test_register_failure_below_threshold_no_lock(self):
