@@ -12,6 +12,12 @@ ENV PIP_NO_CACHE_DIR=1 \
 
 WORKDIR /build
 
+# 使用国内 PyPI 镜像加速（实测：阿里云 2.16MB/s vs 官方 139KB/s，约 15 倍）。
+# 这是**网络源**层面的加速，不改变任何依赖能力或版本约束。
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
+    PIP_TRUSTED_HOST=mirrors.aliyun.com
+
 # 预装编译工具链：多数依赖有预编译 wheel，但不应把"必须没有编译工具"
 # 当作前提。遇到无 wheel 的依赖时应能正常从源码构建，而不是直接失败。
 RUN apt-get update && apt-get install -y --no-install-recommends \
