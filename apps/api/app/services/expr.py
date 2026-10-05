@@ -250,13 +250,17 @@ def evaluate(node: tuple, variables: dict, steps: list[int] | None = None) -> ob
         if op == "not":
             return not _to_bool(evaluate(node[2], variables, steps))
         left = _to_bool(evaluate(node[2], variables, steps))
-        # 短路求值
-        if op == "and" and not left:
-            return False
-        if op == "or" and left:
-            return True
-        right = _to_bool(evaluate(node[3], variables, steps))
-        return left and right
+        if op == "and":
+            # 短路：左假直接返回，无需计算右侧（右侧可能抛异常）
+            if not left:
+                return False
+            return _to_bool(evaluate(node[3], variables, steps))
+        if op == "or":
+            # 短路：左真直接返回
+            if left:
+                return True
+            return _to_bool(evaluate(node[3], variables, steps))
+        raise ExpressionError(f"未知逻辑运算符：{op}")
     if kind == "binary":
         op = node[1]
         left = evaluate(node[2], variables, steps)
