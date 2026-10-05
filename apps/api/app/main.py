@@ -16,6 +16,8 @@ from fastapi.responses import JSONResponse
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.api.auth import ApiError, router as auth_router
+from app.api.deps import Forbidden, NotFound, Unauthenticated
+from app.api.org import router as org_router
 
 configure_logging()
 logger = get_logger("hrms.api")
@@ -135,6 +137,31 @@ async def api_error_handler(request: Request, exc: "ApiError"):
     )
 
 
+@app.exception_handler(Unauthenticated)
+async def unauth_handler(request: Request, exc: Unauthenticated):
+    """未登录：401。"""
+    return JSONResponse(
+        status_code=401, content={"code": "UNAUTHENTICATED", "message": exc.message}
+    )
+
+
+@app.exception_handler(Forbidden)
+async def forbidden_handler(request: Request, exc: Forbidden):
+    """功能权限不足：403。"""
+    return JSONResponse(
+        status_code=403,
+        content={"code": "FORBIDDEN", "message": exc.message, "permission": exc.permission},
+    )
+
+
+@app.exception_handler(NotFound)
+async def notfound_handler(request: Request, exc: NotFound):
+    """资源不存在或无权访问：统一 404，避免泄露存在性（INV-041）。"""
+    return JSONResponse(
+        status_code=404, content={"code": "NOT_FOUND", "message": exc.message}
+    )
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_handler(request: Request, exc: RequestValidationError):
     """把校验错误回填到具体字段，便于前端定位（见页面设计 §3.2）。"""
@@ -152,6 +179,7 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 
 
 app.include_router(auth_router)
+app.include_router(org_router)
 
 
 @app.get("/healthz", tags=["system"])

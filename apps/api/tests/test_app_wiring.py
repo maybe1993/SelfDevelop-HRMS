@@ -50,6 +50,12 @@ class TestRoutesRegistered:
 
         assert path in _paths(app)
 
+    @pytest.mark.parametrize("path", ["/api/v1/departments", "/api/v1/employees"])
+    def test_org_routes(self, path):
+        from app.main import app
+
+        assert path in _paths(app)
+
 
 class TestExceptionHandlers:
     def test_api_error_handler_registered(self):
@@ -59,6 +65,14 @@ class TestExceptionHandlers:
         from app.api.auth import ApiError
 
         assert ApiError in app.exception_handlers
+
+    @pytest.mark.parametrize("exc_name", ["Unauthenticated", "Forbidden", "NotFound"])
+    def test_security_exception_handlers_registered(self, exc_name):
+        """认证/授权/404 处理器必须注册，否则权限判定会以 500 暴露。"""
+        from app.main import app
+        import app.api.deps as deps
+
+        assert getattr(deps, exc_name) in app.exception_handlers
 
 
 def _paths(app) -> list[str]:
