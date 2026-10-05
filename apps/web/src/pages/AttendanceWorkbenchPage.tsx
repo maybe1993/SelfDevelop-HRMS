@@ -9,11 +9,11 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, App, Badge, Button, Card, Col, Descriptions, Empty, Form, Input,
+  Alert, App, Badge, Button, Card, Col, Empty, Form, Input,
   InputNumber, Modal, Row, Segmented, Space, Statistic, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import {
-  CalendarOutlined, ReloadOutlined, PlusOutlined, WarningOutlined,
+  CalendarOutlined, ReloadOutlined, PlusOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { schedulingApi, type DailyAttendance, type Shift } from '../api/scheduling'
@@ -24,7 +24,7 @@ import {
   ErrorState, LoadingSkeleton, NoResultEmpty, PageHeader,
 } from '../components/States'
 
-const { Text, Paragraph } = Typography
+const { Text } = Typography
 const TODAY = new Date()
 
 export default function AttendanceWorkbenchPage() {
@@ -33,7 +33,6 @@ export default function AttendanceWorkbenchPage() {
   const [view, setView] = useState<'calendar' | 'table'>('calendar')
   const [shifts, setShifts] = useState<Shift[]>([])
   const [rows, setRows] = useState<DailyAttendance[]>([])
-  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [calculating, setCalculating] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -57,7 +56,6 @@ export default function AttendanceWorkbenchPage() {
       ])
       setShifts(shiftList)
       setRows(daily.items)
-      setTotal(daily.total)
     } catch (e) {
       setError(e)
     } finally {
@@ -84,7 +82,10 @@ export default function AttendanceWorkbenchPage() {
   const recalc = async () => {
     setCalculating(true)
     try {
-      const res = await schedulingApi.recalculate(range)
+      const res = await schedulingApi.recalculate({
+        start_date: range.start,
+        end_date: range.end,
+      })
       toast.success(res.message)
       await load()
     } catch (e) {
@@ -117,8 +118,12 @@ export default function AttendanceWorkbenchPage() {
         name: String(values.name),
         start_minute: Number(values.start_minute),
         end_minute: Number(values.end_minute),
-        break_start_minute: values.break_start_minute ?? null,
-        break_end_minute: values.break_end_minute ?? null,
+        break_start_minute:
+          values.break_start_minute === undefined
+            ? null
+            : Number(values.break_start_minute),
+        break_end_minute:
+          values.break_end_minute === undefined ? null : Number(values.break_end_minute),
         late_tolerance_minutes: Number(values.late_tolerance_minutes ?? 0),
         early_tolerance_minutes: Number(values.early_tolerance_minutes ?? 0),
       })
@@ -206,7 +211,7 @@ export default function AttendanceWorkbenchPage() {
             <Col xs={12} sm={8} lg={4}>
               <Card size="small">
                 <Statistic
-                  title={<Space size={4}>旷工<WarningOutlined /></Space>}
+                  title="旷工"
                   value={summary.absentDays}
                   suffix="天"
                   valueStyle={{ color: summary.absentDays > 0 ? '#cf1322' : undefined }}
