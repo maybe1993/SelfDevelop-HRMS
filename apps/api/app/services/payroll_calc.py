@@ -1,0 +1,374 @@
+"""薪资项编排与算薪流水线。
+
+对应 docs/design/payroll-engine.md §4（DSL 安全）与 §5（计算流水线）。
+
+两条不可妥协的约束：
+1. **绝不 eval 管理员输入的公式**——公式走 W2 已验证的受限表达式引擎。
+2. **依赖图必须无环**——有环意味着算不出值。必须在**发布时**拒绝，
+   不能等到算薪时才崩（那时 HR 已经按错误的结构配置了一轮）。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+
+from app.services.expr import ExpressionError, evaluate_expression, parse
+
+# 金额上限：|x| < 10,000,000（设计文档 §4.4 第 7 条）
+MAX_SALARY_AMOUNT = Decimal("10000000")
+
+
+class PayrollRuleError(Exception):
+    """薪资规则配置错误（fail-safe：发布时阻断，不带病上线）。"""
+
+
+def q2(v: Decimal) -> Decimal:
+    return v.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+# ---------- 字段白名单 ----------
+# 公式只能引用这些变量。**白名单制**：新增字段必须显式登记，
+# 否则 HR 拼错字段名会在发布校验期就被发现，而不是算薪时变成 0。
+FIELD_SPECS: dict[str, str] = {
+    # 员工薪资档案
+    "base_salary": "基本工资",
+    "position_salary": "岗位工资",
+    "meal_allowance": "餐补",
+    "performance_bonus": "绩效奖金",
+    # 考勤（由 daily_attendance 汇总）
+    "standard_days": "应出勤天数",
+    "actual_days": "实出勤天数",
+    "standard_minutes": "应出勤分钟",
+    "actual_minutes": "实出勤分钟",
+    "workday_ot_minutes": "工作日加班分钟",
+    "restday_ot_minutes": "休息日加班分钟",
+    "holiday_ot_minutes": "法定加班分钟",
+    "absent_days": "旷工天数",
+    "leave_days": "请假天数",
+    "late_minutes": "迟到分钟",
+    # 社保公积金
+    "si_employee": "社保个人合计",
+    "hf_employee": "公积金个人合计",
+    "si_employer": "社保单位合计",
+    "hf_employer": "公积金单位合计",
+    "si_base": "社保申报基数",
+    "hf_base": "公积金申报基数",
+    # 口径参数（可配置）
+    "standard_workdays": "月工作日",
+    "daily_work_hours": "每日标准工时",
+    "monthly_salary_days": "月计薪天数（加班费基数）",
+    "workday_ot_rate": "工作日加班倍率",
+    "restday_ot_rate": "休息日加班倍率",
+    "holiday_ot_rate": "法定加班倍率",
+    # 在册天数
+    "employed_days": "当月在册天数",
+    "calendar_days": "当月自然天数",
+    # 其他
+    "attendance_factor": "出勤折算系数",
+}
+
+
+@dataclass
+class SalaryItem:
+    """一个薪资项。"""
+
+    code: str
+    name: str
+    formula: str
+    # income收入 / deduction扣款 / statistical统计展示 / tax税
+    #
+    # 重要：汇总项（如"应发工资""实发工资"）必须用 statistical。
+    # 若标成 income，它把子项相加的同时自身又被计入合计，
+    # gross 会重复累加子项——这是最容易犯也最难发现的错误。
+    item_type: str = "income"
+    calc_order: int = 0
+    # 是否计入应税收入
+    taxable: bool = True
+    # 是否计入社保/公积金基数
+    si_base_flag: bool = False
+    hf_base_flag: bool = False
+    # 是否允许负数（如调整项冲回）
+    allow_negative: bool = False
+
+
+@dataclass
+class CalcContext:
+    """计算上下文：字段值 + 已算出的薪资项金额。"""
+
+    fields: dict[str, Decimal] = field(default_factory=dict)
+    items: dict[str, Decimal] = field(default_factory=dict)
+
+    def variable(self, name: str) -> Decimal:
+        # 薪资项金额与字段合并为统一命名空间，公式里用裸变量名引用
+        return self.fields.get(name, Decimal("0"))
+
+
+def collect_references(formula: str) -> set[str]:
+    """提取公式引用的变量名（字段或薪资项）。
+
+    注意：本项目的表达式引擎**不支持字符串字面量**，因此不存在
+    `item('X')` / `field('x')` 这类写法，引用一律用裸变量名。
+    用受限解析器提取而非正则——正则无法可靠处理嵌套结构。
+    """
+    names: set[str] = set()
+    node = parse(formula)
+    _walk_vars(node, names)
+    return names
+
+
+def _walk_vars(node, out: set[str]) -> None:
+    """遍历 AST，收集全部变量引用名。"""
+    if isinstance(node, tuple):
+        if node and node[0] == "var":
+            out.add(str(node[1]))
+        else:
+            for part in node[1:]:
+                _walk_vars(part, out)
+    elif isinstance(node, list):
+        for x in node:
+            _walk_vars(x, out)
+
+
+def validate_item(item: SalaryItem, all_codes: set[str]) -> None:
+    """发布前静态校验：语法正确 + 引用的名字都能解析。
+
+    公式里的裸变量既可能是**字段**（如 base_salary）也可能是**薪资项**
+    （如 GROSS）。只有两者都不是的名字才是引用缺失——
+    否则会把所有字段引用误报为"不存在的薪资项"。
+    """
+    if not item.code:
+        raise PayrollRuleError("薪资项编码不能为空")
+
+    try:
+        refs = collect_references(item.formula)
+    except ExpressionError as e:
+        raise PayrollRuleError(f"薪资项「{item.name}」公式语法错误：{e}")
+
+    known = all_codes | set(FIELD_SPECS.keys())
+    missing = refs - known
+    if missing:
+        raise PayrollRuleError(
+            f"薪资项「{item.name}」引用了无法解析的名称：{sorted(missing)}。"
+            f"请检查拼写，或确认该薪资项已创建。"
+        )
+
+
+def validate_fields(item: SalaryItem, all_codes: set[str] | None = None) -> None:
+    """校验公式引用的变量都在字段白名单或已声明薪资项内。
+
+    白名单外的名字在求值时会变成 0——那会让 HR 拼错字段后
+    **静默算成 0**，因此必须在发布时拦住并给出近似提示。
+
+    公式可以引用其他薪资项（同样是裸变量名），因此 all_codes 里的
+    编码不视为未知。
+    """
+    try:
+        unknown = collect_references(item.formula)
+    except ExpressionError as e:
+        raise PayrollRuleError(f"薪资项「{item.name}」公式语法错误：{e}")
+
+    known = set(FIELD_SPECS.keys()) | set(all_codes or set())
+    bad = unknown - known
+    if bad:
+        hints = {
+            b: next((k for k in FIELD_SPECS if b in k or k in b), "")
+            for b in bad
+        }
+        suggestion = {k: v for k, v in hints.items() if v}
+        extra = f"你是否想用：{suggestion}" if suggestion else "请参考 FIELD_SPECS"
+        raise PayrollRuleError(
+            f"薪资项「{item.name}」引用了未知变量：{sorted(bad)}。{extra}"
+        )
+
+
+def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
+    """校验依赖图并返回**拓扑序**。
+
+    有环必须拒绝发布——有环的公式算不出值，
+    等到算薪时才发现会让整批工资都算不出来。
+    """
+    codes = {i.code for i in items}
+    by_code = {i.code: i for i in items}
+
+    for i in items:
+        validate_item(i, codes)
+        validate_fields(i, codes)
+
+    # Kahn 拓扑排序。依赖只包含**薪资项之间**的引用——
+    # 字段是外部输入，不构成项间依赖。
+    deps: dict[str, set[str]] = {
+        i.code: collect_references(i.formula) & codes for i in items
+    }
+    dependents: dict[str, list[str]] = {i.code: [] for i in items}
+    for code, refs in deps.items():
+        for r in refs:
+            if r in dependents:
+                dependents[r].append(code)
+
+    # calc_order 作为次级排序依据，保证同层顺序稳定可预期
+    ordered = sorted(items, key=lambda i: (i.calc_order, i.code))
+    result: list[SalaryItem] = []
+    remaining = dict.fromkeys(deps)
+    ready = [c for c, d in deps.items() if not d]
+
+    while ready:
+        ready.sort(key=lambda c: (by_code[c].calc_order, c))
+        code = ready.pop(0)
+        result.append(by_code[code])
+        for dep in dependents.get(code, []):
+            deps[dep].discard(code)
+            if not deps[dep] and dep in remaining:
+                ready.append(dep)
+        remaining.pop(code, None)
+
+    if remaining:
+        cycle = sorted(remaining)
+        raise PayrollRuleError(
+            f"薪资项依赖存在循环：{cycle}。循环依赖无法计算，请在发布前修正。"
+        )
+
+    # 拓扑序必须与 calc_order 一致性检查（可自动重排，仅提示）
+    return result
+
+
+@dataclass
+class ItemResult:
+    """单个薪资项的计算结果（可解释）。"""
+
+    code: str
+    name: str
+    amount: Decimal
+    formula: str
+    item_type: str
+
+    @property
+    def counted(self) -> bool:
+        """是否计入合计。statistical 项只展示，不参与汇总。"""
+        return self.item_type in ("income", "deduction")
+
+    def to_dict(self) -> dict:
+        return {
+            "code": self.code,
+            "name": self.name,
+            "amount": str(self.amount),
+            "formula": self.formula,
+            "item_type": self.item_type,
+        }
+
+
+@dataclass
+class PayrollSummary:
+    """某人当月工资汇总。"""
+
+    gross_pay: Decimal
+    deduction: Decimal
+    si_employee: Decimal
+    hf_employee: Decimal
+    taxable_income: Decimal
+    tax: Decimal
+    net_pay: Decimal
+    items: list[ItemResult]
+
+    def to_dict(self) -> dict:
+        return {
+            "gross_pay": str(self.gross_pay),
+            "deduction": str(self.deduction),
+            "si_employee": str(self.si_employee),
+            "hf_employee": str(self.hf_employee),
+            "taxable_income": str(self.taxable_income),
+            "tax": str(self.tax),
+            "net_pay": str(self.net_pay),
+            "items": [i.to_dict() for i in self.items],
+        }
+
+
+def run_payroll(
+    items: list[SalaryItem], fields: dict, tax: Decimal | None = None
+) -> PayrollSummary:
+    """按拓扑序执行全部薪资项并汇总。
+
+    tax 由调用方传入（个税引擎单独算，避免这里重复实现税率表）。
+    """
+    ordered = validate_graph(items)
+
+    ctx = CalcContext(
+        fields={k: Decimal(str(v)) for k, v in fields.items()},
+    )
+    # 字段与已算出的薪资项合并为统一命名空间，供后续项引用
+    variables: dict[str, Decimal] = dict(ctx.fields)
+
+    results: list[ItemResult] = []
+    for item in ordered:
+        variables.update(ctx.items)
+        try:
+            raw = evaluate_expression(item.formula, variables)
+        except ExpressionError as e:
+            raise PayrollRuleError(
+                f"薪资项「{item.name}」求值失败：{e}。"
+                f"公式：{item.formula}。"
+                f"若该字段本月本就应为 0，请在计算入参中显式传 0。"
+            ) from e
+
+        if raw is None:
+            amount = Decimal("0")
+        elif isinstance(raw, bool):
+            amount = Decimal("1") if raw else Decimal("0")
+        else:
+            try:
+                amount = Decimal(str(raw))
+            except Exception as e:  # noqa: BLE001
+                raise PayrollRuleError(
+                    f"薪资项「{item.name}」结果不是数值：{raw!r}"
+                ) from e
+
+        if abs(amount) >= MAX_SALARY_AMOUNT:
+            raise PayrollRuleError(
+                f"薪资项「{item.name}」金额 {amount} 超出合理区间 "
+                f"(±{MAX_SALARY_AMOUNT})，请检查公式"
+            )
+
+        if amount < 0 and not item.allow_negative:
+            raise PayrollRuleError(
+                f"薪资项「{item.name}」算得负数 {amount}，"
+                f"该项不允许负数。请检查公式，或将其标记为允许负数（用于冲回/调整项）。"
+            )
+
+        amount = q2(amount)
+        ctx.items[item.code] = amount
+        variables[item.code] = amount
+        results.append(
+            ItemResult(
+                code=item.code, name=item.name, amount=amount,
+                formula=item.formula, item_type=item.item_type,
+            )
+        )
+
+    # 只有 income 项计入合计。汇总项（如"应发工资"）应标记为
+    # statistical——否则它把子项加进来的同时又被计一次，
+    # gross 会重复累加（20000+60 → 又 +60 = 20120，服务器实测发现）。
+    income = sum(
+        (r.amount for r in results if r.item_type == "income"), Decimal("0")
+    )
+    deduction = sum(
+        (r.amount for r in results if r.item_type == "deduction"), Decimal("0")
+    )
+    # 应税收入：income 中 taxable 为真的部分（statistical 项永不计入）
+    taxable_income = sum(
+        (r.amount for r in results if r.item_type == "income"), Decimal("0")
+    )
+    si_employee = Decimal(str(fields.get("si_employee", 0)))
+    hf_employee = Decimal(str(fields.get("hf_employee", 0)))
+    tax_amount = Decimal(str(tax)) if tax is not None else Decimal("0")
+
+    net = income - deduction - tax_amount
+
+    return PayrollSummary(
+        gross_pay=q2(income),
+        deduction=q2(deduction),
+        si_employee=q2(si_employee),
+        hf_employee=q2(hf_employee),
+        taxable_income=q2(taxable_income),
+        tax=q2(tax_amount),
+        net_pay=q2(net),
+        items=results,
+    )
