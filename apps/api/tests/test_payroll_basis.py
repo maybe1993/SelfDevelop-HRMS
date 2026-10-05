@@ -79,8 +79,13 @@ class TestOvertimePay:
         assert overtime_pay(Decimal("8"), OVERTIME_MULTIPLIERS["holiday"], Decimal("125.00")) == Decimal("3000.00")
 
     def test_unknown_type_raises(self):
+        """传入非数字倍率必须抛 ValueError（可读错误），而非 decimal 底层异常。"""
         with pytest.raises(ValueError):
             overtime_pay(Decimal("8"), "makeup", Decimal("125.00"))
+
+    def test_negative_multiplier_raises(self):
+        with pytest.raises(ValueError):
+            overtime_pay(Decimal("8"), Decimal("-1"), Decimal("125.00"))
 
 
 class TestAbsentDeduction:

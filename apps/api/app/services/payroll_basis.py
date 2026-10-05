@@ -71,8 +71,18 @@ def overtime_pay(
     """加班费 = 工时 × 时薪 × 倍率。
 
     倍率由调用方从生效日期化的倍率表解析后传入，本函数不内置任何倍率。
+
+    Raises:
+        ValueError: 倍率不是有效数字（如传入了类型名而非倍率值），
+            或为负数。避免 decimal.InvalidOperation 这种难以定位的底层异常。
     """
-    return _money(Decimal(hours) * Decimal(rate) * Decimal(multiplier))
+    try:
+        m = Decimal(multiplier)
+    except (TypeError, ValueError, ArithmeticError) as exc:
+        raise ValueError(f"加班倍率必须是有效数字，收到：{multiplier!r}") from exc
+    if m < 0:
+        raise ValueError(f"加班倍率不能为负，收到：{multiplier!r}")
+    return _money(Decimal(hours) * Decimal(rate) * m)
 
 
 def piecework_amount(quantity: Decimal, unit_price: Decimal) -> Decimal:

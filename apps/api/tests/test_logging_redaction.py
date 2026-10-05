@@ -56,7 +56,8 @@ class TestRedact:
 
     def test_key_case_insensitive(self):
         assert redact({"PassWord": "x"})["PassWord"] == "***"
-        assert redact({"ID_CARD": "310101199001011234"})["ID_CARD"].count("*") == 13
+        # 大写强敏感键同样完全掩码（服务器实测确认）
+        assert redact({"ID_CARD": "310101199001011234"})["ID_CARD"] == "***"
 
     def test_keeps_non_sensitive(self):
         r = redact({"employee_no": "E0001", "status": "active"})
