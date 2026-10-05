@@ -111,7 +111,9 @@ services:
         condition: service_started
     networks: [hrnet]
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost/healthz || exit 1"]
+      # 必须显式用 127.0.0.1：容器内 nginx 默认监听 IPv6，
+      # 用 localhost 探测会解析到 IPv4 导致 Connection refused（实测踩坑）。
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
