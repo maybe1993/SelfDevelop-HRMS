@@ -1,11 +1,9 @@
 # 多阶段构建：API / Worker 共用镜像
 #
-# 优化要点（针对 4vCPU 共享型实例）：
-#   1. **不装 build-essential**。本项目依赖均有 manylinux x86_64 预编译 wheel，
-#      装编译器会额外拉取约 500MB 构建链，在共享 CPU 上构建极慢。
-#      若将来引入无 wheel 的依赖，需再在 builder 阶段加编译工具。
-#   2. builder 只装依赖，runtime 不带编译链，镜像更小、攻击面更小。
-#   3. 非 root 运行。
+# 设计原则：**功能与正确性优先**。
+# 服务器构建慢属于基础设施问题，不应通过削减依赖能力（如禁用源码编译）
+# 来"优化"——否则等于为了构建速度牺牲系统的可扩展性。
+# 慢的正确解法是构建缓存与后台构建，而不是让镜像装不上该装的依赖。
 
 FROM python:3.12-slim AS builder
 
@@ -14,11 +12,16 @@ ENV PIP_NO_CACHE_DIR=1 \
 
 WORKDIR /build
 
+# 预装编译工具链：多数依赖有预编译 wheel，但不应把"必须没有编译工具"
+# 当作前提。遇到无 wheel 的依赖时应能正常从源码构建，而不是直接失败。
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY apps/api/requirements.txt ./requirements.txt
 
-# --only-binary=:all: 强制使用预编译 wheel；若无 wheel 直接失败，
-# 而不是悄悄回落到源码编译（那会拖慢构建并掩盖依赖问题）。
-RUN pip install --no-cache-dir --prefix=/install --only-binary=:all: -r requirements.txt
+# 正常安装，允许在必要时回落到源码编译。不加 --only-binary 限制。
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 
 FROM python:3.12-slim AS runtime
@@ -40,6 +43,7 @@ RUN groupadd --system app && useradd --system --gid app --home /app app
 
 WORKDIR /app
 
+# 依赖来自 builder；运行阶段不带编译链（镜像更小、攻击面更小）
 COPY --from=builder /install /usr/local
 COPY apps/api/app ./app
 COPY apps/api/alembic.ini ./alembic.ini
