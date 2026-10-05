@@ -39,7 +39,15 @@ export function AppShell({ user, onLogout, children }: Props) {
   const items = [
     { key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> },
     ...(isSuper || user.permissions.includes('employee:read')
-      ? [{ key: '/employees', icon: <TeamOutlined />, label: <Link to="/employees">员工花名册</Link> }]
+      ? [{
+          key: '/hr',
+          icon: <TeamOutlined />,
+          label: '人事管理',
+          children: [
+            { key: '/employees', label: <Link to="/employees">员工花名册</Link> },
+            { key: '/hr/roster', label: <Link to="/hr/roster">人事档案与合同</Link> },
+          ],
+        }]
       : []),
     ...(isSuper || user.permissions.includes('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]

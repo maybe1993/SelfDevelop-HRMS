@@ -1,0 +1,174 @@
+/**
+ * 人事管理 API 客户端。
+ *
+ * 字段名与后端 hr.py 保持一致。薪资相关字段无权时后端会拒绝或脱敏，
+ * 前端不做任何本地金额计算——金额只能由服务端算。
+ */
+import { api } from './client'
+
+export interface RosterItem {
+  id: number
+  employee_no: string
+  name: string
+  department_id: number | null
+  position_name: string | null
+  status: string
+  status_label: string
+  hire_date: string | null
+  leave_date: string | null
+  tenure: { days: number; years: number; months: number; text: string } | null
+  contract: {
+    contract_no: string
+    end_date: string | null
+    days_left: number | null
+  } | null
+}
+
+export interface Position {
+  id: number
+  code: string
+  name: string
+  level: number
+  department_id: number | null
+  status: string
+}
+
+export interface ExpiringContract {
+  employee_id: number
+  employee_name: string
+  contract_no: string
+  status: string
+  end_date: string | null
+  days_left: number | null
+}
+
+/** 生命周期动作。与后端 hr_lifecycle 的事件名一致。 */
+export type LifecycleAction = 'hire' | 'confirm' | 'transfer' | 'rehire' | 'resign'
+
+export const hrApi = {
+  roster: (params: {
+    keyword?: string
+    department_id?: number
+    status?: string
+    page?: number
+    page_size?: number
+  }) => {
+    const qs = new URLSearchParams()
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v))
+    }
+    return api.get<{ total: number; items: RosterItem[] }>(`/v1/hr/roster?${qs.toString()}`)
+  },
+
+  listPositions: () => api.get<Position[]>('/v1/hr/positions'),
+
+  createPosition: (body: { code: string; name: string; level?: number; department_id?: number | null }) =>
+    api.post<Position>('/v1/hr/positions', body),
+
+  /** 入职 */
+  createEmployee: (body: {
+    employee_no: string
+    name: string
+    hire_date: string
+    department_id?: number | null
+    position_id?: number | null
+  }) => api.post<{ id: number; employee_no: string; status: string }>('/v1/hr/employees', body),
+
+  /** 转正 / 调动 / 离职 / 返聘 */
+  lifecycle: (
+    employeeId: number,
+    body: {
+      action: LifecycleAction
+      effective_date: string
+      department_id?: number | null
+      position_id?: number | null
+      reason?: string | null
+    },
+  ) =>
+    api.post<{
+      employee_id: number
+      status_before: string
+      status_after: string
+      status_label: string
+      message: string
+    }>(`/v1/hr/employees/${employeeId}/lifecycle`, body),
+
+  expiringContracts: (warnDays = 30) =>
+    api.get<ExpiringContract[]>(`/v1/hr/contracts/expiring?warn_days=${warnDays}`),
+
+  createContract: (
+    employeeId: number,
+    body: {
+      contract_no: string
+      start_date: string
+      end_date?: string | null
+      contract_type?: string
+    },
+  ) =>
+    api.post<{ id: number; message: string }>(`/v1/hr/contracts?employee_id=${employeeId}`, body),
+
+  /** 薪资档案（年薪逐人配置）。金额由后端以 Decimal 处理。 */
+  upsertSalaryProfile: (
+    employeeId: number,
+    body: {
+      effective_from: string
+      monthly_salary?: number | null
+      annual_salary?: number | null
+      annual_payout_mode?: string
+      monthly_payout_ratio?: number
+    },
+  ) =>
+    api.put<{ message: string }>(`/v1/hr/employees/${employeeId}/salary-profile`, body),
+}
+
+export const STATUS_META: Record<string, { text: string; color: string }> = {
+  probation: { text: '试用期', color: 'orange' },
+  active: { text: '在职', color: 'green' },
+  left: { text: '已离职', color: 'default' },
+}
+
+export const ACTION_META: Record<LifecycleAction, { text: string; danger?: boolean }> = {
+  hire: { text: '入职' },
+  confirm: { text: '转正' },
+  transfer: { text: '调动' },
+  resign: { text: '离职', danger: true },
+  rehire: { text: '返聘' },
+}
+
+/** 当前状态下**可执行**的动作。
+ *  前端据此隐藏非法按钮，减少用户提交后才被拒的挫败感。
+ *  注意：服务端仍会独立校验（前端隐藏不是安全边界）。
+ */
+export function availableActions(status: string): LifecycleAction[] {
+  switch (status) {
+    case 'probation':
+      return ['confirm', 'transfer', 'resign']
+    case 'active':
+      return ['transfer', 'resign']
+    case 'left':
+      return ['rehire']
+    default:
+      return []
+  }
+}
+
+/** 合同剩余天数的紧迫度分级。 */
+export function contractUrgency(daysLeft: number | null): {
+  text: string
+  color: string
+  level: 'none' | 'normal' | 'soon' | 'urgent' | 'expired'
+} {
+  if (daysLeft === null || daysLeft === undefined) {
+    return { text: '无固定期限', color: 'default', level: 'none' }
+  }
+  if (daysLeft < 0) {
+    return { text: `已过期 ${Math.abs(daysLeft)} 天`, color: 'red', level: 'expired' }
+  }
+  if (daysLeft <= 7) {
+    return { text: `${daysLeft} 天后到期`, color: 'red', level: 'urgent' }
+  }
+  if (daysLeft <= 30) {
+    return { text: `${daysLeft} 天后到期`, color: 'orange', level: 'soon' }
+  }
+  return { text: `${daysLeft} 天后到期`, color: 'default', level: 'normal' }
+}

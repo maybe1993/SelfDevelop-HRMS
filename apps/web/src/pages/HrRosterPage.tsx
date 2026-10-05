@@ -1,0 +1,447 @@
+/**
+ * 人事花名册页（增强版）。
+ *
+ * 与 EmployeesPage 的区别：这里返回**派生字段**（司龄、合同剩余天数），
+ * HR 最常查的这些信息不用自己算。
+ *
+ * 易用性要点：
+ * - 合同到期用颜色分级 + 「还剩 N 天」，紧急程度直观
+ * - 按状态只显示**合法**的操作按钮，减少提交后才被拒的挫败
+ * - 离职是高风险操作，必须二次确认并要求填原因
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space,
+  Table, Tag, Tooltip, Typography,
+} from 'antd'
+import {
+  ExclamationCircleOutlined, ReloadOutlined, UserAddOutlined,
+} from '@ant-design/icons'
+import type { ColumnsType } from 'antd/es/table'
+import dayjs, { type Dayjs } from 'dayjs'
+import {
+  ACTION_META, STATUS_META, availableActions, contractUrgency, hrApi,
+  type ExpiringContract, type LifecycleAction, type RosterItem,
+} from '../api/hr'
+import { orgApi } from '../api/client'
+import {
+  ErrorState, LoadingSkeleton, NoResultEmpty, PageHeader, confirmDanger,
+} from '../components/States'
+
+const { Text } = Typography
+
+export default function HrRosterPage() {
+  const [rows, setRows] = useState<RosterItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [keyword, setKeyword] = useState('')
+  const [status, setStatus] = useState<string | undefined>()
+  const [departmentId, setDepartmentId] = useState<number | undefined>()
+  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([])
+  const [positions, setPositions] = useState<{ id: number; name: string }[]>([])
+
+  const [expiring, setExpiring] = useState<ExpiringContract[]>([])
+  const [lifecycleTarget, setLifecycleTarget] = useState<
+    { row: RosterItem; action: LifecycleAction } | null
+  >(null)
+  const [hireModal, setHireModal] = useState(false)
+  const [lifeForm] = Form.useForm()
+  const [hireForm] = Form.useForm()
+  const { message, modal } = App.useApp()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [data, exp] = await Promise.all([
+        hrApi.roster({
+          keyword, status, department_id: departmentId, page_size: 50,
+        }),
+        hrApi.expiringContracts(30).catch(() => [] as ExpiringContract[]),
+      ])
+      setRows(data.items)
+      setTotal(data.total)
+      setExpiring(exp)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [keyword, status, departmentId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    orgApi.listDepartments()
+      .then((d) => setDepartments(d.map((x) => ({ id: x.id, name: x.name }))))
+      .catch(() => undefined)
+    hrApi.listPositions()
+      .then((p) => setPositions(p.map((x) => ({ id: x.id, name: x.name }))))
+      .catch(() => undefined)
+  }, [])
+
+  const submitLifecycle = async (values: {
+    effective_date: Dayjs
+    department_id?: number
+    position_id?: number
+    reason?: string
+  }) => {
+    if (!lifecycleTarget) return
+    try {
+      const res = await hrApi.lifecycle(lifecycleTarget.row.id, {
+        action: lifecycleTarget.action,
+        effective_date: values.effective_date.format('YYYY-MM-DD'),
+        department_id: values.department_id ?? null,
+        position_id: values.position_id ?? null,
+        reason: values.reason ?? null,
+      })
+      message.success(res.message)
+      setLifecycleTarget(null)
+      lifeForm.resetFields()
+      await load()
+    } catch (e) {
+      // 后端返回的是可读原因（如"在职状态下不能执行转正"），直接展示
+      message.error(e instanceof Error ? e.message : '操作失败')
+    }
+  }
+
+  const openLifecycle = (row: RosterItem, action: LifecycleAction) => {
+    const meta = ACTION_META[action]
+    if (meta.danger) {
+      modal.confirm({
+        ...confirmDanger({
+          title: `确认办理${meta.text}？`,
+          content: `该操作会变更「${row.name}」的在职状态，且不可撤销。如为误操作请联系管理员恢复。`,
+          okText: `确认${meta.text}`,
+        }),
+        onOk: () => {
+          setLifecycleTarget({ row, action })
+          lifeForm.resetFields()
+        },
+      })
+      return
+    }
+    setLifecycleTarget({ row, action })
+    lifeForm.resetFields()
+  }
+
+  const submitHire = async (values: {
+    employee_no: string
+    name: string
+    hire_date: Dayjs
+    department_id?: number
+    position_id?: number
+  }) => {
+    try {
+      await hrApi.createEmployee({
+        employee_no: values.employee_no,
+        name: values.name,
+        hire_date: values.hire_date.format('YYYY-MM-DD'),
+        department_id: values.department_id ?? null,
+        position_id: values.position_id ?? null,
+      })
+      message.success('员工已入职，状态为试用期')
+      setHireModal(false)
+      hireForm.resetFields()
+      await load()
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '入职失败')
+    }
+  }
+
+  const urgentCount = useMemo(
+    () => expiring.filter((c) => (c.days_left ?? 999) <= 7).length,
+    [expiring],
+  )
+
+  const columns: ColumnsType<RosterItem> = [
+    { title: '工号', dataIndex: 'employee_no', width: 110, fixed: 'left' },
+    { title: '姓名', dataIndex: 'name', width: 100 },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 90,
+      render: (v: string) => {
+        const m = STATUS_META[v] ?? { text: v, color: 'default' }
+        return <Tag color={m.color}>{m.text}</Tag>
+      },
+    },
+    {
+      title: '岗位',
+      dataIndex: 'position_name',
+      width: 130,
+      render: (v: string | null) => v ?? <Text type="secondary">—</Text>,
+    },
+    {
+      title: '入职日期',
+      dataIndex: 'hire_date',
+      width: 110,
+      render: (v: string | null) => v ?? '—',
+    },
+    {
+      title: '司龄',
+      dataIndex: 'tenure',
+      width: 130,
+      render: (v: RosterItem['tenure']) =>
+        v ? <Tooltip title={`共 ${v.days} 天`}>{v.text}</Tooltip> : '—',
+    },
+    {
+      title: '合同',
+      render: (_, r: RosterItem) => {
+        if (!r.contract) return <Text type="secondary">无合同</Text>
+        const u = contractUrgency(r.contract.days_left)
+        return (
+          <Tooltip title={`合同编号 ${r.contract.contract_no}`}>
+            <Tag color={u.color}>{u.text}</Tag>
+          </Tooltip>
+        )
+      },
+    },
+    {
+      title: '操作',
+      width: 190,
+      fixed: 'right',
+      render: (_, r: RosterItem) => {
+        const actions = availableActions(r.status)
+        if (actions.length === 0) return <Text type="secondary">—</Text>
+        return (
+          <Space size={4} wrap>
+            {actions.map((a) => (
+              <Button
+                key={a}
+                size="small"
+                type={ACTION_META[a].danger ? 'link' : 'link'}
+                danger={ACTION_META[a].danger}
+                onClick={() => openLifecycle(r, a)}
+              >
+                {ACTION_META[a].text}
+              </Button>
+            ))}
+          </Space>
+        )
+      },
+    },
+  ]
+
+  return (
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <PageHeader
+        title="人事花名册"
+        description="显示司龄与合同剩余天数等常用信息。生命周期操作会记录到员工档案，不可撤销。"
+        extra={
+          <Space>
+            <Button icon={<ReloadOutlined />} onClick={() => void load()}>
+              刷新
+            </Button>
+            <Button type="primary" icon={<UserAddOutlined />} onClick={() => setHireModal(true)}>
+              办理入职
+            </Button>
+          </Space>
+        }
+      />
+
+      {/* 合同预警：HR 最需要先处理的 */}
+      {expiring.length > 0 && (
+        <Alert
+          type={urgentCount > 0 ? 'error' : 'warning'}
+          showIcon
+          icon={urgentCount > 0 ? <ExclamationCircleOutlined /> : undefined}
+          message={
+            urgentCount > 0
+              ? `${expiring.length} 份合同即将到期，其中 ${urgentCount} 份 7 天内到期`
+              : `${expiring.length} 份合同将在 30 天内到期`
+          }
+          description={
+            <Space wrap size={4}>
+              {expiring.slice(0, 8).map((c) => {
+                const u = contractUrgency(c.days_left)
+                return (
+                  <Tag key={c.contract_no} color={u.color}>
+                    {c.employee_name}：{u.text}
+                  </Tag>
+                )
+              })}
+              {expiring.length > 8 && <Text type="secondary">等 {expiring.length} 份</Text>}
+            </Space>
+          }
+        />
+      )}
+
+      <Card size="small">
+        <Space wrap>
+          <Input.Search
+            placeholder="搜索工号或姓名"
+            allowClear
+            onSearch={setKeyword}
+            style={{ width: 220 }}
+          />
+          <Select
+            placeholder="全部状态"
+            allowClear
+            value={status}
+            onChange={setStatus}
+            style={{ width: 140 }}
+            options={Object.entries(STATUS_META).map(([v, m]) => ({
+              value: v, label: m.text,
+            }))}
+          />
+          <Select
+            placeholder="全部部门"
+            allowClear
+            value={departmentId}
+            onChange={setDepartmentId}
+            style={{ width: 180 }}
+            options={departments.map((d) => ({ value: d.id, label: d.name }))}
+          />
+          <Button
+            onClick={() => {
+              setKeyword('')
+              setStatus(undefined)
+              setDepartmentId(undefined)
+            }}
+          >
+            重置
+          </Button>
+        </Space>
+      </Card>
+
+      {error && <ErrorState error={error} onRetry={load} />}
+      {loading && <LoadingSkeleton rows={6} />}
+
+      {!loading && !error && (
+        <Card size="small" title={`共 ${total} 人`}>
+          {rows.length === 0 ? (
+            <NoResultEmpty
+              keyword={keyword || status || departmentId ? '筛选条件' : undefined}
+              onReset={() => {
+                setKeyword('')
+                setStatus(undefined)
+                setDepartmentId(undefined)
+              }}
+            />
+          ) : (
+            <Table
+              size="small"
+              rowKey="id"
+              dataSource={rows}
+              columns={columns}
+              pagination={{ pageSize: 20, showSizeChanger: false }}
+              scroll={{ x: 1000 }}
+            />
+          )}
+        </Card>
+      )}
+
+      {/* 生命周期操作 */}
+      <Modal
+        title={lifecycleTarget ? `${ACTION_META[lifecycleTarget.action]}：${lifecycleTarget.row.name}` : ''}
+        open={lifecycleTarget !== null}
+        onCancel={() => setLifecycleTarget(null)}
+        onOk={() => lifeForm.submit()}
+        okText="确认"
+        cancelText="取消"
+        destroyOnHidden
+      >
+        {lifecycleTarget && (
+          <Space direction="vertical" size={4} style={{ marginBottom: 12 }}>
+            <Text type="secondary">
+              工号 {lifecycleTarget.row.employee_no} · 当前状态{' '}
+              {STATUS_META[lifecycleTarget.row.status]?.text ?? lifecycleTarget.row.status}
+            </Text>
+            {lifecycleTarget.action === 'resign' && (
+              <Alert
+                type="warning"
+                showIcon
+                message="离职后该员工将不再参与考勤与薪资计算"
+              />
+            )}
+          </Space>
+        )}
+        <Form form={lifeForm} layout="vertical" onFinish={submitLifecycle}>
+          <Form.Item
+            name="effective_date"
+            label="生效日期"
+            rules={[{ required: true, message: '请选择生效日期' }]}
+          >
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          {lifecycleTarget?.action === 'transfer' && (
+            <>
+              <Form.Item name="department_id" label="调入部门">
+                <Select
+                  allowClear
+                  placeholder="不选则保持原部门"
+                  options={departments.map((d) => ({ value: d.id, label: d.name }))}
+                />
+              </Form.Item>
+              <Form.Item name="position_id" label="调入岗位">
+                <Select
+                  allowClear
+                  placeholder="不选则保持原岗位"
+                  options={positions.map((p) => ({ value: p.id, label: p.name }))}
+                />
+              </Form.Item>
+            </>
+          )}
+          <Form.Item
+            name="reason"
+            label="原因说明"
+            rules={
+              lifecycleTarget?.action === 'resign'
+                ? [{ required: true, message: '离职必须填写原因，便于后续查询' }]
+                : []
+            }
+          >
+            <Input.TextArea rows={3} maxLength={500} showCount placeholder="将记入员工档案" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* 入职 */}
+      <Modal
+        title="办理入职"
+        open={hireModal}
+        onCancel={() => setHireModal(false)}
+        onOk={() => hireForm.submit()}
+        okText="确认入职"
+        cancelText="取消"
+        destroyOnHidden
+      >
+        <Form form={hireForm} layout="vertical" onFinish={submitHire}>
+          <Alert
+            type="info"
+            showIcon
+            message="新员工状态为「试用期」，试用期满后可办理转正"
+            style={{ marginBottom: 12 }}
+          />
+          <Form.Item
+            name="employee_no"
+            label="工号"
+            rules={[{ required: true, message: '请输入工号' }]}
+          >
+            <Input maxLength={32} placeholder="入职后不可修改" />
+          </Form.Item>
+          <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
+            <Input maxLength={64} />
+          </Form.Item>
+          <Form.Item
+            name="hire_date"
+            label="入职日期"
+            rules={[{ required: true, message: '请选择入职日期' }]}
+          >
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="department_id" label="部门">
+            <Select allowClear options={departments.map((d) => ({ value: d.id, label: d.name }))} />
+          </Form.Item>
+          <Form.Item name="position_id" label="岗位">
+            <Select allowClear options={positions.map((p) => ({ value: p.id, label: p.name }))} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Space>
+  )
+}
