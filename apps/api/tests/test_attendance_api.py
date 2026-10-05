@@ -100,8 +100,18 @@ class TestPrecheckSemantics:
     def test_unknown_employee_flagged_not_silently_dropped(self):
         from app.services.attendance_import import build_precheck_report
 
-        rep = build_precheck_report([row(emp_no="NOPE")], DEFAULT_MAPPING, {"E001"})
+        # 注意：DEFAULT_MAPPING 为恒等映射，必须覆盖 employee_no 本身。
+        # （服务器实测：误传 emp_no= 只是新增键，代码看到合法 E001 而不报错。）
+        rep = build_precheck_report([row(employee_no="NOPE")], DEFAULT_MAPPING, {"E001"})
         assert any(e.code == ERR_PERSON_NOT_FOUND for e in rep.errors)
+        assert rep.failed_rows == 1
+
+    def test_known_employee_passes(self):
+        """反向校验：合法工号不应被误判为不存在。"""
+        from app.services.attendance_import import build_precheck_report
+
+        rep = build_precheck_report([row(employee_no="E001")], DEFAULT_MAPPING, {"E001"})
+        assert rep.failed_rows == 0
 
     def test_missing_punch_time_is_error(self):
         """打卡时间是必填——没有它无法参与工时计算。"""
@@ -146,7 +156,7 @@ class TestResultStatusReporting:
     def test_error_item_fields_match_frontend_type(self):
         from app.services.attendance_import import build_precheck_report
 
-        d = build_precheck_report([row(emp_no="NOPE")], DEFAULT_MAPPING, {"E001"}).to_dict()
+        d = build_precheck_report([row(employee_no="NOPE")], DEFAULT_MAPPING, {"E001"}).to_dict()
         item = d["errors"][0]
         for key in ("row_number", "external_id", "field", "code", "message", "retryable"):
             assert key in item, f"错误项缺少字段 {key}"
