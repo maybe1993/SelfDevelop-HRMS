@@ -10,7 +10,6 @@ from app.models.hr import (  # noqa: F401
     Contract,
     LifecycleEvent,
     PersonnelProfile,
-    Position,
     SalaryProfile,
     TransferRecord,
 )

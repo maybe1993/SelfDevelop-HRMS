@@ -22,20 +22,6 @@ def _tables() -> set[str]:
 def upgrade() -> None:
     existing = _tables()
 
-    if "position" not in existing:
-        op.create_table(
-            "position",
-            sa.Column("id", sa.Integer(), primary_key=True),
-            sa.Column("code", sa.String(32), nullable=False),
-            sa.Column("name", sa.String(64), nullable=False),
-            sa.Column("level", sa.Integer(), nullable=False, server_default="1"),
-            sa.Column("sequence", sa.String(32), nullable=True),
-            sa.Column("status", sa.String(16), nullable=False, server_default="active"),
-            sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-            sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-            sa.UniqueConstraint("code", name="uq_position_code"),
-        )
-
     if "personnel_profile" not in existing:
         op.create_table(
             "personnel_profile",

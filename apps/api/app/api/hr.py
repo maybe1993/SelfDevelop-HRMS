@@ -28,12 +28,10 @@ from app.api.deps import (
 from app.models.hr import (
     Contract,
     LifecycleEvent,
-    PersonnelProfile,
-    Position,
     SalaryProfile,
     TransferRecord,
 )
-from app.models.system import Employee
+from app.models.system import Employee, Position
 from app.services.hr_lifecycle import (
     CONTRACT_ACTIVE,
     EVENT_CONFIRM,
@@ -59,7 +57,7 @@ class PositionCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=64)
     level: int = Field(default=1, ge=1, le=50)
-    sequence: str | None = Field(default=None, max_length=32)
+    department_id: int | None = None
 
 
 class EmployeeCreate(BaseModel):
@@ -108,7 +106,7 @@ async def list_positions(db: DbSession, principal: CurrentPrincipal) -> list[dic
     ).scalars().all()
     return [
         {"id": p.id, "code": p.code, "name": p.name, "level": p.level,
-         "sequence": p.sequence, "status": p.status}
+         "department_id": p.department_id, "status": p.status}
         for p in rows
     ]
 
@@ -127,7 +125,7 @@ async def create_position(
 
     pos = Position(
         code=payload.code, name=payload.name, level=payload.level,
-        sequence=payload.sequence, status="active",
+        department_id=payload.department_id, status="active",
     )
     db.add(pos)
     await db.commit()

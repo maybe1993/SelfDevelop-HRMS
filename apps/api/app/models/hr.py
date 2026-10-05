@@ -20,23 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
-
-
-class Position(Base, TimestampMixin):
-    """岗位（职级体系）。"""
-
-    __tablename__ = "position"
-    __table_args__ = (
-        UniqueConstraint("code", name="uq_position_code"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    code: Mapped[str] = mapped_column(String(32), nullable=False)
-    name: Mapped[str] = mapped_column(String(64), nullable=False)
-    # 职级：1 最低。用于薪资带宽与晋升判断
-    level: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    sequence: Mapped[str | None] = mapped_column(String(32), nullable=True, comment="职系")
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
+from app.models.system import Position  # noqa: F401  复用既有定义，避免重复建表
 
 
 class PersonnelProfile(Base, TimestampMixin):

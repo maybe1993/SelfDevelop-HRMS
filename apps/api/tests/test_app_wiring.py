@@ -14,6 +14,44 @@ def test_app_imports_without_nameerror():
     assert app is not None
 
 
+class TestNoDuplicateTables:
+    """同一张表不能在两个模块里重复定义。
+
+    服务器实测教训：W3 新建 hr.py 时又定义了一次 Position，
+    而 position 已在 system.py 中定义过。导入时 SQLAlchemy 抛
+    "Table 'position' is already defined for this MetaData instance"，
+    整个 app 起不来——静态检查完全发现不了。
+    """
+
+    def test_no_duplicate_tablenames(self):
+        from app.models.base import Base
+        # 触发所有模型导入
+        import app.models  # noqa: F401
+
+        names = list(Base.metadata.tables.keys())
+        assert len(names) == len(set(names)), f"存在重复表定义：{names}"
+
+    def test_position_defined_once(self):
+        from app.models.base import Base
+        from app.models.system import Position
+
+        import app.models  # noqa: F401
+
+        assert Position.__tablename__ in Base.metadata.tables
+
+    def test_expected_tables_present(self):
+        from app.models.base import Base
+
+        import app.models  # noqa: F401
+
+        for t in (
+            "employee", "department", "position",
+            "contract", "lifecycle_event", "salary_profile",
+            "punch_record", "daily_attendance",
+        ):
+            assert t in Base.metadata.tables, f"缺少表 {t}"
+
+
 def test_app_title_set():
     from app.main import app
 
