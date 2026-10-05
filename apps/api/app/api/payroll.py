@@ -35,7 +35,11 @@ from app.models.payroll import (
 )
 from app.models.system import Employee
 from app.services.payroll_calc import (
-    PayrollRuleError, SalaryItem as CalcItem, run_payroll, validate_graph,
+    PayrollRuleError,
+    SalaryItem as CalcItem,
+    run_payroll,
+    validate_fields,
+    validate_graph,
 )
 from app.services.payroll_state import (
     DETAIL_LOCKED, TASK_CALCULATED, TASK_DRAFT, TASK_LOCKED,
@@ -135,31 +139,148 @@ async def validate_scheme(
         for r in rows
     ]
 
+    # 整体校验一次。循环依赖是全局问题，逐项校验看不出来。
+    try:
+        order = validate_graph(items)
+    except PayrollRuleError as e:
+        return {
+            "valid": False,
+            "message": "校验未通过，请修正后发布",
+            "problems": [{"code": "-", "name": "整体依赖", "message": str(e)}],
+        }
+
+    # 整体通过后，再给每项的独立结论（便于前端逐条展示）
     problems = []
     for it in items:
         try:
-            validate_graph([i for i in items if i.code == it.code] + [
-                CalcItem(code=c.code, name=c.name, formula="1", calc_order=0)
-                for c in items if c.code != it.code
-            ])
+            validate_fields(it, {i.code for i in items})
         except PayrollRuleError as e:
             problems.append({"code": it.code, "name": it.name, "message": str(e)})
 
-    if not problems:
-        try:
-            order = validate_graph(items)
-            return {
-                "valid": True,
-                "message": f"校验通过，共 {len(items)} 个薪资项",
-                "calc_order": [i.code for i in order],
-            }
-        except PayrollRuleError as e:
-            problems.append({"code": "-", "name": "整体", "message": str(e)})
+    if problems:
+        return {
+            "valid": False,
+            "message": f"发现 {len(problems)} 处问题，请修正后发布",
+            "problems": problems,
+        }
 
     return {
-        "valid": False,
-        "message": f"发现 {len(problems)} 处问题，请修正后再发布",
-        "problems": problems,
+        "valid": True,
+        "message": f"校验通过，共 {len(items)} 个薪资项",
+        "calc_order": [i.code for i in order],
+        "items": [
+            {"code": i.code, "name": i.name, "formula": i.formula,
+             "item_type": i.item_type, "calc_order": i.calc_order}
+            for i in items
+        ],
+    }
+
+
+class SchemeCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=32)
+    name: str = Field(min_length=1, max_length=64)
+    version: str = Field(default="v1", max_length=16)
+    effective_from: date
+    description: str | None = Field(default=None, max_length=500)
+
+
+class SalaryItemCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=32)
+    name: str = Field(min_length=1, max_length=64)
+    formula: str = Field(min_length=1, max_length=2000)
+    item_type: str = Field(
+        default="income", pattern="^(income|deduction|statistical|tax)$"
+    )
+    calc_order: int = Field(default=0, ge=0, le=9999)
+    taxable: bool = True
+    allow_negative: bool = False
+
+
+@router.post("/payroll/schemes", status_code=201)
+async def create_scheme(
+    payload: SchemeCreate, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """新建薪资方案（草稿状态，需校验通过后发布）。"""
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+
+    exists = (
+        await db.execute(
+            select(SalaryScheme).where(
+                SalaryScheme.code == payload.code,
+                SalaryScheme.version == payload.version,
+            )
+        )
+    ).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(f"方案「{payload.code}」版本 {payload.version} 已存在")
+
+    scheme = SalaryScheme(
+        code=payload.code, name=payload.name, version=payload.version,
+        status="draft", effective_from=payload.effective_from,
+        description=payload.description,
+    )
+    db.add(scheme)
+    await db.commit()
+    await db.refresh(scheme)
+    return {
+        "id": scheme.id, "code": scheme.code, "name": scheme.name,
+        "status": scheme.status,
+        "message": "方案已创建（草稿）。配置薪资项并校验通过后即可发布。",
+    }
+
+
+@router.post("/payroll/schemes/{scheme_id}/items", status_code=201)
+async def create_salary_item(
+    scheme_id: int, payload: SalaryItemCreate, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """新增薪资项。保存时即时校验语法与字段，避免攒一堆错误再改。"""
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+
+    scheme = await db.get(SalaryScheme, scheme_id)
+    if scheme is None:
+        raise NotFound("薪资方案不存在")
+    if scheme.status == "published":
+        raise NotFound(
+            "方案已发布，不能直接增删薪资项。请创建新版本进行修改，"
+            "以免影响已锁定工资的解释依据。"
+        )
+
+    exists = (
+        await db.execute(
+            select(SalaryItem).where(
+                SalaryItem.scheme_id == scheme_id, SalaryItem.code == payload.code
+            )
+        )
+    ).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(f"薪资项编码「{payload.code}」已存在")
+
+    candidate = CalcItem(
+        code=payload.code, name=payload.name, formula=payload.formula,
+        item_type=payload.item_type, calc_order=payload.calc_order,
+        allow_negative=payload.allow_negative,
+    )
+    # 即时校验：语法错、字段未知立即拦下，不让错误堆积
+    try:
+        validate_fields(candidate)
+    except PayrollRuleError as e:
+        raise NotFound(f"公式有问题：{e}")
+
+    row = SalaryItem(
+        scheme_id=scheme_id, code=payload.code, name=payload.name,
+        formula=payload.formula, item_type=payload.item_type,
+        calc_order=payload.calc_order, taxable=payload.taxable,
+        allow_negative=payload.allow_negative,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return {
+        "id": row.id, "code": row.code, "name": row.name,
+        "formula": row.formula, "item_type": row.item_type,
+        "message": "薪资项已添加。建议执行一次「校验」检查依赖关系与计算顺序。",
     }
 
 
