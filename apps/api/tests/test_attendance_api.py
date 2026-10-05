@@ -162,6 +162,31 @@ class TestResultStatusReporting:
             assert key in item, f"错误项缺少字段 {key}"
 
 
+class TestBatchIdempotency:
+    """同一 client_batch_no 重试（服务器端到端实测发现的 500）。
+
+    上游网络超时后会重发同一批次；若 batch_no 唯一约束直接抛错，
+    外部系统就会不断重试且永远失败 —— 幂等契约必须覆盖批次层。
+    """
+
+    def test_batch_no_is_deterministic_for_same_client_batch(self):
+        from app.api.attendance import build_batch_no as bn
+        from app.services.attendance_import import build_batch_no
+
+        assert bn("src", "B1") == build_batch_no("src", "B1")
+
+    def test_different_client_batch_gives_different_batch_no(self):
+        from app.services.attendance_import import build_batch_no
+
+        assert build_batch_no("src", "B1") != build_batch_no("src", "B2")
+
+    def test_source_system_isolates_batch_numbers(self):
+        """不同来源系统的相同批次号不能互相冲突。"""
+        from app.services.attendance_import import build_batch_no
+
+        assert build_batch_no("partner-a", "B1") != build_batch_no("partner-b", "B1")
+
+
 class TestExternalChannelGuards:
     def test_unknown_source_system_rejected(self):
         """未在白名单中的来源一律拒绝——持有共享密钥也不能冒充其他来源。"""

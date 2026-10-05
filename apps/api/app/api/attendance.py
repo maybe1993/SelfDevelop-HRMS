@@ -191,6 +191,26 @@ async def import_punches(
     existing = await _existing_hashes(db, payload.source_system, external_ids)
 
     batch_no = build_batch_no(payload.source_system, payload.client_batch_no)
+
+    # 批次号幂等：上游用同一个 client_batch_no 重试时（网络超时/未收到响应），
+    # batch_no 唯一约束会抛 UniqueViolation → 500。
+    # 这里直接返回既有批次结果，让上游可以安全重试。
+    prior = (
+        await db.execute(
+            select(AttendanceImportBatch).where(AttendanceImportBatch.batch_no == batch_no)
+        )
+    ).scalar_one_or_none()
+    if prior is not None:
+        return ImportOut(
+            batch_no=prior.batch_no,
+            total_rows=prior.total_rows,
+            success_rows=0,
+            duplicate_rows=prior.success_rows,
+            failed_rows=0,
+            error_summary={},
+            errors=[],
+            status=prior.status,
+        )
     to_insert: list[PunchRecord] = []
     duplicate_rows = 0
 
@@ -259,9 +279,19 @@ async def import_punches(
     try:
         await db.commit()
     except IntegrityError:
-        # 数据库唯一约束兜底：并发重复导入时不整体失败（INV-003 幂等）
+        # 并发兜底：两个相同批次同时到达时唯一约束会拦截。
+        # 不整体失败（幂等 INV-003），回滚后按"全部重复"返回，上游可安全重试。
         await db.rollback()
-        await _record_batch_conflict(db, batch_no, payload, report, len(to_insert))
+        return ImportOut(
+            batch_no=batch_no,
+            total_rows=len(payload.records),
+            success_rows=0,
+            duplicate_rows=len(to_insert),
+            failed_rows=report.failed_rows,
+            error_summary={code: len(errs) for code, errs in report.errors_by_code.items()},
+            errors=[ErrorItem(**e.to_dict()) for e in report.errors],
+            status=report.status,
+        )
 
     await db.refresh(batch)
     return ImportOut(
@@ -274,27 +304,6 @@ async def import_punches(
         errors=[ErrorItem(**e.to_dict()) for e in report.errors],
         status=report.status,
     )
-
-
-async def _record_batch_conflict(db, batch_no, payload, report, attempted) -> None:
-    """并发冲突时把批次记为失败，保留可追溯痕迹。"""
-    row = AttendanceImportBatch(
-        batch_no=f"{batch_no}-conflict",
-        source_system=payload.source_system,
-        client_batch_no=payload.client_batch_no,
-        mapping_version=payload.mapping_version,
-        status="failed",
-        total_rows=len(payload.records),
-        success_rows=0,
-        duplicate_rows=attempted,
-        failed_rows=len(payload.records),
-        errors=json.dumps(
-            [{"code": "DUPLICATE_ROW", "message": "并发重复导入，已被数据库唯一约束拦截"}],
-            ensure_ascii=False,
-        ),
-    )
-    db.add(row)
-    await db.commit()
 
 
 @router.get("/attendance/import/batches/{batch_no}", response_model=dict)
