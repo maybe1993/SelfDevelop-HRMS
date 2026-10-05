@@ -10,10 +10,16 @@ FROM python:3.12-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# 使用国内 apt 镜像加速（实测：阿里云 1.25MB/s vs deb.debian.org 77KB/s，约 16 倍）。
+# 这是**网络源**层面的加速，不改变任何依赖能力或版本约束。
+RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g; \
+            s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g' \
+        /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
+    sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g' /etc/apt/sources.list
+
 WORKDIR /build
 
 # 使用国内 PyPI 镜像加速（实测：阿里云 2.16MB/s vs 官方 139KB/s，约 15 倍）。
-# 这是**网络源**层面的加速，不改变任何依赖能力或版本约束。
 ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
     PIP_TRUSTED_HOST=mirrors.aliyun.com
@@ -38,6 +44,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     PIP_NO_CACHE_DIR=1
+
+# 同样使用 apt 镜像加速（与 builder 一致）
+RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g; \
+            s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g' \
+        /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
 
 # curl 用于容器健康检查；tzdata 固定时区
 RUN apt-get update && apt-get install -y --no-install-recommends \
