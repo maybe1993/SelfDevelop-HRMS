@@ -92,6 +92,9 @@ def tokenize(src: str) -> list[Token]:
 
 
 # ---------------- 语法（Pratt / 优先级爬升）----------------
+# 比较运算的最低优先级：3（与 _BINARY_PRECEDENCE 中比较项一致）
+_COMPARISON_PREC = 3
+
 _BINARY_PRECEDENCE = {
     "or": 1,
     "and": 2,
@@ -129,10 +132,13 @@ class Parser:
             tok = self.peek()
             if tok is None:
                 return node
-            # and/or 以字面量出现
+            # and/or 以字面量出现。
+            # 右操作数用同优先级 + 1（而非 prec-1），
+            # 否则比较运算（优先级更高）会先在左侧被吞掉，
+            # 导致 "1 > 2 or 2 < 4" 之类表达式算错（服务器实测发现）。
             if tok.kind == "name" and tok.value in ("and", "or"):
                 self.next()
-                right = self.parse_binary(self._prec(tok.value) - 1, depth + 1)
+                right = self.parse_binary(self._prec(tok.value) + 1, depth + 1)
                 node = ("logic", tok.value, node, right)
                 continue
             if tok.kind == "op" and tok.value in _BINARY_PRECEDENCE:
@@ -177,7 +183,9 @@ class Parser:
         if tok.kind == "name":
             name = tok.value
             if name == "not":
-                return ("logic", "not", self.parse_primary(depth + 1), None)
+                # not 的操作数应是完整的比较表达式（not 1 > 2 == not (1 > 2)），
+                # 不能只取一个 primary，否则 "not 1 > 2" 会被解析成 "(not 1) > 2"。
+                return ("logic", "not", self.parse_binary(_COMPARISON_PREC, depth + 1), None)
             nxt = self.peek()
             if nxt and nxt.kind == "op" and nxt.value == "(":
                 if name not in ALLOWED_FUNCTIONS:
