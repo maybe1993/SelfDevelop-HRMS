@@ -18,9 +18,11 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # :? 语法保证变量缺失时**立即报错退出**，而不是静默展开为空
+      # （实测踩坑：变量为空会导致 redis 崩溃、postgres 用空口令启动）
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB 未设置}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER 未设置}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 未设置}
       TZ: Asia/Shanghai
       PGTZ: Asia/Shanghai
     command:
@@ -37,7 +39,7 @@ services:
       - pgdata:/var/lib/postgresql/data
     networks: [hrnet]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?} -d ${POSTGRES_DB:?}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -53,15 +55,17 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: >-
-      redis-server --maxmemory 512mb
-      --requirepass ${REDIS_PASSWORD}
-      --appendonly no
+    # 注意：口令必须作为独立参数传入。若写成 --requirepass ${REDIS_PASSWORD} 且该变量
+    # 在此处未定义，会展开成空值，导致 redis 把后续参数当成口令
+    # （实测报错：requirepass "--appendonly" "no" → FATAL CONFIG FILE ERROR 并崩溃重启）
+    command: ["redis-server", "--maxmemory", "512mb", "--appendonly", "no",
+              "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD 未设置}"]
     environment:
       TZ: Asia/Shanghai
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD 未设置}
     networks: [hrnet]
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD} ping | grep -q PONG"]
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 10
