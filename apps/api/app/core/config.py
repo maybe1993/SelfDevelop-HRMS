@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     # --- 外部考勤导入（预留）---
     ATTENDANCE_IMPORT_ENABLED: bool = False
     ATTENDANCE_IMPORT_CLIENT_IDS: list[str] = Field(default_factory=list)
+    ATTENDANCE_IMPORT_SHARED_SECRET: str | None = Field(
+        default=None,
+        description="外部考勤导入的 HMAC 签名密钥（留空则外部通道关闭）",
+    )
 
     # --- 薪资基准（可配置，勿硬编码）---
     STANDARD_WORKDAYS: float = Field(default=21.71, gt=0, description="月工作日，用于日薪折算")
