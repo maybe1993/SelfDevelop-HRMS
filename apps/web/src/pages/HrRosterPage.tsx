@@ -18,7 +18,7 @@ import {
   ExclamationCircleOutlined, ReloadOutlined, UserAddOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import dayjs, { type Dayjs } from 'dayjs'
+import type { Dayjs } from 'dayjs'
 import {
   ACTION_META, STATUS_META, availableActions, contractUrgency, hrApi,
   type ExpiringContract, type LifecycleAction, type RosterItem,
@@ -156,6 +156,25 @@ export default function HrRosterPage() {
     () => expiring.filter((c) => (c.days_left ?? 999) <= 7).length,
     [expiring],
   )
+
+  const resetFilters = () => {
+    setKeyword('')
+    setStatus(undefined)
+    setDepartmentId(undefined)
+  }
+
+  // 只描述"用了什么条件筛选"，文案由 NoResultEmpty 统一包装，
+  // 避免出现「未找到匹配「未找到匹配…」的结果」的双层前缀。
+  const activeFilterLabel = useMemo(() => {
+    const parts: string[] = []
+    if (keyword) parts.push(keyword)
+    if (status) parts.push(STATUS_META[status]?.text ?? status)
+    if (departmentId) {
+      const name = departments.find((d) => d.id === departmentId)?.name
+      if (name) parts.push(name)
+    }
+    return parts.join(' · ')
+  }, [keyword, status, departmentId, departments])
 
   const columns: ColumnsType<RosterItem> = [
     { title: '工号', dataIndex: 'employee_no', width: 110, fixed: 'left' },
@@ -296,15 +315,7 @@ export default function HrRosterPage() {
             style={{ width: 180 }}
             options={departments.map((d) => ({ value: d.id, label: d.name }))}
           />
-          <Button
-            onClick={() => {
-              setKeyword('')
-              setStatus(undefined)
-              setDepartmentId(undefined)
-            }}
-          >
-            重置
-          </Button>
+          <Button onClick={resetFilters}>重置</Button>
         </Space>
       </Card>
 
@@ -315,12 +326,8 @@ export default function HrRosterPage() {
         <Card size="small" title={`共 ${total} 人`}>
           {rows.length === 0 ? (
             <NoResultEmpty
-              keyword={keyword || status || departmentId ? '筛选条件' : undefined}
-              onReset={() => {
-                setKeyword('')
-                setStatus(undefined)
-                setDepartmentId(undefined)
-              }}
+              keyword={activeFilterLabel.trim() || undefined}
+              onReset={resetFilters}
             />
           ) : (
             <Table
