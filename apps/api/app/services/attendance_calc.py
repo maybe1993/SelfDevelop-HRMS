@@ -29,6 +29,7 @@ class PunchRow:
     punch_type: str
     punch_minute: int
     external_id: str = ""
+    employee_id: int = 0
 
 
 def is_overnight(punch_minute: int) -> bool:
@@ -59,14 +60,27 @@ def pair_punches(rows: list[PunchRow]) -> tuple[int | None, int | None]:
 def build_punches_by_date(
     rows: list[PunchRow],
 ) -> dict[date, list[PunchRow]]:
-    """按考勤日期分组。
+    """按考勤日期分组（所有员工混在一起）。
 
-    跨日下班卡存储时 work_date 已是**班次归属日**（导入时归一），
-    因此这里直接按 work_date 分组即可。
+    单员工场景用这个；多员工场景用 build_punches_by_employee。
     """
     grouped: dict[date, list[PunchRow]] = {}
     for r in rows:
         grouped.setdefault(r.work_date, []).append(r)
+    return grouped
+
+
+def build_punches_by_employee(
+    rows: list[PunchRow],
+) -> dict[tuple[int, date], list[PunchRow]]:
+    """按 (员工, 日期) 二级分组。
+
+    重算考勤必须按员工取当日打卡——把所有员工的打卡混在一起算，
+    会把 A 员工的班当成 B 员工的出勤。
+    """
+    grouped: dict[tuple[int, date], list[PunchRow]] = {}
+    for r in rows:
+        grouped.setdefault((r.employee_id, r.work_date), []).append(r)
     return grouped
 
 

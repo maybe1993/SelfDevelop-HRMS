@@ -10,6 +10,7 @@ import pytest
 from app.services.attendance_calc import (
     PunchRow,
     build_punches_by_date,
+    build_punches_by_employee,
     days_in_range,
     is_overnight,
     overtime_hours,
@@ -72,6 +73,39 @@ class TestPairPunches:
         rows = [row(punch_type="punch_in", punch_minute=1410),
                 row(punch_type="punch_out", punch_minute=1860)]
         assert pair_punches(rows) == (1410, 1860)
+
+
+class TestGroupingByEmployee:
+    """多员工场景：绝不能把所有人的打卡混在一起算。"""
+
+    def test_separates_employees(self):
+        rows = [
+            row(employee_id=1, external_id="A1", punch_type="punch_in", punch_minute=540),
+            row(employee_id=2, external_id="B1", punch_type="punch_in", punch_minute=600),
+        ]
+        g = build_punches_by_employee(rows)
+        assert len(g[(1, date(2026, 10, 5))]) == 1
+        assert len(g[(2, date(2026, 10, 5))]) == 1
+
+    def test_no_cross_contamination(self):
+        """A 员工的打卡不能出现在 B 员工的分组里。"""
+        rows = [
+            row(employee_id=1, external_id="A1", punch_type="punch_in", punch_minute=540),
+            row(employee_id=1, external_id="A2", punch_type="punch_out", punch_minute=1080),
+        ]
+        g = build_punches_by_employee(rows)
+        assert len(g[(1, date(2026, 10, 5))]) == 2
+        assert (2, date(2026, 10, 5)) not in g
+
+    def test_employee_and_date_both_keyed(self):
+        rows = [row(employee_id=1, external_id="A1", work_date=date(2026, 10, 5)),
+                row(employee_id=1, external_id="A2", work_date=date(2026, 10, 6))]
+        g = build_punches_by_employee(rows)
+        assert len(g) == 2
+
+    def test_missing_employee_day_returns_empty(self):
+        g = build_punches_by_employee([row(employee_id=1)])
+        assert g.get((99, date(2026, 10, 5)), []) == []
 
 
 class TestGrouping:

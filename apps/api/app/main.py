@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.api.attendance import router as attendance_router
+from app.api.scheduling import router as scheduling_router
 from app.api.auth import ApiError, router as auth_router
 from app.api.deps import Forbidden, NotFound, Unauthenticated
 from app.api.org import router as org_router
@@ -182,6 +183,7 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 app.include_router(auth_router)
 app.include_router(org_router)
 app.include_router(attendance_router)
+app.include_router(scheduling_router)
 
 
 @app.get("/healthz", tags=["system"])
