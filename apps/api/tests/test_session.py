@@ -97,19 +97,33 @@ class TestAbsoluteExpiry:
 class TestCookieSecurity:
     def test_httponly_always_true(self):
         for samesite in ("Lax", "Strict", "None"):
-            kw = session_cookie_kwargs(secure=True, samesite=samesite, max_age_seconds=60)
+            kw = session_cookie_kwargs("sid", secure=True, samesite=samesite, max_age_seconds=60)
             assert kw["httponly"] is True
 
     def test_secure_flag_honored(self):
-        assert session_cookie_kwargs(secure=True, samesite="Lax", max_age_seconds=60)["secure"] is True
-        assert session_cookie_kwargs(secure=False, samesite="Lax", max_age_seconds=60)["secure"] is False
+        assert session_cookie_kwargs("sid", secure=True, samesite="Lax", max_age_seconds=60)["secure"] is True
+        assert session_cookie_kwargs("sid", secure=False, samesite="Lax", max_age_seconds=60)["secure"] is False
 
     def test_path_is_root(self):
-        assert session_cookie_kwargs(secure=True, samesite="Lax", max_age_seconds=60)["path"] == "/"
+        assert session_cookie_kwargs("sid", secure=True, samesite="Lax", max_age_seconds=60)["path"] == "/"
 
     def test_invalid_samesite_rejected(self):
         with pytest.raises(ValueError):
-            session_cookie_kwargs(secure=True, samesite="Whatever", max_age_seconds=60)
+            session_cookie_kwargs("sid", secure=True, samesite="Whatever", max_age_seconds=60)
+
+    def test_empty_value_rejected(self):
+        """空 value 必须报错——否则会下发 session_id="" 的无效 Cookie。
+
+        服务器实测踩过这个坑：语法与静态检查都通过，登录却等于无效。
+        """
+        with pytest.raises(ValueError):
+            session_cookie_kwargs("", secure=True, samesite="Lax", max_age_seconds=60)
+
+    def test_value_is_included(self):
+        """必须把真实会话 id 放进 value，否则 Cookie 为空。"""
+        kw = session_cookie_kwargs("abc123", secure=True, samesite="Lax", max_age_seconds=60)
+        assert kw["value"] == "abc123"
+        assert kw["key"] == "session_id"
 
     def test_max_age_set(self):
-        assert session_cookie_kwargs(secure=True, samesite="Lax", max_age_seconds=900)["max_age"] == 900
+        assert session_cookie_kwargs("sid", secure=True, samesite="Lax", max_age_seconds=900)["max_age"] == 900

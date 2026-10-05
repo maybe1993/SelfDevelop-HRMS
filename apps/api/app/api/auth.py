@@ -22,7 +22,6 @@ from app.core.db import get_session
 from app.core.logging import get_logger
 from app.core.security import (
     GENERIC_LOGIN_ERROR,
-    MAX_FAILED_ATTEMPTS,
     LockoutState,
     hash_password,
     register_failure,
@@ -123,9 +122,10 @@ async def login(
             "登录失败",
             extra={"username": payload.username, "reason": "bad_password", "attempts": attempts},
         )
-        remaining = MAX_FAILED_ATTEMPTS - attempts
-        hint = f"，还可尝试 {remaining} 次" if remaining > 0 and not locked_until else ""
-        raise ApiError("LOGIN_FAILED", GENERIC_LOGIN_ERROR + hint)
+        # 安全：不得返回"还可尝试 N 次"。
+        # 该提示只在用户存在时出现，攻击者可据此枚举账号（违反防枚举原则）。
+        # 尝试次数改由账号锁定机制体现，不在错误信息中泄露。
+        raise ApiError("LOGIN_FAILED", GENERIC_LOGIN_ERROR)
 
     # 登录成功：清零失败计数
     user.failed_attempts, user.locked_until = register_success()
@@ -184,6 +184,7 @@ async def login(
 
     response.set_cookie(
         **session_cookie_kwargs(
+            session_id,
             secure=settings.COOKIE_SECURE,
             samesite=settings.COOKIE_SAMESITE,
             max_age_seconds=settings.SESSION_TTL_SECONDS,

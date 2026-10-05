@@ -114,13 +114,30 @@ def is_session_expired(issued_at: str, absolute_ttl_seconds: int, now: datetime 
 
 
 def session_cookie_kwargs(
-    *, secure: bool, samesite: str, max_age_seconds: int, domain: str | None = None
+    value: str,
+    *,
+    secure: bool,
+    samesite: str,
+    max_age_seconds: int,
+    domain: str | None = None,
 ) -> dict:
-    """统一 Cookie 参数，避免各处写法不一致导致安全遗漏。"""
+    """统一 Cookie 参数，避免各处写法不一致导致安全遗漏。
+
+    注意：必须传入真实的 **value**。
+    服务器实测踩坑：此前此函数只返回 key 等属性、不含 value，
+    登录后 Set-Cookie 变成 session_id=""，会话形同虚设，
+    而所有静态检查与语法检查都发现不了。
+
+    Raises:
+        ValueError: value 为空 —— 宁可报错也不下发空 Cookie。
+    """
+    if not value:
+        raise ValueError("会话 Cookie 的 value 不能为空")
     if samesite not in ("Lax", "Strict", "None"):
         raise ValueError(f"非法 SameSite：{samesite}")
     return {
         "key": "session_id",
+        "value": value,
         "httponly": True,
         "secure": secure,
         "samesite": samesite,
