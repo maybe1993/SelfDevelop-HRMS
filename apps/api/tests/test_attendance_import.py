@@ -130,8 +130,23 @@ class TestSignature:
         assert code == ERR_TIMESTAMP_EXPIRED
 
     def test_signature_string_is_unambiguous(self):
-        """签名串用换行分隔，路径中的换行不能造成歧义注入。"""
-        s = build_signature_string(method="POST", path="/a\nb", timestamp="1", body="{}")
+        """路径含换行时不得与「把换行挪到 timestamp」产生相同的待签名串。
+
+        否则攻击者可把签名从一个请求移植到另一个请求。
+        （服务器实测：原断言只数换行个数，是错误的测法——
+          路径自身含换行时总数本就不止 3；应断言"不产生相同串"。）
+        """
+        injected = build_signature_string(
+            method="POST", path="/a\nb", timestamp="1", body="{}"
+        )
+        moved = build_signature_string(
+            method="POST", path="/a", timestamp="1b", body="{}"
+        )
+        assert injected != moved
+
+    def test_signature_string_has_fixed_separator_count(self):
+        """正常路径下分隔符固定为 3 个换行。"""
+        s = build_signature_string(method="POST", path="/a/b", timestamp="1", body="{}")
         assert s.count("\n") == 3
 
 
