@@ -9,8 +9,8 @@ alembic==1.14.0
 redis==5.2.1
 celery==5.4.0
 python-multipart==0.0.20
-# argon2-cffi-binary：含预编译二进制，避免拉取编译工具链（影响构建速度与镜像体积）
-argon2-cffi-binary==23.1.0
+# argon2-cffi：manylinux x86_64 已有预编译 wheel（服务器实测确认），无需编译工具链
+argon2-cffi==23.1.0
 structlog==24.4.0
 
 # 测试
