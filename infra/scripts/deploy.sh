@@ -97,9 +97,11 @@ main() {
 
   log "构建镜像（服务器上构建，适配 x86_64）"
   export IMAGE_TAG="$(git rev-parse --short HEAD)"
+  export HRMS_ROOT="$DEPLOY_DIR"
   docker compose -f infra/docker-compose.yml --env-file .env build
 
   log "启动服务"
+  export HRMS_ROOT="$DEPLOY_DIR"
   docker compose -f infra/docker-compose.yml --env-file .env up -d
 
   check_postflight

@@ -9,6 +9,10 @@
 
 name: hrms
 
+# 注意：compose 的相对路径是相对**本文件所在目录**（infra/）解析的，不是相对运行目录。
+# 因此下面用 ${HRMS_ROOT:-..} 显式指向仓库根，避免在 /opt/hrms 下运行时
+# 找不到 .env / nginx 配置（曾实测报 "env file /opt/hrms/infra/.env not found"）。
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -71,7 +75,7 @@ services:
       dockerfile: infra/docker/api.Dockerfile
     image: hrms-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
-    env_file: [.env]
+    env_file: ${HRMS_ROOT:-..}/.env
     environment:
       TZ: Asia/Shanghai
     depends_on:
@@ -101,7 +105,7 @@ services:
       # 宿主机 80 已被 nginx 占用，故使用 8080
       - "${HTTP_PORT:-8080}:80"
     volumes:
-      - ../nginx/hrms.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${HRMS_ROOT:-..}/infra/nginx/hrms.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       api:
         condition: service_started
