@@ -264,28 +264,33 @@ async def create_salary_item(
         item_type=payload.item_type, calc_order=payload.calc_order,
         allow_negative=payload.allow_negative,
     )
-    # 即时校验：语法错、字段未知立即拦下，不让错误堆积
-    try:
-        validate_fields(candidate)
-    except PayrollRuleError as e:
-        # 区分"拼错字段"与"引用的薪资项尚未创建"——
-        # 后者是正常操作顺序问题，必须明确告诉 HR 先建哪个。
-        sibling_codes = {
-            r.code
-            for r in (
-                await db.execute(
-                    select(SalaryItem).where(SalaryItem.scheme_id == scheme_id)
-                )
-            ).scalars().all()
-        }
-        refs = collect_references(payload.formula)
-        not_yet = refs - sibling_codes - set(FIELD_SPECS.keys()) - {payload.code}
-        if not_yet:
-            raise NotFound(
-                f"公式引用了尚未创建的薪资项：{sorted(not_yet)}。"
-                f"请先创建这些薪资项，再创建本项"
-                f"（公式引用统一用编码，如 {sorted(not_yet)[0]}）。"
+    # 先判定"引用的薪资项是否尚未创建"——这是**正常的操作顺序问题**
+    # （HR 可能想先建汇总项），必须明确告诉他先建哪个，
+    # 而不是笼统报"引用了未知变量"。
+    sibling_codes = {
+        r.code
+        for r in (
+            await db.execute(
+                select(SalaryItem).where(SalaryItem.scheme_id == scheme_id)
             )
+        ).scalars().all()
+    }
+    not_yet = (
+        collect_references(payload.formula)
+        - sibling_codes
+        - set(FIELD_SPECS.keys())
+        - {payload.code}
+    )
+    if not_yet:
+        raise NotFound(
+            f"公式引用了尚未创建的薪资项：{sorted(not_yet)}。"
+            f"请先创建这些薪资项，再创建本项（引用统一用编码，如 {sorted(not_yet)[0]}）。"
+        )
+
+    # 即时校验：语法错、字段拼错立即拦下，不让错误堆积
+    try:
+        validate_fields(candidate, sibling_codes)
+    except PayrollRuleError as e:
         raise NotFound(f"公式有问题：{e}")
 
     row = SalaryItem(
