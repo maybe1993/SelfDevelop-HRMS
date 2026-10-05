@@ -86,7 +86,10 @@ export function parseCsv(input: string): ParsedCsv {
 
   const headers = cleaned[0].map((h) => h.trim())
   if (headers.length === 0 || headers.every((h) => h === '')) {
-    return { ...empty, error: '未能识别表头，请确认第一行是列名' }
+    return {
+      headers: [], rows: [], malformed: [], empty: true,
+      error: '未能识别表头，请确认第一行是列名',
+    }
   }
 
   const rows: string[][] = []
