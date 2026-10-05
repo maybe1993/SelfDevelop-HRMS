@@ -5,6 +5,8 @@ pydantic==2.10.4
 pydantic-settings==2.7.0
 SQLAlchemy==2.0.36
 asyncpg==0.30.0
+# Alembic 同步迁移需要（env.py 用同步引擎；应用运行时仍用 asyncpg）
+psycopg2-binary==2.9.10
 alembic==1.14.0
 redis==5.2.1
 celery==5.4.0
