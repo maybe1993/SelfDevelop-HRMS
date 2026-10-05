@@ -35,8 +35,10 @@ from app.models.payroll import (
 )
 from app.models.system import Employee
 from app.services.payroll_calc import (
+    FIELD_SPECS,
     PayrollRuleError,
     SalaryItem as CalcItem,
+    collect_references,
     run_payroll,
     validate_fields,
     validate_graph,
@@ -266,6 +268,24 @@ async def create_salary_item(
     try:
         validate_fields(candidate)
     except PayrollRuleError as e:
+        # 区分"拼错字段"与"引用的薪资项尚未创建"——
+        # 后者是正常操作顺序问题，必须明确告诉 HR 先建哪个。
+        sibling_codes = {
+            r.code
+            for r in (
+                await db.execute(
+                    select(SalaryItem).where(SalaryItem.scheme_id == scheme_id)
+                )
+            ).scalars().all()
+        }
+        refs = collect_references(payload.formula)
+        not_yet = refs - sibling_codes - set(FIELD_SPECS.keys()) - {payload.code}
+        if not_yet:
+            raise NotFound(
+                f"公式引用了尚未创建的薪资项：{sorted(not_yet)}。"
+                f"请先创建这些薪资项，再创建本项"
+                f"（公式引用统一用编码，如 {sorted(not_yet)[0]}）。"
+            )
         raise NotFound(f"公式有问题：{e}")
 
     row = SalaryItem(
