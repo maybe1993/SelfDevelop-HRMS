@@ -32,6 +32,27 @@
 - `docs/reviews/phase0-requirements-review-v1.md`：需求评审记录（状态：待评审）。
 - `README.md` / `.gitignore` / `IDEA.md`(已脱敏)。
 
+### 1.2b W0/W1 服务器实测（本轮新增）
+
+| # | 事实 | 验证方式 |
+|---|---|---|
+| V12 | 4 个容器全部 healthy；`/healthz`、`/readyz`（database+redis 均 ok） | curl 实测 |
+| V13 | 镜像 `hrms-api` 构建成功（EXIT=0），多阶段非 root（uid=999），限额 2G/1.5CPU | `docker inspect` |
+| V14 | 库端口零暴露（postgres/redis 映射为空数组） | `docker inspect` |
+| V15 | 服务器测试 **62 passed / 0 failed**（薪资基准 + 日志脱敏 + 认证安全 + 组织树） | `run-tests.sh` |
+| V16 | W1 迁移 `0002_system_baseline` 成功，建 12 张表 | `alembic upgrade head` + `psql` |
+| V17 | 迁移幂等：重复执行成功，不报错 | 重复跑 `upgrade head` |
+| V18 | new-api 持续 HTTP 200，未受影响 | curl 实测 |
+
+**本轮修复的真实缺陷（均由服务器实测暴露）**：
+1. `--only-binary=:all:` 导致构建失败（为提速而牺牲依赖能力，已回滚并写入 ADR-001 §2.7）
+2. redis 口令变量未传入，`requirepass` 吞掉 `--appendonly` → 崩溃重启
+3. nginx healthcheck 用 localhost 解析 IPv4 → unhealthy 62 次
+4. compose 相对路径按文件目录解析 → 找不到 `.env`，服务起不来
+5. `verify_password` 未捕获 `InvalidHashError` → 损坏哈希抛异常
+6. 迁移非幂等 → 连续报 DuplicateColumn/DuplicateTable
+7. **进度文档中写入了服务器明文口令并已推送 GitHub（我的疏漏，需轮换口令）**
+
 ### 1.3 未验证 / 未开始（不得表述为完成）
 
 - ❌ 任何业务代码（HRMMS 模块、前后端应用）
@@ -48,9 +69,8 @@
 
 | 波次 | 名称 | 状态 | 阻断项 |
 |---|---|---|---|
-| W0 | 工程基座 | ⬜ 未开始 | Gate 2 未授权 |
-| W1 | 系统基座（组织/权限/会话/审计） | ⬜ 未开始 | Gate 2 未授权 |
-| W2 | 审批流引擎 | ⬜ 未开始 | Gate 2 未授权 |
+| W0 工程基座 | ✅ **服务器实测通过** | 无（待评审） |
+| W1 系统基座（模型/安全/迁移） | 🟡 **模型+迁移已完成，API 未做** | 待补登录/权限接口 |
 | W3 | 人事管理（含合同） | ⬜ 未开始 | Gate 2 未授权 |
 | W4 | 考勤管理 + 外部导入接口 | ⬜ 未开始 | Gate 2 未授权 |
 | W5 | 薪资管理 | ⬜ 未开始 | Gate 2 未授权 |
