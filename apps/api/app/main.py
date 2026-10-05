@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
+from app.api.auth import ApiError, router as auth_router
 
 configure_logging()
 logger = get_logger("hrms.api")
@@ -149,10 +150,6 @@ async def validation_handler(request: Request, exc: RequestValidationError):
         },
     )
 
-
-# 认证路由（登录/登出/改密/当前用户）
-from app.api.auth import ApiError  # noqa: E402
-from app.api.auth import router as auth_router  # noqa: E402
 
 app.include_router(auth_router)
 
