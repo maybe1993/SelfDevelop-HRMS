@@ -1,0 +1,130 @@
+"""会话管理（Redis 存储，服务端权威）。
+
+会话而非 JWT：可即时撤销、可强制下线，符合"管理员可撤销会话"要求。
+"""
+from __future__ import annotations
+
+import json
+import secrets
+from datetime import datetime, timedelta, timezone
+
+SESSION_PREFIX = "session:"
+CSRF_PREFIX = "csrf:"
+
+
+def new_session_id() -> str:
+    """生成不可猜测的会话 id（256 位熵）。"""
+    return secrets.token_urlsafe(32)
+
+
+def new_csrf_token() -> str:
+    """生成 CSRF 双提交 token。"""
+    return secrets.token_urlsafe(32)
+
+
+def session_key(session_id: str) -> str:
+    return f"{SESSION_PREFIX}{session_id}"
+
+
+def csrf_key(session_id: str) -> str:
+    return f"{CSRF_PREFIX}{session_id}"
+
+
+def build_session_payload(
+    *,
+    user_id: int,
+    username: str,
+    employee_id: int | None,
+    permission_codes: list[str],
+    role_codes: list[str],
+    is_super: bool,
+    scopes: dict[str, list[int]],
+) -> dict:
+    """构造会话载荷。会话内缓存权限，避免每请求查库。
+
+    注意：权限变更后需**主动失效会话**（见 invalidate_session），
+    否则旧权限会残留到会话过期。
+    """
+    return {
+        "user_id": user_id,
+        "username": username,
+        "employee_id": employee_id,
+        "permission_codes": permission_codes,
+        "role_codes": role_codes,
+        "is_super": is_super,
+        "scopes": scopes,
+        "issued_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+async def store_session(redis, session_id: str, payload: dict, ttl_seconds: int) -> None:
+    await redis.set(session_key(session_id), json.dumps(payload), ex=ttl_seconds)
+
+
+async def load_session(redis, session_id: str) -> dict | None:
+    raw = await redis.get(session_key(session_id))
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        # 会话数据损坏：清理并视为未登录，不抛 500
+        await redis.delete(session_key(session_id))
+        return None
+
+
+async def invalidate_session(redis, session_id: str) -> None:
+    """注销/撤销会话（登出、管理员强制下线、权限变更后失效）。"""
+    await redis.delete(session_key(session_id), csrf_key(session_id))
+
+
+async def touch_session(redis, session_id: str, ttl_seconds: int) -> None:
+    """滑动续期：活跃用户不被强制登出。"""
+    await redis.expire(session_key(session_id), ttl_seconds)
+
+
+async def store_csrf(redis, session_id: str, token: str, ttl_seconds: int) -> None:
+    await redis.set(csrf_key(session_id), token, ex=ttl_seconds)
+
+
+async def verify_csrf(redis, session_id: str, provided_token: str | None) -> bool:
+    """校验双提交 token。
+
+    要求服务端存储值与请求头/表单值一致。
+    使用常量时间比较，避免时序侧信道。
+    """
+    if not provided_token:
+        return False
+    stored = await redis.get(csrf_key(session_id))
+    if not stored:
+        return False
+    return secrets.compare_digest(stored, provided_token)
+
+
+def is_session_expired(issued_at: str, absolute_ttl_seconds: int, now: datetime | None = None) -> bool:
+    """绝对超时判断（滑动续期不能突破绝对上限）。"""
+    now = now or datetime.now(timezone.utc)
+    try:
+        issued = datetime.fromisoformat(issued_at)
+    except (TypeError, ValueError):
+        return True  # 解析失败视为过期，fail-safe
+    if issued.tzinfo is None:
+        issued = issued.replace(tzinfo=timezone.utc)
+    return now - issued > timedelta(seconds=absolute_ttl_seconds)
+
+
+def session_cookie_kwargs(
+    *, secure: bool, samesite: str, max_age_seconds: int, domain: str | None = None
+) -> dict:
+    """统一 Cookie 参数，避免各处写法不一致导致安全遗漏。"""
+    if samesite not in ("Lax", "Strict", "None"):
+        raise ValueError(f"非法 SameSite：{samesite}")
+    return {
+        "key": "session_id",
+        "httponly": True,
+        "secure": secure,
+        "samesite": samesite,
+        "max_age": max_age_seconds,
+        "path": "/",
+        "domain": domain,
+    }

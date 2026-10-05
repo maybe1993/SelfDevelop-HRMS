@@ -132,6 +132,12 @@ async def validation_handler(request: Request, exc: RequestValidationError):
     )
 
 
+# 认证路由（登录/登出/改密/当前用户）
+from app.api.auth import router as auth_router  # noqa: E402
+
+app.include_router(auth_router)
+
+
 @app.get("/healthz", tags=["system"])
 async def healthz() -> dict[str, str]:
     """存活探针：进程可响应即可。"""
