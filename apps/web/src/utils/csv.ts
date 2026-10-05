@@ -23,8 +23,13 @@ export function stripBom(text: string): string {
 
 /** 解析 RFC4180 风格 CSV。 */
 export function parseCsv(input: string): ParsedCsv {
-  const empty: ParsedCsv = { headers: [], rows: [], malformed: [], empty: true }
-  if (!input || !input.trim()) return empty
+  // 空内容必须给出**可读原因**，否则前端只能弹"未知错误"
+  if (!input || !input.trim()) {
+    return {
+      headers: [], rows: [], malformed: [], empty: true,
+      error: '文件为空或只有空行，请确认上传的是正确的 CSV 文件',
+    }
+  }
 
   const text = stripBom(input).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
   const table: string[][] = []
@@ -73,7 +78,10 @@ export function parseCsv(input: string): ParsedCsv {
     (r) => !(r.length === 1 && r[0].trim() === '') && r.some((c) => c.trim() !== ''),
   )
   if (cleaned.length === 0) {
-    return { ...empty, error: '文件为空或只有空行，请确认内容是否正确' }
+    return {
+      headers: [], rows: [], malformed: [], empty: true,
+      error: '文件中没有有效数据行（可能只有空行），请确认后重新上传',
+    }
   }
 
   const headers = cleaned[0].map((h) => h.trim())
