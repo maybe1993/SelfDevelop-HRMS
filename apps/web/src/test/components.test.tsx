@@ -29,6 +29,7 @@ describe('空状态四态必须区分', () => {
     wrap(<NoResultEmpty keyword="张三" onReset={() => {}} />)
     expect(screen.getByText(/未找到匹配「张三」/)).toBeInTheDocument()
     expect(screen.getByTestId('reset-filter')).toBeInTheDocument()
+    // AntD 中文按钮会插入空格，用正则断言
   })
 
   it('首次无数据与筛选无结果文案不同（用户需据此区分）', () => {
@@ -50,7 +51,7 @@ describe('无权限引导（不做裸 403）', () => {
 
   it('提供复制申请说明按钮，降低求助成本', () => {
     wrap(<ForbiddenState permission="payroll:lock" />)
-    expect(screen.getByRole('button', { name: '复制申请说明' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /复制申请说明/ })).toBeInTheDocument()
   })
 })
 
@@ -59,7 +60,9 @@ describe('错误文案必须可行动', () => {
     const err = new ApiError(403, { code: 'FORBIDDEN', message: '无权访问该功能，请联系管理员开通' })
     wrap(<ErrorState error={err} onRetry={() => {}} />)
     expect(screen.getByText('无权访问该功能，请联系管理员开通')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument()
+    // 注意：AntD 会自动在两个中文字符之间插入空格（"重试" → "重 试"），
+    // 因此用正则匹配而非精确字符串（服务器实测发现）。
+    expect(screen.getByRole('button', { name: /重\s*试/ })).toBeInTheDocument()
   })
 
   it('非 ApiError 也给出可行动提示而非"系统异常"', () => {
