@@ -32,12 +32,22 @@ def hash_password(password: str) -> str:
 def verify_password(password_hash: str, password: str) -> bool:
     """校验密码。哈希损坏或校验异常一律返回 False，不抛给调用方。"""
     from argon2 import PasswordHasher
-    from argon2.exceptions import Argon2Error, VerificationError, VerifyMismatchError
+    from argon2.exceptions import (
+        Argon2Error,
+        InvalidHashError,
+        VerificationError,
+        VerifyMismatchError,
+    )
 
     try:
         PasswordHasher().verify(password_hash, password)
         return True
-    except (VerifyMismatchError, VerificationError, Argon2Error):
+    except (
+        VerifyMismatchError,   # 密码不匹配（正常情况）
+        VerificationError,     # 其他校验失败
+        InvalidHashError,      # 哈希本身非法/损坏（服务器实测发现遗漏此项）
+        Argon2Error,           # 兜底
+    ):
         return False
 
 

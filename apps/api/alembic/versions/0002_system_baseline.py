@@ -15,11 +15,30 @@ branch_labels = None
 depends_on = None
 
 
+def _existing_columns(table: str) -> set[str]:
+    """读取表当前已有列名，用于幂等判断。"""
+    inspector = sa.inspect(op.get_bind())
+    if table not in inspector.get_table_names():
+        return set()
+    return {c["name"] for c in inspector.get_columns(table)}
+
+
 def upgrade() -> None:
     # --- 组织架构 ---
-    op.add_column("department", sa.Column("sort_no", sa.Integer, nullable=False, server_default="0"))
-    op.add_column("department", sa.Column("path", sa.String(512), nullable=True))
-    op.add_column("department", sa.Column("level", sa.Integer, nullable=False, server_default="1"))
+    # 注意：sort_no / path / level 已由 0001_baseline 创建，
+    # 此处不得重复 add_column（否则 DuplicateColumn，服务器实测踩过）。
+    #
+    # 幂等保护：0001 曾被部分应用过（手工建表），列可能已存在。
+    # 先探测再加，避免 DuplicateColumn 直接中断整批迁移。
+    existing = _existing_columns("department")
+    for col, ddl in (
+        ("sort_no", sa.Column("sort_no", sa.Integer, nullable=False, server_default="0")),
+        ("path", sa.Column("path", sa.String(512), nullable=True)),
+        ("level", sa.Column("level", sa.Integer, nullable=False, server_default="1")),
+    ):
+        if col not in existing:
+            op.add_column("department", ddl)
+
     op.create_index("ix_department_parent_id", "department", ["parent_id"])
 
     op.create_table(
@@ -144,6 +163,4 @@ def downgrade() -> None:
     op.drop_column("app_user", "employee_id")
     op.drop_table("employee")
     op.drop_table("position")
-    op.drop_column("department", "level")
-    op.drop_column("department", "path")
-    op.drop_column("department", "sort_no")
+    op.drop_index("ix_department_parent_id", "department")

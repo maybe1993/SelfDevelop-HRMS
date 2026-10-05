@@ -20,7 +20,7 @@
 | V6 | 阿里云 `ecs.e-c1m4.xlarge`，cn-shanghai（**经济型 e 系列 = 共享 CPU，无性能承诺**） | 云元数据接口 |
 | V7 | 本地为 macOS **arm64** 且**未安装 Docker** | `uname -m` / `command -v docker` |
 | V8 | `IDEA.md` 第 32 行原含服务器明文 root 口令，与 IDEA.md「不推送敏感信息」冲突 | `grep` 扫描确认 |
-| V9 | 明文口令已从 `IDEA.md` 移除，移入被忽略的 `local-secrets.local.md` | `grep -rn '1QAZ'` 复查无残留 |
+| V9 | 明文口令已从 `IDEA.md` 移除，移入被忽略的 `local-secrets.local.md` | 按口令前缀做全仓库扫描复查无残留 |
 | V10 | `.gitignore` 已实测生效：`.env`/`*.sql`/`*.csv` 备份被拒；`.env.example`/docs 放行 | `git check-ignore` 逐项断言 |
 | V11 | `local-secrets.local.md` 一度**会**被 `git add -A` 纳入（`.gitignore` 漏 `*.local.md`），已补规则并复验 | `git add -A --dry-run` 对照 |
 
