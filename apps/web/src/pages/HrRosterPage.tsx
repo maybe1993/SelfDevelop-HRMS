@@ -319,7 +319,7 @@ export default function HrRosterPage() {
         </Space>
       </Card>
 
-      {error && <ErrorState error={error} onRetry={load} />}
+      {error !== null && <ErrorState error={error} onRetry={load} />}
       {loading && <LoadingSkeleton rows={6} />}
 
       {!loading && !error && (
