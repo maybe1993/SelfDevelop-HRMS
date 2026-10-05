@@ -11,6 +11,7 @@ local-secrets*.md
 secrets/
 
 # Python
+# 注意：tests/ 不打进**生产镜像**（保持镜像最小），但测试通过 bind mount 挂载运行
 **/__pycache__
 **/*.py[cod]
 **/*.egg-info
