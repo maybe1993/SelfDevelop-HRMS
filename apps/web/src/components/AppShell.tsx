@@ -8,6 +8,7 @@ import {
   DashboardOutlined,
   TeamOutlined,
   ApartmentOutlined,
+  CloudUploadOutlined,
   UserOutlined,
   LogoutOutlined,
   KeyOutlined,
@@ -42,6 +43,16 @@ export function AppShell({ user, onLogout, children }: Props) {
       : []),
     ...(isSuper || user.permissions.includes('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
+      : []),
+    ...(isSuper || user.permissions.includes('attendance:import')
+      ? [{
+          key: '/attendance',
+          icon: <CloudUploadOutlined />,
+          label: '考勤管理',
+          children: [
+            { key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> },
+          ],
+        }]
       : []),
   ]
 

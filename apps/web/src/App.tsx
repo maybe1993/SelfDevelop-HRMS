@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import EmployeesPage from './pages/EmployeesPage'
 import DepartmentsPage from './pages/DepartmentsPage'
+import AttendanceImportPage from './pages/AttendanceImportPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import ForbiddenPage from './pages/ForbiddenPage'
 import { authApi, onUnauthorized, type CurrentUser } from './api/client'
@@ -85,6 +86,7 @@ export default function App() {
               <Route path="/" element={<DashboardPage user={user} />} />
               <Route path="/employees" element={<EmployeesPage />} />
               <Route path="/departments" element={<DepartmentsPage />} />
+              <Route path="/attendance/import" element={<AttendanceImportPage />} />
               <Route path="/403" element={<ForbiddenPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

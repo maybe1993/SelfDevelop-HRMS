@@ -1,0 +1,420 @@
+/**
+ * 考勤数据导入向导。
+ *
+ * 五步：上传文件 → 字段映射 → 预校验报告 → 确认导入 → 结果与错误下载
+ *
+ * 易用性核心（见 docs/design/frontend-page-design.md §4.5）：
+ * - 导入前就知道会失败多少行，不让用户"导完才发现"
+ * - 错误分类汇总 + 可展开明细 + 一键下载错误报告
+ * - 重复上报不算错误，措辞上要让用户放心
+ */
+import { useMemo, useState } from 'react'
+import {
+  Alert, Button, Card, Descriptions, Result, Select,
+  Space, Steps, Table, Tag, Typography, Upload, App,
+} from 'antd'
+import { InboxOutlined, DownloadOutlined, CheckCircleOutlined } from '@ant-design/icons'
+import type { ColumnsType } from 'antd/es/table'
+import { attendanceImportApi, describeError, type ImportErrorItem } from '../api/attendance'
+import { normalizeDate, parseCsv, toCsv, type ParsedCsv } from '../utils/csv'
+import { PageHeader } from '../components/States'
+
+const { Text, Paragraph } = Typography
+
+/** 系统字段 → 是否必填 */
+const SYSTEM_FIELDS: { key: string; label: string; required: boolean }[] = [
+  { key: 'external_id', label: '记录标识', required: true },
+  { key: 'employee_no', label: '工号', required: true },
+  { key: 'work_date', label: '考勤日期', required: true },
+  { key: 'punch_minute', label: '打卡时间', required: true },
+  { key: 'punch_type', label: '打卡类型', required: false },
+]
+
+type Mapping = Record<string, string>
+
+/** 按列名相似度自动匹配，降低手工映射成本。 */
+function autoMatch(systemField: string, headers: string[]): string | undefined {
+  const field = systemField.toLowerCase()
+  const hints: Record<string, string[]> = {
+    external_id: ['id', 'rec', 'record', '编号', '标识'],
+    employee_no: ['emp', 'no', '工号', '员工号', '员工编号'],
+    work_date: ['date', 'day', '日期'],
+    punch_minute: ['time', 'punch', '时间', '打卡'],
+    punch_type: ['type', 'kind', '类型', '方向'],
+  }
+  const candidates = hints[field] ?? [field]
+  return headers.find((h) => {
+    const low = h.toLowerCase()
+    return candidates.some((c) => low.includes(c.toLowerCase()))
+  })
+}
+
+export default function AttendanceImportPage() {
+  const [step, setStep] = useState(0)
+  const [parsed, setParsed] = useState<ParsedCsv | null>(null)
+  const [fileName, setFileName] = useState('')
+  const [mapping, setMapping] = useState<Mapping>({})
+  const [precheck, setPrecheck] = useState<{ total: number; failed: number; summary: Record<string, number>; errors: ImportErrorItem[] } | null>(null)
+  const [checking, setChecking] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [result, setResult] = useState<{ status: string; success_rows: number; duplicate_rows: number; failed_rows: number } | null>(null)
+  const { message: toast } = App.useApp()
+
+  const buildRecords = useMemo(() => {
+    if (!parsed) return []
+    return parsed.rows.map((cells) => {
+      const rec: Record<string, unknown> = {}
+      for (const f of SYSTEM_FIELDS) {
+        const src = mapping[f.key]
+        if (!src) continue
+        const idx = parsed.headers.indexOf(src)
+        if (idx < 0) continue
+        const raw = cells[idx]?.trim() ?? ''
+        rec[f.key] = f.key === 'work_date' ? normalizeDate(raw) : raw
+      }
+      return rec
+    })
+  }, [parsed, mapping])
+
+  const missingRequired = SYSTEM_FIELDS.filter(
+    (f) => f.required && !mapping[f.key],
+  )
+
+  const handleFile = async (file: File) => {
+    const text = await file.text()
+    const result = parseCsv(text)
+    if (result.error) {
+      toast.error(result.error)
+      return
+    }
+    setParsed(result)
+    setFileName(file.name)
+    // 自动匹配，省去手工映射
+    const auto: Mapping = {}
+    for (const f of SYSTEM_FIELDS) {
+      const hit = autoMatch(f.key, result.headers)
+      if (hit) auto[f.key] = hit
+    }
+    setMapping(auto)
+    setPrecheck(null)
+    setResult(null)
+    setStep(1)
+    if (result.malformed.length > 0) {
+      toast.warning(
+        `有 ${result.malformed.length} 行的列数与表头不一致，已补齐空值，请在预校验中确认影响`,
+      )
+    }
+  }
+
+  const runPrecheck = async () => {
+    setChecking(true)
+    try {
+      const rep = await attendanceImportApi.precheck(buildRecords)
+      setPrecheck(rep)
+      setStep(2)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '预校验失败，请稍后重试')
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  const runImport = async () => {
+    setImporting(true)
+    try {
+      const res = await attendanceImportApi.commit({
+        client_batch_no: `${fileName}-${Date.now()}`,
+        mapping_version: 'v1',
+        records: buildRecords,
+      })
+      setResult(res)
+      setStep(4)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '导入失败，请稍后重试')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  const downloadErrors = () => {
+    if (!precheck) return
+    const rows = precheck.errors.map((e) => [
+      e.row_number, e.external_id ?? '', e.field ?? '', e.code, e.message,
+    ])
+    const csv = toCsv(['行号', '记录标识', '字段', '错误码', '说明'], rows)
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `考勤导入错误明细_${fileName || 'batch'}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const errorColumns: ColumnsType<ImportErrorItem> = [
+    { title: '行号', dataIndex: 'row_number', width: 80 },
+    {
+      title: '记录标识',
+      dataIndex: 'external_id',
+      width: 140,
+      render: (v: string | null) => v ?? '—',
+    },
+    { title: '字段', dataIndex: 'field', width: 130, render: (v: string | null) => v ?? '—' },
+    {
+      title: '问题',
+      dataIndex: 'code',
+      width: 170,
+      render: (code: string) => {
+        const d = describeError(code)
+        return <Tag color="orange">{d.label}</Tag>
+      },
+    },
+    { title: '说明与处理建议', dataIndex: 'message', render: (v: string, r) => (
+      <Space direction="vertical" size={0}>
+        <span>{v}</span>
+        <Text type="secondary" style={{ fontSize: 12 }}>{describeError(r.code).hint}</Text>
+      </Space>
+    ) },
+  ]
+
+  return (
+    <Card>
+      <PageHeader
+        title="考勤数据导入"
+        description="考勤数据由外部系统提供。导入前会先预校验，确认无误后再写入。"
+      />
+
+      <Steps
+        current={step}
+        size="small"
+        style={{ marginBottom: 24 }}
+        items={[
+          { title: '上传文件' },
+          { title: '字段映射' },
+          { title: '预校验' },
+          { title: '确认导入' },
+          { title: '完成' },
+        ]}
+      />
+
+      {/* 第 1 步：上传 */}
+      {step === 0 && (
+        <Upload.Dragger
+          accept=".csv,text/csv"
+          beforeUpload={(f) => {
+            void handleFile(f)
+            return false
+          }}
+          showUploadList={false}
+          data-testid="import-upload"
+        >
+          <p className="ant-upload-drag-icon">
+            <InboxOutlined />
+          </p>
+          <p className="ant-upload-text">点击或拖拽 CSV 文件到此处</p>
+          <p className="ant-upload-hint">
+            需包含表头行。字段顺序不限，系统会自动匹配；中文列名无需转换。
+          </p>
+        </Upload.Dragger>
+      )}
+
+      {/* 第 2 步：字段映射 */}
+      {step === 1 && parsed && (
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Alert
+            type="info"
+            showIcon
+            message={`已解析 ${fileName}：共 ${parsed.rows.length} 行、${parsed.headers.length} 列`}
+          />
+          {parsed.malformed.length > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              message={`有 ${parsed.malformed.length} 行列数与表头不一致`}
+              description="这些行已按表头宽度补齐空值，请在下方预校验中确认是否影响导入。"
+            />
+          )}
+
+          <Card size="small" title="字段映射">
+            <Table
+              size="small"
+              rowKey="key"
+              pagination={false}
+              dataSource={SYSTEM_FIELDS}
+              columns={[
+                {
+                  title: '系统字段',
+                  dataIndex: 'label',
+                  width: 160,
+                  render: (v: string, r) => (
+                    <Space>
+                      <span>{v}</span>
+                      {r.required && <Text type="danger">*</Text>}
+                    </Space>
+                  ),
+                },
+                {
+                  title: '数据文件中的列',
+                  render: (_, r) => (
+                    <Select
+                      style={{ width: '100%' }}
+                      placeholder="请选择对应的列"
+                      value={mapping[r.key]}
+                      allowClear
+                      status={r.required && !mapping[r.key] ? 'error' : undefined}
+                      onChange={(v) => setMapping((m) => ({ ...m, [r.key]: v ?? '' }))}
+                      options={parsed.headers.map((h) => ({ value: h, label: h }))}
+                      data-testid={`mapping-${r.key}`}
+                    />
+                  ),
+                },
+              ]}
+            />
+            {missingRequired.length > 0 && (
+              <Alert
+                style={{ marginTop: 12 }}
+                type="error"
+                showIcon
+                message={`还有 ${missingRequired.length} 个必填字段未映射：${missingRequired.map((f) => f.label).join('、')}`}
+                description="请完成映射后再进行预校验。"
+              />
+            )}
+          </Card>
+
+          <Space>
+            <Button onClick={() => setStep(0)}>重新选择文件</Button>
+            <Button
+              type="primary"
+              loading={checking}
+              disabled={missingRequired.length > 0}
+              onClick={() => void runPrecheck()}
+              data-testid="run-precheck"
+            >
+              下一步：预校验
+            </Button>
+          </Space>
+        </Space>
+      )}
+
+      {/* 第 3 步：预校验报告 */}
+      {step === 2 && precheck && (
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <Descriptions bordered size="small" column={4}>
+            <Descriptions.Item label="总行数">{precheck.total}</Descriptions.Item>
+            <Descriptions.Item label="可导入">
+              <Text strong style={{ color: '#389e0d' }}>
+                {precheck.total - precheck.failed}
+              </Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="存在问题">
+              <Text strong style={{ color: precheck.failed ? '#cf1322' : '#8c8c8c' }}>
+                {precheck.failed}
+              </Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="重复行">
+              <Text type="secondary">导入时自动跳过</Text>
+            </Descriptions.Item>
+          </Descriptions>
+
+          {precheck.failed === 0 ? (
+            <Alert
+              type="success"
+              showIcon
+              message="全部数据校验通过，可以导入"
+              description={`共 ${precheck.total} 行，均可正常导入。`}
+            />
+          ) : (
+            <Alert
+              type="warning"
+              showIcon
+              message={`确认后将导入 ${precheck.total - precheck.failed} 行，${precheck.failed} 行存在问题需修正`}
+              description="存在问题行不会导入，可下载明细修正后重新上传。"
+              action={
+                <Button size="small" icon={<DownloadOutlined />} onClick={downloadErrors}>
+                  下载错误报告
+                </Button>
+              }
+            />
+          )}
+
+          {Object.keys(precheck.error_summary).length > 0 && (
+            <Card size="small" title="问题分类">
+              <Space wrap>
+                {Object.entries(precheck.error_summary).map(([code, count]) => {
+                  const d = describeError(code)
+                  return (
+                    <Tag key={code} color="orange" style={{ padding: '4px 10px' }}>
+                      {d.label}：{count} 行
+                    </Tag>
+                  )
+                })}
+              </Space>
+            </Card>
+          )}
+
+          {precheck.errors.length > 0 && (
+            <Card size="small" title={`错误明细（前 100 条，共 ${precheck.errors.length} 条）`}>
+              <Table
+                size="small"
+                rowKey={(r) => `${r.row_number}-${r.code}`}
+                dataSource={precheck.errors.slice(0, 100)}
+                columns={errorColumns}
+                pagination={false}
+                scroll={{ x: 800 }}
+              />
+            </Card>
+          )}
+
+          <Space>
+            <Button onClick={() => setStep(1)}>返回修改映射</Button>
+            <Button
+              type="primary"
+              loading={importing}
+              icon={<CheckCircleOutlined />}
+              onClick={() => void runImport()}
+              data-testid="confirm-import"
+            >
+              确认导入 {precheck.total - precheck.failed} 行
+            </Button>
+          </Space>
+        </Space>
+      )}
+
+      {/* 第 4 步：结果 */}
+      {step === 4 && result && (
+        <Result
+          status={result.status === 'success' ? 'success' : 'warning'}
+          title={
+            result.status === 'success'
+              ? '导入完成'
+              : result.status === 'duplicate'
+                ? '全部为重复数据，未新增记录'
+                : '导入完成，部分数据存在问题'
+          }
+          subTitle={
+            <Space direction="vertical" size={2}>
+              <span>成功导入 {result.success_rows} 行</span>
+              {result.duplicate_rows > 0 && (
+                <Text type="secondary">
+                  跳过重复 {result.duplicate_rows} 行（已有相同数据，不影响已有记录）
+                </Text>
+              )}
+              {result.failed_rows > 0 && (
+                <Text type="danger">失败 {result.failed_rows} 行</Text>
+              )}
+            </Space>
+          }
+          extra={[
+            <Button key="again" onClick={() => { setStep(0); setParsed(null); setPrecheck(null); setResult(null); }}>
+              再导入一批
+            </Button>,
+          ]}
+        >
+          <Paragraph type="secondary" style={{ fontSize: 12 }}>
+            说明：重复上报同一批数据不会产生重复记录，可安全重试。
+          </Paragraph>
+        </Result>
+      )}
+    </Card>
+  )
+}

@@ -1,0 +1,92 @@
+/**
+ * 考勤数据导入 API 客户端。
+ *
+ * 对应 docs/design/attendance-and-import-api.md §4 契约。
+ * 注意：导入接口使用独立的外部系统鉴权（HMAC），与员工登录会话分离。
+ */
+import { api } from './client'
+
+/** 导入批次状态 */
+export type ImportStatus = 'success' | 'duplicate' | 'partial' | 'failed'
+
+export interface ImportErrorItem {
+  row_number: number
+  external_id: string | null
+  field: string | null
+  code: string
+  message: string
+  retryable: boolean
+}
+
+export interface PrecheckResult {
+  total_rows: number
+  failed_rows: number
+  error_summary: Record<string, number>
+  errors: ImportErrorItem[]
+}
+
+/** 错误码 → 可读中文 + 修正建议。
+ *  外部系统看到的也是这套文案，前端直接展示即可。 */
+export const ERROR_CODE_LABELS: Record<string, { label: string; hint: string }> = {
+  PERSON_NOT_FOUND: {
+    label: '工号不存在',
+    hint: '请确认工号是否已在系统的人事档案中建立，或先导入员工数据',
+  },
+  PERSON_INACTIVE: { label: '员工已离职', hint: '该员工在考勤日期前已离职，数据将被拒绝' },
+  ENUM_UNKNOWN: { label: '取值不在可选范围', hint: '请参照错误消息中的合法值修正映射或源数据' },
+  DATE_INVALID: { label: '日期格式错误', hint: '支持 2026-10-05、2026/10/05、20261005' },
+  NUMBER_INVALID: { label: '数值无法解析', hint: '请确认是合法数字，不要带单位或千分位' },
+  REQUIRED_FIELD_MISSING: { label: '必填字段为空', hint: '补齐该行必填字段后重新导入' },
+  FIELD_NOT_MAPPED: { label: '字段未映射', hint: '请在「字段映射」步骤完成映射' },
+  CONFLICT_CONTENT: {
+    label: '相同标识但内容不同',
+    hint: '该记录已存在且内容不一致，请确认是修改还是重复数据',
+  },
+  SHIFT_CONFLICT: { label: '排班时段冲突', hint: '同一员工同一时段被排了多个班次' },
+  DUPLICATE_ROW: { label: '重复行', hint: '已跳过，不影响本次导入' },
+}
+
+export function describeError(code: string): { label: string; hint: string } {
+  return (
+    ERROR_CODE_LABELS[code] ?? { label: '数据校验未通过', hint: '请检查该行数据' }
+  )
+}
+
+export const attendanceImportApi = {
+  /**
+   * 预校验：上传后先看有多少行会失败，不写库。
+   * 对应导入向导第 3 步。
+   */
+  precheck: (records: unknown[]) =>
+    api.post<PrecheckResult>('/v1/attendance/import/precheck', { records }),
+
+  /** 确认导入。 */
+  commit: (payload: {
+    client_batch_no: string
+    mapping_version: string
+    records: unknown[]
+  }) => api.post<{ batch_no: string; status: ImportStatus; success_rows: number; duplicate_rows: number; failed_rows: number; errors: ImportErrorItem[] }>(
+    '/v1/attendance/import/punches',
+    payload,
+  ),
+
+  /** 批次状态查询（异步导入时轮询）。 */
+  batchStatus: (batchNo: string) =>
+    api.get<{ batch_no: string; status: ImportStatus; progress: number }>(
+      `/v1/attendance/import/batches/${encodeURIComponent(batchNo)}`,
+    ),
+
+  /** 对账查询。 */
+  reconciliation: (workDate: string) =>
+    api.get<{
+      work_date: string
+      local_rows: number
+      external_rows: number
+      matched_rows: number
+      missing_in_local: number
+      missing_in_external: number
+      has_difference: boolean
+      resolution: string
+      note: string
+    }>(`/v1/attendance/reconciliation/${workDate}`),
+}
