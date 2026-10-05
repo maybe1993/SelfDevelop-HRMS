@@ -1,0 +1,169 @@
+"""FastAPI 应用入口。
+
+W0 工程基座：健康检查、结构化日志、请求追踪、异常处理。
+不在此处引入任何业务逻辑。
+"""
+from __future__ import annotations
+
+import time
+import uuid
+from urllib.parse import urlsplit
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.core.config import get_settings
+from app.core.logging import configure_logging, get_logger
+
+configure_logging()
+logger = get_logger("hrms.api")
+
+settings = get_settings()
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="0.1.0",
+    docs_url="/api/docs" if not settings.is_production else None,
+    redoc_url=None,
+    openapi_url="/api/openapi.json",
+)
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """注入 request_id，记录耗时，输出结构化访问日志。"""
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+    request.state.request_id = request_id
+    started = time.perf_counter()
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration = (time.perf_counter() - started) * 1000
+        logger.exception(
+            "请求处理失败",
+            extra={
+                "request_id": request_id,
+                "path": request.url.path,
+                "method": request.method,
+                "duration_ms": round(duration, 2),
+            },
+        )
+        raise
+
+    duration = (time.perf_counter() - started) * 1000
+    response.headers["X-Request-ID"] = request_id
+    # 安全响应头
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+
+    logger.info(
+        "请求完成",
+        extra={
+            "request_id": request_id,
+            "path": request.url.path,
+            "method": request.method,
+            "status_code": response.status_code,
+            "duration_ms": round(duration, 2),
+        },
+    )
+    return response
+
+
+@app.middleware("http")
+async def csrf_origin_guard(request: Request, call_next):
+    """Origin/Referer 校验 + CSRF 双提交。
+
+    安全要点：
+    1. 只对非安全方法（POST/PUT/PATCH/DELETE）生效。
+    2. Origin 校验必须用 urlsplit 分别比对 scheme/host/port，
+       **禁止字符串前缀匹配**（否则 evil.com.attacker.com 可绕过）。
+    3. 畸形 URL 一律拒绝（fail-closed）。
+    """
+    if request.method in SAFE_METHODS:
+        return await call_next(request)
+
+    settings_ = get_settings()
+    allowed = set(settings_.CORS_ORIGINS)
+    if not allowed:
+        # 未配置来源时放行仅限无 Origin 的服务端/脚本调用（测试环境用）
+        return await call_next(request)
+
+    origin = request.headers.get("Origin")
+    if origin:
+        try:
+            parts = urlsplit(origin)
+        except ValueError:
+            return JSONResponse({"code": "CSRF_INVALID", "message": "请求来源无效"}, status_code=status.HTTP_403_FORBIDDEN)
+        if not parts.scheme or not parts.netloc:
+            return JSONResponse({"code": "CSRF_INVALID", "message": "请求来源无效"}, status_code=status.HTTP_403_FORBIDDEN)
+        origin_key = f"{parts.scheme}://{parts.netloc}"
+        if origin_key not in allowed:
+            return JSONResponse({"code": "CSRF_FORBIDDEN", "message": "请求来源不被允许"}, status_code=status.HTTP_403_FORBIDDEN)
+
+    # 双提交：header 中的 CSRF token 必须与 cookie 一致
+    cookie_token = request.cookies.get("csrf_token")
+    header_token = request.headers.get("X-CSRF-Token")
+    if not cookie_token or not header_token or cookie_token != header_token:
+        return JSONResponse(
+            {"code": "CSRF_TOKEN_MISMATCH", "message": "CSRF 校验失败，请刷新页面后重试"},
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+    return await call_next(request)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_handler(request: Request, exc: RequestValidationError):
+    """把校验错误回填到具体字段，便于前端定位（见页面设计 §3.2）。"""
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "code": "VALIDATION_ERROR",
+            "message": "提交的数据有误，请检查标红字段",
+            "errors": [
+                {"field": ".".join(str(x) for x in e.get("loc", [])), "message": e.get("msg", "")}
+                for e in exc.errors()
+            ],
+        },
+    )
+
+
+@app.get("/healthz", tags=["system"])
+async def healthz() -> dict[str, str]:
+    """存活探针：进程可响应即可。"""
+    return {"status": "ok"}
+
+
+@app.get("/readyz", tags=["system"])
+async def readyz() -> JSONResponse:
+    """就绪探针：检查数据库与 Redis 可达性。"""
+    checks: dict[str, str] = {}
+
+    try:
+        from app.core.db import check_database
+
+        checks["database"] = await check_database()
+    except Exception as exc:  # noqa: BLE001
+        checks["database"] = f"error: {type(exc).__name__}"
+
+    try:
+        from app.core.cache import check_redis
+
+        checks["redis"] = await check_redis()
+    except Exception as exc:  # noqa: BLE001
+        checks["redis"] = f"error: {type(exc).__name__}"
+
+    healthy = all(v == "ok" for v in checks.values())
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={"status": "ok" if healthy else "degraded", "checks": checks},
+    )
+
+
+@app.get(f"{settings.API_PREFIX}/version", tags=["system"])
+async def version() -> dict[str, str]:
+    return {"name": settings.APP_NAME, "version": app.version, "env": settings.APP_ENV}

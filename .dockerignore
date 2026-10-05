@@ -1,0 +1,45 @@
+# git
+.git
+.gitignore
+
+# 凭据：绝不入镜像
+.env
+.env.*
+!.env.example
+local-secrets*.md
+*.local.md
+secrets/
+
+# Python
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+.venv
+venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# 前端
+**/node_modules
+**/dist
+**/.vite
+**/*.tsbuildinfo
+
+# 数据与日志：含员工个人信息，绝不入镜像
+*.csv
+*.xlsx
+*.sql
+*.log
+logs/
+backups/
+
+# 文档与本地文件
+docs/
+*.md
+!README.md
+.DS_Store
+.idea
+.vscode

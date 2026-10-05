@@ -1,0 +1,123 @@
+# HRMS 编排（docker compose）
+#
+# 端口与资源规划见 docs/design/runtime-and-delivery-baseline.md。
+# 关键约束：
+#   1. 宿主机 80 已被 nginx 占用、43000 被 new-api 容器占用 → 本系统用 8080
+#   2. postgres/redis **不映射宿主机端口**，仅内部网络可达
+#   3. 所有服务设 CPU/内存限额，避免挤占 new-api（共享 CPU 经济型实例）
+#   4. 日志轮转，防止撑爆 27GB 可用磁盘
+
+name: hrms
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Shanghai
+      PGTZ: Asia/Shanghai
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - max_connections=100
+      - -c
+      - timezone=Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [hrnet]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    cpus: "2.0"
+    mem_limit: 3g
+    logging: &logopt
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: >-
+      redis-server --maxmemory 512mb
+      --requirepass ${REDIS_PASSWORD}
+      --appendonly no
+    environment:
+      TZ: Asia/Shanghai
+    networks: [hrnet]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD} ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    cpus: "0.5"
+    mem_limit: 768m
+    logging: *logopt
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/docker/api.Dockerfile
+    image: hrms-api:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      TZ: Asia/Shanghai
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [hrnet]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    cpus: "1.5"
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      # 宿主机 80 已被 nginx 占用，故使用 8080
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ../nginx/hrms.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_started
+    networks: [hrnet]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    cpus: "0.5"
+    mem_limit: 256m
+    logging: *logopt
+
+networks:
+  hrnet:
+    driver: bridge
+
+volumes:
+  pgdata:
