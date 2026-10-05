@@ -6,3 +6,11 @@ from app.models.attendance import (  # noqa: F401
     DailyAttendance,
     PunchRecord,
 )
+from app.models.hr import (  # noqa: F401
+    Contract,
+    LifecycleEvent,
+    PersonnelProfile,
+    Position,
+    SalaryProfile,
+    TransferRecord,
+)
