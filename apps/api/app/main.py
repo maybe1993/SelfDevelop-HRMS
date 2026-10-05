@@ -87,6 +87,11 @@ async def csrf_origin_guard(request: Request, call_next):
     if request.method in SAFE_METHODS:
         return await call_next(request)
 
+    # 登录接口必须豁免 CSRF：此时用户尚无会话，也就无从取得 csrf_token。
+    # 该接口自身以用户名+口令+失败锁定作为防护，且不依赖 Cookie 状态。
+    if request.url.path.endswith("/auth/login"):
+        return await call_next(request)
+
     settings_ = get_settings()
     allowed = set(settings_.CORS_ORIGINS)
     if not allowed:
@@ -116,6 +121,19 @@ async def csrf_origin_guard(request: Request, call_next):
     return await call_next(request)
 
 
+@app.exception_handler(ApiError)
+async def api_error_handler(request: Request, exc: "ApiError"):
+    """业务异常：返回真实 HTTP 状态码 + 可读文案。
+
+    必须显式设置状态码，否则错误会以 HTTP 200 返回，
+    客户端与监控无法区分成功/失败（服务器实测发现）。
+    """
+    return JSONResponse(
+        status_code=exc.status,
+        content={"code": exc.code, "message": exc.message},
+    )
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_handler(request: Request, exc: RequestValidationError):
     """把校验错误回填到具体字段，便于前端定位（见页面设计 §3.2）。"""
@@ -133,6 +151,7 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 
 
 # 认证路由（登录/登出/改密/当前用户）
+from app.api.auth import ApiError  # noqa: E402
 from app.api.auth import router as auth_router  # noqa: E402
 
 app.include_router(auth_router)

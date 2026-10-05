@@ -64,9 +64,19 @@ class LoginResponse(BaseModel):
     user: dict
 
 
-def _error(code: str, message: str, status: int = 401) -> dict:
-    """统一错误体。前端据此展示可读文案。"""
-    return {"code": code, "message": message}
+class ApiError(Exception):
+    """带 HTTP 状态码的业务异常。
+
+    注意：不能靠 `return {"code": ...}` 来表达错误——
+    FastAPI 会把 dict 当作正常响应返回 HTTP 200，
+    客户端与监控将无法区分成功与失败。必须显式抛异常或用 JSONResponse。
+    """
+
+    def __init__(self, code: str, message: str, status: int = 401) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
 
 
 @router.post("/login")
@@ -90,21 +100,19 @@ async def login(
             extra={"username": payload.username, "reason": "user_not_found",
                    "ip": request.client.host if request.client else None},
         )
-        return _error("LOGIN_FAILED", GENERIC_LOGIN_ERROR)
+        raise ApiError("LOGIN_FAILED", GENERIC_LOGIN_ERROR)
 
     if user.status != "active":
         logger.warning("登录失败", extra={"username": payload.username, "reason": "inactive"})
-        return _error("LOGIN_FAILED", "账号已停用，请联系管理员")
+        raise ApiError("LOGIN_FAILED", "账号已停用，请联系管理员")
 
     state = LockoutState(failed_attempts=user.failed_attempts, locked_until=user.locked_until)
     if state.is_locked:
         secs = remaining_lock_seconds(state)
         logger.warning("登录被锁定", extra={"username": payload.username, "remaining": secs})
-        return _error(
-            "ACCOUNT_LOCKED",
-            f"登录失败次数过多，账号已临时锁定，请 {secs // 60 + 1} 分钟后再试",
-            status=423,
-        )
+        raise ApiError(
+        "ACCOUNT_LOCKED", f"登录失败次数过多，账号已临时锁定，请 {secs // 60 + 1} 分钟后再试", status=423
+    )
 
     if not verify_password(user.password_hash, payload.password):
         attempts, locked_until = register_failure(user.failed_attempts)
@@ -117,7 +125,7 @@ async def login(
         )
         remaining = MAX_FAILED_ATTEMPTS - attempts
         hint = f"，还可尝试 {remaining} 次" if remaining > 0 and not locked_until else ""
-        return _error("LOGIN_FAILED", GENERIC_LOGIN_ERROR + hint)
+        raise ApiError("LOGIN_FAILED", GENERIC_LOGIN_ERROR + hint)
 
     # 登录成功：清零失败计数
     user.failed_attempts, user.locked_until = register_success()
@@ -219,28 +227,28 @@ async def change_password(
     settings = get_settings()
     session_id = request.cookies.get("session_id")
     if not session_id:
-        return _error("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
+        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
 
     redis = get_redis()
     sess = await load_session(redis, session_id)
     if sess is None or is_session_expired(sess.get("issued_at", ""), settings.SESSION_ABSOLUTE_TTL):
-        return _error("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
+        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
 
     user = await db.get(User, sess["user_id"])
     if user is None:
-        return _error("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
+        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
 
     if not verify_password(user.password_hash, payload.old_password):
         logger.warning("修改密码失败", extra={"user_id": user.id, "reason": "wrong_old_password"})
-        return _error("OLD_PASSWORD_WRONG", "原密码不正确")
+        raise ApiError("OLD_PASSWORD_WRONG", "原密码不正确")
 
     if payload.old_password == payload.new_password:
-        return _error("PASSWORD_UNCHANGED", "新密码不能与原密码相同")
+        raise ApiError("PASSWORD_UNCHANGED", "新密码不能与原密码相同")
 
     try:
         user.password_hash = hash_password(payload.new_password)
     except ValueError as exc:
-        return _error("PASSWORD_TOO_LONG", str(exc), status=422)
+        raise ApiError("PASSWORD_TOO_LONG", str(exc), status=422)
 
     user.must_change_password = False
     await db.commit()
@@ -256,11 +264,11 @@ async def me(request: Request) -> dict:
     settings = get_settings()
     session_id = request.cookies.get("session_id")
     if not session_id:
-        return _error("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
+        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
     redis = get_redis()
     sess = await load_session(redis, session_id)
     if sess is None or is_session_expired(sess.get("issued_at", ""), settings.SESSION_ABSOLUTE_TTL):
-        return _error("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
+        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
     return {
         "user_id": sess["user_id"],
         "username": sess["username"],
