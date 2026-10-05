@@ -49,7 +49,7 @@ check_preflight() {
 
 check_postflight() {
   log "容器状态"
-  docker compose ps
+  docker compose -f infra/docker-compose.yml --env-file .env ps
 
   log "健康检查"
   for i in $(seq 1 30); do
