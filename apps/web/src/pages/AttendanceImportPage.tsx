@@ -15,7 +15,7 @@ import {
 } from 'antd'
 import { InboxOutlined, DownloadOutlined, CheckCircleOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { attendanceImportApi, describeError, type ImportErrorItem } from '../api/attendance'
+import { attendanceImportApi, describeError, type ImportErrorItem, type PrecheckResult } from '../api/attendance'
 import { normalizeDate, parseCsv, toCsv, type ParsedCsv } from '../utils/csv'
 import { PageHeader } from '../components/States'
 
@@ -54,10 +54,15 @@ export default function AttendanceImportPage() {
   const [parsed, setParsed] = useState<ParsedCsv | null>(null)
   const [fileName, setFileName] = useState('')
   const [mapping, setMapping] = useState<Mapping>({})
-  const [precheck, setPrecheck] = useState<{ total: number; failed: number; summary: Record<string, number>; errors: ImportErrorItem[] } | null>(null)
+  const [precheck, setPrecheck] = useState<PrecheckResult | null>(null)
   const [checking, setChecking] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [result, setResult] = useState<{ status: string; success_rows: number; duplicate_rows: number; failed_rows: number } | null>(null)
+  const [result, setResult] = useState<{
+    status: string
+    success_rows: number
+    duplicate_rows: number
+    failed_rows: number
+  } | null>(null)
   const { message: toast } = App.useApp()
 
   const buildRecords = useMemo(() => {
@@ -169,7 +174,7 @@ export default function AttendanceImportPage() {
         return <Tag color="orange">{d.label}</Tag>
       },
     },
-    { title: '说明与处理建议', dataIndex: 'message', render: (v: string, r) => (
+    { title: '说明与处理建议', dataIndex: 'message', render: (v: string, r: ImportErrorItem) => (
       <Space direction="vertical" size={0}>
         <span>{v}</span>
         <Text type="secondary" style={{ fontSize: 12 }}>{describeError(r.code).hint}</Text>
@@ -340,7 +345,7 @@ export default function AttendanceImportPage() {
           {Object.keys(precheck.error_summary).length > 0 && (
             <Card size="small" title="问题分类">
               <Space wrap>
-                {Object.entries(precheck.error_summary).map(([code, count]) => {
+                {(Object.entries(precheck.error_summary) as [string, number][]).map(([code, count]) => {
                   const d = describeError(code)
                   return (
                     <Tag key={code} color="orange" style={{ padding: '4px 10px' }}>
