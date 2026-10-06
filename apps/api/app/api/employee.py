@@ -1,0 +1,393 @@
+"""W8 员工端自助 API。
+
+移动端优先的员工自助通道。所有端点**数据范围强制本人**：
+- 不接受 employee_id 参数，一律从会话的 employee_id 取
+- 未关联员工的账号统一 Forbidden（有可读指引）
+
+覆盖员工端页面：
+- 我的考勤（月度汇总 + 日明细）
+- 我的申请（请假/加班/补卡：发起 + 我的记录 + 待我审批）
+- 我的合同（到期倒计时）
+- 我的培训（我的报名记录）
+（我的工资条/我的社保已在 payroll.py / insurance.py 提供）
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timezone
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.models.approval import (
+    FlowActionLog,
+    FlowInstance,
+    FlowNodeInstance,
+    FlowTemplate,
+)
+from app.models.attendance import DailyAttendance
+from app.models.hr import Contract
+from app.models.system import Employee
+from app.models.training import (
+    TrainingCourse,
+    TrainingEnrollment,
+    TrainingPlan,
+)
+from app.services.approval_flow import can_transition, next_status
+
+router = APIRouter(prefix="/api/v1/my", tags=["employee-portal"])
+
+
+async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Employee:
+    """员工自助的统一前置：会话必须关联员工。
+
+    数据范围由 employee_id 决定，不由参数决定——这是员工端
+    与管理端 API 的本质区别。
+    """
+    if principal.employee_id is None:
+        raise Forbidden(
+            "当前账号未关联员工，无法使用员工自助功能。请联系 HR 在人事档案中关联。"
+        )
+    emp = await db.get(Employee, principal.employee_id)
+    if emp is None:
+        raise NotFound("员工档案不存在")
+    return emp
+
+
+# ---------- 我的考勤 ----------
+
+@router.get("/attendance/summary", response_model=dict)
+async def my_attendance_summary(
+    db: DbSession, principal: CurrentPrincipal,
+    period: str = Query(pattern=r"^\d{4}-\d{2}$"),
+) -> dict:
+    emp = await _require_employee(db, principal)
+    year, month = int(period[:4]), int(period[5:7])
+    if month == 12:
+        nxt = date(year + 1, 1, 1)
+    else:
+        nxt = date(year, month + 1, 1)
+    start = date(year, month, 1)
+    end = date.fromordinal(nxt.toordinal() - 1)
+
+    rows = (await db.execute(
+        select(DailyAttendance).where(
+            DailyAttendance.employee_id == emp.id,
+            DailyAttendance.work_date >= start,
+            DailyAttendance.work_date <= end,
+        ).order_by(DailyAttendance.work_date)
+    )).scalars().all()
+
+    late_minutes = sum(r.late_minutes or 0 for r in rows)
+    early_minutes = sum(r.early_leave_minutes or 0 for r in rows)
+    ot_minutes = (
+        sum(r.workday_ot_minutes or 0 for r in rows)
+        + sum(r.restday_ot_minutes or 0 for r in rows)
+        + sum(r.holiday_ot_minutes or 0 for r in rows)
+    )
+    absent_days = sum(1 for r in rows if r.is_absent)
+    missing = sum(1 for r in rows if r.is_missing_punch)
+    worked_days = sum(1 for r in rows if (r.actual_minutes or 0) > 0)
+
+    return {
+        "period": period,
+        "summary": {
+            "worked_days": worked_days,
+            "absent_days": absent_days,
+            "missing_punch_days": missing,
+            "late_minutes": late_minutes,
+            "early_leave_minutes": early_minutes,
+            "ot_hours": round(ot_minutes / 60, 1),
+        },
+        "days": [{
+            "work_date": r.work_date.isoformat(),
+            "standard_minutes": r.standard_minutes,
+            "actual_minutes": r.actual_minutes,
+            "ot_minutes": (r.workday_ot_minutes or 0)
+            + (r.restday_ot_minutes or 0)
+            + (r.holiday_ot_minutes or 0),
+            "late_minutes": r.late_minutes,
+            "is_absent": r.is_absent,
+            "is_missing_punch": r.is_missing_punch,
+            "exceptions": r.exceptions,
+        } for r in rows],
+    }
+
+
+# ---------- 我的申请（审批流） ----------
+
+class LeaveRequest(BaseModel):
+    request_type: str = Field(pattern="^(leave|overtime|punch_correction)$")
+    title: str = Field(min_length=1, max_length=128)
+    detail: dict = Field(default_factory=dict, description="业务表单内容快照")
+
+
+@router.post("/requests", status_code=201)
+async def create_request(
+    payload: LeaveRequest, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """发起申请：走审批模板（该 business_type 的已发布模板）。
+
+    幂等键 = 类型+员工+标题+当天——同一天重复提交同一单被拦截。
+    """
+    emp = await _require_employee(db, principal)
+
+    tpl = (await db.execute(
+        select(FlowTemplate).where(
+            FlowTemplate.business_type == payload.request_type,
+            FlowTemplate.status == "published",
+        )
+    )).scalar_one_or_none()
+    if tpl is None or tpl.current_version_id is None:
+        raise NotFound(
+            f"「{payload.request_type}」还没有可用的审批模板。请先由管理员"
+            f"在流程模板中配置并发布该类型的审批流。"
+        )
+
+    today = date.today().isoformat()
+    idempotency_key = (
+        f"{payload.request_type}:{emp.id}:{payload.title}:{today}"
+    )
+    exists = (await db.execute(
+        select(FlowInstance).where(
+            FlowInstance.idempotency_key == idempotency_key)
+    )).scalar_one_or_none()
+    if exists is not None:
+        return {
+            "instance_id": exists.id, "status": exists.status,
+            "message": "今天已提交过同名申请（幂等），无需重复提交。",
+            "idempotent": True,
+        }
+
+    form = dict(payload.detail)
+    form["applicant_employee_id"] = emp.id
+    form["applicant_name"] = emp.name
+    form["request_type"] = payload.request_type
+
+    inst = FlowInstance(
+        business_type=payload.request_type,
+        business_id=f"myreq-{emp.id}-{today}",
+        template_version_id=tpl.current_version_id,
+        applicant_id=principal.user_id,
+        status="pending",
+        current_node_key="start",
+        form_snapshot=form,
+        idempotency_key=idempotency_key,
+    )
+    db.add(inst)
+    await db.flush()
+
+    # 生成首节点待办：按模板定义的第一个节点；无定义则自动结单（简化流程）
+    from sqlalchemy import text as _text
+
+    ver_def = (await db.execute(
+        _text("SELECT definition FROM flow_template_version WHERE id = :i"),
+        {"i": tpl.current_version_id},
+    )).scalar_one()
+    nodes = (ver_def or {}).get("nodes") or []
+    if nodes:
+        n0 = nodes[0]
+        assignee = n0.get("assignee_id") or principal.user_id
+        db.add(FlowNodeInstance(
+            instance_id=inst.id, node_key=n0.get("key", "node-1"),
+            node_type=n0.get("type", "approve"), name=n0.get("name", "审批"),
+            assignee_id=assignee,
+            need_all_or=n0.get("need_all_or", "any"),
+            min_approvals=n0.get("min_approvals", 1),
+            dedup_key=f"{inst.id}:{n0.get('key', 'node-1')}:{assignee}",
+        ))
+        inst.current_node_key = n0.get("key", "node-1")
+    else:
+        inst.status = "approved"
+        inst.finished_at = datetime.now(timezone.utc)
+
+    await db.commit()
+    return {
+        "instance_id": inst.id, "status": inst.status,
+        "message": "申请已提交，等待审批。" if inst.status == "pending"
+        else "申请已提交（该流程无审批节点，自动通过）。",
+        "idempotent": False,
+    }
+
+
+@router.get("/requests", response_model=list[dict])
+async def my_requests(
+    db: DbSession, principal: CurrentPrincipal
+) -> list[dict]:
+    emp = await _require_employee(db, principal)
+    rows = (await db.execute(
+        select(FlowInstance).where(
+            FlowInstance.applicant_id == principal.user_id)
+        .order_by(FlowInstance.id.desc()).limit(50)
+    )).scalars().all()
+    return [{
+        "instance_id": r.id, "business_type": r.business_type,
+        "title": (r.form_snapshot or {}).get("title", ""),
+        "status": r.status, "submitted_at": r.created_at.isoformat()
+        if r.created_at else None,
+    } for r in rows]
+
+
+@router.get("/requests/{instance_id}", response_model=dict)
+async def my_request_detail(
+    instance_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    await _require_employee(db, principal)
+    inst = await db.get(FlowInstance, instance_id)
+    # 只能看自己的申请（INV-041：他人的 404）
+    if inst is None or inst.applicant_id != principal.user_id:
+        raise NotFound("申请不存在")
+
+    logs = (await db.execute(
+        select(FlowActionLog).where(FlowActionLog.instance_id == instance_id)
+        .order_by(FlowActionLog.id)
+    )).scalars().all()
+    nodes = (await db.execute(
+        select(FlowNodeInstance).where(FlowNodeInstance.instance_id == instance_id)
+        .order_by(FlowNodeInstance.id)
+    )).scalars().all()
+    return {
+        "instance_id": inst.id, "business_type": inst.business_type,
+        "status": inst.status,
+        "form": inst.form_snapshot,
+        "nodes": [{
+            "node_key": n.node_key, "name": n.name,
+            "status": n.status,
+        } for n in nodes],
+        "timeline": [{
+            "action": lg.action, "actor_id": lg.actor_id,
+            "comment": lg.comment, "at": lg.created_at.isoformat()
+            if lg.created_at else None,
+        } for lg in logs],
+    }
+
+
+# ---------- 待我审批 ----------
+
+@router.get("/todo", response_model=list[dict])
+async def my_todo(
+    db: DbSession, principal: CurrentPrincipal
+) -> list[dict]:
+    """待我审批的节点（员工端首页待办卡片 + HR 审批共用）。"""
+    await _require_employee(db, principal)
+    rows = (await db.execute(
+        select(FlowNodeInstance, FlowInstance)
+        .join(FlowInstance, FlowInstance.id == FlowNodeInstance.instance_id)
+        .where(
+            FlowNodeInstance.assignee_id == principal.user_id,
+            FlowNodeInstance.status == "pending",
+            FlowInstance.status == "pending",
+        )
+        .order_by(FlowNodeInstance.id.desc())
+    )).all()
+    return [{
+        "node_id": n.id, "instance_id": i.id,
+        "business_type": i.business_type,
+        "node_name": n.name,
+        "applicant_id": i.applicant_id,
+        "form": i.form_snapshot,
+        "submitted_at": i.created_at.isoformat() if i.created_at else None,
+    } for n, i in rows]
+
+
+class ApproveAction(BaseModel):
+    action: str = Field(pattern="^(approve|reject)$")
+    comment: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/todo/{node_id}/act", response_model=dict)
+async def act_on_todo(
+    node_id: int, payload: ApproveAction,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """审批动作：通过/驳回。只允许节点 assignee 本人操作。"""
+    node = await db.get(FlowNodeInstance, node_id)
+    if node is None or node.assignee_id != principal.user_id:
+        raise NotFound("待办不存在")
+    inst = await db.get(FlowInstance, node.instance_id)
+    if inst is None or inst.status != "pending":
+        raise NotFound("该申请不在待审批状态")
+
+    if not can_transition(inst.status, payload.action):
+        raise NotFound(
+            f"当前状态「{inst.status}」不能执行「{payload.action}」"
+        )
+
+    now = datetime.now(timezone.utc)
+    node.status = "approved" if payload.action == "approve" else "rejected"
+    if payload.action == "approve":
+        node.approved_count += 1
+    else:
+        node.rejected_count += 1
+
+    # 简化规则：any 节点一票即过/即驳；all 需全部通过
+    node_done = (
+        node.status == "rejected"
+        or node.need_all_or == "any"
+        or (node.need_all_or == "all" and node.approved_count >= node.min_approvals)
+    )
+    if node_done:
+        node.status = node.status if node.status == "rejected" else "approved"
+        new_status = next_status(inst.status, payload.action)
+        inst.status = new_status or inst.status
+        inst.action_count += 1
+        if inst.status in ("approved", "rejected"):
+            inst.finished_at = now
+
+    db.add(FlowActionLog(
+        instance_id=inst.id, node_instance_id=node.id,
+        node_key=node.node_key,
+        action=payload.action, actor_id=principal.user_id,
+        comment=payload.comment,
+        form_snapshot={"status_after": inst.status},
+    ))
+    await db.commit()
+    return {
+        "instance_id": inst.id, "status": inst.status,
+        "message": f"已{'通过' if payload.action == 'approve' else '驳回'}。",
+    }
+
+
+# ---------- 我的合同 ----------
+
+@router.get("/contracts", response_model=list[dict])
+async def my_contracts(
+    db: DbSession, principal: CurrentPrincipal
+) -> list[dict]:
+    emp = await _require_employee(db, principal)
+    rows = (await db.execute(
+        select(Contract).where(Contract.employee_id == emp.id)
+        .order_by(Contract.start_date.desc())
+    )).scalars().all()
+    today = date.today()
+    return [{
+        "contract_no": c.contract_no,
+        "contract_type": c.contract_type,
+        "start_date": c.start_date.isoformat(),
+        "end_date": c.end_date.isoformat() if c.end_date else None,
+        "days_left": (c.end_date - today).days if c.end_date else None,
+        "terminated": c.terminated,
+    } for c in rows]
+
+
+# ---------- 我的培训 ----------
+
+@router.get("/training", response_model=list[dict])
+async def my_training(
+    db: DbSession, principal: CurrentPrincipal
+) -> list[dict]:
+    emp = await _require_employee(db, principal)
+    rows = (await db.execute(
+        select(TrainingEnrollment, TrainingPlan, TrainingCourse)
+        .join(TrainingPlan, TrainingPlan.id == TrainingEnrollment.plan_id)
+        .join(TrainingCourse, TrainingCourse.id == TrainingPlan.course_id)
+        .where(TrainingEnrollment.employee_id == emp.id)
+        .order_by(TrainingPlan.training_date.desc())
+    )).all()
+    return [{
+        "enrollment_id": e.id, "course_name": c.name,
+        "plan_title": p.title, "training_date": p.training_date.isoformat(),
+        "location": p.location, "status": e.status, "score": e.score,
+    } for e, p, c in rows]
