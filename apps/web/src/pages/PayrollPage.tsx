@@ -8,6 +8,7 @@
  * - 公式校验错误逐条列出"哪一项、什么问题"，而不是一个笼统红条
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import dayjs from 'dayjs'
 import {
   Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
   Modal, Select, Space, Steps, Table, Tag, Typography,
@@ -397,10 +398,10 @@ export default function PayrollPage() {
                 <Space>
                   <DatePicker
                     picker="month"
-                    value={undefined}
-                    onChange={(d) =>
-                      d && setPeriod(d.format('YYYY-MM'))
-                    }
+                    defaultValue={dayjs()}
+                    onChange={(d) => {
+                      if (d) setPeriod(d.format('YYYY-MM'))
+                    }}
                     allowClear={false}
                   />
                   <Button type="primary" loading={busy} onClick={doCalculate}>
