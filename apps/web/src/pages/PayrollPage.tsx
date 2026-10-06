@@ -87,7 +87,7 @@ export default function PayrollPage() {
           payrollApi.listTasks(),
         ])
         setItems(its)
-        setTasks(ts.filter((t) => true))
+        setTasks(ts)
       } else {
         setItems([])
         setTasks(await payrollApi.listTasks())
@@ -109,11 +109,15 @@ export default function PayrollPage() {
   const createScheme = async (values: Record<string, unknown>) => {
     setBusy(true)
     try {
-      const d = values.effective_from as { format: (f: string) => string }
+      const d = values.effective_from as unknown as {
+        format: (f: string) => string
+      }
       await payrollApi.createScheme({
         code: String(values.code),
         name: String(values.name),
-        effective_from: d.format('YYYY-MM-DD'),
+        effective_from: d
+          ? d.format('YYYY-MM-DD')
+          : String(values.effective_from),
         description: values.description ? String(values.description) : undefined,
       })
       toast.success('方案已创建（草稿）。下一步：添加薪资项。')
@@ -145,7 +149,7 @@ export default function PayrollPage() {
       await load()
     } catch (e) {
       // 后端对"引用了未创建的项"会给明确指引，直接透出
-      toast.error(e instanceof Error ? e.message : '添加失败', { duration: 6 })
+      toast.error(e instanceof Error ? e.message : '添加失败')
     } finally {
       setBusy(false)
     }
@@ -178,7 +182,7 @@ export default function PayrollPage() {
       toast.success(res.message)
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '发布失败', { duration: 8 })
+      toast.error(e instanceof Error ? e.message : '发布失败')
     } finally {
       setBusy(false)
     }
@@ -192,11 +196,11 @@ export default function PayrollPage() {
         scheme_id: selected.id,
         period,
       })
-      toast.success(res.message, { duration: 6 })
+      toast.success(res.message)
       await load()
     } catch (e) {
       // 缺考勤/缺档案的报错都写了下一步怎么做，完整透出
-      toast.error(e instanceof Error ? e.message : '试算失败', { duration: 8 })
+      toast.error(e instanceof Error ? e.message : '试算失败')
     } finally {
       setBusy(false)
     }
@@ -219,7 +223,7 @@ export default function PayrollPage() {
         setBusy(true)
         try {
           const res = await payrollApi.lock(taskId)
-          toast.success(res.message, { duration: 6 })
+          toast.success(res.message)
           await load()
         } catch (e) {
           toast.error(e instanceof Error ? e.message : '锁定失败')
