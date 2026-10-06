@@ -589,10 +589,8 @@ async def calculate(
             )
         except Exception as e:  # noqa: BLE001 — 配置错误要带着员工名暴露
             raise NotFound(f"员工「{emp.name}」社保计算失败：{e}")
-        fields["si_employee"] = Decimal(ins["employee_total"])
-        fields["hf_employee"] = Decimal(str(
-            ins["items"].get("housing_employee", "0")
-        ))
+        fields["si_employee"] = Decimal(ins["si_employee"])
+        fields["hf_employee"] = Decimal(ins["hf_employee"])
 
         try:
             summary = run_payroll(calc_items, fields, tax=None)

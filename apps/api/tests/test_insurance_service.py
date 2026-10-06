@@ -107,6 +107,10 @@ class TestAssemblePolicy:
         res = calc_employee_insurance(policy=policy, declared_base=D("8000"))
         assert D(res["items"]["pension_employee"]) == D("640.00")
         assert D(res["items"]["housing_employee"]) == D("560.00")
+        # 社保（五险）与公积金分开合计：640+160+40=840 ≠ 1400（混算）
+        assert D(res["si_employee"]) == D("840.00")
+        assert D(res["hf_employee"]) == D("560.00")
+        assert D(res["si_employer"]) == D("8000" * D("0.267"))
 
 
 class TestHitEnrollment:

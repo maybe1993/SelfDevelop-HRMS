@@ -152,10 +152,37 @@ def calc_employee_insurance(
     policy: InsurancePolicy,
     declared_base: Decimal,
 ) -> dict:
-    """单员工社保计算：返回个人/单位合计与分项（含公积金）。"""
+    """单员工社保计算。
+
+    口径（服务器 E2E 实测发现混算缺陷后修正）：
+    - si_*：五险（养老/医疗/失业/工伤/生育）
+    - hf_*：住房公积金**单独合计**——个税专项扣除与工资单展示
+      都要求社保与公积金分开列，混在一起会导致个税基数口径错误。
+    """
     result = compute_insurance(policy, declared_base)
+    si_emp = Decimal("0")
+    si_erp = Decimal("0")
+    hf_emp = Decimal("0")
+    hf_erp = Decimal("0")
+    for kind, v in result.items.items():
+        if kind.startswith("housing_"):
+            if kind.endswith("_employee"):
+                hf_emp += Decimal(v)
+            else:
+                hf_erp += Decimal(v)
+        elif kind.endswith("_employee"):
+            si_emp += Decimal(v)
+        else:
+            si_erp += Decimal(v)
     return {
         "base_used": str(result.base_used),
+        # 五险合计（不含公积金）
+        "si_employee": str(si_emp),
+        "si_employer": str(si_erp),
+        # 公积金合计
+        "hf_employee": str(hf_emp),
+        "hf_employer": str(hf_erp),
+        # 保留全口径合计（单位成本 = 五险 + 公积金）
         "employee_total": str(result.employee_total),
         "employer_total": str(result.employer_total),
         "items": result.items,
