@@ -28,3 +28,10 @@ from app.models.insurance import (  # noqa: F401
     SiPolicy,
     SiPolicyRate,
 )
+from app.models.training import (  # noqa: F401
+    ExamPaper,
+    ExamQuestion,
+    TrainingCourse,
+    TrainingEnrollment,
+    TrainingPlan,
+)

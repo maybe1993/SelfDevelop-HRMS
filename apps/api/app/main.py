@@ -22,6 +22,7 @@ from app.api.deps import Forbidden, NotFound, Unauthenticated
 from app.api.hr import router as hr_router
 from app.api.payroll import router as payroll_router
 from app.api.insurance import router as insurance_router
+from app.api.training import router as training_router
 from app.api.org import router as org_router
 
 configure_logging()
@@ -190,6 +191,7 @@ app.include_router(scheduling_router)
 app.include_router(hr_router)
 app.include_router(payroll_router)
 app.include_router(insurance_router)
+app.include_router(training_router)
 
 
 @app.get("/healthz", tags=["system"])
