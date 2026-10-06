@@ -1,0 +1,359 @@
+"""W6 社保福利 API：参保地政策、员工参保、算薪联动查询。
+
+权限模型：
+- 政策/参保配置：insurance:write（HR）
+- 查看政策与参保：insurance:read
+- 算薪联动是内部装配（payroll:calculate 已把关），不单开权限
+
+错误设计：配置问题（缺险种/区间空洞）在**保存时报**，
+算薪联动只处理"没配置"——两者给 HR 的修复路径不同。
+"""
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
+from app.models.system import Employee
+from app.services.insurance import (
+    KIND_LABELS,
+    InsuranceConfigError,
+    assemble_policy,
+    calc_employee_insurance,
+    hit_enrollment,
+    pick_policy,
+    validate_policy_rates,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["insurance"])
+
+
+class PolicyCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=32)
+    name: str = Field(min_length=1, max_length=64)
+    effective_from: date
+    remark: str | None = Field(default=None, max_length=500)
+
+
+class RateIn(BaseModel):
+    kind: str
+    employee_rate: Decimal
+    employer_rate: Decimal
+    base_floor: Decimal
+    base_ceiling: Decimal
+
+
+class PolicyWithRatesCreate(BaseModel):
+    policy: PolicyCreate
+    rates: list[RateIn] = Field(min_length=1, max_length=6)
+
+
+class EnrollmentCreate(BaseModel):
+    employee_id: int
+    policy_id: int
+    effective_from: date
+    declared_base: Decimal = Field(gt=0)
+    remark: str | None = Field(default=None, max_length=500)
+
+
+@router.get("/insurance/policies", response_model=list[dict])
+async def list_policies(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    if not principal.has_permission("insurance:read"):
+        raise Forbidden("insurance:read")
+
+    policies = (
+        await db.execute(
+            select(SiPolicy).order_by(SiPolicy.code, SiPolicy.effective_from.desc())
+        )
+    ).scalars().all()
+    rates = (
+        await db.execute(select(SiPolicyRate))
+    ).scalars().all()
+    by_policy: dict[int, list] = {}
+    for r in rates:
+        by_policy.setdefault(r.policy_id, []).append(r)
+
+    return [
+        {
+            "id": p.id, "code": p.code, "name": p.name,
+            "effective_from": p.effective_from.isoformat(),
+            "status": p.status,
+            "rates": [
+                {
+                    "kind": r.kind, "kind_label": KIND_LABELS.get(r.kind, r.kind),
+                    "employee_rate": str(r.employee_rate),
+                    "employer_rate": str(r.employer_rate),
+                    "base_floor": str(r.base_floor),
+                    "base_ceiling": str(r.base_ceiling),
+                }
+                for r in by_policy.get(p.id, [])
+            ],
+        }
+        for p in policies
+    ]
+
+
+@router.post("/insurance/policies", status_code=201)
+async def create_policy(
+    payload: PolicyWithRatesCreate, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """创建政策版本（含全部险种费率）。
+
+    配置不完整直接拒绝——算薪时的阻断成本远高于保存时的校验。
+    """
+    if not principal.has_permission("insurance:write"):
+        raise Forbidden("insurance:write")
+
+    try:
+        validate_policy_rates(
+            [
+                (r.kind, r.employee_rate, r.employer_rate, r.base_floor, r.base_ceiling)
+                for r in payload.rates
+            ]
+        )
+    except InsuranceConfigError as e:
+        raise NotFound(e.message)
+
+    exists = (
+        await db.execute(
+            select(SiPolicy).where(
+                SiPolicy.code == payload.policy.code,
+                SiPolicy.effective_from == payload.policy.effective_from,
+            )
+        )
+    ).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(
+            f"参保地「{payload.policy.code}」在 {payload.policy.effective_from} "
+            f"已有政策版本，请更换生效日期或编码"
+        )
+
+    p = SiPolicy(
+        code=payload.policy.code,
+        name=payload.policy.name,
+        effective_from=payload.policy.effective_from,
+        remark=payload.policy.remark,
+    )
+    db.add(p)
+    await db.flush()
+    for r in payload.rates:
+        db.add(SiPolicyRate(
+            policy_id=p.id, kind=r.kind,
+            employee_rate=r.employee_rate, employer_rate=r.employer_rate,
+            base_floor=r.base_floor, base_ceiling=r.base_ceiling,
+        ))
+    await db.commit()
+    return {
+        "policy_id": p.id,
+        "message": f"参保地政策「{p.name}」已创建（{len(payload.rates)} 个险种）。",
+    }
+
+
+@router.get("/insurance/enrollments", response_model=list[dict])
+async def list_enrollments(
+    db: DbSession, principal: CurrentPrincipal,
+    employee_id: int | None = Query(default=None),
+) -> list[dict]:
+    if not principal.has_permission("insurance:read"):
+        raise Forbidden("insurance:read")
+
+    stmt = (
+        select(EmployeeInsurance, Employee, SiPolicy)
+        .join(Employee, Employee.id == EmployeeInsurance.employee_id)
+        .join(SiPolicy, SiPolicy.id == EmployeeInsurance.policy_id)
+        .order_by(EmployeeInsurance.employee_id, EmployeeInsurance.effective_from.desc())
+    )
+    if employee_id:
+        stmt = stmt.where(EmployeeInsurance.employee_id == employee_id)
+    rows = (await db.execute(stmt)).all()
+
+    return [
+        {
+            "id": ei.id,
+            "employee_id": ei.employee_id,
+            "employee_name": emp.name,
+            "employee_no": emp.employee_no,
+            "policy_id": ei.policy_id,
+            "policy_name": f"{pol.name}（自 {pol.effective_from}）",
+            "effective_from": ei.effective_from.isoformat(),
+            "effective_to": ei.effective_to.isoformat() if ei.effective_to else None,
+            "declared_base": str(ei.declared_base),
+            "base_year": ei.base_year,
+            "status": ei.status,
+        }
+        for ei, emp, pol in rows
+    ]
+
+
+@router.post("/insurance/enrollments", status_code=201)
+async def create_enrollment(
+    payload: EnrollmentCreate, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """为员工建参保（区间制）。与既有区间重叠直接拒绝。"""
+    if not principal.has_permission("insurance:write"):
+        raise Forbidden("insurance:write")
+
+    emp = await db.get(Employee, payload.employee_id)
+    if emp is None:
+        raise NotFound("员工不存在")
+    policy = await db.get(SiPolicy, payload.policy_id)
+    if policy is None:
+        raise NotFound("参保地政策不存在")
+    if payload.effective_from < policy.effective_from:
+        raise NotFound(
+            f"参保开始日期（{payload.effective_from}）早于政策生效日"
+            f"（{policy.effective_from}）——该日期还没有可用的政策版本。"
+        )
+
+    existing = (
+        await db.execute(
+            select(EmployeeInsurance).where(
+                EmployeeInsurance.employee_id == payload.employee_id,
+                EmployeeInsurance.status == "active",
+            )
+        )
+    ).scalars().all()
+    for e in existing:
+        end = e.effective_to or date.max
+        if e.effective_from <= payload.effective_from < end:
+            raise NotFound(
+                f"该员工已有覆盖 {payload.effective_from} 的参保记录"
+                f"（自 {e.effective_from}）。如需变更，请先结束原参保区间。"
+            )
+
+    ei = EmployeeInsurance(
+        employee_id=payload.employee_id,
+        policy_id=payload.policy_id,
+        effective_from=payload.effective_from,
+        declared_base=payload.declared_base,
+        base_year=payload.effective_from.year,
+        remark=payload.remark,
+    )
+    db.add(ei)
+    await db.commit()
+    return {
+        "enrollment_id": ei.id,
+        "message": f"已为「{emp.name}」建立参保（{policy.name}，基数 {ei.declared_base}）。",
+    }
+
+
+@router.post("/insurance/enrollments/{enrollment_id}/close", response_model=dict)
+async def close_enrollment(
+    enrollment_id: int, db: DbSession, principal: CurrentPrincipal,
+    effective_to: date = Query(...),
+) -> dict:
+    """结束参保区间（增减员）。历史保留，不删。"""
+    if not principal.has_permission("insurance:write"):
+        raise Forbidden("insurance:write")
+
+    ei = await db.get(EmployeeInsurance, enrollment_id)
+    if ei is None:
+        raise NotFound("参保记录不存在")
+    if ei.effective_to is not None:
+        return {
+            "enrollment_id": ei.id,
+            "message": "该参保记录此前已结束，本次未做修改（幂等）。",
+            "idempotent": True,
+        }
+    if effective_to < ei.effective_from:
+        raise NotFound("结束日期不能早于开始日期")
+
+    ei.effective_to = effective_to
+    await db.commit()
+    return {
+        "enrollment_id": ei.id,
+        "message": f"参保已于 {effective_to} 结束，之后月份算薪将按未参保阻断。",
+        "idempotent": False,
+    }
+
+
+@router.post("/insurance/preview", response_model=list[dict])
+async def preview_month(
+    db: DbSession, principal: CurrentPrincipal,
+    period: str = Query(pattern=r"^\d{4}-\d{2}$"),
+) -> list[dict]:
+    """试算某月全员社保（不落库）。
+
+    HR 在算薪前用这个看"这个月社保要扣多少、谁的配置有问题"。
+    配置有问题的员工**单独列出原因**，不阻断其他人的预览。
+    """
+    if not principal.has_permission("insurance:read"):
+        raise Forbidden("insurance:read")
+
+    year, month = int(period[:4]), int(period[5:7])
+    if not 1 <= month <= 12:
+        raise NotFound(f"期间非法：{period}")
+    # 结算日：期间最后一天（当月在职即按当月参保）
+    if month == 12:
+        settle = date(year, 12, 31)
+    else:
+        settle = date(year, month + 1, 1).fromordinal(
+            date(year, month + 1, 1).toordinal() - 1
+        )
+
+    emps = (
+        await db.execute(select(Employee).where(Employee.status != "left"))
+    ).scalars().all()
+    enrollments = (
+        await db.execute(
+            select(EmployeeInsurance).where(EmployeeInsurance.status == "active")
+        )
+    ).scalars().all()
+    policies = (await db.execute(select(SiPolicy))).scalars().all()
+    rate_rows = (await db.execute(select(SiPolicyRate))).scalars().all()
+
+    policies_by_code: dict[str, list] = {}
+    for p in policies:
+        policies_by_code.setdefault(p.code, []).append(p)
+    rates_by_policy: dict[int, list] = {}
+    for r in rate_rows:
+        rates_by_policy.setdefault(r.policy_id, []).append(r)
+
+    out: list[dict] = []
+    for emp in emps:
+        enr = hit_enrollment(enrollments, emp.id, settle)
+        if enr is None:
+            out.append({
+                "employee_id": emp.id, "employee_name": emp.name,
+                "employee_no": emp.employee_no,
+                "ok": False,
+                "problem": f"{settle.year}年{settle.month}月没有覆盖的参保记录，请先配置参保。",
+            })
+            continue
+        pol = pick_policy(policies_by_code.get(
+            (await db.get(SiPolicy, enr.policy_id)).code, []
+        ), settle)
+        if pol is None:
+            out.append({
+                "employee_id": emp.id, "employee_name": emp.name,
+                "employee_no": emp.employee_no,
+                "ok": False,
+                "problem": "参保政策在结算日还没有生效版本，请检查政策生效日期。",
+            })
+            continue
+
+        try:
+            policy_obj = assemble_policy(pol, rates_by_policy.get(pol.id, []))
+            result = calc_employee_insurance(
+                policy=policy_obj, declared_base=Decimal(enr.declared_base)
+            )
+        except InsuranceConfigError as e:
+            out.append({
+                "employee_id": emp.id, "employee_name": emp.name,
+                "employee_no": emp.employee_no, "ok": False, "problem": e.message,
+            })
+            continue
+
+        out.append({
+            "employee_id": emp.id, "employee_name": emp.name,
+            "employee_no": emp.employee_no,
+            "ok": True,
+            "policy_name": pol.name,
+            **result,
+        })
+    return out

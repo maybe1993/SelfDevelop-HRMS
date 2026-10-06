@@ -23,3 +23,8 @@ from app.models.hr import (  # noqa: F401
     SalaryProfile,
     TransferRecord,
 )
+from app.models.insurance import (  # noqa: F401
+    EmployeeInsurance,
+    SiPolicy,
+    SiPolicyRate,
+)

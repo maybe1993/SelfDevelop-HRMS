@@ -25,6 +25,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
+from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.payroll import (
     PayrollAdjustment,
     PayrollDetail,
@@ -36,6 +37,12 @@ from app.models.payroll import (
     TaxLedger,
 )
 from app.models.system import Employee
+from app.services.insurance import (
+    assemble_policy,
+    calc_employee_insurance,
+    hit_enrollment,
+    pick_policy,
+)
 from app.services.payroll_inputs import (
     aggregate_attendance,
     build_payroll_fields,
@@ -515,6 +522,39 @@ async def calculate(
             f"（若本月确实无排班，请先配置班次或导入考勤数据。）"
         )
 
+    # ---- 社保公积金联动（W6）----
+    # 结算日 = 期间最后一天。按区间命中参保，按结算日取已生效最新政策。
+    settle_date = end
+    enroll_rows = (
+        await db.execute(
+            select(EmployeeInsurance).where(
+                EmployeeInsurance.employee_id.in_([e.id for e in employees]),
+                EmployeeInsurance.status == "active",
+            )
+        )
+    ).scalars().all()
+    policy_rows = (await db.execute(select(SiPolicy))).scalars().all()
+    rate_rows = (await db.execute(select(SiPolicyRate))).scalars().all()
+    policies_by_code: dict[str, list] = {}
+    for pol in policy_rows:
+        policies_by_code.setdefault(pol.code, []).append(pol)
+    rates_by_policy: dict[int, list] = {}
+    for rr in rate_rows:
+        rates_by_policy.setdefault(rr.policy_id, []).append(rr)
+    policy_by_id: dict[int, SiPolicy] = {p.id: p for p in policy_rows}
+
+    # 先校验全员参保配置，再写任何草稿（与考勤同策略）
+    missing_insurance: list[str] = []
+    for emp in employees:
+        enr = hit_enrollment(enroll_rows, emp.id, settle_date)
+        if enr is None:
+            missing_insurance.append(emp.employee_no)
+    if missing_insurance:
+        raise NotFound(
+            f"以下员工在 {settle_date.year}年{settle_date.month}月没有参保记录，"
+            f"无法算薪：{missing_insurance}。请先在「社保福利」为其配置参保方案。"
+        )
+
     # 试算结果用 UPSERT 覆盖草稿（幂等）
     total_net = Decimal("0")
     total_tax = Decimal("0")
@@ -530,6 +570,30 @@ async def calculate(
             period=payload.period,
             employed_days=_employed_days_in_period(emp, start, end),
         )
+
+        # 社保公积金：基数上下限 CLAMP + 分险种比例（来自参保地政策）
+        enr = hit_enrollment(enroll_rows, emp.id, settle_date)
+        pol = pick_policy(
+            policies_by_code.get(policy_by_id[enr.policy_id].code, []),
+            settle_date,
+        )
+        if pol is None:
+            raise NotFound(
+                f"员工「{emp.name}」的参保政策在结算日还没有生效版本，"
+                f"无法算薪。请检查参保地政策的生效日期。"
+            )
+        try:
+            ins = calc_employee_insurance(
+                policy=assemble_policy(pol, rates_by_policy.get(pol.id, [])),
+                declared_base=Decimal(enr.declared_base),
+            )
+        except Exception as e:  # noqa: BLE001 — 配置错误要带着员工名暴露
+            raise NotFound(f"员工「{emp.name}」社保计算失败：{e}")
+        fields["si_employee"] = Decimal(ins["employee_total"])
+        fields["hf_employee"] = Decimal(str(
+            ins["items"].get("housing_employee", "0")
+        ))
+
         try:
             summary = run_payroll(calc_items, fields, tax=None)
         except PayrollRuleError as e:
