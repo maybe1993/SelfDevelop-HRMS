@@ -190,6 +190,75 @@ async def validate_scheme(
     }
 
 
+
+
+@router.post("/payroll/schemes/{scheme_id}/publish", response_model=dict)
+async def publish_scheme(
+    scheme_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """发布方案（draft → published）。
+
+    发布前**强制**整体校验通过——带病的公式不允许参与算薪。
+    幂等：已发布的方案重复发布返回成功但不做修改。
+    """
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+
+    scheme = await db.get(SalaryScheme, scheme_id)
+    if scheme is None:
+        raise NotFound("薪资方案不存在")
+
+    if scheme.status == "published":
+        return {
+            "scheme_id": scheme.id, "status": scheme.status,
+            "message": "该方案此前已发布，本次未做修改（幂等）。",
+            "idempotent": True,
+        }
+
+    rows = (
+        await db.execute(
+            select(SalaryItem).where(SalaryItem.scheme_id == scheme_id)
+        )
+    ).scalars().all()
+    if not rows:
+        raise NotFound("该方案尚未配置薪资项，请先添加至少一个薪资项再发布")
+
+    items = [
+        CalcItem(
+            code=r.code, name=r.name, formula=r.formula,
+            item_type=r.item_type, calc_order=r.calc_order,
+            allow_negative=r.allow_negative,
+        )
+        for r in rows
+    ]
+    problems: list[dict] = []
+    try:
+        validate_graph(items)
+    except PayrollRuleError as e:
+        problems.append({"code": "-", "name": "整体依赖", "message": str(e)})
+    else:
+        for it in items:
+            try:
+                validate_fields(it, {i.code for i in items})
+            except PayrollRuleError as e:
+                problems.append({"code": it.code, "name": it.name, "message": str(e)})
+    if problems:
+        detail = "；".join(
+            f"{p['name']}({p['code']})：{p['message']}" for p in problems
+        )
+        raise NotFound(
+            f"校验未通过，共 {len(problems)} 处问题，修正后才能发布：{detail}"
+        )
+
+    scheme.status = "published"
+    await db.commit()
+    return {
+        "scheme_id": scheme.id, "status": scheme.status,
+        "message": f"方案「{scheme.name}」已发布，可以开始算薪。",
+        "idempotent": False,
+    }
+
+
 class SchemeCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=64)

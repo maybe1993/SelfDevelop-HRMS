@@ -9,6 +9,7 @@ import {
   TeamOutlined,
   ApartmentOutlined,
   CloudUploadOutlined,
+  PayCircleOutlined,
   UserOutlined,
   LogoutOutlined,
   KeyOutlined,
@@ -46,6 +47,16 @@ export function AppShell({ user, onLogout, children }: Props) {
           children: [
             { key: '/employees', label: <Link to="/employees">员工花名册</Link> },
             { key: '/hr/roster', label: <Link to="/hr/roster">人事档案与合同</Link> },
+          ],
+        }]
+      : []),
+    ...(isSuper || user.permissions.includes('payroll:read')
+      ? [{
+          key: '/payroll',
+          icon: <PayCircleOutlined />,
+          label: '薪资管理',
+          children: [
+            { key: '/payroll', label: <Link to="/payroll">算薪与方案</Link> },
           ],
         }]
       : []),
