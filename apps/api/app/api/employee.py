@@ -363,6 +363,7 @@ async def act_on_todo(
         action=payload.action, actor_id=principal.user_id,
         comment=payload.comment,
         form_snapshot={"status_after": inst.status},
+        created_at=now,
     ))
     await db.commit()
     return {
