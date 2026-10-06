@@ -41,9 +41,10 @@ class TestSameOriginAllowed:
         （而非 Origin 关卡的 CSRF_FORBIDDEN）。"""
         r = client.post(
             "/api/v1/auth/change-password",
-            json={"old_password": "x", "new_password": "y"},
+            json={"old_password": "x-too-short", "new_password": "y-not-used-1"},
             headers={"Origin": "http://47.103.70.98:8080", "Host": "47.103.70.98:8080"},
         )
+        # 密码字段须通过 pydantic 长度校验，才会走到端点内的会话检查
         assert r.status_code == 401
         assert r.json()["code"] == "UNAUTHENTICATED"
 
@@ -114,7 +115,8 @@ class TestNoOriginFallsToDoubleSubmit:
 class TestLoginExempt:
     def test_login_exempt_from_origin_gate(self):
         """login 无会话可用，必须豁免（即使跨域 Origin 也不在关卡拒绝）。
-        这里只验证不被 CSRF_FORBIDDEN 拦截（后续失败来自业务逻辑）。"""
+        login 会触达数据库（用户查询），测试容器须挂 hrms_hrnet；
+        断言：响应不是 Origin 关卡的 CSRF_FORBIDDEN（失败来自业务逻辑）。"""
         r = client.post(
             "/api/v1/auth/login",
             json={"username": "x", "password": "y"},
