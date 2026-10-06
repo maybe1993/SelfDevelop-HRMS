@@ -58,6 +58,7 @@ export function AppShell({ user, onLogout, children }: Props) {
           children: [
             { key: '/payroll', label: <Link to="/payroll">算薪与方案</Link> },
             { key: '/insurance', label: <Link to="/insurance">社保福利</Link> },
+            { key: '/training', label: <Link to="/training">培训管理</Link> },
           ],
         }]
       : []),
