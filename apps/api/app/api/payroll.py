@@ -998,6 +998,63 @@ async def issue_payslip(
         ),
     }
 
+@router.post("/payroll/tasks/{task_id}/issue-payslips", response_model=dict)
+async def issue_task_payslips(
+    task_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """一键发放本期全部工资条。
+
+    前置：任务已锁定。逐单幂等——已发过的跳过，不重复插入；
+    HR 手抖多点几次结果一致。
+    """
+    if not principal.has_permission("payroll:issue_payslip"):
+        raise Forbidden("payroll:issue_payslip")
+
+    task = await db.get(PayrollTask, task_id)
+    if task is None:
+        raise NotFound("算薪任务不存在")
+    if task.status != TASK_LOCKED:
+        raise NotFound(
+            "任务尚未锁定，不能发放工资条。请先试算确认并锁定工资。"
+        )
+
+    details = (
+        await db.execute(
+            select(PayrollDetail).where(PayrollDetail.task_id == task_id)
+        )
+    ).scalars().all()
+    if not details:
+        raise NotFound("该任务没有任何工资单")
+
+    issued = 0
+    skipped = 0
+    now = datetime.now(timezone.utc)
+    for d in details:
+        exists = (
+            await db.execute(
+                select(PayslipIssue.id).where(PayslipIssue.detail_id == d.id)
+            )
+        ).scalar_one_or_none()
+        if exists is not None:
+            skipped += 1
+            continue
+        db.add(PayslipIssue(
+            detail_id=d.id, employee_id=d.employee_id,
+            issue_channel="onsite", issued_at=now,
+        ))
+        issued += 1
+    await db.commit()
+
+    return {
+        "task_id": task_id,
+        "issued": issued,
+        "skipped": skipped,
+        "message": (
+            f"本期工资条：新发放 {issued} 人，此前已发 {skipped} 人（幂等跳过）。"
+            f"员工登录后可在「我的工资条」查看。"
+        ),
+    }
+
 
 @router.get("/payroll/my/payslips", response_model=list[dict])
 async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
