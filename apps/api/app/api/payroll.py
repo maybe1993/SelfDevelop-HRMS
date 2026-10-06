@@ -30,6 +30,7 @@ from app.models.payroll import (
     PayrollDetail,
     PayrollDetailItem,
     PayrollTask,
+    PayslipIssue,
     SalaryItem,
     SalaryScheme,
     TaxLedger,
@@ -48,6 +49,11 @@ from app.services.payroll_calc import (
     run_payroll,
     validate_fields,
     validate_graph,
+)
+from app.services.payroll_payslip import (
+    PayslipRuleError,
+    assert_can_issue,
+    issue_decision,
 )
 from app.services.payroll_state import (
     DETAIL_LOCKED, TASK_CALCULATED, TASK_DRAFT, TASK_LOCKED,
@@ -411,18 +417,6 @@ async def calculate(
             f"请先在「人事档案」中补齐。"
         )
 
-    if missing_attendance:
-        raise NotFound(
-            f"以下员工本月没有考勤汇总记录，无法算薪：{missing_attendance}。"
-            f"请先在「考勤工作台」执行重算，再回来算薪。"
-            f"（若本月确实无排班，请先配置班次或导入考勤数据。）"
-        )
-
-    # 试算结果用 UPSERT 覆盖草稿（幂等）
-    total_net = Decimal("0")
-    total_tax = Decimal("0")
-    computed = 0
-
     # 取当月考勤（算薪联动考勤的真实来源）
     start, end = period_bounds(payload.period)
     attendance_rows = (
@@ -438,12 +432,28 @@ async def calculate(
     for r in attendance_rows:
         att_map.setdefault(r.employee_id, []).append(r)
 
-    missing_attendance = []
+    # 先校验全员考勤齐全，再写任何草稿——
+    # 避免"算了一半才发现有人缺考勤"的半成品状态。
+    missing_attendance = [
+        e.employee_no
+        for e in employees
+        if aggregate_attendance(att_map.get(e.id, [])).scheduled_days == 0
+    ]
+    if missing_attendance:
+        raise NotFound(
+            f"以下员工本月没有考勤汇总记录，无法算薪：{missing_attendance}。"
+            f"请先在「考勤工作台」执行重算，再回来算薪。"
+            f"（若本月确实无排班，请先配置班次或导入考勤数据。）"
+        )
+
+    # 试算结果用 UPSERT 覆盖草稿（幂等）
+    total_net = Decimal("0")
+    total_tax = Decimal("0")
+    computed = 0
+
     for emp in employees:
         prof = profile_map[emp.id]
         agg = aggregate_attendance(att_map.get(emp.id, []))
-        if agg.scheduled_days == 0:
-            missing_attendance.append(emp.employee_no)
 
         fields = build_payroll_fields(
             profile=prof,
@@ -775,3 +785,196 @@ async def list_tasks(
         }
         for t in rows
     ]
+
+# ---------- 工资条发放 ----------
+
+
+@router.post("/payroll/details/{detail_id}/payslip", response_model=dict, status_code=201)
+async def issue_payslip(
+    detail_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """发放工资条（站内）。
+
+    前置：工资单必须已锁定（草稿金额还会变，发出去收不回来）。
+    幂等：重复发放返回既有记录，不重复插入。
+    """
+    if not principal.has_permission("payroll:issue_payslip"):
+        raise Forbidden("payroll:issue_payslip")
+
+    detail = await db.get(PayrollDetail, detail_id)
+    if detail is None:
+        raise NotFound("工资单不存在")
+
+    try:
+        assert_can_issue(detail.status)
+    except PayslipRuleError as e:
+        raise NotFound(e.message)
+
+    existing = (
+        await db.execute(
+            select(PayslipIssue).where(PayslipIssue.detail_id == detail_id)
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        # 幂等：不重复插入，HTTP 200 语义由响应体表达
+        already, msg = issue_decision(existing.issued_at)
+        return {
+            "payslip_id": existing.id, "detail_id": detail_id,
+            "already_issued": already, "message": msg,
+        }
+
+    emp = await db.get(Employee, detail.employee_id)
+    issue = PayslipIssue(
+        detail_id=detail_id, employee_id=detail.employee_id,
+        issue_channel="onsite", issued_at=datetime.now(timezone.utc),
+    )
+    db.add(issue)
+    await db.commit()
+
+    return {
+        "payslip_id": issue.id, "detail_id": detail_id,
+        "already_issued": False,
+        "message": (
+            f"工资条已发放给「{emp.name if emp else detail.employee_id}」"
+            f"（{detail.period}）。员工登录后可在「我的工资条」查看。"
+        ),
+    }
+
+
+@router.get("/payroll/my/payslips", response_model=list[dict])
+async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    """员工端：我的工资条（只看自己的，数据权限收紧到本人）。"""
+    if principal.employee_id is None:
+        raise Forbidden("未关联员工，无法查看工资条")
+
+    rows = (
+        await db.execute(
+            select(PayrollDetail, PayslipIssue)
+            .join(PayslipIssue, PayslipIssue.detail_id == PayrollDetail.id)
+            .where(PayslipIssue.employee_id == principal.employee_id)
+            .order_by(PayrollDetail.period.desc())
+        )
+    ).all()
+
+    out: list[dict] = []
+    for detail, issue in rows:
+        adjustments = (
+            await db.execute(
+                select(PayrollAdjustment).where(
+                    PayrollAdjustment.detail_id == detail.id
+                )
+            )
+        ).scalars().all()
+        final_net = net_after_adjustments(
+            detail.net_pay, [a.amount for a in adjustments]
+        )
+        out.append({
+            "payslip_id": issue.id,
+            "detail_id": detail.id,
+            "period": detail.period,
+            "status": detail.status,
+            "issued_at": issue.issued_at.isoformat() if issue.issued_at else None,
+            "acknowledged": issue.acknowledged,
+            "gross_pay": str(detail.gross_pay),
+            "si_employee": str(detail.si_employee),
+            "hf_employee": str(detail.hf_employee),
+            "tax": str(detail.tax),
+            "net_pay": str(detail.net_pay),
+            "final_net_pay": str(final_net),
+        })
+    return out
+
+
+@router.get("/payroll/my/payslips/{detail_id}", response_model=dict)
+async def my_payslip_detail(
+    detail_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """员工端：工资条明细（含每个薪资项与公式——工资要可解释）。"""
+    if principal.employee_id is None:
+        raise Forbidden("未关联员工，无法查看工资条")
+
+    detail = await db.get(PayrollDetail, detail_id)
+    # INV-041：别人的工资单一律 404，不泄露存在性
+    if detail is None or detail.employee_id != principal.employee_id:
+        raise NotFound("工资条不存在")
+
+    issue = (
+        await db.execute(
+            select(PayslipIssue).where(PayslipIssue.detail_id == detail_id)
+        )
+    ).scalar_one_or_none()
+    if issue is None:
+        raise NotFound("工资条尚未发放")
+
+    items = (
+        await db.execute(
+            select(PayrollDetailItem)
+            .where(PayrollDetailItem.detail_id == detail_id)
+            .order_by(PayrollDetailItem.id)
+        )
+    ).scalars().all()
+    adjustments = (
+        await db.execute(
+            select(PayrollAdjustment).where(
+                PayrollAdjustment.detail_id == detail_id
+            )
+        )
+    ).scalars().all()
+
+    return {
+        "payslip_id": issue.id,
+        "period": detail.period,
+        "status": detail.status,
+        "acknowledged": issue.acknowledged,
+        "gross_pay": str(detail.gross_pay),
+        "si_employee": str(detail.si_employee),
+        "hf_employee": str(detail.hf_employee),
+        "tax": str(detail.tax),
+        "net_pay": str(detail.net_pay),
+        "final_net_pay": str(net_after_adjustments(
+            detail.net_pay, [a.amount for a in adjustments]
+        )),
+        "items": [
+            {
+                "code": i.item_code, "name": i.item_name,
+                "amount": str(i.amount), "item_type": i.item_type,
+                "formula": i.formula_used,
+            }
+            for i in items
+        ],
+        "adjustments": [
+            {"type": a.adjust_type, "amount": str(a.amount), "reason": a.reason}
+            for a in adjustments
+        ],
+    }
+
+
+@router.post("/payroll/my/payslips/{detail_id}/acknowledge", response_model=dict)
+async def acknowledge_payslip(
+    detail_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """员工确认已读（单向：确认后不可撤销，作为凭证）。"""
+    if principal.employee_id is None:
+        raise Forbidden("未关联员工，无法确认工资条")
+
+    issue = (
+        await db.execute(
+            select(PayslipIssue).where(PayslipIssue.detail_id == detail_id)
+        )
+    ).scalar_one_or_none()
+    # 404 不泄露他人工资条存在性
+    if issue is None or issue.employee_id != principal.employee_id:
+        raise NotFound("工资条不存在")
+
+    if issue.acknowledged:
+        return {
+            "detail_id": detail_id, "acknowledged": True,
+            "message": "此前已确认，本次未做修改（幂等）。",
+        }
+
+    issue.acknowledged = True
+    await db.commit()
+    return {
+        "detail_id": detail_id, "acknowledged": True,
+        "message": "已确认收到工资条。",
+    }
