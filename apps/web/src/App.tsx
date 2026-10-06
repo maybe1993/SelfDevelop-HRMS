@@ -10,6 +10,7 @@ import AttendanceImportPage from './pages/AttendanceImportPage'
 import AttendanceWorkbenchPage from './pages/AttendanceWorkbenchPage'
 import HrRosterPage from './pages/HrRosterPage'
 import PayrollPage from './pages/PayrollPage'
+import InsurancePage from './pages/InsurancePage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import ForbiddenPage from './pages/ForbiddenPage'
 import { authApi, onUnauthorized, type CurrentUser } from './api/client'
@@ -93,6 +94,7 @@ export default function App() {
               <Route path="/attendance" element={<AttendanceWorkbenchPage />} />
               <Route path="/hr/roster" element={<HrRosterPage />} />
               <Route path="/payroll" element={<PayrollPage />} />
+              <Route path="/insurance" element={<InsurancePage />} />
               <Route path="/403" element={<ForbiddenPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
