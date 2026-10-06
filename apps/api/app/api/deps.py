@@ -28,12 +28,16 @@ class Unauthenticated(Exception):
 
 
 class Forbidden(Exception):
-    """功能权限不足（403）。"""
+    """功能权限不足（403）。
 
-    def __init__(self, permission: str) -> None:
-        super().__init__(permission)
+    message 可选：给用户可读指引（如"未关联员工"）；
+    permission 是权限码（用于审计与前端提示需要开通什么）。
+    """
+
+    def __init__(self, permission: str, message: str | None = None) -> None:
+        super().__init__(message or permission)
         self.permission = permission
-        self.message = "无权访问该功能，请联系管理员开通"
+        self.message = message or "无权访问该功能，请联系管理员开通"
 
 
 class NotFound(Exception):

@@ -50,12 +50,14 @@ async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Emplo
     """
     if not principal.has_permission("portal:access"):
         raise Forbidden(
+            "portal:access",
             "当前账号没有员工中心访问权限（portal:access）。"
-            "请联系管理员在角色管理中开通。"
+            "请联系管理员在角色管理中开通。",
         )
     if principal.employee_id is None:
         raise Forbidden(
-            "当前账号未关联员工，无法使用员工自助功能。请联系 HR 在人事档案中关联。"
+            "portal:access",
+            "当前账号未关联员工，无法使用员工自助功能。请联系 HR 在人事档案中关联。",
         )
     emp = await db.get(Employee, principal.employee_id)
     if emp is None:
