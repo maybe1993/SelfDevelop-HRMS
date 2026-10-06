@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
+  Alert, App, Button, Card, DatePicker, Descriptions, Form, Input,
   Modal, Select, Space, Spin, Statistic, Table, Tag, Tabs, Typography,
 } from 'antd'
 import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
