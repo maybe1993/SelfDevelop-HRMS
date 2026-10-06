@@ -1,0 +1,380 @@
+"""W10 审批流可视化配置 API（P6）。
+
+此前状态：FlowTemplate/FlowTemplateVersion 模型和校验服务都在，
+但没有任何管理端点——审批流只能靠数据库手工插入，前端无处配置。
+
+本模块补齐：
+- GET/POST /flow/templates            模板列表/新建
+- GET/PUT  /flow/templates/{id}       模板详情/更新草稿定义
+- POST     /flow/templates/{id}/validate   静态校验（收集全部错误）
+- POST     /flow/templates/{id}/publish    发布（冻结版本，当前版本指针切换）
+- GET      /flow/instances                 实例列表（管理端观测）
+- DELETE   /flow/templates/{id}            删除（仅草稿）
+
+权限：flow:read / flow:write。
+安全：发布走 approval_template.validate_definition 全量校验，
+任一错误拒绝发布——配置错误的模板一旦上线会导致申请卡死。
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.models.approval import (
+    BUSINESS_TYPES,
+    FlowInstance,
+    FlowNodeDef,
+    FlowTemplate,
+    FlowTemplateVersion,
+)
+from app.services.approval_template import (
+    TemplateValidationError,
+    validate_business_type,
+    validate_definition,
+)
+
+router = APIRouter(prefix="/api/v1/flow", tags=["flow"])
+
+BUSINESS_TYPE_LABELS: dict[str, str] = {
+    "leave": "请假", "overtime": "加班", "makeup": "补卡",
+    "regular": "转正", "transfer": "调动", "resign": "离职",
+    "contract": "合同", "salary_adjust": "薪资调整",
+    "si_change": "社保变更", "training": "培训报名",
+}
+
+
+def _require_flow_read(principal: CurrentPrincipal) -> None:
+    if not principal.has_permission("flow:read"):
+        raise Forbidden("flow:read")
+
+
+def _require_flow_write(principal: CurrentPrincipal) -> None:
+    if not principal.has_permission("flow:write"):
+        raise Forbidden("flow:write")
+
+
+class TemplateCreate(BaseModel):
+    business_type: str = Field(min_length=1, max_length=32)
+    name: str = Field(min_length=1, max_length=128)
+    definition: dict = Field(default_factory=lambda: {"nodes": []})
+
+
+class TemplateUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    definition: dict | None = None
+
+
+@router.get("/business-types")
+async def list_business_types(principal: CurrentPrincipal) -> list[dict]:
+    """业务类型清单（新建模板下拉）。"""
+    _require_flow_read(principal)
+    return [
+        {"value": bt, "label": BUSINESS_TYPE_LABELS.get(bt, bt)}
+        for bt in BUSINESS_TYPES
+    ]
+
+
+@router.get("/templates")
+async def list_templates(
+    db: DbSession, principal: CurrentPrincipal,
+) -> list[dict]:
+    _require_flow_read(principal)
+    rows = (await db.execute(
+        select(FlowTemplate).order_by(FlowTemplate.business_type)
+    )).scalars().all()
+    ver_ids = {t.current_version_id for t in rows if t.current_version_id}
+    ver_map: dict[int, FlowTemplateVersion] = {}
+    if ver_ids:
+        for v in (await db.execute(
+            select(FlowTemplateVersion).where(FlowTemplateVersion.id.in_(ver_ids))
+        )).scalars().all():
+            ver_map[v.id] = v
+    return [{
+        "id": t.id,
+        "business_type": t.business_type,
+        "business_type_label": BUSINESS_TYPE_LABELS.get(t.business_type, t.business_type),
+        "name": t.name,
+        "status": t.status,
+        "current_version_id": t.current_version_id,
+        "current_version": ver_map[t.current_version_id].version if t.current_version_id in ver_map else None,
+        "node_count": len((ver_map[t.current_version_id].definition or {}).get("nodes", []))
+        if t.current_version_id in ver_map else 0,
+        "updated_at": t.updated_at.isoformat() if t.updated_at else None,
+    } for t in rows]
+
+
+@router.post("/templates", status_code=201)
+async def create_template(
+    payload: TemplateCreate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """新建模板（draft）。同名业务类型已有模板时允许并存草稿，
+    但发布后该业务类型以最新发布版本为准（发起申请取 published 的模板）。"""
+    _require_flow_write(principal)
+    try:
+        validate_business_type(payload.business_type)
+    except TemplateValidationError as e:
+        raise NotFound(str(e))
+    errors = validate_definition(payload.definition)
+    if errors and (payload.definition.get("nodes") or []):
+        # 空定义允许存草稿；有节点但非法则拒绝——避免藏坏数据
+        raise NotFound("模板定义校验失败：" + "；".join(errors))
+
+    exists = (await db.execute(
+        select(FlowTemplate).where(FlowTemplate.business_type == payload.business_type)
+    )).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(
+            f"业务类型「{payload.business_type}」已有模板「{exists.name}」"
+            f"（每个业务类型只允许一条流程）。如需调整请在原模板上设计新版并发布。"
+        )
+
+    tpl = FlowTemplate(
+        business_type=payload.business_type, name=payload.name, status="draft",
+    )
+    db.add(tpl)
+    await db.flush()
+
+    ver = FlowTemplateVersion(
+        template_id=tpl.id, version=1,
+        definition=payload.definition, variables=[],
+        published=False,
+    )
+    db.add(ver)
+    await db.flush()
+    await _sync_node_defs(db, ver.id, payload.definition)
+    tpl.current_version_id = ver.id
+    await db.commit()
+    return {"id": tpl.id, "version_id": ver.id, "message": "模板已创建（草稿）"}
+
+
+async def _sync_node_defs(db: DbSession, version_id: int, definition: dict) -> None:
+    """把 JSON 定义展开到 flow_node_def（按节点查询/统计用）。"""
+    from sqlalchemy import delete
+
+    await db.execute(delete(FlowNodeDef).where(FlowNodeDef.version_id == version_id))
+    for idx, node in enumerate(definition.get("nodes") or []):
+        if not isinstance(node, dict) or not node.get("id"):
+            continue
+        db.add(FlowNodeDef(
+            version_id=version_id,
+            node_key=str(node["id"]),
+            node_type=node.get("type", "approval"),
+            name=node.get("name", node["id"]),
+            sort_no=idx,
+            config={k: v for k, v in node.items() if k not in ("id", "type", "name")},
+        ))
+
+
+@router.get("/templates/{template_id}")
+async def get_template(
+    template_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_flow_read(principal)
+    tpl = await db.get(FlowTemplate, template_id)
+    if tpl is None:
+        raise NotFound("模板不存在")
+    vers = (await db.execute(
+        select(FlowTemplateVersion)
+        .where(FlowTemplateVersion.template_id == template_id)
+        .order_by(FlowTemplateVersion.version.desc())
+    )).scalars().all()
+    latest = vers[0] if vers else None
+    return {
+        "id": tpl.id,
+        "business_type": tpl.business_type,
+        "business_type_label": BUSINESS_TYPE_LABELS.get(tpl.business_type, tpl.business_type),
+        "name": tpl.name,
+        "status": tpl.status,
+        "current_version_id": tpl.current_version_id,
+        "definition": latest.definition if latest else {"nodes": []},
+        "versions": [{
+            "id": v.id, "version": v.version, "published": v.published,
+            "published_at": v.published_at.isoformat() if v.published_at else None,
+            "node_count": len((v.definition or {}).get("nodes", [])),
+        } for v in vers],
+    }
+
+
+@router.put("/templates/{template_id}")
+async def update_template(
+    template_id: int, payload: TemplateUpdate,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """更新草稿定义/改名。已发布模板修改会生成新草稿版本（发布时冻结）。"""
+    _require_flow_write(principal)
+    tpl = await db.get(FlowTemplate, template_id)
+    if tpl is None:
+        raise NotFound("模板不存在")
+
+    if payload.name is not None:
+        tpl.name = payload.name
+
+    latest = (await db.execute(
+        select(FlowTemplateVersion)
+        .where(FlowTemplateVersion.template_id == template_id)
+        .order_by(FlowTemplateVersion.version.desc())
+    )).scalars().first()
+
+    if payload.definition is not None:
+        if latest and latest.published:
+            # 已发布版本不可改（INV-030）：生成下一个版本作为新草稿
+            ver = FlowTemplateVersion(
+                template_id=template_id, version=latest.version + 1,
+                definition=payload.definition, variables=[],
+                published=False,
+            )
+            db.add(ver)
+            await db.flush()
+            tpl.current_version_id = ver.id
+        elif latest is not None:
+            latest.definition = payload.definition
+        else:
+            ver = FlowTemplateVersion(
+                template_id=template_id, version=1,
+                definition=payload.definition, variables=[],
+                published=False,
+            )
+            db.add(ver)
+            await db.flush()
+            tpl.current_version_id = ver.id
+        if tpl.current_version_id is not None:
+            await _sync_node_defs(db, tpl.current_version_id, payload.definition)
+
+    await db.commit()
+    return {"id": tpl.id, "message": "模板已保存"}
+
+
+@router.post("/templates/{template_id}/validate")
+async def validate_template(
+    template_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """静态校验：收集全部错误（HR 一次看到所有问题）。"""
+    _require_flow_write(principal)
+    tpl = await db.get(FlowTemplate, template_id)
+    if tpl is None:
+        raise NotFound("模板不存在")
+    ver = (await db.execute(
+        select(FlowTemplateVersion)
+        .where(FlowTemplateVersion.template_id == template_id)
+        .order_by(FlowTemplateVersion.version.desc())
+    )).scalars().first()
+    if ver is None:
+        return {"ok": False, "errors": ["模板还没有任何版本"]}
+    errors = validate_definition(ver.definition)
+    return {"ok": not errors, "errors": errors}
+
+
+class PublishRequest(BaseModel):
+    comment: str | None = Field(default=None, max_length=255)
+
+
+@router.post("/templates/{template_id}/publish")
+async def publish_template(
+    template_id: int, payload: PublishRequest,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """发布：校验 → 冻结当前版本 → 模板 status=published、指针指向该版本。"""
+    _require_flow_write(principal)
+    tpl = await db.get(FlowTemplate, template_id)
+    if tpl is None:
+        raise NotFound("模板不存在")
+    ver = (await db.execute(
+        select(FlowTemplateVersion)
+        .where(FlowTemplateVersion.template_id == template_id)
+        .order_by(FlowTemplateVersion.version.desc())
+    )).scalars().first()
+    if ver is None:
+        raise NotFound("模板还没有版本，无法发布")
+
+    errors = validate_definition(ver.definition)
+    if errors:
+        raise NotFound("校验未通过，拒绝发布：" + "；".join(errors))
+
+    # 同一业务类型下其他已发布模板停用（一个业务类型一条生效流程）
+    others = (await db.execute(
+        select(FlowTemplate).where(
+            FlowTemplate.business_type == tpl.business_type,
+            FlowTemplate.id != template_id,
+            FlowTemplate.status == "published",
+        )
+    )).scalars().all()
+    for o in others:
+        o.status = "disabled"
+
+    ver.published = True
+    ver.published_by = principal.user_id
+    ver.published_at = datetime.now(timezone.utc)
+    tpl.status = "published"
+    tpl.current_version_id = ver.id
+    await db.commit()
+    return {
+        "id": tpl.id, "version": ver.version,
+        "message": f"「{tpl.name}」v{ver.version} 已发布"
+        + (f"，同类型的 {len(others)} 个旧模板已停用" if others else ""),
+    }
+
+
+@router.delete("/templates/{template_id}")
+async def delete_template(
+    template_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """删除模板：仅草稿可删；发布过的模板停用而不删（历史实例可追溯）。"""
+    _require_flow_write(principal)
+    tpl = await db.get(FlowTemplate, template_id)
+    if tpl is None:
+        raise NotFound("模板不存在")
+    if tpl.status == "published":
+        raise NotFound("已发布的模板不能删除，只能停用或发布新版")
+
+    running = (await db.execute(
+        select(func.count(FlowInstance.id)).where(
+            FlowInstance.template_version_id.in_(
+                select(FlowTemplateVersion.id).where(
+                    FlowTemplateVersion.template_id == template_id)
+            ),
+            FlowInstance.status == "pending",
+        )
+    )).scalar_one()
+    if running:
+        raise NotFound(f"该模板还有 {running} 个进行中的审批实例，不能删除")
+
+    await db.delete(tpl)
+    await db.commit()
+    return {"message": f"模板「{tpl.name}」已删除"}
+
+
+@router.get("/instances")
+async def list_instances(
+    db: DbSession, principal: CurrentPrincipal,
+    status: str | None = Query(default=None, pattern="^(pending|approved|rejected|withdrawn|terminated)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    """审批实例列表（管理端观测）。"""
+    _require_flow_read(principal)
+    stmt = select(FlowInstance)
+    count_stmt = select(func.count(FlowInstance.id))
+    if status:
+        stmt = stmt.where(FlowInstance.status == status)
+        count_stmt = count_stmt.where(FlowInstance.status == status)
+    total = (await db.execute(count_stmt)).scalar_one()
+    rows = (await db.execute(
+        stmt.order_by(FlowInstance.id.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    )).scalars().all()
+    return {
+        "total": total,
+        "items": [{
+            "id": i.id, "business_type": i.business_type,
+            "business_type_label": BUSINESS_TYPE_LABELS.get(i.business_type, i.business_type),
+            "status": i.status,
+            "form": i.form_snapshot,
+            "current_node_key": i.current_node_key,
+            "submitted_at": i.created_at.isoformat() if i.created_at else None,
+            "finished_at": i.finished_at.isoformat() if i.finished_at else None,
+        } for i in rows],
+    }

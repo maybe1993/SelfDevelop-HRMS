@@ -392,3 +392,54 @@ RESULT=ACCEPTANCE_ALL_PASS：
 - admin 未关联员工：403 + 可读指引 ✓
 - 角色权限页 /rbac：按权限组勾选、覆盖式保存、重登生效
 - 服务器 650 passed（新增 8 个权限测试）
+
+---
+
+## W10 管理后台补全（2026-10-06 深夜，7 项用户反馈）
+
+**问题清单**（用户原话）：① 授权保存报「请求来源不被允许」② admin 打开
+员工中心/社保失败 ③ 权限管理要能加角色、分配功能+数据权限 ④ 花名册
+信息太少 ⑤ 账号与花名册匹配（每个员工都能登录）⑥ 缺审批流可视化配置
+⑦ 考勤完全没考虑国内制造业场景。
+
+**修复**（迁移 0010_admin_completion；服务器 684 passed）：
+
+1. **P1 权限目录 17→26**：API 校验码全部入目录
+   （attendance:read/write、department:create/update、salary:write、
+   leave:*、flow:*）；授权接口改 `_grant()` 统一实现 + 权限行自动补齐
+   ——此前这些权限无法授予，属授权保存"报错"的根因。
+2. **P2 权限管理**：角色 CRUD（data_scope_type 数据范围）+ 用户管理
+   （建号/关联员工/分配角色/重置密码/启停，均即时失效会话）+
+   `/rbac/data-scopes`；RbacPage 重写双 Tab（角色与权限/用户账号）。
+3. **P4 花名册**：roster 返回部门/岗位名、手机/邮箱/掩码证件号/
+   紧急联系人/合同明细/司龄；新增 `/hr/employees/{id}` 详情与
+   `/profile` 档案维护；前端加部门/手机号列 + 详情抽屉（可编辑档案）。
+4. **P5 账号匹配**：`POST /rbac/users/match-employees` 批量建号
+   （用户名=工号、显示名=姓名、首登强制改密、幂等）；
+   浏览器实测：E002 生成 → 首登强制改密 → 改密后重登成功。
+5. **P6 审批流可视化**：`flow.py` 模板 CRUD/校验/发布/实例列表 +
+   FlowConfigPage 设计器（节点增删改排序、审批人规则、或签/会签/
+   计数会签、驳回策略、条件表达式）；发布冻结版本、同类型旧模板
+   自动停用；`validate_definition` 兼容 W9 旧格式节点（key/approve/
+   assignee_id 归一化，缺名仍报错——测试守卫）。
+6. **P7 制造业考勤**：新表 shift_schedule（排班计划）/
+   holiday_calendar（节假日+调休补班）/leave_record（请假）；
+   排班 API（批量/倒班循环/清空）+ SchedulePage 三 Tab；
+   **重算重写**：日类型=节假日表优先→排班班次→周末；每人每天用
+   自己的班次与容忍参数；已批准请假联动（无打卡不算旷工）。
+   实测：节假日出勤 holiday_ot=480（3 倍）、请假+无打卡 absent=false。
+7. **P2' 员工中心指引**：未关联员工 → 可操作指引页（说明+跳转）；
+   工作台待办卡接通真实 /my/todo（admin 作为审批人可在工作台审批）。
+8. **审批链路升级**：首节点/后续节点解析 approver_rule.specified_user
+   （兼容旧 assignee_id）；审批通过后自动流转下一审批节点，
+   全部节点完成才 approved——两节点链路 UI 实测通过。
+
+**部署坑**（新增到 skill）：macOS tar 把 AppleDouble `._*`（含 null
+字节）打进 build context → Python import 报 "source code string cannot
+contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
+.dockerignore 加 `._*`；BuildKit 缓存层含污染文件时需重建。
+
+**浏览器端到端验证**（admin + E002 双账号，全 PASS）：
+授权保存/权限矩阵/用户管理/批量建号/花名册详情编辑档案/流程设计器
+加节点→校验→发布 v2/员工发起→工作台两节点审批→员工看到 approved/
+排班+节假日+请假录入→重算→日考勤正确联动。

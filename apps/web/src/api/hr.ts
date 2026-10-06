@@ -11,6 +11,8 @@ export interface RosterItem {
   employee_no: string
   name: string
   department_id: number | null
+  department_name: string | null
+  position_id: number | null
   position_name: string | null
   status: string
   status_label: string
@@ -19,9 +21,41 @@ export interface RosterItem {
   tenure: { days: number; years: number; months: number; text: string } | null
   contract: {
     contract_no: string
+    contract_type?: string
+    start_date?: string
     end_date: string | null
     days_left: number | null
   } | null
+  phone: string | null
+  email: string | null
+  gender: string | null
+  id_card_masked: string | null
+  emergency_contact: string | null
+  emergency_phone: string | null
+}
+
+export interface EmployeeDetail extends RosterItem {
+  profile: {
+    gender: string | null
+    birth_date: string | null
+    phone: string | null
+    email: string | null
+    address: string | null
+    emergency_contact: string | null
+    emergency_phone: string | null
+    id_card_masked: string | null
+    previous_employer: string | null
+    remark: string | null
+  }
+  contracts: {
+    id: number; contract_no: string; contract_type: string
+    start_date: string; end_date: string | null
+    terminated: boolean; days_left: number | null
+  }[]
+  lifecycle: {
+    action: string; status_after: string
+    effective_date: string; reason: string | null
+  }[]
 }
 
 export interface Position {
@@ -72,7 +106,30 @@ export const hrApi = {
     hire_date: string
     department_id?: number | null
     position_id?: number | null
+    phone?: string | null
+    id_card?: string | null
   }) => api.post<{ id: number; employee_no: string; status: string }>('/v1/hr/employees', body),
+
+  /** 员工详情（花名册详情抽屉） */
+  employeeDetail: (employeeId: number) =>
+    api.get<EmployeeDetail>(`/v1/hr/employees/${employeeId}`),
+
+  /** 维护人事档案扩展字段 */
+  upsertProfile: (
+    employeeId: number,
+    body: {
+      gender?: string | null
+      birth_date?: string | null
+      phone?: string | null
+      email?: string | null
+      address?: string | null
+      emergency_contact?: string | null
+      emergency_phone?: string | null
+      id_card?: string | null
+      previous_employer?: string | null
+      remark?: string | null
+    },
+  ) => api.put<{ message: string }>(`/v1/hr/employees/${employeeId}/profile`, body),
 
   /** 转正 / 调动 / 离职 / 返聘 */
   lifecycle: (

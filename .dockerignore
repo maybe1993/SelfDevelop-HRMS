@@ -12,7 +12,14 @@ secrets/
 
 # Python
 # 注意：tests/ 不打进**生产镜像**（保持镜像最小），但测试通过 bind mount 挂载运行
-**/__pycache__
+# macOS 元数据（含 null 字节，混入 build context 会让 Python import 报
+# "source code string cannot contain null bytes"——服务器实测踩坑）
+._*
+.DS_Store
+
+__pycache__/
+*.pyc
+.pytest_cache/
 **/*.py[cod]
 **/*.egg-info
 .venv

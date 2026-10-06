@@ -11,6 +11,7 @@ import {
   CloudUploadOutlined,
   PayCircleOutlined,
   SafetyOutlined,
+  AuditOutlined,
   UserOutlined,
   LogoutOutlined,
   KeyOutlined,
@@ -72,16 +73,20 @@ export function AppShell({ user, onLogout, children }: Props) {
     ...(isSuper || user.permissions.includes('system:rbac')
       ? [{ key: '/rbac', icon: <SafetyOutlined />, label: <Link to="/rbac">角色权限</Link> }]
       : []),
+    ...(isSuper || user.permissions.includes('flow:read')
+      ? [{ key: '/flow', icon: <AuditOutlined />, label: <Link to="/flow">审批流程</Link> }]
+      : []),
     ...(isSuper || user.permissions.includes('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
       : []),
-    ...(isSuper || user.permissions.includes('attendance:import')
+    ...(isSuper || user.permissions.includes('attendance:import') || user.permissions.includes('attendance:read')
       ? [{
           key: '/attendance',
           icon: <CloudUploadOutlined />,
           label: '考勤管理',
           children: [
             { key: '/attendance', label: <Link to="/attendance">考勤工作台</Link> },
+            { key: '/attendance/schedule', label: <Link to="/attendance/schedule">排班与请假</Link> },
             { key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> },
           ],
         }]

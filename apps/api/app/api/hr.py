@@ -67,6 +67,23 @@ class EmployeeCreate(BaseModel):
     department_id: int | None = None
     position_id: int | None = None
     manager_id: int | None = None
+    phone: str | None = Field(default=None, max_length=32)
+    id_card: str | None = Field(default=None, max_length=32)
+
+
+class ProfileUpsert(BaseModel):
+    """人事档案扩展字段（花名册详情维护）。"""
+
+    gender: str | None = Field(default=None, max_length=8)
+    birth_date: date | None = None
+    phone: str | None = Field(default=None, max_length=32)
+    email: str | None = Field(default=None, max_length=128)
+    address: str | None = Field(default=None, max_length=500)
+    emergency_contact: str | None = Field(default=None, max_length=64)
+    emergency_phone: str | None = Field(default=None, max_length=32)
+    id_card: str | None = Field(default=None, max_length=32)
+    previous_employer: str | None = Field(default=None, max_length=128)
+    remark: str | None = Field(default=None, max_length=500)
 
 
 class LifecycleRequest(BaseModel):
@@ -146,8 +163,9 @@ async def roster(
 ) -> dict:
     """花名册。
 
-    直接返回司龄、合同状态等派生字段——HR 不用自己算，
-    这是花名册最常被问到的信息。
+    直接返回司龄、合同状态、部门/岗位名、联系方式等派生字段——
+    HR 不用自己算、不用跳页查，这是花名册最常被问到的信息。
+    敏感字段（证件号、银行卡）不在此接口返回（INV-043）。
     """
     if not principal.has_permission("employee:read"):
         raise Forbidden("employee:read")
@@ -192,9 +210,12 @@ async def roster(
         )
     ).scalars().all()
 
-    # 批量取岗位与在职合同，避免 N+1
     emp_ids = [e.id for e in rows]
+
+    # 批量取岗位/部门/档案/合同，避免 N+1
     pos_map: dict[int, str] = {}
+    dept_map: dict[int, str] = {}
+    profile_map: dict[int, dict] = {}
     contract_map: dict[int, dict] = {}
     if emp_ids:
         positions = (
@@ -203,6 +224,32 @@ async def roster(
             )))
         ).scalars().all()
         pos_map = {p.id: p.name for p in positions}
+
+        from app.models.system import Department
+
+        departments = (
+            await db.execute(select(Department).where(Department.id.in_(
+                {e.department_id for e in rows if e.department_id}
+            )))
+        ).scalars().all()
+        dept_map = {d.id: d.name for d in departments}
+
+        from app.models.hr import PersonnelProfile
+
+        profiles = (
+            await db.execute(
+                select(PersonnelProfile).where(PersonnelProfile.employee_id.in_(emp_ids))
+            )
+        ).scalars().all()
+        for p in profiles:
+            profile_map[p.employee_id] = {
+                "phone": p.phone, "email": p.email, "gender": p.gender,
+                "id_card_masked": (p.id_card[:6] + "********" + p.id_card[-4:])
+                if p.id_card and len(p.id_card) >= 10 else None,
+                "emergency_contact": p.emergency_contact,
+                "emergency_phone": p.emergency_phone,
+                "entry_mode": p.previous_employer,
+            }
 
         contracts = (
             await db.execute(
@@ -215,6 +262,8 @@ async def roster(
             if c.employee_id not in contract_map:
                 contract_map[c.employee_id] = {
                     "contract_no": c.contract_no,
+                    "contract_type": c.contract_type,
+                    "start_date": c.start_date.isoformat(),
                     "end_date": c.end_date.isoformat() if c.end_date else None,
                     "days_left": (c.end_date - today).days if c.end_date else None,
                 }
@@ -223,12 +272,15 @@ async def roster(
     for e in rows:
         hire = e.hire_date.date() if e.hire_date else None
         leave = e.leave_date.date() if e.leave_date else None
+        prof = profile_map.get(e.id, {})
         items.append(
             {
                 "id": e.id,
                 "employee_no": e.employee_no,
                 "name": e.name,
                 "department_id": e.department_id,
+                "department_name": dept_map.get(e.department_id) if e.department_id else None,
+                "position_id": e.position_id,
                 "position_name": pos_map.get(e.position_id) if e.position_id else None,
                 "status": e.status,
                 "status_label": status_label(e.status),
@@ -236,6 +288,12 @@ async def roster(
                 "leave_date": leave.isoformat() if leave else None,
                 "tenure": tenure(hire, leave, today) if hire else None,
                 "contract": contract_map.get(e.id),
+                "phone": prof.get("phone"),
+                "email": prof.get("email"),
+                "gender": prof.get("gender"),
+                "id_card_masked": prof.get("id_card_masked"),
+                "emergency_contact": prof.get("emergency_contact"),
+                "emergency_phone": prof.get("emergency_phone"),
             }
         )
 
@@ -247,7 +305,7 @@ async def roster(
 async def create_employee(
     payload: EmployeeCreate, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
-    """入职。"""
+    """入职。可选带手机号/证件号，直接建人事档案。"""
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
@@ -269,6 +327,13 @@ async def create_employee(
     db.add(emp)
     await db.flush()
 
+    if payload.phone or payload.id_card:
+        from app.models.hr import PersonnelProfile
+
+        db.add(PersonnelProfile(
+            employee_id=emp.id, phone=payload.phone, id_card=payload.id_card,
+        ))
+
     db.add(
         LifecycleEvent(
             employee_id=emp.id, action=EVENT_HIRE,
@@ -282,6 +347,111 @@ async def create_employee(
     await db.commit()
     await db.refresh(emp)
     return {"id": emp.id, "employee_no": emp.employee_no, "status": emp.status}
+
+
+@router.get("/hr/employees/{employee_id}")
+async def employee_detail(
+    employee_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """员工详情：主数据 + 档案 + 合同 + 生命周期事件（花名册详情抽屉）。"""
+    if not principal.has_permission("employee:read"):
+        raise Forbidden("employee:read")
+    emp = await db.get(Employee, employee_id)
+    if emp is None:
+        raise NotFound("员工不存在或无权访问")
+
+    from app.models.hr import LifecycleEvent as LE
+    from app.models.hr import PersonnelProfile
+
+    prof = (await db.execute(
+        select(PersonnelProfile).where(PersonnelProfile.employee_id == employee_id)
+    )).scalars().first()
+    contracts = (await db.execute(
+        select(Contract).where(Contract.employee_id == employee_id)
+        .order_by(Contract.start_date.desc())
+    )).scalars().all()
+    events = (await db.execute(
+        select(LE).where(LE.employee_id == employee_id)
+        .order_by(LE.effective_date.desc())
+    )).scalars().all()
+
+    dept_name = pos_name = None
+    if emp.department_id:
+        from app.models.system import Department
+
+        dept_name = (await db.execute(
+            select(Department.name).where(Department.id == emp.department_id)
+        )).scalar_one_or_none()
+    if emp.position_id:
+        pos_name = (await db.execute(
+            select(Position.name).where(Position.id == emp.position_id)
+        )).scalar_one_or_none()
+
+    today = date.today()
+    hire = emp.hire_date.date() if emp.hire_date else None
+    return {
+        "id": emp.id, "employee_no": emp.employee_no, "name": emp.name,
+        "department_id": emp.department_id, "department_name": dept_name,
+        "position_id": emp.position_id, "position_name": pos_name,
+        "status": emp.status, "status_label": status_label(emp.status),
+        "hire_date": hire.isoformat() if hire else None,
+        "tenure": tenure(hire, emp.leave_date.date() if emp.leave_date else None, today)
+        if hire else None,
+        "profile": {
+            "gender": prof.gender if prof else None,
+            "birth_date": prof.birth_date.isoformat() if prof and prof.birth_date else None,
+            "phone": prof.phone if prof else None,
+            "email": prof.email if prof else None,
+            "address": prof.address if prof else None,
+            "emergency_contact": prof.emergency_contact if prof else None,
+            "emergency_phone": prof.emergency_phone if prof else None,
+            "id_card_masked": (prof.id_card[:6] + "********" + prof.id_card[-4:])
+            if prof and prof.id_card and len(prof.id_card) >= 10 else None,
+            "previous_employer": prof.previous_employer if prof else None,
+            "remark": prof.remark if prof else None,
+        },
+        "contracts": [{
+            "id": c.id, "contract_no": c.contract_no,
+            "contract_type": c.contract_type,
+            "start_date": c.start_date.isoformat(),
+            "end_date": c.end_date.isoformat() if c.end_date else None,
+            "terminated": c.terminated,
+            "days_left": (c.end_date - today).days
+            if c.end_date and not c.terminated else None,
+        } for c in contracts],
+        "lifecycle": [{
+            "action": ev.action, "status_after": ev.status_after,
+            "effective_date": ev.effective_date.isoformat(),
+            "reason": ev.reason,
+        } for ev in events],
+    }
+
+
+@router.put("/hr/employees/{employee_id}/profile")
+async def upsert_profile(
+    employee_id: int, payload: ProfileUpsert,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """维护人事档案扩展字段（手机/邮箱/紧急联系人/证件号等）。"""
+    if not principal.has_permission("employee:write"):
+        raise Forbidden("employee:write")
+    emp = await db.get(Employee, employee_id)
+    if emp is None:
+        raise NotFound("员工不存在或无权访问")
+
+    from app.models.hr import PersonnelProfile
+
+    prof = (await db.execute(
+        select(PersonnelProfile).where(PersonnelProfile.employee_id == employee_id)
+    )).scalars().first()
+    if prof is None:
+        prof = PersonnelProfile(employee_id=employee_id)
+        db.add(prof)
+    data = payload.model_dump(exclude_unset=True)
+    for k, v in data.items():
+        setattr(prof, k, v)
+    await db.commit()
+    return {"employee_id": employee_id, "message": f"{emp.name} 的档案已保存"}
 
 
 @router.post("/hr/employees/{employee_id}/lifecycle")

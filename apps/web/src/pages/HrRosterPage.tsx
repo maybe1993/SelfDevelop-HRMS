@@ -11,17 +11,18 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space,
-  Table, Tag, Tooltip, Typography,
+  Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, Modal,
+  Select, Space, Spin, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import {
   ExclamationCircleOutlined, ReloadOutlined, UserAddOutlined,
+  EyeOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { Dayjs } from 'dayjs'
 import {
   ACTION_META, STATUS_META, availableActions, contractUrgency, hrApi,
-  type ExpiringContract, type LifecycleAction, type RosterItem,
+  type EmployeeDetail, type ExpiringContract, type LifecycleAction, type RosterItem,
 } from '../api/hr'
 import { orgApi } from '../api/client'
 import {
@@ -29,6 +30,177 @@ import {
 } from '../components/States'
 
 const { Text } = Typography
+
+const GENDER_LABEL: Record<string, string> = { male: '男', female: '女', other: '其他' }
+const CONTRACT_TYPE_LABEL: Record<string, string> = {
+  fixed_term: '固定期限', open_ended: '无固定期限',
+}
+
+/* ---------------- 员工详情抽屉 ---------------- */
+
+function EmployeeDetailDrawer({
+  employeeId, onClose, onSaved,
+}: { employeeId: number | null; onClose: () => void; onSaved: () => void }) {
+  const [detail, setDetail] = useState<EmployeeDetail | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [form] = Form.useForm()
+  const { message: toast } = App.useApp()
+
+  const load = useCallback(async (id: number) => {
+    setLoading(true)
+    setDetail(null)
+    setEditing(false)
+    try {
+      const d = await hrApi.employeeDetail(id)
+      setDetail(d)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '加载失败')
+    } finally {
+      setLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    if (employeeId != null) void load(employeeId)
+  }, [employeeId, load])
+
+  const startEdit = () => {
+    if (!detail) return
+    form.setFieldsValue({
+      gender: detail.profile.gender,
+      phone: detail.profile.phone,
+      email: detail.profile.email,
+      emergency_contact: detail.profile.emergency_contact,
+      emergency_phone: detail.profile.emergency_phone,
+      address: detail.profile.address,
+      remark: detail.profile.remark,
+    })
+    setEditing(true)
+  }
+
+  const submitProfile = async () => {
+    if (!detail) return
+    try {
+      const v = await form.validateFields()
+      const res = await hrApi.upsertProfile(detail.id, {
+        gender: v.gender || null,
+        phone: v.phone || null,
+        email: v.email || null,
+        emergency_contact: v.emergency_contact || null,
+        emergency_phone: v.emergency_phone || null,
+        address: v.address || null,
+        remark: v.remark || null,
+      })
+      toast.success(res.message)
+      setEditing(false)
+      await load(detail.id)
+      onSaved()
+    } catch (e) {
+      if (e instanceof Error) toast.error(e.message)
+    }
+  }
+
+  return (
+    <Drawer
+      title={detail ? `${detail.name}（${detail.employee_no}）` : '员工详情'}
+      open={employeeId != null}
+      onClose={onClose}
+      width={640}
+      destroyOnClose
+      extra={
+        detail && !editing ? (
+          <Button type="primary" onClick={startEdit}>编辑档案</Button>
+        ) : detail ? (
+          <Space>
+            <Button onClick={() => setEditing(false)}>取消</Button>
+            <Button type="primary" onClick={() => void submitProfile()}>保存</Button>
+          </Space>
+        ) : null
+      }
+    >
+      {loading ? (
+        <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>
+      ) : !detail ? null : editing ? (
+        <Form form={form} layout="vertical">
+          <Form.Item name="gender" label="性别">
+            <Select allowClear options={[
+              { value: 'male', label: '男' }, { value: 'female', label: '女' },
+              { value: 'other', label: '其他' },
+            ]} />
+          </Form.Item>
+          <Form.Item name="phone" label="手机号"><Input /></Form.Item>
+          <Form.Item name="email" label="邮箱"><Input /></Form.Item>
+          <Form.Item name="emergency_contact" label="紧急联系人"><Input /></Form.Item>
+          <Form.Item name="emergency_phone" label="紧急联系电话"><Input /></Form.Item>
+          <Form.Item name="address" label="住址"><Input.TextArea rows={2} /></Form.Item>
+          <Form.Item name="remark" label="备注"><Input.TextArea rows={2} /></Form.Item>
+        </Form>
+      ) : (
+        <Space direction="vertical" size={24} style={{ width: '100%' }}>
+          <Descriptions title="基本信息" column={2} size="small" bordered>
+            <Descriptions.Item label="状态">
+              <Tag color={STATUS_META[detail.status]?.color}>
+                {STATUS_META[detail.status]?.text ?? detail.status}
+              </Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="司龄">{detail.tenure?.text ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="部门">{detail.department_name ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="岗位">{detail.position_name ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="入职日期">{detail.hire_date ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="证件号">{detail.profile.id_card_masked ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="性别">
+              {detail.profile.gender ? GENDER_LABEL[detail.profile.gender] ?? detail.profile.gender : '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label="手机号">{detail.profile.phone ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="邮箱">{detail.profile.email ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="紧急联系人">
+              {detail.profile.emergency_contact
+                ? `${detail.profile.emergency_contact} ${detail.profile.emergency_phone ?? ''}` : '—'}
+            </Descriptions.Item>
+          </Descriptions>
+
+          <Descriptions title="合同" column={1} size="small" bordered>
+            {detail.contracts.length === 0 && (
+              <Descriptions.Item label="暂无合同">—</Descriptions.Item>
+            )}
+            {detail.contracts.map((c) => (
+              <Descriptions.Item key={c.id} label={c.contract_no}>
+                <Space>
+                  <Tag>{CONTRACT_TYPE_LABEL[c.contract_type] ?? c.contract_type}</Tag>
+                  <Text>{c.start_date} ~ {c.end_date ?? '无固定期限'}</Text>
+                  {c.terminated && <Tag color="red">已解除</Tag>}
+                  {!c.terminated && c.days_left !== null && (
+                    <Tag color={contractUrgency(c.days_left).color}>
+                      {contractUrgency(c.days_left).text}
+                    </Tag>
+                  )}
+                </Space>
+              </Descriptions.Item>
+            ))}
+          </Descriptions>
+
+          <Descriptions title="生命周期记录" column={1} size="small" bordered>
+            {detail.lifecycle.length === 0 && (
+              <Descriptions.Item label="暂无记录">—</Descriptions.Item>
+            )}
+            {detail.lifecycle.map((ev, i) => (
+              <Descriptions.Item key={i} label={ev.effective_date}>
+                <Space>
+                  <Tag>{ACTION_META[ev.action as LifecycleAction]?.text ?? ev.action}</Tag>
+                  <Text>→ {STATUS_META[ev.status_after]?.text ?? ev.status_after}</Text>
+                  {ev.reason && <Text type="secondary">{ev.reason}</Text>}
+                </Space>
+              </Descriptions.Item>
+            ))}
+          </Descriptions>
+        </Space>
+      )}
+    </Drawer>
+  )
+}
+
+/* ---------------- 花名册页 ---------------- */
 
 export default function HrRosterPage() {
   const [rows, setRows] = useState<RosterItem[]>([])
@@ -46,6 +218,7 @@ export default function HrRosterPage() {
     { row: RosterItem; action: LifecycleAction } | null
   >(null)
   const [hireModal, setHireModal] = useState(false)
+  const [detailId, setDetailId] = useState<number | null>(null)
   const [lifeForm] = Form.useForm()
   const [hireForm] = Form.useForm()
   const { message, modal } = App.useApp()
@@ -134,6 +307,7 @@ export default function HrRosterPage() {
     hire_date: Dayjs
     department_id?: number
     position_id?: number
+    phone?: string
   }) => {
     try {
       await hrApi.createEmployee({
@@ -142,6 +316,7 @@ export default function HrRosterPage() {
         hire_date: values.hire_date.format('YYYY-MM-DD'),
         department_id: values.department_id ?? null,
         position_id: values.position_id ?? null,
+        phone: values.phone ?? null,
       })
       message.success('员工已入职，状态为试用期')
       setHireModal(false)
@@ -180,6 +355,12 @@ export default function HrRosterPage() {
     { title: '工号', dataIndex: 'employee_no', width: 110, fixed: 'left' },
     { title: '姓名', dataIndex: 'name', width: 100 },
     {
+      title: '部门',
+      dataIndex: 'department_name',
+      width: 120,
+      render: (v: string | null) => v ?? <Text type="secondary">—</Text>,
+    },
+    {
       title: '状态',
       dataIndex: 'status',
       width: 90,
@@ -191,6 +372,12 @@ export default function HrRosterPage() {
     {
       title: '岗位',
       dataIndex: 'position_name',
+      width: 130,
+      render: (v: string | null) => v ?? <Text type="secondary">—</Text>,
+    },
+    {
+      title: '手机号',
+      dataIndex: 'phone',
       width: 130,
       render: (v: string | null) => v ?? <Text type="secondary">—</Text>,
     },
@@ -221,18 +408,23 @@ export default function HrRosterPage() {
     },
     {
       title: '操作',
-      width: 190,
+      width: 220,
       fixed: 'right',
       render: (_, r: RosterItem) => {
         const actions = availableActions(r.status)
-        if (actions.length === 0) return <Text type="secondary">—</Text>
         return (
-          <Space size={4} wrap>
+          <Space size={0} wrap>
+            <Button
+              size="small" type="link" icon={<EyeOutlined />}
+              onClick={() => setDetailId(r.id)}
+            >
+              详情
+            </Button>
             {actions.map((a) => (
               <Button
                 key={a}
                 size="small"
-                type={ACTION_META[a].danger ? 'link' : 'link'}
+                type="link"
                 danger={ACTION_META[a].danger}
                 onClick={() => openLifecycle(r, a)}
               >
@@ -336,11 +528,18 @@ export default function HrRosterPage() {
               dataSource={rows}
               columns={columns}
               pagination={{ pageSize: 20, showSizeChanger: false }}
-              scroll={{ x: 1000 }}
+              scroll={{ x: 1200 }}
             />
           )}
         </Card>
       )}
+
+      {/* 员工详情抽屉 */}
+      <EmployeeDetailDrawer
+        employeeId={detailId}
+        onClose={() => setDetailId(null)}
+        onSaved={load}
+      />
 
       {/* 生命周期操作 */}
       <Modal
@@ -433,6 +632,9 @@ export default function HrRosterPage() {
           </Form.Item>
           <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
             <Input maxLength={64} />
+          </Form.Item>
+          <Form.Item name="phone" label="手机号">
+            <Input maxLength={32} placeholder="选填，存入人事档案" />
           </Form.Item>
           <Form.Item
             name="hire_date"

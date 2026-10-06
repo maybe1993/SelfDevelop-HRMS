@@ -31,6 +31,28 @@ class TemplateValidationError(Exception):
     """模板非法。message 用可直接展示给 HR 的中文说明。"""
 
 
+def _normalize_node(node: dict, idx: int) -> dict:
+    """兼容旧格式节点定义（W9 种子数据）：
+    - 无 id 但有 key → 用 key 当 id
+    - type=approve（旧值）→ approval
+    - 旧式 assignee_id → approver_rule.specified_user
+    """
+    out = dict(node)
+    had_name = bool(out.get("name"))
+    if not out.get("id"):
+        out["id"] = out.get("key") or f"node-{idx + 1}"
+    if out.get("type") == "approve":
+        out["type"] = NODE_APPROVAL
+    if "assignee_id" in out and "approver_rule" not in out:
+        out["approver_rule"] = {"type": "specified_user", "user_ids": [out["assignee_id"]]}
+    if not out.get("name"):
+        out["name"] = out["id"]
+    # 标记原名缺失，供校验器报告（缺名称是 HR 配置错误，不能静默放过）
+    if not had_name:
+        out["_name_missing"] = True
+    return out
+
+
 def validate_definition(definition: object) -> list[str]:
     """校验模板定义，返回错误列表（空列表 = 合法）。
 
@@ -45,6 +67,13 @@ def validate_definition(definition: object) -> list[str]:
     nodes = definition.get("nodes")
     if not nodes or not isinstance(nodes, list):
         return ["模板必须包含 nodes 节点列表"]
+
+    # 归一化旧格式（校验在副本上进行，不改调用方数据）
+    normalized = [
+        _normalize_node(n, i) if isinstance(n, dict) else n
+        for i, n in enumerate(nodes)
+    ]
+    nodes = normalized
 
     node_keys: set[str] = set()
     for idx, node in enumerate(nodes):
@@ -68,7 +97,7 @@ def validate_definition(definition: object) -> list[str]:
             )
             continue
 
-        if not node.get("name"):
+        if not node.get("name") or node.get("_name_missing"):
             errors.append(f"{label}：缺少节点名称")
 
         # 审批类节点必须有审批人规则

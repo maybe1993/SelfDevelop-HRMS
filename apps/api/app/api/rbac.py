@@ -1,33 +1,36 @@
-"""W9 权限管理：角色-授权查询与分配。
+"""W10 权限管理补全：角色 CRUD / 用户管理 / 数据权限 / 权限目录。
 
-用户指出的问题（2026-10-06）：超级管理员能看到员工中心入口，
-纯员工账号却带着后台菜单——入口与权限模型不一致。
-
-落地三层：
-1. 权限种子（本迁移配套的 PERMISSION_CATALOG）：员工中心用
-   portal:access 控制，没有该权限码的角色成员不显示员工中心，
-   调 API 也被拒（服务端权威，前端只是体验层）。
-2. 角色-授权 API：管理员可查/可改角色权限（audit 由 DB 记录）。
-3. 登录时装载的 permission_codes 继续作为唯一判定来源。
-
-is_super 拥有一切权限（判定在 Principal.has_permission），
-但**超级管理员若未关联员工，员工中心页面会提示"未关联员工"
-而非 403**——这是合理的：超管是后台管理者，不是员工自助用户。
+2026-10-06 用户反馈落地：
+- P1 权限码目录补全：API 实际校验用到的权限码全部入目录
+  （此前 attendance:read/write、department:create/update、salary:write
+  被 API 校验却不在目录里，角色管理页无法授予，授权后接口依然 403）。
+- P2 权限管理完善：
+  - 角色：新增/改名/停用（超级管理员角色拒绝一切写操作）
+  - 用户：建号（初始密码）/ 关联员工 / 分配角色 / 重置密码 / 启停
+  - 数据权限：角色 data_scope_type（self/dept/dept_and_children/company）
+- P5 账号与花名册匹配：批量"为无账号员工生成账号"，用户名=工号，
+  display_name=姓名，首登强制改密。
+- 会话即时失效：授权/用户变更后强制相关用户重新登录装载新权限。
 """
 from __future__ import annotations
 
-from fastapi import APIRouter
+import re
+
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.cache import get_redis
+from app.core.security import hash_password
 from app.core.session import invalidate_sessions_for_users
-from app.models.system import Permission, Role, UserRole
+from app.models.system import Employee, Permission, Role, User, UserRole
 
 router = APIRouter(prefix="/api/v1", tags=["rbac"])
 
 # 权限清单（目录）。新增权限码在此登记，角色管理页从这里取。
+# 约定：与各 API 的 has_permission(...) 校验码一一对应，缺一个 = 该功能无法授权。
 PERMISSION_CATALOG: list[dict] = [
     {"code": "portal:access", "name": "员工中心访问", "group": "员工端",
      "description": "员工自助（考勤/申请/工资条/培训）的统一入口权限。"},
@@ -37,10 +40,22 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "入职/转正/调动/离职等人事操作。"},
     {"code": "department:read", "name": "查看组织架构", "group": "组织",
      "description": "查看部门与岗位。"},
+    {"code": "department:create", "name": "新增部门", "group": "组织",
+     "description": "新增部门节点。"},
+    {"code": "department:update", "name": "维护部门", "group": "组织",
+     "description": "改名/移动/停用部门。"},
+    {"code": "attendance:read", "name": "查看考勤", "group": "考勤",
+     "description": "查看考勤工作台、班次与日考勤明细。"},
+    {"code": "attendance:write", "name": "维护排班", "group": "考勤",
+     "description": "维护班次与排班计划。"},
     {"code": "attendance:import", "name": "考勤导入", "group": "考勤",
      "description": "导入外部打卡数据。"},
     {"code": "attendance:calculate", "name": "考勤重算", "group": "考勤",
      "description": "触发考勤汇总重算。"},
+    {"code": "leave:read", "name": "查看请假", "group": "考勤",
+     "description": "查看员工请假记录。"},
+    {"code": "leave:write", "name": "维护请假", "group": "考勤",
+     "description": "录入/审批请假记录。"},
     {"code": "payroll:read", "name": "查看薪资", "group": "薪资",
      "description": "查看薪资方案与算薪任务。"},
     {"code": "payroll:write", "name": "维护薪资方案", "group": "薪资",
@@ -53,6 +68,8 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "为已锁定工资追加补发/冲回。"},
     {"code": "payroll:issue_payslip", "name": "发放工资条", "group": "薪资",
      "description": "发放/批量发放工资条。"},
+    {"code": "salary:write", "name": "维护薪资档案", "group": "薪资",
+     "description": "维护员工个人薪资档案（月薪/年薪配置）。"},
     {"code": "insurance:read", "name": "查看社保", "group": "社保",
      "description": "查看参保地政策与员工参保。"},
     {"code": "insurance:write", "name": "维护社保", "group": "社保",
@@ -61,24 +78,66 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "查看课程、计划与题库。"},
     {"code": "training:write", "name": "管理培训", "group": "培训",
      "description": "课程/计划/题库/组卷管理。"},
+    {"code": "flow:read", "name": "查看审批流", "group": "审批",
+     "description": "查看流程模板与实例。"},
+    {"code": "flow:write", "name": "配置审批流", "group": "审批",
+     "description": "新建/修改/发布流程模板。"},
     {"code": "system:rbac", "name": "角色权限管理", "group": "系统",
-     "description": "给角色分配权限码。"},
+     "description": "角色/用户/权限/数据范围管理。"},
 ]
 
+CATALOG_CODES = {item["code"] for item in PERMISSION_CATALOG}
 
-class GrantIn(BaseModel):
-    permission_codes: list[str] = Field(min_length=0, max_length=100)
+VALID_DATA_SCOPES = frozenset({"self", "dept", "dept_and_children", "dept_custom", "company"})
+
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{2,64}$")
 
 
+# ---------- 工具 ----------
+def _require_rbac(principal: CurrentPrincipal) -> None:
+    if not principal.has_permission("system:rbac"):
+        raise Forbidden("system:rbac")
+
+
+async def _ensure_permission_rows(db: AsyncSession, codes: set[str]) -> None:
+    """把目录里的权限码补进 permission 表（幂等）。
+
+    目录与 DB 双轨：目录管"能授予什么"，permission 表存已授予的码。
+    新增权限码首次被授予时自动建行，避免手工 SQL。
+    """
+    rows = (await db.execute(select(Permission))).scalars().all()
+    existing = {p.code for p in rows}
+    for item in PERMISSION_CATALOG:
+        if item["code"] in codes and item["code"] not in existing:
+            db.add(Permission(
+                code=item["code"], name=item["name"],
+                module=item["group"], description=item["description"],
+            ))
+    await db.flush()
+
+
+async def _grant(db: AsyncSession, role_id: int, codes: set[str]) -> None:
+    await _ensure_permission_rows(db, codes)
+    await db.execute(text("DELETE FROM role_permission WHERE role_id = :r"), {"r": role_id})
+    for code in sorted(codes):
+        pid = (await db.execute(
+            select(Permission.id).where(Permission.code == code)
+        )).scalar_one()
+        await db.execute(
+            text("INSERT INTO role_permission (role_id, permission_id) "
+                 "VALUES (:r, :p) ON CONFLICT DO NOTHING"),
+            {"r": role_id, "p": pid})
+
+
+# ---------- 权限目录 ----------
 @router.get("/rbac/permissions", response_model=list[dict])
 async def list_permission_catalog(
     db: DbSession, principal: CurrentPrincipal
 ) -> list[dict]:
     """权限清单（目录 + 当前 DB 存量）。角色管理页数据源。"""
-    if not principal.has_permission("system:rbac"):
-        raise Forbidden("system:rbac")
+    _require_rbac(principal)
     rows = (await db.execute(select(Permission).order_by(Permission.code))).scalars().all()
-    existing = {p.code: p.id for p in rows}
+    existing = {p.code for p in rows}
     return [{
         "code": item["code"],
         "name": item["name"],
@@ -88,16 +147,12 @@ async def list_permission_catalog(
     } for item in PERMISSION_CATALOG]
 
 
+# ---------- 角色 ----------
 @router.get("/rbac/roles", response_model=list[dict])
 async def list_roles(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
-    """角色及各自已授权的权限码。"""
-    if not principal.has_permission("system:rbac"):
-        raise Forbidden("system:rbac")
-    from sqlalchemy import text
-
+    """角色及各自已授权的权限码 + 数据范围 + 成员数。"""
+    _require_rbac(principal)
     roles = (await db.execute(select(Role).order_by(Role.id))).scalars().all()
-    # 一条 JOIN 取回 role -> permission codes
-    from app.models.system import Permission as _P
     grants: dict[int, list[str]] = {}
     rows = (await db.execute(
         text("SELECT rp.role_id, p.code FROM role_permission rp "
@@ -105,11 +160,100 @@ async def list_roles(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     )).all()
     for role_id, code in rows:
         grants.setdefault(role_id, []).append(code)
+    counts: dict[int, int] = {}
+    for role_id, cnt in (await db.execute(
+        text("SELECT role_id, COUNT(*) FROM user_role GROUP BY role_id")
+    )).all():
+        counts[role_id] = cnt
     return [{
         "id": r.id, "code": r.code, "name": r.name,
+        "description": r.description,
         "is_super": r.is_super, "status": r.status,
+        "data_scope_type": r.data_scope_type,
+        "user_count": counts.get(r.id, 0),
         "permission_codes": sorted(grants.get(r.id, [])),
     } for r in roles]
+
+
+class RoleCreate(BaseModel):
+    code: str = Field(min_length=2, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
+    name: str = Field(min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=255)
+    data_scope_type: str = Field(default="company")
+    permission_codes: list[str] = Field(default_factory=list, max_length=100)
+
+
+class RoleUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=255)
+    data_scope_type: str | None = None
+    status: str | None = Field(default=None, pattern="^(active|disabled)$")
+
+
+@router.post("/rbac/roles", status_code=201)
+async def create_role(
+    payload: RoleCreate, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """新增角色（非超管），可带初始权限集与数据范围。"""
+    _require_rbac(principal)
+    if payload.data_scope_type not in VALID_DATA_SCOPES:
+        raise NotFound(f"数据范围「{payload.data_scope_type}」无效，应为 {sorted(VALID_DATA_SCOPES)}")
+    exists = (await db.execute(select(Role).where(Role.code == payload.code))).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(f"角色编码「{payload.code}」已存在")
+    unknown = [c for c in payload.permission_codes if c not in CATALOG_CODES]
+    if unknown:
+        raise NotFound(f"未知权限码：{unknown}")
+
+    role = Role(
+        code=payload.code, name=payload.name,
+        description=payload.description,
+        data_scope_type=payload.data_scope_type,
+        is_super=False, status="active",
+    )
+    db.add(role)
+    await db.flush()
+    await _grant(db, role.id, set(payload.permission_codes))
+    await db.commit()
+    return {"id": role.id, "code": role.code, "name": role.name,
+            "message": f"角色「{role.name}」已创建"}
+
+
+@router.patch("/rbac/roles/{role_id}")
+async def update_role(
+    role_id: int, payload: RoleUpdate,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """改名/描述/数据范围/启停。超级管理员角色拒绝写。"""
+    _require_rbac(principal)
+    role = await db.get(Role, role_id)
+    if role is None:
+        raise NotFound("角色不存在")
+    if role.is_super:
+        raise NotFound("超级管理员角色不允许修改")
+    if payload.data_scope_type is not None and payload.data_scope_type not in VALID_DATA_SCOPES:
+        raise NotFound(f"数据范围「{payload.data_scope_type}」无效")
+    if payload.name is not None:
+        role.name = payload.name
+    if payload.description is not None:
+        role.description = payload.description
+    if payload.data_scope_type is not None:
+        role.data_scope_type = payload.data_scope_type
+    if payload.status is not None:
+        role.status = payload.status
+    await db.commit()
+
+    # 数据范围/停用影响会话内的判定 → 强制该角色用户重登
+    affected = (await db.execute(
+        select(UserRole.user_id).where(UserRole.role_id == role_id)
+    )).scalars().all()
+    if affected:
+        await invalidate_sessions_for_users(get_redis(), affected)
+    return {"id": role.id, "message": f"角色「{role.name}」已更新，相关用户重新登录后生效"}
+
+
+class GrantIn(BaseModel):
+    permission_codes: list[str] = Field(min_length=0, max_length=100)
 
 
 @router.post("/rbac/roles/{role_id}/permissions", response_model=dict)
@@ -122,8 +266,7 @@ async def grant_role_permissions(
     幂等：同一集合重复提交结果一致。
     目录外权限码拒绝——防手滑写错码导致角色静默失权。
     """
-    if not principal.has_permission("system:rbac"):
-        raise Forbidden("system:rbac")
+    _require_rbac(principal)
     role = await db.get(Role, role_id)
     if role is None:
         raise NotFound("角色不存在")
@@ -132,39 +275,11 @@ async def grant_role_permissions(
             "超级管理员角色拥有一切权限，不需要也不应该配置权限码。"
         )
 
-    catalog_codes = {item["code"] for item in PERMISSION_CATALOG}
-    unknown = [c for c in payload.permission_codes if c not in catalog_codes]
+    unknown = [c for c in payload.permission_codes if c not in CATALOG_CODES]
     if unknown:
         raise NotFound(f"未知权限码：{unknown}。可用清单见 GET /rbac/permissions")
 
-    from sqlalchemy import text
-
-    await db.execute(
-        text("DELETE FROM role_permission WHERE role_id = :r"), {"r": role_id})
-    if payload.permission_codes:
-        # 目录外已排除；DB 里补齐缺失权限行
-        for code in payload.permission_codes:
-            pid = (await db.execute(
-                select(Permission.id).where(Permission.code == code)
-            )).scalar_one_or_none()
-            if pid is None:
-                group = next(
-                    (i["group"] for i in PERMISSION_CATALOG if i["code"] == code),
-                    "其他",
-                )
-                name = next(
-                    (i["name"] for i in PERMISSION_CATALOG if i["code"] == code),
-                    code,
-                )
-                db.add(Permission(code=code, name=name, module=group))
-                await db.flush()
-                pid = (await db.execute(
-                    select(Permission.id).where(Permission.code == code)
-                )).scalar_one()
-            await db.execute(
-                text("INSERT INTO role_permission (role_id, permission_id) "
-                     "VALUES (:r, :p) ON CONFLICT DO NOTHING"),
-                {"r": role_id, "p": pid})
+    await _grant(db, role_id, set(payload.permission_codes))
     await db.commit()
 
     # 服务端权威：会话里缓存了 permission_codes，授权变更必须即时生效。
@@ -182,3 +297,254 @@ async def grant_role_permissions(
             + (f"已强制下线 {invalidated} 个在线会话，重新登录后生效。" if invalidated else "相关用户重新登录后生效。")
         ),
     }
+
+
+# ---------- 用户管理 ----------
+@router.get("/rbac/users")
+async def list_users(
+    db: DbSession,
+    principal: CurrentPrincipal,
+    keyword: str | None = Query(default=None, max_length=64),
+    has_employee: str | None = Query(default=None, pattern="^(yes|no)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=200),
+) -> dict:
+    """账号列表：用户名/显示名/关联员工/角色/状态。"""
+    _require_rbac(principal)
+    stmt = select(User)
+    count_stmt = select(func.count(User.id))
+    conds = []
+    if keyword:
+        like = f"%{keyword}%"
+        conds.append(User.username.ilike(like))
+    if has_employee == "yes":
+        conds.append(User.employee_id.isnot(None))
+    elif has_employee == "no":
+        conds.append(User.employee_id.is_(None))
+    if conds:
+        stmt = stmt.where(*conds)
+        count_stmt = count_stmt.where(*conds)
+    total = (await db.execute(count_stmt)).scalar_one()
+    rows = (
+        await db.execute(
+            stmt.order_by(User.id)
+            .offset((page - 1) * page_size).limit(page_size)
+        )
+    ).scalars().all()
+
+    emp_ids = {u.employee_id for u in rows if u.employee_id}
+    emp_map: dict[int, Employee] = {}
+    if emp_ids:
+        for e in (await db.execute(select(Employee).where(Employee.id.in_(emp_ids)))).scalars().all():
+            emp_map[e.id] = e
+    user_ids = [u.id for u in rows]
+    role_map: dict[int, list[dict]] = {}
+    if user_ids:
+        for uid, rid, rname, rcode, is_super in (await db.execute(
+            text("SELECT ur.user_id, r.id, r.name, r.code, r.is_super "
+                 "FROM user_role ur JOIN role r ON r.id = ur.role_id "
+                 "WHERE ur.user_id = ANY(:ids)"),
+            {"ids": user_ids},
+        )).all():
+            role_map.setdefault(uid, []).append(
+                {"id": rid, "name": rname, "code": rcode, "is_super": is_super}
+            )
+    return {
+        "total": total,
+        "items": [{
+            "id": u.id,
+            "username": u.username,
+            "display_name": u.display_name,
+            "employee_id": u.employee_id,
+            "employee_no": emp_map[u.employee_id].employee_no if u.employee_id in emp_map else None,
+            "employee_name": emp_map[u.employee_id].name if u.employee_id in emp_map else None,
+            "status": u.status,
+            "must_change_password": u.must_change_password,
+            "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
+            "roles": role_map.get(u.id, []),
+        } for u in rows],
+    }
+
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=2, max_length=64)
+    password: str = Field(min_length=6, max_length=64)
+    display_name: str | None = Field(default=None, max_length=64)
+    employee_id: int | None = None
+    role_ids: list[int] = Field(default_factory=list, max_length=20)
+
+
+class UserUpdate(BaseModel):
+    display_name: str | None = Field(default=None, max_length=64)
+    employee_id: int | None = None
+    clear_employee: bool = False
+    role_ids: list[int] | None = Field(default=None, max_length=20)
+    status: str | None = Field(default=None, pattern="^(active|disabled)$")
+    reset_password: str | None = Field(default=None, min_length=6, max_length=64)
+
+
+@router.post("/rbac/users", status_code=201)
+async def create_user(
+    payload: UserCreate, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """建号：初始密码由管理员给，首登强制改密。"""
+    _require_rbac(principal)
+    if not USERNAME_RE.match(payload.username):
+        raise NotFound("用户名只允许字母/数字/_ . @ -，长度 2-64")
+    exists = (await db.execute(
+        select(User).where(User.username == payload.username)
+    )).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(f"用户名「{payload.username}」已存在")
+    emp = None
+    if payload.employee_id is not None:
+        emp = await db.get(Employee, payload.employee_id)
+        if emp is None:
+            raise NotFound("关联的员工不存在")
+    roles = []
+    if payload.role_ids:
+        roles = (await db.execute(
+            select(Role).where(Role.id.in_(payload.role_ids))
+        )).scalars().all()
+        if len(roles) != len(set(payload.role_ids)):
+            raise NotFound("存在无效的角色")
+
+    user = User(
+        username=payload.username,
+        password_hash=hash_password(payload.password),
+        display_name=payload.display_name
+        or (emp.name if emp is not None else None),
+        employee_id=payload.employee_id,
+        must_change_password=True,
+        status="active",
+    )
+    db.add(user)
+    await db.flush()
+    for r in roles:
+        db.add(UserRole(user_id=user.id, role_id=r.id))
+    await db.commit()
+    return {"id": user.id, "username": user.username,
+            "message": f"账号「{user.username}」已创建，首次登录需修改密码"}
+
+
+@router.patch("/rbac/users/{user_id}")
+async def update_user(
+    user_id: int, payload: UserUpdate,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """改显示名/关联员工/分配角色/重置密码/启停。"""
+    _require_rbac(principal)
+    user = await db.get(User, user_id)
+    if user is None:
+        raise NotFound("账号不存在")
+
+    if payload.reset_password is not None:
+        user.password_hash = hash_password(payload.reset_password)
+        user.must_change_password = True
+        user.failed_attempts = 0
+        user.locked_until = None
+
+    if payload.display_name is not None:
+        user.display_name = payload.display_name
+
+    if payload.clear_employee:
+        user.employee_id = None
+    elif payload.employee_id is not None:
+        emp = await db.get(Employee, payload.employee_id)
+        if emp is None:
+            raise NotFound("关联的员工不存在")
+        user.employee_id = payload.employee_id
+
+    if payload.status is not None:
+        user.status = payload.status
+
+    invalidate = False
+    if payload.role_ids is not None:
+        roles = []
+        if payload.role_ids:
+            roles = (await db.execute(
+                select(Role).where(Role.id.in_(payload.role_ids))
+            )).scalars().all()
+            if len(roles) != len(set(payload.role_ids)):
+                raise NotFound("存在无效的角色")
+        await db.execute(
+            text("DELETE FROM user_role WHERE user_id = :u"), {"u": user_id})
+        for r in roles:
+            db.add(UserRole(user_id=user_id, role_id=r.id))
+        invalidate = True
+
+    await db.commit()
+    if payload.reset_password is not None or payload.status is not None or invalidate:
+        await invalidate_sessions_for_users(get_redis(), [user_id])
+    return {"id": user.id, "message": f"账号「{user.username}」已更新"}
+
+
+class MatchAccountsRequest(BaseModel):
+    """批量建号参数。"""
+
+    password: str = Field(min_length=6, max_length=64,
+                          description="统一初始密码，首登强制改密")
+
+
+@router.post("/rbac/users/match-employees")
+async def match_employee_accounts(
+    payload: MatchAccountsRequest, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """为还没有账号的在职员工批量生成登录账号（用户名=工号）。
+
+    P5 落地：花名册里的每个员工都应该能登录。
+    - 用户名 = 工号（employee_no，唯一）
+    - display_name = 姓名
+    - 首登强制改密
+    已有账号的员工跳过；重复执行幂等。
+    """
+    _require_rbac(principal)
+    emps = (await db.execute(
+        select(Employee).where(Employee.status != "left").order_by(Employee.id)
+    )).scalars().all()
+    if not emps:
+        return {"created": 0, "skipped": 0, "items": [], "message": "没有在职员工"}
+
+    existing_usernames = set((await db.execute(select(User.username))).scalars().all())
+    linked = set((await db.execute(
+        select(User.employee_id).where(User.employee_id.isnot(None))
+    )).scalars().all())
+
+    created, skipped, items = 0, 0, []
+    pw_hash = hash_password(payload.password)
+    for e in emps:
+        if e.id in linked or e.employee_no in existing_usernames:
+            skipped += 1
+            continue
+        user = User(
+            username=e.employee_no,
+            password_hash=pw_hash,
+            display_name=e.name,
+            employee_id=e.id,
+            must_change_password=True,
+            status="active",
+        )
+        db.add(user)
+        existing_usernames.add(e.employee_no)
+        linked.add(e.id)
+        created += 1
+        items.append({"username": e.employee_no, "name": e.name})
+    await db.commit()
+    msg = f"已为 {created} 名员工创建账号（用户名=工号，首登强制改密）"
+    if skipped:
+        msg += f"，跳过 {skipped} 名（已有账号或已关联）"
+    return {"created": created, "skipped": skipped, "items": items, "message": msg}
+
+
+# ---------- 数据权限（角色 data_scope_type 选项） ----------
+@router.get("/rbac/data-scopes")
+async def list_data_scopes(principal: CurrentPrincipal) -> list[dict]:
+    """数据范围选项（角色编辑用）。"""
+    _require_rbac(principal)
+    return [
+        {"value": "company", "label": "全公司"},
+        {"value": "dept_and_children", "label": "本部门及下级"},
+        {"value": "dept", "label": "仅本部门"},
+        {"value": "dept_custom", "label": "自定义部门（预留）"},
+        {"value": "self", "label": "仅本人数据"},
+    ]

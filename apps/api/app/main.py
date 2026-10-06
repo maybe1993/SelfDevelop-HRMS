@@ -17,9 +17,11 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.security import is_same_origin
 from app.api.attendance import router as attendance_router
+from app.api.attendance_schedule import router as attendance_schedule_router
 from app.api.scheduling import router as scheduling_router
 from app.api.auth import ApiError, router as auth_router
 from app.api.deps import Forbidden, NotFound, Unauthenticated
+from app.api.flow import router as flow_router
 from app.api.hr import router as hr_router
 from app.api.payroll import router as payroll_router
 from app.api.insurance import router as insurance_router
@@ -202,6 +204,7 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 app.include_router(auth_router)
 app.include_router(org_router)
 app.include_router(attendance_router)
+app.include_router(attendance_schedule_router)
 app.include_router(scheduling_router)
 app.include_router(hr_router)
 app.include_router(payroll_router)
@@ -209,6 +212,7 @@ app.include_router(insurance_router)
 app.include_router(training_router)
 app.include_router(employee_router)
 app.include_router(rbac_router)
+app.include_router(flow_router)
 
 
 @app.get("/healthz", tags=["system"])

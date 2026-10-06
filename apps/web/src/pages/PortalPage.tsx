@@ -293,6 +293,43 @@ export default function PortalPage() {
     )
   }
   if (error) {
+    // 未关联员工（403 + employee_id 为空）是管理员常见的「预期失败」：
+    // 给出可操作的修复路径，而不是一个无法行动的错误页。
+    const isNoEmployee =
+      error instanceof Error &&
+      (error.message.includes('未关联员工') || error.message.includes('portal:access'))
+    if (isNoEmployee) {
+      return (
+        <div style={{ padding: 24, maxWidth: 720, margin: '0 auto' }}>
+          <PageHeader title="员工中心" />
+          <Card>
+            <Alert
+              type="warning"
+              showIcon
+              message="当前账号还没有关联员工档案"
+              description={error.message}
+              style={{ marginBottom: 16 }}
+            />
+            <Space direction="vertical" size={8}>
+              <Text strong>如何修复（二选一）：</Text>
+              <Text>1. 管理员在「角色权限 → 用户账号」中编辑本账号，关联到花名册中的员工；</Text>
+              <Text>2. 若这是纯管理账号（不参与员工自助），无需处理——员工自助功能请用员工账号登录体验。</Text>
+            </Space>
+            <div style={{ marginTop: 16 }}>
+              <Space>
+                <Button
+                  type="primary"
+                  onClick={() => { window.location.href = '/rbac' }}
+                >
+                  去关联账号
+                </Button>
+                <Button onClick={load}>重新加载</Button>
+              </Space>
+            </div>
+          </Card>
+        </div>
+      )
+    }
     return (
       <div style={{ padding: 24 }}>
         <PageHeader title="员工中心" />

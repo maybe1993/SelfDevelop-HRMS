@@ -21,10 +21,12 @@ from app.models.attendance import (
     AttendanceShift,
     DailyAttendance,
     PunchRecord,
+    ShiftSchedule,
 )
 from app.services.attendance_calc import (
     PunchRow,
     build_punches_by_employee,
+    days_in_range,
     summarize_day,
 )
 from app.services.attendance_rules import PunchRule, Shift, ShiftSegment
@@ -71,6 +73,9 @@ class RecalcRequest(BaseModel):
     start_date: date
     end_date: date
     employee_ids: list[int] | None = None
+    use_schedule: bool = Field(
+        default=True, description="按 shift_schedule 排班计算；false 用旧的全局默认班次"
+    )
 
 
 # ---------- 工具 ----------
@@ -220,6 +225,12 @@ async def recalculate(
 
     **幂等**：使用 PostgreSQL ON CONFLICT 覆盖写，重复执行结果相同，
     不会像"累加"那样把加班天数越算越多。
+
+    W10 制造业升级（use_schedule=True 默认）：
+    - 日类型：holiday_calendar（节假日/调休）优先 → 排班班次 → 周末
+    - 每人每天用**自己的排班班次**与容忍参数（倒班场景不再全员一个班次）
+    - 已批准请假折算 leave_minutes；请假当天无打卡不算旷工
+    - 无排班的员工退回"全局默认班次"（兼容未排班的办公岗）
     """
     if not principal.has_permission("attendance:calculate"):
         raise Forbidden("attendance:calculate")
@@ -227,14 +238,39 @@ async def recalculate(
     if payload.end_date < payload.start_date:
         raise NotFound("结束日期不能早于开始日期")
 
-    # 取排班（若存在）
+    from app.api.attendance_schedule import (
+        load_approved_leave_minutes,
+        load_day_type_map,
+    )
+    from app.services.attendance_rules import (
+        DAY_TYPE_HOLIDAY,
+        DAY_TYPE_REST,
+    )
+
     shift_rows = (
         await db.execute(select(AttendanceShift).where(AttendanceShift.status == "active"))
     ).scalars().all()
     default_shift = shift_rows[0] if shift_rows else None
     shifts = {s.id: s for s in shift_rows}
 
-    # 取打卡
+    # 排班计划：区间内 (员工, 日期) → 班次
+    schedule_map: dict[tuple[int, date], AttendanceShift] = {}
+    if payload.use_schedule:
+        sched_rows = (await db.execute(
+            select(ShiftSchedule).where(
+                ShiftSchedule.work_date >= payload.start_date,
+                ShiftSchedule.work_date <= payload.end_date,
+            )
+        )).scalars().all()
+        for s in sched_rows:
+            shift = shifts.get(s.shift_id)
+            if shift is not None:
+                schedule_map[(s.employee_id, s.work_date)] = shift
+
+    # 节假日/调休 → 日期性质
+    day_types = await load_day_type_map(db, payload.start_date, payload.end_date)
+
+    # 打卡
     punch_rows = (
         await db.execute(
             select(PunchRecord).where(
@@ -257,6 +293,9 @@ async def recalculate(
         ]
     )
 
+    # 已批准请假：(员工, 日期) → 分钟
+    leave_map = await load_approved_leave_minutes(db, payload.start_date, payload.end_date)
+
     # 取涉及员工
     from app.models.system import Employee
 
@@ -265,26 +304,34 @@ async def recalculate(
         emp_stmt = emp_stmt.where(Employee.id.in_(payload.employee_ids))
     employees = (await db.execute(emp_stmt)).scalars().all()
 
-    from app.services.attendance_calc import days_in_range
-
     computed = 0
     for emp in employees:
         for day in days_in_range(payload.start_date, payload.end_date):
-            # 按 (员工, 日期) 直接取，避免把所有员工的打卡混在一起算
             rows = punch_groups.get((emp.id, day), [])
-            shift_obj = _to_shift(default_shift) if default_shift else None
+            shift_row = schedule_map.get((emp.id, day), default_shift)
+            shift_obj = _to_shift(shift_row) if shift_row else None
             rule = PunchRule(
-                late_tolerance=default_shift.late_tolerance_minutes if default_shift else 0,
-                early_tolerance=default_shift.early_tolerance_minutes if default_shift else 0,
+                late_tolerance=shift_row.late_tolerance_minutes if shift_row else 0,
+                early_tolerance=shift_row.early_tolerance_minutes if shift_row else 0,
             )
+            day_type = day_types.get(day)
+            # 无排班的休息日：day_type 覆盖班次的 workday 默认
+            if shift_obj is not None and day_type is not None:
+                shift_obj = Shift(
+                    code=shift_obj.code, name=shift_obj.name,
+                    segments=shift_obj.segments, day_type=day_type,
+                )
+            leave_minutes = leave_map.get((emp.id, day), 0)
             result = summarize_day(
-                work_date=day, rows=rows, shift=shift_obj, rule=rule
+                work_date=day, rows=rows, shift=shift_obj, rule=rule,
+                is_holiday=(day_type == DAY_TYPE_HOLIDAY),
+                leave_minutes=leave_minutes,
             )
 
             stmt = pg_insert(DailyAttendance).values(
                 employee_id=emp.id,
                 work_date=day,
-                shift_id=default_shift.id if default_shift else None,
+                shift_id=shift_row.id if shift_row else None,
                 standard_minutes=result.standard_minutes,
                 actual_minutes=result.actual_minutes,
                 workday_ot_minutes=result.workday_ot_minutes,
@@ -311,6 +358,8 @@ async def recalculate(
                     "is_absent": stmt.excluded.is_absent,
                     "is_missing_punch": stmt.excluded.is_missing_punch,
                     "exceptions": stmt.excluded.exceptions,
+                    "leave_minutes": stmt.excluded.leave_minutes,
+                    "shift_id": stmt.excluded.shift_id,
                 },
             )
             await db.execute(stmt)
@@ -321,6 +370,7 @@ async def recalculate(
         "computed_days": computed,
         "start_date": payload.start_date.isoformat(),
         "end_date": payload.end_date.isoformat(),
+        "scheduled_employees_days": len(schedule_map),
         "message": f"已重算 {computed} 条日考勤记录（重复执行结果一致）",
     }
 

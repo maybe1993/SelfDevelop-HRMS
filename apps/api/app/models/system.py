@@ -117,6 +117,7 @@ class User(Base, TimestampMixin):
 
     账号与员工分离：允许 HR 建账号但暂不关联员工（如外包、系统账号）。
     首次登录必须改密（must_change_password）。
+    display_name 为登录后的显示名（通常回填员工姓名），与花名册对应。
     """
 
     __tablename__ = "app_user"
@@ -128,6 +129,7 @@ class User(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(64), nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     employee_id: Mapped[int | None] = mapped_column(
         ForeignKey("employee.id", ondelete="SET NULL"), nullable=True
     )
@@ -157,6 +159,10 @@ class Role(Base, TimestampMixin):
     is_super: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0",
         comment="超级管理员：拥有全部权限，但高危操作仍记审计",
+    )
+    # 角色级数据范围（数据权限）：company 全公司 / dept 本部门 / ... 默认全公司
+    data_scope_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="company", server_default="company",
     )
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="active", server_default="active"

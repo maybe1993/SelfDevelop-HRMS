@@ -171,6 +171,86 @@ class AttendanceShift(Base, TimestampMixin):
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class ShiftSchedule(Base, TimestampMixin):
+    """排班计划：员工 × 日期 → 班次。
+
+    制造业场景的核心表：
+    - 同一员工同一天只有一条排班（唯一约束），改班即覆盖
+    - source 记录排班来源：manual 手工 / cycle 倒班循环 / import 导入
+    - 无排班的日期由重算逻辑按"做几休几默认规则"或休息日处理
+    """
+
+    __tablename__ = "shift_schedule"
+    __table_args__ = (
+        UniqueConstraint("employee_id", "work_date", name="uq_shift_schedule_emp_date"),
+        Index("ix_shift_schedule_date", "work_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
+    )
+    work_date: Mapped[date] = mapped_column(Date, nullable=False)
+    shift_id: Mapped[int] = mapped_column(
+        ForeignKey("attendance_shift.id", ondelete="CASCADE"), nullable=False
+    )
+    source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="manual", server_default="manual",
+        comment="manual/cycle/import",
+    )
+
+
+class HolidayCalendar(Base, TimestampMixin):
+    """法定节假日 + 调休补班日（按国务院年度安排，HR 可维护）。
+
+    kind=holiday  当日为假日（休息，出勤计 3 倍加班）
+    kind=workday  当日为调休补班日（上班，即使落在周末也算工作日）
+    重算考勤时据此判定 day_type，不再单纯按周末推断。
+    """
+
+    __tablename__ = "holiday_calendar"
+    __table_args__ = (Index("ix_holiday_calendar_year", "year"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    holiday_date: Mapped[date] = mapped_column(Date, nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class LeaveRecord(Base, TimestampMixin):
+    """请假记录（假别/时段/审批状态）。
+
+    与考勤联动的唯一权威来源：重算日考勤时，取当日"已批准"的请假
+    折算 leave_minutes 扣减出勤，请假当天无打卡不算旷工。
+    status=pending/rejected 不参与考勤计算。
+    """
+
+    __tablename__ = "leave_record"
+    __table_args__ = (
+        Index("ix_leave_record_emp", "employee_id"),
+        Index("ix_leave_record_date", "start_date", "end_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
+    )
+    leave_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    # 当日时段（分钟，相对 00:00），支持半天假：上午 0-720 / 下午 720-1440
+    start_minute: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    end_minute: Mapped[int] = mapped_column(Integer, nullable=False, default=1440, server_default="1440")
+    leave_days: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False, default=Decimal("1"), server_default="1")
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approval_instance_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending",
+        comment="pending/approved/rejected/cancelled",
+    )
+
+
 class AttendanceRule(Base, TimestampMixin):
     """考勤规则参数（HR 可配置，带生效日期与版本）。"""
 

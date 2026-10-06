@@ -1,0 +1,552 @@
+/**
+ * 排班与请假管理页（attendance:read / attendance:write 权限）—— P7 制造业考勤。
+ *
+ * Tab 1 排班计划：按员工批量排班（指定区间逐日选班次）+ 倒班循环
+ *   （做一休一 / 做六休一 / 三班倒等，选周期与班次序列一键生成）
+ * Tab 2 节假日调休：年度法定节假日 + 调休补班日维护（重算时决定当日性质）
+ * Tab 3 请假记录：HR 代录请假（生效后联动考勤重算：请假不算旷工）
+ */
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space,
+  Table, Tabs, Tag,
+} from 'antd'
+import { ReloadOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons'
+import type { ColumnsType } from 'antd/es/table'
+import dayjs, { type Dayjs } from 'dayjs'
+import {
+  LEAVE_STATUS_META, LEAVE_TYPE_OPTIONS, scheduleApi,
+  type EmployeeLite, type HolidayItem, type LeaveItem, type ScheduleItem,
+  type ShiftOption,
+} from '../api/schedule'
+import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
+
+/* ---------------- Tab 1：排班计划 ---------------- */
+
+function ScheduleTab({ onChanged }: { onChanged: () => void }) {
+  const [rows, setRows] = useState<ScheduleItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [month, setMonth] = useState(dayjs())
+  const [employees, setEmployees] = useState<EmployeeLite[]>([])
+  const [shifts, setShifts] = useState<ShiftOption[]>([])
+  const [assignOpen, setAssignOpen] = useState(false)
+  const [cycleOpen, setCycleOpen] = useState(false)
+  const [assignForm] = Form.useForm()
+  const [cycleForm] = Form.useForm()
+  const { message: toast } = App.useApp()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    const start = month.startOf('month').format('YYYY-MM-DD')
+    const end = month.endOf('month').format('YYYY-MM-DD')
+    try {
+      const [sched, emp, sh] = await Promise.all([
+        scheduleApi.listSchedule({ start_date: start, end_date: end }),
+        scheduleApi.employees(),
+        scheduleApi.shifts(),
+      ])
+      setRows(sched.items)
+      setEmployees(emp.items)
+      setShifts(sh)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [month])
+
+  useEffect(() => { void load() }, [load])
+
+  const submitAssign = async () => {
+    try {
+      const v = await assignForm.validateFields()
+      const start: Dayjs = v.range[0]
+      const end: Dayjs = v.range[1]
+      const items: { employee_id: number; work_date: string; shift_id: number }[] = []
+      for (const empId of v.employee_ids) {
+        let d = start
+        while (d.isBefore(end) || d.isSame(end, 'day')) {
+          items.push({ employee_id: empId, work_date: d.format('YYYY-MM-DD'), shift_id: v.shift_id })
+          d = d.add(1, 'day')
+        }
+      }
+      const res = await scheduleApi.assign(items)
+      toast.success(res.message)
+      setAssignOpen(false)
+      onChanged()
+      await load()
+    } catch (e) {
+      if (e instanceof Error) toast.error(e.message)
+    }
+  }
+
+  const submitCycle = async () => {
+    try {
+      const v = await cycleForm.validateFields()
+      const pattern: (number | null)[] = (v.pattern_values as string[])
+        .map((s) => (s === 'rest' ? null : Number(s)))
+      const res = await scheduleApi.cycle({
+        employee_ids: v.employee_ids,
+        anchor_date: v.anchor_date.format('YYYY-MM-DD'),
+        end_date: v.end_date.format('YYYY-MM-DD'),
+        pattern,
+      })
+      toast.success(res.message)
+      setCycleOpen(false)
+      onChanged()
+      await load()
+    } catch (e) {
+      if (e instanceof Error) toast.error(e.message)
+    }
+  }
+
+  const clearMonth = async () => {
+    Modal.confirm({
+      title: `清空 ${month.format('YYYY-MM')} 全部排班？`,
+      content: '清空后这些日期将按无排班（默认班次/休息日）重算。',
+      okText: '清空', okType: 'danger', cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await scheduleApi.clear({
+            start_date: month.startOf('month').format('YYYY-MM-DD'),
+            end_date: month.endOf('month').format('YYYY-MM-DD'),
+          })
+          toast.success(res.message)
+          onChanged()
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '操作失败')
+        }
+      },
+    })
+  }
+
+  const empName = (id: number) =>
+    employees.find((e) => e.id === id)?.name ?? `#${id}`
+
+  const columns: ColumnsType<ScheduleItem> = [
+    { title: '日期', dataIndex: 'work_date', width: 110 },
+    {
+      title: '员工', dataIndex: 'employee_id', width: 140,
+      render: (v: number) => empName(v),
+    },
+    { title: '班次', dataIndex: 'shift_name', width: 130 },
+    {
+      title: '班次编码', dataIndex: 'shift_code', width: 100,
+      render: (v: string | null) => (v ? <Tag>{v}</Tag> : '—'),
+    },
+    {
+      title: '来源', dataIndex: 'source', width: 90,
+      render: (v: string) => (
+        <Tag color={v === 'cycle' ? 'blue' : v === 'import' ? 'purple' : 'default'}>
+          {{ manual: '手工', cycle: '循环', import: '导入' }[v] ?? v}
+        </Tag>
+      ),
+    },
+  ]
+
+  if (loading && rows.length === 0) return <LoadingSkeleton />
+  if (error) return <ErrorState error={error} onRetry={load} />
+
+  return (
+    <>
+      <Space wrap style={{ marginBottom: 16 }}>
+        <DatePicker.MonthPicker
+          value={month}
+          onChange={(v) => v && setMonth(v)}
+          allowClear={false}
+        />
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { assignForm.resetFields(); setAssignOpen(true) }}>
+          批量排班
+        </Button>
+        <Button onClick={() => { cycleForm.resetFields(); setCycleOpen(true) }}>
+          倒班循环排班
+        </Button>
+        <Button danger icon={<DeleteOutlined />} onClick={() => void clearMonth()}>
+          清空本月
+        </Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      </Space>
+      <Alert
+        type="info" showIcon style={{ marginBottom: 12 }}
+        message="排班后请到「考勤工作台」点「重新计算」，日考勤将按每人每天的班次计算（含跨日班次与请假联动）。"
+      />
+      <Table
+        size="small" rowKey={(r) => `${r.employee_id}-${r.work_date}`}
+        columns={columns}
+        dataSource={rows}
+        pagination={{ pageSize: 50, showTotal: (t) => `共 ${t} 条排班` }}
+      />
+
+      <Modal
+        title="批量排班（区间逐日）"
+        open={assignOpen}
+        onOk={() => void submitAssign()}
+        onCancel={() => setAssignOpen(false)}
+        okText="保存"
+        destroyOnClose
+      >
+        <Form form={assignForm} layout="vertical">
+          <Form.Item name="employee_ids" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
+            <Select
+              mode="multiple" showSearch optionFilterProp="label"
+              placeholder="支持多选"
+              options={employees.map((e) => ({ value: e.id, label: `${e.employee_no} ${e.name}` }))}
+            />
+          </Form.Item>
+          <Form.Item name="range" label="日期区间" rules={[{ required: true, message: '请选择区间' }]}>
+            <DatePicker.RangePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="shift_id" label="班次" rules={[{ required: true, message: '请选择班次' }]}>
+            <Select
+              options={shifts.map((s) => ({
+                value: s.id,
+                label: `${s.name}（${s.code}${s.crosses_midnight ? ' · 跨日' : ''}）`,
+              }))}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="倒班循环排班"
+        open={cycleOpen}
+        onOk={() => void submitCycle()}
+        onCancel={() => setCycleOpen(false)}
+        okText="生成"
+        destroyOnClose
+      >
+        <Alert
+          type="info" style={{ marginBottom: 12 }}
+          message="常见倒班：做一休一=[早班,休]；做六休一=[早×6,休]；两班倒=[早班,早班,夜班,夜班,休,休]"
+        />
+        <Form form={cycleForm} layout="vertical">
+          <Form.Item name="employee_ids" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
+            <Select
+              mode="multiple" showSearch optionFilterProp="label"
+              options={employees.map((e) => ({ value: e.id, label: `${e.employee_no} ${e.name}` }))}
+            />
+          </Form.Item>
+          <Form.Item name="anchor_date" label="起始日" rules={[{ required: true, message: '请选择起始日' }]}>
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="end_date" label="结束日" rules={[{ required: true, message: '请选择结束日' }]}>
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="pattern_values"
+            label="周期序列（第 1 天、第 2 天…循环）"
+            rules={[{ required: true, message: '请配置周期' }]}
+          >
+            <Select
+              mode="tags"
+              placeholder="输入班次编码或 rest 表示休息，如：STD,STD,NIGHT,rest"
+              tokenSeparators={[',']}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
+  )
+}
+
+/* ---------------- Tab 2：节假日调休 ---------------- */
+
+function HolidayTab() {
+  const [rows, setRows] = useState<HolidayItem[]>([])
+  const [year, setYear] = useState(dayjs().year())
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [open, setOpen] = useState(false)
+  const [form] = Form.useForm()
+  const { message: toast } = App.useApp()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      setRows(await scheduleApi.holidays(year))
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [year])
+
+  useEffect(() => { void load() }, [load])
+
+  const submit = async () => {
+    try {
+      const v = await form.validateFields()
+      const range: [Dayjs, Dayjs] = v.range
+      const items: { holiday_date: string; kind: 'holiday' | 'workday'; name?: string }[] = []
+      let d = range[0]
+      while (d.isBefore(range[1]) || d.isSame(range[1], 'day')) {
+        items.push({
+          holiday_date: d.format('YYYY-MM-DD'),
+          kind: v.kind,
+          name: v.name || undefined,
+        })
+        d = d.add(1, 'day')
+      }
+      const res = await scheduleApi.upsertHolidays(items)
+      toast.success(res.message)
+      setOpen(false)
+      await load()
+    } catch (e) {
+      if (e instanceof Error) toast.error(e.message)
+    }
+  }
+
+  const columns: ColumnsType<HolidayItem> = [
+    { title: '日期', dataIndex: 'holiday_date', width: 130 },
+    {
+      title: '性质', dataIndex: 'kind', width: 130,
+      render: (v: string) =>
+        v === 'holiday'
+          ? <Tag color="green">法定节假日</Tag>
+          : <Tag color="orange">调休补班日</Tag>,
+    },
+    { title: '名称', dataIndex: 'name' },
+  ]
+
+  if (loading && rows.length === 0) return <LoadingSkeleton />
+  if (error) return <ErrorState error={error} onRetry={load} />
+
+  return (
+    <>
+      <Space wrap style={{ marginBottom: 16 }}>
+        <DatePicker.YearPicker value={dayjs().year(year)} onChange={(v) => v && setYear(v.year())} allowClear={false} />
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setOpen(true) }}>
+          录入节假日/调休
+        </Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      </Space>
+      <Alert
+        type="info" showIcon style={{ marginBottom: 12 }}
+        message="节假日当天出勤按 3 倍加班计算；调休补班日即使落在周末也按工作日计算。重算考勤后生效。"
+      />
+      <Table
+        size="small" rowKey="id" columns={columns} dataSource={rows}
+        pagination={{ pageSize: 30, showTotal: (t) => `共 ${t} 条` }}
+      />
+      <Modal
+        title="录入节假日/调休（支持区间批量）"
+        open={open}
+        onOk={() => void submit()}
+        onCancel={() => setOpen(false)}
+        okText="保存"
+        destroyOnClose
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item name="kind" label="性质" rules={[{ required: true }]} initialValue="holiday">
+            <Select
+              options={[
+                { value: 'holiday', label: '法定节假日（休息，出勤 3 倍）' },
+                { value: 'workday', label: '调休补班日（上班）' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="range" label="日期区间" rules={[{ required: true, message: '请选择区间' }]}>
+            <DatePicker.RangePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="name" label="名称">
+            <Input placeholder="如：国庆节 / 中秋调休补班" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
+  )
+}
+
+/* ---------------- Tab 3：请假记录 ---------------- */
+
+function LeaveTab({ onChanged }: { onChanged: () => void }) {
+  const [rows, setRows] = useState<LeaveItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [open, setOpen] = useState(false)
+  const [employees, setEmployees] = useState<EmployeeLite[]>([])
+  const [form] = Form.useForm()
+  const { message: toast } = App.useApp()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await scheduleApi.leaves({ page, page_size: 20 })
+      setRows(data.items)
+      setTotal(data.total)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [page])
+
+  useEffect(() => { void load() }, [load])
+
+  const openCreate = async () => {
+    try {
+      const emp = await scheduleApi.employees()
+      setEmployees(emp.items)
+    } catch { /* 下拉失败不阻塞 */ }
+    form.resetFields()
+    setOpen(true)
+  }
+
+  const submit = async () => {
+    try {
+      const v = await form.validateFields()
+      const range: [Dayjs, Dayjs] = v.range
+      const res = await scheduleApi.createLeave({
+        employee_id: v.employee_id,
+        leave_type: v.leave_type,
+        start_date: range[0].format('YYYY-MM-DD'),
+        end_date: range[1].format('YYYY-MM-DD'),
+        leave_days: v.leave_days,
+        reason: v.reason || undefined,
+      })
+      toast.success(res.message)
+      setOpen(false)
+      onChanged()
+      await load()
+    } catch (e) {
+      if (e instanceof Error) toast.error(e.message)
+    }
+  }
+
+  const setStatus = async (id: number, status: 'approved' | 'rejected' | 'cancelled') => {
+    try {
+      const res = await scheduleApi.setLeaveStatus(id, status)
+      toast.success(res.message)
+      onChanged()
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '操作失败')
+    }
+  }
+
+  const columns: ColumnsType<LeaveItem> = [
+    { title: '员工', dataIndex: 'employee_name', width: 100 },
+    { title: '假别', dataIndex: 'leave_type_label', width: 90 },
+    {
+      title: '日期', key: 'range', width: 200,
+      render: (_, r) => `${r.start_date} ~ ${r.end_date}`,
+    },
+    { title: '天数', dataIndex: 'leave_days', width: 70 },
+    { title: '原因', dataIndex: 'reason', ellipsis: true },
+    {
+      title: '状态', dataIndex: 'status', width: 90,
+      render: (v: string) => {
+        const m = LEAVE_STATUS_META[v] ?? { text: v, color: 'default' }
+        return <Tag color={m.color}>{m.text}</Tag>
+      },
+    },
+    {
+      title: '操作', key: 'act', width: 150,
+      render: (_, r) => (
+        <Space size={0}>
+          {r.status !== 'approved' && (
+            <Button size="small" type="link" onClick={() => void setStatus(r.id, 'approved')}>批准</Button>
+          )}
+          {r.status === 'pending' && (
+            <Button size="small" type="link" danger onClick={() => void setStatus(r.id, 'rejected')}>驳回</Button>
+          )}
+          {r.status === 'approved' && (
+            <Button size="small" type="link" onClick={() => void setStatus(r.id, 'cancelled')}>撤销</Button>
+          )}
+        </Space>
+      ),
+    },
+  ]
+
+  if (loading && rows.length === 0) return <LoadingSkeleton />
+  if (error) return <ErrorState error={error} onRetry={load} />
+
+  return (
+    <>
+      <Space wrap style={{ marginBottom: 16 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => void openCreate()}>
+          代录请假
+        </Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      </Space>
+      <Alert
+        type="info" showIcon style={{ marginBottom: 12 }}
+        message="已批准的请假参与考勤计算：请假当天无打卡不算旷工，出勤按请假时长扣减。录入后请重算考勤。"
+      />
+      <Table
+        size="small" rowKey="id" columns={columns} dataSource={rows}
+        pagination={{
+          current: page, pageSize: 20, total,
+          showTotal: (t) => `共 ${t} 条`,
+          onChange: (p) => setPage(p),
+        }}
+      />
+      <Modal
+        title="代录请假"
+        open={open}
+        onOk={() => void submit()}
+        onCancel={() => setOpen(false)}
+        okText="保存"
+        destroyOnClose
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
+            <Select
+              showSearch optionFilterProp="label"
+              options={employees.map((e) => ({ value: e.id, label: `${e.employee_no} ${e.name}` }))}
+            />
+          </Form.Item>
+          <Form.Item name="leave_type" label="假别" rules={[{ required: true, message: '请选择假别' }]}>
+            <Select options={LEAVE_TYPE_OPTIONS} />
+          </Form.Item>
+          <Form.Item name="range" label="请假区间" rules={[{ required: true, message: '请选择区间' }]}>
+            <DatePicker.RangePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="leave_days" label="请假天数"
+            rules={[{ required: true, message: '请输入天数' }]}
+            initialValue={1}
+          >
+            <Input type="number" min={0.5} step={0.5} />
+          </Form.Item>
+          <Form.Item name="reason" label="事由">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
+  )
+}
+
+/* ---------------- 页面 ---------------- */
+
+export default function SchedulePage() {
+  const [reloadKey, setReloadKey] = useState(0)
+  const bump = () => setReloadKey((k) => k + 1)
+
+  return (
+    <div style={{ padding: 24 }}>
+      <PageHeader
+        title="排班与请假"
+        description="制造业考勤三件套：排班计划（倒班）、法定节假日调休、请假记录。修改后到考勤工作台重算生效。"
+      />
+      <Card key={reloadKey}>
+        <Tabs
+          defaultActiveKey="schedule"
+          items={[
+            { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} /> },
+            { key: 'holidays', label: '节假日调休', children: <HolidayTab /> },
+            { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} /> },
+          ]}
+        />
+      </Card>
+    </div>
+  )
+}

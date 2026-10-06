@@ -1,23 +1,47 @@
 /**
  * 工作台：登录后的第一屏。
  * 目标是让人一眼看到「今天要处理什么」，而不是罗列所有菜单。
+ *
+ * W10：待办事项卡接通真实数据（/my/todo）——审批人（含未关联员工的
+ * 管理员账号）在工作台即可看到并处理待办，不再依赖员工中心。
  */
-import { Card, Col, Row, Statistic, Typography, Space, Button, Empty } from 'antd'
+import { Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag, App, Input, Modal } from 'antd'
 import {
   TeamOutlined, ApartmentOutlined, ClockCircleOutlined, FileTextOutlined,
+  CheckOutlined, CloseOutlined,
 } from '@ant-design/icons'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { orgApi } from '../api/client'
+import { portalApi, type TodoItem } from '../api/portal'
 import { LoadingSkeleton, PageHeader } from '../components/States'
 import type { CurrentUser } from '../api/client'
 
 const { Text } = Typography
 
+const FLOW_TAG: Record<string, { color: string; text: string }> = {
+  leave: { color: 'blue', text: '请假' },
+  overtime: { color: 'orange', text: '加班' },
+  punch_correction: { color: 'cyan', text: '补卡' },
+  makeup: { color: 'cyan', text: '补卡' },
+}
+
 export default function DashboardPage({ user }: { user: CurrentUser }) {
   const [stats, setStats] = useState<{ employees: number; departments: number } | null>(null)
   const [loading, setLoading] = useState(true)
+  const [todos, setTodos] = useState<TodoItem[]>([])
+  const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
+  const { message: toast } = App.useApp()
+
+  const loadTodos = useCallback(async () => {
+    try {
+      setTodos(await portalApi.todo())
+    } catch {
+      // 无 portal:access 的账号拿不到待办，正常
+      setTodos([])
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -34,8 +58,38 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
+    void loadTodos()
     return () => { cancelled = true }
-  }, [])
+  }, [loadTodos])
+
+  const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
+    let comment = ''
+    Modal.confirm({
+      title: action === 'approve' ? '通过该申请？' : '驳回该申请？',
+      content: (
+        <Input.TextArea
+          rows={2}
+          placeholder={action === 'reject' ? '驳回原因（建议填写）' : '审批意见（可选）'}
+          onChange={(e) => { comment = e.target.value }}
+          style={{ marginTop: 8 }}
+        />
+      ),
+      okText: action === 'approve' ? '通过' : '驳回',
+      okButtonProps: { danger: action === 'reject' },
+      onOk: async () => {
+        setBusy(true)
+        try {
+          const res = await portalApi.actTodo(nodeId, { action, comment: comment || undefined })
+          toast.success(res.message)
+          await loadTodos()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '操作失败')
+        } finally {
+          setBusy(false)
+        }
+      },
+    })
+  }
 
   const isSuper = user.roles.includes('super_admin') || user.roles.includes('system_admin')
 
@@ -73,7 +127,7 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
             </Col>
             <Col xs={12} sm={8}>
               <Card>
-                <Statistic title="我的待办" value={0} prefix={<ClockCircleOutlined />} />
+                <Statistic title="我的待办" value={todos.length} prefix={<ClockCircleOutlined />} />
               </Card>
             </Col>
           </Row>
@@ -90,23 +144,63 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
           </Card>
 
           <Card title="待办事项" data-testid="todo-section">
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={
-                <Space direction="vertical" size={2}>
-                  <Text>暂无待处理事项</Text>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    请假、加班、补卡等审批将在此显示
-                  </Text>
-                </Space>
-              }
-            />
+            {todos.length === 0 ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <Space direction="vertical" size={2}>
+                    <Text>暂无待处理事项</Text>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      请假、加班、补卡等审批将在此显示
+                    </Text>
+                  </Space>
+                }
+              />
+            ) : (
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                {todos.map((t) => (
+                  <Card key={t.node_id} size="small">
+                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                      <Space wrap>
+                        <Tag color={FLOW_TAG[t.business_type]?.color ?? 'default'}>
+                          {FLOW_TAG[t.business_type]?.text ?? t.business_type}
+                        </Tag>
+                        <Text strong>{typeof t.form?.title === "string" ? t.form.title : t.business_type}</Text>
+                        <Text type="secondary" style={{ fontSize: 12 }}>{t.node_name}</Text>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          申请人：{typeof t.form?.applicant_name === "string" ? t.form.applicant_name : `#${t.applicant_id}`}
+                        </Text>
+                      </Space>
+                      {typeof t.form?.note === 'string' && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>说明：{t.form.note}</Text>
+                      )}
+                      <Space>
+                        <Button
+                          size="small" type="primary" icon={<CheckOutlined />}
+                          disabled={busy}
+                          onClick={() => actTodo(t.node_id, 'approve')}
+                        >
+                          通过
+                        </Button>
+                        <Button
+                          size="small" danger icon={<CloseOutlined />}
+                          disabled={busy}
+                          onClick={() => actTodo(t.node_id, 'reject')}
+                        >
+                          驳回
+                        </Button>
+                      </Space>
+                    </Space>
+                  </Card>
+                ))}
+              </Space>
+            )}
           </Card>
 
           <Card size="small" style={{ marginTop: 16 }}>
             <Text type="secondary" style={{ fontSize: 12 }}>
               <FileTextOutlined /> 系统版本 0.1.0 ·
-              当前阶段：系统基座与审批引擎。考勤、薪资等模块按计划逐步上线。
+              当前阶段：管理后台补全（权限/花名册/审批流/制造业考勤）
             </Text>
           </Card>
         </>
