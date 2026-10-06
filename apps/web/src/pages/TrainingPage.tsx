@@ -14,7 +14,6 @@ import {
 } from 'antd'
 import { PlusOutlined, ReloadOutlined, FileTextOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import dayjs from 'dayjs'
 import {
   trainingApi,
   type ExamQuestionItem,
@@ -268,11 +267,22 @@ export default function TrainingPage() {
           : <Tag>草稿</Tag>,
     },
     {
-      title: '操作', width: 90,
-      render: (_, c) =>
-        c.status === 'draft' ? (
-          <Button size="small" onClick={() => publishCourse(c)}>发布</Button>
-        ) : null,
+      title: '操作', width: 160,
+      render: (_, c) => (
+        <Space size={4}>
+          {c.status === 'draft' && (
+            <Button size="small" onClick={() => publishCourse(c)}>发布</Button>
+          )}
+          {c.status === 'published' && (
+            <Button size="small" onClick={() => {
+              setTab('plans')
+              void openEnrollments(c.id)
+            }}>
+              报名管理
+            </Button>
+          )}
+        </Space>
+      ),
     },
   ]
 
