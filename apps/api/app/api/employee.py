@@ -275,7 +275,24 @@ async def my_todo(
     注意：**不要求关联员工**——管理员账号（employee_id=None）
     也可能是指定的审批人，按 user_id 匹配即可。
     """
-    pass
+    rows = (await db.execute(
+        select(FlowNodeInstance, FlowInstance)
+        .join(FlowInstance, FlowInstance.id == FlowNodeInstance.instance_id)
+        .where(
+            FlowNodeInstance.assignee_id == principal.user_id,
+            FlowNodeInstance.status == "pending",
+            FlowInstance.status == "pending",
+        )
+        .order_by(FlowNodeInstance.id.desc())
+    )).all()
+    return [{
+        "node_id": n.id, "instance_id": i.id,
+        "business_type": i.business_type,
+        "node_name": n.name,
+        "applicant_id": i.applicant_id,
+        "form": i.form_snapshot,
+        "submitted_at": i.created_at.isoformat() if i.created_at else None,
+    } for n, i in rows]
     rows = (await db.execute(
         select(FlowNodeInstance, FlowInstance)
         .join(FlowInstance, FlowInstance.id == FlowNodeInstance.instance_id)
