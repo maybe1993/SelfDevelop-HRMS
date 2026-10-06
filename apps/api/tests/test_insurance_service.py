@@ -110,7 +110,7 @@ class TestAssemblePolicy:
         # 社保（五险）与公积金分开合计：640+160+40=840 ≠ 1400（混算）
         assert D(res["si_employee"]) == D("840.00")
         assert D(res["hf_employee"]) == D("560.00")
-        assert D(res["si_employer"]) == D("8000" * D("0.267"))
+        assert D(res["si_employer"]) == D("2136.00")  # 8000 × (0.16+0.09+0.005+0.004+0.008)
 
 
 class TestHitEnrollment:
