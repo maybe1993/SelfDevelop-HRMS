@@ -105,8 +105,8 @@ class TestAssemblePolicy:
         assert len(policy.rates) == 6
         # 引擎能算：基数 8000 → 养老个人 640
         res = calc_employee_insurance(policy=policy, declared_base=D("8000"))
-        assert res["items"]["pension_employee"] == "640.00"
-        assert res["items"]["housing_employee"] == "560.00"
+        assert D(res["items"]["pension_employee"]) == D("640.00")
+        assert D(res["items"]["housing_employee"]) == D("560.00")
 
 
 class TestHitEnrollment:
@@ -159,8 +159,8 @@ class TestClampIntegration:
         )
         # 申报 50000 超上限 30000 → 按上限算
         res = calc_employee_insurance(policy=policy, declared_base=D("50000"))
-        assert res["base_used"] == "30000.0000" or res["base_used"] == "30000.00"
-        assert res["items"]["pension_employee"] == "2400.00"
+        assert D(res["base_used"]) == D("30000")
+        assert D(res["items"]["pension_employee"]) == D("2400.00")
 
     def test_base_clamped_to_floor(self):
         policy = assemble_policy(
@@ -168,4 +168,4 @@ class TestClampIntegration:
             [FakeRate(k, er, cr, fl, ce) for k, er, cr, fl, ce in full_rates()],
         )
         res = calc_employee_insurance(policy=policy, declared_base=D("2000"))
-        assert res["items"]["pension_employee"] == "320.00"  # 4000 × 8%
+        assert D(res["items"]["pension_employee"]) == D("320.00")  # 4000 × 8%
