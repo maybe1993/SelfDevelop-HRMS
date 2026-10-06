@@ -41,11 +41,18 @@ router = APIRouter(prefix="/api/v1/my", tags=["employee-portal"])
 
 
 async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Employee:
-    """员工自助的统一前置：会话必须关联员工。
+    """员工自助的统一前置：有 portal:access 权限 + 会话关联员工。
 
+    权限先行：没有 portal:access 的账号（无论是否关联员工）
+    一律拒绝——员工中心是受控入口，不是"登录就能看"。
     数据范围由 employee_id 决定，不由参数决定——这是员工端
     与管理端 API 的本质区别。
     """
+    if not principal.has_permission("portal:access"):
+        raise Forbidden(
+            "当前账号没有员工中心访问权限（portal:access）。"
+            "请联系管理员在角色管理中开通。"
+        )
     if principal.employee_id is None:
         raise Forbidden(
             "当前账号未关联员工，无法使用员工自助功能。请联系 HR 在人事档案中关联。"
@@ -273,8 +280,11 @@ async def my_todo(
     """待我审批的节点（员工端首页待办卡片 + HR 审批共用）。
 
     注意：**不要求关联员工**——管理员账号（employee_id=None）
-    也可能是指定的审批人，按 user_id 匹配即可。
+    也可能是指定的审批人，按 user_id 匹配即可。但必须有
+    portal:access 权限（审批人是被授予该权限的角色成员）。
     """
+    if not principal.has_permission("portal:access"):
+        raise Forbidden("当前账号没有待办审批权限（portal:access）。")
     rows = (await db.execute(
         select(FlowNodeInstance, FlowInstance)
         .join(FlowInstance, FlowInstance.id == FlowNodeInstance.instance_id)
@@ -324,6 +334,8 @@ async def act_on_todo(
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """审批动作：通过/驳回。只允许节点 assignee 本人操作。"""
+    if not principal.has_permission("portal:access"):
+        raise Forbidden("当前账号没有待办审批权限（portal:access）。")
     node = await db.get(FlowNodeInstance, node_id)
     if node is None or node.assignee_id != principal.user_id:
         raise NotFound("待办不存在")

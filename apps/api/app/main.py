@@ -24,6 +24,7 @@ from app.api.payroll import router as payroll_router
 from app.api.insurance import router as insurance_router
 from app.api.training import router as training_router
 from app.api.employee import router as employee_router
+from app.api.rbac import router as rbac_router
 from app.api.org import router as org_router
 
 configure_logging()
@@ -194,6 +195,7 @@ app.include_router(payroll_router)
 app.include_router(insurance_router)
 app.include_router(training_router)
 app.include_router(employee_router)
+app.include_router(rbac_router)
 
 
 @app.get("/healthz", tags=["system"])

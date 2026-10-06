@@ -13,6 +13,7 @@ import PayrollPage from './pages/PayrollPage'
 import InsurancePage from './pages/InsurancePage'
 import TrainingPage from './pages/TrainingPage'
 import PortalPage from './pages/PortalPage'
+import RbacPage from './pages/RbacPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import ForbiddenPage from './pages/ForbiddenPage'
 import { authApi, onUnauthorized, type CurrentUser } from './api/client'
@@ -99,6 +100,7 @@ export default function App() {
               <Route path="/insurance" element={<InsurancePage />} />
               <Route path="/training" element={<TrainingPage />} />
               <Route path="/portal" element={<PortalPage />} />
+              <Route path="/rbac" element={<RbacPage />} />
               <Route path="/403" element={<ForbiddenPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

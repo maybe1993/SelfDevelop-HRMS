@@ -10,6 +10,7 @@ import {
   ApartmentOutlined,
   CloudUploadOutlined,
   PayCircleOutlined,
+  SafetyOutlined,
   UserOutlined,
   LogoutOutlined,
   KeyOutlined,
@@ -37,9 +38,14 @@ export function AppShell({ user, onLogout, children }: Props) {
   const isSuper = user.roles.includes('super_admin') || user.roles.includes('system_admin')
 
   // 无权限的菜单直接不显示，而不是灰化——避免用户点了才知道没权限
+  // 员工中心入口按权限显示：portal:access（超管也可见，便于测试，
+  // 但未关联员工时页面会给出明确提示而不是报错）
+  const canPortal = isSuper || user.permissions.includes('portal:access')
   const items = [
-    { key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> },
-    { key: '/portal', icon: <UserOutlined />, label: <Link to="/portal">员工中心</Link> },
+    ...(isSuper ? [{ key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> }] : []),
+    ...(canPortal
+      ? [{ key: '/portal', icon: <UserOutlined />, label: <Link to="/portal">员工中心</Link> }]
+      : []),
     ...(isSuper || user.permissions.includes('employee:read')
       ? [{
           key: '/hr',
@@ -62,6 +68,9 @@ export function AppShell({ user, onLogout, children }: Props) {
             { key: '/training', label: <Link to="/training">培训管理</Link> },
           ],
         }]
+      : []),
+    ...(isSuper || user.permissions.includes('system:rbac')
+      ? [{ key: '/rbac', icon: <SafetyOutlined />, label: <Link to="/rbac">角色权限</Link> }]
       : []),
     ...(isSuper || user.permissions.includes('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
