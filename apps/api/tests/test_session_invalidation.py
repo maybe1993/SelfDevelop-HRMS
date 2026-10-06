@@ -72,7 +72,8 @@ class TestInvalidateSessionBatch:
         sid = new_session_id()
         await store_session(redis, sid, {"user_id": 1}, 60)
         await invalidate_session(redis, sid)
-        assert redis.get(session_key(sid)) is not None or session_key(sid) not in redis.data
+        assert session_key(sid) not in redis.data
+        assert csrf_key(sid) not in redis.data
 
 
 class TestInvalidateForUsers:
