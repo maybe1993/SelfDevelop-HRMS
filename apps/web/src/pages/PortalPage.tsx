@@ -1,0 +1,572 @@
+/**
+ * 员工端门户页（/portal）——移动优先的单页自助中心。
+ *
+ * 设计（对应 frontend-page-design.md 员工端）：
+ * - 首页待办卡片 + 快捷申请 + 本月考勤摘要
+ * - 五个标签页：首页｜考勤｜申请｜工资｜更多（合同/培训/社保）
+ * - 申请表单极简：类型+标题+说明，提交后状态一目了然
+ * - 审批待办出现在首页顶部，员工同时可能是审批人
+ */
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
+  Modal, Select, Space, Spin, Statistic, Table, Tag, Tabs, Typography,
+} from 'antd'
+import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import type { ColumnsType } from 'antd/es/table'
+import dayjs from 'dayjs'
+import {
+  portalApi,
+  type MyAttendanceSummary,
+  type MyContract,
+  type MyPayslip,
+  type MyRequest,
+  type MyTraining,
+  type TodoItem,
+} from '../api/portal'
+import {
+  payrollApi, type MyPayslipDetail,
+} from '../api/payroll'
+import { insuranceApi } from '../api/insurance'
+import { ErrorState, PageHeader } from '../components/States'
+
+const { Text, Title } = Typography
+
+const FLOW_TAG: Record<string, { color: string; text: string }> = {
+  pending: { color: 'blue', text: '审批中' },
+  approved: { color: 'green', text: '已通过' },
+  rejected: { color: 'red', text: '已驳回' },
+}
+
+function fmtMoney(v: string | undefined): string {
+  if (!v) return '-'
+  const n = Number(v)
+  return Number.isFinite(n) ? n.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) : v
+}
+
+export default function PortalPage() {
+  const [tab, setTab] = useState('home')
+  const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
+  const [att, setAtt] = useState<MyAttendanceSummary | null>(null)
+  const [todos, setTodos] = useState<TodoItem[]>([])
+  const [requests, setRequests] = useState<MyRequest[]>([])
+  const [payslips, setPayslips] = useState<MyPayslip[]>([])
+  const [contracts, setContracts] = useState<MyContract[]>([])
+  const [training, setTraining] = useState<MyTraining[]>([])
+  const [enrollment, setEnrollment] = useState<{
+    policy_name?: string
+    declared_base?: string
+    si_employee?: string
+    hf_employee?: string
+  } | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+  const [applyModal, setApplyModal] = useState(false)
+  const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
+  const [applyForm] = Form.useForm()
+  const { message: toast, modal } = App.useApp()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [a, td, rq, ps, ct, tr] = await Promise.all([
+        portalApi.attendanceSummary(period),
+        portalApi.todo(),
+        portalApi.myRequests(),
+        payrollApi.myPayslips(),
+        portalApi.contracts(),
+        portalApi.training(),
+      ])
+      setAtt(a)
+      setTodos(td)
+      setRequests(rq)
+      setPayslips(ps)
+      setContracts(ct)
+      setTraining(tr)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [period])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const loadInsurance = useCallback(async () => {
+    try {
+      const rows = await insuranceApi.previewMonth(period)
+      const mine = rows.find((r) => r.ok)
+      if (mine) {
+        setEnrollment(mine)
+      }
+    } catch {
+      // 预览失败不打断页面
+    }
+  }, [period])
+
+  useEffect(() => {
+    if (tab === 'more') {
+      void loadInsurance()
+    }
+  }, [tab, loadInsurance])
+
+  const submitApply = async (values: Record<string, unknown>) => {
+    setBusy(true)
+    try {
+      const res = await portalApi.createRequest({
+        request_type: String(values.request_type),
+        title: String(values.title),
+        detail: values.detail
+          ? { note: String(values.detail) }
+          : {},
+      })
+      if (res.idempotent) {
+        toast.info(res.message)
+      } else {
+        toast.success(res.message)
+      }
+      setApplyModal(false)
+      applyForm.resetFields()
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '提交失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
+    let comment = ''
+    modal.confirm({
+      title: action === 'approve' ? '通过该申请？' : '驳回该申请？',
+      content: (
+        <Input.TextArea
+          rows={2}
+          placeholder={action === 'reject' ? '驳回原因（建议填写）' : '审批意见（可选）'}
+          onChange={(e) => {
+            comment = e.target.value
+          }}
+          style={{ marginTop: 8 }}
+        />
+      ),
+      okText: action === 'approve' ? '通过' : '驳回',
+      okButtonProps: { danger: action === 'reject' },
+      onOk: async () => {
+        setBusy(true)
+        try {
+          const res = await portalApi.actTodo(nodeId, {
+            action,
+            comment: comment || undefined,
+          })
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '操作失败')
+        } finally {
+          setBusy(false)
+        }
+      },
+    })
+  }
+
+  const openSlip = async (detailId: number) => {
+    try {
+      const d = await payrollApi.myPayslipDetail(detailId)
+      setSlipDetail(d)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '加载失败')
+    }
+  }
+
+  const ackSlip = async (detailId: number) => {
+    try {
+      const res = await payrollApi.acknowledge(detailId)
+      toast.success(res.message)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '确认失败')
+    }
+  }
+
+  const todoColumns: ColumnsType<TodoItem> = [
+    {
+      title: '申请', key: 't',
+      render: (_, t) => (
+        <Space direction="vertical" size={0}>
+          <Text strong>{String(t.form?.title ?? t.business_type)}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {t.node_name} · {t.submitted_at ? dayjs(t.submitted_at).format('MM-DD HH:mm') : ''}
+          </Text>
+        </Space>
+      ),
+    },
+    {
+      title: '操作', width: 130,
+      render: (_, t) => (
+        <Space size={4}>
+          <Button size="small" type="primary" icon={<CheckOutlined />}
+                  onClick={() => actTodo(t.node_id, 'approve')}>通过</Button>
+          <Button size="small" danger icon={<CloseOutlined />}
+                  onClick={() => actTodo(t.node_id, 'reject')}>驳回</Button>
+        </Space>
+      ),
+    },
+  ]
+
+  const requestColumns: ColumnsType<MyRequest> = [
+    { title: '标题', dataIndex: 'title' },
+    {
+      title: '类型', dataIndex: 'business_type', width: 90,
+      render: (t: string) =>
+        t === 'leave' ? '请假' : t === 'overtime' ? '加班' : '补卡',
+    },
+    {
+      title: '状态', dataIndex: 'status', width: 90,
+      render: (s: string) => {
+        const m = FLOW_TAG[s] ?? { color: 'default', text: s }
+        return <Tag color={m.color}>{m.text}</Tag>
+      },
+    },
+    {
+      title: '提交时间', dataIndex: 'submitted_at', width: 130,
+      render: (v: string | null) => (v ? dayjs(v).format('MM-DD HH:mm') : '-'),
+    },
+  ]
+
+  const slipColumns: ColumnsType<MyPayslip> = [
+    { title: '期间', dataIndex: 'period', width: 90 },
+    { title: '应发', dataIndex: 'gross_pay', width: 110,
+      render: (v: string) => `¥ ${fmtMoney(v)}` },
+    { title: '社保', dataIndex: 'si_employee', width: 100,
+      render: (v: string) => `-¥ ${fmtMoney(v)}` },
+    { title: '公积金', dataIndex: 'hf_employee', width: 100,
+      render: (v: string) => `-¥ ${fmtMoney(v)}` },
+    { title: '个税', dataIndex: 'tax', width: 100,
+      render: (v: string) => `-¥ ${fmtMoney(v)}` },
+    { title: '实发', dataIndex: 'final_net_pay', width: 110,
+      render: (v: string) => <Text strong>¥ {fmtMoney(v)}</Text> },
+    {
+      title: '操作', width: 130,
+      render: (_, p) => (
+        <Space size={4}>
+          <Button size="small" onClick={() => void openSlip(p.detail_id)}>明细</Button>
+          {!p.acknowledged && (
+            <Button size="small" type="link" onClick={() => void ackSlip(p.detail_id)}>
+              确认收到
+            </Button>
+          )}
+          {p.acknowledged && <Tag color="green">已确认</Tag>}
+        </Space>
+      ),
+    },
+  ]
+
+  const attColumns: ColumnsType<MyAttendanceSummary['days'][number]> = [
+    { title: '日期', dataIndex: 'work_date', width: 100,
+      render: (v: string) => dayjs(v).format('MM-DD ddd') },
+    { title: '出勤(小时)', dataIndex: 'actual_minutes', width: 100,
+      render: (v: number | null) => (v ? (v / 60).toFixed(1) : '-') },
+    { title: '加班(小时)', dataIndex: 'ot_minutes', width: 100,
+      render: (v: number) => (v ? (v / 60).toFixed(1) : '-') },
+    {
+      title: '异常', key: 'exc',
+      render: (_, d) => (
+        <Space size={4} wrap>
+          {d.is_absent && <Tag color="red">旷工</Tag>}
+          {d.is_missing_punch && <Tag color="orange">缺卡</Tag>}
+          {(d.late_minutes ?? 0) > 0 && <Tag color="orange">迟到{d.late_minutes}分</Tag>}
+          {!d.is_absent && !d.is_missing_punch && !(d.late_minutes ?? 0) && <Text type="secondary">正常</Text>}
+        </Space>
+      ),
+    },
+  ]
+
+  if (loading) {
+    return (
+      <div style={{ padding: 24, textAlign: 'center' }}>
+        <Spin size="large" style={{ marginTop: 80 }} />
+      </div>
+    )
+  }
+  if (error) {
+    return (
+      <div style={{ padding: 24 }}>
+        <PageHeader title="员工中心" />
+        <ErrorState error={error} onRetry={load} />
+      </div>
+    )
+  }
+
+  const s = att?.summary
+
+  return (
+    <div style={{ padding: 24, maxWidth: 960, margin: '0 auto' }}>
+      <PageHeader
+        title="员工中心"
+        description="我的考勤、申请、工资条与培训记录。待办需要你处理的会显示在首页。"
+        extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
+      />
+
+      <Tabs
+        activeKey={tab}
+        onChange={setTab}
+        items={[
+          {
+            key: 'home',
+            label: '首页',
+            children: (
+              <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                {todos.length > 0 && (
+                  <Card title={`待我审批（${todos.length}）`} size="small">
+                    <Table rowKey="node_id" size="small" columns={todoColumns}
+                           dataSource={todos} pagination={false} />
+                  </Card>
+                )}
+                <Card
+                  title="本月考勤摘要"
+                  size="small"
+                  extra={
+                    <DatePicker
+                      picker="month"
+                      defaultValue={dayjs()}
+                      allowClear={false}
+                      onChange={(d) => d && setPeriod(d.format('YYYY-MM'))}
+                    />
+                  }
+                >
+                  {s && (
+                    <>
+                      <Space size={32} wrap style={{ marginBottom: 8 }}>
+                        <Statistic title="出勤(天)" value={s.worked_days} />
+                        <Statistic title="加班(小时)" value={s.ot_hours} />
+                        <Statistic title="迟到(分钟)" value={s.late_minutes}
+                                   valueStyle={s.late_minutes > 0 ? { color: '#cf1322' } : undefined} />
+                        <Statistic title="缺卡(天)" value={s.missing_punch_days}
+                                   valueStyle={s.missing_punch_days > 0 ? { color: '#cf1322' } : undefined} />
+                      </Space>
+                      {s.missing_punch_days > 0 && (
+                        <Alert
+                          type="warning"
+                          showIcon
+                          message={`本月有 ${s.missing_punch_days} 天缺卡`}
+                          description="可在「申请」中提交补卡申请，经审批后计入正常出勤。"
+                        />
+                      )}
+                    </>
+                  )}
+                </Card>
+                <Card
+                  title="快捷申请"
+                  size="small"
+                  extra={
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setApplyModal(true)}>
+                      发起申请
+                    </Button>
+                  }
+                >
+                  <Text type="secondary">
+                    请假 / 加班 / 补卡申请提交后走审批流，状态可在「我的申请」查看。
+                  </Text>
+                </Card>
+              </Space>
+            ),
+          },
+          {
+            key: 'attendance',
+            label: '我的考勤',
+            children: (
+              <Card
+                title={`${period} 考勤明细`}
+                size="small"
+                extra={
+                  <DatePicker
+                    picker="month"
+                    defaultValue={dayjs()}
+                    allowClear={false}
+                    onChange={(d) => d && setPeriod(d.format('YYYY-MM'))}
+                  />
+                }
+              >
+                <Table rowKey="work_date" size="small" columns={attColumns}
+                       dataSource={att?.days ?? []} pagination={false} />
+              </Card>
+            ),
+          },
+          {
+            key: 'requests',
+            label: '我的申请',
+            children: (
+              <Card
+                title="我的申请"
+                size="small"
+                extra={
+                  <Button type="primary" icon={<PlusOutlined />} onClick={() => setApplyModal(true)}>
+                    发起申请
+                  </Button>
+                }
+              >
+                <Table rowKey="instance_id" size="small" columns={requestColumns}
+                       dataSource={requests} pagination={false}
+                       locale={{ emptyText: '还没有提交过申请' }} />
+              </Card>
+            ),
+          },
+          {
+            key: 'payslip',
+            label: '工资条',
+            children: (
+              <Card title="我的工资条" size="small">
+                <Table rowKey="payslip_id" size="small" columns={slipColumns}
+                       dataSource={payslips} pagination={false}
+                       locale={{ emptyText: '还没有收到工资条' }} />
+              </Card>
+            ),
+          },
+          {
+            key: 'more',
+            label: '更多',
+            children: (
+              <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <Card title="我的合同" size="small">
+                  {contracts.length === 0 ? (
+                    <Text type="secondary">暂无合同记录</Text>
+                  ) : (
+                    contracts.map((c) => (
+                      <Descriptions key={c.contract_no} size="small" column={3}
+                                    style={{ marginBottom: 8 }} bordered>
+                        <Descriptions.Item label="合同号">{c.contract_no}</Descriptions.Item>
+                        <Descriptions.Item label="起止">
+                          {c.start_date} ~ {c.end_date ?? '无固定期限'}
+                        </Descriptions.Item>
+                        <Descriptions.Item label="剩余">
+                          {c.days_left == null ? '-' : c.days_left <= 30
+                            ? <Text type="danger">{c.days_left} 天</Text>
+                            : `${c.days_left} 天`}
+                        </Descriptions.Item>
+                      </Descriptions>
+                    ))
+                  )}
+                </Card>
+                <Card title="我的社保" size="small">
+                  {enrollment ? (
+                    <Descriptions size="small" column={2} bordered>
+                      <Descriptions.Item label="参保地">{enrollment.policy_name}</Descriptions.Item>
+                      <Descriptions.Item label="缴费基数">¥ {fmtMoney(enrollment.declared_base)}</Descriptions.Item>
+                      <Descriptions.Item label="个人五险">¥ {fmtMoney(enrollment.si_employee)}</Descriptions.Item>
+                      <Descriptions.Item label="个人公积金">¥ {fmtMoney(enrollment.hf_employee)}</Descriptions.Item>
+                    </Descriptions>
+                  ) : (
+                    <Text type="secondary">暂无参保记录，请联系 HR。</Text>
+                  )}
+                </Card>
+                <Card title="我的培训" size="small">
+                  <Table
+                    rowKey="enrollment_id"
+                    size="small"
+                    pagination={false}
+                    dataSource={training}
+                    locale={{ emptyText: '还没有培训记录' }}
+                    columns={[
+                      { title: '课程', dataIndex: 'course_name' },
+                      { title: '日期', dataIndex: 'training_date', width: 110 },
+                      {
+                        title: '状态', dataIndex: 'status', width: 90,
+                        render: (st: string) =>
+                          st === 'completed' ? <Tag color="green">已完成</Tag>
+                            : st === 'absent' ? <Tag color="red">缺勤</Tag>
+                              : st === 'attended' ? <Tag color="cyan">已出勤</Tag>
+                                : <Tag>已报名</Tag>,
+                      },
+                      { title: '成绩', dataIndex: 'score', width: 70,
+                        render: (v: number | null) => (v == null ? '-' : v) },
+                    ]}
+                  />
+                </Card>
+              </Space>
+            ),
+          },
+        ]}
+      />
+
+      {/* 申请 Modal */}
+      <Modal
+        title="发起申请"
+        open={applyModal}
+        onCancel={() => setApplyModal(false)}
+        onOk={() => applyForm.submit()}
+        confirmLoading={busy}
+        okText="提交"
+      >
+        <Form form={applyForm} layout="vertical" onFinish={submitApply}>
+          <Form.Item name="request_type" label="类型" rules={[{ required: true, message: '请选择类型' }]}>
+            <Select
+              options={[
+                { value: 'leave', label: '请假' },
+                { value: 'overtime', label: '加班' },
+                { value: 'punch_correction', label: '补卡' },
+              ]}
+              placeholder="选择申请类型"
+            />
+          </Form.Item>
+          <Form.Item
+            name="title"
+            label="标题"
+            rules={[
+              { required: true, message: '请填写标题' },
+              { max: 60, message: '标题不超过 60 字' },
+            ]}
+          >
+            <Input placeholder="如：10月20日事假" />
+          </Form.Item>
+          <Form.Item name="detail" label="说明（可选）">
+            <Input.TextArea rows={3} placeholder="补充说明将随申请单提交给审批人" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* 工资条明细 */}
+      <Modal
+        title={slipDetail ? `${slipDetail.period} 工资条明细` : ''}
+        open={slipDetail !== null}
+        onCancel={() => setSlipDetail(null)}
+        footer={<Button onClick={() => setSlipDetail(null)}>关闭</Button>}
+      >
+        {slipDetail && (
+          <>
+            <Descriptions size="small" column={2} bordered style={{ marginBottom: 12 }}>
+              <Descriptions.Item label="应发">¥ {fmtMoney(slipDetail.gross_pay)}</Descriptions.Item>
+              <Descriptions.Item label="实发">
+                <Text strong>¥ {fmtMoney(slipDetail.final_net_pay)}</Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="社保个人">-¥ {fmtMoney(slipDetail.si_employee)}</Descriptions.Item>
+              <Descriptions.Item label="公积金个人">-¥ {fmtMoney(slipDetail.hf_employee)}</Descriptions.Item>
+              <Descriptions.Item label="个税">-¥ {fmtMoney(slipDetail.tax)}</Descriptions.Item>
+            </Descriptions>
+            <Title level={5}>分项（含计算公式——工资可解释）</Title>
+            <Table
+              rowKey="code"
+              size="small"
+              pagination={false}
+              dataSource={slipDetail.items}
+              columns={[
+                { title: '项目', dataIndex: 'name', width: 100 },
+                { title: '金额', dataIndex: 'amount', width: 100,
+                  render: (v: string, r) => (
+                    <span style={{ color: r.item_type === 'deduction' ? '#cf1322' : undefined }}>
+                      {r.item_type === 'deduction' ? '-' : ''}¥ {fmtMoney(v)}
+                    </span>
+                  ) },
+                { title: '公式', dataIndex: 'formula',
+                  render: (f: string | null) => f ? <Text code style={{ fontSize: 12 }}>{f}</Text> : '-' },
+              ]}
+            />
+          </>
+        )}
+      </Modal>
+    </div>
+  )
+}

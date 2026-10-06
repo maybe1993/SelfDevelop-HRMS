@@ -39,6 +39,7 @@ export function AppShell({ user, onLogout, children }: Props) {
   // 无权限的菜单直接不显示，而不是灰化——避免用户点了才知道没权限
   const items = [
     { key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> },
+    { key: '/portal', icon: <UserOutlined />, label: <Link to="/portal">员工中心</Link> },
     ...(isSuper || user.permissions.includes('employee:read')
       ? [{
           key: '/hr',
