@@ -286,7 +286,10 @@ async def my_todo(
     portal:access 权限（审批人是被授予该权限的角色成员）。
     """
     if not principal.has_permission("portal:access"):
-        raise Forbidden("当前账号没有待办审批权限（portal:access）。")
+        raise Forbidden(
+            "portal:access",
+            "当前账号没有待办审批权限（portal:access）。",
+        )
     rows = (await db.execute(
         select(FlowNodeInstance, FlowInstance)
         .join(FlowInstance, FlowInstance.id == FlowNodeInstance.instance_id)
@@ -337,7 +340,10 @@ async def act_on_todo(
 ) -> dict:
     """审批动作：通过/驳回。只允许节点 assignee 本人操作。"""
     if not principal.has_permission("portal:access"):
-        raise Forbidden("当前账号没有待办审批权限（portal:access）。")
+        raise Forbidden(
+            "portal:access",
+            "当前账号没有待办审批权限（portal:access）。",
+        )
     node = await db.get(FlowNodeInstance, node_id)
     if node is None or node.assignee_id != principal.user_id:
         raise NotFound("待办不存在")
