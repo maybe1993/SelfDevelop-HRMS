@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -484,6 +484,33 @@ async def calculate(
             },
         )
         await db.execute(stmt_detail)
+
+        # 明细项（可解释性载体）：每个薪资项的金额与所用公式都要落库。
+        # 先删后插保证幂等——重复试算不会堆积重复明细。
+        # 关联方式：payroll_detail 的唯一键是 (task_id, employee_id)。
+        await db.execute(
+            delete(PayrollDetailItem).where(
+                PayrollDetailItem.detail_id == PayrollDetail.id,
+                PayrollDetail.task_id == task.id,
+                PayrollDetail.employee_id == emp.id,
+            )
+        )
+        detail_row = (
+            await db.execute(
+                select(PayrollDetail.id).where(
+                    PayrollDetail.task_id == task.id,
+                    PayrollDetail.employee_id == emp.id,
+                )
+            )
+        ).scalar_one()
+        for it in summary.items:
+            db.add(PayrollDetailItem(
+                detail_id=detail_row,
+                item_code=it.code, item_name=it.name,
+                amount=it.amount, item_type=it.item_type,
+                formula_used=it.formula, rule_version=task.rule_version,
+            ))
+
         total_net += summary.net_pay
         total_tax += summary.tax
         computed += 1
