@@ -315,10 +315,14 @@ async def generate_paper_api(
         for t, by_diff in payload.quotas.items()
     })
 
-    seed = payload.seed if payload.seed is not None else (
-        await db.execute(select(func.max(ExamPaper.id))).scalar_one_or_none() or 0
-    ) * 7919 + int(payload.course_id) * 104729 + len(payload.title)
-    seed = abs(seed) % (2 ** 31)
+    if payload.seed is not None:
+        seed = payload.seed
+    else:
+        max_id = (await db.execute(
+            select(func.max(ExamPaper.id))
+        )).scalar_one() or 0
+        seed = abs(max_id * 7919 + payload.course_id * 104729
+                   + len(payload.title)) % (2 ** 31)
 
     try:
         ids, used_seed = generate_paper(pool, spec, seed=seed)
