@@ -115,9 +115,11 @@ async def create_plan(
         raise NotFound("课程不存在")
     if c.status != "published":
         raise NotFound("课程尚未发布，不能排培训计划")
+    from datetime import date as _date
+
     p = TrainingPlan(
         course_id=c.id, title=payload.title,
-        training_date=payload.training_date,
+        training_date=_date.fromisoformat(payload.training_date),
         location=payload.location, capacity=payload.capacity,
     )
     db.add(p)
