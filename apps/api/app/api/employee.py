@@ -270,8 +270,12 @@ async def my_request_detail(
 async def my_todo(
     db: DbSession, principal: CurrentPrincipal
 ) -> list[dict]:
-    """待我审批的节点（员工端首页待办卡片 + HR 审批共用）。"""
-    await _require_employee(db, principal)
+    """待我审批的节点（员工端首页待办卡片 + HR 审批共用）。
+
+    注意：**不要求关联员工**——管理员账号（employee_id=None）
+    也可能是指定的审批人，按 user_id 匹配即可。
+    """
+    pass
     rows = (await db.execute(
         select(FlowNodeInstance, FlowInstance)
         .join(FlowInstance, FlowInstance.id == FlowNodeInstance.instance_id)
