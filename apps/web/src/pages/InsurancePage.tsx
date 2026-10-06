@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
+  Alert, App, Button, Card, DatePicker, Form, Input, InputNumber,
   Modal, Segmented, Select, Space, Table, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
