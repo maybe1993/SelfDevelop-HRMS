@@ -112,3 +112,38 @@ def register_failure(
 def register_success() -> tuple[int, datetime | None]:
     """登录成功：清零失败计数与锁定。"""
     return 0, None
+
+
+# Origin/Host 端口比较用：显式端口号缺省时按 scheme 的默认端口处理
+DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def is_same_origin(origin: str, host_header: str | None) -> bool:
+    """判断 Origin 是否与请求的 Host 头同源（scheme 之外的 host[:port] 一致）。
+
+    CSRF 防御的同源放行规则：浏览器发出的同源请求会携带本站 Origin，
+    天然可信；跨域伪造请求的 Origin 是攻击者站点，与 Host 必然不同。
+    scheme 不参与比较——反向代理终止 TLS 时 Origin 是 https 而
+    Host/上游是 http，属同一站点。
+
+    任一侧畸形（无法解析、缺 host、端口非法）一律返回 False（fail-closed）。
+    """
+    from urllib.parse import urlsplit
+
+    if not origin or not host_header:
+        return False
+    try:
+        o = urlsplit(origin)
+        h = urlsplit(f"//{host_header}", scheme="http")
+        origin_port = o.port or DEFAULT_PORTS.get(o.scheme)
+        host_port = h.port or DEFAULT_PORTS.get(h.scheme or "http")
+    except ValueError:
+        return False
+    return bool(
+        o.scheme
+        and o.netloc
+        and h.hostname
+        and o.hostname is not None
+        and o.hostname == h.hostname
+        and origin_port == host_port
+    )

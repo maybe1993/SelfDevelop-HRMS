@@ -21,7 +21,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
-from app.models.system import Permission, Role
+from app.core.cache import get_redis
+from app.core.session import invalidate_sessions_for_users
+from app.models.system import Permission, Role, UserRole
 
 router = APIRouter(prefix="/api/v1", tags=["rbac"])
 
@@ -164,11 +166,19 @@ async def grant_role_permissions(
                      "VALUES (:r, :p) ON CONFLICT DO NOTHING"),
                 {"r": role_id, "p": pid})
     await db.commit()
+
+    # 服务端权威：会话里缓存了 permission_codes，授权变更必须即时生效。
+    # 使该角色全部用户的现有会话失效，强制重新登录装载新权限。
+    affected = (
+        await db.execute(select(UserRole.user_id).where(UserRole.role_id == role_id))
+    ).scalars().all()
+    invalidated = await invalidate_sessions_for_users(get_redis(), affected)
+
     return {
         "role_id": role_id,
         "permission_codes": sorted(payload.permission_codes),
         "message": (
             f"角色「{role.name}」权限已更新为 {len(payload.permission_codes)} 项。"
-            f"相关用户重新登录后生效。"
+            + (f"已强制下线 {invalidated} 个在线会话，重新登录后生效。" if invalidated else "相关用户重新登录后生效。")
         ),
     }

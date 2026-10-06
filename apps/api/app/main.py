@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
+from app.core.security import is_same_origin
 from app.api.attendance import router as attendance_router
 from app.api.scheduling import router as scheduling_router
 from app.api.auth import ApiError, router as auth_router
@@ -94,6 +95,11 @@ async def csrf_origin_guard(request: Request, call_next):
     2. Origin 校验必须用 urlsplit 分别比对 scheme/host/port，
        **禁止字符串前缀匹配**（否则 evil.com.attacker.com 可绕过）。
     3. 畸形 URL 一律拒绝（fail-closed）。
+    4. 同源请求（Origin == 本站 scheme://host[:port]）天然放行：
+       部署域名单独写在 CORS_ORIGINS 里容易遗漏（服务器实测踩坑：
+       .env 只配了 localhost，导致 IP 访问时改密/登出全被 403）。
+       同源判定与 CORS 不同源攻击的判定一致，不构成绕面。
+       跨域白名单仍以 CORS_ORIGINS 为准。
     """
     if request.method in SAFE_METHODS:
         return await call_next(request)
@@ -105,9 +111,6 @@ async def csrf_origin_guard(request: Request, call_next):
 
     settings_ = get_settings()
     allowed = set(settings_.CORS_ORIGINS)
-    if not allowed:
-        # 未配置来源时放行仅限无 Origin 的服务端/脚本调用（测试环境用）
-        return await call_next(request)
 
     origin = request.headers.get("Origin")
     if origin:
@@ -118,8 +121,18 @@ async def csrf_origin_guard(request: Request, call_next):
         if not parts.scheme or not parts.netloc:
             return JSONResponse({"code": "CSRF_INVALID", "message": "请求来源无效"}, status_code=status.HTTP_403_FORBIDDEN)
         origin_key = f"{parts.scheme}://{parts.netloc}"
-        if origin_key not in allowed:
-            return JSONResponse({"code": "CSRF_FORBIDDEN", "message": "请求来源不被允许"}, status_code=status.HTTP_403_FORBIDDEN)
+
+        # 同源放行：Origin 的 host[:port] 与请求 Host 头一致，即本站页面
+        # 发出的请求（反向代理场景下 Host 头由 nginx 的 $host 透传）。
+        if is_same_origin(origin, request.headers.get("host")):
+            return await call_next(request)
+
+        # 显式白名单放行（跨域部署场景）；未配置时退回仅同源策略
+        if origin_key in allowed:
+            return await call_next(request)
+        # 带 Origin 且不同源的请求一律拒绝（fail-closed）：
+        # 白名单为空时也拒绝，仅放行无 Origin 的服务端/脚本调用
+        return JSONResponse({"code": "CSRF_FORBIDDEN", "message": "请求来源不被允许"}, status_code=status.HTTP_403_FORBIDDEN)
 
     # 双提交：header 中的 CSRF token 必须与 cookie 一致
     cookie_token = request.cookies.get("csrf_token")

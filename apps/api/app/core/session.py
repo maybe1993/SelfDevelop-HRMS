@@ -73,9 +73,51 @@ async def load_session(redis, session_id: str) -> dict | None:
         return None
 
 
-async def invalidate_session(redis, session_id: str) -> None:
-    """注销/撤销会话（登出、管理员强制下线、权限变更后失效）。"""
-    await redis.delete(session_key(session_id), csrf_key(session_id))
+async def invalidate_session(redis, *session_ids: str) -> None:
+    """注销/撤销会话（登出、管理员强制下线、权限变更后失效）。
+
+    支持批量：一次往返删除多个会话键及其 CSRF 键。
+    """
+    if not session_ids:
+        return
+    keys: list[str] = []
+    for sid in session_ids:
+        keys.append(session_key(sid))
+        keys.append(csrf_key(sid))
+    await redis.delete(*keys)
+
+
+async def invalidate_sessions_for_users(
+    redis, user_ids, batch_size: int = 500
+) -> int:
+    """使指定用户的所有会话立即失效（权限变更后调用）。
+
+    会话载荷里缓存了 permission_codes（避免每请求查库），角色授权变更后
+    旧会话会带着旧权限直到过期——服务端权威原则要求变更即时生效，
+    这里扫描并删除目标用户的全部会话（CSRF 键随会话一并清理）。
+    返回失效的会话数量。
+    """
+    ids = {int(u) for u in user_ids if u is not None}
+    if not ids:
+        return 0
+    invalidated = 0
+    batch: list[str] = []
+    async for key in redis.scan_iter(match=f"{SESSION_PREFIX}*", count=200):
+        try:
+            raw = await redis.get(key)
+            payload = json.loads(raw) if raw else None
+        except (json.JSONDecodeError, TypeError):
+            payload = None
+        if payload and payload.get("user_id") in ids:
+            batch.append(key[len(SESSION_PREFIX):])
+            if len(batch) >= batch_size:
+                await invalidate_session(redis, *batch)
+                invalidated += len(batch)
+                batch = []
+    if batch:
+        await invalidate_session(redis, *batch)
+        invalidated += len(batch)
+    return invalidated
 
 
 async def touch_session(redis, session_id: str, ttl_seconds: int) -> None:

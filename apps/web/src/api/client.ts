@@ -85,12 +85,18 @@ async function request<T>(
       payload = await response.json()
     } catch {
       // 非 JSON 响应（如网关 502 HTML）：给出可行动提示而非"系统异常"
-      if (response.status === 502 || response.status === 503) {
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
         payload = {
           code: 'SERVICE_UNAVAILABLE',
-          message: '服务暂时不可用，正在自动重试。若持续失败请联系管理员。',
+          message: '服务暂时不可用，请刷新页面重试。若持续失败请联系管理员。',
         }
       }
+    }
+    // 后端返回的 code 优先：给可读文案，前端不显示裸 code
+    if (payload.code === 'CSRF_FORBIDDEN' || payload.code === 'CSRF_INVALID') {
+      payload = { ...payload, message: '安全校验未通过，请刷新页面后重试' }
+    } else if (payload.code === 'CSRF_TOKEN_MISMATCH') {
+      payload = { ...payload, message: '页面会话已过期，请刷新页面后重试' }
     }
     throw new ApiError(response.status, payload)
   }

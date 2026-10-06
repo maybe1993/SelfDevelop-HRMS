@@ -86,5 +86,5 @@ export const insuranceApi = {
       `/v1/insurance/enrollments/${enrollmentId}/close?effective_to=${effectiveTo}`,
     ),
   previewMonth: (period: string) =>
-    api.get<InsurancePreviewRow[]>(`/v1/insurance/preview?period=${period}`),
+    api.post<InsurancePreviewRow[]>(`/v1/insurance/preview?period=${period}`),
 }
