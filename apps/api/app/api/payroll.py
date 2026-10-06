@@ -1060,7 +1060,7 @@ async def issue_task_payslips(
 async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     """员工端：我的工资条（只看自己的，数据权限收紧到本人）。"""
     if principal.employee_id is None:
-        raise Forbidden("未关联员工，无法查看工资条")
+        raise Forbidden("portal:access", "未关联员工，无法查看工资条")
 
     rows = (
         await db.execute(
@@ -1106,7 +1106,7 @@ async def my_payslip_detail(
 ) -> dict:
     """员工端：工资条明细（含每个薪资项与公式——工资要可解释）。"""
     if principal.employee_id is None:
-        raise Forbidden("未关联员工，无法查看工资条")
+        raise Forbidden("portal:access", "未关联员工，无法查看工资条")
 
     detail = await db.get(PayrollDetail, detail_id)
     # INV-041：别人的工资单一律 404，不泄露存在性
