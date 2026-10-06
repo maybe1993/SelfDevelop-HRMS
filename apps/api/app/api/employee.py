@@ -18,7 +18,7 @@ from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.approval import (
@@ -351,11 +351,25 @@ async def act_on_todo(
     )
     if node_done:
         node.status = node.status if node.status == "rejected" else "approved"
-        new_status = next_status(inst.status, payload.action)
-        inst.status = new_status or inst.status
         inst.action_count += 1
-        if inst.status in ("approved", "rejected"):
+        if node.status == "rejected":
+            inst.status = "rejected"
             inst.finished_at = now
+        else:
+            # 通过：若无其它待审节点（单节点/全通过），实例完成
+            remaining = (
+                await db.execute(
+                    select(func.count(FlowNodeInstance.id)).where(
+                        FlowNodeInstance.instance_id == inst.id,
+                        FlowNodeInstance.status == "pending",
+                        FlowNodeInstance.id != node.id,
+                    )
+                )
+            ).scalar_one()
+            if remaining == 0:
+                inst.status = "approved"
+                inst.finished_at = now
+            # 否则保持 pending（还有节点未审）
 
     db.add(FlowActionLog(
         instance_id=inst.id, node_instance_id=node.id,
