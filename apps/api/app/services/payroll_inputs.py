@@ -6,8 +6,8 @@
 所以每个字段的来源和口径都写清楚，且单位统一（天/分钟/系数）。
 
 关键口径（用户已确认）：
-- 月工作日 21.71、每日 8 小时 → 算日薪、时薪
-- 月计薪天数 21.75 → **仅**用于加班费基数（法定口径），不可混用
+- 月工作日统一 21.75（2026-10-06 用户更新：单一基数，不再区分 21.71/21.75）
+- 每日 8 小时 → 算日薪、时薪；加班费基数同为 21.75
 - 加班 1.5 / 2 / 3 倍 → 工作日 / 休息日 / 法定节假日
 """
 from __future__ import annotations
@@ -92,7 +92,7 @@ def build_payroll_fields(
     profile,
     attendance: MonthlyAttendance,
     period: str,
-    standard_workdays: Decimal = Decimal("21.71"),
+    standard_workdays: Decimal = Decimal("21.75"),
     daily_work_hours: Decimal = Decimal("8"),
     monthly_salary_days: Decimal = Decimal("21.75"),
     si_employee: Decimal = Decimal("0"),
@@ -120,7 +120,7 @@ def build_payroll_fields(
         )
 
     d_rate = daily_rate(monthly, standard_workdays) if monthly > 0 else Decimal("0")
-    # 时薪用 21.71；加班费另用 21.75 作基数（法定口径，不可混用）
+    # 时薪与加班费同基数 21.75（单基数口径）
     h_rate = (
         hourly_rate(monthly, standard_workdays, daily_work_hours)
         if monthly > 0

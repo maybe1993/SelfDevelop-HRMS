@@ -180,7 +180,7 @@ class TestPayrollRealFormulas:
     def test_hourly_rate_formula(self):
         result = evaluate_expression(
             "ROUND(base_salary / workdays / daily_hours, 2)",
-            {"base_salary": Decimal(21710), "workdays": Decimal("21.71"),
+            {"base_salary": Decimal(21750), "workdays": Decimal("21.75"),
              "daily_hours": Decimal(8)},
         )
         assert result == Decimal("125.00")

@@ -1,8 +1,7 @@
 """薪资折算基准测试。
 
-对应用户 2026-10-05 确认的口径：
-- 考勤/日薪折算月工作日 = 21.71（可配置）
-- 加班费基数 = 月计薪天数 21.75（法定，与上面区分）
+对应用户口径（2026-10-06 更新为单基数）：
+- 月工作日 = 21.75（可配置，日薪折算与加班费基数共用）
 - 日标准工时 = 8
 - 加班倍率：工作日 1.5 / 休息日 2 / 法定节假日 3
 """
@@ -25,12 +24,12 @@ from app.services.payroll_basis import (
 
 
 class TestBasisConstants:
-    def test_standard_workdays_is_21_71(self):
-        """用户确认：考勤按 21.71 天/月。"""
-        assert STANDARD_WORKDAYS == Decimal("21.71")
+    def test_standard_workdays_is_21_75(self):
+        """用户 2026-10-06 更新：月工作日统一 21.75（原 21.71 作废）。"""
+        assert STANDARD_WORKDAYS == Decimal("21.75")
 
     def test_monthly_salary_days_is_21_75(self):
-        """加班费基数为法定月计薪天数 21.75，与日薪折算的 21.71 区分。"""
+        """加班费基数同为 21.75（单基数口径，与日薪折算一致）。"""
         assert MONTHLY_SALARY_DAYS == Decimal("21.75")
 
     def test_daily_work_hours_is_8(self):
@@ -49,8 +48,8 @@ class TestBasisConstants:
 
 
 class TestDailyRate:
-    def test_daily_rate_uses_21_71(self):
-        base = Decimal("21710")  # 月薪 21710 元 → 日薪 1000
+    def test_daily_rate_uses_21_75(self):
+        base = Decimal("21750")  # 21.75 × 1000 → 日薪 1000
         assert daily_rate(base) == Decimal("1000.00")
 
     def test_daily_rate_precision_is_2dp(self):
@@ -59,8 +58,8 @@ class TestDailyRate:
 
 
 class TestHourlyRate:
-    def test_hourly_rate_uses_21_71_and_8_hours(self):
-        base = Decimal("21710")
+    def test_hourly_rate_uses_21_75_and_8_hours(self):
+        base = Decimal("21750")
         assert hourly_rate(base) == Decimal("125.00")
 
     def test_zero_base_is_zero(self):
@@ -92,10 +91,10 @@ class TestAbsentDeduction:
     def test_two_day_absence_deducts_two_days(self):
         from app.services.payroll_basis import absent_deduction
 
-        # 21710 / 21.71 = 1000/天，缺勤 2 天
-        assert absent_deduction(Decimal("21710"), 2) == Decimal("2000.00")
+        # 21750 / 21.75 = 1000/天，缺勤 2 天
+        assert absent_deduction(Decimal("21750"), 2) == Decimal("2000.00")
 
     def test_zero_absence_is_zero(self):
         from app.services.payroll_basis import absent_deduction
 
-        assert absent_deduction(Decimal("21710"), 0) == Decimal("0.00")
+        assert absent_deduction(Decimal("21750"), 0) == Decimal("0.00")

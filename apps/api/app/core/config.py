@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     )
 
     # --- 薪资基准（可配置，勿硬编码）---
-    STANDARD_WORKDAYS: float = Field(default=21.71, gt=0, description="月工作日，用于日薪折算")
+    STANDARD_WORKDAYS: float = Field(default=21.75, gt=0, description="月工作日，用于日薪折算")
     MONTHLY_SALARY_DAYS: float = Field(default=21.75, gt=0, description="月计薪天数，仅用于加班费基数")
     DAILY_WORK_HOURS: float = Field(default=8.0, gt=0)
     CURRENCY: str = "CNY"

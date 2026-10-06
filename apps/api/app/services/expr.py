@@ -129,7 +129,7 @@ class Parser:
 
         必须委托给 parse_binary(1) 处理整个优先级链。
         若在此处自行循环，右操作数会以同优先级继续递归，
-        导致 a/b/c 被解析成 a/(b/c)（服务器实测发现：21710/21.71/8 算成 8000）。
+        导致 a/b/c 被解析成 a/(b/c)（服务器实测发现：21750/21.75/8 会算成 8000）。
         """
         if depth > MAX_DEPTH:
             raise ExpressionError(f"表达式嵌套过深（>{MAX_DEPTH}）")

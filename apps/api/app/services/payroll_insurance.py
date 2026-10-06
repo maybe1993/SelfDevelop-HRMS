@@ -178,7 +178,7 @@ def prorate(amount: Decimal, factor: Decimal) -> Decimal:
 
 
 def daily_rate(monthly_salary: Decimal, standard_workdays: Decimal) -> Decimal:
-    """日薪 = 月薪 ÷ 月工作日（21.71 可配置）。"""
+    """日薪 = 月薪 ÷ 月工作日（21.75 可配置）。"""
     if standard_workdays <= 0:
         raise PayrollBasisError(f"月工作日必须大于 0，收到 {standard_workdays}")
     return q2(monthly_salary / standard_workdays)
@@ -188,8 +188,7 @@ def hourly_rate(monthly_salary: Decimal, standard_workdays: Decimal,
                 daily_work_hours: Decimal) -> Decimal:
     """时薪 = 日薪 ÷ 每日标准工时。
 
-    注意：加班费另用 21.75 作为月计薪天数（法定口径），
-    与折算用的 21.71 不同，两者不可混用。
+    加班费基数与折算统一用 21.75（2026-10-06 单基数口径）。
     """
     if daily_work_hours <= 0:
         raise PayrollBasisError(f"每日标准工时必须大于 0，收到 {daily_work_hours}")

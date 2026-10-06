@@ -84,7 +84,7 @@ graph TD
 
 详见 `docs/design/payroll-engine.md` §3。核心：`salary_scheme`、`salary_item`、`employee_salary_archive`、`payroll_task`、`payroll_detail`、`payroll_detail_item`、`tax_ledger`、`piecework_*`、`payslip_issue`、`payroll_adjustment`。
 
-> **新增（用户确认）**：`employee_salary_archive.annual_salary` 为**每人**年薪总额；`payroll_setting.standard_workdays` 默认 **21.71**。
+> **新增（用户确认）**：`employee_salary_archive.annual_salary` 为**每人**年薪总额；`payroll_setting.standard_workdays` 默认 **21.75**（2026-10-06 统一单基数，原 21.71 作废）。
 
 ### 2.5 社保福利
 
@@ -189,7 +189,7 @@ graph TD
 | INV-026 | 计算必须快照输入与规则版本 | 历史工资不可解释 |
 | INV-027 | 社保基数必须被上下限 clamp | 缴纳违规 |
 | INV-028 | 年薪金额逐人存储，不使用统一方案金额 | 部分人薪资错误 |
-| INV-029 | 折算月工作日来自配置（默认 21.71），不得硬编码 | 政策调整需改代码 |
+| INV-029 | 折算月工作日来自配置（默认 21.75，单基数），不得硬编码 | 政策调整需改代码 |
 
 ### 审批
 | ID | 不变式 | 违反后果 |

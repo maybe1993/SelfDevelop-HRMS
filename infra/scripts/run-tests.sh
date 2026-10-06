@@ -27,15 +27,15 @@ from app.services.payroll_basis import (
     STANDARD_WORKDAYS, MONTHLY_SALARY_DAYS, OVERTIME_MULTIPLIERS,
     daily_rate, hourly_rate, daily_rate_for_annual,
 )
-assert STANDARD_WORKDAYS == Decimal('21.71'), STANDARD_WORKDAYS
+assert STANDARD_WORKDAYS == Decimal('21.75'), STANDARD_WORKDAYS
 assert MONTHLY_SALARY_DAYS == Decimal('21.75')
 assert [str(OVERTIME_MULTIPLIERS[k]) for k in ('workday','restday','holiday')] == ['1.5','2','3']
-assert daily_rate(Decimal('21710')) == Decimal('1000.00')
-assert hourly_rate(Decimal('21710')) == Decimal('125.00')
+assert daily_rate(Decimal('21750')) == Decimal('1000.00')
+assert hourly_rate(Decimal('21750')) == Decimal('125.00')
 a = daily_rate_for_annual(Decimal('240000'), Decimal('0.5'))
 b = daily_rate_for_annual(Decimal('360000'), Decimal('0.5'))
 assert a != b, '年薪逐人不同却算出相同结果'
-print(f'  月工作日 {STANDARD_WORKDAYS} | 日薪 {daily_rate(Decimal("21710"))} | 时薪 {hourly_rate(Decimal("21710"))}')
+print(f'  月工作日 {STANDARD_WORKDAYS} | 日薪 {daily_rate(Decimal("21750"))} | 时薪 {hourly_rate(Decimal("21750"))}')
 print(f'  年薪 24万 -> 日薪 {a} ；36万 -> 日薪 {b} （逐人不同 ✅）')
 print('  全部口径校验通过')
 "

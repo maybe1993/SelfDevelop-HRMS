@@ -17,7 +17,7 @@
 | `(2 + 3) * 4` | 20 | 括号 |
 | `100 - 10 - 5` | 85 | **左结合**（非 95） |
 | `100 / 10 / 2` | 5 | **左结合**（非 20） |
-| `21710 / 21.71 / 8` | 125.0000 | **左结合**（右结合会得 8000） |
+| `21750 / 21.75 / 8` | 125.0000 | **左结合**（右结合会得 8000） |
 | `5 > 3 and 2 < 4` | True | |
 | `1 > 2 or 2 < 4` | True | **`or` 不得当 `and`** |
 | `1 > 2 and 3 > 2` | False | |
@@ -28,10 +28,10 @@
 
 ## 2. 薪资计算（用户确认口径）
 
-### 2.1 时薪（21.71 月工作日）
+### 2.1 时薪（21.75 月工作日，2026-10-06 起单基数）
 
 ```
-输入：base_salary=21710, workdays=21.71, daily_hours=8
+输入：base_salary=21750, workdays=21.75, daily_hours=8
 公式：ROUND(base_salary / workdays / daily_hours, 2)
 期望：125.00
 ```
@@ -39,7 +39,7 @@
 ### 2.2 日薪
 
 ```
-输入：base_salary=21710
+输入：base_salary=21750
 公式：ROUND(base_salary / workdays, 2)
 期望：1000.00
 ```
@@ -56,8 +56,8 @@
 ### 2.4 年薪折算日薪（逐人不同）
 
 ```
-输入：annual_salary=240000, proration=0.5  → 460.62
-输入：annual_salary=360000, proration=0.5  → 690.93
+输入：annual_salary=240000, proration=0.5  → 459.77
+输入：annual_salary=360000, proration=0.5  → 689.66
 公式：ROUND(annual_salary * proration / 12 / workdays, 2)
 两者必须不同——这是"年薪逐人可配"的验证点。
 ```

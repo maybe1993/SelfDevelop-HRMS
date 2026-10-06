@@ -115,13 +115,13 @@ class TestComputeInsurance:
 
 
 class TestDailyHourlyRate:
-    """用户确认口径：21.71 天/月、8 小时/天。"""
+    """用户口径：21.75 天/月（2026-10-06 统一单基数）、8 小时/天。"""
 
     def test_daily_rate(self):
-        assert daily_rate(D("21710"), D("21.71")) == D("1000.00")
+        assert daily_rate(D("21750"), D("21.75")) == D("1000.00")
 
     def test_hourly_rate(self):
-        assert hourly_rate(D("21710"), D("21.71"), D("8")) == D("125.00")
+        assert hourly_rate(D("21750"), D("21.75"), D("8")) == D("125.00")
 
     def test_daily_rate_zero_workdays_rejected(self):
         with pytest.raises(PayrollBasisError):
@@ -129,11 +129,11 @@ class TestDailyHourlyRate:
 
     def test_hourly_rate_zero_hours_rejected(self):
         with pytest.raises(PayrollBasisError):
-            hourly_rate(D("10000"), D("21.71"), D("0"))
+            hourly_rate(D("10000"), D("21.75"), D("0"))
 
     def test_annual_differ_per_person(self):
         """年薪逐人不同 → 日薪必须不同（用户明确要求）。"""
-        assert daily_rate(D("240000") / 12, D("21.71")) != daily_rate(D("360000") / 12, D("21.71"))
+        assert daily_rate(D("240000") / 12, D("21.75")) != daily_rate(D("360000") / 12, D("21.75"))
 
 
 class TestProration:
@@ -149,7 +149,7 @@ class TestProration:
     ) -> Workload:
         return Workload(
             work_date="2026-10-05",
-            standard_workdays=standard_workdays or D("21.71"),
+            standard_workdays=standard_workdays or D("21.75"),
             daily_work_hours=daily_work_hours or D("8"),
             actual_work_minutes=actual_work_minutes,
             standard_minutes=standard_minutes,

@@ -1,8 +1,9 @@
 """薪资折算基准（纯函数，无外部依赖，可本地静态检查与单元测试）。
 
-用户 2026-10-05 确认的口径：
-- 考勤/日薪折算：**21.71 天/月**（可配置，见 settings.STANDARD_WORKDAYS）
-- 加班费基数：月计薪天数 21.75（法定，与 21.71 区分，不可混用）
+用户 2026-10-06 更新口径：**月工作日统一 21.75**（原 21.71/21.75
+双基数口径作废——用户明确要求「1 个月按 21.75 计算，不要再有 21.71」）。
+- 日薪/时薪折算：月薪 ÷ 21.75 ÷ 8
+- 加班费基数：同 21.75（单基数，不再区分）
 - 日标准工时：8 小时
 - 加班倍率：工作日 1.5 / 休息日 2 / 法定节假日 3
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 # --- 折算基准 ---
-STANDARD_WORKDAYS = Decimal("21.71")      # 月工作日：日薪折算用
+STANDARD_WORKDAYS = Decimal("21.75")      # 月工作日：日薪折算用
 MONTHLY_SALARY_DAYS = Decimal("21.75")    # 月计薪天数：加班费基数（法定）
 DAILY_WORK_HOURS = Decimal("8")           # 日标准工时
 
@@ -38,20 +39,17 @@ def _money(value: Decimal) -> Decimal:
 
 
 def daily_rate(base_salary: Decimal) -> Decimal:
-    """日薪 = 月薪 / 折算月工作日(21.71)。
-
-    注意：此处**不使用** 21.75，那是加班费基数，两者口径不同。
-    """
+    """日薪 = 月薪 / 月工作日(21.75)。"""
     return _money(Decimal(base_salary) / STANDARD_WORKDAYS)
 
 
 def hourly_rate(base_salary: Decimal) -> Decimal:
-    """时薪 = 月薪 / 21.71 / 8。"""
+    """时薪 = 月薪 / 21.75 / 8。"""
     return _money(Decimal(base_salary) / STANDARD_WORKDAYS / DAILY_WORK_HOURS)
 
 
 def daily_rate_for_annual(annual_salary: Decimal, proration_ratio: Decimal) -> Decimal:
-    """年薪折算日薪 = 年薪 × 月发放比例 / 12 / 21.71。
+    """年薪折算日薪 = 年薪 × 月发放比例 / 12 / 21.75。
 
     年薪金额逐人不同（存于员工薪资档案），由调用方传入。
     """

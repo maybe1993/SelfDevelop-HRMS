@@ -62,7 +62,7 @@ def upgrade() -> None:
             sa.Column("workday_ot_rate", sa.Numeric(6, 3), nullable=False, server_default="1.500"),
             sa.Column("restday_ot_rate", sa.Numeric(6, 3), nullable=False, server_default="2.000"),
             sa.Column("holiday_ot_rate", sa.Numeric(6, 3), nullable=False, server_default="3.000"),
-            sa.Column("standard_workdays", sa.Numeric(6, 2), nullable=False, server_default="21.71"),
+            sa.Column("standard_workdays", sa.Numeric(6, 2), nullable=False, server_default="21.75"),
             sa.Column("daily_work_hours", sa.Numeric(6, 2), nullable=False, server_default="8.00"),
             sa.Column("status", sa.String(16), nullable=False, server_default="active"),
             sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),

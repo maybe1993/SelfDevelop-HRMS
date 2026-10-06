@@ -154,17 +154,21 @@ class TestBuildFields:
         assert a["base_salary"] != b["base_salary"]
 
     def test_daily_rate_21_71(self):
-        """20000 ÷ 21.71 = 921.23... → 量化到分。"""
+        """20000 ÷ 21.75 = 919.54... → 量化到分。
+
+        断言必须对齐量化口径：daily_rate 返回分位量化值，
+        裸除法是 28 位有效数字，两者永不相等。
+        """
         f = build_payroll_fields(
             profile=Profile(monthly_salary=D("20000")),
             attendance=MonthlyAttendance(scheduled_days=22), period="2026-10")
-        assert f["daily_rate"] == D("20000") / D("21.71")
+        assert f["daily_rate"] == (D("20000") / D("21.75")).quantize(D("0.01"))
 
     def test_hourly_rate(self):
         f = build_payroll_fields(
             profile=Profile(monthly_salary=D("20000")),
             attendance=MonthlyAttendance(scheduled_days=22), period="2026-10")
-        expected = (D("20000") / D("21.71") / D("8")).quantize(D("0.01"))
+        expected = (D("20000") / D("21.75") / D("8")).quantize(D("0.01"))
         assert f["hourly_rate"] == expected
 
     def test_overtime_pay_computed(self):
@@ -241,12 +245,12 @@ class TestBuildFields:
         for k, v in f.items():
             assert isinstance(v, D), f"字段 {k} 是 {type(v)}，应为 Decimal"
 
-    def test_two_rate_denominators_not_mixed(self):
-        """21.71 用于日/时薪，21.75 仅作加班费基数——不可混用。"""
+    def test_single_denominator_21_75(self):
+        """用户 2026-10-06：单基数 21.75，日/时薪与加班费共用。"""
         f = build_payroll_fields(
-            profile=Profile(monthly_salary=D("21710")),
+            profile=Profile(monthly_salary=D("21750")),
             attendance=MonthlyAttendance(scheduled_days=22), period="2026-10")
-        assert f["standard_workdays"] == D("21.71")
+        assert f["standard_workdays"] == D("21.75")
         assert f["monthly_salary_days"] == D("21.75")
 
 
@@ -273,10 +277,10 @@ class TestFormulaIntegration:
                        formula="daily_rate * actual_days", item_type="income"),
         ]
         f = build_payroll_fields(
-            profile=Profile(monthly_salary=D("21710")),
+            profile=Profile(monthly_salary=D("21750")),
             attendance=MonthlyAttendance(scheduled_days=22), period="2026-10")
         s = run_payroll(items, f)
-        # 1000/天 × 22 天 = 22000
+        # 21750/21.75 = 1000/天 × 22 天 = 22000
         assert s.gross_pay == D("22000.00")
 
     def test_attendance_factor_applied(self):

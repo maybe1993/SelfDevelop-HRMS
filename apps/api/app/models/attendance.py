@@ -192,9 +192,9 @@ class AttendanceRule(Base, TimestampMixin):
         Numeric(6, 3), nullable=False, default=Decimal("3.0")
     )
 
-    # 折算口径（可配置，默认 21.71 天 / 8 小时）
+    # 折算口径（可配置，默认 21.75 天 / 8 小时）
     standard_workdays: Mapped[Decimal] = mapped_column(
-        Numeric(6, 2), nullable=False, default=Decimal("21.71")
+        Numeric(6, 2), nullable=False, default=Decimal("21.75")
     )
     daily_work_hours: Mapped[Decimal] = mapped_column(
         Numeric(6, 2), nullable=False, default=Decimal("8.00")
