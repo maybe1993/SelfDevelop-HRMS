@@ -49,6 +49,7 @@ export interface TrainingEnrollment {
 export interface ExamQuestionItem {
   id: number
   course_id: number | null
+  course_name?: string | null
   question_type: string
   stem: string
   options: string[] | null
@@ -62,6 +63,17 @@ export interface GeneratedPaper {
   question_count: number
   question_ids: number[]
   message: string
+}
+
+/** W12 用户反馈④：试卷列表行 */
+export interface PaperListItem {
+  id: number
+  title: string
+  course_id: number
+  course_name: string | null
+  question_count: number
+  seed: number
+  created_at: string | null
 }
 
 export const trainingApi = {
@@ -166,6 +178,8 @@ export const trainingApi = {
     quotas: Record<string, Record<string, number>>
     seed?: number
   }) => api.post<GeneratedPaper>('/v1/training/papers/generate', body),
+  /* W12 用户反馈④：试卷列表 */
+  listPapers: () => api.get<PaperListItem[]>('/v1/training/papers'),
   getPaper: (paperId: number) =>
     api.get<{
       paper_id: number

@@ -37,6 +37,12 @@ export interface LeaveTypeConfig {
   annual_quota: string | null
   quota_mode: string
   allow_half_day: boolean
+  /** W12 用户反馈⑪：假期规则 */
+  gender_limit?: string
+  min_unit?: string
+  max_continuous_days?: number
+  advance_notice_days?: number
+  require_proof?: boolean
   remark: string | null
   status: string
 }
@@ -78,6 +84,53 @@ export interface RecordRow {
   exceptions: string | null
 }
 
+/** W12 用户反馈⑫：考勤专项记录行（加班/出差/外出/调休） */
+export interface SpecialRecordRow {
+  id: number
+  employee_id: number
+  employee_name: string
+  employee_no: string
+  special_type: string
+  special_type_label: string
+  start_date: string
+  end_date: string
+  start_time: string
+  end_time: string
+  hours: number | null
+  destination: string | null
+  reason: string | null
+  status: string
+}
+
+/** W12 用户反馈⑬：日报行详情 */
+export interface RecordDetail {
+  record: RecordRow & { shift_name: string | null }
+  punches: {
+    id: number
+    punch_type: string
+    time: string
+    source_system: string
+    manually_corrected: boolean
+    remark: string | null
+  }[]
+  leaves: {
+    id: number
+    leave_type: string
+    start_time: string
+    end_time: string
+    status: string
+    reason: string | null
+  }[]
+  specials: {
+    id: number
+    special_type: string
+    special_type_label: string
+    hours: number | null
+    destination: string | null
+    reason: string | null
+  }[]
+}
+
 interface ShiftWriteBody {
   code: string
   name: string
@@ -100,6 +153,12 @@ interface LeaveTypeWriteBody {
   annual_quota?: number | null
   quota_mode?: string
   allow_half_day?: boolean
+  /** W12 用户反馈⑪：假期规则 */
+  gender_limit?: string
+  min_unit?: string
+  max_continuous_days?: number
+  advance_notice_days?: number
+  require_proof?: boolean
   remark?: string
 }
 
@@ -128,6 +187,20 @@ export const schedulingApi = {
   /** W11：全员考勤记录总表 */
   records: (qs: string) =>
     api.get<{ total: number; items: RecordRow[] }>(`/v1/attendance/records?${qs}`),
+
+  /* ---- W12 用户反馈⑫⑬：分类记录 + 日报详情 ---- */
+
+  /** 请假记录（管理端） */
+  leaves: (qs: string) =>
+    api.get<{ total: number; items: SpecialRecordRow[] }>(`/v1/attendance/leaves?${qs}`),
+
+  /** 考勤专项记录（加班/出差/外出/调休，按类型查询） */
+  specialRecords: (qs: string) =>
+    api.get<SpecialRecordRow[]>(`/v1/attendance/special-records?${qs}`),
+
+  /** 日报行详情（打卡/请假/专项明细聚合） */
+  recordDetail: (recordId: number) =>
+    api.get<RecordDetail>(`/v1/attendance/records/${recordId}/detail`),
 
   /** 重算考勤。幂等：重复执行结果一致，HR 可放心多次点击。 */
   recalculate: (body: { start_date: string; end_date: string; employee_ids?: number[] }) =>

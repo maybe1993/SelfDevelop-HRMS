@@ -85,10 +85,13 @@ def validate_definition(definition: object) -> list[str]:
         key = node.get("id")
         if not key or not isinstance(key, str):
             errors.append(f"{label}：缺少节点 id")
+            key = node.get("key")  # W12：旧格式无 id 时回退 key（引用完整性按 key 校验）
         else:
             if key in node_keys:
                 errors.append(f"{label}：节点 id「{key}」重复")
             node_keys.add(key)
+        if node.get("key"):
+            node_keys.add(node["key"])
 
         ntype = node.get("type")
         if ntype not in VALID_NODE_TYPES:
@@ -146,16 +149,15 @@ def validate_definition(definition: object) -> list[str]:
                 except ExpressionError as exc:
                     errors.append(f"{label}：条件表达式语法错误——{exc}")
             branches = node.get("branches")
-            if not isinstance(branches, dict) or not branches:
-                errors.append(f"{label}：条件节点必须配置 branches（true/false）")
+            # W12：branches 可为空（空 = 该分支直接结束），但给了就必须是合法列表
+            if branches is not None and not isinstance(branches, dict):
+                errors.append(f"{label}：branches 必须是对象（true/false 分支）")
 
-    # 起点与终点
+    # 起点与终点（W12 用户反馈⑦：结束节点隐含，模板不再强制显式 end 节点）
     if not errors:
         first = nodes[0]
         if first.get("type") == NODE_END:
             errors.append("第一个节点不能是结束节点")
-        if not any(n.get("type") == NODE_END for n in nodes if isinstance(n, dict)):
-            errors.append("模板缺少结束节点（type=end）")
 
     # 引用完整性：条件分支指向的节点必须存在
     for idx, node in enumerate(nodes):

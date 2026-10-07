@@ -19,7 +19,9 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import (
     AttendanceShift,
+    AttendanceSpecial,
     DailyAttendance,
+    LeaveRecord,
     PunchRecord,
     ShiftSchedule,
 )
@@ -636,3 +638,164 @@ async def list_all_records(
             if r[0] or r[1] or r[2] or r[3] or r[4]
         )
     return {"total": total_filtered, "items": items}
+
+
+# ---------- W12 用户反馈⑫⑬：考勤记录分类 + 考勤日报 ----------
+
+SPECIAL_TYPE_LABELS: dict[str, str] = {
+    "overtime": "加班",
+    "business_trip": "出差",
+    "outing": "外出",
+    "compensatory": "调休",
+}
+
+
+def _fmt_minute(m: int | None) -> str:
+    """分钟数 → HH:MM。"""
+    if m is None:
+        return "-"
+    m = max(0, min(1439, m))
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+@router.get("/attendance/special-records", response_model=list[dict])
+async def list_special_records(
+    db: DbSession,
+    principal: CurrentPrincipal,
+    special_type: str = Query(..., pattern="^(overtime|business_trip|outing|compensatory)$"),
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    keyword: str | None = Query(default=None, max_length=64),
+    employee_id: int | None = Query(default=None),
+) -> list[dict]:
+    """考勤专项记录（按类型分开查看：加班/出差/外出/调休）。"""
+    if not principal.has_permission("attendance:read"):
+        raise Forbidden("attendance:read")
+
+    from app.models.system import Employee
+
+    cond = [
+        AttendanceSpecial.special_type == special_type,
+        AttendanceSpecial.start_date <= end_date,
+        AttendanceSpecial.end_date >= start_date,
+    ]
+    if employee_id is not None:
+        cond.append(AttendanceSpecial.employee_id == employee_id)
+    if keyword:
+        like = f"%{keyword}%"
+        cond.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
+
+    rows = (await db.execute(
+        select(AttendanceSpecial, Employee)
+        .join(Employee, Employee.id == AttendanceSpecial.employee_id)
+        .where(*cond)
+        .order_by(AttendanceSpecial.start_date.desc(), Employee.employee_no)
+        .limit(500)
+    )).all()
+    return [{
+        "id": s.id,
+        "employee_id": s.employee_id,
+        "employee_name": e.name,
+        "employee_no": e.employee_no,
+        "special_type": s.special_type,
+        "special_type_label": SPECIAL_TYPE_LABELS.get(s.special_type, s.special_type),
+        "start_date": s.start_date.isoformat(),
+        "end_date": s.end_date.isoformat(),
+        "start_time": _fmt_minute(s.start_minute),
+        "end_time": _fmt_minute(s.end_minute),
+        "hours": float(s.hours) if s.hours is not None else None,
+        "destination": s.destination,
+        "reason": s.reason,
+        "status": s.status,
+    } for s, e in rows]
+
+
+@router.get("/attendance/records/{record_id}/detail", response_model=dict)
+async def daily_record_detail(
+    record_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """考勤日报行详情（用户反馈⑬：每行点开看当天全部明细）。
+
+    聚合：打卡记录 + 请假记录 + 专项记录（加班/出差/外出/调休）+ 日报汇总。
+    """
+    if not principal.has_permission("attendance:read"):
+        raise Forbidden("attendance:read")
+
+    from app.models.system import Department, Employee
+
+    r = await db.get(DailyAttendance, record_id)
+    if r is None:
+        raise NotFound("考勤记录不存在")
+    emp = await db.get(Employee, r.employee_id)
+    dept = await db.get(Department, emp.department_id) if emp and emp.department_id else None
+    shift = await db.get(AttendanceShift, r.shift_id) if r.shift_id else None
+
+    punches = (await db.execute(
+        select(PunchRecord).where(
+            PunchRecord.employee_id == r.employee_id,
+            PunchRecord.work_date == r.work_date,
+        ).order_by(PunchRecord.punch_minute)
+    )).scalars().all()
+
+    leaves = (await db.execute(
+        select(LeaveRecord).where(
+            LeaveRecord.employee_id == r.employee_id,
+            LeaveRecord.start_date <= r.work_date,
+            LeaveRecord.end_date >= r.work_date,
+        )
+    )).scalars().all()
+
+    specials = (await db.execute(
+        select(AttendanceSpecial).where(
+            AttendanceSpecial.employee_id == r.employee_id,
+            AttendanceSpecial.start_date <= r.work_date,
+            AttendanceSpecial.end_date >= r.work_date,
+            AttendanceSpecial.status == "approved",
+        )
+    )).scalars().all()
+
+    return {
+        "record": {
+            "id": r.id,
+            "employee_name": emp.name if emp else None,
+            "employee_no": emp.employee_no if emp else None,
+            "department_name": dept.name if dept else None,
+            "work_date": r.work_date.isoformat(),
+            "shift_name": shift.name if shift else None,
+            "standard_minutes": r.standard_minutes,
+            "actual_minutes": r.actual_minutes,
+            "workday_ot_minutes": r.workday_ot_minutes,
+            "restday_ot_minutes": r.restday_ot_minutes,
+            "holiday_ot_minutes": r.holiday_ot_minutes,
+            "late_minutes": r.late_minutes,
+            "early_leave_minutes": r.early_leave_minutes,
+            "leave_minutes": r.leave_minutes,
+            "is_absent": r.is_absent,
+            "is_missing_punch": r.is_missing_punch,
+            "exceptions": r.exceptions,
+        },
+        "punches": [{
+            "id": p.id,
+            "punch_type": "上班" if p.punch_type == "punch_in" else "下班",
+            "time": _fmt_minute(p.punch_minute),
+            "source_system": p.source_system,
+            "manually_corrected": p.manually_corrected,
+            "remark": p.remark,
+        } for p in punches],
+        "leaves": [{
+            "id": lv.id,
+            "leave_type": lv.leave_type,
+            "start_time": _fmt_minute(lv.start_minute if lv.start_date == r.work_date else 0),
+            "end_time": _fmt_minute(lv.end_minute if lv.end_date == r.work_date else 1440),
+            "status": lv.status,
+            "reason": lv.reason,
+        } for lv in leaves],
+        "specials": [{
+            "id": sp.id,
+            "special_type": sp.special_type,
+            "special_type_label": SPECIAL_TYPE_LABELS.get(sp.special_type, sp.special_type),
+            "hours": float(sp.hours) if sp.hours is not None else None,
+            "destination": sp.destination,
+            "reason": sp.reason,
+        } for sp in specials],
+    }

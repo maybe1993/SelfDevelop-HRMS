@@ -14,8 +14,8 @@ import {
   Modal, Select, Space, Steps, Table, Tag, Typography,
 } from 'antd'
 import {
-  CheckCircleOutlined, DeleteOutlined, EditOutlined, FunctionOutlined,
-  PlusOutlined, ReloadOutlined,
+  CheckCircleOutlined, DeleteOutlined, EditOutlined,
+  PlusOutlined, ReloadOutlined, SearchOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import {
@@ -69,7 +69,6 @@ export default function PayrollPage() {
   const [itemModal, setItemModal] = useState(false)
   const [editingItem, setEditingItem] = useState<SalaryItem | null>(null)
   const [variables, setVariables] = useState<VariableGroup[]>([])
-  const [varModal, setVarModal] = useState(false)
   const [problems, setProblems] = useState<ValidateProblem[] | null>(null)
   const [period, setPeriod] = useState<string>(() => {
     const d = new Date()
@@ -138,7 +137,7 @@ export default function PayrollPage() {
     }
   }
 
-  /* ---- W11：薪资项修改 / 删除 / 变量点选 ---- */
+  /* ---- W11：薪资项修改 / 删除 / 变量点选；W12：变量面板内嵌 + 取消发布 ---- */
 
   const openItemEdit = (r: SalaryItem) => {
     setEditingItem(r)
@@ -146,6 +145,29 @@ export default function PayrollPage() {
       name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order,
     })
     setItemModal(true)
+  }
+
+  const doUnpublish = () => {
+    if (!selected) return
+    modal.confirm({
+      title: `取消发布「${selected.name}」？`,
+      content: '取消后回到草稿态，可修改薪资项与公式；修改后需重新发布才能算薪。',
+      okText: '取消发布',
+      okButtonProps: { danger: true },
+      cancelText: '返回',
+      onOk: async () => {
+        setBusy(true)
+        try {
+          const res = await payrollApi.unpublish(selected.id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '取消发布失败')
+        } finally {
+          setBusy(false)
+        }
+      },
+    })
   }
 
   const submitItem = async (values: Record<string, unknown>) => {
@@ -202,7 +224,6 @@ export default function PayrollPage() {
   }
 
   const openVarCatalog = async () => {
-    setVarModal(true)
     if (variables.length === 0) {
       try {
         setVariables(await payrollApi.variableCatalog())
@@ -426,6 +447,11 @@ export default function PayrollPage() {
                 发布方案
               </Button>
             )}
+            {selected.status === 'published' && (
+              <Button danger onClick={doUnpublish} loading={busy}>
+                取消发布
+              </Button>
+            )}
           </>
         )}
         <Button icon={<ReloadOutlined />} onClick={load} />
@@ -601,14 +627,7 @@ export default function PayrollPage() {
           </Space>
           <Form.Item
             name="formula"
-            label={
-              <Space>
-                <span>公式（点击变量插入）</span>
-                <Button size="small" icon={<FunctionOutlined />} onClick={() => void openVarCatalog()}>
-                  变量目录
-                </Button>
-              </Space>
-            }
+            label="公式（点击右侧变量直接写入）"
             extra="可视化名称对应编码：考勤_工作日加班分钟 = workday_ot_minutes；也可引用其他薪资项编码"
           >
             <Input.TextArea
@@ -616,6 +635,12 @@ export default function PayrollPage() {
               placeholder="如：base_salary * attendance_factor + total_ot_pay"
             />
           </Form.Item>
+          {/* W12 用户反馈①：变量目录内嵌编辑界面（左表右变量 + 搜索） */}
+          <VariablePanel
+            variables={variables}
+            ensureLoaded={openVarCatalog}
+            onInsert={insertVariable}
+          />
           <Space size={12}>
             <Form.Item name="item_type" label="类型" initialValue="income">
               <Select
@@ -638,39 +663,100 @@ export default function PayrollPage() {
         </Form>
       </Modal>
 
-      {/* W11：变量目录（按来源分组、可视化名称） */}
-      <Modal
-        title="公式变量目录"
-        open={varModal}
-        onCancel={() => setVarModal(false)}
-        footer={<Button onClick={() => setVarModal(false)}>关闭</Button>}
-        width={680}
-      >
-        {variables.map((g) => (
-          <div key={g.group} style={{ marginBottom: 12 }}>
-            <Tag color="blue">{g.group}</Tag>
-            <Space size={[4, 4]} wrap style={{ marginTop: 4 }}>
-              {g.items.map((v) => (
-                <span key={v.code} title={`点击插入 ${v.code}`}>
-                  <Tag.CheckableTag
-                    checked={false}
-                    onChange={() => insertVariable(v.code)}
-                    style={{
-                      border: '1px solid #d9d9d9', cursor: 'pointer',
-                      padding: '2px 8px', fontSize: 12,
-                    }}
-                  >
-                    {v.label} <Text type="secondary" style={{ fontSize: 11 }}>({v.code})</Text>
-                  </Tag.CheckableTag>
-                </span>
-              ))}
-            </Space>
-          </div>
-        ))}
-        <Text type="secondary" style={{ fontSize: 12 }}>
-          点击任一变量即插入公式输入框；显示名 = 来源_含义（如 考勤_迟到分钟）。
-        </Text>
-      </Modal>
+      {/* W12：变量面板（左侧来源表 / 右侧变量列表 / 顶部搜索） */}
+    </div>
+  )
+}
+
+/** 变量面板（左侧来源表 / 右侧变量列表 / 顶部搜索）—— 分组顺序由后端保证。 */
+
+function VariablePanel({
+  variables, ensureLoaded, onInsert,
+}: {
+  variables: VariableGroup[]
+  ensureLoaded: () => void | Promise<void>
+  onInsert: (code: string) => void
+}) {
+  const [selectedGroup, setSelectedGroup] = useState<string>('')
+  const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    if (variables.length === 0) void ensureLoaded()
+    else if (!selectedGroup) setSelectedGroup(variables[0].group)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variables])
+
+  const flat = useMemo(
+    () => variables.flatMap((g) => g.items.map((v) => ({ ...v, group: g.group }))),
+    [variables],
+  )
+
+  // 搜索命中：跨全部组；未搜索：显示选中组的变量
+  const shown = search.trim()
+    ? flat.filter((v) =>
+        v.label.toLowerCase().includes(search.trim().toLowerCase())
+        || v.code.toLowerCase().includes(search.trim().toLowerCase()))
+    : flat.filter((v) => v.group === selectedGroup)
+
+  return (
+    <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, marginBottom: 16 }}>
+      <div style={{ padding: '8px 12px 0' }}>
+        <Input
+          placeholder="搜索变量名称或编码，如 加班 / workday_ot"
+          prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+          allowClear
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          size="small"
+        />
+      </div>
+      <div style={{ display: 'flex', height: 220 }}>
+        <div
+          style={{
+            width: 128, borderRight: '1px solid #f0f0f0', overflowY: 'auto',
+            padding: 6,
+          }}
+        >
+          {variables.map((g) => (
+            <div
+              key={g.group}
+              onClick={() => { setSelectedGroup(g.group); setSearch('') }}
+              style={{
+                padding: '6px 8px', borderRadius: 4, cursor: 'pointer', fontSize: 12,
+                background: !search.trim() && g.group === selectedGroup ? '#e6f4ff' : undefined,
+                color: !search.trim() && g.group === selectedGroup ? '#1677ff' : undefined,
+                fontWeight: !search.trim() && g.group === selectedGroup ? 600 : 400,
+              }}
+            >
+              {g.group}
+              <Text type="secondary" style={{ fontSize: 11, marginLeft: 4 }}>{g.items.length}</Text>
+            </div>
+          ))}
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto', padding: 6 }}>
+          {shown.length === 0 && (
+            <Text type="secondary" style={{ fontSize: 12, padding: 8 }}>
+              {search ? '没有匹配的变量' : '该来源暂无变量'}
+            </Text>
+          )}
+          {shown.map((v) => (
+            <div
+              key={v.code}
+              onClick={() => onInsert(v.code)}
+              title={`点击插入 ${v.code}`}
+              style={{
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                padding: '5px 8px', borderRadius: 4, cursor: 'pointer', fontSize: 12,
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = '#f5f5f5')}
+              onMouseLeave={(e) => (e.currentTarget.style.background = '')}
+            >
+              <span>{v.label}</span>
+              <Text type="secondary" code style={{ fontSize: 11 }}>{v.code}</Text>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

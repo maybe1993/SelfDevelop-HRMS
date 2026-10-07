@@ -11,6 +11,7 @@ import AttendanceWorkbenchPage from './pages/AttendanceWorkbenchPage'
 import HrRosterPage from './pages/HrRosterPage'
 import ContractManagePage from './pages/ContractManagePage'
 import AttendanceRecordsPage from './pages/AttendanceRecordsPage'
+import ShiftSettingsPage from './pages/ShiftSettingsPage'
 import PayrollPage from './pages/PayrollPage'
 import InsurancePage from './pages/InsurancePage'
 import TrainingPage from './pages/TrainingPage'
@@ -103,6 +104,7 @@ export default function App() {
               <Route path="/hr/roster" element={<HrRosterPage />} />
               <Route path="/hr/contracts" element={<ContractManagePage />} />
               <Route path="/attendance/records" element={<AttendanceRecordsPage />} />
+              <Route path="/attendance/shifts" element={<ShiftSettingsPage />} />
               <Route path="/payroll" element={<PayrollPage />} />
               <Route path="/insurance" element={<InsurancePage />} />
               <Route path="/training" element={<TrainingPage />} />

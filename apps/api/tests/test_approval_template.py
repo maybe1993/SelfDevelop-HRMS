@@ -87,9 +87,10 @@ class TestStructuralErrors:
         assert any("重复" in e for e in errs)
 
     def test_missing_end_node(self):
+        """W12：结束节点隐含，模板不再强制显式 end 节点——合法且无错误。"""
         d = {"nodes": [mgr_node()]}
         errs = validate_definition(d)
-        assert any("结束节点" in e for e in errs)
+        assert not any("结束节点" in e for e in errs)
 
     def test_first_node_cannot_be_end(self):
         d = {"nodes": [end_node(), mgr_node()]}
@@ -212,6 +213,7 @@ class TestConditionErrors:
         assert any("不存在的节点" in e for e in errs)
 
     def test_condition_without_branches(self):
+        """W12：branches 可空（空 = 该分支直接结束），不再视为配置错误。"""
         d = {
             "nodes": [
                 {"id": "n1", "type": "condition", "name": "条件",
@@ -219,7 +221,8 @@ class TestConditionErrors:
                 end_node(),
             ]
         }
-        assert any("branches" in e for e in validate_definition(d))
+        errs = validate_definition(d)
+        assert not any("branches" in e for e in errs)
 
 
 class TestErrorAggregation:

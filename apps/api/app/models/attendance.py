@@ -286,8 +286,63 @@ class LeaveType(Base, TimestampMixin):
         comment="none不限额/annual按自然年发放/onboard入职发放",
     )
     allow_half_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    # W12 假期规则（用户反馈⑪：每类假期有各自的可设定规则）
+    gender_limit: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="none", server_default="none",
+        comment="none不限/male限男性/female限女性",
+    )
+    min_unit: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="day", server_default="day",
+        comment="最小请假单位：day整天/half半天/hour小时",
+    )
+    max_continuous_days: Mapped[Decimal] = mapped_column(
+        Numeric(6, 2), nullable=False, default=Decimal("0"), server_default="0",
+        comment="单次连续请假上限天数，0=不限",
+    )
+    advance_notice_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="需提前申请的天数，0=不限制",
+    )
+    require_proof: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="是否需要证明材料",
+    )
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
+
+
+class AttendanceSpecial(Base, TimestampMixin):
+    """考勤专项记录（W12 用户反馈⑫：打卡之外的考勤事件分开记录）。
+
+    special_type 区分：overtime 加班 / business_trip 出差 / outing 外出 /
+    compensatory 调休。与打卡记录（punch_record）和请假（leave_record）
+    互补，日报详情页聚合展示。
+    """
+
+    __tablename__ = "attendance_special"
+    __table_args__ = (
+        Index("ix_attendance_special_emp", "employee_id"),
+        Index("ix_attendance_special_date", "start_date", "end_date"),
+        Index("ix_attendance_special_type", "special_type"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
+    )
+    special_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    start_minute: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    end_minute: Mapped[int] = mapped_column(Integer, nullable=False, default=1440, server_default="1440")
+    hours: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    destination: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    approval_instance_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="approved", server_default="approved",
+        comment="pending/approved/rejected/cancelled",
+    )
 
 
 class AttendanceRule(Base, TimestampMixin):

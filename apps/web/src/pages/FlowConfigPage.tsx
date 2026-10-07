@@ -11,14 +11,15 @@
  * { nodes: [ { id, type, name, approver_rule: {type, user_ids/role}, need_all_or,
  *             min_approvals, reject_strategy, condition: {expr}, branches } ] }
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  App, Button, Card, Drawer, Empty, Form, Input, InputNumber, Modal, Radio,
+  App, Button, Card, Drawer, Form, Input, InputNumber, Modal, Radio,
   Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
   ReloadOutlined, PlusOutlined, DeleteOutlined, ArrowUpOutlined,
-  ArrowDownOutlined, EditOutlined, RocketOutlined,
+  ArrowDownOutlined, EditOutlined, RocketOutlined, PlusCircleOutlined,
+  FlagOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { api } from '../api/client'
@@ -110,6 +111,10 @@ function DesignerDrawer({
   const [roleOptions, setRoleOptions] = useState<{ id: number; name: string }[]>([])
   const [nodeForm] = Form.useForm()
   const { message: toast } = App.useApp()
+  // W12 用户反馈⑨：画布「+」插入新节点的位置（索引）
+  const insertAtRef = useRef<number | null>(null)
+  // 条件分支的候选目标选项（在 Modal 渲染时刷新）
+  let branchTargetOptions: { value: string; label: string }[] = []
 
   const load = useCallback(async (id: number) => {
     setLoading(true)
@@ -161,6 +166,8 @@ function DesignerDrawer({
       approver_role: n.approver_rule?.role,
       reject_strategy: n.reject_strategy ?? 'to_previous',
       condition_expr: n.condition?.expr,
+      branch_true: n.branches?.true ?? [],
+      branch_false: n.branches?.false ?? [],
     })
     setEditingNode(n)
     setNodeModalOpen(true)
@@ -193,12 +200,19 @@ function DesignerDrawer({
           expr = buildWrap?.value || ''
         }
         node.condition = { expr: expr || 'true' }
-        node.branches = { true: [], false: [] }
+        // W12 用户反馈⑧：满足/不满足分支都可选目标节点；空 = 该分支直接结束
+        node.branches = { true: v.branch_true ?? [], false: v.branch_false ?? [] }
       }
       if (editingNode) {
         setNodes((prev) => prev.map((n) => (n.id === editingNode.id ? node : n)))
       } else {
-        setNodes((prev) => [...prev, node])
+        const at = insertAtRef.current
+        insertAtRef.current = null
+        setNodes((prev) => {
+          if (at == null || at >= prev.length) return [...prev, node]
+          // 插入到指定位置之后（画布「+」）
+          return [...prev.slice(0, at), node, ...prev.slice(at)]
+        })
       }
       setNodeModalOpen(false)
     } catch {
@@ -218,15 +232,12 @@ function DesignerDrawer({
 
   const removeNode = (id: string) => setNodes((prev) => prev.filter((n) => n.id !== id))
 
-  const ensureEndNode = (): FlowNode[] => {
-    if (nodes.some((n) => n.type === 'end')) return nodes
-    return [...nodes, { id: `end-${Date.now()}`, type: 'end', name: '结束' }]
-  }
+  /* W12 用户反馈⑦：结束节点隐含（后端自动视为流程终点），不再强制添加 end 节点 */
 
   const saveDraft = async () => {
     if (!detail) return
     try {
-      await flowApi.update(detail.id, { name, definition: { nodes: ensureEndNode() } })
+      await flowApi.update(detail.id, { name, definition: { nodes } })
       toast.success('已保存草稿')
       await load(detail.id)
       onSaved()
@@ -238,7 +249,7 @@ function DesignerDrawer({
   const validate = async () => {
     if (!detail) return
     try {
-      await flowApi.update(detail.id, { name, definition: { nodes: ensureEndNode() } })
+      await flowApi.update(detail.id, { name, definition: { nodes } })
       const res = await flowApi.validate(detail.id)
       setErrors(res.errors)
       if (res.ok) toast.success('校验通过，可以发布')
@@ -251,7 +262,7 @@ function DesignerDrawer({
   const publish = async () => {
     if (!detail) return
     try {
-      await flowApi.update(detail.id, { name, definition: { nodes: ensureEndNode() } })
+      await flowApi.update(detail.id, { name, definition: { nodes } })
       const res = await flowApi.publish(detail.id)
       toast.success(res.message)
       await load(detail.id)
@@ -294,63 +305,23 @@ function DesignerDrawer({
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
             <Input value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
           </Space>
-          <FlowCanvas nodes={nodes} onEdit={openEditNode} />
+          {/* W12 用户反馈⑨：画布上直接新建/编辑/移动/删除，不再有下方列表 */}
+          <FlowCanvas
+            nodes={nodes}
+            onEdit={openEditNode}
+            onDelete={(id) => removeNode(id)}
+            onMove={moveNode}
+            onInsertAfter={(idx) => {
+              openNewNode()
+              // 记录插入位置：新节点保存在该节点之后
+              insertAtRef.current = idx + 1
+            }}
+          />
           <div style={{ marginBottom: 12 }}>
-            <Button type="primary" ghost icon={<PlusOutlined />} onClick={openNewNode}>
+            <Button type="primary" ghost icon={<PlusOutlined />} onClick={() => { insertAtRef.current = nodes.length; openNewNode() }}>
               添加节点
             </Button>
           </div>
-          <Space direction="vertical" size={8} style={{ width: '100%' }}>
-            {nodes.map((n, idx) => {
-              const meta = NODE_TYPE_LABEL[n.type] ?? { text: n.type, color: 'default' }
-              const approver = n.approver_rule
-              const approverText = approver
-                ? ({
-                    direct_manager: '直属上级',
-                    department_manager: '部门负责人',
-                    role: `角色：${roleOptions.find((r) => r.id === Number(approver.role))?.name ?? approver.role}`,
-                    specified_user: `指定人：${
-                      (approver.user_ids ?? [])
-                        .map((id) => userOptions.find((u) => u.id === id)?.display_name ?? `#${id}`)
-                        .join('、') || '未选择'
-                    }`,
-                    position: '按岗位',
-                    expression: '按表达式',
-                  } as Record<string, string>)[approver.type] ?? approver.type
-                : null
-              return (
-                <Card key={n.id} size="small" style={{ borderLeft: `3px solid var(--ant-color-primary, #1677ff)` }}>
-                  <Space direction="vertical" size={2} style={{ width: '100%' }}>
-                    <Space>
-                      <Tag color={meta.color}>{meta.text}</Tag>
-                      <Text strong>{n.name}</Text>
-                      <Text type="secondary" style={{ fontSize: 12 }}>{n.id}</Text>
-                    </Space>
-                    {approverText && <Text type="secondary" style={{ fontSize: 12 }}>审批人：{approverText}</Text>}
-                    {n.need_all_or && (
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        会签：{{ all: '需全部通过', any: '一票通过', count: `计数（≥${n.min_approvals ?? 1} 人）` }[n.need_all_or]}
-                      </Text>
-                    )}
-                    {n.condition?.expr && (
-                      <Text type="secondary" style={{ fontSize: 12 }}>条件：{n.condition.expr}</Text>
-                    )}
-                  </Space>
-                  <Space style={{ float: 'right', marginTop: -28 }}>
-                    <Button size="small" icon={<ArrowUpOutlined />} disabled={idx === 0}
-                      onClick={() => moveNode(idx, -1)} />
-                    <Button size="small" icon={<ArrowDownOutlined />} disabled={idx === nodes.length - 1}
-                      onClick={() => moveNode(idx, 1)} />
-                    <Button size="small" icon={<EditOutlined />} onClick={() => openEditNode(n)}>编辑</Button>
-                    <Button size="small" danger icon={<DeleteOutlined />} onClick={() => removeNode(n.id)} />
-                  </Space>
-                </Card>
-              )
-            })}
-            {nodes.length === 0 && (
-              <Empty description="还没有节点。添加第一个审批节点开始设计流程。" />
-            )}
-          </Space>
         </>
       )}
 
@@ -363,6 +334,13 @@ function DesignerDrawer({
         destroyOnClose
       >
         <Form form={nodeForm} layout="vertical">
+          {/* 条件分支的候选目标：除自身外的全部节点 */}
+          {(() => {
+            branchTargetOptions = nodes
+              .filter((n) => n.id !== editingNode?.id && n.type !== 'end')
+              .map((n) => ({ value: n.id, label: `${n.name}（${NODE_TYPE_LABEL[n.type]?.text ?? n.type}）` }))
+            return null
+          })()}
           <Form.Item name="type" label="节点类型" rules={[{ required: true }]}>
             <Select
               options={[
@@ -370,7 +348,6 @@ function DesignerDrawer({
                 { value: 'condition', label: '条件分支' },
                 { value: 'cc_or', label: '抄送' },
                 { value: 'notify', label: '通知' },
-                { value: 'end', label: '结束' },
               ]}
             />
           </Form.Item>
@@ -455,7 +432,7 @@ function DesignerDrawer({
                               rules={[{ required: true, message: '如 days > 3' }]}
                               extra="高级模式：直接书写表达式。变量见左侧提示。"
                             >
-                              <Input placeholder="如 days > 3" />
+                              <Input placeholder="如 (days > 3 and amount >= 100) or urgent == 1" />
                             </Form.Item>
                           )
                         }
@@ -480,6 +457,23 @@ function DesignerDrawer({
                         ]}
                         optionType="button"
                         buttonStyle="solid"
+                      />
+                    </Form.Item>
+                    {/* W12 用户反馈⑧：满足/不满足分支各自选择去向（可留空 = 直接结束） */}
+                    <Form.Item name="branch_true" label="满足条件 → 下一步">
+                      <Select
+                        mode="multiple"
+                        placeholder="不选 = 流程直接结束"
+                        allowClear
+                        options={branchTargetOptions}
+                      />
+                    </Form.Item>
+                    <Form.Item name="branch_false" label="不满足条件 → 下一步">
+                      <Select
+                        mode="multiple"
+                        placeholder="不选 = 流程直接结束"
+                        allowClear
+                        options={branchTargetOptions}
                       />
                     </Form.Item>
                   </>
@@ -513,108 +507,216 @@ const CONDITION_OPS = [
   { value: '!=', label: '不等于' },
 ]
 
-interface CondRow { field: string; op: string; value: string; join: 'and' | 'or' }
+interface CondRow { field: string; op: string; value: string }
+interface CondGroup { rows: CondRow[] }
 
-function buildExpr(rows: CondRow[]): string {
-  return rows
-    .filter((r) => r.field && r.op && r.value !== '')
-    .map((r) => `${r.field} ${r.op} ${r.value}`)
-    .join(' and ')
-}
-
-function parseExpr(expr: string | undefined): CondRow[] {
-  if (!expr) return [{ field: 'days', op: '>', value: '3', join: 'and' }]
-  // 简易解析：field op value [and|or] ...（不支持复杂表达式，复杂走高级模式）
-  const out: CondRow[] = []
-  const parts = expr.split(/\s+(and|or)\s+/i)
-  const tokens: string[] = []
-  for (let i = 0; i < parts.length; i++) {
-    if (i % 2 === 1) tokens[tokens.length - 1] += ` ${parts[i]} ${parts[i + 1] ?? ''}`
-    else if (i === 0) tokens.push(parts[i])
-  }
-  // 更稳妥：逐段匹配 "x op y"
-  const re = /(\w+)\s*(>=|<=|==|!=|>|<)\s*([^\s]+)/g
-  let m: RegExpExecArray | null
-  let join: 'and' | 'or' = 'and'
-  const joins = expr.match(/\s+(and|or)\s+/gi) ?? []
-  let ji = 0
-  while ((m = re.exec(expr)) !== null) {
-    out.push({ field: m[1], op: m[2], value: m[3], join })
-    if (ji < joins.length) {
-      join = (joins[ji].trim().toLowerCase() as 'and' | 'or') ?? 'and'
-      ji++
-    }
-  }
-  if (out.length === 0) return [{ field: 'days', op: '>', value: '3', join: 'and' }]
+/** W12 用户反馈⑥：分组条件构建器 —— 组内 and，组间可选 and/or，支持 (1 and 2) or (3 and 4)。 */
+function buildExpr(groups: CondGroup[], joins: string[]): string {
+  const parts = groups
+    .map((g) => {
+      const conds = g.rows
+        .filter((r) => r.field && r.op && r.value !== '')
+        .map((r) => `${r.field} ${r.op} ${r.value}`)
+      if (conds.length > 1) return `(${conds.join(' and ')})`
+      return conds[0] ?? ''
+    })
+    .filter(Boolean)
+  if (parts.length === 0) return ''
+  if (parts.length === 1) return parts[0]
+  let out = parts[0]
+  parts.slice(1).forEach((p, i) => {
+    out += ` ${joins[i] === 'or' ? 'or' : 'and'} ${p}`
+  })
   return out
 }
 
-function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr: string) => void }) {
-  const [rows, setRows] = useState<CondRow[]>(() => parseExpr(value))
+/** 宽松解析：把既有表达式拆回分组结构（能还原括号组；解析不了就作为单组单行）。 */
+function parseExprGroups(expr: string | undefined): { groups: CondGroup[]; joins: string[] } {
+  const row = (s: string): CondRow | null => {
+    const m = s.trim().match(/^(\w+)\s*(>=|<=|==|!=|>|<)\s*(\S+)$/)
+    return m ? { field: m[1], op: m[2], value: m[3] } : null
+  }
+  if (expr && expr.trim()) {
+    // 优先按顶层 or 拆组（简化：以 " or " / ") or (" 为界）
+    const orParts: string[] = []
+    let depth = 0
+    let cur = ''
+    const src = expr.trim()
+    let i = 0
+    while (i < src.length) {
+      const ch = src[i]
+      if (ch === '(') depth++
+      if (ch === ')') depth--
+      // 检测顶层 " or " / " and "
+      if (depth === 0) {
+        const rest = src.slice(i)
+        const orM = rest.match(/^(\s+or\s+)/i)
+        const andM = rest.match(/^(\s+and\s+)/i)
+        if (orM) {
+          orParts.push(cur.trim().replace(/^\(|\)$/g, ''))
+          cur = ''
+          i += orM[1].length
+          continue
+        }
+        if (andM) {
+          orParts.push(`__AND__${cur.trim().replace(/^\(|\)$/g, '')}`)
+          cur = ''
+          i += andM[1].length
+          continue
+        }
+      }
+      cur += ch
+      i++
+    }
+    orParts.push(cur.trim().replace(/^\(|\)$/g, ''))
+    if (orParts.length > 1) {
+      // 多组：每组内 and 分行
+      const groups: CondGroup[] = []
+      const joins: string[] = []
+      orParts.forEach((p) => {
+        const isAnd = p.startsWith('__AND__')
+        const body = isAnd ? p.slice(7) : p
+        const rows = body
+          .split(/\s+and\s+/i)
+          .map(row)
+          .filter((r): r is CondRow => r != null)
+        groups.push({ rows: rows.length ? rows : [{ field: 'days', op: '>', value: '3' }] })
+        joins.push(isAnd ? 'and' : 'or')
+      })
+      return { groups, joins }
+    }
+    // 单组（可能组内多个 and）
+    const rows = expr
+      .split(/\s+and\s+/i)
+      .map(row)
+      .filter((r): r is CondRow => r != null)
+    if (rows.length) return { groups: [{ rows }], joins: [] }
+  }
+  return { groups: [{ rows: [{ field: 'days', op: '>', value: '' }] }], joins: [] }
+}
 
-  const update = (next: CondRow[]) => {
-    setRows(next)
-    onChange(buildExpr(next))
+function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr: string) => void }) {
+  const initial = useRef(parseExprGroups(value))
+  const [groups, setGroups] = useState<CondGroup[]>(initial.current.groups)
+  const [joins, setJoins] = useState<string[]>(initial.current.joins)
+
+  const update = (g: CondGroup[], j: string[]) => {
+    setGroups(g)
+    setJoins(j)
+    onChange(buildExpr(g, j))
   }
 
   return (
     <div
       data-condition-builder="1"
       style={{ border: '1px solid #d9d9d9', borderRadius: 6, padding: 12, marginBottom: 16 }}
-      onClick={(e) => {
-        // 阻止 antd Form.Item 包装层吞掉输入事件（valuePropName 不适用自定义组件）
-        e.stopPropagation()
-      }}
+      onClick={(e) => e.stopPropagation()}
     >
       <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
-        当申请满足以下条件时走「满足」分支，否则走「不满足」分支：
+        同一分组内的条件同时满足（且）；分组之间可自由选择「且 / 或」——
+        例如 (天数 &gt; 3 且 金额 ≥ 100) 或 (加急 = 1)。
       </Text>
-      {rows.map((r, idx) => (
-        <Space key={idx} style={{ display: 'flex', marginBottom: 8 }} wrap>
-          {idx > 0 && (
+      {groups.map((g, gi) => (
+        <div key={gi} style={{ marginBottom: 10 }}>
+          {gi > 0 && (
             <Select
-              value={r.join}
-              onChange={(v) => update(rows.map((x, i) => (i === idx ? { ...x, join: v } : x)))}
-              style={{ width: 76 }}
-              options={[{ value: 'and', label: '且' }, { value: 'or', label: '或' }]}
+              value={joins[gi - 1] ?? 'and'}
+              onChange={(v) => update(groups, joins.map((x, i) => (i === gi - 1 ? v : x)))}
+              style={{ width: 90, marginBottom: 6 }}
+              size="small"
+              options={[{ value: 'and', label: '且（and）' }, { value: 'or', label: '或（or）' }]}
             />
           )}
-          <Select
-            value={r.field}
-            onChange={(v) => update(rows.map((x, i) => (i === idx ? { ...x, field: v } : x)))}
-            style={{ width: 170 }}
-            options={CONDITION_FIELDS}
-          />
-          <Select
-            value={r.op}
-            onChange={(v) => update(rows.map((x, i) => (i === idx ? { ...x, op: v } : x)))}
-            style={{ width: 120 }}
-            options={CONDITION_OPS}
-          />
-          <Input
-            value={r.value}
-            onChange={(e) => update(rows.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))}
-            style={{ width: 110 }}
-            placeholder="值"
-          />
-          <Button
-            size="small" type="text" danger icon={<DeleteOutlined />}
-            disabled={rows.length === 1}
-            onClick={() => update(rows.filter((_, i) => i !== idx))}
-          />
-        </Space>
+          <div
+            style={{
+              border: '1px dashed #d9d9d9', borderRadius: 6, padding: 8, background: '#fafafa',
+            }}
+          >
+            {g.rows.map((r, ri) => (
+              <Space key={ri} style={{ display: 'flex', marginBottom: 6 }} wrap>
+                {ri > 0 && <Text type="secondary" style={{ fontSize: 12 }}>且</Text>}
+                <Select
+                  value={r.field}
+                  onChange={(v) => update(
+                    groups.map((gg, i) => i === gi
+                      ? { rows: gg.rows.map((x, j) => (j === ri ? { ...x, field: v } : x)) }
+                      : gg),
+                    joins,
+                  )}
+                  style={{ width: 170 }}
+                  size="small"
+                  options={CONDITION_FIELDS}
+                />
+                <Select
+                  value={r.op}
+                  onChange={(v) => update(
+                    groups.map((gg, i) => i === gi
+                      ? { rows: gg.rows.map((x, j) => (j === ri ? { ...x, op: v } : x)) }
+                      : gg),
+                    joins,
+                  )}
+                  style={{ width: 110 }}
+                  size="small"
+                  options={CONDITION_OPS}
+                />
+                <Input
+                  value={r.value}
+                  onChange={(e) => update(
+                    groups.map((gg, i) => i === gi
+                      ? { rows: gg.rows.map((x, j) => (j === ri ? { ...x, value: e.target.value } : x)) }
+                      : gg),
+                    joins,
+                  )}
+                  style={{ width: 100 }}
+                  size="small"
+                  placeholder="值"
+                />
+                <Button
+                  size="small" type="text" danger icon={<DeleteOutlined />}
+                  disabled={groups.length === 1 && g.rows.length === 1}
+                  onClick={() => {
+                    if (g.rows.length > 1) {
+                      update(groups.map((gg, i) => i === gi
+                        ? { rows: gg.rows.filter((_, j) => j !== ri) }
+                        : gg), joins)
+                    } else if (groups.length > 1) {
+                      update(groups.filter((_, i) => i !== gi),
+                        joins.filter((_, i) => i !== gi - 1 && i !== gi))
+                    }
+                  }}
+                />
+              </Space>
+            ))}
+            <Button
+              size="small" icon={<PlusOutlined />}
+              onClick={() => update(
+                groups.map((gg, i) => i === gi
+                  ? { rows: [...gg.rows, { field: 'days', op: '>', value: '' }] }
+                  : gg),
+                joins,
+              )}
+            >
+              添加条件（且）
+            </Button>
+          </div>
+        </div>
       ))}
       <Button
         size="small" icon={<PlusOutlined />}
-        onClick={() => update([...rows, { field: 'days', op: '>', value: '', join: 'and' }])}
+        onClick={() => {
+          update(
+            [...groups, { rows: [{ field: 'days', op: '>', value: '' }] }],
+            [...joins, 'or'],
+          )
+        }}
       >
-        添加条件
+        添加分组（默认或）
       </Button>
     </div>
   )
 }
 
-/* ---------------- 流程图可视化（W11 用户反馈⑦：直观看到整体流程） ---------------- */
+/* ---------------- 流程画布（W12 用户反馈⑨：画布直接增删改移） ---------------- */
 
 const NODE_COLOR: Record<string, string> = {
   approval: '#1677ff',
@@ -625,9 +727,26 @@ const NODE_COLOR: Record<string, string> = {
 }
 
 function FlowCanvas({
-  nodes, onEdit,
-}: { nodes: FlowNode[]; onEdit: (n: FlowNode) => void }) {
-  if (nodes.length === 0) return null
+  nodes, onEdit, onDelete, onMove, onInsertAfter,
+}: {
+  nodes: FlowNode[]
+  onEdit: (n: FlowNode) => void
+  onDelete: (id: string) => void
+  onMove: (idx: number, dir: -1 | 1) => void
+  onInsertAfter: (idx: number) => void
+}) {
+  if (nodes.length === 0) {
+    return (
+      <div
+        style={{
+          border: '1px dashed #d9d9d9', borderRadius: 8, padding: 24,
+          background: '#fafafa', marginBottom: 16, textAlign: 'center',
+        }}
+      >
+        <Text type="secondary">还没有节点。点下方「添加节点」设计流程；结束节点自动生成，无需手动添加。</Text>
+      </div>
+    )
+  }
   return (
     <div
       style={{
@@ -636,7 +755,7 @@ function FlowCanvas({
       }}
     >
       <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        流程图（自上而下执行；点击节点可编辑）
+        流程画布（自上而下执行）：点节点编辑 · 卡片按钮删除/移动 · 节点间「+」插入 · 结束自动生成
       </Text>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {nodes.map((n, idx) => {
@@ -645,14 +764,23 @@ function FlowCanvas({
           const isBranch = n.type === 'condition'
           return (
             <div key={n.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+              {/* 连接线 + 插入点 */}
               {idx > 0 && (
-                <div style={{ width: 2, height: 20, background: '#bfbfbf' }} />
+                <>
+                  <div style={{ width: 2, height: 14, background: '#bfbfbf' }} />
+                  <PlusCircleOutlined
+                    title="在此插入节点"
+                    onClick={() => onInsertAfter(idx - 1)}
+                    style={{ color: '#1677ff', cursor: 'pointer', fontSize: 15, margin: '2px 0' }}
+                  />
+                  <div style={{ width: 2, height: 14, background: '#bfbfbf' }} />
+                </>
               )}
               <div
                 onClick={() => onEdit(n)}
                 style={{
                   cursor: 'pointer',
-                  minWidth: isBranch ? 320 : 260,
+                  minWidth: isBranch ? 340 : 280,
                   maxWidth: '95%',
                   border: `1.5px solid ${color}`,
                   borderRadius: isBranch ? 10 : 8,
@@ -680,17 +808,39 @@ function FlowCanvas({
                 )}
                 {n.condition?.expr && (
                   <div style={{ fontSize: 12, color: '#fa8c16', marginTop: 2 }}>
-                    满足：{n.condition.expr}
+                    条件：{n.condition.expr}
                   </div>
                 )}
+                {/* 卡片操作按钮（反馈⑨：删除/移动直接在画布上） */}
+                <Space size={2} style={{ marginTop: 6 }}>
+                  <Button
+                    size="small" type="text" icon={<EditOutlined />}
+                    onClick={(e) => { e.stopPropagation(); onEdit(n) }}
+                  />
+                  <Button
+                    size="small" type="text" icon={<ArrowUpOutlined />}
+                    disabled={idx === 0}
+                    onClick={(e) => { e.stopPropagation(); onMove(idx, -1) }}
+                  />
+                  <Button
+                    size="small" type="text" icon={<ArrowDownOutlined />}
+                    disabled={idx === nodes.length - 1}
+                    onClick={(e) => { e.stopPropagation(); onMove(idx, 1) }}
+                  />
+                  <Button
+                    size="small" type="text" danger icon={<DeleteOutlined />}
+                    onClick={(e) => { e.stopPropagation(); onDelete(n.id) }}
+                  />
+                </Space>
               </div>
+              {/* 条件分支：双分支连线（反馈⑧：两个分支都可配去向） */}
               {isBranch && (
-                <div style={{ display: 'flex', gap: 32, marginTop: 0 }}>
+                <div style={{ display: 'flex', gap: 48, marginTop: 0 }}>
                   {(['true', 'false'] as const).map((side) => {
                     const targets = n.branches?.[side] ?? []
                     const labels = targets
                       .map((t) => nodes.find((x) => x.id === t)?.name ?? t)
-                      .join('、') || (side === 'true' ? '下一节点' : '结束')
+                      .join('、') || '结束'
                     return (
                       <div key={side} style={{ textAlign: 'center', marginTop: 4 }}>
                         <div style={{ width: 2, height: 14, background: '#bfbfbf', margin: '0 auto' }} />
@@ -707,7 +857,7 @@ function FlowCanvas({
           )
         })}
         <div style={{ width: 2, height: 20, background: '#bfbfbf' }} />
-        <Tag style={{ background: '#fff' }}>结束</Tag>
+        <Tag icon={<FlagOutlined />} style={{ background: '#fff' }}>结束（自动）</Tag>
       </div>
     </div>
   )

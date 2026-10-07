@@ -188,16 +188,19 @@ async def create_request(
     db.add(inst)
     await db.flush()
 
-    # 生成首节点待办：按模板定义的第一个节点；无定义则自动结单（简化流程）
+    # 生成首节点待办：按模板定义解析第一个可执行节点（条件节点穿透）；
+    # 无定义则自动结单（简化流程）
     from sqlalchemy import text as _text
+
+    from app.services.approval_routing import find_first_approval
 
     ver_def = (await db.execute(
         _text("SELECT definition FROM flow_template_version WHERE id = :i"),
         {"i": tpl.current_version_id},
     )).scalar_one()
     nodes = (ver_def or {}).get("nodes") or []
-    if nodes:
-        n0 = nodes[0]
+    n0 = find_first_approval(nodes)
+    if n0 is not None:
         # W10：新格式 approver_rule.specified_user 优先；旧格式 assignee_id 兼容
         approver_rule = n0.get("approver_rule") or {}
         assignee = None
@@ -207,15 +210,16 @@ async def create_request(
             assignee = n0["assignee_id"]
         else:
             assignee = principal.user_id
+        n0_key = n0.get("key", n0.get("id", "node-1"))
         db.add(FlowNodeInstance(
-            instance_id=inst.id, node_key=n0.get("key", n0.get("id", "node-1")),
+            instance_id=inst.id, node_key=n0_key,
             node_type="approval", name=n0.get("name", "审批"),
             assignee_id=assignee,
             need_all_or=n0.get("need_all_or", "any"),
             min_approvals=n0.get("min_approvals", 1),
-            dedup_key=f"{inst.id}:{n0.get('key', n0.get('id', 'node-1'))}:{assignee}",
+            dedup_key=f"{inst.id}:{n0_key}:{assignee}",
         ))
-        inst.current_node_key = n0.get("key", n0.get("id", "node-1"))
+        inst.current_node_key = n0_key
     else:
         inst.status = "approved"
         inst.finished_at = datetime.now(timezone.utc)
@@ -384,7 +388,7 @@ async def act_on_todo(
             inst.status = "rejected"
             inst.finished_at = now
         else:
-            # 通过：流转到模板定义中的**下一个**审批节点；无下一节点则实例完成
+            # 通过：按路由引擎解析下一个节点（支持条件分支穿透）；无下一节点则实例完成
             remaining = (
                 await db.execute(
                     select(func.count(FlowNodeInstance.id)).where(
@@ -395,21 +399,23 @@ async def act_on_todo(
                 )
             ).scalar_one()
             if remaining == 0:
-                # 查模板定义取后续节点
                 from sqlalchemy import text as _text
+
+                from app.services.approval_routing import next_node_key
 
                 ver_def = (await db.execute(
                     _text("SELECT definition FROM flow_template_version WHERE id = :i"),
                     {"i": inst.template_version_id},
                 )).scalar_one_or_none()
                 nodes = ((ver_def or {}).get("nodes")) or []
-                cur_idx = next(
-                    (i for i, nd in enumerate(nodes)
-                     if (nd.get("key") or nd.get("id")) == node.node_key),
-                    None,
-                )
-                nxt = nodes[cur_idx + 1] if cur_idx is not None and cur_idx + 1 < len(nodes) else None
-                if nxt is not None and nxt.get("type") in ("approval", "cc_or", "approve"):
+                # 条件求值变量 = 表单快照（扁平 dict；嵌套结构拍平一层）
+                variables = dict(inst.form_snapshot or {})
+                nxt_key, nxt = next_node_key(nodes, node.node_key, variables)
+
+                if nxt is None or nxt_key is None:
+                    inst.status = "approved"
+                    inst.finished_at = now
+                elif nxt.get("type") in ("approval", "cc_or", "approve"):
                     approver_rule = nxt.get("approver_rule") or {}
                     assignee = None
                     if approver_rule.get("type") == "specified_user" and approver_rule.get("user_ids"):
@@ -417,14 +423,13 @@ async def act_on_todo(
                     elif nxt.get("assignee_id"):
                         assignee = nxt["assignee_id"]
                     if assignee is not None:
-                        nxt_key = nxt.get("key") or nxt.get("id") or ("node-%d" % (cur_idx + 2))
                         db.add(FlowNodeInstance(
                             instance_id=inst.id, node_key=nxt_key,
                             node_type="approval", name=nxt.get("name", "审批"),
                             assignee_id=assignee,
                             need_all_or=nxt.get("need_all_or", "any"),
                             min_approvals=nxt.get("min_approvals", 1),
-                            dedup_key=f"{inst.id}:{nxt_key}:{assignee}",
+                            dedup_key=f"{inst.id}:{nxt_key}:{assignee}:{inst.action_count}",
                         ))
                         inst.current_node_key = nxt_key
                     else:
@@ -433,8 +438,41 @@ async def act_on_todo(
                         inst.status = "approved"
                         inst.finished_at = now
                 else:
-                    inst.status = "approved"
-                    inst.finished_at = now
+                    # 解析到的目标不是审批节点（通知等）：继续向后穿透到审批或结束
+                    guard = 0
+                    cur_key = nxt_key
+                    while guard < 32:
+                        guard += 1
+                        k2, n2 = next_node_key(nodes, cur_key, variables)
+                        if n2 is None or k2 is None:
+                            inst.status = "approved"
+                            inst.finished_at = now
+                            break
+                        if n2.get("type") in ("approval", "cc_or", "approve"):
+                            approver_rule = n2.get("approver_rule") or {}
+                            assignee = None
+                            if approver_rule.get("type") == "specified_user" and approver_rule.get("user_ids"):
+                                assignee = approver_rule["user_ids"][0]
+                            elif n2.get("assignee_id"):
+                                assignee = n2["assignee_id"]
+                            if assignee is None:
+                                inst.status = "approved"
+                                inst.finished_at = now
+                                break
+                            db.add(FlowNodeInstance(
+                                instance_id=inst.id, node_key=k2,
+                                node_type="approval", name=n2.get("name", "审批"),
+                                assignee_id=assignee,
+                                need_all_or=n2.get("need_all_or", "any"),
+                                min_approvals=n2.get("min_approvals", 1),
+                                dedup_key=f"{inst.id}:{k2}:{assignee}:{inst.action_count}",
+                            ))
+                            inst.current_node_key = k2
+                            break
+                        cur_key = k2
+                    else:
+                        inst.status = "approved"
+                        inst.finished_at = now
             # 否则保持 pending（并行节点未审完）
 
     db.add(FlowActionLog(

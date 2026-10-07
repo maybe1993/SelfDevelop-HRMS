@@ -3,7 +3,7 @@
  *
  * 设计（对应 frontend-page-design.md 员工端）：
  * - 首页待办卡片 + 快捷申请 + 本月考勤摘要
- * - 五个标签页：首页｜考勤｜申请｜工资｜更多（合同/培训/社保）
+ * - 六个标签页：首页｜考勤｜申请｜工资｜培训工作台｜更多（合同/社保）
  * - 申请表单极简：类型+标题+说明，提交后状态一目了然
  * - 审批待办出现在首页顶部，员工同时可能是审批人
  */
@@ -481,6 +481,81 @@ export default function PortalPage() {
                        dataSource={payslips} pagination={false}
                        locale={{ emptyText: '还没有收到工资条' }} />
               </Card>
+            ),
+          },
+          {
+            key: 'training',
+            label: '培训工作台',
+            children: (
+              <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <Card
+                  title="可报名课程"
+                  size="small"
+                  extra={<Text type="secondary" style={{ fontSize: 12 }}>名额有限，报满即止</Text>}
+                >
+                  {catalog.length === 0 ? (
+                    <Text type="secondary">暂无开放报名的培训。开班后这里会显示课程、时间、地点与剩余名额。</Text>
+                  ) : (
+                    catalog.map((c) => (
+                      <div
+                        key={c.plan_id}
+                        style={{
+                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                          padding: '10px 12px', border: '1px solid #f0f0f0', borderRadius: 6,
+                          marginBottom: 8, background: '#fafafa',
+                        }}
+                      >
+                        <div>
+                          <Text strong style={{ fontSize: 14 }}>{c.title}</Text>
+                          <div style={{ fontSize: 12, color: '#8c8c8c', marginTop: 2 }}>
+                            {c.training_date} {c.location ? `· ${c.location}` : ''}
+                            · {c.duration_hours} 学时
+                            · 名额 {c.seats_left}/{c.capacity}
+                          </div>
+                        </div>
+                        {c.enrolled_by_me ? (
+                          <Tag color="cyan">已报名</Tag>
+                        ) : (
+                          <Button
+                            type="primary" size="small"
+                            loading={enrolling === c.plan_id}
+                            disabled={c.seats_left <= 0}
+                            onClick={() => void doSelfEnroll(c.plan_id)}
+                          >
+                            {c.seats_left > 0 ? '立即报名' : '已满'}
+                          </Button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </Card>
+                <Card title="我的培训记录" size="small">
+                  <Table
+                    rowKey="enrollment_id"
+                    size="small"
+                    pagination={false}
+                    dataSource={training}
+                    locale={{ emptyText: '还没有培训记录——报名的培训完成后会显示在这里' }}
+                    columns={[
+                      { title: '课程', dataIndex: 'course_name' },
+                      { title: '计划', dataIndex: 'plan_title' },
+                      { title: '日期', dataIndex: 'training_date', width: 110 },
+                      { title: '地点', dataIndex: 'location', width: 110,
+                        render: (v: string | null) => v ?? '-' },
+                      {
+                        title: '状态', dataIndex: 'status', width: 90,
+                        render: (st: string) =>
+                          st === 'completed' ? <Tag color="green">已完成</Tag>
+                            : st === 'absent' ? <Tag color="red">缺勤</Tag>
+                              : st === 'attended' ? <Tag color="cyan">已出勤</Tag>
+                                : <Tag>已报名</Tag>,
+                      },
+                      { title: '成绩', dataIndex: 'score', width: 70,
+                        render: (v: number | null) => (v == null ? '-' : v) },
+                    ]}
+                  />
+                </Card>
+              </Space>
             ),
           },
           {

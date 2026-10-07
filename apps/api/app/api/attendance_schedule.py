@@ -12,7 +12,7 @@
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Query
@@ -340,6 +340,37 @@ async def create_leave(
     if emp is None:
         raise NotFound("员工不存在")
 
+    # W12 用户反馈⑪：按假期类型的规则校验
+    lt = (await db.execute(
+        select(LeaveType).where(LeaveType.key == payload.leave_type)
+    )).scalar_one_or_none()
+    if lt is not None:
+        if lt.status != "active":
+            raise NotFound(f"假期类型「{lt.name}」已停用，不能新增请假")
+        if lt.gender_limit != "none":
+            from app.models.hr import PersonnelProfile
+            profile = (await db.execute(
+                select(PersonnelProfile).where(PersonnelProfile.employee_id == emp.id)
+            )).scalar_one_or_none()
+            emp_gender = (profile.gender or "").strip().lower() if profile else ""
+            # gender 值兼容 male/m/男
+            gender_norm = {"male": "male", "m": "male", "男": "male",
+                           "female": "female", "f": "female", "女": "female"}.get(emp_gender)
+            if gender_norm and gender_norm != lt.gender_limit:
+                gname = "男性" if lt.gender_limit == "male" else "女性"
+                raise NotFound(f"「{lt.name}」仅限{gname}员工申请")
+        if lt.max_continuous_days and payload.leave_days > float(lt.max_continuous_days):
+            raise NotFound(
+                f"「{lt.name}」单次连续请假不能超过 {float(lt.max_continuous_days):g} 天，"
+                f"本次申请 {float(payload.leave_days):g} 天"
+            )
+        if lt.advance_notice_days > 0 and payload.start_date < date.today() + timedelta(
+            days=lt.advance_notice_days
+        ):
+            raise NotFound(
+                f"「{lt.name}」需至少提前 {lt.advance_notice_days} 天申请"
+            )
+
     from decimal import Decimal
     row = LeaveRecord(
         employee_id=payload.employee_id, leave_type=payload.leave_type,
@@ -383,6 +414,14 @@ class LeaveTypeCreate(BaseModel):
     annual_quota: float | None = Field(default=None, ge=0, le=366)
     quota_mode: str = Field(default="none", pattern="^(none|annual|onboard)$")
     allow_half_day: bool = True
+    # W12 假期规则（用户反馈⑪）
+    gender_limit: str = Field(default="none", pattern="^(none|male|female)$")
+    min_unit: str = Field(default="day", pattern="^(day|half|hour)$")
+    max_continuous_days: float = Field(default=0, ge=0, le=366,
+                                       description="单次连续上限，0=不限")
+    advance_notice_days: int = Field(default=0, ge=0, le=90,
+                                     description="需提前申请天数，0=不限制")
+    require_proof: bool = False
     remark: str | None = Field(default=None, max_length=200)
 
 
@@ -399,6 +438,11 @@ async def list_leave_types(db: DbSession, principal: CurrentPrincipal) -> list[d
             "unit": r.unit,
             "annual_quota": str(r.annual_quota) if r.annual_quota is not None else None,
             "quota_mode": r.quota_mode, "allow_half_day": r.allow_half_day,
+            "gender_limit": r.gender_limit,
+            "min_unit": r.min_unit,
+            "max_continuous_days": float(r.max_continuous_days or 0),
+            "advance_notice_days": r.advance_notice_days,
+            "require_proof": r.require_proof,
             "remark": r.remark, "status": r.status,
         }
         for r in rows
@@ -420,6 +464,10 @@ async def create_leave_type(
         key=payload.key, name=payload.name, paid=payload.paid, unit=payload.unit,
         annual_quota=Decimal(str(payload.annual_quota)) if payload.annual_quota is not None else None,
         quota_mode=payload.quota_mode, allow_half_day=payload.allow_half_day,
+        gender_limit=payload.gender_limit, min_unit=payload.min_unit,
+        max_continuous_days=Decimal(str(payload.max_continuous_days)),
+        advance_notice_days=payload.advance_notice_days,
+        require_proof=payload.require_proof,
         remark=payload.remark,
     )
     db.add(row)
@@ -431,7 +479,7 @@ async def create_leave_type(
 async def update_leave_type(
     type_id: int, payload: LeaveTypeCreate, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
-    """修改假期类型（名称/计薪/额度/单位等）。编码不可改（被请假记录引用）。"""
+    """修改假期类型（名称/计薪/额度/单位/规则等）。编码不可改（被请假记录引用）。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
     row = await db.get(LeaveType, type_id)
@@ -452,6 +500,11 @@ async def update_leave_type(
     )
     row.quota_mode = payload.quota_mode
     row.allow_half_day = payload.allow_half_day
+    row.gender_limit = payload.gender_limit
+    row.min_unit = payload.min_unit
+    row.max_continuous_days = Decimal(str(payload.max_continuous_days))
+    row.advance_notice_days = payload.advance_notice_days
+    row.require_proof = payload.require_proof
     row.remark = payload.remark
     await db.commit()
     return {"id": row.id, "message": f"假期类型「{row.name}」已保存。"}

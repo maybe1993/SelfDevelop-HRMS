@@ -557,7 +557,8 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
   const openCreate = () => {
     setEditing(null)
     form.resetFields()
-    form.setFieldsValue({ unit: 'day', quota_mode: 'none', allow_half_day: true, paid: false })
+    form.setFieldsValue({ unit: 'day', quota_mode: 'none', allow_half_day: true, paid: false,
+      gender_limit: 'none', min_unit: 'day', max_continuous_days: 0, advance_notice_days: 0, require_proof: false })
     setModalOpen(true)
   }
 
@@ -567,6 +568,9 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
       key: r.key, name: r.name, paid: r.paid, unit: r.unit,
       annual_quota: r.annual_quota != null ? Number(r.annual_quota) : undefined,
       quota_mode: r.quota_mode, allow_half_day: r.allow_half_day, remark: r.remark,
+      gender_limit: r.gender_limit ?? 'none', min_unit: r.min_unit ?? 'day',
+      max_continuous_days: r.max_continuous_days ?? 0,
+      advance_notice_days: r.advance_notice_days ?? 0, require_proof: r.require_proof ?? false,
     })
     setModalOpen(true)
   }
@@ -583,6 +587,11 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
         annual_quota: v.annual_quota != null ? Number(v.annual_quota) : null,
         quota_mode: String(v.quota_mode ?? 'none'),
         allow_half_day: !!v.allow_half_day,
+        gender_limit: String(v.gender_limit ?? 'none'),
+        min_unit: String(v.min_unit ?? 'day'),
+        max_continuous_days: Number(v.max_continuous_days ?? 0),
+        advance_notice_days: Number(v.advance_notice_days ?? 0),
+        require_proof: !!v.require_proof,
         remark: v.remark ? String(v.remark) : undefined,
       }
       const res = editing
@@ -704,6 +713,38 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
             <Form.Item name="allow_half_day" label="半天假" initialValue={true}>
               <Select style={{ width: 110 }} options={[
                 { value: true, label: '允许' }, { value: false, label: '不允许' },
+              ]} />
+            </Form.Item>
+          </Space>
+          {/* W12 用户反馈⑪：假期规则（性别限制/最小单位/单次上限/提前天数/证明材料） */}
+          <Space size={12}>
+            <Form.Item name="gender_limit" label="性别限制" initialValue="none">
+              <Select style={{ width: 110 }} options={[
+                { value: 'none', label: '不限' },
+                { value: 'female', label: '限女性' },
+                { value: 'male', label: '限男性' },
+              ]} />
+            </Form.Item>
+            <Form.Item name="min_unit" label="最小请假单位" initialValue="day">
+              <Select style={{ width: 110 }} options={[
+                { value: 'day', label: '整天' },
+                { value: 'half', label: '半天' },
+                { value: 'hour', label: '小时' },
+              ]} />
+            </Form.Item>
+          </Space>
+          <Space size={12}>
+            <Form.Item name="max_continuous_days" label="单次连续上限(天)" initialValue={0}
+              extra="0 = 不限">
+              <InputNumber min={0} max={366} style={{ width: 130 }} />
+            </Form.Item>
+            <Form.Item name="advance_notice_days" label="需提前申请(天)" initialValue={0}
+              extra="0 = 不限制">
+              <InputNumber min={0} max={90} style={{ width: 130 }} />
+            </Form.Item>
+            <Form.Item name="require_proof" label="证明材料" initialValue={false}>
+              <Select style={{ width: 100 }} options={[
+                { value: false, label: '不需要' }, { value: true, label: '需要' },
               ]} />
             </Form.Item>
           </Space>

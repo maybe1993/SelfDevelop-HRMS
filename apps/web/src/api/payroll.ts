@@ -128,6 +128,13 @@ export const payrollApi = {
       message: string
       idempotent: boolean
     }>(`/v1/payroll/schemes/${schemeId}/publish`),
+  /* W12 用户反馈②：取消发布（published → draft） */
+  unpublish: (schemeId: number) =>
+    api.post<{
+      scheme_id: number
+      status: string
+      message: string
+    }>(`/v1/payroll/schemes/${schemeId}/unpublish`),
 
   /* ---- 算薪任务 ---- */
   calculate: (body: { scheme_id: number; period: string }) =>

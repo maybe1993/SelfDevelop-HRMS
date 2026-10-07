@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal,
-  Segmented, Select, Space, Table, Tag,
+  Segmented, Select, Space, Table, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined, FileTextOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -18,6 +18,7 @@ import dayjs from 'dayjs'
 import {
   trainingApi,
   type ExamQuestionItem,
+  type PaperListItem,
   type TrainingCourse,
   type TrainingEnrollment,
   type TrainingPlanList,
@@ -28,6 +29,8 @@ import {
 } from '../components/States'
 
 type TrainingPlan = TrainingPlanList
+
+const { Text } = Typography
 
 const KINDS = [
   { value: 'single', label: '单选题', hasOptions: true },
@@ -40,6 +43,10 @@ export default function TrainingPage() {
   const [courses, setCourses] = useState<TrainingCourse[]>([])
   const [plans, setPlans] = useState<TrainingPlanList[]>([])
   const [questions, setQuestions] = useState<ExamQuestionItem[]>([])
+  const [papers, setPapers] = useState<PaperListItem[]>([])
+  const [paperDetail, setPaperDetail] = useState<{
+    title: string; seed: number; questions: ExamQuestionItem[]
+  } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -65,14 +72,16 @@ export default function TrainingPage() {
     setLoading(true)
     setError(null)
     try {
-      const [cs, qs, ps] = await Promise.all([
+      const [cs, qs, ps, papers] = await Promise.all([
         trainingApi.listCourses(),
         trainingApi.listQuestions(),
         trainingApi.listPlans().catch(() => []),
+        trainingApi.listPapers().catch(() => []),
       ])
       setCourses(cs)
       setQuestions(qs)
       setPlans(ps)
+      setPapers(papers)
     } catch (e) {
       setError(e)
     } finally {
@@ -372,6 +381,7 @@ export default function TrainingPage() {
       toast.success(res.message)
       setPaperModal(false)
       paperForm.resetFields()
+      await load() // W12：刷新试卷列表，组卷后立即可见
     } catch (e) {
       // 题量不足的错误会说明缺哪个题型、差几题
       toast.error(e instanceof Error ? e.message : '组卷失败')
@@ -418,10 +428,22 @@ export default function TrainingPage() {
   const questionColumns: ColumnsType<ExamQuestionItem> = [
     { title: 'ID', dataIndex: 'id', width: 60 },
     {
+      title: '课程', dataIndex: 'course_name', width: 110,
+      render: (v: string | null) => v ?? <Text type="secondary">通用</Text>,
+    },
+    {
       title: '题型', dataIndex: 'question_type', width: 80,
       render: (t: string) => <Tag>{t === 'single' ? '单选' : t === 'multi' ? '多选' : '判断'}</Tag>,
     },
     { title: '题干', dataIndex: 'stem', ellipsis: true },
+    {
+      title: '选项', key: 'options', width: 160, ellipsis: true,
+      render: (_, q) => (q.options ? q.options.join(' / ') : '-'),
+    },
+    {
+      title: '答案', dataIndex: 'answer', width: 80,
+      render: (v: string) => <Tag color="green">{v}</Tag>,
+    },
     {
       title: '难度', dataIndex: 'difficulty', width: 70,
       render: (d: number) => (d === 3 ? <Tag color="red">难</Tag> : d === 2 ? <Tag color="orange">中</Tag> : <Tag>易</Tag>),
@@ -530,6 +552,7 @@ export default function TrainingPage() {
           options={[
             { value: 'plans', label: '课程与计划' },
             { value: 'questions', label: '题库' },
+            { value: 'papers', label: '试卷' },
           ]}
         />
         {tab === 'plans' && (
@@ -595,6 +618,81 @@ export default function TrainingPage() {
           />
         </Card>
       )}
+
+      {/* W12 用户反馈④：试卷列表（随机组卷后可查看） */}
+      {tab === 'papers' && (
+        <Card title={`试卷（${papers.length} 份）`}>
+          <Table
+            rowKey="id"
+            size="small"
+            pagination={{ pageSize: 20 }}
+            dataSource={papers}
+            locale={{ emptyText: '还没有试卷——在「题库」页点「随机组卷」生成第一份试卷' }}
+            columns={[
+              { title: 'ID', dataIndex: 'id', width: 60 },
+              { title: '试卷标题', dataIndex: 'title', width: 220 },
+              { title: '课程', dataIndex: 'course_name', width: 140,
+                render: (v: string | null) => v ?? '-' },
+              { title: '题量', dataIndex: 'question_count', width: 80 },
+              { title: 'seed', dataIndex: 'seed', width: 110,
+                render: (v: number) => <Text code style={{ fontSize: 12 }}>{v}</Text> },
+              { title: '生成时间', dataIndex: 'created_at', width: 160,
+                render: (v: string | null) => (v ? new Date(v).toLocaleString('zh-CN') : '-') },
+              {
+                title: '操作', key: 'act', width: 100,
+                render: (_, p: PaperListItem) => (
+                  <Button
+                    size="small" icon={<FileTextOutlined />}
+                    onClick={async () => {
+                      try {
+                        const d = await trainingApi.getPaper(p.id)
+                        setPaperDetail({ title: d.title, seed: d.seed, questions: d.questions })
+                      } catch (e) {
+                        toast.error(e instanceof Error ? e.message : '加载试卷失败')
+                      }
+                    }}
+                  >
+                    查看
+                  </Button>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
+
+      {/* 试卷明细 Modal */}
+      <Modal
+        title={paperDetail ? `试卷：${paperDetail.title}（seed=${paperDetail.seed}）` : '试卷'}
+        open={paperDetail != null}
+        onCancel={() => setPaperDetail(null)}
+        footer={<Button onClick={() => setPaperDetail(null)}>关闭</Button>}
+        width={720}
+      >
+        {paperDetail && (
+          <div style={{ maxHeight: 480, overflowY: 'auto' }}>
+            {paperDetail.questions.map((q, i) => (
+              <div key={q.id} style={{ marginBottom: 14 }}>
+                <div>
+                  <Text strong>{i + 1}. [{q.question_type === 'single' ? '单选' : q.question_type === 'multi' ? '多选' : '判断'}]</Text>{' '}
+                  <Text>{q.stem}</Text>
+                </div>
+                {q.options && (
+                  <div style={{ paddingLeft: 20, color: '#595959', fontSize: 13 }}>
+                    {q.options.map((o, j) => <div key={j}>{String.fromCharCode(65 + j)}. {o}</div>)}
+                  </div>
+                )}
+                <div style={{ paddingLeft: 20 }}>
+                  <Tag color="green">答案：{q.answer}</Tag>
+                </div>
+              </div>
+            ))}
+            {paperDetail.questions.length === 0 && (
+              <Text type="secondary">试卷中的题目已被全部删除（快照仍在）。</Text>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* 课程 Modal */}
       <Modal

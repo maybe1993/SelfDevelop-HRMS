@@ -1,42 +1,37 @@
 /**
- * 考勤记录总表（W11 用户反馈⑩）：全员考勤记录一页看全。
+ * 考勤日报（W12 用户反馈⑫⑬，原「考勤记录总表」升级）。
  *
- * - 日期区间 + 姓名/工号搜索 + 部门展示
- * - 「只看异常」一键过滤（旷工/缺卡/迟到/早退）
- * - 与考勤工作台（单员工视角）互补——这里是 HR 的全员视角
+ * - Tab 分类型查看：日报（每天每人统计）/ 请假 / 加班 / 出差 / 外出
+ * - 日报每一行可点开详情抽屉：当天打卡明细、请假明细、加班/出差/外出专项
+ * - 打卡 Tab 说明：打卡明细在日报行详情中查看（与日报一一对应）
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Button, DatePicker, Input, Segmented, Space, Table, Tag, Typography,
+  Button, DatePicker, Descriptions, Drawer, Input, Segmented, Space, Table, Tag, Typography,
 } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
-import { schedulingApi } from '../api/scheduling'
+import {
+  schedulingApi,
+  type RecordDetail,
+  type RecordRow,
+  type SpecialRecordRow,
+} from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
+import { formatDuration } from '../utils/attendance'
 
 const { Text } = Typography
 
 const { RangePicker } = DatePicker
 
-interface RecordRow {
-  id: number
-  employee_id: number
-  employee_name: string
-  employee_no: string
-  department_name: string | null
-  work_date: string
-  standard_minutes: number
-  actual_minutes: number
-  workday_ot_minutes: number
-  restday_ot_minutes: number
-  holiday_ot_minutes: number
-  late_minutes: number
-  early_leave_minutes: number
-  leave_minutes: number
-  is_absent: boolean
-  is_missing_punch: boolean
-  exceptions: string | null
+type TabKey = 'daily' | 'leave' | 'overtime' | 'business_trip' | 'outing'
+
+const LEAVE_STATUS: Record<string, { text: string; color: string }> = {
+  pending: { text: '待审批', color: 'orange' },
+  approved: { text: '已批准', color: 'green' },
+  rejected: { text: '已驳回', color: 'red' },
+  cancelled: { text: '已撤销', color: 'default' },
 }
 
 function fmtMin(m: number | null | undefined): string {
@@ -46,41 +41,74 @@ function fmtMin(m: number | null | undefined): string {
   return h > 0 ? `${h}h${mm ? ` ${mm}m` : ''}` : `${mm}m`
 }
 
+const TAB_LABEL: Record<TabKey, string> = {
+  daily: '日报', leave: '请假', overtime: '加班',
+  business_trip: '出差', outing: '外出',
+}
+
 export default function AttendanceRecordsPage() {
+  const [tab, setTab] = useState<TabKey>('daily')
   const [rows, setRows] = useState<RecordRow[]>([])
+  const [specials, setSpecials] = useState<SpecialRecordRow[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [keyword, setKeyword] = useState('')
-  const [filter, setFilter] = useState<string>('all')
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
     dayjs().startOf('month'), dayjs().endOf('month'),
   ])
+  const [detail, setDetail] = useState<RecordDetail | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const qs = new URLSearchParams({
-        start_date: range[0].format('YYYY-MM-DD'),
-        end_date: range[1].format('YYYY-MM-DD'),
-        page_size: '200',
-      })
-      if (keyword) qs.set('keyword', keyword)
-      if (filter === 'exception') qs.set('exception_only', 'true')
-      const res = await schedulingApi.records(qs.toString())
-      setRows(res.items as RecordRow[])
-      setTotal(res.total)
+      const start = range[0].format('YYYY-MM-DD')
+      const end = range[1].format('YYYY-MM-DD')
+      if (tab === 'daily') {
+        const qs = new URLSearchParams({ start_date: start, end_date: end, page_size: '200' })
+        if (keyword) qs.set('keyword', keyword)
+        const res = await schedulingApi.records(qs.toString())
+        setRows(res.items as RecordRow[])
+        setTotal(res.total)
+        setSpecials([])
+      } else if (tab === 'leave') {
+        // 请假走排班页已有的 /attendance/leaves（page_size 上限 100）
+        const qs = new URLSearchParams({ start_date: start, end_date: end, page_size: '100' })
+        const res = await schedulingApi.leaves(qs.toString())
+        setSpecials(res.items as unknown as SpecialRecordRow[])
+        setTotal(res.total ?? (res.items as unknown as SpecialRecordRow[]).length)
+        setRows([])
+      } else {
+        // 请假/加班/出差/外出 → 专项记录接口（后端统一 special_type 区分）
+        const qs = new URLSearchParams({ special_type: tab, start_date: start, end_date: end })
+        if (keyword) qs.set('keyword', keyword)
+        const res = await schedulingApi.specialRecords(qs.toString())
+        setSpecials(res)
+        setTotal(res.length)
+        setRows([])
+      }
     } catch (e) {
       setError(e)
     } finally {
       setLoading(false)
     }
-  }, [range, keyword, filter])
+  }, [range, keyword, tab])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  const openDetail = async (id: number) => {
+    try {
+      const d = await schedulingApi.recordDetail(id)
+      setDetail(d)
+      setDetailOpen(true)
+    } catch (e) {
+      setError(e)
+    }
+  }
 
   const excTag = (r: RecordRow) => {
     const tags = []
@@ -93,7 +121,7 @@ export default function AttendanceRecordsPage() {
     return <Space size={2} wrap>{tags}</Space>
   }
 
-  const columns: ColumnsType<RecordRow> = [
+  const dailyColumns: ColumnsType<RecordRow> = [
     { title: '日期', dataIndex: 'work_date', width: 100 },
     { title: '员工', key: 'emp', width: 130,
       render: (_, r) => (
@@ -114,13 +142,65 @@ export default function AttendanceRecordsPage() {
         return ot > 0 ? <Text type="warning">{fmtMin(ot)}</Text> : '-'
       } },
     { title: '状态', key: 'status', width: 220, render: (_, r) => excTag(r) },
+    {
+      title: '操作', key: 'act', width: 80,
+      render: (_, r) => (
+        <a onClick={() => void openDetail(r.id)}>详情</a>
+      ),
+    },
+  ]
+
+  const specialColumns: ColumnsType<SpecialRecordRow> = [
+    { title: '开始', dataIndex: 'start_date', width: 100 },
+    { title: '结束', dataIndex: 'end_date', width: 100 },
+    { title: '员工', key: 'emp', width: 140,
+      render: (_, r) => (
+        <Space size={4}>
+          <Text strong>{r.employee_name}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>{r.employee_no}</Text>
+        </Space>
+      ) },
+    { title: '时段', key: 'time', width: 110,
+      render: (_, r) => (r.hours != null ? `${r.hours} 小时` : `${r.start_time} - ${r.end_time}`) },
+    { title: '目的地', dataIndex: 'destination', width: 120,
+      render: (v: string | null) => v ?? '-' },
+    { title: '事由', dataIndex: 'reason', ellipsis: true,
+      render: (v: string | null) => v ?? '-' },
+    {
+      title: '状态', dataIndex: 'status', width: 90,
+      render: (s: string) => {
+        const st = LEAVE_STATUS[s] ?? { text: s, color: 'default' }
+        return <Tag color={st.color}>{st.text}</Tag>
+      },
+    },
+  ]
+
+  /* 请假 Tab 列（/attendance/leaves 返回 leave_type_label / leave_days） */
+  const leaveColumns: ColumnsType<SpecialRecordRow> = [
+    { title: '开始', dataIndex: 'start_date', width: 100 },
+    { title: '结束', dataIndex: 'end_date', width: 100 },
+    { title: '员工', key: 'emp', width: 130,
+      render: (_, r) => <Text strong>{r.employee_name}</Text> },
+    { title: '假别', key: 'type', width: 90,
+      render: (_, r) => (r as unknown as { leave_type_label?: string }).leave_type_label ?? '-' },
+    { title: '天数', key: 'days', width: 80,
+      render: (_, r) => `${(r as unknown as { leave_days?: number }).leave_days ?? '-'}` },
+    { title: '事由', dataIndex: 'reason', ellipsis: true,
+      render: (v: string | null) => v ?? '-' },
+    {
+      title: '状态', dataIndex: 'status', width: 90,
+      render: (s: string) => {
+        const st = LEAVE_STATUS[s] ?? { text: s, color: 'default' }
+        return <Tag color={st.color}>{st.text}</Tag>
+      },
+    },
   ]
 
   return (
     <div style={{ padding: 24 }}>
       <PageHeader
-        title="考勤记录总表"
-        description="全员日考勤记录：工时、加班、异常一览。数据来自「重算」后的日考勤汇总。"
+        title="考勤日报"
+        description="日报为每人每天的考勤统计；点「详情」查看当天打卡/请假/加班/出差明细。加班/出差/外出等专项记录按类型分开查看。"
       />
       {error != null && <ErrorState error={error} onRetry={() => void load()} />}
       {error == null && (
@@ -137,35 +217,126 @@ export default function AttendanceRecordsPage() {
               style={{ width: 180 }}
               onSearch={(v) => setKeyword(v)}
             />
-            <Segmented
-              value={filter}
-              onChange={(v) => setFilter(v as string)}
-              options={[
-                { value: 'all', label: '全部记录' },
-                { value: 'exception', label: '只看异常' },
-              ]}
-            />
             <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
           </Space>
+          <Segmented
+            value={tab}
+            onChange={(v) => setTab(v as TabKey)}
+            style={{ marginBottom: 16 }}
+            options={Object.entries(TAB_LABEL).map(([value, label]) => ({ value, label }))}
+          />
           {loading ? <LoadingSkeleton /> : (
-            <Table
-              rowKey="id"
-              size="small"
-              columns={columns}
-              dataSource={rows}
-              pagination={{ total, pageSize: 200, showTotal: (t) => `共 ${t} 条` }}
-              locale={{
-                emptyText: filter === 'exception'
-                  ? '该区间没有异常记录。'
-                  : '该区间没有考勤记录。先导入打卡数据并执行「重算」。',
-              }}
-            />
+            tab === 'daily' ? (
+              <Table
+                rowKey="id"
+                size="small"
+                columns={dailyColumns}
+                dataSource={rows}
+                pagination={{ total, pageSize: 200, showTotal: (t) => `共 ${t} 条` }}
+                locale={{ emptyText: '该区间没有考勤记录。先导入打卡数据并执行「重算」。' }}
+              />
+            ) : tab === 'leave' ? (
+              <Table
+                rowKey="id"
+                size="small"
+                columns={leaveColumns}
+                dataSource={specials}
+                pagination={false}
+                locale={{ emptyText: '该区间没有请假记录。' }}
+              />
+            ) : (
+              <Table
+                rowKey="id"
+                size="small"
+                columns={specialColumns}
+                dataSource={specials}
+                pagination={false}
+                locale={{ emptyText: `该区间没有${TAB_LABEL[tab]}记录。` }}
+              />
+            )
+          )}
+          {tab === 'daily' && (
+            <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
+              共 {total} 条记录{total > 200 ? '（当前显示前 200 条，可用筛选缩小范围）' : ''}
+            </Text>
           )}
         </>
       )}
-      <Text type="secondary" style={{ fontSize: 12 }}>
-        共 {total} 条记录{total > 200 ? '（当前显示前 200 条，可用筛选缩小范围）' : ''}
-      </Text>
+
+      {/* 日报详情抽屉（反馈⑬） */}
+      <Drawer
+        title={detail ? `${detail.record.employee_name} · ${detail.record.work_date} 考勤详情` : '考勤详情'}
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        width={560}
+        destroyOnClose
+      >
+        {detail && (
+          <>
+            <Descriptions
+              size="small" column={2} bordered style={{ marginBottom: 16 }}
+              items={[
+                { key: 'shift', label: '班次', children: detail.record.shift_name ?? '-' },
+                { key: 'dept', label: '部门', children: detail.record.department_name ?? '-' },
+                { key: 'std', label: '标准工时', children: formatDuration(detail.record.standard_minutes) },
+                { key: 'act', label: '实际工时', children: formatDuration(detail.record.actual_minutes) },
+                { key: 'ot', label: '加班合计', children: formatDuration(
+                    detail.record.workday_ot_minutes
+                    + detail.record.restday_ot_minutes
+                    + detail.record.holiday_ot_minutes) },
+                { key: 'leave', label: '请假时长', children: fmtMin(detail.record.leave_minutes) },
+              ]}
+            />
+            <Text strong>打卡记录</Text>
+            <Table
+              rowKey="id" size="small" style={{ marginBottom: 16 }}
+              pagination={false}
+              locale={{ emptyText: '当天无打卡记录' }}
+              dataSource={detail.punches}
+              columns={[
+                { title: '类型', dataIndex: 'punch_type', width: 70 },
+                { title: '时间', dataIndex: 'time', width: 90 },
+                { title: '来源', dataIndex: 'source_system', width: 100 },
+                { title: '备注', dataIndex: 'remark',
+                  render: (v: string | null) => v ?? '-' },
+              ]}
+            />
+            <Text strong>请假记录</Text>
+            <Table
+              rowKey="id" size="small" style={{ marginBottom: 16 }}
+              pagination={false}
+              locale={{ emptyText: '当天无请假' }}
+              dataSource={detail.leaves}
+              columns={[
+                { title: '假别', dataIndex: 'leave_type', width: 90 },
+                { title: '时段', key: 't', width: 120,
+                  render: (_, r) => `${r.start_time} - ${r.end_time}` },
+                { title: '状态', dataIndex: 'status', width: 80,
+                  render: (s: string) => {
+                    const st = LEAVE_STATUS[s] ?? { text: s, color: 'default' }
+                    return <Tag color={st.color}>{st.text}</Tag>
+                  } },
+                { title: '事由', dataIndex: 'reason', ellipsis: true },
+              ]}
+            />
+            <Text strong>专项记录（加班/出差/外出/调休）</Text>
+            <Table
+              rowKey="id" size="small"
+              pagination={false}
+              locale={{ emptyText: '当天无专项记录' }}
+              dataSource={detail.specials}
+              columns={[
+                { title: '类型', dataIndex: 'special_type_label', width: 90 },
+                { title: '时长', key: 'h', width: 90,
+                  render: (_, r) => (r.hours != null ? `${r.hours} 小时` : '-') },
+                { title: '目的地', dataIndex: 'destination', width: 100,
+                  render: (v: string | null) => v ?? '-' },
+                { title: '事由', dataIndex: 'reason', ellipsis: true },
+              ]}
+            />
+          </>
+        )}
+      </Drawer>
     </div>
   )
 }

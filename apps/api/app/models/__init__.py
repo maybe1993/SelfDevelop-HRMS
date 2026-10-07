@@ -3,6 +3,7 @@ from app.models.attendance import (  # noqa: F401
     AttendanceImportBatch,
     AttendanceRule,
     AttendanceShift,
+    AttendanceSpecial,
     DailyAttendance,
     LeaveType,
     PunchRecord,

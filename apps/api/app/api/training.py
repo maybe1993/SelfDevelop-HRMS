@@ -469,10 +469,20 @@ async def list_questions(
     if course_id:
         stmt = stmt.where(ExamQuestion.course_id == course_id)
     rows = (await db.execute(stmt.order_by(ExamQuestion.id))).scalars().all()
+    # W12：带出课程名与答案（管理端题库要能核对答案；员工端不经过此接口）
+    course_ids = {q.course_id for q in rows if q.course_id}
+    name_map: dict[int, str] = {}
+    if course_ids:
+        for c in (await db.execute(
+            select(TrainingCourse).where(TrainingCourse.id.in_(course_ids))
+        )).scalars().all():
+            name_map[c.id] = c.name
     return [{
         "id": q.id, "course_id": q.course_id,
+        "course_name": name_map.get(q.course_id) if q.course_id else None,
         "question_type": q.question_type, "stem": q.stem,
         "options": json.loads(q.options) if q.options else None,
+        "answer": q.answer,
         "difficulty": q.difficulty,
     } for q in rows]
 
@@ -573,3 +583,34 @@ async def get_paper(
         "paper_id": p.id, "title": p.title, "seed": p.seed,
         "question_count": len(ids), "questions": questions,
     }
+
+
+@router.get("/training/papers", response_model=list[dict])
+async def list_papers(
+    db: DbSession, principal: CurrentPrincipal,
+    course_id: int | None = Query(default=None),
+) -> list[dict]:
+    """试卷列表（W12 用户反馈④：组卷后能看到试卷）。
+
+    只回列表元信息；题目明细走 /training/papers/{id}。
+    """
+    if not principal.has_permission("training:read"):
+        raise Forbidden("training:read")
+    stmt = select(ExamPaper).order_by(ExamPaper.id.desc())
+    if course_id:
+        stmt = stmt.where(ExamPaper.course_id == course_id)
+    rows = (await db.execute(stmt.limit(200))).scalars().all()
+    course_ids = {p.course_id for p in rows}
+    name_map: dict[int, str] = {}
+    if course_ids:
+        for c in (await db.execute(
+            select(TrainingCourse).where(TrainingCourse.id.in_(course_ids))
+        )).scalars().all():
+            name_map[c.id] = c.name
+    return [{
+        "id": p.id, "title": p.title, "course_id": p.course_id,
+        "course_name": name_map.get(p.course_id),
+        "question_count": len(json.loads(p.question_ids)),
+        "seed": p.seed,
+        "created_at": p.created_at.isoformat() if p.created_at else None,
+    } for p in rows]

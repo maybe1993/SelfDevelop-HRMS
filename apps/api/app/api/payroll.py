@@ -266,6 +266,45 @@ async def publish_scheme(
     }
 
 
+@router.post("/payroll/schemes/{scheme_id}/unpublish", response_model=dict)
+async def unpublish_scheme(
+    scheme_id: int, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """取消发布（published → draft）—— W12 用户反馈②。
+
+    历史方案需要修改时先取消发布回到草稿态。守卫：
+    - 已锁定（locked）的算薪任务说明该方案已产生正式工资，不能撤回
+    - 仅 calculated/draft 任务时允许撤回，草稿任务随之保留但不再可用
+    """
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+
+    scheme = await db.get(SalaryScheme, scheme_id)
+    if scheme is None:
+        raise NotFound("薪资方案不存在")
+    if scheme.status != "published":
+        raise NotFound("只有「已发布」的方案才能取消发布")
+
+    locked_tasks = (await db.execute(
+        select(func.count(PayrollTask.id)).where(
+            PayrollTask.scheme_id == scheme.id,
+            PayrollTask.status == TASK_LOCKED,
+        )
+    )).scalar_one()
+    if locked_tasks:
+        raise NotFound(
+            f"该方案有 {locked_tasks} 个已锁定的算薪任务（正式工资已定稿），"
+            f"不能取消发布。如需调整请新建方案。"
+        )
+
+    scheme.status = "draft"
+    await db.commit()
+    return {
+        "scheme_id": scheme.id, "status": scheme.status,
+        "message": f"方案「{scheme.name}」已取消发布，回到草稿态，可修改薪资项后重新发布。",
+    }
+
+
 class SchemeCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=64)
