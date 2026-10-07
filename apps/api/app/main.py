@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.security import is_same_origin
 from app.api.attendance import router as attendance_router
+from app.api.attendance_settings import router as attendance_settings_router
 from app.api.attendance_schedule import router as attendance_schedule_router
 from app.api.scheduling import router as scheduling_router
 from app.api.auth import ApiError, router as auth_router
@@ -205,6 +206,7 @@ app.include_router(auth_router)
 app.include_router(org_router)
 app.include_router(attendance_router)
 app.include_router(attendance_schedule_router)
+app.include_router(attendance_settings_router)
 app.include_router(scheduling_router)
 app.include_router(hr_router)
 app.include_router(payroll_router)
