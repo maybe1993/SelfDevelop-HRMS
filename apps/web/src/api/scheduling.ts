@@ -206,6 +206,72 @@ export interface OvertimeRuleRow {
   max_minutes_per_month?: number
   status: string
   remark: string | null
+  /** W15 加班规则 v2（复刻 iHR360 文档） */
+  scope_type?: string
+  scope_values?: number[] | null
+  judge_mode?: string
+  punch_window_start_min?: number
+  punch_window_end_min?: number
+  overlap_punch_required?: boolean
+  step_minutes?: number
+  max_minutes_per_day?: number
+  belong_mode?: string
+  fixed_belong_mode?: string
+  type_judge?: string
+  carry_mode?: string
+  min_apply_hours?: number
+  apply_in_advance_days?: number
+  apply_max_defer_days?: number
+  max_minutes_per_week?: number
+  show_month_accumulate?: boolean
+  rest_deduct_mode?: string
+  rest_when?: string
+  rest_deduct_scope?: string
+  rest_fixed_segments?: string[][] | null
+  rest_reduce_full_minutes?: number
+  rest_reduce_deduct_minutes?: number
+  business_trip_punch_mode?: string
+  effective_date?: string | null
+}
+
+/** W15：加班规则写请求体（v1 必填 + v2 可选） */
+export interface OvertimeRuleWriteBody {
+  code: string
+  name: string
+  rule_type: string
+  min_minutes: number
+  round_minutes: number
+  pay_mode: string
+  ratio: number
+  compensatory_ratio: number
+  need_approval: boolean
+  max_minutes_per_month?: number
+  remark?: string
+  scope_type?: string
+  scope_values?: number[] | null
+  judge_mode?: string
+  punch_window_start_min?: number
+  punch_window_end_min?: number
+  overlap_punch_required?: boolean
+  step_minutes?: number
+  max_minutes_per_day?: number
+  belong_mode?: string
+  fixed_belong_mode?: string
+  type_judge?: string
+  carry_mode?: string
+  min_apply_hours?: number
+  apply_in_advance_days?: number
+  apply_max_defer_days?: number
+  max_minutes_per_week?: number
+  show_month_accumulate?: boolean
+  rest_deduct_mode?: string
+  rest_when?: string
+  rest_deduct_scope?: string
+  rest_fixed_segments?: string[][] | null
+  rest_reduce_full_minutes?: number
+  rest_reduce_deduct_minutes?: number
+  business_trip_punch_mode?: string
+  effective_date?: string | null
 }
 
 export interface MonthlyReportRow {
@@ -317,35 +383,10 @@ export const schedulingApi = {
 
   /** 加班规则 */
   overtimeRules: () => api.get<OvertimeRuleRow[]>('/v1/attendance/overtime-rules'),
-  createOvertimeRule: (body: {
-    code: string
-    name: string
-    rule_type: string
-    min_minutes: number
-    round_minutes: number
-    pay_mode: string
-    ratio: number
-    compensatory_ratio: number
-    need_approval: boolean
-    max_minutes_per_month?: number
-    remark?: string
-  }) => api.post<{ id: number; message: string }>('/v1/attendance/overtime-rules', body),
-  updateOvertimeRule: (
-    ruleId: number,
-    body: {
-      code: string
-      name: string
-      rule_type: string
-      min_minutes: number
-      round_minutes: number
-      pay_mode: string
-      ratio: number
-      compensatory_ratio: number
-      need_approval: boolean
-      max_minutes_per_month?: number
-      remark?: string
-    },
-  ) => api.put<{ id: number; message: string }>(`/v1/attendance/overtime-rules/${ruleId}`, body),
+  createOvertimeRule: (body: OvertimeRuleWriteBody) =>
+    api.post<{ id: number; message: string }>('/v1/attendance/overtime-rules', body),
+  updateOvertimeRule: (ruleId: number, body: OvertimeRuleWriteBody) =>
+    api.put<{ id: number; message: string }>(`/v1/attendance/overtime-rules/${ruleId}`, body),
   disableOvertimeRule: (ruleId: number) =>
     api.delete<{ message: string }>(`/v1/attendance/overtime-rules/${ruleId}`),
 

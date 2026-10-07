@@ -1,20 +1,30 @@
 /**
- * 加班规则管理页（W13 用户反馈⑨）：多场景加班规则独立管理。
+ * 加班规则管理页（W15 复刻 iHR360《加班规则》文档）。
  *
- * 每条规则描述一个加班场景（工作日延时/休息日/法定节假日）：
- * 起算分钟、取整粒度、计酬方式（加班费/转调休/两者）、倍率与调休换算比例。
- * 与假期类型的「调休」联动：pay_mode 含 compensatory 时加班可转调休额度。
+ * 每条规则描述一个加班场景（工作日延时/休息日/法定节假日），分组配置：
+ * - 基本设置：编码/名称/场景/适用范围（人员>职位>部门优先级）/补偿方式/倍率/调休比例
+ * - 时长判定：4 种方式（审批时长/单卡交集/单卡最小值/仅打卡）+ 取卡范围 + 起算/步长
+ * - 归属日：6 种归属方式 + 固定加班归属 + 加班类型判定 + 结转时间
+ * - 申请与控制：时长下限/提前天数/补请天数/月上限/周上限/单日上限
+ * - 休息扣除：员工自主/不扣除/直接扣除（班段内/固定时间段/按固定时长满减）
+ * - 生效日期：不可早于 3 个月前（后端强校验）
  */
 import { useCallback, useEffect, useState } from 'react'
+import dayjs from 'dayjs'
 import {
-  App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag,
+  App, Button, Card, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Select,
+  Space, Switch, Table, Tabs, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import {
   schedulingApi, type OvertimeRuleRow,
 } from '../api/scheduling'
+import { orgApi } from '../api/client'
+import { hrApi } from '../api/hr'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
+
+const { Text } = Typography
 
 const RULE_TYPE: Record<string, { text: string; color: string }> = {
   workday: { text: '工作日延时', color: 'blue' },
@@ -28,6 +38,39 @@ const PAY_MODE: Record<string, string> = {
   both: '加班费 + 调休',
 }
 
+const JUDGE_MODE: Record<string, string> = {
+  approval_only: '取加班单审批时长',
+  approval_n_punch_intersection: '加班单 × 实际打卡 交集',
+  approval_n_punch_min: '加班单与打卡时长取最小值',
+  punch_only: '取实际打卡时间计算',
+}
+
+const BELONG_MODE: Record<string, string> = {
+  start_day: '加班开始日归属',
+  end_day: '加班结束日归属',
+  natural_split: '加班自然日拆分（00:00 切分）',
+  nearest_shift: '按「就近班次」归属（±120分钟）',
+  nearest_workday_shift: '按「就近工作日班次」归属（±120分钟）',
+  workday_first: '优先工作日，再休息日（±120分钟）',
+}
+
+const REST_DEDUCT: Record<string, string> = {
+  self_decide: '员工自主决定',
+  none: '不扣除',
+  direct: '直接扣除',
+}
+
+const REST_SCOPE: Record<string, string> = {
+  shift_segment: '班次关联时间段（班段内）',
+  fixed_segment: '固定时间段（班段外）',
+  fixed_amount: '按固定时长扣除（满减）',
+}
+
+const fmtMin = (v: number | undefined | null): string => {
+  if (!v) return '不限'
+  return `${(v / 60).toFixed(v % 60 === 0 ? 0 : 1)} 小时`
+}
+
 export default function OvertimeRulePage() {
   const [rows, setRows] = useState<OvertimeRuleRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -35,6 +78,11 @@ export default function OvertimeRulePage() {
   const [busy, setBusy] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<OvertimeRuleRow | null>(null)
+  const [activeTab, setActiveTab] = useState('basic')
+  // 适用范围候选
+  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([])
+  const [positions, setPositions] = useState<{ id: number; name: string }[]>([])
+  const [employees, setEmployees] = useState<{ id: number; name: string }[]>([])
   const [form] = Form.useForm()
   const { message: toast, modal } = App.useApp()
 
@@ -52,19 +100,52 @@ export default function OvertimeRulePage() {
 
   useEffect(() => { void load() }, [load])
 
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [d, p, r] = await Promise.all([
+          orgApi.listDepartments(),
+          hrApi.listPositions(),
+          hrApi.roster({ page: 1, page_size: 200 }),
+        ])
+        setDepartments(d.map((x) => ({ id: x.id, name: x.name })))
+        setPositions(p.map((x) => ({ id: x.id, name: x.name })))
+        setEmployees((r.items || []).map((x) => ({ id: x.id, name: `${x.name}（${x.employee_no}）` })))
+      } catch { /* 下拉数据失败不阻塞 */ }
+    })()
+  }, [])
+
   const openCreate = () => {
     setEditing(null)
     form.resetFields()
     form.setFieldsValue({
-      rule_type: 'workday', min_minutes: 30, round_minutes: 30,
+      rule_type: 'workday', min_minutes: 30, step_minutes: 30,
+      judge_mode: 'approval_only', punch_window_start_min: 60, punch_window_end_min: 60,
+      overlap_punch_required: false, max_minutes_per_day: 0,
+      belong_mode: 'natural_split', fixed_belong_mode: 'schedule_day',
+      type_judge: 'schedule_calendar', carry_mode: 'belong_date',
       pay_mode: 'ot_pay', ratio: 1.5, compensatory_ratio: 1, need_approval: true,
+      max_minutes_per_month: 2160, max_minutes_per_week: 0,
+      min_apply_hours: 0, apply_in_advance_days: 0, apply_max_defer_days: 0,
+      show_month_accumulate: false,
+      rest_deduct_mode: 'none', rest_when: 'on_calc', rest_deduct_scope: 'shift_segment',
+      rest_reduce_full_minutes: 0, rest_reduce_deduct_minutes: 0,
+      scope_type: 'department', scope_values: [],
+      effective_date: dayjs(),
     })
+    setActiveTab('basic')
     setModalOpen(true)
   }
 
   const openEdit = (r: OvertimeRuleRow) => {
     setEditing(r)
-    form.setFieldsValue(r)
+    form.resetFields()
+    form.setFieldsValue({
+      ...r,
+      effective_date: r.effective_date ? dayjs(r.effective_date) : null,
+      rest_fixed_segments: r.rest_fixed_segments ? JSON.stringify(r.rest_fixed_segments) : undefined,
+    })
+    setActiveTab('basic')
     setModalOpen(true)
   }
 
@@ -72,18 +153,53 @@ export default function OvertimeRulePage() {
     try {
       const v = await form.validateFields()
       setBusy(true)
-      const body = {
+      const body: import('../api/scheduling').OvertimeRuleWriteBody = {
         code: String(v.code),
         name: String(v.name),
         rule_type: String(v.rule_type),
         min_minutes: Number(v.min_minutes),
-        round_minutes: Number(v.round_minutes),
+        round_minutes: Number(v.step_minutes),
         pay_mode: String(v.pay_mode),
         ratio: Number(v.ratio),
         compensatory_ratio: Number(v.compensatory_ratio),
         need_approval: !!v.need_approval,
         max_minutes_per_month: Number(v.max_minutes_per_month ?? 0),
         remark: v.remark ? String(v.remark) : undefined,
+        // v2
+        scope_type: String(v.scope_type ?? 'department'),
+        scope_values: (v.scope_values ?? []).map(Number),
+        judge_mode: String(v.judge_mode),
+        punch_window_start_min: Number(v.punch_window_start_min ?? 60),
+        punch_window_end_min: Number(v.punch_window_end_min ?? 60),
+        overlap_punch_required: !!v.overlap_punch_required,
+        step_minutes: Number(v.step_minutes ?? 0),
+        max_minutes_per_day: Number(v.max_minutes_per_day ?? 0),
+        // 未挂载 tab 的字段值为 undefined——兜底默认值（String(undefined) 会变成 "undefined"）
+        belong_mode: String(v.belong_mode ?? 'natural_split'),
+        fixed_belong_mode: String(v.fixed_belong_mode ?? 'schedule_day'),
+        type_judge: String(v.type_judge ?? 'schedule_calendar'),
+        carry_mode: String(v.carry_mode ?? 'belong_date'),
+        min_apply_hours: Number(v.min_apply_hours ?? 0),
+        apply_in_advance_days: Number(v.apply_in_advance_days ?? 0),
+        apply_max_defer_days: Number(v.apply_max_defer_days ?? 0),
+        max_minutes_per_week: Number(v.max_minutes_per_week ?? 0),
+        show_month_accumulate: !!v.show_month_accumulate,
+        rest_deduct_mode: String(v.rest_deduct_mode ?? 'none'),
+        rest_when: String(v.rest_when ?? 'on_calc'),
+        rest_deduct_scope: String(v.rest_deduct_scope ?? 'shift_segment'),
+        rest_fixed_segments: typeof v.rest_fixed_segments === 'string'
+          ? (() => {
+              try { return JSON.parse(v.rest_fixed_segments) } catch { return null }
+            })()
+          : (v.rest_fixed_segments ?? null),
+        rest_reduce_full_minutes: Number(v.rest_reduce_full_minutes ?? 0),
+        rest_reduce_deduct_minutes: Number(v.rest_reduce_deduct_minutes ?? 0),
+        business_trip_punch_mode: String(v.business_trip_punch_mode ?? 'system_overlap'),
+        effective_date: null,
+      }
+      // DatePicker → 'YYYY-MM-DD'
+      if (v.effective_date && typeof v.effective_date === 'object' && 'format' in v.effective_date) {
+        body.effective_date = (v.effective_date as { format: (f: string) => string }).format('YYYY-MM-DD')
       }
       const res = editing
         ? await schedulingApi.updateOvertimeRule(editing.id, body)
@@ -102,7 +218,7 @@ export default function OvertimeRulePage() {
   const disable = (r: OvertimeRuleRow) => {
     modal.confirm({
       title: `停用加班规则「${r.name}」？`,
-      content: '停用后不再生效（不物理删除）。',
+      content: '停用后不再生效（不物理删除）。其适用员工将按优先级回落到其他规则。',
       okText: '停用', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
         try {
@@ -116,31 +232,51 @@ export default function OvertimeRulePage() {
     })
   }
 
+  const scopeText = (r: OvertimeRuleRow): string => {
+    const names = (ids: number[] | null | undefined, pool: { id: number; name: string }[]) =>
+      (ids ?? []).map((id) => pool.find((x) => x.id === id)?.name ?? `#${id}`).join('、')
+    if (r.scope_type === 'employee') {
+      const s = names(r.scope_values, employees)
+      return s ? `指定员工：${s}` : '指定员工（未选择）'
+    }
+    if (r.scope_type === 'position') {
+      const s = names(r.scope_values, positions)
+      return s ? `指定职位：${s}` : '指定职位（未选择）'
+    }
+    return (r.scope_values ?? []).length > 0
+      ? `指定部门：${names(r.scope_values, departments)}`
+      : '全体员工'
+  }
+
   const columns: ColumnsType<OvertimeRuleRow> = [
-    { title: '编码', dataIndex: 'code', width: 110 },
-    { title: '名称', dataIndex: 'name', width: 150 },
-    { title: '场景', dataIndex: 'rule_type', width: 130,
+    { title: '编码', dataIndex: 'code', width: 100 },
+    { title: '名称', dataIndex: 'name', width: 130 },
+    { title: '场景', dataIndex: 'rule_type', width: 110,
       render: (t: string) => {
         const m = RULE_TYPE[t] ?? { text: t, color: 'default' }
         return <Tag color={m.color}>{m.text}</Tag>
       } },
-    { title: '起算', key: 'min', width: 80, align: 'right',
-      render: (_, r) => `${r.min_minutes} 分` },
-    { title: '取整', key: 'round', width: 80, align: 'right',
-      render: (_, r) => `${r.round_minutes} 分` },
-    { title: '计酬方式', dataIndex: 'pay_mode', width: 120,
+    { title: '适用范围', key: 'scope', width: 200,
+      render: (_, r) => <Text style={{ fontSize: 12 }}>{scopeText(r)}</Text> },
+    { title: '时长判定', dataIndex: 'judge_mode', width: 170,
+      render: (m: string | undefined) => <Text style={{ fontSize: 12 }}>{JUDGE_MODE[m ?? 'approval_only'] ?? m}</Text> },
+    { title: '起算/步长', key: 'step', width: 100, align: 'right',
+      render: (_, r) => `${r.min_minutes}/${r.step_minutes ?? r.round_minutes} 分` },
+    { title: '归属日', dataIndex: 'belong_mode', width: 170,
+      render: (m: string | undefined) => <Text style={{ fontSize: 12 }}>{(BELONG_MODE[m ?? 'natural_split'] ?? m ?? '').split('（')[0]}</Text> },
+    { title: '计酬方式', dataIndex: 'pay_mode', width: 110,
       render: (m: string) => PAY_MODE[m] ?? m },
-    { title: '加班费倍率', dataIndex: 'ratio', width: 100, align: 'right',
-      render: (v: number) => (v ? `${v} 倍` : '-') },
-    { title: '转调休比例', dataIndex: 'compensatory_ratio', width: 100, align: 'right',
-      render: (v: number) => (v ? `1:${v}` : '-') },
-    { title: '月上限', dataIndex: 'max_minutes_per_month', width: 90, align: 'right',
-      render: (v: number) => (v ? `${(v / 60).toFixed(v % 60 === 0 ? 0 : 1)} 小时` : '不限') },
-    { title: '需审批', dataIndex: 'need_approval', width: 80,
-      render: (v: boolean) => (v ? <Tag color="green">是</Tag> : <Tag>否</Tag>) },
-    { title: '状态', dataIndex: 'status', width: 80,
+    { title: '倍率/调休', key: 'ratio', width: 95, align: 'right',
+      render: (_, r) => `${r.ratio}倍 / 1:${r.compensatory_ratio}` },
+    { title: '月/周上限', key: 'limit', width: 130, align: 'right',
+      render: (_, r) => `${fmtMin(r.max_minutes_per_month)} / ${fmtMin(r.max_minutes_per_week)}` },
+    { title: '休息扣除', dataIndex: 'rest_deduct_mode', width: 100,
+      render: (m: string | undefined) => REST_DEDUCT[m ?? 'none'] ?? m },
+    { title: '生效日', dataIndex: 'effective_date', width: 105,
+      render: (v: string | null) => v ?? '当日' },
+    { title: '状态', dataIndex: 'status', width: 75,
       render: (s: string) => (s === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
-    { title: '操作', key: 'act', width: 130,
+    { title: '操作', key: 'act', width: 120, fixed: 'right',
       render: (_, r) => r.status === 'active' ? (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
@@ -149,11 +285,15 @@ export default function OvertimeRulePage() {
       ) : null },
   ]
 
+  const restDeductMode = Form.useWatch('rest_deduct_mode', form)
+  const restScope = Form.useWatch('rest_deduct_scope', form)
+  const judgeMode = Form.useWatch('judge_mode', form)
+
   return (
     <div style={{ padding: 24 }}>
       <PageHeader
         title="加班规则"
-        description="不同加班场景（工作日延时/休息日/法定节假日）各自适用不同规则：起算与取整、计酬方式、倍率与调休换算。选择「转调休」或「加班费+调休」时，加班额度可转入假期类型的调休额度。"
+        description="对标 i人事 加班规则：不同加班场景各自适用不同规则——时长判定（审批单×打卡交集等 4 种）、取卡范围、归属日（自然日拆分/就近班次等 6 种）、满减休息、适用范围（人员＞职位＞部门，停用自动回落）。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
@@ -172,6 +312,7 @@ export default function OvertimeRulePage() {
           <Table
             rowKey="id"
             size="small"
+            scroll={{ x: 1500 }}
             columns={columns}
             dataSource={rows}
             pagination={false}
@@ -187,64 +328,307 @@ export default function OvertimeRulePage() {
         onCancel={() => { setModalOpen(false); setEditing(null) }}
         confirmLoading={busy}
         okText="保存"
+        width={720}
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Space size={12}>
-            <Form.Item name="code" label="编码" rules={[{ required: true, pattern: /^[a-z][a-z0-9_]*$/, message: '小写字母开头' }]}
-              extra={editing ? '编码不可修改' : undefined}>
-              <Input placeholder="如 workday_ot" disabled={!!editing} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item name="name" label="名称" rules={[{ required: true, message: '必填' }]}>
-              <Input placeholder="如 工作日延时加班" style={{ width: 170 }} />
-            </Form.Item>
-          </Space>
-          <Space size={12}>
-            <Form.Item name="rule_type" label="适用场景" rules={[{ required: true }]}>
-              <Select style={{ width: 150 }} options={[
-                { value: 'workday', label: '工作日延时' },
-                { value: 'restday', label: '休息日加班' },
-                { value: 'holiday', label: '法定节假日加班' },
-              ]} />
-            </Form.Item>
-            <Form.Item name="pay_mode" label="计酬方式" rules={[{ required: true }]}
-              extra="转调休 = 加班时长按比例计入调休额度">
-              <Select style={{ width: 150 }} options={[
-                { value: 'ot_pay', label: '付加班费' },
-                { value: 'compensatory', label: '转调休' },
-                { value: 'both', label: '加班费 + 调休' },
-              ]} />
-            </Form.Item>
-          </Space>
-          <Space size={12}>
-            <Form.Item name="min_minutes" label="起算(分钟)" initialValue={30}
-              extra="不足起算时长不计加班">
-              <InputNumber min={0} max={480} style={{ width: 110 }} />
-            </Form.Item>
-            <Form.Item name="round_minutes" label="取整粒度(分钟)" initialValue={30}>
-              <InputNumber min={1} max={240} style={{ width: 110 }} />
-            </Form.Item>
-            <Form.Item name="ratio" label="加班费倍率" initialValue={1.5}>
-              <InputNumber min={1} max={10} step={0.1} style={{ width: 100 }} />
-            </Form.Item>
-          </Space>
-          <Space size={12}>
-            <Form.Item name="compensatory_ratio" label="转调休比例" initialValue={1}
-              extra="1 = 加班 1 小时抵 1 小时调休">
-              <InputNumber min={0.1} max={10} step={0.1} style={{ width: 120 }} />
-            </Form.Item>
-            <Form.Item name="need_approval" label="需审批" initialValue={true}>
-              <Select style={{ width: 90 }} options={[
-                { value: true, label: '是' }, { value: false, label: '否' },
-              ]} />
-            </Form.Item>
-            {/* W14 反馈④：月度加班上限（合规） */}
-            <Form.Item name="max_minutes_per_month" label="每人每月加班上限" initialValue={0}
-              tooltip="0 = 不限。劳动法建议每月不超过 36 小时（=2160 分钟），超限会被提示"
-              extra="0 = 不限制">
-              <InputNumber min={0} max={10000} step={30} style={{ width: 110 }} addonAfter="分" />
-            </Form.Item>
-          </Space>
+          <Tabs
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            items={[
+              {
+                key: 'basic', label: '基本设置',
+                children: (
+                  <>
+                    <Row gutter={12}>
+                      <Col span={7}>
+                        <Form.Item name="code" label="编码" rules={[{ required: true, pattern: /^[a-z][a-z0-9_]*$/, message: '小写字母开头' }]}
+                          extra={editing ? '编码不可修改' : undefined}>
+                          <Input placeholder="如 workday_ot" disabled={!!editing} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={9}>
+                        <Form.Item name="name" label="规则名称" rules={[{ required: true, message: '必填' }]}>
+                          <Input placeholder="如 工作日延时加班" />
+                        </Form.Item>
+                      </Col>
+                      <Col span={8}>
+                        <Form.Item name="rule_type" label="适用场景" rules={[{ required: true }]}>
+                          <Select options={[
+                            { value: 'workday', label: '工作日延时' },
+                            { value: 'restday', label: '休息日加班' },
+                            { value: 'holiday', label: '法定节假日加班' },
+                          ]} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    <Row gutter={12}>
+                      <Col span={6}>
+                        <Form.Item name="scope_type" label="适用范围" extra="同一员工命中多条时：人员＞职位＞部门">
+                          <Select options={[
+                            { value: 'department', label: '按部门' },
+                            { value: 'position', label: '按职位' },
+                            { value: 'employee', label: '按员工' },
+                          ]} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={18}>
+                        <Form.Item noStyle shouldUpdate={(p, c2) => p.scope_type !== c2.scope_type}>
+                          {({ getFieldValue }) => {
+                            const st = getFieldValue('scope_type')
+                            const opts = st === 'employee' ? employees
+                              : st === 'position' ? positions : departments
+                            return (
+                              <Form.Item name="scope_values" label="范围对象（不选 = 全体员工）">
+                                <Select
+                                  mode="multiple" allowClear showSearch optionFilterProp="label"
+                                  placeholder={st === 'employee' ? '选择员工' : st === 'position' ? '选择职位' : '选择部门（不选=全体）'}
+                                  options={opts.map((x) => ({ value: x.id, label: x.name }))}
+                                />
+                              </Form.Item>
+                            )
+                          }}
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    <Row gutter={12}>
+                      <Col span={6}>
+                        <Form.Item name="pay_mode" label="补偿方式" rules={[{ required: true }]}
+                          extra="转调休 = 加班时长按比例计入调休额度">
+                          <Select options={[
+                            { value: 'ot_pay', label: '付加班费' },
+                            { value: 'compensatory', label: '转调休' },
+                            { value: 'both', label: '加班费 + 调休' },
+                          ]} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={4}>
+                        <Form.Item name="ratio" label="加班费倍率" initialValue={1.5}>
+                          <InputNumber min={1} max={10} step={0.1} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={4}>
+                        <Form.Item name="compensatory_ratio" label="调休比例" initialValue={1}
+                          extra="1 = 1小时抵1小时">
+                          <InputNumber min={0.1} max={10} step={0.1} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={5}>
+                        <Form.Item name="carry_mode" label="结转时间">
+                          <Select options={[
+                            { value: 'belong_date', label: '加班时长归属日' },
+                            { value: 'effective_date', label: '加班时长生效日' },
+                            { value: 'apply_start_date', label: '加班申请开始日' },
+                            { value: 'update_date', label: '更新日期' },
+                          ]} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={5}>
+                        <Form.Item name="effective_date" label="生效日期"
+                          extra="不可早于3个月前">
+                          <DatePicker style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    <Form.Item name="need_approval" label="需审批" valuePropName="checked">
+                      <Switch checkedChildren="需审批" unCheckedChildren="直接生效" />
+                    </Form.Item>
+                  </>
+                ),
+              },
+              {
+                key: 'judge', label: '时长判定',
+                children: (
+                  <>
+                    <Row gutter={12}>
+                      <Col span={10}>
+                        <Form.Item name="judge_mode" label="时长判定方式" rules={[{ required: true }]}
+                          extra="交集/最小值方式必须既有加班单又有打卡记录；仅打卡方式缺卡不计">
+                          <Select options={Object.entries(JUDGE_MODE).map(([value, label]) => ({ value, label }))} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={7}>
+                        <Form.Item name="punch_window_start_min" label="加班开始取卡范围(分)"
+                          extra="开始时间前 N 分钟内的卡可取">
+                          <InputNumber min={0} max={1440} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={7}>
+                        <Form.Item name="punch_window_end_min" label="加班结束取卡范围(分)"
+                          extra="结束时间后 N 分钟内的卡可取">
+                          <InputNumber min={0} max={1440} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    {judgeMode === 'approval_n_punch_intersection' && (
+                      <Form.Item name="overlap_punch_required" label="重叠时段打卡" valuePropName="checked"
+                        extra="开启：与班段取卡范围重叠时仍需分别打上下班卡和加班卡">
+                        <Switch />
+                      </Form.Item>
+                    )}
+                    <Row gutter={12}>
+                      <Col span={6}>
+                        <Form.Item name="min_minutes" label="加班最小时长(分)" initialValue={30}
+                          extra="不足起算时长不计加班">
+                          <InputNumber min={0} max={480} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item name="step_minutes" label="加班步长(分)" initialValue={30}
+                          extra="有效时长向下圆整到步长倍数">
+                          <InputNumber min={0} max={480} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item name="max_minutes_per_day" label="单日有效时长上限(分)"
+                          extra="0 = 不限">
+                          <InputNumber min={0} max={1440} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </>
+                ),
+              },
+              {
+                key: 'belong', label: '归属日与类型',
+                children: (
+                  <>
+                    <Form.Item name="belong_mode" label="申请加班时长归属日" rules={[{ required: true }]}
+                      extra="例：周一22:00加班到周二02:00——开始日归属=全算周一；自然日拆分=周一2h+周二2h；就近班次=与某排班日班次起止相差≤120分钟时归属该日">
+                      <Select options={Object.entries(BELONG_MODE).map(([value, label]) => ({ value, label }))} />
+                    </Form.Item>
+                    <Row gutter={12}>
+                      <Col span={8}>
+                        <Form.Item name="fixed_belong_mode" label="固定加班归属日">
+                          <Select options={[
+                            { value: 'schedule_day', label: '排班日（默认）' },
+                            { value: 'natural_split', label: '自然日拆分' },
+                          ]} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={8}>
+                        <Form.Item name="type_judge" label="加班类型判定"
+                          extra="非员工自主时，补偿方式不可由员工自选">
+                          <Select options={[
+                            { value: 'self', label: '员工自主判定' },
+                            { value: 'schedule_calendar', label: '排班日历' },
+                            { value: 'work_calendar', label: '工作日历' },
+                          ]} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </>
+                ),
+              },
+              {
+                key: 'limit', label: '申请与控制',
+                children: (
+                  <>
+                    <Row gutter={12}>
+                      <Col span={6}>
+                        <Form.Item name="min_apply_hours" label="限制申请时长≥(小时)"
+                          extra="0 = 不限">
+                          <InputNumber min={0} max={24} step={0.5} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item name="apply_in_advance_days" label="至少提前(天)申请"
+                          extra="0 = 不限">
+                          <InputNumber min={0} max={90} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item name="apply_max_defer_days" label="至多补请(天)前加班"
+                          extra="0 = 不限">
+                          <InputNumber min={0} max={365} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    <Row gutter={12}>
+                      <Col span={6}>
+                        <Form.Item name="max_minutes_per_month" label="每月加班上限(分)" initialValue={2160}
+                          tooltip="已生效+未生效+审批中的加班时长合并计算；劳动法建议每月不超过 36 小时（=2160 分钟）"
+                          extra="0 = 不限制">
+                          <InputNumber min={0} max={10000} step={30} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item name="max_minutes_per_week" label="每周加班上限(分)"
+                          extra="0 = 不限">
+                          <InputNumber min={0} max={10000} step={30} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item name="show_month_accumulate" label="申请单显示当月累计" valuePropName="checked">
+                          <Switch />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                  </>
+                ),
+              },
+              {
+                key: 'rest', label: '休息扣除',
+                children: (
+                  <>
+                    <Row gutter={12}>
+                      <Col span={8}>
+                        <Form.Item name="rest_deduct_mode" label="扣除方式">
+                          <Select options={Object.entries(REST_DEDUCT).map(([value, label]) => ({ value, label }))} />
+                        </Form.Item>
+                      </Col>
+                      <Col span={8}>
+                        <Form.Item name="rest_when" label="何时扣除">
+                          <Select options={[
+                            { value: 'on_submit', label: '申请时自动扣除' },
+                            { value: 'on_calc', label: '系统计算有效时长时扣除' },
+                          ]} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    {restDeductMode === 'direct' && (
+                      <>
+                        <Row gutter={12}>
+                          <Col span={10}>
+                            <Form.Item name="rest_deduct_scope" label="扣除设置">
+                              <Select options={Object.entries(REST_SCOPE).map(([value, label]) => ({ value, label }))} />
+                            </Form.Item>
+                          </Col>
+                        </Row>
+                        {restScope === 'fixed_segment' && (
+                          <Form.Item name="rest_fixed_segments" label="固定时间段 JSON"
+                            extra={'与加班区间重叠的部分将被扣除；如 [["12:00","13:00"]]（双引号）'}>
+                            <Input placeholder='[["12:00","13:00"]]' />
+                          </Form.Item>
+                        )}
+                        {restScope === 'fixed_amount' && (
+                          <Row gutter={12}>
+                            <Col span={7}>
+                              <Form.Item name="rest_reduce_full_minutes" label="每次满(分钟)"
+                                extra="如 240 = 满4小时">
+                                <InputNumber min={0} max={1440} style={{ width: '100%' }} />
+                              </Form.Item>
+                            </Col>
+                            <Col span={7}>
+                              <Form.Item name="rest_reduce_deduct_minutes" label="扣除(分钟)"
+                                extra="须 ≤ 满足值；文档例：满3扣0.5/满4扣1/满6扣1.5/满8扣2">
+                                <InputNumber min={0} max={1440} style={{ width: '100%' }} />
+                              </Form.Item>
+                            </Col>
+                            <Col span={10}>
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                例：加班 5 小时，按「满4扣1」规则扣除 1 小时。
+                              </Text>
+                            </Col>
+                          </Row>
+                        )}
+                      </>
+                    )}
+                  </>
+                ),
+              },
+            ]}
+          />
           <Form.Item name="remark" label="备注">
             <Input.TextArea rows={2} />
           </Form.Item>
