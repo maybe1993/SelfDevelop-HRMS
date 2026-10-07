@@ -633,4 +633,4 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
 
 **部署与验证**：服务器 742 测试全绿；api/web 镜像重建；迁移已 upgrade head（8 新表+25 列 psql 验证存在）；admin+E002 双账号浏览器走查（登录/建规则/建流程/画布渲染/发单/审批/考试交卷/公式列）。
 
-**遗留（W15 收尾续）**：~~① 加班规则 v2 前端表单~~ ✅ 已补：OvertimeRulePage 重写为 5-Tab 表单（基本/时长判定/归属日与类型/申请与控制/休息扣除）+ 列表新增 适用范围/时长判定/归属日/月周上限/休息扣除/生效日 列；antd Tabs 懒挂载导致未挂载字段落 undefined 的坑用 `?? 默认值` 兜底（String(undefined)→"undefined" 是真实事故）。浏览器验证：UI 创建 judge_mode=交集 规则落库正确、列表新列渲染正确、停用接口清理测试数据 ✅。剩余：~~② 8 张考勤新表的 API 端点~~ ✅ 已补 attendance_settings.py（8 组 CRUD，浏览器实测创建/唯一约束/豁免关联员工名全部通过，d414a91）；仅剩前端管理页面（数据可先用 API 维护）。另：③ 请假单消费 count_mode ④ 员工端工资条明细公式列实测（E002 无已发工资条）。
+**遗留（W15 收尾续）**：~~① 加班规则 v2 前端表单~~ ✅ 已补：OvertimeRulePage 重写为 5-Tab 表单（基本/时长判定/归属日与类型/申请与控制/休息扣除）+ 列表新增 适用范围/时长判定/归属日/月周上限/休息扣除/生效日 列；antd Tabs 懒挂载导致未挂载字段落 undefined 的坑用 `?? 默认值` 兜底（String(undefined)→"undefined" 是真实事故）。浏览器验证：UI 创建 judge_mode=交集 规则落库正确、列表新列渲染正确、停用接口清理测试数据 ✅。剩余：~~② 8 张考勤新表的 API 端点~~ ✅ 已补 attendance_settings.py（8 组 CRUD，浏览器实测创建/唯一约束/豁免关联员工名全部通过，d414a91）；前端管理页面也已补齐：AttendanceSettingsPage 8-Tab（浏览器验证 UI 创建日历/跨Tab数据渲染/豁免移除按钮，4b50adf）。另：③ 请假单消费 count_mode ④ 员工端工资条明细公式列实测（E002 无已发工资条）。
