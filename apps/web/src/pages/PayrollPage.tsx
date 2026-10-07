@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import {
   Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
-  Modal, Select, Space, Steps, Table, Tag, Typography,
+  Modal, Select, Space, Steps, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import {
   CheckCircleOutlined, DeleteOutlined, EditOutlined,
@@ -110,6 +110,14 @@ export default function PayrollPage() {
   }, [load])
 
   const step = useMemo(() => currentStep(selected, tasks), [selected, tasks])
+
+  // W15 反馈③：公式列显示中文名需要变量目录——首次进入页面静默加载
+  useEffect(() => {
+    if (variables.length === 0) {
+      payrollApi.variableCatalog().then(setVariables).catch(() => { /* 展示降级为编码 */ })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const createScheme = async (values: Record<string, unknown>) => {
     setBusy(true)
@@ -238,6 +246,20 @@ export default function PayrollPage() {
     itemForm.setFieldsValue({ formula: cur ? `${cur} ${code} ` : `${code} ` })
   }
 
+  /** W15 反馈③：公式里的变量编码 → 中文显示名（考勤_工作日加班分钟 等）。 */
+  const codeToLabel = useMemo(() => {
+    const m: Record<string, string> = {}
+    variables.forEach((g) => g.items.forEach((it) => { m[it.code] = it.label }))
+    return m
+  }, [variables])
+
+  const prettifyFormula = useCallback((formula: string | null | undefined): string => {
+    if (!formula) return ''
+    if (Object.keys(codeToLabel).length === 0) return formula
+    // 变量编码形如 [A-Za-z_][A-Za-z0-9_]*；数字/运算符/括号原样保留
+    return formula.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (tok) => codeToLabel[tok] ?? tok)
+  }, [codeToLabel])
+
   const doValidate = async () => {
     if (!selected) return
     setBusy(true)
@@ -323,7 +345,11 @@ export default function PayrollPage() {
     { title: '名称', dataIndex: 'name', width: 140 },
     {
       title: '公式', dataIndex: 'formula',
-      render: (f: string) => <Text code copyable={{ text: f }}>{f}</Text>,
+      render: (f: string) => (
+        <Tooltip title={f}>
+          <Text code copyable={{ text: f }}>{prettifyFormula(f) || f}</Text>
+        </Tooltip>
+      ),
     },
     {
       title: '类型', dataIndex: 'item_type', width: 90,

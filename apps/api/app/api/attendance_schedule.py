@@ -969,6 +969,94 @@ async def generate_monthly_report(
 
 # ---------- W13 反馈⑨：加班规则管理 ----------
 
+def _ot_rule_out(r: OvertimeRule) -> dict:
+    """加班规则行序列化（W15 v2 全字段）。"""
+    import json as _json
+
+    scope_values: list[int] = []
+    try:
+        scope_values = _json.loads(r.scope_values) if r.scope_values else []
+    except Exception:
+        scope_values = []
+    rest_segments: list[list[str]] = []
+    try:
+        rest_segments = _json.loads(r.rest_fixed_segments) if r.rest_fixed_segments else []
+    except Exception:
+        rest_segments = []
+    return {
+        "id": r.id, "code": r.code, "name": r.name, "rule_type": r.rule_type,
+        "min_minutes": r.min_minutes, "round_minutes": r.round_minutes,
+        "pay_mode": r.pay_mode, "ratio": float(r.ratio),
+        "compensatory_ratio": float(r.compensatory_ratio),
+        "need_approval": r.need_approval,
+        "max_minutes_per_month": getattr(r, "max_minutes_per_month", 0) or 0,
+        "status": r.status, "remark": r.remark,
+        # v2
+        "scope_type": r.scope_type, "scope_values": scope_values,
+        "judge_mode": r.judge_mode,
+        "punch_window_start_min": r.punch_window_start_min,
+        "punch_window_end_min": r.punch_window_end_min,
+        "overlap_punch_required": r.overlap_punch_required,
+        "step_minutes": r.step_minutes,
+        "max_minutes_per_day": r.max_minutes_per_day,
+        "belong_mode": r.belong_mode,
+        "fixed_belong_mode": r.fixed_belong_mode,
+        "type_judge": r.type_judge,
+        "carry_mode": r.carry_mode,
+        "min_apply_hours": float(r.min_apply_hours or 0),
+        "apply_in_advance_days": r.apply_in_advance_days,
+        "apply_max_defer_days": r.apply_max_defer_days,
+        "max_minutes_per_week": r.max_minutes_per_week,
+        "show_month_accumulate": r.show_month_accumulate,
+        "rest_deduct_mode": r.rest_deduct_mode, "rest_when": r.rest_when,
+        "rest_deduct_scope": r.rest_deduct_scope,
+        "rest_fixed_segments": rest_segments,
+        "rest_reduce_full_minutes": r.rest_reduce_full_minutes,
+        "rest_reduce_deduct_minutes": r.rest_reduce_deduct_minutes,
+        "business_trip_punch_mode": r.business_trip_punch_mode,
+        "effective_date": r.effective_date.isoformat() if r.effective_date else None,
+    }
+
+
+def _apply_ot_v2(row: OvertimeRule, payload: "OvertimeRuleIn") -> None:
+    """把 v2 字段写入 ORM 行（create/update 共用）。"""
+    import json as _json
+
+    row.scope_type = payload.scope_type
+    row.scope_values = _json.dumps(payload.scope_values or []) if payload.scope_values is not None else None
+    row.judge_mode = payload.judge_mode
+    row.punch_window_start_min = payload.punch_window_start_min
+    row.punch_window_end_min = payload.punch_window_end_min
+    row.overlap_punch_required = payload.overlap_punch_required
+    row.step_minutes = payload.step_minutes
+    row.max_minutes_per_day = payload.max_minutes_per_day
+    row.belong_mode = payload.belong_mode
+    row.fixed_belong_mode = payload.fixed_belong_mode
+    row.type_judge = payload.type_judge
+    row.carry_mode = payload.carry_mode
+    row.min_apply_hours = Decimal(str(payload.min_apply_hours))
+    row.apply_in_advance_days = payload.apply_in_advance_days
+    row.apply_max_defer_days = payload.apply_max_defer_days
+    row.max_minutes_per_week = payload.max_minutes_per_week
+    row.show_month_accumulate = payload.show_month_accumulate
+    row.rest_deduct_mode = payload.rest_deduct_mode
+    row.rest_when = payload.rest_when
+    row.rest_deduct_scope = payload.rest_deduct_scope
+    row.rest_fixed_segments = (
+        _json.dumps(payload.rest_fixed_segments) if payload.rest_fixed_segments else None)
+    row.rest_reduce_full_minutes = payload.rest_reduce_full_minutes
+    row.rest_reduce_deduct_minutes = payload.rest_reduce_deduct_minutes
+    row.business_trip_punch_mode = payload.business_trip_punch_mode
+    # 生效日期校验（文档 §8：不可早于 3 个月前）
+    if payload.effective_date is not None:
+        from app.services.overtime_engine import validate_effective_date
+        err = validate_effective_date(
+            payload.effective_date, date.today())
+        if err:
+            raise NotFound(err)
+        row.effective_date = payload.effective_date
+
+
 class OvertimeRuleIn(BaseModel):
     code: str = Field(min_length=1, max_length=32, pattern="^[a-z][a-z0-9_]*$")
     name: str = Field(min_length=1, max_length=64)
@@ -982,6 +1070,45 @@ class OvertimeRuleIn(BaseModel):
     # W14 反馈④：每人每月加班时长上限（分钟），0=不限（劳动法建议 36h=2160）
     max_minutes_per_month: int = Field(default=0, ge=0, le=10000)
     remark: str | None = Field(default=None, max_length=300)
+    # ---- W15 加班规则 v2（复刻 iHR360 文档） ----
+    scope_type: str = Field(default="department", pattern="^(employee|position|department)$")
+    scope_values: list[int] | None = None
+    judge_mode: str = Field(
+        default="approval_only",
+        pattern="^(approval_only|approval_n_punch_intersection|approval_n_punch_min|punch_only)$",
+    )
+    punch_window_start_min: int = Field(default=60, ge=0, le=1440)
+    punch_window_end_min: int = Field(default=60, ge=0, le=1440)
+    overlap_punch_required: bool = False
+    step_minutes: int = Field(default=30, ge=0, le=480)
+    max_minutes_per_day: int = Field(default=0, ge=0, le=1440)
+    belong_mode: str = Field(
+        default="natural_split",
+        pattern="^(start_day|end_day|natural_split|nearest_shift|"
+                "nearest_workday_shift|workday_first)$",
+    )
+    fixed_belong_mode: str = Field(
+        default="schedule_day", pattern="^(natural_split|schedule_day)$")
+    type_judge: str = Field(
+        default="self", pattern="^(self|schedule_calendar|work_calendar)$")
+    carry_mode: str = Field(
+        default="belong_date",
+        pattern="^(update_date|belong_date|effective_date|apply_start_date)$")
+    min_apply_hours: float = Field(default=0, ge=0, le=24)
+    apply_in_advance_days: int = Field(default=0, ge=0, le=90)
+    apply_max_defer_days: int = Field(default=0, ge=0, le=365)
+    max_minutes_per_week: int = Field(default=0, ge=0, le=10000)
+    show_month_accumulate: bool = False
+    rest_deduct_mode: str = Field(default="none", pattern="^(self_decide|none|direct)$")
+    rest_when: str = Field(default="on_calc", pattern="^(on_submit|on_calc)$")
+    rest_deduct_scope: str = Field(
+        default="shift_segment", pattern="^(shift_segment|fixed_segment|fixed_amount)$")
+    rest_fixed_segments: list[list[str]] | None = None  # [["HH:MM","HH:MM"],...]
+    rest_reduce_full_minutes: int = Field(default=0, ge=0, le=1440)
+    rest_reduce_deduct_minutes: int = Field(default=0, ge=0, le=1440)
+    business_trip_punch_mode: str = Field(
+        default="system_overlap", pattern="^(system_overlap|self_choose|rest_as_punch)$")
+    effective_date: date | None = None
 
 
 @router.get("/attendance/overtime-rules", response_model=list[dict])
@@ -991,15 +1118,7 @@ async def list_overtime_rules(db: DbSession, principal: CurrentPrincipal) -> lis
     rows = (await db.execute(
         select(OvertimeRule).order_by(OvertimeRule.id)
     )).scalars().all()
-    return [{
-        "id": r.id, "code": r.code, "name": r.name, "rule_type": r.rule_type,
-        "min_minutes": r.min_minutes, "round_minutes": r.round_minutes,
-        "pay_mode": r.pay_mode, "ratio": float(r.ratio),
-        "compensatory_ratio": float(r.compensatory_ratio),
-        "need_approval": r.need_approval,
-        "max_minutes_per_month": getattr(r, "max_minutes_per_month", 0) or 0,
-        "status": r.status, "remark": r.remark,
-    } for r in rows]
+    return [_ot_rule_out(r) for r in rows]
 
 
 @router.post("/attendance/overtime-rules", status_code=201, response_model=dict)
@@ -1021,6 +1140,7 @@ async def create_overtime_rule(
         need_approval=payload.need_approval,
         max_minutes_per_month=payload.max_minutes_per_month, remark=payload.remark,
     )
+    _apply_ot_v2(row, payload)
     db.add(row)
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已创建。"}
@@ -1052,6 +1172,7 @@ async def update_overtime_rule(
     row.need_approval = payload.need_approval
     row.max_minutes_per_month = payload.max_minutes_per_month
     row.remark = payload.remark
+    _apply_ot_v2(row, payload)
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已保存。"}
 

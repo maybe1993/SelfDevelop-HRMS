@@ -610,3 +610,27 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
 **新坑**：
 - 本地 tar 打包会把 macOS AppleDouble（._*）带进服务器（即使 git ls-files 排除了，陈旧 ._ 文件已存在于 /opt/hrms 时会被 build context 吸收并固化进镜像层）→ 镜像内 SyntaxError null bytes；修法：宿主机 + 容器内双清理 + api --no-cache 重建。
 - 浏览器验证 antd Modal 需注意多 Modal 叠加时用 title 精确定位；footer 按钮文本含空格（「保 存」）要 replace(/\s/g,'')。
+
+## W15（2026-10-07）：考勤对标 iHR360 复刻 + 审批多分支树 + 公式显示名 + 多选题修复
+
+**文档基线**：iHR360 考勤设置目录页全部 13 篇子文档已读取归档（/tmp/yq_*.txt：工作日历/班次/打卡方式/排班分组/排班合规/考勤规则/复杂场景工时/加班规则10节/休假规则/补卡规则/考勤周期/异常提醒/综合工时/员工端设置）。
+
+### ① 加班规则 v2 + 考勤新表（迁移 0015）
+- `services/overtime_engine.py` 纯函数引擎：时长判定 4 场景（审批时长/单卡交集/单卡最小值/仅打卡，文档 19h/20h 原例做单测）、取卡范围、归属日 6 场景（含就近班次 ±120 分钟窗口）、固定加班归属排班日、满减休息（满4扣1等，文档原例）、适用范围优先级 人员>职位>部门（含停用回落）、月/周上限（已生效+未生效+审批中）、申请限制（时长下限/提前/补请）、生效日不可早于 3 个月、结转时间 4 方式。29 单测全绿。
+- 迁移 0015：overtime_rule +25 列；新表 8 张 work_calendar/attendance_group/punch_method/makeup_rule/attendance_period/exception_alert_rule/schedule_compliance/attendance_exempt；leave_type +count_mode/min_minutes/step_minutes。
+- 加班规则 CRUD 接入 v2 字段（_ot_rule_out/_apply_ot_v2）。**OvertimeRulePage 前端表单仍为 v1 字段，v2 表单 UI 未做（后端 API/存储/引擎已全通）——下一步补表单。**
+
+### ② 审批多条件分支树（引擎+画布+端到端）
+- 数据结构：`branches.cases[]`（顺序求值第一个真命中，各条件各走各的分支）+ `branches.else` 兜底；旧 true/false 完全兼容。求值异常的 case 跳过（fail-closed）。
+- 画布：BranchTree 组件按 case 逐列渲染（条件表达式+去向节点名）+ 兜底列；节点编辑 Modal 改 Form.List 管理分支条件。
+- **互斥语义修复（浏览器端到端发现）**：命中 A 分支目标后顺序推进曾误入 B 分支节点（instance 17 实测出现 4 个待办）。修 `next_node_key`：当前节点是某条件分支目标时跳过同条件其他分支目标，落汇聚点或结束。instance 19（hours=10→直属上级→总监→结束）、instance 20（hours=2→直属上级→HR备案→结束）双路径复验通过。
+
+### ③ 公式显示名
+- PayrollPage 公式列 `prettifyFormula`（variableCatalog code→label，token 级正则替换；Tooltip 原文 + copyable 仍复制原始公式）；页面加载时静默拉目录。员工端 PortalPage 工资条明细用静态 VAR_LABELS（40+ 变量）。浏览器验证：公式列显示「薪资档案_基本工资（月薪） * 派生金额_出勤折算系数」✅。
+
+### ④ 多选题修复
+- 前端 examAnswers 改 `string|string[]`（multi toggle 数组、单选/判断互斥）；提交前排序归一 "BA"→"AB"。后端 `_norm_answer` multi 去重排序。浏览器验证：A+B 同选 ✅、toggle 取消重选 ✅、AB=100 分/只选 A=50 分 ✅、考试次数扣减正常。
+
+**部署与验证**：服务器 742 测试全绿；api/web 镜像重建；迁移已 upgrade head（8 新表+25 列 psql 验证存在）；admin+E002 双账号浏览器走查（登录/建规则/建流程/画布渲染/发单/审批/考试交卷/公式列）。
+
+**遗留**：① 加班规则 v2 前端表单与规则列表列展示（后端已支持）② 8 张考勤新表的管理页面与 API 端点（模型/迁移已就绪）③ 请假单工作日/自然日计数消费 count_mode ④ 员工端工资条明细公式列的浏览器实测（E002 无已发工资条）。

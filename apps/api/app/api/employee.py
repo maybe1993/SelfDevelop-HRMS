@@ -814,7 +814,12 @@ async def submit_my_exam(
     type_map = {q.id: q.question_type for q in q_rows}
 
     def _norm_answer(qid: int, ans: str) -> str:
-        """提交答案规范化（W14 反馈⑨）：判断题 对/正确/A→true，错/错误/B→false。"""
+        """提交答案规范化（W14 反馈⑨ + W15 反馈④多选归一）：
+
+        - 判断题：对/正确/A→true，错/错误/B→false
+        - 多选题：字母排序去重（"BA"/"AB" 均归一为 "AB"）
+        - 单选：大写
+        """
         a = str(ans).strip()
         if type_map.get(qid) == "true_false":
             au = a.upper()
@@ -823,7 +828,10 @@ async def submit_my_exam(
             if au in {"B", "F", "FALSE", "N", "NO", "错", "错误"}:
                 return "false"
             return a
-        return a.upper()
+        up = a.upper()
+        if type_map.get(qid) == "multi" and len(up) > 1:
+            return "".join(sorted(set(up)))
+        return up
 
     correct = 0
     answered = 0

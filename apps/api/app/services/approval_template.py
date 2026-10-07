@@ -76,6 +76,8 @@ def validate_definition(definition: object) -> list[str]:
     nodes = normalized
 
     node_keys: set[str] = set()
+    real_keys: set[str] = set()  # 纯节点 id/key（存在性判断基准）
+    ref_keys: set[str] = set()  # 分支目标引用（W15：cases/else 收集）
     for idx, node in enumerate(nodes):
         label = f"第 {idx + 1} 个节点"
         if not isinstance(node, dict):
@@ -90,8 +92,10 @@ def validate_definition(definition: object) -> list[str]:
             if key in node_keys:
                 errors.append(f"{label}：节点 id「{key}」重复")
             node_keys.add(key)
+            real_keys.add(key)
         if node.get("key"):
             node_keys.add(node["key"])
+            real_keys.add(node["key"])
 
         ntype = node.get("type")
         if ntype not in VALID_NODE_TYPES:
@@ -141,23 +145,81 @@ def validate_definition(definition: object) -> list[str]:
         if ntype == NODE_CONDITION:
             cond = node.get("condition")
             expr = cond.get("expr") if isinstance(cond, dict) else None
-            if not expr:
-                errors.append(f"{label}：条件节点必须配置 condition.expr")
-            else:
+            branches = node.get("branches")
+            # W15：多条件分支模式下 condition.expr 可省略（每个 case 自带表达式）
+            cases = branches.get("cases") if isinstance(branches, dict) else None
+            has_cases = isinstance(cases, list) and bool(cases)
+            if not expr and not has_cases:
+                errors.append(f"{label}：条件节点必须配置 condition.expr 或至少一个分支条件（cases）")
+            elif expr:
                 try:
                     parse_expr(expr)
                 except ExpressionError as exc:
                     errors.append(f"{label}：条件表达式语法错误——{exc}")
-            branches = node.get("branches")
-            # W12：branches 可为空（空 = 该分支直接结束），但给了就必须是合法列表
+            # branches 可为空（空 = 该分支直接结束），但给了就必须是合法结构
             if branches is not None and not isinstance(branches, dict):
-                errors.append(f"{label}：branches 必须是对象（true/false 分支）")
+                errors.append(f"{label}：branches 必须是对象（true/false 或 cases/else）")
+            # W15：cases 结构校验 + case 表达式语法
+            if has_cases and isinstance(cases, list):
+                for ci, case in enumerate(cases, 1):
+                    if not isinstance(case, dict):
+                        errors.append(f"{label}：第 {ci} 个分支条件必须是对象")
+                        continue
+                    cexpr = case.get("expr")
+                    if not cexpr or not str(cexpr).strip():
+                        errors.append(f"{label}：第 {ci} 个分支条件缺少表达式")
+                        continue
+                    try:
+                        parse_expr(str(cexpr))
+                    except ExpressionError as exc:
+                        errors.append(
+                            f"{label}：第 {ci} 个分支条件表达式语法错误——{exc}")
+                    targets = case.get("targets")
+                    if targets is not None and not isinstance(targets, list):
+                        errors.append(f"{label}：第 {ci} 个分支条件的 targets 必须是节点 id 列表")
+                # case 里配置了目标的节点 key 收集进引用校验集合
+                # （独立集合，避免与节点 id 重复检查互相污染——W15 修复）
+                for case in cases:
+                    if isinstance(case, dict) and isinstance(case.get("targets"), list):
+                        for t in case["targets"]:
+                            if isinstance(t, str):
+                                ref_keys.add(t)
+                else_targets = branches.get("else")
+                if else_targets is not None and not isinstance(else_targets, list):
+                    errors.append(f"{label}：branches.else 必须是节点 id 列表")
+                elif isinstance(else_targets, list):
+                    for t in else_targets:
+                        if isinstance(t, str):
+                            ref_keys.add(t)
+
+    node_keys |= ref_keys
 
     # 起点与终点（W12 用户反馈⑦：结束节点隐含，模板不再强制显式 end 节点）
     if not errors:
         first = nodes[0]
         if first.get("type") == NODE_END:
             errors.append("第一个节点不能是结束节点")
+
+    # W15：cases/else 分支目标的引用完整性（独立于旧 true/false 循环）
+    for idx, node in enumerate(nodes):
+        if not isinstance(node, dict) or node.get("type") != NODE_CONDITION:
+            continue
+        branches = node.get("branches") or {}
+        if not isinstance(branches, dict):
+            continue
+        cases = branches.get("cases")
+        refs: list[tuple[str, object]] = []
+        if isinstance(cases, list):
+            for ci, case in enumerate(cases, 1):
+                if isinstance(case, dict):
+                    for t in (case.get("targets") or []):
+                        refs.append((f"分支条件 {ci}", t))
+            for t in (branches.get("else") or []):
+                refs.append(("兜底分支", t))
+        for where, t in refs:
+            if isinstance(t, str) and t not in real_keys:
+                errors.append(
+                    f"第 {idx + 1} 个节点：{where}指向不存在的节点「{t}」")
 
     # 引用完整性：条件分支指向的节点必须存在
     for idx, node in enumerate(nodes):
@@ -171,6 +233,8 @@ def validate_definition(definition: object) -> list[str]:
                 errors.append(f"第 {idx + 1} 个节点：branches.{side} 必须是节点 id 列表")
                 continue
             for t in targets:
+                if not isinstance(t, str):
+                    continue  # W15：cases 结构在上方已单独校验
                 if t not in node_keys:
                     errors.append(
                         f"第 {idx + 1} 个节点：branches.{side} 指向不存在的节点「{t}」"

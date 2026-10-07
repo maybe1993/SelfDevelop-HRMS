@@ -316,6 +316,19 @@ class LeaveType(Base, TimestampMixin):
         Boolean, nullable=False, default=False, server_default="false",
         comment="是否需要证明材料",
     )
+    # W15 休假规则（复刻 iHR360 休假规则文档）
+    count_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="workday", server_default="workday",
+        comment="请假时长计算 workday按工作日/natural_day按自然日",
+    )
+    min_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="最小请假时长（分钟），0=不限",
+    )
+    step_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="请假步长（分钟），0=不限",
+    )
     # W13 反馈③④⑤⑥：额度计算方式 / 调休 / 公休
     quota_calc_mode: Mapped[str] = mapped_column(
         String(16), nullable=False, default="none", server_default="none",
@@ -460,6 +473,109 @@ class OvertimeRule(Base, TimestampMixin):
         Boolean, nullable=False, default=True, server_default="true",
         comment="是否需审批",
     )
+    # ---- W15 加班规则 v2（复刻 iHR360 加班规则文档） ----
+    scope_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="department", server_default="department",
+        comment="适用范围类型：employee/position/department（优先级 人员>职位>部门）",
+    )
+    scope_values: Mapped[str] = mapped_column(
+        Text, nullable=True,
+        comment="适用范围值 JSON 数组（部门/职位/员工 id 列表），空=全部",
+    )
+    judge_mode: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="approval_only", server_default="approval_only",
+        comment="时长判定：approval_only审批时长/approval_n_punch_intersection交集/"
+                "approval_n_punch_min最小值/punch_only实际打卡",
+    )
+    punch_window_start_min: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=60, server_default="60",
+        comment="加班开始取卡范围（分钟）",
+    )
+    punch_window_end_min: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=60, server_default="60",
+        comment="加班结束取卡范围（分钟）",
+    )
+    overlap_punch_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="重叠时段打卡：与班段取卡范围重叠时是否要求重复打卡",
+    )
+    step_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=30, server_default="30",
+        comment="加班步长（分钟），有效时长向下圆整到步长倍数",
+    )
+    max_minutes_per_day: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="单日最大有效时长（分钟），0=不限",
+    )
+    belong_mode: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="natural_split", server_default="natural_split",
+        comment="加班时长归属日：start_day/end_day/natural_split/"
+                "nearest_shift/nearest_workday_shift/workday_first",
+    )
+    fixed_belong_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="schedule_day", server_default="schedule_day",
+        comment="固定加班归属日：natural_split自然日拆分/schedule_day排班日",
+    )
+    type_judge: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="self", server_default="self",
+        comment="加班类型判定：self员工自主/schedule_calendar排班日历/work_calendar工作日历",
+    )
+    carry_mode: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="belong_date", server_default="belong_date",
+        comment="结转时间：update_date/belong_date/effective_date/apply_start_date",
+    )
+    min_apply_hours: Mapped[Decimal] = mapped_column(
+        Numeric(6, 2), nullable=False, default=Decimal("0"), server_default="0",
+        comment="限制申请时长 ≥ X 小时，0=不限",
+    )
+    apply_in_advance_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="发起时间至少提前 N 天，0=不限",
+    )
+    apply_max_defer_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="至多可补请 M 天前的加班，0=不限",
+    )
+    max_minutes_per_week: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="每人每周加班时长上限（分钟），0=不限",
+    )
+    show_month_accumulate: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="加班申请单上显示当月加班时长",
+    )
+    rest_deduct_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="none", server_default="none",
+        comment="休息扣除方式：self_decide员工自主/none不扣除/direct直接扣除",
+    )
+    rest_when: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="on_calc", server_default="on_calc",
+        comment="何时扣除：on_submit申请时/on_calc系统计算有效时长时",
+    )
+    rest_deduct_scope: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="shift_segment", server_default="shift_segment",
+        comment="扣除设置：shift_segment班段内/fixed_segment固定时间段/fixed_amount按固定时长",
+    )
+    rest_fixed_segments: Mapped[str] = mapped_column(
+        Text, nullable=True,
+        comment='固定时间段 JSON [["HH:MM","HH:MM"],...]，fixed_segment 用',
+    )
+    rest_reduce_full_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="满减：每次满 X 分钟（0=不用满减）",
+    )
+    rest_reduce_deduct_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="满减：扣除 Y 分钟（须 ≤ X）",
+    )
+    business_trip_punch_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="system_overlap", server_default="system_overlap",
+        comment="公出加班取卡：system_overlap/self_choose/rest_as_punch",
+    )
+    effective_date: Mapped[date | None] = mapped_column(
+        Date, nullable=True,
+        comment="规则生效日期（不可早于 3 个月前）",
+    )
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -529,3 +645,294 @@ class LeaveQuota(Base, TimestampMixin):
         comment="manual手工/fixed固定/tenure司龄计算/overtime加班转入",
     )
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class WorkCalendar(Base, TimestampMixin):
+    """工作日历（W15 复刻 iHR360《工作日历》文档）。
+
+    按周休息（做五休二）/按月休息（每月 1、8、15、22）/无固定休息（轮班）；
+    遇法定节假日自动排休；特殊日期可把某天工作日↔休息日对调。
+    """
+
+    __tablename__ = "work_calendar"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    rest_kind: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="weekly", server_default="weekly",
+        comment="weekly按周/monthly按月/none无固定休息",
+    )
+    rest_weekdays: Mapped[str | None] = mapped_column(
+        String(16), nullable=True, comment="按周休息日 '5,6'（0=周一）",
+    )
+    rest_month_days: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, comment="按月休息日 '1,8,15,22'",
+    )
+    sync_legal_holiday: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true",
+        comment="遇法定节假日自动排休",
+    )
+    rest_shift_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="休班次（排休自动排成该班次）",
+    )
+    special_dates: Mapped[str | None] = mapped_column(
+        Text, nullable=True,
+        comment='特殊日期 JSON [{"date":"2026-05-01","to_rest":true}]',
+    )
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+    )
+
+
+class AttendanceGroup(Base, TimestampMixin):
+    """排班分组（W15 复刻 iHR360《排班分组》文档）。
+
+    出勤时间和空间条件类似的员工统一排班；引用工作日历+班次+打卡方式，
+    可指定排班专员；适用范围优先级与加班规则一致（人员>职位>部门）。
+    """
+
+    __tablename__ = "attendance_group"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    calendar_id: Mapped[int | None] = mapped_column(
+        ForeignKey("work_calendar.id", ondelete="SET NULL"), nullable=True,
+    )
+    shift_ids: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="可用班次 JSON 数组，空=全部",
+    )
+    default_shift_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    punch_method_ids: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="打卡方式 JSON 数组",
+    )
+    specialist_user_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="排班专员（空=HR 排班）",
+    )
+    scope_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="department", server_default="department",
+    )
+    scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="active", server_default="active",
+    )
+
+
+class PunchMethod(Base, TimestampMixin):
+    """打卡方式（W15 复刻 iHR360《打卡方式》文档）。
+
+    地点/WiFi/考勤机/自主签到四类，可并行使用。
+    """
+
+    __tablename__ = "punch_method"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(
+        String(16), nullable=False,
+        comment="location地点/wifi/机器考勤机/self自主签到",
+    )
+    latitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)
+    longitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)
+    radius_meters: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wifi_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    wifi_mac: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true",
+    )
+
+
+class MakeupRule(Base, TimestampMixin):
+    """补卡规则（W15 复刻 iHR360《补卡规则》文档）。
+
+    多规则；适用范围优先级 员工>职位>职级>部门>员工类型；
+    默认规则兜底不可删；次数限制按月/按天；单据后补时间限制。
+    """
+
+    __tablename__ = "makeup_rule"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="默认规则（兜底，不可删）",
+    )
+    allow_makeup: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true",
+    )
+    require_reason: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+    )
+    reasons: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment='可选补卡原因 JSON ["忘打卡",...]',
+    )
+    belong_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="schedule_day", server_default="schedule_day",
+        comment="补卡归属 schedule_day排班日/natural_day自然日",
+    )
+    monthly_limit: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0", comment="每月次数上限，0=不限",
+    )
+    daily_limit: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0", comment="每日次数上限，0=不限",
+    )
+    defer_days_limit: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="仅允许补 N 天内的卡，0=不限",
+    )
+    work_time_only: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="仅允许补工作时间内的卡",
+    )
+    scope_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="department", server_default="department",
+    )
+    scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="active", server_default="active",
+    )
+
+
+class AttendancePeriod(Base, TimestampMixin):
+    """考勤周期（W15 复刻 iHR360《考勤周期》文档）。
+
+    多周期（默认周期=自然月 1 号至月底）；月报手动/自动锁定；
+    员工确认；锁定后限制申请单据类型；适用范围不可重叠。
+    """
+
+    __tablename__ = "attendance_period"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    start_day: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1",
+        comment="周期开始日（1-31）",
+    )
+    end_day: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=31, server_default="31",
+        comment="周期结束日；跨月时 >31 表示次月 (end_day-31) 号",
+    )
+    cross_month: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+    )
+    lock_mode: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="manual", server_default="manual",
+        comment="manual手动锁定/auto自动锁定",
+    )
+    auto_lock_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    require_confirm: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="月报需员工确认",
+    )
+    lock_restrict: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="锁定后限制申请单据",
+    )
+    locked_types: Mapped[str | None] = mapped_column(
+        String(128), nullable=True, comment="锁定后禁止申请的单据类型，逗号分隔",
+    )
+    scope_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="all", server_default="all",
+        comment="all全体/department/position/employee_type",
+    )
+    scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_default: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="默认周期（仅一个）",
+    )
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="active", server_default="active",
+    )
+
+
+class ExceptionAlertRule(Base, TimestampMixin):
+    """考勤异常提醒规则（W15 复刻 iHR360《异常提醒设置》文档）。
+
+    对象：员工本人/直属领导/部门负责人/排班专员；
+    周期：按日/按周/按月；范围：本周/上周/上一工作日/本月/上月。
+    """
+
+    __tablename__ = "exception_alert_rule"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target: Mapped[str] = mapped_column(
+        String(16), nullable=False,
+        comment="employee/mgr_leader/dept_leader/schedule_specialist",
+    )
+    cycle: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="week", server_default="week",
+        comment="day/week/month",
+    )
+    weekdays: Mapped[str | None] = mapped_column(
+        String(16), nullable=True, comment="按周提醒日 '1,3,5'",
+    )
+    month_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    scope: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="this_week", server_default="this_week",
+        comment="this_week/last_week/last_workday/this_month/last_month",
+    )
+    channels: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="app", server_default="app",
+        comment="提醒方式 app/email",
+    )
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true",
+    )
+
+
+class ScheduleCompliance(Base, TimestampMixin):
+    """排班合规规则（W15 复刻 iHR360《排班合规》文档）。
+
+    排班修改窗口（仅可编辑上月/本月/N 天后/每月 N 号后）；
+    每周/每考勤周期排班工时预警；加班合规值控制。
+    """
+
+    __tablename__ = "schedule_compliance"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    edit_window: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="this_month", server_default="this_month",
+        comment="last_month/this_month/next_n_days/day_of_month",
+    )
+    edit_window_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    weekly_warn_hours: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    period_warn_hours: Mapped[Decimal | None] = mapped_column(Numeric(6, 1), nullable=True)
+    ot_block_hours: Mapped[Decimal | None] = mapped_column(
+        Numeric(6, 1), nullable=True,
+        comment="周期加班+加班申请超过 X 小时禁止排班",
+    )
+    notify_employee: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+    )
+    notify_specialist: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+    )
+    scope_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="all", server_default="all",
+    )
+    scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="active", server_default="active",
+    )
+
+
+class AttendanceExempt(Base, TimestampMixin):
+    """考勤豁免（W15 复刻 iHR360《考勤规则》文档）：
+
+    员工/部门不参与考勤——无需打卡，不统计迟到早退缺勤。
+    """
+
+    __tablename__ = "attendance_exempt"
+    __table_args__ = (
+        UniqueConstraint("target_type", "target_id", name="uq_att_exempt_target"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, comment="employee/department",
+    )
+    target_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(255), nullable=True)

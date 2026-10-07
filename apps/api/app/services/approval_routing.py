@@ -66,9 +66,12 @@ def next_node_key(
     返回 (node_key, node_def)。流程走完返回 (None, None)。
 
     规则：
-    - 当前节点是条件节点：对 condition.expr 求值（fail-closed = false 分支），
-      取 branches.true/false 里**第一个存在的**目标节点（用户反馈⑧：
-      满足与不满足都要有去向，而不是不满足直接结束）。
+    - 当前节点是条件节点：
+      * W15 多条件分支（branches.cases 非空）：按顺序对每个 case.expr 求值，
+        第一个为真的 case 生效，取其 targets 里第一个存在的目标节点；
+        全部为假走 else（branches.true/false 或空=结束）。
+      * 旧二元分支：对 condition.expr 求值（fail-closed = false 分支），
+        取 branches.true/false 里第一个存在的目标节点。
     - 普通节点：按定义顺序取下一个；若下一节点是条件节点则**穿透**——
       条件节点本身不产生待办，直接解析到分支目标。
     - 目标是 end 节点 → 返回 (None, None)。
@@ -85,8 +88,7 @@ def next_node_key(
     cur_type = cur.get("type")
 
     if cur_type == NODE_CONDITION:
-        side = _eval_condition(cur, variables)
-        targets = (cur.get("branches") or {}).get(side) or []
+        side, targets = _resolve_condition_targets(cur, nodes, variables)
         for t in targets:
             node = find_node(nodes, t)
             if node is None:
@@ -98,6 +100,10 @@ def next_node_key(
         return None, None
 
     # 普通节点：顺序下一个；条件节点按规则解析；end 节点 = 流程终点
+    # W15：若当前节点是某条件节点 cases/else 的分支目标，则跳过**同条件节点下的其他分支目标**，
+    # 直接落 to 条件节点之后的第一个"非分支目标"节点（汇聚点）；没有汇聚点 = 流程结束。
+    # —— 否则命中 A 分支处理完后会顺序误入 B 分支的节点（多分支互斥语义被破坏）。
+    sibling_targets = _sibling_branch_targets(nodes, current_key)
     i = idx + 1
     while i < len(nodes):
         node = nodes[i]
@@ -107,13 +113,17 @@ def next_node_key(
         ntype = node.get("type")
         if ntype == NODE_END:
             return None, None
+        nkey = node.get("id") or node.get("key")
+        if sibling_targets and nkey in sibling_targets:
+            # 同一条件的其他分支目标：跳过（互斥）
+            i += 1
+            continue
         if ntype == NODE_CONDITION:
             if not isinstance(node.get("branches"), dict):
                 # 从未配置过 branches 的旧数据：保持顺序穿透（向后兼容）
                 i += 1
                 continue
-            side = _eval_condition(node, variables)
-            targets = node["branches"].get(side) or []
+            side, targets = _resolve_condition_targets(node, nodes, variables)
             for t in targets:
                 tnode = find_node(nodes, t)
                 if tnode is None:
@@ -123,8 +133,85 @@ def next_node_key(
                 return tnode.get("id") or tnode.get("key"), tnode
             # branches 已配置但该侧为空（或指向的节点都不存在）→ 该分支直接结束
             return None, None
-        return node.get("id") or node.get("key"), node
+        return nkey, node
     return None, None
+
+
+def _sibling_branch_targets(nodes: list[dict], node_key: str) -> set[str]:
+    """返回与 node_key 同属一个条件节点的**其他**分支目标 key 集合。
+
+    - 旧二元结构：true/false 互为兄弟
+    - W15 cases 结构：同条件节点下所有 cases[].targets 与 else 中，除 node_key 外的全体
+    - node_key 不是任何分支目标时返回空集（不影响顺序推进）
+    """
+    siblings: set[str] = set()
+    hit = False
+    for n in nodes:
+        if not isinstance(n, dict) or n.get("type") != NODE_CONDITION:
+            continue
+        branches = n.get("branches") or {}
+        if not isinstance(branches, dict):
+            continue
+        all_targets: set[str] = set()
+        for side in ("true", "false"):
+            ts = branches.get(side) or []
+            if isinstance(ts, list):
+                all_targets.update(t for t in ts if isinstance(t, str))
+        cases = branches.get("cases")
+        if isinstance(cases, list):
+            for case in cases:
+                if isinstance(case, dict):
+                    ts = case.get("targets") or []
+                    if isinstance(ts, list):
+                        all_targets.update(t for t in ts if isinstance(t, str))
+        ts = branches.get("else") or []
+        if isinstance(ts, list):
+            all_targets.update(t for t in ts if isinstance(t, str))
+        if node_key in all_targets:
+            hit = True
+            siblings |= all_targets
+    if hit:
+        siblings.discard(node_key)
+    return siblings
+
+
+def _resolve_condition_targets(
+    node: dict, nodes: list[dict], variables: dict
+) -> tuple[str, list[str]]:
+    """解析条件节点的目标列表，返回 (命中的分支标签, 目标节点 key 列表)。
+
+    W15 多条件分支结构：
+        branches: {
+          cases: [ {expr: "days > 3", targets: ["k1","k2"]},
+                   {expr: "days > 1", targets: ["k3"]} ],
+          else: ["k4"]            # 兜底（可空=结束）
+        }
+    - cases 按顺序求值，第一个真命中（≠ 旧 true/false 单一布尔语义：
+      多个条件可各走各的分支，互斥按书写顺序）
+    - 全部为假 → else
+    求值失败（表达式异常）的 case 跳过（fail-closed：不命中）。
+
+    旧二元结构（cases 缺失）：condition.expr 求值 true/false，
+    fail-closed 到 false。
+    """
+    branches = node.get("branches") or {}
+    cases = branches.get("cases")
+    if isinstance(cases, list) and cases:
+        for case in cases:
+            if not isinstance(case, dict):
+                continue
+            expr = case.get("expr")
+            if not expr:
+                continue
+            try:
+                if evaluate_condition(expr, variables):
+                    return "case", list(case.get("targets") or [])
+            except Exception:
+                continue
+        return "else", list(branches.get("else") or [])
+    # 旧二元
+    side = _eval_condition(node, variables)
+    return side, list(branches.get(side) or [])
 
 
 def _eval_condition(node: dict, variables: dict) -> str:

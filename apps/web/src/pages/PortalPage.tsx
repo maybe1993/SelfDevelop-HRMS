@@ -33,6 +33,36 @@ import { ErrorState, PageHeader } from '../components/States'
 
 const { Text, Title } = Typography
 
+/** W15 反馈③：公式变量编码 → 中文名（员工端静态映射，与管理端 variable-catalog 对齐）。 */
+const VAR_LABELS: Record<string, string> = {
+  base_salary: '薪资档案_基本工资', annual_salary: '薪资档案_年薪',
+  position_salary: '薪资档案_岗位工资', meal_allowance: '薪资档案_餐补',
+  performance_bonus: '薪资档案_绩效奖金',
+  standard_days: '考勤_应出勤天数', actual_days: '考勤_实出勤天数',
+  standard_minutes: '考勤_应出勤分钟', actual_minutes: '考勤_实出勤分钟',
+  workday_ot_minutes: '考勤_工作日加班分钟', restday_ot_minutes: '考勤_休息日加班分钟',
+  holiday_ot_minutes: '考勤_法定节假日加班分钟', total_ot_minutes: '考勤_加班分钟合计',
+  late_minutes: '考勤_迟到分钟', early_leave_minutes: '考勤_早退分钟',
+  leave_minutes: '考勤_请假分钟', leave_days: '考勤_请假天数',
+  absent_days: '考勤_旷工天数', missing_punch_days: '考勤_缺卡天数',
+  si_employee: '社保公积金_个人合计', hf_employee: '社保公积金_公积金个人',
+  si_employer: '社保公积金_单位合计', hf_employer: '社保公积金_公积金单位',
+  si_base: '社保公积金_申报基数', hf_base: '社保公积金_公积金基数',
+  standard_workdays: '口径_月工作日', daily_work_hours: '口径_每日标准工时',
+  monthly_salary_days: '口径_月计薪天数',
+  workday_ot_rate: '口径_工作日加班倍率', restday_ot_rate: '口径_休息日加班倍率',
+  holiday_ot_rate: '口径_法定节假日加班倍率',
+  employed_days: '口径_当月在册天数', calendar_days: '口径_当月自然天数',
+  daily_rate: '派生_日薪', hourly_rate: '派生_时薪',
+  workday_ot_pay: '派生_工作日加班费', restday_ot_pay: '派生_休息日加班费',
+  holiday_ot_pay: '派生_法定节假日加班费', total_ot_pay: '派生_加班费合计',
+  attendance_factor: '派生_出勤折算系数',
+}
+
+function prettifyFormula(formula: string): string {
+  return formula.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (tok) => VAR_LABELS[tok] ?? tok)
+}
+
 const FLOW_TAG: Record<string, { color: string; text: string }> = {
   pending: { color: 'blue', text: '审批中' },
   approved: { color: 'green', text: '已通过' },
@@ -59,7 +89,7 @@ export default function PortalPage() {
   // W13 反馈⑫：员工端考试
   const [exam, setExam] = useState<Awaited<ReturnType<typeof portalApi.getMyExam>> | null>(null)
   const [examOpen, setExamOpen] = useState(false)
-  const [examAnswers, setExamAnswers] = useState<Record<string, string>>({})
+  const [examAnswers, setExamAnswers] = useState<Record<string, string | string[]>>({})
   const [examResult, setExamResult] = useState<{ score: number; correct: number; total: number } | null>(null)
   const [examLoading, setExamLoading] = useState(false)
   // W14 反馈⑩：已报名计划的考试状态预取（次数用完/无试卷 → 按钮置灰）
@@ -230,8 +260,13 @@ export default function PortalPage() {
     if (!exam) return
     setBusy(true)
     try {
+      // W15 反馈④：多选数组归一为排序字母串（后端按字符串比对，如 "AB"）
+      const normalized: Record<string, string> = {}
+      Object.entries(examAnswers).forEach(([qid, ans]) => {
+        normalized[qid] = Array.isArray(ans) ? ans.join('') : ans
+      })
       const res = await portalApi.submitMyExam(exam.plan_id, {
-        answers: examAnswers,
+        answers: normalized,
       })
       setExamResult({ score: res.score, correct: res.correct_count, total: res.total_questions })
       toast.success(res.message)
@@ -1030,16 +1065,30 @@ export default function PortalPage() {
                     </Text>
                     <div style={{ marginTop: 6 }}>
                       {opts.map((o) => {
-                        const selected = examAnswers[String(q.id)] === o.label
+                        const cur = examAnswers[String(q.id)]
+                        // W15 反馈④：多选题可多选（数组存储），单选/判断单值互斥
+                        const isMulti = q.question_type === 'multi'
+                        const selected = isMulti
+                          ? Array.isArray(cur) && cur.includes(o.label)
+                          : cur === o.label
                         return (
                           <Button
                             key={o.label}
                             size="small"
                             type={selected ? 'primary' : 'default'}
                             style={{ marginRight: 8, marginBottom: 6 }}
-                            onClick={() =>
-                              setExamAnswers((prev) => ({ ...prev, [String(q.id)]: o.label }))
-                            }
+                            onClick={() => {
+                              setExamAnswers((prev) => {
+                                if (!isMulti) return { ...prev, [String(q.id)]: o.label }
+                                const arr = Array.isArray(prev[String(q.id)])
+                                  ? [...(prev[String(q.id)] as string[])]
+                                  : []
+                                const idx = arr.indexOf(o.label)
+                                if (idx >= 0) arr.splice(idx, 1)
+                                else arr.push(o.label)
+                                return { ...prev, [String(q.id)]: arr.sort() }
+                              })
+                            }}
                           >
                             {isTF ? o.text : `${o.label}. ${o.text}`}
                           </Button>
@@ -1087,7 +1136,9 @@ export default function PortalPage() {
                     </span>
                   ) },
                 { title: '公式', dataIndex: 'formula',
-                  render: (f: string | null) => f ? <Text code style={{ fontSize: 12 }}>{f}</Text> : '-' },
+                  render: (f: string | null) => f
+                    ? <Text code style={{ fontSize: 12 }}>{prettifyFormula(f)}</Text>
+                    : '-' },
               ]}
             />
           </>

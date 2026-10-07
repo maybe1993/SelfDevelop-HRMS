@@ -29,6 +29,8 @@ const { Text } = Typography
 
 /* ---------------- 类型 ---------------- */
 
+interface BranchCase { expr: string; targets: string[] }
+
 interface FlowNode {
   id: string
   type: string          // approval / condition / cc_or / notify / end
@@ -38,7 +40,14 @@ interface FlowNode {
   min_approvals?: number
   reject_strategy?: string
   condition?: { expr: string }
-  branches?: { true: string[]; false: string[] }
+  // W15：多条件分支（树状）cases 顺序求值第一个真命中；else 兜底。
+  // 旧 true/false 二元结构继续兼容。
+  branches?: {
+    true?: string[]
+    false?: string[]
+    cases?: BranchCase[]
+    else?: string[]
+  }
 }
 
 interface TemplateItem {
@@ -166,8 +175,13 @@ function DesignerDrawer({
       approver_role: n.approver_rule?.role,
       reject_strategy: n.reject_strategy ?? 'to_previous',
       condition_expr: n.condition?.expr,
-      branch_true: n.branches?.true ?? [],
-      branch_false: n.branches?.false ?? [],
+      branch_else: n.branches?.else ?? [],
+      // W15：cases 优先；旧二元数据回显为「满足→true 目标」单条件（保存后升级）
+      branch_cases: (n.branches?.cases?.length ?? 0) > 0
+        ? n.branches!.cases
+        : (n.condition?.expr
+            ? [{ expr: n.condition.expr, targets: n.branches?.true ?? [] }]
+            : []),
     })
     setEditingNode(n)
     setNodeModalOpen(true)
@@ -200,8 +214,22 @@ function DesignerDrawer({
           expr = buildWrap?.value || ''
         }
         node.condition = { expr: expr || 'true' }
-        // W12 用户反馈⑧：满足/不满足分支都可选目标节点；空 = 该分支直接结束
-        node.branches = { true: v.branch_true ?? [], false: v.branch_false ?? [] }
+        // W15 反馈②：多条件分支（cases 顺序判定 + else 兜底）
+        const cases = (v.branch_cases ?? [])
+          .filter((x: BranchCase) => x && String(x.expr || '').trim())
+          .map((x: BranchCase) => ({
+            expr: String(x.expr),
+            targets: (x.targets ?? []).map(String),
+          }))
+        if (cases.length > 0 || v.branch_else?.length) {
+          node.branches = {
+            cases,
+            else: (v.branch_else ?? []).map(String),
+          }
+        } else {
+          // 兜底：没有任何分支配置时保持旧二元语义（true=条件成立）
+          node.branches = { true: [], false: [] }
+        }
       }
       if (editingNode) {
         setNodes((prev) => prev.map((n) => (n.id === editingNode.id ? node : n)))
@@ -459,16 +487,48 @@ function DesignerDrawer({
                         buttonStyle="solid"
                       />
                     </Form.Item>
-                    {/* W12 用户反馈⑧：满足/不满足分支各自选择去向（可留空 = 直接结束） */}
-                    <Form.Item name="branch_true" label="满足条件 → 下一步">
-                      <Select
-                        mode="multiple"
-                        placeholder="不选 = 流程直接结束"
-                        allowClear
-                        options={branchTargetOptions}
-                      />
-                    </Form.Item>
-                    <Form.Item name="branch_false" label="不满足条件 → 下一步">
+                    {/* W15 反馈②：多条件分支——各条件走各自分支（树状），else 兜底 */}
+                    <Form.List name="branch_cases">
+                      {(fields, { add, remove }) => (
+                        <div style={{ border: '1px solid #ffd591', borderRadius: 6, padding: 8, background: '#fffbe6' }}>
+                          <Text type="secondary" style={{ fontSize: 12 }}>
+                            分支条件按从上到下顺序判定，命中哪个走哪个（互斥）；全部不中走「兜底」。
+                          </Text>
+                          {fields.map((field) => (
+                            <Space key={field.key} align="baseline" style={{ display: 'flex', marginTop: 6 }} wrap>
+                              <Form.Item
+                                name={[field.name, 'expr']}
+                                rules={[{ required: true, message: '条件表达式' }]}
+                                style={{ marginBottom: 0 }}
+                              >
+                                <Input placeholder="如 days > 3" style={{ width: 170 }} />
+                              </Form.Item>
+                              <Text type="secondary" style={{ fontSize: 12 }}>→</Text>
+                              <Form.Item
+                                name={[field.name, 'targets']}
+                                style={{ marginBottom: 0 }}
+                              >
+                                <Select
+                                  mode="multiple"
+                                  placeholder="去向节点（不选 = 结束）"
+                                  allowClear
+                                  style={{ minWidth: 200 }}
+                                  options={branchTargetOptions}
+                                />
+                              </Form.Item>
+                              <Button size="small" type="text" danger icon={<DeleteOutlined />}
+                                onClick={() => remove(field.name)} />
+                            </Space>
+                          ))}
+                          <Button size="small" icon={<PlusOutlined />}
+                            onClick={() => add({ expr: '', targets: [] })}
+                            style={{ marginTop: 6 }}>
+                            添加分支条件
+                          </Button>
+                        </div>
+                      )}
+                    </Form.List>
+                    <Form.Item name="branch_else" label="兜底（以上都不满足 → 下一步）">
                       <Select
                         mode="multiple"
                         placeholder="不选 = 流程直接结束"
@@ -823,49 +883,80 @@ function NodeCard({
         </div>
       </div>
 
-      {/* 条件分支的双列展示（满足 / 不满足） */}
-      {isBranch && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', marginTop: 0 }}>
-          {(['true', 'false'] as const).map((side) => {
-            const isTrue = side === 'true'
-            const targets = node.branches?.[side] ?? []
-            return (
-              <div
-                key={side}
-                style={{
-                  display: 'flex', flexDirection: 'column', alignItems: 'center',
-                  border: `1px dashed ${isTrue ? '#b7eb8f' : '#ffa39e'}`,
-                  borderRadius: '0 0 8px 8px',
-                  borderTop: 'none',
-                  padding: '0 8px 10px',
-                  margin: '0 6px',
-                  background: isTrue ? '#f6ffed80' : '#fff1f080',
-                }}
-              >
-                <Tag
-                  color={isTrue ? 'green' : 'red'}
-                  style={{ margin: '6px 0', fontSize: 11 }}
-                >
-                  {isTrue ? '✓ 满足条件' : '✗ 不满足条件'}
-                </Tag>
-                <Button
-                  size="small" type="dashed"
-                  style={{
-                    fontSize: 11, maxWidth: '95%',
-                    color: isTrue ? '#389e0d' : '#cf1322',
-                    borderColor: isTrue ? '#b7eb8f' : '#ffa39e',
-                  }}
-                  onClick={(e) => { e.stopPropagation(); onEdit(node) }}
-                >
-                  {(targets.length > 0
-                    ? `→ ${targets.join('、')}`
-                    : '→ 流程结束（未配置去向）')}
-                </Button>
-              </div>
-            )
-          })}
+      {/* W15：条件分支树状展示——每个分支条件一列 + 兜底列 */}
+      {isBranch && <BranchTree node={node} onEdit={onEdit} />}
+    </div>
+  )
+}
+
+/** 条件分支树状渲染：cases 多列 + else 兜底列（列内显示表达式与去向节点名）。 */
+function BranchTree({
+  node, onEdit,
+}: {
+  node: FlowNode
+  onEdit: (n: FlowNode) => void
+}) {
+  const cases = node.branches?.cases ?? []
+  const hasElse = node.branches?.else != null
+  interface BranchColumn { title: string; color: string; bg: string; border: string; expr?: string; targets: string[] }
+  const columns: BranchColumn[] = [
+    ...cases.map((cs): BranchColumn => ({
+      title: '✓ 条件成立',
+      color: '#389e0d',
+      bg: '#f6ffed80',
+      border: '#b7eb8f',
+      expr: cs.expr,
+      targets: cs.targets ?? [],
+    })),
+    ...((hasElse || cases.length > 0) ? [{
+      title: '↳ 兜底（都不满足）',
+      color: '#d46b08',
+      bg: '#fff7e680',
+      border: '#ffd591',
+      expr: undefined,
+      targets: node.branches?.else ?? [],
+    } satisfies BranchColumn] : [
+      { title: '✓ 满足条件', color: '#389e0d', bg: '#f6ffed80', border: '#b7eb8f', expr: undefined, targets: node.branches?.true ?? [] },
+      { title: '✗ 不满足条件', color: '#cf1322', bg: '#fff1f080', border: '#ffa39e', expr: undefined, targets: node.branches?.false ?? [] },
+    ] satisfies BranchColumn[]),
+  ]
+  return (
+    <div
+      style={{
+        display: 'flex', width: '100%', marginTop: 0, alignItems: 'stretch',
+        overflowX: 'auto', justifyContent: 'center',
+      }}
+    >
+      {columns.map((col, i) => (
+        <div
+          key={i}
+          style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center',
+            flex: '1 0 150px', maxWidth: 200,
+            border: `1px dashed ${col.border}`,
+            borderTop: 'none', borderRadius: '0 0 8px 8px',
+            padding: '0 6px 10px', margin: '0 4px', background: col.bg,
+          }}
+        >
+          <Tag style={{ margin: '6px 0', fontSize: 11, color: col.color, borderColor: col.border }}>
+            {col.title}
+          </Tag>
+          {col.expr && (
+            <Text code style={{ fontSize: 11, marginBottom: 4, wordBreak: 'break-all' }}>
+              {col.expr}
+            </Text>
+          )}
+          <Button
+            size="small" type="dashed"
+            style={{ fontSize: 11, maxWidth: '95%', color: col.color, borderColor: col.border }}
+            onClick={(e) => { e.stopPropagation(); onEdit(node) }}
+          >
+            {(col.targets.length > 0
+              ? `→ ${col.targets.join('、')}`
+              : '→ 流程结束（未配置去向）')}
+          </Button>
         </div>
-      )}
+      ))}
     </div>
   )
 }
@@ -923,6 +1014,11 @@ function FlowCanvas({
                   branches: {
                     true: (n.branches?.true ?? []).map(idToName),
                     false: (n.branches?.false ?? []).map(idToName),
+                    cases: (n.branches?.cases ?? []).map((cs) => ({
+                      expr: cs.expr,
+                      targets: (cs.targets ?? []).map(idToName),
+                    })),
+                    else: (n.branches?.else ?? []).map(idToName),
                   },
                 } : n
                 return (
