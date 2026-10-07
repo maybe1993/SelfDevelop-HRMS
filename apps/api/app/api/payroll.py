@@ -397,6 +397,193 @@ async def create_salary_item(
     }
 
 
+# ---------- W11：薪资项维护（修改/删除） + 可视化变量目录 ----------
+
+class SalaryItemUpdate(BaseModel):
+    """薪资项修改。编码不可改（被公式引用的锚点），其余均可。"""
+
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    formula: str | None = Field(default=None, min_length=1, max_length=2000)
+    item_type: str | None = Field(
+        default=None, pattern="^(income|deduction|statistical|tax)$"
+    )
+    calc_order: int | None = Field(default=None, ge=0, le=9999)
+    taxable: bool | None = None
+    allow_negative: bool | None = None
+
+
+def _variable_catalog() -> list[dict]:
+    """公式变量目录（W11）：按来源分组，前端点选插入。
+
+    前缀约定（用户要求可视化名称）：
+    - 考勤_  来自日考勤汇总（如 考勤_工作日加班分钟 = workday_ot_minutes）
+    - 档案_  来自员工薪资档案
+    - 社保_  社保公积金基数与金额
+    - 口径_  系统口径参数
+    - 派生_  系统按考勤/档案派生的金额
+    """
+    groups: dict[str, list[tuple[str, str]]] = {
+        "考勤": [
+            ("standard_days", "应出勤天数"), ("actual_days", "实出勤天数"),
+            ("standard_minutes", "应出勤分钟"), ("actual_minutes", "实出勤分钟"),
+            ("workday_ot_minutes", "工作日加班分钟"),
+            ("restday_ot_minutes", "休息日加班分钟"),
+            ("holiday_ot_minutes", "法定节假日加班分钟"),
+            ("total_ot_minutes", "加班分钟合计"),
+            ("late_minutes", "迟到分钟"), ("early_leave_minutes", "早退分钟"),
+            ("leave_minutes", "请假分钟"), ("leave_days", "请假天数"),
+            ("absent_days", "旷工天数"), ("missing_punch_days", "缺卡天数"),
+        ],
+        "薪资档案": [
+            ("base_salary", "基本工资（月薪）"), ("annual_salary", "年薪"),
+            ("position_salary", "岗位工资"), ("meal_allowance", "餐补"),
+            ("performance_bonus", "绩效奖金"),
+        ],
+        "社保公积金": [
+            ("si_employee", "社保个人合计"), ("hf_employee", "公积金个人合计"),
+            ("si_employer", "社保单位合计"), ("hf_employer", "公积金单位合计"),
+            ("si_base", "社保申报基数"), ("hf_base", "公积金申报基数"),
+        ],
+        "口径参数": [
+            ("standard_workdays", "月工作日"), ("daily_work_hours", "每日标准工时"),
+            ("monthly_salary_days", "月计薪天数"),
+            ("workday_ot_rate", "工作日加班倍率"),
+            ("restday_ot_rate", "休息日加班倍率"),
+            ("holiday_ot_rate", "法定节假日加班倍率"),
+            ("employed_days", "当月在册天数"), ("calendar_days", "当月自然天数"),
+        ],
+        "派生金额": [
+            ("daily_rate", "日薪"), ("hourly_rate", "时薪"),
+            ("workday_ot_pay", "工作日加班费"), ("restday_ot_pay", "休息日加班费"),
+            ("holiday_ot_pay", "法定节假日加班费"), ("total_ot_pay", "加班费合计"),
+            ("attendance_factor", "出勤折算系数"),
+        ],
+    }
+    out: list[dict] = []
+    for group, pairs in groups.items():
+        out.append({
+            "group": group,
+            "items": [
+                {
+                    "code": code,
+                    # 用户要求：前端显示「考勤_工作日加班分钟」这类带来源前缀的名称
+                    "label": f"{group}_{label}",
+                    "name": FIELD_SPECS.get(code, label),
+                }
+                for code, label in pairs
+            ],
+        })
+    return out
+
+
+@router.get("/payroll/variable-catalog", response_model=list[dict])
+async def variable_catalog(principal: CurrentPrincipal) -> list[dict]:
+    """公式变量目录（按来源分组，前端可视化点选）。"""
+    if not principal.has_permission("payroll:read"):
+        raise Forbidden("payroll:read")
+    return _variable_catalog()
+
+
+@router.put("/payroll/schemes/{scheme_id}/items/{item_id}", response_model=dict)
+async def update_salary_item(
+    scheme_id: int, item_id: int, payload: SalaryItemUpdate,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """修改薪资项（仅草稿方案）。保存时重新校验公式。"""
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+
+    scheme = await db.get(SalaryScheme, scheme_id)
+    if scheme is None:
+        raise NotFound("薪资方案不存在")
+    if scheme.status == "published":
+        raise NotFound("方案已发布，不能修改薪资项。请创建新版本进行修改。")
+
+    row = await db.get(SalaryItem, item_id)
+    if row is None or row.scheme_id != scheme_id:
+        raise NotFound("薪资项不存在")
+
+    if payload.formula is not None:
+        row.formula = payload.formula
+    if payload.name is not None:
+        row.name = payload.name
+    if payload.item_type is not None:
+        row.item_type = payload.item_type
+    if payload.calc_order is not None:
+        row.calc_order = payload.calc_order
+    if payload.taxable is not None:
+        row.taxable = payload.taxable
+    if payload.allow_negative is not None:
+        row.allow_negative = payload.allow_negative
+
+    # 重新校验：引用别的薪资项 → 校验图；语法错 → 拒绝保存
+    sibling_codes = {
+        r.code
+        for r in (
+            await db.execute(
+                select(SalaryItem).where(SalaryItem.scheme_id == scheme_id)
+            )
+        ).scalars().all()
+    }
+    candidate = CalcItem(
+        code=row.code, name=row.name, formula=row.formula,
+        item_type=row.item_type, calc_order=row.calc_order,
+        allow_negative=row.allow_negative,
+    )
+    try:
+        validate_fields(candidate, sibling_codes)
+    except PayrollRuleError as e:
+        await db.rollback()
+        raise NotFound(f"公式有问题：{e}")
+
+    await db.commit()
+    return {
+        "id": row.id, "code": row.code, "name": row.name,
+        "formula": row.formula, "item_type": row.item_type,
+        "message": "薪资项已保存。",
+    }
+
+
+@router.delete("/payroll/schemes/{scheme_id}/items/{item_id}", response_model=dict)
+async def delete_salary_item(
+    scheme_id: int, item_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """删除薪资项（仅草稿方案）。被其他公式引用时拒绝并指出引用方。"""
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+
+    scheme = await db.get(SalaryScheme, scheme_id)
+    if scheme is None:
+        raise NotFound("薪资方案不存在")
+    if scheme.status == "published":
+        raise NotFound("方案已发布，不能删除薪资项。请创建新版本进行修改。")
+
+    row = await db.get(SalaryItem, item_id)
+    if row is None or row.scheme_id != scheme_id:
+        raise NotFound("薪资项不存在")
+
+    # 引用检查：别的薪资项公式里引用了本项编码 → 拒绝删除
+    siblings = (
+        await db.execute(
+            select(SalaryItem).where(
+                SalaryItem.scheme_id == scheme_id, SalaryItem.id != item_id
+            )
+        )
+    ).scalars().all()
+    referencing = [
+        s.name for s in siblings if row.code in collect_references(s.formula)
+    ]
+    if referencing:
+        raise NotFound(
+            f"薪资项「{row.name}」被以下薪资项的公式引用，无法删除："
+            f"{'、'.join(referencing)}。请先修改引用方的公式。"
+        )
+
+    await db.delete(row)
+    await db.commit()
+    return {"message": f"薪资项「{row.name}」已删除。"}
+
+
 # ---------- 试算 ----------
 @router.post("/payroll/calculate", response_model=dict)
 async def calculate(

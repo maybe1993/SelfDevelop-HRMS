@@ -10,22 +10,24 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal,
-  Segmented, Select, Space, Table, Tag, Typography,
+  Segmented, Select, Space, Table, Tag,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined, FileTextOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
+import dayjs from 'dayjs'
 import {
   trainingApi,
   type ExamQuestionItem,
   type TrainingCourse,
   type TrainingEnrollment,
+  type TrainingPlanList,
 } from '../api/training'
 import { orgApi, type Employee } from '../api/client'
 import {
   ErrorState, LoadingSkeleton, PageHeader,
 } from '../components/States'
 
-const { Text } = Typography
+type TrainingPlan = TrainingPlanList
 
 const KINDS = [
   { value: 'single', label: '单选题', hasOptions: true },
@@ -36,6 +38,7 @@ const KINDS = [
 export default function TrainingPage() {
   const [tab, setTab] = useState<string>('plans')
   const [courses, setCourses] = useState<TrainingCourse[]>([])
+  const [plans, setPlans] = useState<TrainingPlanList[]>([])
   const [questions, setQuestions] = useState<ExamQuestionItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -45,6 +48,9 @@ export default function TrainingPage() {
   const [questionModal, setQuestionModal] = useState(false)
   const [paperModal, setPaperModal] = useState(false)
   const [enrollModal, setEnrollModal] = useState(false)
+  const [editingCourse, setEditingCourse] = useState<TrainingCourse | null>(null)
+  const [editingPlan, setEditingPlan] = useState<TrainingPlan | null>(null)
+  const [editingQuestion, setEditingQuestion] = useState<ExamQuestionItem | null>(null)
   const [enrollPlanId, setEnrollPlanId] = useState<number | null>(null)
   const [enrollments, setEnrollments] = useState<TrainingEnrollment[]>([])
   const [employees, setEmployees] = useState<Employee[]>([])
@@ -59,12 +65,14 @@ export default function TrainingPage() {
     setLoading(true)
     setError(null)
     try {
-      const [cs, qs] = await Promise.all([
+      const [cs, qs, ps] = await Promise.all([
         trainingApi.listCourses(),
         trainingApi.listQuestions(),
+        trainingApi.listPlans().catch(() => []),
       ])
       setCourses(cs)
       setQuestions(qs)
+      setPlans(ps)
     } catch (e) {
       setError(e)
     } finally {
@@ -88,19 +96,30 @@ export default function TrainingPage() {
   const createCourse = async (values: Record<string, unknown>) => {
     setBusy(true)
     try {
-      const res = await trainingApi.createCourse({
-        code: String(values.code),
-        name: String(values.name),
-        category: values.category ? String(values.category) : undefined,
-        description: values.description ? String(values.description) : undefined,
-        duration_hours: Number(values.duration_hours ?? 1),
-      })
+      let res: { message: string }
+      if (editingCourse) {
+        res = await trainingApi.updateCourse(editingCourse.id, {
+          name: String(values.name),
+          category: values.category ? String(values.category) : undefined,
+          description: values.description ? String(values.description) : undefined,
+          duration_hours: Number(values.duration_hours ?? 1),
+        })
+      } else {
+        res = await trainingApi.createCourse({
+          code: String(values.code),
+          name: String(values.name),
+          category: values.category ? String(values.category) : undefined,
+          description: values.description ? String(values.description) : undefined,
+          duration_hours: Number(values.duration_hours ?? 1),
+        })
+      }
       toast.success(res.message)
       setCourseModal(false)
+      setEditingCourse(null)
       courseForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '创建失败')
+      toast.error(e instanceof Error ? e.message : '保存失败')
     } finally {
       setBusy(false)
     }
@@ -123,20 +142,31 @@ export default function TrainingPage() {
   const createPlan = async (values: Record<string, unknown>) => {
     setBusy(true)
     try {
-      const d = values.training_date as unknown as { format: (f: string) => string }
-      const res = await trainingApi.createPlan({
-        course_id: Number(values.course_id),
-        title: String(values.title),
-        training_date: d.format('YYYY-MM-DD'),
-        location: values.location ? String(values.location) : undefined,
-        capacity: Number(values.capacity ?? 50),
-      })
+      const dateVal = values.training_date as { format: (f: string) => string }
+      let res: { message: string }
+      if (editingPlan) {
+        res = await trainingApi.updatePlan(editingPlan.id, {
+          title: String(values.title),
+          training_date: dateVal ? dateVal.format('YYYY-MM-DD') : undefined,
+          location: values.location ? String(values.location) : undefined,
+          capacity: values.capacity ? Number(values.capacity) : undefined,
+        })
+      } else {
+        res = await trainingApi.createPlan({
+          course_id: Number(values.course_id),
+          title: String(values.title),
+          training_date: dateVal ? dateVal.format('YYYY-MM-DD') : String(values.training_date),
+          location: values.location ? String(values.location) : undefined,
+          capacity: values.capacity ? Number(values.capacity) : 50,
+        })
+      }
       toast.success(res.message)
       setPlanModal(false)
+      setEditingPlan(null)
       planForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '创建失败')
+      toast.error(e instanceof Error ? e.message : '保存失败')
     } finally {
       setBusy(false)
     }
@@ -202,6 +232,89 @@ export default function TrainingPage() {
     })
   }
 
+  /* ---- W11：课程/计划/题目 修改与删除 ---- */
+
+  const openCourseEdit = (c: TrainingCourse) => {
+    setEditingCourse(c)
+    courseForm.setFieldsValue({
+      code: c.code, name: c.name, category: c.category,
+      duration_hours: Number(c.duration_hours), description: c.description ?? undefined,
+    })
+    setCourseModal(true)
+  }
+
+  const removeCourse = (c: TrainingCourse) => {
+    modal.confirm({
+      title: `删除课程「${c.name}」？`,
+      content: '已有培训计划引用时将归档而非删除。',
+      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await trainingApi.deleteCourse(c.id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '删除失败')
+        }
+      },
+    })
+  }
+
+  const openPlanEdit = (p: TrainingPlan) => {
+    setEditingPlan(p)
+    planForm.setFieldsValue({
+      course_id: p.course_id, title: p.title,
+      training_date: dayjs(p.training_date), location: p.location ?? undefined,
+      capacity: p.capacity,
+    })
+    setPlanModal(true)
+  }
+
+  const removePlan = (p: TrainingPlan) => {
+    modal.confirm({
+      title: `删除计划「${p.title}」？`,
+      content: '已有报名时将取消（cancelled）而非删除，报名历史保留。',
+      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await trainingApi.deletePlan(p.id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '删除失败')
+        }
+      },
+    })
+  }
+
+  const openQuestionEdit = (q: ExamQuestionItem) => {
+    setEditingQuestion(q)
+    questionForm.setFieldsValue({
+      course_id: q.course_id ?? undefined, question_type: q.question_type,
+      stem: q.stem,
+      options_text: (q.options ?? []).join('\n'),
+      answer: q.answer ?? undefined, difficulty: q.difficulty,
+    })
+    setQuestionModal(true)
+  }
+
+  const removeQuestion = (q: ExamQuestionItem) => {
+    modal.confirm({
+      title: '停用该题目？',
+      content: '停用后不再进入新试卷；已有试卷快照不受影响。',
+      okText: '停用', okButtonProps: { danger: true }, cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await trainingApi.deleteQuestion(q.id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '操作失败')
+        }
+      },
+    })
+  }
+
   /* ---- 题库 ---- */
   const createQuestion = async (values: Record<string, unknown>) => {
     setBusy(true)
@@ -211,20 +324,33 @@ export default function TrainingPage() {
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean)
-      const res = await trainingApi.createQuestion({
-        course_id: values.course_id ? Number(values.course_id) : null,
-        question_type: qtype,
-        stem: String(values.stem),
-        options: qtype === 'true_false' ? undefined : rawOpts,
-        answer: String(values.answer).toUpperCase(),
-        difficulty: Number(values.difficulty ?? 1),
-      })
+      let res: { message: string }
+      if (editingQuestion) {
+        res = await trainingApi.updateQuestion(editingQuestion.id, {
+          course_id: values.course_id ? Number(values.course_id) : null,
+          question_type: qtype,
+          stem: String(values.stem),
+          options: qtype === 'true_false' ? undefined : rawOpts,
+          answer: String(values.answer).toUpperCase(),
+          difficulty: Number(values.difficulty ?? 1),
+        })
+      } else {
+        res = await trainingApi.createQuestion({
+          course_id: values.course_id ? Number(values.course_id) : null,
+          question_type: qtype,
+          stem: String(values.stem),
+          options: qtype === 'true_false' ? undefined : rawOpts,
+          answer: String(values.answer).toUpperCase(),
+          difficulty: Number(values.difficulty ?? 1),
+        })
+      }
       toast.success(res.message)
       setQuestionModal(false)
+      setEditingQuestion(null)
       questionForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '录入失败')
+      toast.error(e instanceof Error ? e.message : '保存失败')
     } finally {
       setBusy(false)
     }
@@ -264,12 +390,14 @@ export default function TrainingPage() {
       render: (s: string) =>
         s === 'published'
           ? <Tag color="green">已发布</Tag>
-          : <Tag>草稿</Tag>,
+          : s === 'archived' ? <Tag color="default">已归档</Tag>
+            : <Tag>草稿</Tag>,
     },
     {
-      title: '操作', width: 160,
+      title: '操作', width: 220,
       render: (_, c) => (
         <Space size={4}>
+          <Button size="small" type="link" onClick={() => openCourseEdit(c)}>编辑</Button>
           {c.status === 'draft' && (
             <Button size="small" onClick={() => publishCourse(c)}>发布</Button>
           )}
@@ -281,6 +409,7 @@ export default function TrainingPage() {
               报名管理
             </Button>
           )}
+          <Button size="small" type="link" danger onClick={() => removeCourse(c)}>删除</Button>
         </Space>
       ),
     },
@@ -296,6 +425,15 @@ export default function TrainingPage() {
     {
       title: '难度', dataIndex: 'difficulty', width: 70,
       render: (d: number) => (d === 3 ? <Tag color="red">难</Tag> : d === 2 ? <Tag color="orange">中</Tag> : <Tag>易</Tag>),
+    },
+    {
+      title: '操作', key: 'actions', width: 120,
+      render: (_, q) => (
+        <Space size={0}>
+          <Button size="small" type="link" onClick={() => openQuestionEdit(q)}>编辑</Button>
+          <Button size="small" type="link" danger onClick={() => removeQuestion(q)}>停用</Button>
+        </Space>
+      ),
     },
   ]
 
@@ -315,6 +453,49 @@ export default function TrainingPage() {
       ),
     },
   ]
+
+  /* W11：培训计划列表（可修改/取消） */
+  const planColumns: ColumnsType<TrainingPlanList> = [
+    { title: '计划', dataIndex: 'title', width: 200 },
+    { title: '课程', dataIndex: 'course_name', width: 160 },
+    { title: '日期', dataIndex: 'training_date', width: 110 },
+    { title: '地点', dataIndex: 'location', width: 120,
+      render: (v: string | null) => v ?? '-' },
+    { title: '报名', key: 'enrolled', width: 90,
+      render: (_, p) => `${p.enrolled}/${p.capacity}` },
+    {
+      title: '状态', dataIndex: 'status', width: 90,
+      render: (s: string) =>
+        s === 'published' ? <Tag color="green">已发布</Tag>
+          : s === 'cancelled' ? <Tag color="red">已取消</Tag>
+            : s === 'done' ? <Tag>已结束</Tag> : <Tag>草稿</Tag>,
+    },
+    {
+      title: '操作', key: 'actions', width: 200,
+      render: (_, p) => (
+        <Space size={0}>
+          <Button size="small" type="link" onClick={() => openPlanEdit(p)}>编辑</Button>
+          {p.status === 'draft' && (
+            <Button size="small" type="link" onClick={() => void publishPlanApi(p.id)}>发布</Button>
+          )}
+          {p.status === 'published' && (
+            <Button size="small" type="link" onClick={() => void openEnrollments(p.id)}>报名管理</Button>
+          )}
+          <Button size="small" type="link" danger onClick={() => removePlan(p)}>删除</Button>
+        </Space>
+      ),
+    },
+  ]
+
+  const publishPlanApi = async (planId: number) => {
+    try {
+      const res = await trainingApi.publishPlan(planId)
+      toast.success(res.message)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '发布失败')
+    }
+  }
 
   const publishedCourses = courses.filter((c) => c.status === 'published')
 
@@ -379,23 +560,28 @@ export default function TrainingPage() {
       </Space>
 
       {tab === 'plans' && (
-        <Card title={`课程（${courses.length}）`}>
-          <Table
-            rowKey="id"
-            size="small"
-            columns={courseColumns}
-            dataSource={courses}
-            pagination={false}
-            expandable={{
-              expandedRowRender: () => (
-                <Text type="secondary">
-                  计划与报名管理：在该课程的计划发布后，通过员工端或下方报名入口操作。
-                </Text>
-              ),
-            }}
-            locale={{ emptyText: '还没有课程——点「新建课程」开始' }}
-          />
-        </Card>
+        <>
+          <Card title={`课程（${courses.length}）`} style={{ marginBottom: 16 }}>
+            <Table
+              rowKey="id"
+              size="small"
+              columns={courseColumns}
+              dataSource={courses}
+              pagination={false}
+              locale={{ emptyText: '还没有课程——点「新建课程」开始' }}
+            />
+          </Card>
+          <Card title={`培训计划（${plans.length}）`}>
+            <Table
+              rowKey="id"
+              size="small"
+              columns={planColumns}
+              dataSource={plans}
+              pagination={false}
+              locale={{ emptyText: '还没有培训计划——点「排培训计划」为已发布课程安排一次培训' }}
+            />
+          </Card>
+        </>
       )}
 
       {tab === 'questions' && (
@@ -412,17 +598,18 @@ export default function TrainingPage() {
 
       {/* 课程 Modal */}
       <Modal
-        title="新建课程"
+        title={editingCourse ? `修改课程：${editingCourse.name}` : '新建课程'}
         open={courseModal}
-        onCancel={() => setCourseModal(false)}
+        onCancel={() => { setCourseModal(false); setEditingCourse(null); courseForm.resetFields() }}
         onOk={() => courseForm.submit()}
         confirmLoading={busy}
-        okText="创建"
+        okText={editingCourse ? '保存' : '创建'}
       >
         <Form form={courseForm} layout="vertical" onFinish={createCourse}>
           <Space size={12}>
-            <Form.Item name="code" label="编码" rules={[{ required: true }]}>
-              <Input placeholder="SAFE-101" />
+            <Form.Item name="code" label="编码" rules={[{ required: !editingCourse }]}
+              extra={editingCourse ? '编码不可修改' : undefined}>
+              <Input placeholder="SAFE-101" disabled={!!editingCourse} />
             </Form.Item>
             <Form.Item name="name" label="名称" rules={[{ required: true }]}>
               <Input placeholder="安全生产培训" />
@@ -449,18 +636,19 @@ export default function TrainingPage() {
 
       {/* 计划 Modal */}
       <Modal
-        title="排培训计划"
+        title={editingPlan ? `修改计划：${editingPlan.title}` : '排培训计划'}
         open={planModal}
-        onCancel={() => setPlanModal(false)}
+        onCancel={() => { setPlanModal(false); setEditingPlan(null); planForm.resetFields() }}
         onOk={() => planForm.submit()}
         confirmLoading={busy}
-        okText="创建"
+        okText={editingPlan ? '保存' : '创建'}
       >
         <Form form={planForm} layout="vertical" onFinish={createPlan}>
-          <Form.Item name="course_id" label="课程" rules={[{ required: true }]}>
+          <Form.Item name="course_id" label="课程" rules={[{ required: !editingPlan }]}>
             <Select
               options={publishedCourses.map((c) => ({ value: c.id, label: c.name }))}
               placeholder="只能选择已发布课程"
+              disabled={!!editingPlan}
             />
           </Form.Item>
           <Form.Item name="title" label="计划标题" rules={[{ required: true }]}>
@@ -482,12 +670,12 @@ export default function TrainingPage() {
 
       {/* 题目录入 */}
       <Modal
-        title="录入题目"
+        title={editingQuestion ? `修改题目 #${editingQuestion.id}` : '录入题目'}
         open={questionModal}
-        onCancel={() => setQuestionModal(false)}
+        onCancel={() => { setQuestionModal(false); setEditingQuestion(null); questionForm.resetFields() }}
         onOk={() => questionForm.submit()}
         confirmLoading={busy}
-        okText="录入"
+        okText={editingQuestion ? '保存' : '录入'}
       >
         <Form form={questionForm} layout="vertical" onFinish={createQuestion}>
           <Form.Item name="question_type" label="题型" rules={[{ required: true }]}>

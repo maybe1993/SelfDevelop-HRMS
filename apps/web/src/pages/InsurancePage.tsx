@@ -50,6 +50,7 @@ export default function InsurancePage() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [policyModal, setPolicyModal] = useState(false)
+  const [editingPolicy, setEditingPolicy] = useState<SiPolicy | null>(null)
   const [enrollModal, setEnrollModal] = useState(false)
   const [policyForm] = Form.useForm()
   const [enrollForm] = Form.useForm()
@@ -101,35 +102,78 @@ export default function InsurancePage() {
     setPolicyModal(true)
   }
 
+  /* W11：政策编辑/删除 */
+  const openPolicyEdit = (p: SiPolicy) => {
+    setEditingPolicy(p)
+    policyForm.setFieldsValue({
+      code: p.code, name: p.name, effective_from: dayjs(p.effective_from),
+      rates: p.rates.map((r) => ({
+        kind: r.kind_label,
+        employee_rate: r.employee_rate,
+        employer_rate: r.employer_rate,
+        base_floor: r.base_floor,
+        base_ceiling: r.base_ceiling,
+      })),
+    })
+    setPolicyModal(true)
+  }
+
+  const removePolicy = (p: SiPolicy) => {
+    modal.confirm({
+      title: `删除政策「${p.name}」？`,
+      content: '被员工参保引用时无法删除，可改为停用。',
+      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await insuranceApi.deletePolicy(p.id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '删除失败')
+        }
+      },
+    })
+  }
+
   const createPolicy = async (values: Record<string, unknown>) => {
     setBusy(true)
     try {
-      const d = values.effective_from as unknown as { format: (f: string) => string }
       const rates = (values.rates as Record<string, string>[]).map((r) => {
-        const meta = KINDS.find((k) => k.label === r.kind)!
+        const meta = KINDS.find((k) => k.label === r.kind)
         return {
-          kind: meta.kind,
+          kind: meta ? meta.kind : String(r.kind),
           employee_rate: String(r.employee_rate),
           employer_rate: String(r.employer_rate),
           base_floor: String(r.base_floor),
           base_ceiling: String(r.base_ceiling),
         }
       })
-      const res = await insuranceApi.createPolicy({
-        policy: {
-          code: String(values.code),
+      let res: { message: string }
+      if (editingPolicy) {
+        res = await insuranceApi.updatePolicy(editingPolicy.id, {
           name: String(values.name),
-          effective_from: d.format('YYYY-MM-DD'),
           remark: values.remark ? String(values.remark) : undefined,
-        },
-        rates,
-      })
+          rates,
+        })
+      } else {
+        const d = values.effective_from as unknown as { format: (f: string) => string }
+        res = await insuranceApi.createPolicy({
+          policy: {
+            code: String(values.code),
+            name: String(values.name),
+            effective_from: d.format('YYYY-MM-DD'),
+            remark: values.remark ? String(values.remark) : undefined,
+          },
+          rates,
+        })
+      }
       toast.success(res.message)
       setPolicyModal(false)
+      setEditingPolicy(null)
       policyForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '创建失败')
+      toast.error(e instanceof Error ? e.message : '保存失败')
     } finally {
       setBusy(false)
     }
@@ -201,6 +245,15 @@ export default function InsurancePage() {
               {x.kind_label} {x.employee_rate}/{x.employer_rate}
             </Tag>
           ))}
+        </Space>
+      ),
+    },
+    {
+      title: '操作', key: 'actions', width: 140,
+      render: (_, r) => (
+        <Space size={0}>
+          <Button size="small" type="link" onClick={() => openPolicyEdit(r)}>编辑</Button>
+          <Button size="small" type="link" danger onClick={() => removePolicy(r)}>删除</Button>
         </Space>
       ),
     },
@@ -403,12 +456,12 @@ export default function InsurancePage() {
       )}
 
       <Modal
-        title="新建参保地政策版本"
+        title={editingPolicy ? `修改政策：${editingPolicy.name}` : '新建参保地政策版本'}
         open={policyModal}
-        onCancel={() => setPolicyModal(false)}
+        onCancel={() => { setPolicyModal(false); setEditingPolicy(null); policyForm.resetFields() }}
         onOk={() => policyForm.submit()}
         confirmLoading={busy}
-        okText="创建"
+        okText={editingPolicy ? '保存' : '创建'}
         width={720}
       >
         <Form form={policyForm} layout="vertical" onFinish={createPolicy}>
@@ -416,9 +469,10 @@ export default function InsurancePage() {
             <Form.Item
               name="code"
               label="参保地编码"
-              rules={[{ required: true, message: '必填' }]}
+              rules={[{ required: !editingPolicy, message: '必填' }]}
+              extra={editingPolicy ? '编码与生效日期不可修改' : undefined}
             >
-              <Input placeholder="如 SH-2026" />
+              <Input placeholder="如 SH-2026" disabled={!!editingPolicy} />
             </Form.Item>
             <Form.Item
               name="name"
@@ -430,10 +484,10 @@ export default function InsurancePage() {
             <Form.Item
               name="effective_from"
               label="生效日期"
-              rules={[{ required: true, message: '必填' }]}
+              rules={[{ required: !editingPolicy, message: '必填' }]}
               initialValue={dayjs()}
             >
-              <DatePicker />
+              <DatePicker disabled={!!editingPolicy} />
             </Form.Item>
           </Space>
           <Text type="secondary">

@@ -23,6 +23,7 @@ import {
   type MyRequest,
   type MyTraining,
   type TodoItem,
+  type TrainingCatalogItem,
 } from '../api/portal'
 import {
   payrollApi, type MyPayslipDetail,
@@ -53,6 +54,8 @@ export default function PortalPage() {
   const [payslips, setPayslips] = useState<MyPayslip[]>([])
   const [contracts, setContracts] = useState<MyContract[]>([])
   const [training, setTraining] = useState<MyTraining[]>([])
+  const [catalog, setCatalog] = useState<TrainingCatalogItem[]>([])
+  const [enrolling, setEnrolling] = useState<number | null>(null)
   const [enrollment, setEnrollment] = useState<{
     policy_name?: string
     declared_base?: string
@@ -71,13 +74,14 @@ export default function PortalPage() {
     setLoading(true)
     setError(null)
     try {
-      const [a, td, rq, ps, ct, tr] = await Promise.all([
+      const [a, td, rq, ps, ct, tr, cat] = await Promise.all([
         portalApi.attendanceSummary(period),
         portalApi.todo(),
         portalApi.myRequests(),
         payrollApi.myPayslips(),
         portalApi.contracts(),
         portalApi.training(),
+        portalApi.trainingCatalog(),
       ])
       setAtt(a)
       setTodos(td)
@@ -85,6 +89,7 @@ export default function PortalPage() {
       setPayslips(ps)
       setContracts(ct)
       setTraining(tr)
+      setCatalog(cat as TrainingCatalogItem[])
     } catch (e) {
       setError(e)
     } finally {
@@ -113,6 +118,21 @@ export default function PortalPage() {
       void loadInsurance()
     }
   }, [tab, loadInsurance])
+
+  /* W11：员工自主报名培训 */
+  const doSelfEnroll = async (planId: number) => {
+    setEnrolling(planId)
+    try {
+      const res = await portalApi.selfEnroll(planId)
+      if (res.idempotent) toast.info(res.message)
+      else toast.success(res.message)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '报名失败')
+    } finally {
+      setEnrolling(null)
+    }
+  }
 
   const submitApply = async (values: Record<string, unknown>) => {
     setBusy(true)
@@ -500,7 +520,43 @@ export default function PortalPage() {
                     <Text type="secondary">暂无参保记录，请联系 HR。</Text>
                   )}
                 </Card>
-                <Card title="我的培训" size="small">
+                <Card title="我的培训" size="small" extra={
+                  catalog.length > 0 ? <Text type="secondary" style={{ fontSize: 12 }}>以下为可报名课程</Text> : undefined
+                }>
+                  {catalog.length > 0 && (
+                    <div style={{ marginBottom: 12 }}>
+                      {catalog.map((c) => (
+                        <div
+                          key={c.plan_id}
+                          style={{
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                            padding: '8px 10px', border: '1px solid #f0f0f0', borderRadius: 6,
+                            marginBottom: 6,
+                          }}
+                        >
+                          <div>
+                            <Text strong>{c.title}</Text>
+                            <div style={{ fontSize: 12, color: '#8c8c8c' }}>
+                              {c.training_date} {c.location ? `· ${c.location}` : ''}
+                              · {c.duration_hours} 学时 · 余 {c.seats_left}/{c.capacity} 名额
+                            </div>
+                          </div>
+                          {c.enrolled_by_me ? (
+                            <Tag color="cyan">已报名</Tag>
+                          ) : (
+                            <Button
+                              type="primary" size="small"
+                              loading={enrolling === c.plan_id}
+                              disabled={c.seats_left <= 0}
+                              onClick={() => void doSelfEnroll(c.plan_id)}
+                            >
+                              {c.seats_left > 0 ? '报名' : '已满'}
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <Table
                     rowKey="enrollment_id"
                     size="small"

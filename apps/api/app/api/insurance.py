@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
@@ -152,6 +152,130 @@ async def create_policy(
         "policy_id": p.id,
         "message": f"参保地政策「{p.name}」已创建（{len(payload.rates)} 个险种）。",
     }
+
+
+# ---------- W11：政策与费率修改（用户反馈⑥ 社保政策无法修改） ----------
+
+class RateUpdate(BaseModel):
+    """单个险种费率的新值。kind 定位，字段可选（只改传了的）。"""
+
+    kind: str
+    employee_rate: Decimal | None = None
+    employer_rate: Decimal | None = None
+    base_floor: Decimal | None = None
+    base_ceiling: Decimal | None = None
+
+
+class PolicyUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    remark: str | None = Field(default=None, max_length=500)
+    status: str | None = Field(default=None, pattern="^(active|disabled)$")
+    rates: list[RateUpdate] = Field(default_factory=list, max_length=6)
+
+
+def _validate_rate_rows(rows: list[SiPolicyRate]) -> None:
+    """复用服务的校验规则，检查整组费率（改完后必须仍然自洽）。"""
+    try:
+        validate_policy_rates([
+            (r.kind, r.employee_rate, r.employer_rate, r.base_floor, r.base_ceiling)
+            for r in rows
+        ])
+    except InsuranceConfigError as e:
+        raise NotFound(e.message)
+
+
+@router.put("/insurance/policies/{policy_id}", response_model=dict)
+async def update_policy(
+    policy_id: int, payload: PolicyUpdate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """修改政策名称/备注/状态与费率。
+
+    已被参保引用的政策允许改**费率**吗？——不允许静默改历史，
+    但本系统的参保记录在算薪时按"政策生效日期"取数快照，
+    修改费率会影响后续月份试算。这里给出明确提示并放行（HR 自己决定），
+    锁定后的工资单不受影响（金额已快照）。
+    """
+    if not principal.has_permission("insurance:write"):
+        raise Forbidden("insurance:write")
+
+    p = await db.get(SiPolicy, policy_id)
+    if p is None:
+        raise NotFound("参保地政策不存在")
+
+    if payload.name is not None:
+        p.name = payload.name
+    if payload.remark is not None:
+        p.remark = payload.remark
+    if payload.status is not None:
+        p.status = payload.status
+
+    rates = {
+        r.kind: r
+        for r in (
+            await db.execute(
+                select(SiPolicyRate).where(SiPolicyRate.policy_id == policy_id)
+            )
+        ).scalars().all()
+    }
+
+    changed = False
+    for ru in payload.rates:
+        row = rates.get(ru.kind)
+        if row is None:
+            raise NotFound(f"险种「{ru.kind}」在该政策下不存在，无法修改")
+        if ru.employee_rate is not None:
+            row.employee_rate = ru.employee_rate
+            changed = True
+        if ru.employer_rate is not None:
+            row.employer_rate = ru.employer_rate
+            changed = True
+        if ru.base_floor is not None:
+            row.base_floor = ru.base_floor
+            changed = True
+        if ru.base_ceiling is not None:
+            row.base_ceiling = ru.base_ceiling
+            changed = True
+
+    if changed:
+        _validate_rate_rows(list(rates.values()))
+
+    await db.commit()
+    return {
+        "policy_id": p.id,
+        "message": f"政策「{p.name}」已保存。"
+                   + ("修改后的费率将用于后续试算；已锁定的工资单不受影响。" if changed else ""),
+    }
+
+
+@router.delete("/insurance/policies/{policy_id}", response_model=dict)
+async def delete_policy(
+    policy_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """删除政策。被员工参保引用时拒绝（历史不能悬空）。"""
+    if not principal.has_permission("insurance:write"):
+        raise Forbidden("insurance:write")
+
+    p = await db.get(SiPolicy, policy_id)
+    if p is None:
+        raise NotFound("参保地政策不存在")
+
+    in_use = (
+        await db.execute(
+            select(func.count(EmployeeInsurance.id)).where(
+                EmployeeInsurance.policy_id == policy_id,
+                EmployeeInsurance.status == "active",
+            )
+        )
+    ).scalar_one()
+    if in_use:
+        raise NotFound(
+            f"该政策正被 {in_use} 名员工的参保记录引用，无法删除。"
+            "可将其停用（status=disabled），停用后不再用于新建参保。"
+        )
+
+    await db.delete(p)
+    await db.commit()
+    return {"message": f"政策「{p.name}」已删除。"}
 
 
 @router.get("/insurance/enrollments", response_model=list[dict])

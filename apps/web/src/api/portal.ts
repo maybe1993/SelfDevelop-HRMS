@@ -63,6 +63,21 @@ export interface MyTraining {
   score: number | null
 }
 
+/** W11：员工端可报名培训 */
+export interface TrainingCatalogItem {
+  plan_id: number
+  title: string
+  course_name: string
+  description: string | null
+  duration_hours: string
+  training_date: string
+  location: string | null
+  capacity: number
+  enrolled: number
+  seats_left: number
+  enrolled_by_me: boolean
+}
+
 export interface MyPayslip {
   payslip_id: number
   detail_id: number
@@ -111,6 +126,14 @@ export const portalApi = {
 
   contracts: () => api.get<MyContract[]>('/v1/my/contracts'),
   training: () => api.get<MyTraining[]>('/v1/my/training'),
+
+  /** W11：可报名培训目录 */
+  trainingCatalog: () => api.get<TrainingCatalogItem[]>('/v1/my/training/catalog'),
+  /** W11：员工自主报名 */
+  selfEnroll: (planId: number) =>
+    api.post<{ enrollment_id: number; message: string; idempotent?: boolean }>(
+      `/v1/my/training/catalog/${planId}/self-enroll`,
+    ),
 }
 
 export const REQUEST_TYPE_LABEL: Record<string, string> = {

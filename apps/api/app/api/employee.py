@@ -493,3 +493,108 @@ async def my_training(
         "plan_title": p.title, "training_date": p.training_date.isoformat(),
         "location": p.location, "status": e.status, "score": e.score,
     } for e, p, c in rows]
+
+
+# ---------- W11：员工端培训（用户反馈④ 培训管理缺少员工端界面） ----------
+
+@router.get("/training/catalog", response_model=list[dict])
+async def training_catalog(
+    db: DbSession, principal: CurrentPrincipal,
+) -> list[dict]:
+    """可报名的培训计划列表（已发布、未结束、未满员）。
+
+    员工在此浏览所有开放报名的计划并自主报名——
+    此前报名只能由 HR 在后台代操作，员工端没有入口。
+    """
+    if not principal.has_permission("portal:access"):
+        raise Forbidden("portal:access", "员工中心访问权限（portal:access）未授予。")
+    emp = await _require_employee(db, principal)
+
+    rows = (await db.execute(
+        select(TrainingPlan, TrainingCourse)
+        .join(TrainingCourse, TrainingCourse.id == TrainingPlan.course_id)
+        .where(
+            TrainingPlan.status == "published",
+            TrainingPlan.training_date >= date.today(),
+        )
+        .order_by(TrainingPlan.training_date)
+    )).all()
+
+    plan_ids = [p.id for p, _ in rows]
+    counts: dict[int, int] = {}
+    mine: set[int] = set()
+    if plan_ids:
+        for plan_id, cnt in (
+            await db.execute(
+                select(TrainingEnrollment.plan_id, func.count(TrainingEnrollment.id))
+                .where(TrainingEnrollment.plan_id.in_(plan_ids))
+                .group_by(TrainingEnrollment.plan_id)
+            )
+        ).all():
+            counts[plan_id] = cnt
+        for plan_id, in (
+            await db.execute(
+                select(TrainingEnrollment.plan_id)
+                .where(
+                    TrainingEnrollment.plan_id.in_(plan_ids),
+                    TrainingEnrollment.employee_id == emp.id,
+                )
+            )
+        ).all():
+            mine.add(plan_id)
+
+    return [{
+        "plan_id": p.id,
+        "title": p.title,
+        "course_name": c.name,
+        "description": c.description,
+        "duration_hours": str(c.duration_hours),
+        "training_date": p.training_date.isoformat(),
+        "location": p.location,
+        "capacity": p.capacity,
+        "enrolled": counts.get(p.id, 0),
+        "seats_left": max(0, p.capacity - counts.get(p.id, 0)),
+        "enrolled_by_me": p.id in mine,
+    } for p, c in rows]
+
+
+@router.post("/training/catalog/{plan_id}/self-enroll", status_code=201, response_model=dict)
+async def self_enroll(
+    plan_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """员工自主报名（幂等：重复报名返回已报名）。"""
+    if not principal.has_permission("portal:access"):
+        raise Forbidden("portal:access", "员工中心访问权限（portal:access）未授予。")
+    emp = await _require_employee(db, principal)
+
+    p = await db.get(TrainingPlan, plan_id)
+    if p is None or p.status != "published":
+        raise NotFound("该培训计划不存在或不在报名期")
+    if p.training_date < date.today():
+        raise NotFound("该培训已过期，无法报名")
+
+    exists = (await db.execute(
+        select(TrainingEnrollment).where(
+            TrainingEnrollment.plan_id == plan_id,
+            TrainingEnrollment.employee_id == emp.id,
+        )
+    )).scalar_one_or_none()
+    if exists is not None:
+        return {"enrollment_id": exists.id, "message": "你已报名过该培训（幂等）。", "idempotent": True}
+
+    enrolled = (
+        await db.execute(
+            select(func.count(TrainingEnrollment.id))
+            .where(TrainingEnrollment.plan_id == plan_id)
+        )
+    ).scalar_one()
+    if enrolled >= p.capacity:
+        raise NotFound(f"名额已满（{p.capacity} 人），请联系 HR。")
+
+    row = TrainingEnrollment(plan_id=plan_id, employee_id=emp.id, status="enrolled")
+    db.add(row)
+    await db.commit()
+    return {
+        "enrollment_id": row.id,
+        "message": f"报名成功：{p.title}（{p.training_date} {p.location or ''}）。",
+    }

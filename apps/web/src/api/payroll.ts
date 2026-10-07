@@ -34,6 +34,10 @@ export interface ValidateProblem {
   message: string
 }
 
+/** W11：公式变量目录分组（可视化名称 = 前缀_中文名） */
+export interface VariableEntry { code: string; label: string; name: string }
+export interface VariableGroup { group: string; items: VariableEntry[] }
+
 export interface PayrollTask {
   id: number
   period: string
@@ -94,6 +98,25 @@ export const payrollApi = {
       calc_order: number
     },
   ) => api.post<SalaryItem>(`/v1/payroll/schemes/${schemeId}/items`, body),
+  /** W11：修改薪资项（草稿方案） */
+  updateItem: (
+    schemeId: number,
+    itemId: number,
+    body: {
+      name?: string
+      formula?: string
+      item_type?: string
+      calc_order?: number
+      taxable?: boolean
+      allow_negative?: boolean
+    },
+  ) => api.put<{ message: string }>(`/v1/payroll/schemes/${schemeId}/items/${itemId}`, body),
+  /** W11：删除薪资项（被引用时后端拒绝并指出引用方） */
+  deleteItem: (schemeId: number, itemId: number) =>
+    api.delete<{ message: string }>(`/v1/payroll/schemes/${schemeId}/items/${itemId}`),
+  /** W11：公式变量目录（按来源分组、带可视化名称，如 考勤_工作日加班分钟） */
+  variableCatalog: () =>
+    api.get<VariableGroup[]>('/v1/payroll/variable-catalog'),
   validate: (schemeId: number) =>
     api.post<{ valid: boolean; message: string; problems?: ValidateProblem[] }>(
       `/v1/payroll/schemes/${schemeId}/validate`,

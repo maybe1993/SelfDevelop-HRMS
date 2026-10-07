@@ -24,6 +24,19 @@ export interface TrainingPlan {
   status: string
 }
 
+/** W11：管理端计划列表行（带课程名与报名数） */
+export interface TrainingPlanList {
+  id: number
+  course_id: number
+  course_name: string
+  title: string
+  training_date: string
+  location: string | null
+  capacity: number
+  enrolled: number
+  status: string
+}
+
 export interface TrainingEnrollment {
   enrollment_id: number
   employee_id: number
@@ -40,6 +53,7 @@ export interface ExamQuestionItem {
   stem: string
   options: string[] | null
   difficulty: number
+  answer?: string
 }
 
 export interface GeneratedPaper {
@@ -63,6 +77,19 @@ export const trainingApi = {
     api.post<{ message: string; idempotent: boolean }>(
       `/v1/training/courses/${courseId}/publish`,
     ),
+  /** W11：修改课程 */
+  updateCourse: (
+    courseId: number,
+    body: {
+      name?: string
+      category?: string
+      description?: string
+      duration_hours?: number
+    },
+  ) => api.put<{ course_id: number; message: string }>(`/v1/training/courses/${courseId}`, body),
+  /** W11：删除/归档课程 */
+  deleteCourse: (courseId: number) =>
+    api.delete<{ message: string }>(`/v1/training/courses/${courseId}`),
 
   createPlan: (body: {
     course_id: number
@@ -71,6 +98,19 @@ export const trainingApi = {
     location?: string
     capacity?: number
   }) => api.post<{ plan_id: number; message: string }>('/v1/training/plans', body),
+  /** W11：修改培训计划 */
+  updatePlan: (
+    planId: number,
+    body: {
+      title?: string
+      training_date?: string
+      location?: string
+      capacity?: number
+    },
+  ) => api.put<{ plan_id: number; message: string }>(`/v1/training/plans/${planId}`, body),
+  /** W11：删除/取消培训计划 */
+  deletePlan: (planId: number) =>
+    api.delete<{ message: string }>(`/v1/training/plans/${planId}`),
   publishPlan: (planId: number) =>
     api.post<{ message: string; idempotent: boolean }>(
       `/v1/training/plans/${planId}/publish`,
@@ -96,10 +136,29 @@ export const trainingApi = {
     answer: string
     difficulty: number
   }) => api.post<{ question_id: number; message: string }>('/v1/training/questions', body),
+  /** W11：修改题目 */
+  updateQuestion: (
+    questionId: number,
+    body: {
+      course_id?: number | null
+      question_type?: string
+      stem?: string
+      options?: string[]
+      answer?: string
+      difficulty?: number
+    },
+  ) => api.put<{ question_id: number; message: string }>(`/v1/training/questions/${questionId}`, body),
+  /** W11：停用题目 */
+  deleteQuestion: (questionId: number) =>
+    api.delete<{ message: string }>(`/v1/training/questions/${questionId}`),
   listQuestions: (courseId?: number) => {
     const qs = courseId ? `?course_id=${courseId}` : ''
     return api.get<ExamQuestionItem[]>(`/v1/training/questions${qs}`)
   },
+
+  /** W11：培训计划列表（管理端） */
+  listPlans: () =>
+    api.get<TrainingPlanList[]>('/v1/training/plans'),
 
   generatePaper: (body: {
     course_id: number

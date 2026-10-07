@@ -13,7 +13,7 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -29,7 +29,7 @@ from app.services.attendance_calc import (
     days_in_range,
     summarize_day,
 )
-from app.services.attendance_rules import PunchRule, Shift, ShiftSegment
+from app.services.attendance_rules import PunchRule, Shift, ShiftSegment, minutes_of
 from app.services.scheduling import detect_shift_conflicts
 
 router = APIRouter(prefix="/api/v1", tags=["attendance"])
@@ -45,6 +45,22 @@ class ShiftCreate(BaseModel):
     break_end_minute: int | None = Field(default=None, ge=0, le=2880)
     late_tolerance_minutes: int = Field(default=0, ge=0, le=240)
     early_tolerance_minutes: int = Field(default=0, ge=0, le=240)
+    # W11 班次升级（参照 i人事考勤 3.2 多种班次）
+    shift_kind: str = Field(
+        default="fixed", pattern="^(fixed|flexible|free|rest)$",
+        description="fixed固定/flexible弹性/free不定时/rest休",
+    )
+    flexible_minutes: int = Field(
+        default=0, ge=0, le=480,
+        description="弹性宽放分钟数（flexible 班次专用）",
+    )
+    # 多班段：[{"start":"09:00","end":"12:00","kind":"work","punch":"required"}, ...]
+    # 留空 = 沿用旧单段（start/end+break）模型
+    segments: list[dict] | None = Field(
+        default=None, max_length=10,
+        description='多班段 [{"start":"HH:MM","end":"HH:MM","kind":"work|rest",'
+                    '"punch":"required|optional"}]',
+    )
 
 
 class ShiftOut(BaseModel):
@@ -60,6 +76,10 @@ class ShiftOut(BaseModel):
     late_tolerance_minutes: int
     early_tolerance_minutes: int
     status: str
+    shift_kind: str = "fixed"
+    flexible_minutes: int = 0
+    segments: list[dict] | None = None
+    remark: str | None = None
 
 
 class AssignRequest(BaseModel):
@@ -79,12 +99,39 @@ class RecalcRequest(BaseModel):
 
 
 # ---------- 工具 ----------
+def _segments_from_json(segments_json: str | None) -> list[ShiftSegment]:
+    """解析多班段 JSON → 引擎 ShiftSegment 列表。
+
+    多班段（如两段式 08:00-12:00 + 13:00-17:00）直接映射；
+    end <= start 视为跨日段（引擎 +1440 处理）。
+    """
+    import json as _json
+
+    if not segments_json:
+        return []
+    out: list[ShiftSegment] = []
+    for seg in _json.loads(segments_json):
+        start = minutes_of(seg.get("start", "00:00"))
+        end = minutes_of(seg.get("end", "00:00"))
+        kind = seg.get("kind", "work")
+        if kind not in ("work", "rest"):
+            kind = "work"
+        out.append(ShiftSegment(start, end, kind))
+    return out
+
+
 def _to_shift(row: AttendanceShift) -> Shift:
     """DB 行 → 纯逻辑引擎的 Shift。
 
+    优先用多班段 segments_json；没有则按旧单段+休息模型拆。
     跨日班次（end <= start）用同一分钟数的单段表示，引擎内部会 +1440。
     休息时段作为 kind="rest" 段，**不计入** work_minutes（避免重复扣减）。
     """
+    if row.segments_json:
+        segs = _segments_from_json(row.segments_json)
+        if segs:
+            return Shift(code=row.code, name=row.name, segments=tuple(segs), day_type="workday")
+
     return Shift(
         code=row.code,
         name=row.name,
@@ -141,32 +188,28 @@ async def list_shifts(db: DbSession, principal: CurrentPrincipal) -> list[ShiftO
     rows = (
         await db.execute(select(AttendanceShift).order_by(AttendanceShift.id))
     ).scalars().all()
-    return [
-        ShiftOut(
-            id=r.id, code=r.code, name=r.name,
-            start_minute=r.start_minute, end_minute=r.end_minute,
-            standard_minutes=r.standard_minutes,
-            crosses_midnight=r.crosses_midnight,
-            break_start_minute=r.break_start_minute,
-            break_end_minute=r.break_end_minute,
-            late_tolerance_minutes=r.late_tolerance_minutes,
-            early_tolerance_minutes=r.early_tolerance_minutes,
-            status=r.status,
-        )
-        for r in rows
-    ]
+    return [_shift_out(r) for r in rows]
 
 
 @router.post("/attendance/shifts", response_model=ShiftOut, status_code=201)
 async def create_shift(
     payload: ShiftCreate, db: DbSession, principal: CurrentPrincipal
 ) -> ShiftOut:
+    return await _create_or_replace_shift(payload, db, principal)
+
+
+async def _create_or_replace_shift(
+    payload: ShiftCreate, db: DbSession, principal: CurrentPrincipal, *, replace_id: int | None = None
+) -> ShiftOut:
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
 
     exists = (
         await db.execute(
-            select(AttendanceShift).where(AttendanceShift.code == payload.code)
+            select(AttendanceShift).where(
+                AttendanceShift.code == payload.code,
+                AttendanceShift.id != (replace_id or 0),
+            )
         )
     ).scalar_one_or_none()
     if exists is not None:
@@ -175,34 +218,69 @@ async def create_shift(
     # 跨日：结束 < 开始
     crosses = payload.end_minute <= payload.start_minute
 
-    shift = Shift(
-        code=payload.code, name=payload.name,
-        segments=(ShiftSegment(payload.start_minute, payload.end_minute, "work"),),
-    )
-    # 引擎语义：标准工时 = kind=="work" 段之和，rest 段不参与。
-    # 因此午休必须体现为"把工作段切开"，而不是附加一个 rest 段
-    # ——附加 rest 段不会减少 work 之和，09:00-18:00 仍会被算成 540。
-    shift = Shift(
-        code=payload.code, name=payload.name,
-        segments=tuple(_split_by_break(payload)),
-        day_type="workday",
-    )
-    standard = shift.work_minutes
+    import json as _json
 
-    row = AttendanceShift(
-        code=payload.code, name=payload.name,
-        start_minute=payload.start_minute, end_minute=payload.end_minute,
-        crosses_midnight=crosses,
-        break_start_minute=payload.break_start_minute,
-        break_end_minute=payload.break_end_minute,
-        standard_minutes=standard,
-        late_tolerance_minutes=payload.late_tolerance_minutes,
-        early_tolerance_minutes=payload.early_tolerance_minutes,
-        status="active",
-    )
-    db.add(row)
+    # 多班段模型：segments 非空时存 JSON；单段时存旧字段（双轨兼容旧数据）
+    segments_json: str | None = None
+    if payload.segments:
+        segs = []
+        total_work = 0
+        for seg in payload.segments:
+            s = minutes_of(str(seg.get("start", "00:00")))
+            e = minutes_of(str(seg.get("end", "00:00")))
+            kind = seg.get("kind", "work")
+            if kind not in ("work", "rest"):
+                kind = "work"
+            segs.append({
+                "start": seg.get("start"), "end": seg.get("end"), "kind": kind,
+                "punch": seg.get("punch", "required"),
+            })
+            if kind == "work":
+                total_work += (e - s) if e > s else (1440 - s + e)
+        segments_json = _json.dumps(segs, ensure_ascii=False)
+        standard = total_work
+    else:
+        # 引擎语义：标准工时 = kind=="work" 段之和，rest 段不参与。
+        # 因此午休必须体现为"把工作段切开"，而不是附加一个 rest 段
+        # ——附加 rest 段不会减少 work 之和，09:00-18:00 仍会被算成 540。
+        shift = Shift(
+            code=payload.code, name=payload.name,
+            segments=tuple(_split_by_break(payload)),
+            day_type="workday",
+        )
+        standard = shift.work_minutes
+
+    if replace_id is not None:
+        row = await db.get(AttendanceShift, replace_id)
+        if row is None:
+            raise NotFound("班次不存在")
+    else:
+        row = AttendanceShift(code=payload.code, name=payload.name)
+
+    row.name = payload.name
+    row.start_minute = payload.start_minute
+    row.end_minute = payload.end_minute
+    row.crosses_midnight = crosses
+    row.break_start_minute = payload.break_start_minute
+    row.break_end_minute = payload.break_end_minute
+    row.standard_minutes = standard
+    row.late_tolerance_minutes = payload.late_tolerance_minutes
+    row.early_tolerance_minutes = payload.early_tolerance_minutes
+    row.shift_kind = payload.shift_kind
+    row.flexible_minutes = payload.flexible_minutes
+    row.segments_json = segments_json
+    row.status = "active"
+
+    if replace_id is None:
+        db.add(row)
     await db.commit()
     await db.refresh(row)
+    return _shift_out(row)
+
+
+def _shift_out(row: AttendanceShift) -> ShiftOut:
+    import json as _json
+
     return ShiftOut(
         id=row.id, code=row.code, name=row.name,
         start_minute=row.start_minute, end_minute=row.end_minute,
@@ -213,7 +291,35 @@ async def create_shift(
         late_tolerance_minutes=row.late_tolerance_minutes,
         early_tolerance_minutes=row.early_tolerance_minutes,
         status=row.status,
+        shift_kind=row.shift_kind or "fixed",
+        flexible_minutes=row.flexible_minutes or 0,
+        segments=_json.loads(row.segments_json) if row.segments_json else None,
+        remark=row.remark,
     )
+
+
+@router.put("/attendance/shifts/{shift_id}", response_model=ShiftOut)
+async def update_shift(
+    shift_id: int, payload: ShiftCreate, db: DbSession, principal: CurrentPrincipal,
+) -> ShiftOut:
+    """修改班次（含多班段/弹性/不定时配置）。"""
+    return await _create_or_replace_shift(payload, db, principal, replace_id=shift_id)
+
+
+@router.delete("/attendance/shifts/{shift_id}", response_model=dict)
+async def delete_shift(
+    shift_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """停用班次（软删：排班历史引用仍在，重算不中断）。"""
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+
+    row = await db.get(AttendanceShift, shift_id)
+    if row is None:
+        raise NotFound("班次不存在")
+    row.status = "disabled"
+    await db.commit()
+    return {"message": f"班次「{row.name}」已停用（排班历史保留）。"}
 
 
 # ---------- 重算 ----------
@@ -430,3 +536,103 @@ async def list_daily(
             for r in rows
         ],
     }
+
+
+@router.get("/attendance/records", response_model=dict)
+async def list_all_records(
+    db: DbSession,
+    principal: CurrentPrincipal,
+    start_date: date = Query(...),
+    end_date: date = Query(...),
+    keyword: str | None = Query(default=None, max_length=64),
+    employee_id: int | None = Query(default=None),
+    exception_only: bool = Query(default=False),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    """全员考勤记录（W11 用户反馈⑩）：跨员工的日考勤总表。
+
+    与 /attendance/daily 的区别：本端点带出**员工姓名/工号/部门**，
+    支持关键字搜索与"只看异常"过滤——HR 处理考勤异常时不需要
+    先去花名册查工号再回来对照。
+    """
+    if not principal.has_permission("attendance:read"):
+        raise Forbidden("attendance:read")
+
+    from app.models.system import Department, Employee
+
+    cond = [
+        DailyAttendance.work_date >= start_date,
+        DailyAttendance.work_date <= end_date,
+    ]
+    if employee_id is not None:
+        cond.append(DailyAttendance.employee_id == employee_id)
+    if keyword:
+        like = f"%{keyword}%"
+        cond.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
+
+    total = (
+        await db.execute(
+            select(func.count(DailyAttendance.id))
+            .join(Employee, Employee.id == DailyAttendance.employee_id)
+            .where(*cond)
+        )
+    ).scalar_one()
+
+    stmt = (
+        select(DailyAttendance, Employee, Department)
+        .join(Employee, Employee.id == DailyAttendance.employee_id)
+        .outerjoin(Department, Department.id == Employee.department_id)
+        .where(*cond)
+        .order_by(DailyAttendance.work_date.desc(), Employee.employee_no)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = (await db.execute(stmt)).all()
+
+    items = []
+    for r, e, d in rows:
+        if exception_only:
+            has_exc = bool(r.is_absent or r.is_missing_punch or r.late_minutes
+                           or r.early_leave_minutes or r.exceptions)
+            if not has_exc:
+                continue
+        items.append({
+            "id": r.id,
+            "employee_id": r.employee_id,
+            "employee_name": e.name,
+            "employee_no": e.employee_no,
+            "department_name": d.name if d else None,
+            "work_date": r.work_date.isoformat(),
+            "standard_minutes": r.standard_minutes,
+            "actual_minutes": r.actual_minutes,
+            "workday_ot_minutes": r.workday_ot_minutes,
+            "restday_ot_minutes": r.restday_ot_minutes,
+            "holiday_ot_minutes": r.holiday_ot_minutes,
+            "late_minutes": r.late_minutes,
+            "early_leave_minutes": r.early_leave_minutes,
+            "leave_minutes": r.leave_minutes,
+            "is_absent": r.is_absent,
+            "is_missing_punch": r.is_missing_punch,
+            "exceptions": r.exceptions,
+        })
+
+    total_filtered = total
+    if exception_only:
+        # 精确过滤后的总数（异常记录通常远少于全量）
+        all_rows = (
+            await db.execute(
+                select(
+                    DailyAttendance.is_absent, DailyAttendance.is_missing_punch,
+                    DailyAttendance.late_minutes, DailyAttendance.early_leave_minutes,
+                    DailyAttendance.exceptions,
+                )
+                .join(Employee, Employee.id == DailyAttendance.employee_id)
+                .where(*cond)
+            )
+        ).all()
+        total_filtered = sum(
+            1 for r in all_rows
+            if r[0] or r[1] or r[2] or r[3] or r[4]
+        )
+    return {"total": total_filtered, "items": items}

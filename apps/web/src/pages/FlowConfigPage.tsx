@@ -13,8 +13,8 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App, Button, Card, Drawer, Empty, Form, Input, InputNumber, Modal, Select,
-  Space, Table, Tag, Typography,
+  App, Button, Card, Drawer, Empty, Form, Input, InputNumber, Modal, Radio,
+  Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
   ReloadOutlined, PlusOutlined, DeleteOutlined, ArrowUpOutlined,
@@ -183,7 +183,16 @@ function DesignerDrawer({
         node.reject_strategy = v.reject_strategy
       }
       if (v.type === 'condition') {
-        node.condition = { expr: v.condition_expr ?? '' }
+        // 条件构建器把表达式写在 nodeForm 的 condition_expr 字段里；
+        // 若为空则兜底读取构建器内部输入（防止 form 绑定失效）
+        let expr = v.condition_expr
+        if (!expr) {
+          const buildWrap = document.querySelector<HTMLInputElement>(
+            '[data-condition-builder] input.ant-input',
+          )
+          expr = buildWrap?.value || ''
+        }
+        node.condition = { expr: expr || 'true' }
         node.branches = { true: [], false: [] }
       }
       if (editingNode) {
@@ -282,9 +291,10 @@ function DesignerDrawer({
               text={errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}
             />
           )}
-          <Space direction="vertical" style={{ width: '100%', marginBottom: 16 }}>
+          <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
             <Input value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
           </Space>
+          <FlowCanvas nodes={nodes} onEdit={openEditNode} />
           <div style={{ marginBottom: 12 }}>
             <Button type="primary" ghost icon={<PlusOutlined />} onClick={openNewNode}>
               添加节点
@@ -434,13 +444,45 @@ function DesignerDrawer({
               }
               if (t === 'condition') {
                 return (
-                  <Form.Item
-                    name="condition_expr" label="条件表达式"
-                    rules={[{ required: true, message: '如 days > 3' }]}
-                    extra="可用变量由表单快照决定，如 days、hours、amount"
-                  >
-                    <Input placeholder="如 days > 3" />
-                  </Form.Item>
+                  <>
+                    <Form.Item noStyle shouldUpdate={(p, c) => p.condition_mode !== c.condition_mode}>
+                      {({ getFieldValue: gf }) => {
+                        const mode = gf('condition_mode') ?? 'builder'
+                        if (mode === 'raw') {
+                          return (
+                            <Form.Item
+                              name="condition_expr" label="条件表达式"
+                              rules={[{ required: true, message: '如 days > 3' }]}
+                              extra="高级模式：直接书写表达式。变量见左侧提示。"
+                            >
+                              <Input placeholder="如 days > 3" />
+                            </Form.Item>
+                          )
+                        }
+                        return (
+                          <Form.Item
+                            name="condition_expr"
+                            rules={[{ required: true, message: '请配置条件' }]}
+                          >
+                            <ConditionBuilder
+                              value={nodeForm.getFieldValue('condition_expr')}
+                              onChange={(expr) => nodeForm.setFieldsValue({ condition_expr: expr })}
+                            />
+                          </Form.Item>
+                        )
+                      }}
+                    </Form.Item>
+                    <Form.Item name="condition_mode" label="配置方式" initialValue="builder">
+                      <Radio.Group
+                        options={[
+                          { value: 'builder', label: '选择条件' },
+                          { value: 'raw', label: '高级（表达式）' },
+                        ]}
+                        optionType="button"
+                        buttonStyle="solid"
+                      />
+                    </Form.Item>
+                  </>
                 )
               }
               return null
@@ -449,6 +491,225 @@ function DesignerDrawer({
         </Form>
       </Modal>
     </Drawer>
+  )
+}
+
+/* ---------------- 条件构建器（W11 用户反馈⑦：条件选择化） ---------------- */
+
+/** 条件构建器可用字段（申请表单快照的常用变量）。 */
+const CONDITION_FIELDS = [
+  { value: 'days', label: '请假天数 (days)' },
+  { value: 'hours', label: '小时数 (hours)' },
+  { value: 'amount', label: '金额 (amount)' },
+  { value: 'note', label: '说明文字 (note)' },
+]
+
+const CONDITION_OPS = [
+  { value: '>', label: '大于' },
+  { value: '>=', label: '大于等于' },
+  { value: '<', label: '小于' },
+  { value: '<=', label: '小于等于' },
+  { value: '==', label: '等于' },
+  { value: '!=', label: '不等于' },
+]
+
+interface CondRow { field: string; op: string; value: string; join: 'and' | 'or' }
+
+function buildExpr(rows: CondRow[]): string {
+  return rows
+    .filter((r) => r.field && r.op && r.value !== '')
+    .map((r) => `${r.field} ${r.op} ${r.value}`)
+    .join(' and ')
+}
+
+function parseExpr(expr: string | undefined): CondRow[] {
+  if (!expr) return [{ field: 'days', op: '>', value: '3', join: 'and' }]
+  // 简易解析：field op value [and|or] ...（不支持复杂表达式，复杂走高级模式）
+  const out: CondRow[] = []
+  const parts = expr.split(/\s+(and|or)\s+/i)
+  const tokens: string[] = []
+  for (let i = 0; i < parts.length; i++) {
+    if (i % 2 === 1) tokens[tokens.length - 1] += ` ${parts[i]} ${parts[i + 1] ?? ''}`
+    else if (i === 0) tokens.push(parts[i])
+  }
+  // 更稳妥：逐段匹配 "x op y"
+  const re = /(\w+)\s*(>=|<=|==|!=|>|<)\s*([^\s]+)/g
+  let m: RegExpExecArray | null
+  let join: 'and' | 'or' = 'and'
+  const joins = expr.match(/\s+(and|or)\s+/gi) ?? []
+  let ji = 0
+  while ((m = re.exec(expr)) !== null) {
+    out.push({ field: m[1], op: m[2], value: m[3], join })
+    if (ji < joins.length) {
+      join = (joins[ji].trim().toLowerCase() as 'and' | 'or') ?? 'and'
+      ji++
+    }
+  }
+  if (out.length === 0) return [{ field: 'days', op: '>', value: '3', join: 'and' }]
+  return out
+}
+
+function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr: string) => void }) {
+  const [rows, setRows] = useState<CondRow[]>(() => parseExpr(value))
+
+  const update = (next: CondRow[]) => {
+    setRows(next)
+    onChange(buildExpr(next))
+  }
+
+  return (
+    <div
+      data-condition-builder="1"
+      style={{ border: '1px solid #d9d9d9', borderRadius: 6, padding: 12, marginBottom: 16 }}
+      onClick={(e) => {
+        // 阻止 antd Form.Item 包装层吞掉输入事件（valuePropName 不适用自定义组件）
+        e.stopPropagation()
+      }}
+    >
+      <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+        当申请满足以下条件时走「满足」分支，否则走「不满足」分支：
+      </Text>
+      {rows.map((r, idx) => (
+        <Space key={idx} style={{ display: 'flex', marginBottom: 8 }} wrap>
+          {idx > 0 && (
+            <Select
+              value={r.join}
+              onChange={(v) => update(rows.map((x, i) => (i === idx ? { ...x, join: v } : x)))}
+              style={{ width: 76 }}
+              options={[{ value: 'and', label: '且' }, { value: 'or', label: '或' }]}
+            />
+          )}
+          <Select
+            value={r.field}
+            onChange={(v) => update(rows.map((x, i) => (i === idx ? { ...x, field: v } : x)))}
+            style={{ width: 170 }}
+            options={CONDITION_FIELDS}
+          />
+          <Select
+            value={r.op}
+            onChange={(v) => update(rows.map((x, i) => (i === idx ? { ...x, op: v } : x)))}
+            style={{ width: 120 }}
+            options={CONDITION_OPS}
+          />
+          <Input
+            value={r.value}
+            onChange={(e) => update(rows.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))}
+            style={{ width: 110 }}
+            placeholder="值"
+          />
+          <Button
+            size="small" type="text" danger icon={<DeleteOutlined />}
+            disabled={rows.length === 1}
+            onClick={() => update(rows.filter((_, i) => i !== idx))}
+          />
+        </Space>
+      ))}
+      <Button
+        size="small" icon={<PlusOutlined />}
+        onClick={() => update([...rows, { field: 'days', op: '>', value: '', join: 'and' }])}
+      >
+        添加条件
+      </Button>
+    </div>
+  )
+}
+
+/* ---------------- 流程图可视化（W11 用户反馈⑦：直观看到整体流程） ---------------- */
+
+const NODE_COLOR: Record<string, string> = {
+  approval: '#1677ff',
+  condition: '#fa8c16',
+  cc_or: '#722ed1',
+  notify: '#13c2c2',
+  end: '#8c8c8c',
+}
+
+function FlowCanvas({
+  nodes, onEdit,
+}: { nodes: FlowNode[]; onEdit: (n: FlowNode) => void }) {
+  if (nodes.length === 0) return null
+  return (
+    <div
+      style={{
+        border: '1px solid #f0f0f0', borderRadius: 8, padding: 16,
+        background: '#fafafa', marginBottom: 16,
+      }}
+    >
+      <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
+        流程图（自上而下执行；点击节点可编辑）
+      </Text>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        {nodes.map((n, idx) => {
+          const meta = NODE_TYPE_LABEL[n.type] ?? { text: n.type, color: 'default' }
+          const color = NODE_COLOR[n.type] ?? '#1677ff'
+          const isBranch = n.type === 'condition'
+          return (
+            <div key={n.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+              {idx > 0 && (
+                <div style={{ width: 2, height: 20, background: '#bfbfbf' }} />
+              )}
+              <div
+                onClick={() => onEdit(n)}
+                style={{
+                  cursor: 'pointer',
+                  minWidth: isBranch ? 320 : 260,
+                  maxWidth: '95%',
+                  border: `1.5px solid ${color}`,
+                  borderRadius: isBranch ? 10 : 8,
+                  background: '#fff',
+                  padding: '8px 14px',
+                  textAlign: 'center',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                }}
+              >
+                <Space size={6} wrap style={{ justifyContent: 'center' }}>
+                  <Tag color={meta.color} style={{ marginRight: 0 }}>{meta.text}</Tag>
+                  <Text strong>{n.name}</Text>
+                </Space>
+                {n.approver_rule && (
+                  <div style={{ fontSize: 12, color: '#8c8c8c', marginTop: 2 }}>
+                    审批人：{{
+                      direct_manager: '直属上级',
+                      department_manager: '部门负责人',
+                      specified_user: (n.approver_rule.user_ids ?? []).length + ' 名指定用户',
+                      role: '按角色',
+                    }[n.approver_rule.type] ?? n.approver_rule.type}
+                    {n.need_all_or === 'all' && ' · 会签'}
+                    {n.need_all_or === 'count' && ` · 计数≥${n.min_approvals ?? 1}`}
+                  </div>
+                )}
+                {n.condition?.expr && (
+                  <div style={{ fontSize: 12, color: '#fa8c16', marginTop: 2 }}>
+                    满足：{n.condition.expr}
+                  </div>
+                )}
+              </div>
+              {isBranch && (
+                <div style={{ display: 'flex', gap: 32, marginTop: 0 }}>
+                  {(['true', 'false'] as const).map((side) => {
+                    const targets = n.branches?.[side] ?? []
+                    const labels = targets
+                      .map((t) => nodes.find((x) => x.id === t)?.name ?? t)
+                      .join('、') || (side === 'true' ? '下一节点' : '结束')
+                    return (
+                      <div key={side} style={{ textAlign: 'center', marginTop: 4 }}>
+                        <div style={{ width: 2, height: 14, background: '#bfbfbf', margin: '0 auto' }} />
+                        <Tag color={side === 'true' ? 'green' : 'red'} style={{ fontSize: 11 }}>
+                          {side === 'true' ? '满足' : '不满足'}
+                        </Tag>
+                        <div style={{ fontSize: 11, color: '#8c8c8c' }}>→ {labels}</div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )
+        })}
+        <div style={{ width: 2, height: 20, background: '#bfbfbf' }} />
+        <Tag style={{ background: '#fff' }}>结束</Tag>
+      </div>
+    </div>
   )
 }
 

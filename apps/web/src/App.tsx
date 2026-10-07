@@ -9,6 +9,8 @@ import DepartmentsPage from './pages/DepartmentsPage'
 import AttendanceImportPage from './pages/AttendanceImportPage'
 import AttendanceWorkbenchPage from './pages/AttendanceWorkbenchPage'
 import HrRosterPage from './pages/HrRosterPage'
+import ContractManagePage from './pages/ContractManagePage'
+import AttendanceRecordsPage from './pages/AttendanceRecordsPage'
 import PayrollPage from './pages/PayrollPage'
 import InsurancePage from './pages/InsurancePage'
 import TrainingPage from './pages/TrainingPage'
@@ -99,6 +101,8 @@ export default function App() {
               <Route path="/attendance" element={<AttendanceWorkbenchPage />} />
               <Route path="/attendance/schedule" element={<SchedulePage />} />
               <Route path="/hr/roster" element={<HrRosterPage />} />
+              <Route path="/hr/contracts" element={<ContractManagePage />} />
+              <Route path="/attendance/records" element={<AttendanceRecordsPage />} />
               <Route path="/payroll" element={<PayrollPage />} />
               <Route path="/insurance" element={<InsurancePage />} />
               <Route path="/training" element={<TrainingPage />} />
@@ -106,7 +110,6 @@ export default function App() {
               <Route path="/rbac" element={<RbacPage />} />
               <Route path="/flow" element={<FlowConfigPage />} />
               <Route path="/403" element={<ForbiddenPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AppShell>
         }

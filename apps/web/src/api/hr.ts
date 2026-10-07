@@ -67,6 +67,28 @@ export interface Position {
   status: string
 }
 
+/** W11：合同台账行 */
+export interface ContractRowItem {
+  id: number
+  employee_id: number
+  employee_name: string
+  employee_no: string
+  contract_no: string
+  contract_type: string
+  contract_category: string
+  contract_category_label: string
+  signed_date: string | null
+  start_date: string
+  end_date: string | null
+  probation_months: number | null
+  renewal_count: number
+  terminated: boolean
+  terminated_date: string | null
+  days_left: number | null
+  status: string
+  remark: string | null
+}
+
 export interface ExpiringContract {
   employee_id: number
   employee_name: string
@@ -160,9 +182,36 @@ export const hrApi = {
       start_date: string
       end_date?: string | null
       contract_type?: string
+      contract_category?: string
+      signed_date?: string
+      probation_months?: number
     },
   ) =>
     api.post<{ id: number; message: string }>(`/v1/hr/contracts?employee_id=${employeeId}`, body),
+
+  /** W11：合同台账（全部合同，含已解除/续签链） */
+  listContracts: (qs: string) =>
+    api.get<{ total: number; items: ContractRowItem[] }>(`/v1/hr/contracts?${qs}`),
+
+  /** W11：续签（生成 -R{n} 新合同） */
+  renewContract: (
+    contractId: number,
+    body: {
+      start_date: string
+      end_date?: string | null
+      signed_date?: string
+      probation_months?: number
+      remark?: string
+    },
+  ) => api.post<{ id: number; contract_no: string; message: string }>(
+    `/v1/hr/contracts/${contractId}/renew`, body,
+  ),
+
+  /** W11：解除合同 */
+  terminateContract: (contractId: number, body: { remark?: string }) =>
+    api.post<{ id: number; message: string; idempotent?: boolean }>(
+      `/v1/hr/contracts/${contractId}/terminate`, body,
+    ),
 
   /** 薪资档案（年薪逐人配置）。金额由后端以 Decimal 处理。 */
   upsertSalaryProfile: (

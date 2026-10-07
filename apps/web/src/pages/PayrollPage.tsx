@@ -14,7 +14,8 @@ import {
   Modal, Select, Space, Steps, Table, Tag, Typography,
 } from 'antd'
 import {
-  CheckCircleOutlined, PlusOutlined, ReloadOutlined,
+  CheckCircleOutlined, DeleteOutlined, EditOutlined, FunctionOutlined,
+  PlusOutlined, ReloadOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import {
@@ -23,6 +24,7 @@ import {
   type SalaryItem,
   type SalaryScheme,
   type ValidateProblem,
+  type VariableGroup,
 } from '../api/payroll'
 import {
   ErrorState, LoadingSkeleton, PageHeader,
@@ -65,6 +67,9 @@ export default function PayrollPage() {
   const [busy, setBusy] = useState(false)
   const [schemeModal, setSchemeModal] = useState(false)
   const [itemModal, setItemModal] = useState(false)
+  const [editingItem, setEditingItem] = useState<SalaryItem | null>(null)
+  const [variables, setVariables] = useState<VariableGroup[]>([])
+  const [varModal, setVarModal] = useState(false)
   const [problems, setProblems] = useState<ValidateProblem[] | null>(null)
   const [period, setPeriod] = useState<string>(() => {
     const d = new Date()
@@ -133,27 +138,83 @@ export default function PayrollPage() {
     }
   }
 
-  const createItem = async (values: Record<string, unknown>) => {
+  /* ---- W11：薪资项修改 / 删除 / 变量点选 ---- */
+
+  const openItemEdit = (r: SalaryItem) => {
+    setEditingItem(r)
+    itemForm.setFieldsValue({
+      name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order,
+    })
+    setItemModal(true)
+  }
+
+  const submitItem = async (values: Record<string, unknown>) => {
     if (!selected) return
     setBusy(true)
     try {
-      await payrollApi.createItem(selected.id, {
-        code: String(values.code).toUpperCase(),
-        name: String(values.name),
-        formula: String(values.formula),
-        item_type: String(values.item_type),
-        calc_order: Number(values.calc_order ?? 0),
-      })
-      toast.success('薪资项已添加并即时校验通过')
+      if (editingItem) {
+        const res = await payrollApi.updateItem(selected.id, editingItem.id, {
+          name: String(values.name),
+          formula: String(values.formula),
+          item_type: String(values.item_type),
+          calc_order: Number(values.calc_order ?? 0),
+        })
+        toast.success(res.message)
+      } else {
+        await payrollApi.createItem(selected.id, {
+          code: String(values.code).toUpperCase(),
+          name: String(values.name),
+          formula: String(values.formula),
+          item_type: String(values.item_type),
+          calc_order: Number(values.calc_order ?? 0),
+        })
+        toast.success('薪资项已添加并即时校验通过')
+      }
       setItemModal(false)
+      setEditingItem(null)
       itemForm.resetFields()
       await load()
     } catch (e) {
-      // 后端对"引用了未创建的项"会给明确指引，直接透出
-      toast.error(e instanceof Error ? e.message : '添加失败')
+      toast.error(e instanceof Error ? e.message : '保存失败')
     } finally {
       setBusy(false)
     }
+  }
+
+  const removeItem = async (r: SalaryItem) => {
+    if (!selected) return
+    modal.confirm({
+      title: `删除薪资项「${r.name}」？`,
+      content: '被其他公式引用时将无法删除，后端会指出引用方。',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await payrollApi.deleteItem(selected.id, r.id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '删除失败')
+        }
+      },
+    })
+  }
+
+  const openVarCatalog = async () => {
+    setVarModal(true)
+    if (variables.length === 0) {
+      try {
+        setVariables(await payrollApi.variableCatalog())
+      } catch {
+        // 目录加载失败不阻断，公式仍可手写
+      }
+    }
+  }
+
+  const insertVariable = (code: string) => {
+    const cur = String(itemForm.getFieldValue('formula') ?? '')
+    itemForm.setFieldsValue({ formula: cur ? `${cur} ${code} ` : `${code} ` })
   }
 
   const doValidate = async () => {
@@ -252,6 +313,24 @@ export default function PayrollPage() {
     {
       title: '计税', dataIndex: 'taxable', width: 70,
       render: (t: boolean) => (t ? '是' : '否'),
+    },
+    {
+      title: '操作', key: 'actions', width: 130,
+      render: (_, r: SalaryItem) =>
+        selected?.status === 'published' ? (
+          <Text type="secondary" style={{ fontSize: 12 }}>已发布锁定</Text>
+        ) : (
+          <Space size={4}>
+            <Button
+              size="small" type="link" icon={<EditOutlined />}
+              onClick={() => openItemEdit(r)}
+            />
+            <Button
+              size="small" type="link" danger icon={<DeleteOutlined />}
+              onClick={() => void removeItem(r)}
+            />
+          </Space>
+        ),
     },
   ]
 
@@ -491,24 +570,26 @@ export default function PayrollPage() {
       </Modal>
 
       <Modal
-        title={`添加薪资项 → ${selected?.name ?? ''}`}
+        title={editingItem ? `修改薪资项：${editingItem.name}` : `添加薪资项 → ${selected?.name ?? ''}`}
         open={itemModal}
-        onCancel={() => setItemModal(false)}
+        onCancel={() => { setItemModal(false); setEditingItem(null); itemForm.resetFields() }}
         onOk={() => itemForm.submit()}
         confirmLoading={busy}
-        okText="添加"
+        okText={editingItem ? '保存' : '添加'}
+        width={640}
       >
-        <Form form={itemForm} layout="vertical" onFinish={createItem}>
+        <Form form={itemForm} layout="vertical" onFinish={submitItem}>
           <Space size={12}>
             <Form.Item
               name="code"
               label="编码"
               rules={[
-                { required: true, message: '必填' },
+                { required: !editingItem, message: '必填' },
                 { pattern: /^[A-Za-z][A-Za-z0-9_]*$/, message: '字母开头，仅限字母数字下划线' },
               ]}
+              extra={editingItem ? '编码不可修改（被公式引用）' : undefined}
             >
-              <Input placeholder="BASE" />
+              <Input placeholder="BASE" disabled={!!editingItem} />
             </Form.Item>
             <Form.Item
               name="name"
@@ -520,8 +601,15 @@ export default function PayrollPage() {
           </Space>
           <Form.Item
             name="formula"
-            label="公式（可引用其他薪资项编码或系统字段）"
-            extra="可用：base_salary、attendance_factor、daily_rate、hourly_rate、total_ot_pay、late_minutes、absent_days 等"
+            label={
+              <Space>
+                <span>公式（点击变量插入）</span>
+                <Button size="small" icon={<FunctionOutlined />} onClick={() => void openVarCatalog()}>
+                  变量目录
+                </Button>
+              </Space>
+            }
+            extra="可视化名称对应编码：考勤_工作日加班分钟 = workday_ot_minutes；也可引用其他薪资项编码"
           >
             <Input.TextArea
               rows={2}
@@ -548,6 +636,40 @@ export default function PayrollPage() {
             </Form.Item>
           </Space>
         </Form>
+      </Modal>
+
+      {/* W11：变量目录（按来源分组、可视化名称） */}
+      <Modal
+        title="公式变量目录"
+        open={varModal}
+        onCancel={() => setVarModal(false)}
+        footer={<Button onClick={() => setVarModal(false)}>关闭</Button>}
+        width={680}
+      >
+        {variables.map((g) => (
+          <div key={g.group} style={{ marginBottom: 12 }}>
+            <Tag color="blue">{g.group}</Tag>
+            <Space size={[4, 4]} wrap style={{ marginTop: 4 }}>
+              {g.items.map((v) => (
+                <span key={v.code} title={`点击插入 ${v.code}`}>
+                  <Tag.CheckableTag
+                    checked={false}
+                    onChange={() => insertVariable(v.code)}
+                    style={{
+                      border: '1px solid #d9d9d9', cursor: 'pointer',
+                      padding: '2px 8px', fontSize: 12,
+                    }}
+                  >
+                    {v.label} <Text type="secondary" style={{ fontSize: 11 }}>({v.code})</Text>
+                  </Tag.CheckableTag>
+                </span>
+              ))}
+            </Space>
+          </div>
+        ))}
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          点击任一变量即插入公式输入框；显示名 = 来源_含义（如 考勤_迟到分钟）。
+        </Text>
       </Modal>
     </div>
   )

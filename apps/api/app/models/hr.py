@@ -75,6 +75,14 @@ class Contract(Base, TimestampMixin):
         String(24), nullable=False, default="fixed_term", server_default="fixed_term",
         comment="fixed_term固定期限/open_ended无固定期限",
     )
+    # W11 合同性质：初签/续签/实习/兼职/劳务/保密/竞业/其他协议
+    contract_category: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="labor", server_default="labor",
+        comment="labor初次签订/labor_renewal续签/intern实习/part_time兼职/"
+                "labor_service劳务/confidentiality保密/non_compete竞业/other其他协议",
+    )
+    signed_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    probation_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 

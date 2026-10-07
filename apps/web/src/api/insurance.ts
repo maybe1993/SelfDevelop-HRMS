@@ -67,6 +67,25 @@ export const insuranceApi = {
       base_ceiling: string
     }[]
   }) => api.post<{ policy_id: number; message: string }>('/v1/insurance/policies', body),
+  /** W11：修改政策（名称/状态/费率） */
+  updatePolicy: (
+    policyId: number,
+    body: {
+      name?: string
+      remark?: string
+      status?: string
+      rates?: {
+        kind: string
+        employee_rate?: string
+        employer_rate?: string
+        base_floor?: string
+        base_ceiling?: string
+      }[]
+    },
+  ) => api.put<{ policy_id: number; message: string }>(`/v1/insurance/policies/${policyId}`, body),
+  /** W11：删除政策（被参保引用时后端拒绝） */
+  deletePolicy: (policyId: number) =>
+    api.delete<{ message: string }>(`/v1/insurance/policies/${policyId}`),
   listEnrollments: (employeeId?: number) => {
     const qs = employeeId ? `?employee_id=${employeeId}` : ''
     return api.get<Enrollment[]>(`/v1/insurance/enrollments${qs}`)

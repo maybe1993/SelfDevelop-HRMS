@@ -4,6 +4,7 @@ from app.models.attendance import (  # noqa: F401
     AttendanceRule,
     AttendanceShift,
     DailyAttendance,
+    LeaveType,
     PunchRecord,
 )
 from app.models.payroll import (  # noqa: F401

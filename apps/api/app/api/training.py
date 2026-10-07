@@ -57,6 +57,35 @@ async def list_courses(db: DbSession, principal: CurrentPrincipal) -> list[dict]
     } for c in rows]
 
 
+@router.get("/training/plans", response_model=list[dict])
+async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    """全部培训计划（含草稿/已发布/已取消），供管理端计划表展示。"""
+    if not principal.has_permission("training:read"):
+        raise Forbidden("training:read")
+    rows = (await db.execute(
+        select(TrainingPlan, TrainingCourse)
+        .join(TrainingCourse, TrainingCourse.id == TrainingPlan.course_id)
+        .order_by(TrainingPlan.training_date.desc())
+    )).all()
+    counts: dict[int, int] = {}
+    if rows:
+        for plan_id, cnt in (
+            await db.execute(
+                select(TrainingEnrollment.plan_id, func.count(TrainingEnrollment.id))
+                .where(TrainingEnrollment.plan_id.in_([p.id for p, _ in rows]))
+                .group_by(TrainingEnrollment.plan_id)
+            )
+        ).all():
+            counts[plan_id] = cnt
+    return [{
+        "id": p.id, "course_id": c.id, "course_name": c.name,
+        "title": p.title, "training_date": p.training_date.isoformat(),
+        "location": p.location, "capacity": p.capacity,
+        "enrolled": counts.get(p.id, 0),
+        "status": p.status,
+    } for p, c in rows]
+
+
 @router.post("/training/courses", status_code=201)
 async def create_course(
     payload: CourseCreate, db: DbSession, principal: CurrentPrincipal
@@ -92,6 +121,178 @@ async def publish_course(
     c.status = "published"
     await db.commit()
     return {"course_id": c.id, "message": f"课程「{c.name}」已发布。", "idempotent": False}
+
+
+# ---------- W11：课程/计划/题目 修改与删除（用户反馈⑤） ----------
+
+class CourseUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    category: str | None = Field(default=None, max_length=32)
+    description: str | None = Field(default=None, max_length=1000)
+    duration_hours: float | None = Field(default=None, ge=0.5, le=999)
+
+
+class PlanUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=128)
+    training_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    location: str | None = Field(default=None, max_length=128)
+    capacity: int | None = Field(default=None, ge=1, le=1000)
+
+
+class QuestionUpdate(BaseModel):
+    course_id: int | None = None
+    question_type: str | None = Field(default=None, pattern="^(single|multi|true_false)$")
+    stem: str | None = Field(default=None, min_length=1, max_length=2000)
+    options: list[str] | None = Field(default=None, min_length=2, max_length=8)
+    answer: str | None = Field(default=None, min_length=1, max_length=64)
+    difficulty: int | None = Field(default=None, ge=0, le=3)
+
+
+@router.put("/training/courses/{course_id}", response_model=dict)
+async def update_course(
+    course_id: int, payload: CourseUpdate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    c = await db.get(TrainingCourse, course_id)
+    if c is None:
+        raise NotFound("课程不存在")
+    if payload.name is not None:
+        c.name = payload.name
+    if payload.category is not None:
+        c.category = payload.category
+    if payload.description is not None:
+        c.description = payload.description
+    if payload.duration_hours is not None:
+        c.duration_hours = str(payload.duration_hours)
+    await db.commit()
+    return {"course_id": c.id, "message": f"课程「{c.name}」已保存。"}
+
+
+@router.delete("/training/courses/{course_id}", response_model=dict)
+async def delete_course(
+    course_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """停用课程。已有培训计划引用时不物理删除（历史要可追溯）。"""
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    c = await db.get(TrainingCourse, course_id)
+    if c is None:
+        raise NotFound("课程不存在")
+    plans = (
+        await db.execute(
+            select(func.count(TrainingPlan.id)).where(TrainingPlan.course_id == course_id)
+        )
+    ).scalar_one()
+    if plans:
+        c.status = "archived"
+        await db.commit()
+        return {"message": f"课程「{c.name}」有 {plans} 个培训计划引用，已归档而非删除。"}
+    await db.delete(c)
+    await db.commit()
+    return {"message": f"课程「{c.name}」已删除。"}
+
+
+@router.put("/training/plans/{plan_id}", response_model=dict)
+async def update_plan(
+    plan_id: int, payload: PlanUpdate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    p = await db.get(TrainingPlan, plan_id)
+    if p is None:
+        raise NotFound("培训计划不存在")
+    if payload.title is not None:
+        p.title = payload.title
+    if payload.training_date is not None:
+        from datetime import date as _date
+
+        p.training_date = _date.fromisoformat(payload.training_date)
+    if payload.location is not None:
+        p.location = payload.location
+    if payload.capacity is not None:
+        p.capacity = payload.capacity
+    await db.commit()
+    return {"plan_id": p.id, "message": f"培训计划「{p.title}」已保存。"}
+
+
+@router.delete("/training/plans/{plan_id}", response_model=dict)
+async def delete_plan(
+    plan_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """取消培训计划（有报名时置 cancelled 而非删除，报名历史保留）。"""
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    p = await db.get(TrainingPlan, plan_id)
+    if p is None:
+        raise NotFound("培训计划不存在")
+    enrolled = (
+        await db.execute(
+            select(func.count(TrainingEnrollment.id))
+            .where(TrainingEnrollment.plan_id == plan_id)
+        )
+    ).scalar_one()
+    if enrolled:
+        p.status = "cancelled"
+        await db.commit()
+        return {"message": f"计划「{p.title}」有 {enrolled} 人报名，已取消而非删除。"}
+    await db.delete(p)
+    await db.commit()
+    return {"message": f"计划「{p.title}」已删除。"}
+
+
+@router.put("/training/questions/{question_id}", response_model=dict)
+async def update_question(
+    question_id: int, payload: QuestionUpdate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    q = await db.get(ExamQuestion, question_id)
+    if q is None:
+        raise NotFound("题目不存在")
+
+    new_type = payload.question_type or q.question_type
+    new_answer = payload.answer or q.answer
+    new_options = (
+        json.dumps(payload.options, ensure_ascii=False)
+        if payload.options is not None else q.options
+    )
+    if new_type in ("single", "multi"):
+        opts = json.loads(new_options) if new_options else None
+        if not opts or len(opts) < 2:
+            raise NotFound("选择题必须提供至少 2 个选项")
+    if new_type == "multi" and len(new_answer) < 2:
+        raise NotFound("多选题答案至少 2 个字母（如 AB）")
+
+    if payload.question_type is not None:
+        q.question_type = payload.question_type
+    if payload.stem is not None:
+        q.stem = payload.stem
+    if payload.options is not None:
+        q.options = new_options
+    if payload.answer is not None:
+        q.answer = payload.answer
+    if payload.difficulty is not None:
+        q.difficulty = payload.difficulty
+    if payload.course_id is not None:
+        q.course_id = payload.course_id
+    await db.commit()
+    return {"question_id": q.id, "message": "题目已保存。"}
+
+
+@router.delete("/training/questions/{question_id}", response_model=dict)
+async def delete_question(
+    question_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """停用题目（软删）：已生成的试卷快照仍引用该题，历史要可复现。"""
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    q = await db.get(ExamQuestion, question_id)
+    if q is None:
+        raise NotFound("题目不存在")
+    q.status = "inactive"
+    await db.commit()
+    return {"message": "题目已停用（已有试卷快照不受影响）。"}
 
 
 # ---------- 培训计划与报名 ----------

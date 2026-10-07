@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
@@ -26,6 +27,7 @@ from app.models.attendance import (
     DailyAttendance,
     HolidayCalendar,
     LeaveRecord,
+    LeaveType,
     PunchRecord,
     ShiftSchedule,
 )
@@ -369,6 +371,117 @@ async def update_leave_status(
     row.status = status
     await db.commit()
     return {"id": row.id, "status": row.status, "message": "请假状态已更新"}
+
+
+# ---------- W11：假期类型配置（用户反馈⑨ 假期灵活设置） ----------
+
+class LeaveTypeCreate(BaseModel):
+    key: str = Field(min_length=1, max_length=24, pattern="^[a-z][a-z0-9_]*$")
+    name: str = Field(min_length=1, max_length=32)
+    paid: bool = False
+    unit: str = Field(default="day", pattern="^(day|hour)$")
+    annual_quota: float | None = Field(default=None, ge=0, le=366)
+    quota_mode: str = Field(default="none", pattern="^(none|annual|onboard)$")
+    allow_half_day: bool = True
+    remark: str | None = Field(default=None, max_length=200)
+
+
+@router.get("/attendance/leave-types", response_model=list[dict])
+async def list_leave_types(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    if not principal.has_permission("attendance:read"):
+        raise Forbidden("attendance:read")
+    rows = (
+        await db.execute(select(LeaveType).order_by(LeaveType.id))
+    ).scalars().all()
+    return [
+        {
+            "id": r.id, "key": r.key, "name": r.name, "paid": r.paid,
+            "unit": r.unit,
+            "annual_quota": str(r.annual_quota) if r.annual_quota is not None else None,
+            "quota_mode": r.quota_mode, "allow_half_day": r.allow_half_day,
+            "remark": r.remark, "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/attendance/leave-types", status_code=201, response_model=dict)
+async def create_leave_type(
+    payload: LeaveTypeCreate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+    exists = (
+        await db.execute(select(LeaveType).where(LeaveType.key == payload.key))
+    ).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(f"假期编码「{payload.key}」已存在")
+    row = LeaveType(
+        key=payload.key, name=payload.name, paid=payload.paid, unit=payload.unit,
+        annual_quota=Decimal(str(payload.annual_quota)) if payload.annual_quota is not None else None,
+        quota_mode=payload.quota_mode, allow_half_day=payload.allow_half_day,
+        remark=payload.remark,
+    )
+    db.add(row)
+    await db.commit()
+    return {"id": row.id, "message": f"假期类型「{row.name}」已创建。"}
+
+
+@router.put("/attendance/leave-types/{type_id}", response_model=dict)
+async def update_leave_type(
+    type_id: int, payload: LeaveTypeCreate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """修改假期类型（名称/计薪/额度/单位等）。编码不可改（被请假记录引用）。"""
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+    row = await db.get(LeaveType, type_id)
+    if row is None:
+        raise NotFound("假期类型不存在")
+    if row.key != payload.key:
+        other = (
+            await db.execute(select(LeaveType).where(LeaveType.key == payload.key))
+        ).scalar_one_or_none()
+        if other is not None:
+            raise NotFound(f"假期编码「{payload.key}」已被「{other.name}」使用")
+
+    row.name = payload.name
+    row.paid = payload.paid
+    row.unit = payload.unit
+    row.annual_quota = (
+        Decimal(str(payload.annual_quota)) if payload.annual_quota is not None else None
+    )
+    row.quota_mode = payload.quota_mode
+    row.allow_half_day = payload.allow_half_day
+    row.remark = payload.remark
+    await db.commit()
+    return {"id": row.id, "message": f"假期类型「{row.name}」已保存。"}
+
+
+@router.delete("/attendance/leave-types/{type_id}", response_model=dict)
+async def delete_leave_type(
+    type_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """停用假期类型。已有请假记录引用时只能停用，不能物理删除。"""
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+    row = await db.get(LeaveType, type_id)
+    if row is None:
+        raise NotFound("假期类型不存在")
+    in_use = (
+        await db.execute(
+            select(func.count(LeaveRecord.id)).where(LeaveRecord.leave_type == row.key)
+        )
+    ).scalar_one()
+    if in_use:
+        row.status = "disabled"
+        await db.commit()
+        return {
+            "id": row.id,
+            "message": f"假期类型「{row.name}」有 {in_use} 条请假记录引用，已停用而非删除。",
+        }
+    await db.delete(row)
+    await db.commit()
+    return {"message": f"假期类型「{row.name}」已删除。"}
 
 
 # ---------- 日类型判定（重算共用） ----------

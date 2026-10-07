@@ -54,7 +54,8 @@ export function AppShell({ user, onLogout, children }: Props) {
           label: '人事管理',
           children: [
             { key: '/employees', label: <Link to="/employees">员工花名册</Link> },
-            { key: '/hr/roster', label: <Link to="/hr/roster">人事档案与合同</Link> },
+            { key: '/hr/roster', label: <Link to="/hr/roster">人事档案</Link> },
+            { key: '/hr/contracts', label: <Link to="/hr/contracts">合同管理</Link> },
           ],
         }]
       : []),
@@ -87,6 +88,7 @@ export function AppShell({ user, onLogout, children }: Props) {
           children: [
             { key: '/attendance', label: <Link to="/attendance">考勤工作台</Link> },
             { key: '/attendance/schedule', label: <Link to="/attendance/schedule">排班与请假</Link> },
+            { key: '/attendance/records', label: <Link to="/attendance/records">考勤记录总表</Link> },
             { key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> },
           ],
         }]

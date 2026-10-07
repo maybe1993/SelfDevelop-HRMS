@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space,
+  Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Select, Space,
   Table, Tabs, Tag,
 } from 'antd'
 import { ReloadOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons'
@@ -19,6 +19,7 @@ import {
   type EmployeeLite, type HolidayItem, type LeaveItem, type ScheduleItem,
   type ShiftOption,
 } from '../api/schedule'
+import { schedulingApi, type LeaveTypeConfig } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
 /* ---------------- Tab 1：排班计划 ---------------- */
@@ -527,6 +528,194 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
 
 /* ---------------- 页面 ---------------- */
 
+/* ---------------- Tab 4：假期类型（W11 用户反馈⑨） ---------------- */
+
+function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
+  const [rows, setRows] = useState<LeaveTypeConfig[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<LeaveTypeConfig | null>(null)
+  const [form] = Form.useForm()
+  const { message: toast } = App.useApp()
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      setRows(await schedulingApi.listLeaveTypes())
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  const openCreate = () => {
+    setEditing(null)
+    form.resetFields()
+    form.setFieldsValue({ unit: 'day', quota_mode: 'none', allow_half_day: true, paid: false })
+    setModalOpen(true)
+  }
+
+  const openEdit = (r: LeaveTypeConfig) => {
+    setEditing(r)
+    form.setFieldsValue({
+      key: r.key, name: r.name, paid: r.paid, unit: r.unit,
+      annual_quota: r.annual_quota != null ? Number(r.annual_quota) : undefined,
+      quota_mode: r.quota_mode, allow_half_day: r.allow_half_day, remark: r.remark,
+    })
+    setModalOpen(true)
+  }
+
+  const submit = async () => {
+    try {
+      const v = await form.validateFields()
+      setBusy(true)
+      const body = {
+        key: String(v.key),
+        name: String(v.name),
+        paid: !!v.paid,
+        unit: String(v.unit ?? 'day'),
+        annual_quota: v.annual_quota != null ? Number(v.annual_quota) : null,
+        quota_mode: String(v.quota_mode ?? 'none'),
+        allow_half_day: !!v.allow_half_day,
+        remark: v.remark ? String(v.remark) : undefined,
+      }
+      const res = editing
+        ? await schedulingApi.updateLeaveType(editing.id, body)
+        : await schedulingApi.createLeaveType(body)
+      toast.success(res.message)
+      setModalOpen(false)
+      setEditing(null)
+      await load()
+      onChanged()
+    } catch (e) {
+      if (e instanceof Error) toast.error(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = (r: LeaveTypeConfig) => {
+    Modal.confirm({
+      title: `删除假期类型「${r.name}」？`,
+      content: '已有请假记录引用时将停用而非删除。',
+      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await schedulingApi.deleteLeaveType(r.id)
+          toast.success(res.message)
+          await load()
+          onChanged()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '删除失败')
+        }
+      },
+    })
+  }
+
+  const columns: ColumnsType<LeaveTypeConfig> = [
+    { title: '编码', dataIndex: 'key', width: 110 },
+    { title: '名称', dataIndex: 'name', width: 110 },
+    { title: '计薪', dataIndex: 'paid', width: 70,
+      render: (v: boolean) => (v ? <Tag color="green">计薪</Tag> : <Tag>不计薪</Tag>) },
+    { title: '单位', dataIndex: 'unit', width: 70,
+      render: (v: string) => (v === 'hour' ? '小时' : '天') },
+    { title: '年度额度', dataIndex: 'annual_quota', width: 100,
+      render: (v: string | null) => (v != null ? `${v} 天` : '不限') },
+    { title: '额度模式', dataIndex: 'quota_mode', width: 110,
+      render: (v: string) => ({ none: '不限额', annual: '按年发放', onboard: '入职发放' }[v] ?? v) },
+    { title: '半天假', dataIndex: 'allow_half_day', width: 80,
+      render: (v: boolean) => (v ? '允许' : '不允许') },
+    { title: '状态', dataIndex: 'status', width: 80,
+      render: (v: string) => (v === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
+    {
+      title: '操作', key: 'actions', width: 130,
+      render: (_, r) => (
+        <Space size={0}>
+          <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
+          <Button size="small" type="link" danger onClick={() => remove(r)}>删除</Button>
+        </Space>
+      ),
+    },
+  ]
+
+  return (
+    <div>
+      <Space style={{ marginBottom: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新增假期类型</Button>
+        <Button icon={<ReloadOutlined />} onClick={() => void load()} />
+      </Space>
+      {error != null && <ErrorState error={error} onRetry={() => void load()} />}
+      {error == null && (
+        <Table
+          rowKey="id" size="small" columns={columns}
+          dataSource={rows.filter((r) => r.status === 'active' || editing?.id === r.id)}
+          loading={loading}
+          pagination={false}
+          locale={{ emptyText: '暂无假期类型' }}
+        />
+      )}
+      <Modal
+        title={editing ? `修改假期类型：${editing.name}` : '新增假期类型'}
+        open={modalOpen}
+        onOk={() => void submit()}
+        onCancel={() => { setModalOpen(false); setEditing(null) }}
+        confirmLoading={busy}
+        okText="保存"
+      >
+        <Form form={form} layout="vertical">
+          <Space size={12}>
+            <Form.Item name="key" label="编码" rules={[{ required: true, pattern: /^[a-z][a-z0-9_]*$/, message: '小写字母开头' }]}
+              extra={editing ? '编码不可修改' : undefined}>
+              <Input placeholder="e.g. visit_family" disabled={!!editing} style={{ width: 150 }} />
+            </Form.Item>
+            <Form.Item name="name" label="名称" rules={[{ required: true, message: '必填' }]}>
+              <Input placeholder="探亲假" style={{ width: 130 }} />
+            </Form.Item>
+          </Space>
+          <Space size={12}>
+            <Form.Item name="paid" label="是否计薪" initialValue={false}>
+              <Select style={{ width: 110 }} options={[
+                { value: true, label: '计薪' }, { value: false, label: '不计薪' },
+              ]} />
+            </Form.Item>
+            <Form.Item name="unit" label="单位" initialValue="day">
+              <Select style={{ width: 90 }} options={[
+                { value: 'day', label: '天' }, { value: 'hour', label: '小时' },
+              ]} />
+            </Form.Item>
+            <Form.Item name="annual_quota" label="年度额度" extra="留空不限">
+              <InputNumber min={0} max={366} style={{ width: 100 }} />
+            </Form.Item>
+          </Space>
+          <Space size={12}>
+            <Form.Item name="quota_mode" label="额度模式" initialValue="none">
+              <Select style={{ width: 130 }} options={[
+                { value: 'none', label: '不限额' },
+                { value: 'annual', label: '按自然年发放' },
+                { value: 'onboard', label: '入职时发放' },
+              ]} />
+            </Form.Item>
+            <Form.Item name="allow_half_day" label="半天假" initialValue={true}>
+              <Select style={{ width: 110 }} options={[
+                { value: true, label: '允许' }, { value: false, label: '不允许' },
+              ]} />
+            </Form.Item>
+          </Space>
+          <Form.Item name="remark" label="备注">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  )
+}
+
 export default function SchedulePage() {
   const [reloadKey, setReloadKey] = useState(0)
   const bump = () => setReloadKey((k) => k + 1)
@@ -535,7 +724,7 @@ export default function SchedulePage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="排班与请假"
-        description="制造业考勤三件套：排班计划（倒班）、法定节假日调休、请假记录。修改后到考勤工作台重算生效。"
+        description="制造业考勤：排班计划（倒班）、法定节假日调休、请假记录、假期类型配置。修改后到考勤工作台重算生效。"
       />
       <Card key={reloadKey}>
         <Tabs
@@ -544,6 +733,7 @@ export default function SchedulePage() {
             { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} /> },
             { key: 'holidays', label: '节假日调休', children: <HolidayTab /> },
             { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} /> },
+            { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} /> },
           ]}
         />
       </Card>

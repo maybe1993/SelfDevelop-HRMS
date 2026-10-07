@@ -101,6 +101,59 @@ class ContractCreate(BaseModel):
         default=None, description="留空表示无固定期限，不会产生到期预警"
     )
     contract_type: str = Field(default="fixed_term", pattern="^(fixed_term|open_ended)$")
+    # W11 合同性质 + 签订信息
+    contract_category: str = Field(
+        default="labor",
+        pattern="^(labor|labor_renewal|intern|part_time|labor_service|"
+                "confidentiality|non_compete|other)$",
+    )
+    signed_date: date | None = None
+    probation_months: int | None = Field(default=None, ge=0, le=72)
+
+
+class ContractUpdate(BaseModel):
+    """合同修改：续签（新起止）、解除、基本信息修正。"""
+
+    contract_type: str | None = Field(
+        default=None, pattern="^(fixed_term|open_ended)$"
+    )
+    contract_category: str | None = Field(
+        default=None,
+        pattern="^(labor|labor_renewal|intern|part_time|labor_service|"
+                "confidentiality|non_compete|other)$",
+    )
+    start_date: date | None = None
+    end_date: date | None = None
+    signed_date: date | None = None
+    probation_months: int | None = Field(default=None, ge=0, le=72)
+    remark: str | None = Field(default=None, max_length=500)
+
+
+class ContractRenew(BaseModel):
+    """续签：基于原合同生成续签合同（renewal_count+1）。
+
+    新合同的编号默认 = 原编号 + -R{n}；起止必须晚于原合同结束。
+    """
+
+    start_date: date
+    end_date: date | None = Field(
+        default=None, description="留空表示续签为无固定期限"
+    )
+    signed_date: date | None = None
+    probation_months: int | None = Field(default=None, ge=0, le=72)
+    remark: str | None = Field(default=None, max_length=500)
+
+
+CONTRACT_CATEGORY_LABELS: dict[str, str] = {
+    "labor": "劳动合同（初签）",
+    "labor_renewal": "劳动合同（续签）",
+    "intern": "实习协议",
+    "part_time": "兼职协议",
+    "labor_service": "劳务协议",
+    "confidentiality": "保密协议",
+    "non_compete": "竞业限制协议",
+    "other": "其他协议",
+}
 
 
 class SalaryProfileUpsert(BaseModel):
@@ -576,11 +629,18 @@ async def create_contract(
 
     if payload.end_date is not None and payload.end_date < payload.start_date:
         raise NotFound("合同到期日不能早于起始日")
+    if payload.signed_date is not None and payload.start_date is not None \
+            and payload.signed_date > payload.start_date:
+        # 签订日期晚于起始日允许（先入职后补签），但给出提示性语义——不阻断
+        pass
 
     contract = Contract(
         employee_id=employee_id,
         contract_no=payload.contract_no,
         contract_type=payload.contract_type,
+        contract_category=payload.contract_category,
+        signed_date=payload.signed_date,
+        probation_months=payload.probation_months,
         start_date=payload.start_date,
         end_date=payload.end_date,
         renewal_count=0, terminated=False,
@@ -593,6 +653,205 @@ async def create_contract(
         "contract_no": contract.contract_no,
         "end_date": contract.end_date.isoformat() if contract.end_date else None,
         "message": "合同已创建" + ("（无固定期限）" if not contract.end_date else ""),
+    }
+
+
+# ---------- W11：人事合同管理（用户反馈①） ----------
+
+@router.get("/hr/contracts", response_model=dict)
+async def list_contracts(
+    db: DbSession,
+    principal: CurrentPrincipal,
+    keyword: str | None = Query(default=None, max_length=64),
+    category: str | None = Query(default=None, max_length=24),
+    status: str | None = Query(
+        default=None, description="active生效/terminated已解除/expiring即将到期"
+    ),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    """合同台账：全部合同（含已解除），支持关键字/性质/状态筛选。
+
+    花名册只显示当前生效合同；这里是**全部**，供 HR 统一管理初签/续签/协议。
+    """
+    if not principal.has_permission("employee:read"):
+        raise Forbidden("employee:read")
+
+    stmt = (
+        select(Contract, Employee)
+        .join(Employee, Employee.id == Contract.employee_id)
+        .order_by(Contract.start_date.desc(), Contract.id.desc())
+    )
+    if keyword:
+        like = f"%{keyword}%"
+        stmt = stmt.where(or_(Employee.name.ilike(like), Contract.contract_no.ilike(like)))
+    if category:
+        stmt = stmt.where(Contract.contract_category == category)
+
+    rows = (await db.execute(stmt)).all()
+    today = date.today()
+
+    def _row_status(c: Contract) -> str:
+        if c.terminated:
+            return "terminated"
+        if c.end_date is not None and (c.end_date - today).days <= 30:
+            return "expiring"
+        return "active"
+
+    if status:
+        rows = [r for r in rows if _row_status(r[0]) == status]
+
+    total = len(rows)
+    start = (page - 1) * page_size
+    page_rows = rows[start:start + page_size]
+
+    items = []
+    for c, e in page_rows:
+        items.append({
+            "id": c.id,
+            "employee_id": c.employee_id,
+            "employee_name": e.name,
+            "employee_no": e.employee_no,
+            "contract_no": c.contract_no,
+            "contract_type": c.contract_type,
+            "contract_category": c.contract_category,
+            "contract_category_label": CONTRACT_CATEGORY_LABELS.get(
+                c.contract_category, c.contract_category
+            ),
+            "signed_date": c.signed_date.isoformat() if c.signed_date else None,
+            "start_date": c.start_date.isoformat(),
+            "end_date": c.end_date.isoformat() if c.end_date else None,
+            "probation_months": c.probation_months,
+            "renewal_count": c.renewal_count,
+            "terminated": c.terminated,
+            "terminated_date": c.terminated_date.isoformat() if c.terminated_date else None,
+            "days_left": (c.end_date - today).days if c.end_date else None,
+            "status": _row_status(c),
+            "remark": c.remark,
+        })
+    return {"total": total, "items": items}
+
+
+@router.put("/hr/contracts/{contract_id}", response_model=dict)
+async def update_contract(
+    contract_id: int, payload: ContractUpdate,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """修改合同（期限/性质/签订信息/备注）。已解除的合同不允许再改期限。"""
+    if not principal.has_permission("employee:write"):
+        raise Forbidden("employee:write")
+
+    c = await db.get(Contract, contract_id)
+    if c is None:
+        raise NotFound("合同不存在")
+
+    new_start = payload.start_date or c.start_date
+    new_end = payload.end_date if payload.end_date is not None else c.end_date
+    if payload.end_date is not None and new_end < new_start:
+        raise NotFound("合同到期日不能早于起始日")
+    if c.terminated and (payload.start_date or payload.end_date):
+        raise NotFound("合同已解除，不能修改期限。如需更正请先恢复（terminated=false）。")
+
+    for field_name in (
+        "contract_type", "contract_category", "signed_date",
+        "probation_months", "remark",
+    ):
+        val = getattr(payload, field_name)
+        if val is not None:
+            setattr(c, field_name, val)
+    if payload.start_date is not None:
+        c.start_date = payload.start_date
+    if payload.end_date is not None:
+        c.end_date = payload.end_date
+
+    await db.commit()
+    return {
+        "id": c.id, "contract_no": c.contract_no,
+        "message": f"合同「{c.contract_no}」已保存。",
+    }
+
+
+@router.post("/hr/contracts/{contract_id}/renew", status_code=201, response_model=dict)
+async def renew_contract(
+    contract_id: int, payload: ContractRenew,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """续签：生成一份新的续签合同（renewal_count+1），原合同保持不变。"""
+    if not principal.has_permission("employee:write"):
+        raise Forbidden("employee:write")
+
+    c = await db.get(Contract, contract_id)
+    if c is None:
+        raise NotFound("合同不存在")
+    if c.terminated:
+        raise NotFound("合同已解除，不能续签。请走新签。")
+    if payload.start_date < c.start_date:
+        raise NotFound(f"续签起始日（{payload.start_date}）不能早于原合同起始日（{c.start_date}）")
+    if c.end_date is not None and payload.end_date is not None \
+            and payload.end_date <= c.end_date:
+        raise NotFound(
+            f"续签到期日（{payload.end_date}）必须晚于原合同到期日（{c.end_date}）"
+        )
+
+    n = c.renewal_count + 1
+    new_no = f"{c.contract_no}-R{n}"
+    exists = (
+        await db.execute(select(Contract).where(Contract.contract_no == new_no))
+    ).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(f"合同编号「{new_no}」已存在")
+
+    # 连续续签两次固定期限 → 提示无固定期限合规要求（不阻断）
+    hint = ""
+    if c.contract_type == "fixed_term" and payload.end_date is not None and n >= 2:
+        hint = "（已连续两次固定期限续签，法律规定第三次应签无固定期限合同）"
+
+    row = Contract(
+        employee_id=c.employee_id,
+        contract_no=new_no,
+        contract_type="open_ended" if payload.end_date is None else "fixed_term",
+        contract_category="labor_renewal",
+        signed_date=payload.signed_date or date.today(),
+        probation_months=payload.probation_months,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        renewal_count=n,
+        terminated=False,
+        remark=payload.remark,
+    )
+    db.add(row)
+    await db.commit()
+    await db.refresh(row)
+    return {
+        "id": row.id, "contract_no": row.contract_no,
+        "message": f"续签合同「{new_no}」已创建{hint}",
+    }
+
+
+@router.post("/hr/contracts/{contract_id}/terminate", response_model=dict)
+async def terminate_contract(
+    contract_id: int, payload: dict,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """解除合同（标记 terminated，保留历史）。"""
+    if not principal.has_permission("employee:write"):
+        raise Forbidden("employee:write")
+
+    c = await db.get(Contract, contract_id)
+    if c is None:
+        raise NotFound("合同不存在")
+    if c.terminated:
+        return {"id": c.id, "message": "该合同此前已解除（幂等）。", "idempotent": True}
+
+    c.terminated = True
+    c.terminated_date = date.today()
+    remark = payload.get("remark")
+    if remark:
+        c.remark = remark
+    await db.commit()
+    return {
+        "id": c.id, "contract_no": c.contract_no,
+        "message": f"合同「{c.contract_no}」已解除（保留历史记录）。",
     }
 
 

@@ -167,6 +167,21 @@ class AttendanceShift(Base, TimestampMixin):
     late_tolerance_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     early_tolerance_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
+    # W11 班次升级：多班段 / 弹性 / 不定时 / 休班次
+    shift_kind: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="fixed", server_default="fixed",
+        comment="fixed固定/flexible弹性（宽放内到岗即算）/free不定时（不计迟到早退）/rest休",
+    )
+    flexible_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="弹性宽放分钟数（flexible 班次专用）",
+    )
+    segments_json: Mapped[str | None] = mapped_column(
+        Text, nullable=True,
+        comment='多班段 [{"start":"HH:MM","end":"HH:MM","kind":"work|rest",'
+                '"punch":"required|optional"}]；空 = 沿用旧单段模型',
+    )
+
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -249,6 +264,30 @@ class LeaveRecord(Base, TimestampMixin):
         String(16), nullable=False, default="pending", server_default="pending",
         comment="pending/approved/rejected/cancelled",
     )
+
+
+class LeaveType(Base, TimestampMixin):
+    """假期类型配置（W11）：假别可由 HR 自定义。
+
+    预置 8 类（病/事/年/婚/产/陪产/丧/工伤），可新增/停用；
+    leave_record.leave_type 引用本表 key。
+    """
+
+    __tablename__ = "leave_type"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(24), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(32), nullable=False)
+    paid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    unit: Mapped[str] = mapped_column(String(8), nullable=False, default="day", server_default="day")
+    annual_quota: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    quota_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="none", server_default="none",
+        comment="none不限额/annual按自然年发放/onboard入职发放",
+    )
+    allow_half_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
+    remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
 
 
 class AttendanceRule(Base, TimestampMixin):
