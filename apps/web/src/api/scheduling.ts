@@ -12,6 +12,9 @@ export interface Shift {
   /** 相对 00:00 的分钟数；>1440 表示跨日 */
   start_minute: number
   end_minute: number
+  /** W13 反馈①：时间归属日 0=当天 1=后一天 -1=前一天 */
+  start_day_offset: number
+  end_day_offset: number
   standard_minutes: number
   crosses_midnight: boolean
   break_start_minute: number | null
@@ -43,6 +46,14 @@ export interface LeaveTypeConfig {
   max_continuous_days?: number
   advance_notice_days?: number
   require_proof?: boolean
+  /** W13 反馈③④⑤⑥：额度计算方式 / 调休 / 公休 */
+  quota_calc_mode?: string
+  annual_tenure_rules?: { years: number; days: number }[] | null
+  special_kind?: string
+  ot_type_scope?: string | null
+  ot_to_leave_ratio?: number
+  expiry_months?: number
+  is_public_rest?: boolean
   remark: string | null
   status: string
 }
@@ -129,6 +140,13 @@ export interface RecordDetail {
     destination: string | null
     reason: string | null
   }[]
+  /** W13 反馈⑦：按单据类型分开的明细（各自字段不同） */
+  specials_by_type?: {
+    overtime: { id: number; start_time: string; end_time: string; hours: number | null; reason: string | null }[]
+    business_trip: { id: number; start_date: string; end_date: string; destination: string | null; reason: string | null }[]
+    outing: { id: number; start_time: string; end_time: string; destination: string | null; reason: string | null }[]
+    compensatory: { id: number; start_date: string; end_date: string; hours: number | null; reason: string | null }[]
+  }
 }
 
 interface ShiftWriteBody {
@@ -136,6 +154,9 @@ interface ShiftWriteBody {
   name: string
   start_minute: number
   end_minute: number
+  /** W13 反馈①：时间归属日 0=当天 1=后一天 -1=前一天 */
+  start_day_offset?: number
+  end_day_offset?: number
   break_start_minute?: number | null
   break_end_minute?: number | null
   late_tolerance_minutes?: number
@@ -159,7 +180,61 @@ interface LeaveTypeWriteBody {
   max_continuous_days?: number
   advance_notice_days?: number
   require_proof?: boolean
+  /** W13 反馈③④⑤⑥ */
+  quota_calc_mode?: string
+  annual_tenure_rules?: { years: number; days: number }[] | null
+  special_kind?: string
+  ot_type_scope?: string | null
+  ot_to_leave_ratio?: number
+  expiry_months?: number
+  is_public_rest?: boolean
   remark?: string
+}
+
+export interface OvertimeRuleRow {
+  id: number
+  code: string
+  name: string
+  rule_type: string
+  min_minutes: number
+  round_minutes: number
+  pay_mode: string
+  ratio: number
+  compensatory_ratio: number
+  need_approval: boolean
+  status: string
+  remark: string | null
+}
+
+export interface MonthlyReportRow {
+  employee_id: number
+  employee_name: string
+  employee_no: string
+  department_name: string | null
+  period: string
+  should_come_days: number
+  actual_days: number
+  workday_ot_minutes: number
+  restday_ot_minutes: number
+  holiday_ot_minutes: number
+  late_minutes: number
+  early_leave_minutes: number
+  absent_days: number
+  missing_punch_days: number
+  leave_days_by_type: Record<string, number>
+}
+
+export interface LeaveQuotaRow {
+  id: number
+  employee_id: number
+  leave_type: string
+  leave_type_label: string
+  year: number
+  granted_days: number
+  used_days: number
+  remaining_days: number
+  source: string
+  remark: string | null
 }
 
 export const schedulingApi = {
@@ -201,6 +276,68 @@ export const schedulingApi = {
   /** 日报行详情（打卡/请假/专项明细聚合） */
   recordDetail: (recordId: number) =>
     api.get<RecordDetail>(`/v1/attendance/records/${recordId}/detail`),
+
+  /* ---- W13 反馈④⑤⑨⑩ ---- */
+
+  /** 假期额度账本 */
+  leaveQuotas: (qs: string) =>
+    api.get<{ items: LeaveQuotaRow[] }>(`/v1/attendance/leave-quotas?${qs}`),
+  /** 手工/固定发放额度 */
+  grantQuotas: (body: {
+    year: number
+    items: { employee_id: number; leave_type: string; granted_days: number; remark?: string }[]
+  }) => api.post<{ count: number; message: string }>('/v1/attendance/leave-quotas/grant', body),
+  /** 按司龄自动计算年假额度 */
+  calcAnnualQuota: (year: number) =>
+    api.post<{ count: number; message: string }>(
+      `/v1/attendance/leave-quotas/calculate-annual?year=${year}`,
+    ),
+
+  /** 考勤月报 */
+  monthlyReport: (period: string, keyword?: string) => {
+    const qs = new URLSearchParams({ period })
+    if (keyword) qs.set('keyword', keyword)
+    return api.get<{ period: string; items: MonthlyReportRow[] }>(
+      `/v1/attendance/monthly-report?${qs.toString()}`,
+    )
+  },
+  /** 生成/刷新月报（幂等） */
+  generateMonthlyReport: (period: string) =>
+    api.post<{ count: number; period: string; message: string }>(
+      `/v1/attendance/monthly-report/generate?period=${period}`,
+    ),
+
+  /** 加班规则 */
+  overtimeRules: () => api.get<OvertimeRuleRow[]>('/v1/attendance/overtime-rules'),
+  createOvertimeRule: (body: {
+    code: string
+    name: string
+    rule_type: string
+    min_minutes: number
+    round_minutes: number
+    pay_mode: string
+    ratio: number
+    compensatory_ratio: number
+    need_approval: boolean
+    remark?: string
+  }) => api.post<{ id: number; message: string }>('/v1/attendance/overtime-rules', body),
+  updateOvertimeRule: (
+    ruleId: number,
+    body: {
+      code: string
+      name: string
+      rule_type: string
+      min_minutes: number
+      round_minutes: number
+      pay_mode: string
+      ratio: number
+      compensatory_ratio: number
+      need_approval: boolean
+      remark?: string
+    },
+  ) => api.put<{ id: number; message: string }>(`/v1/attendance/overtime-rules/${ruleId}`, body),
+  disableOvertimeRule: (ruleId: number) =>
+    api.delete<{ message: string }>(`/v1/attendance/overtime-rules/${ruleId}`),
 
   /** 重算考勤。幂等：重复执行结果一致，HR 可放心多次点击。 */
   recalculate: (body: { start_date: string; end_date: string; employee_ids?: number[] }) =>

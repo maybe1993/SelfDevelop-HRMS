@@ -319,21 +319,74 @@ export default function AttendanceRecordsPage() {
                 { title: '事由', dataIndex: 'reason', ellipsis: true },
               ]}
             />
-            <Text strong>专项记录（加班/出差/外出/调休）</Text>
-            <Table
-              rowKey="id" size="small"
-              pagination={false}
-              locale={{ emptyText: '当天无专项记录' }}
-              dataSource={detail.specials}
-              columns={[
-                { title: '类型', dataIndex: 'special_type_label', width: 90 },
-                { title: '时长', key: 'h', width: 90,
-                  render: (_, r) => (r.hours != null ? `${r.hours} 小时` : '-') },
-                { title: '目的地', dataIndex: 'destination', width: 100,
-                  render: (v: string | null) => v ?? '-' },
-                { title: '事由', dataIndex: 'reason', ellipsis: true },
-              ]}
-            />
+            {/* W13 反馈⑦：不同类型单据分开展示明细（各自字段不同） */}
+            {(() => {
+              const byType = detail.specials_by_type
+              return (
+                <>
+                  <Text strong>加班</Text>
+                  <Table
+                    rowKey="id" size="small" style={{ marginBottom: 16 }}
+                    pagination={false}
+                    locale={{ emptyText: '当天无加班记录' }}
+                    dataSource={byType?.overtime ?? []}
+                    columns={[
+                      { title: '时段', key: 't', width: 120,
+                        render: (_, r) => `${r.start_time} - ${r.end_time}` },
+                      { title: '时长', key: 'h', width: 90,
+                        render: (_, r) => (r.hours != null ? `${r.hours} 小时` : '-') },
+                      { title: '事由', dataIndex: 'reason',
+                        render: (v: string | null) => v ?? '-' },
+                    ]}
+                  />
+                  <Text strong>出差</Text>
+                  <Table
+                    rowKey="id" size="small" style={{ marginBottom: 16 }}
+                    pagination={false}
+                    locale={{ emptyText: '当天无出差记录' }}
+                    dataSource={byType?.business_trip ?? []}
+                    columns={[
+                      { title: '起止日期', key: 'd', width: 180,
+                        render: (_, r) => `${r.start_date} ~ ${r.end_date}` },
+                      { title: '目的地', dataIndex: 'destination', width: 100,
+                        render: (v: string | null) => v ?? '-' },
+                      { title: '事由', dataIndex: 'reason',
+                        render: (v: string | null) => v ?? '-' },
+                    ]}
+                  />
+                  <Text strong>外出</Text>
+                  <Table
+                    rowKey="id" size="small" style={{ marginBottom: 16 }}
+                    pagination={false}
+                    locale={{ emptyText: '当天无外出记录' }}
+                    dataSource={byType?.outing ?? []}
+                    columns={[
+                      { title: '时段', key: 't', width: 120,
+                        render: (_, r) => `${r.start_time} - ${r.end_time}` },
+                      { title: '目的地', dataIndex: 'destination', width: 100,
+                        render: (v: string | null) => v ?? '-' },
+                      { title: '事由', dataIndex: 'reason',
+                        render: (v: string | null) => v ?? '-' },
+                    ]}
+                  />
+                  <Text strong>调休</Text>
+                  <Table
+                    rowKey="id" size="small"
+                    pagination={false}
+                    locale={{ emptyText: '当天无调休记录' }}
+                    dataSource={byType?.compensatory ?? []}
+                    columns={[
+                      { title: '起止日期', key: 'd', width: 180,
+                        render: (_, r) => `${r.start_date} ~ ${r.end_date}` },
+                      { title: '时长', key: 'h', width: 90,
+                        render: (_, r) => (r.hours != null ? `${r.hours} 小时` : '-') },
+                      { title: '事由', dataIndex: 'reason',
+                        render: (v: string | null) => v ?? '-' },
+                    ]}
+                  />
+                </>
+              )
+            })()}
           </>
         )}
       </Drawer>

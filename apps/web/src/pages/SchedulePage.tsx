@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Select, Space,
-  Table, Tabs, Tag,
+  Table, Tabs, Tag, Typography,
 } from 'antd'
 import { ReloadOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -21,6 +21,8 @@ import {
 } from '../api/schedule'
 import { schedulingApi, type LeaveTypeConfig } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
+
+const { Text } = Typography
 
 /* ---------------- Tab 1：排班计划 ---------------- */
 
@@ -558,7 +560,9 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
     setEditing(null)
     form.resetFields()
     form.setFieldsValue({ unit: 'day', quota_mode: 'none', allow_half_day: true, paid: false,
-      gender_limit: 'none', min_unit: 'day', max_continuous_days: 0, advance_notice_days: 0, require_proof: false })
+      gender_limit: 'none', min_unit: 'day', max_continuous_days: 0, advance_notice_days: 0, require_proof: false,
+      quota_calc_mode: 'none', special_kind: 'normal', ot_to_leave_ratio: 1, expiry_months: 0,
+      is_public_rest: false, tenure_rules: [] })
     setModalOpen(true)
   }
 
@@ -571,6 +575,13 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
       gender_limit: r.gender_limit ?? 'none', min_unit: r.min_unit ?? 'day',
       max_continuous_days: r.max_continuous_days ?? 0,
       advance_notice_days: r.advance_notice_days ?? 0, require_proof: r.require_proof ?? false,
+      quota_calc_mode: r.quota_calc_mode ?? 'none',
+      annual_tenure_rules: r.annual_tenure_rules ?? null,
+      special_kind: r.special_kind ?? 'normal',
+      ot_type_scope: r.ot_type_scope ?? 'all',
+      ot_to_leave_ratio: r.ot_to_leave_ratio ?? 1,
+      expiry_months: r.expiry_months ?? 0,
+      is_public_rest: r.is_public_rest ?? false,
     })
     setModalOpen(true)
   }
@@ -592,6 +603,17 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
         max_continuous_days: Number(v.max_continuous_days ?? 0),
         advance_notice_days: Number(v.advance_notice_days ?? 0),
         require_proof: !!v.require_proof,
+        quota_calc_mode: String(v.quota_calc_mode ?? 'none'),
+        annual_tenure_rules: Array.isArray(v.annual_tenure_rules)
+          ? (v.annual_tenure_rules as { years?: number; days?: number }[])
+              .filter((r) => r && r.years != null && r.days != null)
+              .map((r) => ({ years: Number(r.years), days: Number(r.days) }))
+          : null,
+        special_kind: String(v.special_kind ?? 'normal'),
+        ot_type_scope: v.special_kind === 'compensatory' ? String(v.ot_type_scope ?? 'all') : null,
+        ot_to_leave_ratio: Number(v.ot_to_leave_ratio ?? 1),
+        expiry_months: Number(v.expiry_months ?? 0),
+        is_public_rest: !!v.is_public_rest,
         remark: v.remark ? String(v.remark) : undefined,
       }
       const res = editing
@@ -635,9 +657,18 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
     { title: '单位', dataIndex: 'unit', width: 70,
       render: (v: string) => (v === 'hour' ? '小时' : '天') },
     { title: '年度额度', dataIndex: 'annual_quota', width: 100,
-      render: (v: string | null) => (v != null ? `${v} 天` : '不限') },
+      render: (v: string | null, r) => {
+        if (r.quota_calc_mode === 'tenure') return <Tag color="geekblue">按司龄计算</Tag>
+        return (v != null ? `${v} 天` : '不限')
+      } },
     { title: '额度模式', dataIndex: 'quota_mode', width: 110,
       render: (v: string) => ({ none: '不限额', annual: '按年发放', onboard: '入职发放' }[v] ?? v) },
+    { title: '类别', key: 'kind', width: 90,
+      render: (_, r) => {
+        if (r.special_kind === 'compensatory') return <Tag color="orange">调休</Tag>
+        if (r.is_public_rest) return <Tag color="cyan">公休</Tag>
+        return <Tag>普通</Tag>
+      } },
     { title: '半天假', dataIndex: 'allow_half_day', width: 80,
       render: (v: boolean) => (v ? '允许' : '不允许') },
     { title: '状态', dataIndex: 'status', width: 80,
@@ -716,6 +747,84 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
               ]} />
             </Form.Item>
           </Space>
+          {/* W13 反馈③④⑤⑥：额度计算方式 / 调休 / 公休 */}
+          <Space size={12}>
+            <Form.Item name="quota_calc_mode" label="额度计算方式" initialValue="none"
+              extra="按司龄=按入职年数分档自动计算">
+              <Select style={{ width: 140 }} options={[
+                { value: 'none', label: '无固定额度' },
+                { value: 'fixed', label: '固定额度' },
+                { value: 'tenure', label: '按司龄计算' },
+              ]} />
+            </Form.Item>
+            <Form.Item name="special_kind" label="假期类别" initialValue="normal"
+              extra="调休的额度来自已批准加班">
+              <Select style={{ width: 120 }} options={[
+                { value: 'normal', label: '普通假期' },
+                { value: 'compensatory', label: '调休（关联加班）' },
+              ]} />
+            </Form.Item>
+          </Space>
+          <Form.Item noStyle shouldUpdate={(p, c) =>
+            p.quota_calc_mode !== c.quota_calc_mode || p.special_kind !== c.special_kind}>
+            {({ getFieldValue }) => (
+              <>
+                {getFieldValue('quota_calc_mode') === 'tenure' && (
+                  <Form.List name="annual_tenure_rules" initialValue={[]}>
+                    {(fields, { add, remove }) => (
+                      <div style={{ border: '1px dashed #d9d9d9', borderRadius: 6, padding: 8, marginBottom: 8 }}>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          司龄分档（满 N 年享受 M 天，取满足条件的最高档）
+                        </Text>
+                        {fields.map((field) => (
+                          <Space key={field.key} size={8} style={{ display: 'flex', marginBottom: 4 }}>
+                            <Form.Item name={[field.name, 'years']} noStyle>
+                              <InputNumber min={0} max={40} placeholder="满(年)" addonAfter="年" style={{ width: 120 }} />
+                            </Form.Item>
+                            <Form.Item name={[field.name, 'days']} noStyle>
+                              <InputNumber min={0} max={366} placeholder="额度(天)" addonAfter="天" style={{ width: 130 }} />
+                            </Form.Item>
+                            <Button size="small" type="text" danger onClick={() => remove(field.name)}>删</Button>
+                          </Space>
+                        ))}
+                        <Button size="small" type="dashed" onClick={() => add({ years: fields.length + 1, days: 5 })}>
+                          + 加一档
+                        </Button>
+                      </div>
+                    )}
+                  </Form.List>
+                )}
+                {getFieldValue('special_kind') === 'compensatory' && (
+                  <Space size={12}>
+                    <Form.Item name="ot_type_scope" label="可抵扣加班类型" initialValue="all">
+                      <Select style={{ width: 140 }} options={[
+                        { value: 'all', label: '全部加班' },
+                        { value: 'workday', label: '仅工作日加班' },
+                        { value: 'restday', label: '仅休息日加班' },
+                        { value: 'holiday', label: '仅法定节假日加班' },
+                      ]} />
+                    </Form.Item>
+                    <Form.Item name="ot_to_leave_ratio" label="加班→调休比例" initialValue={1}
+                      extra="1 = 加班 1 小时抵 1 小时调休">
+                      <InputNumber min={0.1} max={10} step={0.1} style={{ width: 120 }} />
+                    </Form.Item>
+                  </Space>
+                )}
+                <Space size={12}>
+                  <Form.Item name="expiry_months" label="额度有效期(月)" initialValue={0}
+                    extra="0 = 不过期（如调休当年有效填 12）">
+                    <InputNumber min={0} max={120} style={{ width: 140 }} />
+                  </Form.Item>
+                  <Form.Item name="is_public_rest" label="是否公休" initialValue={false}
+                    extra="公休随排班休息日，不计薪不扣薪">
+                    <Select style={{ width: 100 }} options={[
+                      { value: false, label: '否' }, { value: true, label: '是' },
+                    ]} />
+                  </Form.Item>
+                </Space>
+              </>
+            )}
+          </Form.Item>
           {/* W12 用户反馈⑪：假期规则（性别限制/最小单位/单次上限/提前天数/证明材料） */}
           <Space size={12}>
             <Form.Item name="gender_limit" label="性别限制" initialValue="none">

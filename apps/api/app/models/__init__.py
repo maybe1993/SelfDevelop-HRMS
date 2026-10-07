@@ -1,11 +1,14 @@
 """模型注册：导入即注册到 Base.metadata，供 Alembic autogenerate 使用。"""
 from app.models.attendance import (  # noqa: F401
     AttendanceImportBatch,
+    AttendanceMonthSummary,
     AttendanceRule,
     AttendanceShift,
     AttendanceSpecial,
     DailyAttendance,
+    LeaveQuota,
     LeaveType,
+    OvertimeRule,
     PunchRecord,
 )
 from app.models.payroll import (  # noqa: F401
@@ -33,7 +36,10 @@ from app.models.insurance import (  # noqa: F401
 from app.models.training import (  # noqa: F401
     ExamPaper,
     ExamQuestion,
+    PlanExamPaper,
     TrainingCourse,
     TrainingEnrollment,
+    TrainingExamAttempt,
     TrainingPlan,
+    TrainingPlanCourse,
 )

@@ -19,6 +19,8 @@ import PortalPage from './pages/PortalPage'
 import RbacPage from './pages/RbacPage'
 import FlowConfigPage from './pages/FlowConfigPage'
 import SchedulePage from './pages/SchedulePage'
+import AttendanceReportPage from './pages/AttendanceReportPage'
+import OvertimeRulePage from './pages/OvertimeRulePage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import ForbiddenPage from './pages/ForbiddenPage'
 import { authApi, onUnauthorized, type CurrentUser } from './api/client'
@@ -97,7 +99,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<DashboardPage user={user} />} />
               <Route path="/employees" element={<EmployeesPage />} />
-              <Route path="/departments" element={<DepartmentsPage />} />
+              <Route path="/departments" element={<DepartmentsPage user={user} />} />
               <Route path="/attendance/import" element={<AttendanceImportPage />} />
               <Route path="/attendance" element={<AttendanceWorkbenchPage />} />
               <Route path="/attendance/schedule" element={<SchedulePage />} />
@@ -105,6 +107,8 @@ export default function App() {
               <Route path="/hr/contracts" element={<ContractManagePage />} />
               <Route path="/attendance/records" element={<AttendanceRecordsPage />} />
               <Route path="/attendance/shifts" element={<ShiftSettingsPage />} />
+              <Route path="/attendance/reports" element={<AttendanceReportPage />} />
+              <Route path="/attendance/overtime-rules" element={<OvertimeRulePage />} />
               <Route path="/payroll" element={<PayrollPage />} />
               <Route path="/insurance" element={<InsurancePage />} />
               <Route path="/training" element={<TrainingPage />} />

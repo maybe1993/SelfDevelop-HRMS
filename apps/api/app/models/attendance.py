@@ -181,6 +181,15 @@ class AttendanceShift(Base, TimestampMixin):
         comment='多班段 [{"start":"HH:MM","end":"HH:MM","kind":"work|rest",'
                 '"punch":"required|optional"}]；空 = 沿用旧单段模型',
     )
+    # W13 反馈①：上下班时间的归属日（0=当天 1=后一天 -1=前一天）
+    start_day_offset: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="上班时间归属日：0当天/1后一天/-1前一天",
+    )
+    end_day_offset: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="下班时间归属日：0当天/1后一天/-1前一天",
+    )
 
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -307,6 +316,35 @@ class LeaveType(Base, TimestampMixin):
         Boolean, nullable=False, default=False, server_default="false",
         comment="是否需要证明材料",
     )
+    # W13 反馈③④⑤⑥：额度计算方式 / 调休 / 公休
+    quota_calc_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="none", server_default="none",
+        comment="none无额度/fixed固定额度/tenure按司龄计算",
+    )
+    annual_tenure_rules: Mapped[str | None] = mapped_column(
+        Text, nullable=True,
+        comment='司龄分档 JSON [{"years":1,"days":5},...]，tenure 模式使用',
+    )
+    special_kind: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="normal", server_default="normal",
+        comment="normal普通/compensatory调休（额度来自加班）",
+    )
+    ot_type_scope: Mapped[str | None] = mapped_column(
+        String(16), nullable=True,
+        comment="调休可抵扣的加班类型：all/workday/restday/holiday",
+    )
+    ot_to_leave_ratio: Mapped[Decimal] = mapped_column(
+        Numeric(6, 2), nullable=False, default=Decimal("1"), server_default="1",
+        comment="加班时长→调休时长比例",
+    )
+    expiry_months: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="额度有效期（月），0=不过期",
+    )
+    is_public_rest: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="公休：额度随排班休息日，不参与请假扣薪",
+    )
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
 
@@ -375,3 +413,114 @@ class AttendanceRule(Base, TimestampMixin):
     )
 
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+
+
+class OvertimeRule(Base, TimestampMixin):
+    """加班规则（W13 反馈⑨：多场景加班规则管理，与调休联动）。
+
+    每条规则描述一个加班场景：工作日延时/休息日加班/法定节假日加班，
+    起算与取整、计酬方式（加班费/转调休/两者）、倍率与调休换算比例。
+    """
+
+    __tablename__ = "overtime_rule"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    rule_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="workday",
+        comment="workday工作日/restday休息日/holiday法定节假日",
+    )
+    min_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=30, server_default="30",
+        comment="加班起算分钟数",
+    )
+    round_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=30, server_default="30",
+        comment="取整粒度（分钟），向下取整",
+    )
+    pay_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="ot_pay", server_default="ot_pay",
+        comment="ot_pay加班费/compensatory转调休/both两者",
+    )
+    ratio: Mapped[Decimal] = mapped_column(
+        Numeric(6, 3), nullable=False, default=Decimal("1.5"), server_default="1.5",
+        comment="加班费倍率",
+    )
+    compensatory_ratio: Mapped[Decimal] = mapped_column(
+        Numeric(6, 2), nullable=False, default=Decimal("1"), server_default="1",
+        comment="转调休比例（时长换算）",
+    )
+    need_approval: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true",
+        comment="是否需审批",
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active", server_default="active")
+    remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class AttendanceMonthSummary(Base, TimestampMixin):
+    """考勤月报汇总（W13 反馈⑩：员工 × 月份快照，报表查询不重复聚合日表）。"""
+
+    __tablename__ = "attendance_month_summary"
+    __table_args__ = (
+        UniqueConstraint("employee_id", "period", name="uq_att_month_emp_period"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
+    )
+    period: Mapped[str] = mapped_column(String(7), nullable=False, comment="YYYY-MM")
+
+    should_come_days: Mapped[Decimal] = mapped_column(
+        Numeric(5, 1), nullable=False, default=Decimal("0"), server_default="0",
+        comment="应出勤天数",
+    )
+    actual_days: Mapped[Decimal] = mapped_column(
+        Numeric(5, 1), nullable=False, default=Decimal("0"), server_default="0",
+        comment="实际出勤天数",
+    )
+    workday_ot_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    restday_ot_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    holiday_ot_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    late_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    early_leave_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    absent_days: Mapped[Decimal] = mapped_column(
+        Numeric(5, 1), nullable=False, default=Decimal("0"), server_default="0",
+        comment="旷工天数",
+    )
+    missing_punch_days: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    leave_days_by_type: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment='按假别请假天数字典 JSON {"annual":1.5,...}'
+    )
+    calculated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class LeaveQuota(Base, TimestampMixin):
+    """假期额度账本（W13 反馈④⑤⑩：员工 × 假类 × 年度 额度发放与占用）。"""
+
+    __tablename__ = "leave_quota"
+    __table_args__ = (
+        UniqueConstraint("employee_id", "leave_type", "year", name="uq_leave_quota_emp_type_year"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
+    )
+    leave_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+    granted_days: Mapped[Decimal] = mapped_column(
+        Numeric(6, 2), nullable=False, default=Decimal("0"), server_default="0",
+        comment="发放额度（天）",
+    )
+    used_days: Mapped[Decimal] = mapped_column(
+        Numeric(6, 2), nullable=False, default=Decimal("0"), server_default="0",
+        comment="已使用（天）",
+    )
+    source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="manual", server_default="manual",
+        comment="manual手工/fixed固定/tenure司龄计算/overtime加班转入",
+    )
+    remark: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -9,12 +9,17 @@ import {
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { DataNode as TreeNode } from 'antd/es/tree'
-import { ApiError, orgApi, type Department } from '../api/client'
+import { ApiError, orgApi, type CurrentUser, type Department } from '../api/client'
 import {
   ErrorState, FirstRunEmpty, LoadingSkeleton, NoResultEmpty, PageHeader,
 } from '../components/States'
 
-export default function DepartmentsPage() {
+export default function DepartmentsPage({ user }: { user?: CurrentUser | null }) {
+  // W13 反馈⑪：员工角色只有 department:read 时不得新建/维护部门。
+  // 此前按钮对所有人可见，员工点了才报 403——入口与权限必须一致。
+  const isSuper = !!user && (user.roles.includes('super_admin') || user.roles.includes('system_admin'))
+  const perms = user?.permissions ?? []
+  const canCreate = isSuper || perms.includes('department:create')
   const [rows, setRows] = useState<Department[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -102,9 +107,11 @@ export default function DepartmentsPage() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)} data-testid="add-department">
-              新建部门
-            </Button>
+            {canCreate && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)} data-testid="add-department">
+                新建部门
+              </Button>
+            )}
           </Space>
         }
       />
@@ -135,8 +142,8 @@ export default function DepartmentsPage() {
               emptyText: rows.length === 0 ? (
                 <FirstRunEmpty
                   title="还没有部门"
-                  description="先创建顶层部门，再逐级添加下级部门"
-                  actionText="新建部门"
+                  description={canCreate ? '先创建顶层部门，再逐级添加下级部门' : '你的账号没有部门管理权限，请联系管理员配置。'}
+                  actionText={canCreate ? '新建部门' : undefined}
                   onAction={() => setOpen(true)}
                 />
               ) : (

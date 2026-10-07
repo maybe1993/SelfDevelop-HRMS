@@ -55,6 +55,10 @@ export default function TrainingPage() {
   const [questionModal, setQuestionModal] = useState(false)
   const [paperModal, setPaperModal] = useState(false)
   const [enrollModal, setEnrollModal] = useState(false)
+  // W13 反馈⑫：计划挂接考试试卷
+  const [paperLinkModal, setPaperLinkModal] = useState(false)
+  const [paperLinkPlan, setPaperLinkPlan] = useState<TrainingPlanList | null>(null)
+  const [paperLinkId, setPaperLinkId] = useState<number | null>(null)
   const [editingCourse, setEditingCourse] = useState<TrainingCourse | null>(null)
   const [editingPlan, setEditingPlan] = useState<TrainingPlan | null>(null)
   const [editingQuestion, setEditingQuestion] = useState<ExamQuestionItem | null>(null)
@@ -112,6 +116,8 @@ export default function TrainingPage() {
           category: values.category ? String(values.category) : undefined,
           description: values.description ? String(values.description) : undefined,
           duration_hours: Number(values.duration_hours ?? 1),
+          lecturer: values.lecturer ? String(values.lecturer) : undefined,
+          content_outline: values.content_outline ? String(values.content_outline) : undefined,
         })
       } else {
         res = await trainingApi.createCourse({
@@ -120,6 +126,8 @@ export default function TrainingPage() {
           category: values.category ? String(values.category) : undefined,
           description: values.description ? String(values.description) : undefined,
           duration_hours: Number(values.duration_hours ?? 1),
+          lecturer: values.lecturer ? String(values.lecturer) : undefined,
+          content_outline: values.content_outline ? String(values.content_outline) : undefined,
         })
       }
       toast.success(res.message)
@@ -161,8 +169,13 @@ export default function TrainingPage() {
           capacity: values.capacity ? Number(values.capacity) : undefined,
         })
       } else {
+        // W13 反馈⑫：多课程
+        const ids = Array.isArray(values.course_ids)
+          ? (values.course_ids as unknown[]).map(Number)
+          : [Number(values.course_id)]
         res = await trainingApi.createPlan({
-          course_id: Number(values.course_id),
+          course_id: ids[0],
+          course_ids: ids,
           title: String(values.title),
           training_date: dateVal ? dateVal.format('YYYY-MM-DD') : String(values.training_date),
           location: values.location ? String(values.location) : undefined,
@@ -182,6 +195,31 @@ export default function TrainingPage() {
   }
 
   /* ---- 报名管理 ---- */
+  /* W13 反馈⑫：为计划挂接考试试卷（员工端考试入口依据） */
+  const openPaperLink = (p: TrainingPlanList) => {
+    setPaperLinkPlan(p)
+    setPaperLinkModal(true)
+  }
+
+  const savePaperLink = async () => {
+    if (!paperLinkPlan || paperLinkId == null) {
+      toast.warning('请选择试卷')
+      return
+    }
+    setBusy(true)
+    try {
+      const res = await trainingApi.setPlanPaper(paperLinkPlan.id, paperLinkId)
+      toast.success(res.message)
+      setPaperLinkModal(false)
+      setPaperLinkPlan(null)
+      setPaperLinkId(null)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '挂接失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const openEnrollments = async (planId: number) => {
     setEnrollPlanId(planId)
     setEnrollModal(true)
@@ -248,6 +286,8 @@ export default function TrainingPage() {
     courseForm.setFieldsValue({
       code: c.code, name: c.name, category: c.category,
       duration_hours: Number(c.duration_hours), description: c.description ?? undefined,
+      lecturer: c.lecturer ?? undefined,
+      content_outline: c.content_outline ?? undefined,
     })
     setCourseModal(true)
   }
@@ -395,6 +435,8 @@ export default function TrainingPage() {
     { title: '名称', dataIndex: 'name', width: 180 },
     { title: '分类', dataIndex: 'category', width: 100 },
     { title: '课时', dataIndex: 'duration_hours', width: 70 },
+    { title: '讲师', key: 'lecturer', width: 110,
+      render: (_, c) => c.lecturer ?? <Text type="secondary">-</Text> },
     {
       title: '状态', dataIndex: 'status', width: 90,
       render: (s: string) =>
@@ -479,7 +521,18 @@ export default function TrainingPage() {
   /* W11：培训计划列表（可修改/取消） */
   const planColumns: ColumnsType<TrainingPlanList> = [
     { title: '计划', dataIndex: 'title', width: 200 },
-    { title: '课程', dataIndex: 'course_name', width: 160 },
+    { title: '课程', key: 'courses', width: 200,
+      render: (_, p) => {
+        // W13 反馈⑫：显示计划包含的全部课程
+        const list = p.courses && p.courses.length > 0 ? p.courses : [p.course_name]
+        return (
+          <Space size={2} wrap>
+            {list.map((name) => (
+              <Tag key={name} color="blue" style={{ margin: 0 }}>{name}</Tag>
+            ))}
+          </Space>
+        )
+      } },
     { title: '日期', dataIndex: 'training_date', width: 110 },
     { title: '地点', dataIndex: 'location', width: 120,
       render: (v: string | null) => v ?? '-' },
@@ -503,6 +556,7 @@ export default function TrainingPage() {
           {p.status === 'published' && (
             <Button size="small" type="link" onClick={() => void openEnrollments(p.id)}>报名管理</Button>
           )}
+          <Button size="small" type="link" onClick={() => openPaperLink(p)}>挂考试</Button>
           <Button size="small" type="link" danger onClick={() => removePlan(p)}>删除</Button>
         </Space>
       ),
@@ -726,6 +780,14 @@ export default function TrainingPage() {
           <Form.Item name="duration_hours" label="课时（小时）" initialValue={1}>
             <InputNumber min={0.5} max={99} step={0.5} style={{ width: '100%' }} />
           </Form.Item>
+          {/* W13 反馈⑬：讲师与内容大纲（参照主流培训系统） */}
+          <Form.Item name="lecturer" label="讲师（可选）">
+            <Input placeholder="如：王建国 / 外聘讲师" maxLength={64} />
+          </Form.Item>
+          <Form.Item name="content_outline" label="课程内容/大纲（可选）"
+            extra="建议按章节列出，如「1. 消防安全常识 2. 灭火器使用 …」">
+            <Input.TextArea rows={4} />
+          </Form.Item>
           <Form.Item name="description" label="描述（可选）">
             <Input.TextArea rows={2} />
           </Form.Item>
@@ -742,8 +804,15 @@ export default function TrainingPage() {
         okText={editingPlan ? '保存' : '创建'}
       >
         <Form form={planForm} layout="vertical" onFinish={createPlan}>
-          <Form.Item name="course_id" label="课程" rules={[{ required: !editingPlan }]}>
+          {/* W13 反馈⑫：一个培训计划可包含多门课程 */}
+          <Form.Item
+            name={editingPlan ? 'course_id' : 'course_ids'}
+            label={editingPlan ? '首课程' : '课程（可多选）'}
+            rules={[{ required: !editingPlan }]}
+            extra={editingPlan ? undefined : '一个计划可包含多门课程，按顺序学习'}
+          >
             <Select
+              mode={editingPlan ? undefined : 'multiple'}
               options={publishedCourses.map((c) => ({ value: c.id, label: c.name }))}
               placeholder="只能选择已发布课程"
               disabled={!!editingPlan}
@@ -764,6 +833,33 @@ export default function TrainingPage() {
             </Form.Item>
           </Space>
         </Form>
+      </Modal>
+
+      {/* W13 反馈⑫：计划挂接考试试卷 */}
+      <Modal
+        title={paperLinkPlan ? `为「${paperLinkPlan.title}」挂接考试试卷` : '挂接试卷'}
+        open={paperLinkModal}
+        onCancel={() => { setPaperLinkModal(false); setPaperLinkPlan(null) }}
+        onOk={() => void savePaperLink()}
+        confirmLoading={busy}
+        okText="挂接"
+      >
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <Text type="secondary">
+            员工在「员工中心 → 培训工作台」对已报名计划点「开始考试」时，使用此试卷判分。
+            试卷所属课程必须是该计划的课程之一。
+          </Text>
+          <Select
+            style={{ width: '100%' }}
+            placeholder="选择试卷"
+            value={paperLinkId ?? undefined}
+            onChange={(v) => setPaperLinkId(v)}
+            options={papers.map((pp) => ({
+              value: pp.id,
+              label: `${pp.title}（${pp.question_count} 题${pp.course_name ? ` · ${pp.course_name}` : ''}）`,
+            }))}
+          />
+        </Space>
       </Modal>
 
       {/* 题目录入 */}

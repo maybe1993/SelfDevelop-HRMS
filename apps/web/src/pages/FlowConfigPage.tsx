@@ -833,24 +833,68 @@ function FlowCanvas({
                   />
                 </Space>
               </div>
-              {/* 条件分支：双分支连线（反馈⑧：两个分支都可配去向） */}
+              {/* W13 反馈②：条件节点向下分出两条可视分支（满足/不满足各一条线，
+                  不再一条线到底）。每条分支显示去向标签，可点击直接编辑该节点。 */}
               {isBranch && (
-                <div style={{ display: 'flex', gap: 48, marginTop: 0 }}>
-                  {(['true', 'false'] as const).map((side) => {
-                    const targets = n.branches?.[side] ?? []
-                    const labels = targets
-                      .map((t) => nodes.find((x) => x.id === t)?.name ?? t)
-                      .join('、') || '结束'
+                <div style={{ position: 'relative', width: '100%', marginTop: 2 }}>
+                  {(() => {
+                    // 中线高度：垂直干线
+                    const trunk = 18
+                    const sides = (['true', 'false'] as const).map((side) => {
+                      const targets = n.branches?.[side] ?? []
+                      const targetNodes = targets
+                        .map((t) => nodes.find((x) => x.id === t))
+                        .filter((x): x is FlowNode => !!x)
+                      const label =
+                        targetNodes.length > 0
+                          ? targetNodes.map((x) => x.name).join('、')
+                          : '结束'
+                      return { side, label, targetIds: targets }
+                    })
                     return (
-                      <div key={side} style={{ textAlign: 'center', marginTop: 4 }}>
-                        <div style={{ width: 2, height: 14, background: '#bfbfbf', margin: '0 auto' }} />
-                        <Tag color={side === 'true' ? 'green' : 'red'} style={{ fontSize: 11 }}>
-                          {side === 'true' ? '满足' : '不满足'}
-                        </Tag>
-                        <div style={{ fontSize: 11, color: '#8c8c8c' }}>→ {labels}</div>
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '1fr 2px 1fr',
+                          alignItems: 'start',
+                          width: '100%',
+                        }}
+                      >
+                        {/* 左侧：满足分支 */}
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                          <div style={{
+                            width: 2, height: trunk, background: '#52c41a',
+                            // 从中线拐到左支
+                            position: 'relative',
+                          }} />
+                          <Tag color="green" style={{ fontSize: 11, margin: '2px 0' }}>满足</Tag>
+                          <Button
+                            size="small" type="dashed"
+                            style={{ fontSize: 11, color: '#389e0d', borderColor: '#b7eb8f', maxWidth: '95%' }}
+                            onClick={(e) => { e.stopPropagation(); onEdit(n) }}
+                          >
+                            {sides[0].label}
+                          </Button>
+                        </div>
+                        {/* 中线：从条件节点向下 */}
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                          <div style={{ width: 2, height: trunk + 34, background: '#bfbfbf' }} />
+                        </div>
+                        {/* 右侧：不满足分支 */}
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                          <div style={{ width: 2, height: trunk, background: '#ff4d4f' }} />
+                          <Tag color="red" style={{ fontSize: 11, margin: '2px 0' }}>不满足</Tag>
+                          <Button
+                            size="small" type="dashed"
+                            style={{ fontSize: 11, color: '#cf1322', borderColor: '#ffa39e', maxWidth: '95%' }}
+                            onClick={(e) => { e.stopPropagation(); onEdit(n) }}
+                          >
+                            {sides[1].label}
+                          </Button>
+                        </div>
                       </div>
                     )
-                  })}
+                  })()}
                 </div>
               )}
             </div>

@@ -31,8 +31,11 @@ from app.models.attendance import DailyAttendance
 from app.models.hr import Contract
 from app.models.system import Employee
 from app.models.training import (
+    ExamPaper,
+    ExamQuestion,
     TrainingCourse,
     TrainingEnrollment,
+    TrainingExamAttempt,
     TrainingPlan,
 )
 from app.services.approval_flow import can_transition, next_status
@@ -128,7 +131,10 @@ async def my_attendance_summary(
 # ---------- 我的申请（审批流） ----------
 
 class LeaveRequest(BaseModel):
-    request_type: str = Field(pattern="^(leave|overtime|punch_correction)$")
+    # W13 反馈⑧：扩展出差/外出/调休申请类型
+    request_type: str = Field(
+        pattern="^(leave|overtime|punch_correction|business_trip|outing|compensatory)$"
+    )
     title: str = Field(min_length=1, max_length=128)
     detail: dict = Field(default_factory=dict, description="业务表单内容快照")
 
@@ -586,6 +592,7 @@ async def training_catalog(
         "title": p.title,
         "course_name": c.name,
         "description": c.description,
+        "lecturer": c.lecturer,
         "duration_hours": str(c.duration_hours),
         "training_date": p.training_date.isoformat(),
         "location": p.location,
@@ -635,4 +642,146 @@ async def self_enroll(
     return {
         "enrollment_id": row.id,
         "message": f"报名成功：{p.title}（{p.training_date} {p.location or ''}）。",
+    }
+
+
+# ---------- W13 反馈⑫⑬：员工端考试入口 ----------
+
+async def _plan_paper(db, plan_id: int) -> ExamPaper | None:
+    from app.models.training import PlanExamPaper
+
+    row = (await db.execute(
+        select(ExamPaper)
+        .join(PlanExamPaper, PlanExamPaper.paper_id == ExamPaper.id)
+        .where(PlanExamPaper.plan_id == plan_id)
+    )).scalar_one_or_none()
+    return row
+
+
+@router.get("/training/catalog/{plan_id}/exam", response_model=dict)
+async def get_my_exam(
+    plan_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """我的考试（按计划取挂接试卷）：题目下发（不含答案）+ 我的已交记录。"""
+    if not principal.has_permission("portal:access"):
+        raise Forbidden("portal:access", "员工中心访问权限（portal:access）未授予。")
+    emp = await _require_employee(db, principal)
+
+    p = await db.get(TrainingPlan, plan_id)
+    if p is None:
+        raise NotFound("培训计划不存在")
+    paper = await _plan_paper(db, plan_id)
+    if paper is None:
+        raise NotFound("该培训还没有配置考试试卷。")
+
+    import json as _json
+
+    ids = _json.loads(paper.question_ids)
+    q_rows = (await db.execute(
+        select(ExamQuestion).where(ExamQuestion.id.in_(ids))
+    )).scalars().all()
+    by_id = {q.id: q for q in q_rows}
+    questions = []
+    for qid in ids:
+        q = by_id.get(qid)
+        if q is None:
+            continue
+        questions.append({
+            "id": q.id, "question_type": q.question_type, "stem": q.stem,
+            "options": _json.loads(q.options) if q.options else None,
+        })
+
+    my_latest = (await db.execute(
+        select(TrainingExamAttempt)
+        .where(
+            TrainingExamAttempt.plan_id == plan_id,
+            TrainingExamAttempt.employee_id == emp.id,
+            TrainingExamAttempt.submitted_at.isnot(None),
+        )
+        .order_by(TrainingExamAttempt.id.desc())
+        .limit(1)
+    )).scalar_one_or_none()
+
+    return {
+        "plan_id": plan_id,
+        "plan_title": p.title,
+        "paper_id": paper.id,
+        "paper_title": paper.title,
+        "question_count": len(questions),
+        "questions": questions,
+        "last_attempt": ({
+            "score": my_latest.score,
+            "correct_count": my_latest.correct_count,
+            "submitted_at": my_latest.submitted_at.isoformat() if my_latest.submitted_at else None,
+        } if my_latest else None),
+    }
+
+
+class ExamSubmit(BaseModel):
+    answers: dict[str, str] = Field(description='答案 {"question_id": "A"}')
+    duration_seconds: int | None = Field(default=None, ge=0, le=86400)
+
+
+@router.post("/training/catalog/{plan_id}/exam/submit", response_model=dict)
+async def submit_my_exam(
+    plan_id: int, payload: ExamSubmit, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """交卷判分：客观题后端比对答案，成绩回填培训报名记录。"""
+    if not principal.has_permission("portal:access"):
+        raise Forbidden("portal:access", "员工中心访问权限（portal:access）未授予。")
+    emp = await _require_employee(db, principal)
+
+    p = await db.get(TrainingPlan, plan_id)
+    if p is None:
+        raise NotFound("培训计划不存在")
+    paper = await _plan_paper(db, plan_id)
+    if paper is None:
+        raise NotFound("该培训还没有配置考试试卷。")
+
+    import json as _json
+    from datetime import datetime as _dt, timezone as _tz
+
+    ids = _json.loads(paper.question_ids)
+    q_rows = (await db.execute(
+        select(ExamQuestion).where(ExamQuestion.id.in_(ids))
+    )).scalars().all()
+    answer_map = {q.id: (q.answer or "").strip() for q in q_rows}
+    correct = 0
+    answered = 0
+    for qid_str, ans in payload.answers.items():
+        try:
+            qid = int(qid_str)
+        except ValueError:
+            continue
+        if qid in answer_map:
+            answered += 1
+            if str(ans).strip() == answer_map[qid]:
+                correct += 1
+    total = len(ids)
+    score = round(correct / total * 100) if total else 0
+
+    attempt = TrainingExamAttempt(
+        plan_id=plan_id, paper_id=paper.id, employee_id=emp.id,
+        answers=_json.dumps(payload.answers, ensure_ascii=False),
+        score=score, total_questions=total, correct_count=correct,
+        duration_seconds=payload.duration_seconds,
+        submitted_at=_dt.now(_tz.utc),
+    )
+    db.add(attempt)
+
+    # 成绩回填报名记录（若已报名）
+    enr = (await db.execute(
+        select(TrainingEnrollment).where(
+            TrainingEnrollment.plan_id == plan_id,
+            TrainingEnrollment.employee_id == emp.id,
+        )
+    )).scalar_one_or_none()
+    if enr is not None:
+        enr.score = score
+
+    await db.commit()
+    return {
+        "attempt_id": attempt.id, "score": score,
+        "correct_count": correct, "total_questions": total,
+        "message": f"交卷成功：{correct}/{total} 题，得分 {score}。",
     }

@@ -535,3 +535,48 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
 - tar 在服务器解压后仍需 `find . -name "._*" -delete`（--exclude 只管打包端）；
   已污染镜像需 rebuild 覆盖。scripts/clean_appledouble.sh 可复用。
 - /attendance/leaves page_size 上限 100（200 会 422）。
+---
+
+## W13 用户反馈 13 项（2026-10-07，浏览器双账号验证通过）
+
+**后端**（迁移 0013_w13_feedback；697 tests passed）：
+1. 班次：attendance_shift 增 start/end_day_offset（0当天/1后一天/-1前一天），跨日=显式归属日
+2. 假期类型增：quota_calc_mode(none/fixed/tenure) + annual_tenure_rules 司龄分档 JSON
+3. 调休：special_kind=compensatory + ot_type_scope + ot_to_leave_ratio（额度来自已批准加班）
+4. 公休：is_public_rest 标记 + 预置 restday 假类（不计薪不扣薪、随排班休息日）
+5. 新表 overtime_rule（场景/起算/取整/加班费|转调休|both/倍率/换算比例/需审批）
+6. 新表 attendance_month_summary（月报快照）+ leave_quota（额度账本 granted/used/source）
+7. 新表 training_plan_course（计划↔课程多对多，存量回填）+ plan_exam_paper（计划挂试卷）+ training_exam_attempt（考试记录）
+8. 员工考试 API：GET /my/training/catalog/{plan_id}/exam（下发题目不含答案）+ POST .../exam/submit（后端判分、成绩回填 enrollment.score）
+9. 额度服务 services/leave_quota.py：annual_quota_by_tenure（司龄分档取最高档）+ compensatory_quota_from_overtime（按类型过滤×比例，0.5 天粒度向下取整）
+10. 审批业务类型扩 business_trip/outing/compensatory；申请表单结构化字段入 form_snapshot（条件分支可求值）
+
+**前端**：
+- ShiftSettingsPage 重写：HH:MM 时间录入 + 归属日下拉（前一天/当天/后一天）
+- SchedulePage 假期类型表单：额度计算方式（司龄分档 Form.List）/调休专用字段/有效期/公休/类别列
+- 新页 AttendanceReportPage（月报生成/刷新 + 假期额度账本 + 按司龄一键计算）
+- 新页 OvertimeRulePage（加班规则 CRUD）
+- FlowCanvas 条件节点双分支左右分叉（满足/不满足各一条线+去向按钮）
+- 日报详情抽屉：加班/出差/外出/调休四个独立分区（各类型字段不同）
+- TrainingPage：计划多课程选择、课程标签列、挂考试按钮/弹窗、课程讲师+大纲字段
+- PortalPage：发起申请按类型给专属表单（请假假别/加班时段/出差目的地/外出/调休/补卡）；培训卡「开始考试」入口 + 考试弹窗（答题/交卷/成绩展示）
+- DepartmentsPage：新建部门按钮按 department:create 权限显隐（反馈⑪）
+
+**浏览器双账号验证（全 PASS）**：
+- admin：夜班 22:00→06:00「后一天」创建 → 列表显示跨日 8 小时 ✓
+- admin：年假设为按司龄（满1年5天/满10年10天）→ 一键计算：按入职日期分档发放、备注含依据 ✓
+- admin：月报生成 3 人（应/实出勤、加班三分、按假别请假 sick:1/annual:1）✓
+- admin：加班规则「休息日加班转调休」创建 ✓；公休 restday 预置 ✓
+- admin：假期类型表单 13 项差异化配置 ✓；画布双分支 SIDE_BY_SIDE ✓
+- admin：课程讲师保存显示；计划「W13新员工综合培训」含 2 门课创建+发布+挂试卷 ✓
+- E002：培训工作台「开始考试」→ 12 题作答 → 交卷判分 42 分 → 成绩同步我的培训记录 ✓
+- E002：发起出差申请（目的地/日期结构化入快照）→ business_trip 审批流待办 → 审批通过 approved ✓
+- E002：组织架构无「新建部门」按钮、空态提示无权限 ✓（后端 API 守卫原有）
+- 端到端：E002 出差申请 approved（flow_instance #16）
+
+**新坑**：
+- 迁移建表漏 TimestampMixin 的 created_at/updated_at（ORM 有列）→ 运行时 UndefinedColumnError；
+  本批三张表（month_summary/plan_course/plan_exam_paper）均中招，已 SQL 补列 + 修迁移。
+  教训：凡模型继承 TimestampMixin 的新建表迁移必须带这两列。
+- publish 类 POST 端点即使无 body 也要传 json={}，否则 422 Field required。
+- ASGITransport 覆写测试要记得 Host 头与 Origin 匹配（CSRF origin gate）。

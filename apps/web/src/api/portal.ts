@@ -69,6 +69,7 @@ export interface TrainingCatalogItem {
   title: string
   course_name: string
   description: string | null
+  lecturer?: string | null
   duration_hours: string
   training_date: string
   location: string | null
@@ -134,12 +135,51 @@ export const portalApi = {
     api.post<{ enrollment_id: number; message: string; idempotent?: boolean }>(
       `/v1/my/training/catalog/${planId}/self-enroll`,
     ),
+
+  /* ---- W13 反馈⑫⑬：员工端考试 ---- */
+
+  /** 我的考试：按计划取试卷题目（不含答案）+ 最近一次成绩 */
+  getMyExam: (planId: number) =>
+    api.get<{
+      plan_id: number
+      plan_title: string
+      paper_id: number
+      paper_title: string
+      question_count: number
+      questions: {
+        id: number
+        question_type: string
+        stem: string
+        options: string[] | null
+      }[]
+      last_attempt: {
+        score: number
+        correct_count: number
+        submitted_at: string | null
+      } | null
+    }>(`/v1/my/training/catalog/${planId}/exam`),
+
+  /** 交卷（后端判分） */
+  submitMyExam: (
+    planId: number,
+    body: { answers: Record<string, string>; duration_seconds?: number },
+  ) =>
+    api.post<{
+      attempt_id: number
+      score: number
+      correct_count: number
+      total_questions: number
+      message: string
+    }>(`/v1/my/training/catalog/${planId}/exam/submit`, body),
 }
 
 export const REQUEST_TYPE_LABEL: Record<string, string> = {
   leave: '请假',
   overtime: '加班',
   punch_correction: '补卡',
+  business_trip: '出差',
+  outing: '外出',
+  compensatory: '调休',
 }
 
 export const FLOW_STATUS_LABEL: Record<string, { text: string; color: string }> = {

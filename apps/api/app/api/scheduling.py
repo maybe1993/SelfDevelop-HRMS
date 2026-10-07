@@ -43,6 +43,11 @@ class ShiftCreate(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     start_minute: int = Field(ge=0, le=2880, description="相对 00:00 的分钟数")
     end_minute: int = Field(ge=0, le=2880)
+    # W13 反馈①：上下班时间归属日（0=当天 1=后一天 -1=前一天）
+    start_day_offset: int = Field(default=0, ge=-1, le=1,
+                                  description="上班时间归属日：0当天/1后一天/-1前一天")
+    end_day_offset: int = Field(default=0, ge=-1, le=1,
+                                description="下班时间归属日：0当天/1后一天/-1前一天")
     break_start_minute: int | None = Field(default=None, ge=0, le=2880)
     break_end_minute: int | None = Field(default=None, ge=0, le=2880)
     late_tolerance_minutes: int = Field(default=0, ge=0, le=240)
@@ -71,6 +76,8 @@ class ShiftOut(BaseModel):
     name: str
     start_minute: int
     end_minute: int
+    start_day_offset: int = 0
+    end_day_offset: int = 0
     standard_minutes: int
     crosses_midnight: bool
     break_start_minute: int | None
@@ -262,6 +269,10 @@ async def _create_or_replace_shift(
     row.name = payload.name
     row.start_minute = payload.start_minute
     row.end_minute = payload.end_minute
+    row.start_day_offset = payload.start_day_offset
+    row.end_day_offset = payload.end_day_offset
+    # 跨日：结束 < 开始，或显式声明归属后一天
+    crosses = payload.end_minute <= payload.start_minute or payload.end_day_offset != payload.start_day_offset
     row.crosses_midnight = crosses
     row.break_start_minute = payload.break_start_minute
     row.break_end_minute = payload.break_end_minute
@@ -286,6 +297,8 @@ def _shift_out(row: AttendanceShift) -> ShiftOut:
     return ShiftOut(
         id=row.id, code=row.code, name=row.name,
         start_minute=row.start_minute, end_minute=row.end_minute,
+        start_day_offset=row.start_day_offset or 0,
+        end_day_offset=row.end_day_offset or 0,
         standard_minutes=row.standard_minutes,
         crosses_midnight=row.crosses_midnight,
         break_start_minute=row.break_start_minute,
@@ -790,6 +803,38 @@ async def daily_record_detail(
             "status": lv.status,
             "reason": lv.reason,
         } for lv in leaves],
+        # W13 反馈⑦：不同类型单据分开返回明细（各自字段不同），前端分区展示
+        "specials_by_type": {
+            "overtime": [{
+                "id": sp.id,
+                "start_time": _fmt_minute(sp.start_minute if sp.start_date == r.work_date else 0),
+                "end_time": _fmt_minute(sp.end_minute if sp.end_date == r.work_date else 1440),
+                "hours": float(sp.hours) if sp.hours is not None else None,
+                "reason": sp.reason,
+            } for sp in specials if sp.special_type == "overtime"],
+            "business_trip": [{
+                "id": sp.id,
+                "start_date": sp.start_date.isoformat(),
+                "end_date": sp.end_date.isoformat(),
+                "destination": sp.destination,
+                "reason": sp.reason,
+            } for sp in specials if sp.special_type == "business_trip"],
+            "outing": [{
+                "id": sp.id,
+                "start_time": _fmt_minute(sp.start_minute if sp.start_date == r.work_date else 0),
+                "end_time": _fmt_minute(sp.end_minute if sp.end_date == r.work_date else 1440),
+                "destination": sp.destination,
+                "reason": sp.reason,
+            } for sp in specials if sp.special_type == "outing"],
+            "compensatory": [{
+                "id": sp.id,
+                "start_date": sp.start_date.isoformat(),
+                "end_date": sp.end_date.isoformat(),
+                "hours": float(sp.hours) if sp.hours is not None else None,
+                "reason": sp.reason,
+            } for sp in specials if sp.special_type == "compensatory"],
+        },
+        # 兼容旧前端：合并列表保留
         "specials": [{
             "id": sp.id,
             "special_type": sp.special_type,

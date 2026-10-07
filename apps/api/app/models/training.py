@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    Date, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
+    Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,18 +32,26 @@ class TrainingCourse(Base, TimestampMixin):
     duration_hours: Mapped[Decimal] = mapped_column(
         Numeric(5, 1), nullable=False, default=Decimal("1"), server_default="1"
     )
+    # W13 反馈⑬：课程信息增强（参照主流培训系统：讲师、内容大纲）
+    lecturer: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, comment="授课讲师",
+    )
+    content_outline: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="课程内容/大纲（章节式文本）",
+    )
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="draft", server_default="draft"
     )
 
 
 class TrainingPlan(Base, TimestampMixin):
-    """培训计划（某课程的一次具体安排）。"""
+    """培训计划（可包含多个课程——W13 反馈⑫：一个计划下多门课程）。"""
 
     __tablename__ = "training_plan"
     __table_args__ = (Index("ix_training_plan_course", "course_id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # 首课程（兼容旧契约；完整关系在 training_plan_course 关联表）
     course_id: Mapped[int] = mapped_column(
         ForeignKey("training_course.id", ondelete="RESTRICT"), nullable=False
     )
@@ -53,6 +61,71 @@ class TrainingPlan(Base, TimestampMixin):
     capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=50, server_default="50")
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="draft", server_default="draft"
+    )
+
+
+class TrainingPlanCourse(Base, TimestampMixin):
+    """培训计划 × 课程 关联（W13 反馈⑫：一个计划可含多门课程）。"""
+
+    __tablename__ = "training_plan_course"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "course_id", name="uq_plan_course"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("training_plan.id", ondelete="CASCADE"), nullable=False
+    )
+    course_id: Mapped[int] = mapped_column(
+        ForeignKey("training_course.id", ondelete="CASCADE"), nullable=False
+    )
+    sort_no: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class TrainingExamAttempt(Base, TimestampMixin):
+    """员工考试记录（W13 反馈⑫⑬：员工端考试入口的落库载体）。
+
+    answers 为快照提交（{question_id: answer}），交卷时后端判分：
+    客观题按 answer 精确比对；得分即时回填 enrollment.score。
+    """
+
+    __tablename__ = "training_exam_attempt"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("training_plan.id", ondelete="CASCADE"), nullable=False
+    )
+    paper_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_paper.id", ondelete="CASCADE"), nullable=False
+    )
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
+    )
+    answers: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_questions: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    correct_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PlanExamPaper(Base, TimestampMixin):
+    """培训计划 × 考试试卷 关联（W13 反馈⑫：员工端考试入口依据）。
+
+    一张计划挂一张试卷（考试唯一）；换卷即覆盖。
+    """
+
+    __tablename__ = "plan_exam_paper"
+    __table_args__ = (
+        UniqueConstraint("plan_id", name="uq_plan_exam_paper_plan"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(
+        ForeignKey("training_plan.id", ondelete="CASCADE"), nullable=False
+    )
+    paper_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_paper.id", ondelete="CASCADE"), nullable=False
     )
 
 

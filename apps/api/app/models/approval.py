@@ -44,6 +44,9 @@ BUSINESS_TYPES = (
     "leave",        # 请假
     "overtime",     # 加班
     "makeup",       # 补卡
+    "business_trip",  # 出差（W13 反馈⑧）
+    "outing",         # 外出（W13 反馈⑧）
+    "compensatory",   # 调休（W13 反馈⑧）
     "regular",      # 转正
     "transfer",     # 调动
     "resign",       # 离职

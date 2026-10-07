@@ -19,7 +19,9 @@ from app.models.training import (
     ExamQuestion,
     TrainingCourse,
     TrainingEnrollment,
+    TrainingExamAttempt,
     TrainingPlan,
+    TrainingPlanCourse,
 )
 from app.services.exam_generator import (
     PaperGenError,
@@ -41,6 +43,9 @@ class CourseCreate(BaseModel):
     category: str = Field(default="general", max_length=32)
     description: str | None = Field(default=None, max_length=2000)
     duration_hours: float = Field(default=1, gt=0, le=99)
+    # W13 反馈⑬：讲师与内容大纲
+    lecturer: str | None = Field(default=None, max_length=64)
+    content_outline: str | None = Field(default=None, max_length=8000)
 
 
 @router.get("/training/courses", response_model=list[dict])
@@ -54,6 +59,8 @@ async def list_courses(db: DbSession, principal: CurrentPrincipal) -> list[dict]
         "id": c.id, "code": c.code, "name": c.name, "category": c.category,
         "duration_hours": str(c.duration_hours), "status": c.status,
         "description": c.description,
+        "lecturer": getattr(c, "lecturer", None),
+        "content_outline": getattr(c, "content_outline", None),
     } for c in rows]
 
 
@@ -77,8 +84,21 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             )
         ).all():
             counts[plan_id] = cnt
+    # 计划的多课程（W13 反馈⑫）
+    course_names_map: dict[int, list[str]] = {}
+    if rows:
+        pc_rows = (await db.execute(
+            select(TrainingPlanCourse.plan_id, TrainingPlanCourse.course_id, TrainingPlanCourse.sort_no,
+                   TrainingCourse.name)
+            .join(TrainingCourse, TrainingCourse.id == TrainingPlanCourse.course_id)
+            .where(TrainingPlanCourse.plan_id.in_([p.id for p, _ in rows]))
+            .order_by(TrainingPlanCourse.plan_id, TrainingPlanCourse.sort_no)
+        )).all()
+        for plan_id, _cid, _sort, name in pc_rows:
+            course_names_map.setdefault(plan_id, []).append(name)
     return [{
         "id": p.id, "course_id": c.id, "course_name": c.name,
+        "courses": course_names_map.get(p.id, [c.name]),
         "title": p.title, "training_date": p.training_date.isoformat(),
         "location": p.location, "capacity": p.capacity,
         "enrolled": counts.get(p.id, 0),
@@ -101,6 +121,7 @@ async def create_course(
         code=payload.code, name=payload.name, category=payload.category,
         description=payload.description,
         duration_hours=str(payload.duration_hours),
+        lecturer=payload.lecturer, content_outline=payload.content_outline,
     )
     db.add(c)
     await db.commit()
@@ -130,6 +151,8 @@ class CourseUpdate(BaseModel):
     category: str | None = Field(default=None, max_length=32)
     description: str | None = Field(default=None, max_length=1000)
     duration_hours: float | None = Field(default=None, ge=0.5, le=999)
+    lecturer: str | None = Field(default=None, max_length=64)
+    content_outline: str | None = Field(default=None, max_length=8000)
 
 
 class PlanUpdate(BaseModel):
@@ -165,6 +188,10 @@ async def update_course(
         c.description = payload.description
     if payload.duration_hours is not None:
         c.duration_hours = str(payload.duration_hours)
+    if payload.lecturer is not None:
+        c.lecturer = payload.lecturer
+    if payload.content_outline is not None:
+        c.content_outline = payload.content_outline
     await db.commit()
     return {"course_id": c.id, "message": f"课程「{c.name}」已保存。"}
 
@@ -298,11 +325,35 @@ async def delete_question(
 # ---------- 培训计划与报名 ----------
 
 class PlanCreate(BaseModel):
-    course_id: int
+    course_id: int = Field(description="首课程（兼容旧契约）")
+    course_ids: list[int] | None = Field(
+        default=None, max_length=50,
+        description="计划包含的全部课程 id；传入时以本字段为准（W13 反馈⑫：一个计划多门课程）",
+    )
     title: str = Field(min_length=1, max_length=128)
     training_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     location: str | None = Field(default=None, max_length=128)
     capacity: int = Field(default=50, ge=1, le=1000)
+
+
+async def _sync_plan_courses(db, plan_id: int, course_ids: list[int]) -> None:
+    """同步计划的课程列表（覆盖写，幂等）。"""
+    from sqlalchemy import delete
+
+    await db.execute(
+        delete(TrainingPlanCourse).where(TrainingPlanCourse.plan_id == plan_id)
+    )
+    for sort_no, cid in enumerate(dict.fromkeys(course_ids)):
+        db.add(TrainingPlanCourse(plan_id=plan_id, course_id=cid, sort_no=sort_no))
+
+
+async def _plan_course_ids(db, plan_id: int) -> list[int]:
+    rows = (await db.execute(
+        select(TrainingPlanCourse.course_id)
+        .where(TrainingPlanCourse.plan_id == plan_id)
+        .order_by(TrainingPlanCourse.sort_no)
+    )).scalars().all()
+    return list(rows)
 
 
 @router.post("/training/plans", status_code=201)
@@ -311,21 +362,32 @@ async def create_plan(
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
-    c = await db.get(TrainingCourse, payload.course_id)
-    if c is None:
-        raise NotFound("课程不存在")
-    if c.status != "published":
-        raise NotFound("课程尚未发布，不能排培训计划")
+    course_ids = payload.course_ids if payload.course_ids else [payload.course_id]
+    if payload.course_id not in course_ids:
+        course_ids = [payload.course_id] + course_ids
+    # 校验全部课程：存在且已发布
+    course_rows = (await db.execute(
+        select(TrainingCourse).where(TrainingCourse.id.in_(course_ids))
+    )).scalars().all()
+    by_id = {c.id: c for c in course_rows}
+    missing = [cid for cid in course_ids if cid not in by_id]
+    if missing:
+        raise NotFound(f"课程不存在：{missing}")
+    unpublished = [by_id[cid].name for cid in course_ids if by_id[cid].status != "published"]
+    if unpublished:
+        raise NotFound(f"以下课程尚未发布，不能排入培训计划：{unpublished}")
     from datetime import date as _date
 
     p = TrainingPlan(
-        course_id=c.id, title=payload.title,
+        course_id=course_ids[0], title=payload.title,
         training_date=_date.fromisoformat(payload.training_date),
         location=payload.location, capacity=payload.capacity,
     )
     db.add(p)
+    await db.flush()
+    await _sync_plan_courses(db, p.id, course_ids)
     await db.commit()
-    return {"plan_id": p.id, "message": f"培训计划「{p.title}」已创建（草稿）。"}
+    return {"plan_id": p.id, "message": f"培训计划「{p.title}」已创建（{len(course_ids)} 门课程，草稿）。"}
 
 
 @router.post("/training/plans/{plan_id}/publish", response_model=dict)
@@ -614,3 +676,71 @@ async def list_papers(
         "seed": p.seed,
         "created_at": p.created_at.isoformat() if p.created_at else None,
     } for p in rows]
+
+
+# ---------- W13 反馈⑫⑬：计划挂接试卷 + 员工考试 ----------
+
+class PlanPaperSet(BaseModel):
+    paper_id: int = Field(description="挂接到计划的试卷")
+
+
+@router.put("/training/plans/{plan_id}/paper", response_model=dict)
+async def set_plan_paper(
+    plan_id: int, payload: PlanPaperSet, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """为培训计划挂接考试试卷（员工端「开始考试」入口的依据）。"""
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    p = await db.get(TrainingPlan, plan_id)
+    if p is None:
+        raise NotFound("培训计划不存在")
+    paper = await db.get(ExamPaper, payload.paper_id)
+    if paper is None:
+        raise NotFound("试卷不存在")
+    # 试卷的课程必须是计划课程之一
+    pc_rows = (await db.execute(
+        select(TrainingPlanCourse.course_id).where(TrainingPlanCourse.plan_id == plan_id)
+    )).scalars().all()
+    if paper.course_id not in set(pc_rows):
+        raise NotFound("试卷所属课程不在该计划的课程列表中，请先调整计划课程或换一张试卷。")
+    plan_paper_map = await _get_plan_paper_map(db, [plan_id])
+    if plan_id in plan_paper_map:
+        plan_paper_map[plan_id].paper_id = paper.id
+    else:
+        from app.models.training import PlanExamPaper
+
+        db.add(PlanExamPaper(plan_id=plan_id, paper_id=paper.id))
+    await db.commit()
+    return {"plan_id": plan_id, "paper_id": paper.id,
+            "message": f"已为计划「{p.title}」挂接试卷「{paper.title}」。"}
+
+
+async def _get_plan_paper_map(db, plan_ids: list[int]) -> dict[int, ExamPaper]:
+    """plan_id -> 挂接的 ExamPaper（经关联表）。"""
+    if not plan_ids:
+        return {}
+    from app.models.training import PlanExamPaper
+
+    rows = (await db.execute(
+        select(PlanExamPaper, ExamPaper)
+        .join(ExamPaper, ExamPaper.id == PlanExamPaper.paper_id)
+        .where(PlanExamPaper.plan_id.in_(plan_ids))
+    )).all()
+    return {pe.plan_id: paper for pe, paper in rows}
+
+
+@router.get("/training/plans/{plan_id}/exam-paper", response_model=dict)
+async def get_plan_paper(
+    plan_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """查看计划挂接的试卷元信息（不含答案）。"""
+    if not principal.has_permission("training:read"):
+        raise Forbidden("training:read")
+    m = await _get_plan_paper_map(db, [plan_id])
+    paper = m.get(plan_id)
+    if paper is None:
+        raise NotFound("该计划还没有挂接考试试卷。")
+    return {
+        "paper_id": paper.id, "title": paper.title,
+        "question_count": len(json.loads(paper.question_ids)),
+    }

@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Descriptions, Form, Input,
+  Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
   Modal, Select, Space, Spin, Statistic, Table, Tag, Tabs, Typography,
 } from 'antd'
 import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -56,6 +56,12 @@ export default function PortalPage() {
   const [training, setTraining] = useState<MyTraining[]>([])
   const [catalog, setCatalog] = useState<TrainingCatalogItem[]>([])
   const [enrolling, setEnrolling] = useState<number | null>(null)
+  // W13 反馈⑫：员工端考试
+  const [exam, setExam] = useState<Awaited<ReturnType<typeof portalApi.getMyExam>> | null>(null)
+  const [examOpen, setExamOpen] = useState(false)
+  const [examAnswers, setExamAnswers] = useState<Record<string, string>>({})
+  const [examResult, setExamResult] = useState<{ score: number; correct: number; total: number } | null>(null)
+  const [examLoading, setExamLoading] = useState(false)
   const [enrollment, setEnrollment] = useState<{
     policy_name?: string
     declared_base?: string
@@ -134,15 +140,82 @@ export default function PortalPage() {
     }
   }
 
+  /* W13 反馈⑧：按申请类型收集结构化表单字段（随 form_snapshot 供审批人查看与条件分支求值） */
+  const buildApplyDetail = (values: Record<string, unknown>): Record<string, unknown> => {
+    const t = String(values.request_type)
+    const detail: Record<string, unknown> = {}
+    if (values.detail) detail.note = String(values.detail)
+    if (t === 'leave') {
+      detail.leave_type = String(values.leave_type ?? 'personal')
+      detail.start_date = values.leave_start ? String(values.leave_start) : undefined
+      detail.end_date = values.leave_end ? String(values.leave_end) : undefined
+      detail.days = values.leave_days != null ? Number(values.leave_days) : undefined
+    } else if (t === 'overtime') {
+      detail.ot_date = values.ot_date ? String(values.ot_date) : undefined
+      detail.start_time = values.ot_start ? String(values.ot_start) : undefined
+      detail.end_time = values.ot_end ? String(values.ot_end) : undefined
+      detail.hours = values.ot_hours != null ? Number(values.ot_hours) : undefined
+      detail.ot_kind = String(values.ot_kind ?? 'workday')
+    } else if (t === 'business_trip') {
+      detail.destination = values.trip_destination ? String(values.trip_destination) : undefined
+      detail.start_date = values.trip_start ? String(values.trip_start) : undefined
+      detail.end_date = values.trip_end ? String(values.trip_end) : undefined
+    } else if (t === 'outing') {
+      detail.destination = values.outing_destination ? String(values.outing_destination) : undefined
+      detail.date = values.outing_date ? String(values.outing_date) : undefined
+      detail.start_time = values.outing_start ? String(values.outing_start) : undefined
+      detail.end_time = values.outing_end ? String(values.outing_end) : undefined
+    } else if (t === 'compensatory') {
+      detail.date = values.comp_date ? String(values.comp_date) : undefined
+      detail.hours = values.comp_hours != null ? Number(values.comp_hours) : undefined
+    } else if (t === 'punch_correction') {
+      detail.date = values.punch_date ? String(values.punch_date) : undefined
+      detail.punch_type = String(values.punch_type ?? 'punch_in')
+      detail.time = values.punch_time ? String(values.punch_time) : undefined
+    }
+    return detail
+  }
+
+  /* W13 反馈⑫：开始考试 */
+  const startExam = async (planId: number) => {
+    setExamLoading(true)
+    try {
+      const data = await portalApi.getMyExam(planId)
+      setExam(data)
+      setExamAnswers({})
+      setExamResult(null)
+      setExamOpen(true)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '加载考试失败')
+    } finally {
+      setExamLoading(false)
+    }
+  }
+
+  const submitExam = async () => {
+    if (!exam) return
+    setBusy(true)
+    try {
+      const res = await portalApi.submitMyExam(exam.plan_id, {
+        answers: examAnswers,
+      })
+      setExamResult({ score: res.score, correct: res.correct_count, total: res.total_questions })
+      toast.success(res.message)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '交卷失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const submitApply = async (values: Record<string, unknown>) => {
     setBusy(true)
     try {
       const res = await portalApi.createRequest({
         request_type: String(values.request_type),
         title: String(values.title),
-        detail: values.detail
-          ? { note: String(values.detail) }
-          : {},
+        detail: buildApplyDetail(values),
       })
       if (res.idempotent) {
         toast.info(res.message)
@@ -510,11 +583,23 @@ export default function PortalPage() {
                           <div style={{ fontSize: 12, color: '#8c8c8c', marginTop: 2 }}>
                             {c.training_date} {c.location ? `· ${c.location}` : ''}
                             · {c.duration_hours} 学时
+                            {c.lecturer ? ` · 讲师 ${c.lecturer}` : ''}
                             · 名额 {c.seats_left}/{c.capacity}
                           </div>
                         </div>
                         {c.enrolled_by_me ? (
-                          <Tag color="cyan">已报名</Tag>
+                          <Space size={4}>
+                            <Tag color="cyan">已报名</Tag>
+                            <Button
+                              size="small"
+                              type="primary"
+                              ghost
+                              loading={examLoading}
+                              onClick={() => void startExam(c.plan_id)}
+                            >
+                              开始考试
+                            </Button>
+                          </Space>
                         ) : (
                           <Button
                             type="primary" size="small"
@@ -675,6 +760,9 @@ export default function PortalPage() {
               options={[
                 { value: 'leave', label: '请假' },
                 { value: 'overtime', label: '加班' },
+                { value: 'business_trip', label: '出差' },
+                { value: 'outing', label: '外出' },
+                { value: 'compensatory', label: '调休' },
                 { value: 'punch_correction', label: '补卡' },
               ]}
               placeholder="选择申请类型"
@@ -690,10 +778,212 @@ export default function PortalPage() {
           >
             <Input placeholder="如：10月20日事假" />
           </Form.Item>
+          {/* W13 反馈⑧：不同申请类型有不同的表单内容 */}
+          <Form.Item noStyle shouldUpdate={(p, c) => p.request_type !== c.request_type}>
+            {({ getFieldValue }) => {
+              const t = getFieldValue('request_type')
+              if (t === 'leave') {
+                return (
+                  <>
+                    <Form.Item name="leave_type" label="假别" initialValue="personal">
+                      <Select options={[
+                        { value: 'sick', label: '病假' },
+                        { value: 'personal', label: '事假' },
+                        { value: 'annual', label: '年假' },
+                        { value: 'marriage', label: '婚假' },
+                        { value: 'maternity', label: '产假' },
+                        { value: 'paternity', label: '陪产假' },
+                        { value: 'bereavement', label: '丧假' },
+                      ]} />
+                    </Form.Item>
+                    <Space size={12}>
+                      <Form.Item name="leave_start" label="开始日期">
+                        <Input type="date" />
+                      </Form.Item>
+                      <Form.Item name="leave_end" label="结束日期">
+                        <Input type="date" />
+                      </Form.Item>
+                      <Form.Item name="leave_days" label="天数">
+                        <InputNumber min={0.5} max={366} step={0.5} />
+                      </Form.Item>
+                    </Space>
+                  </>
+                )
+              }
+              if (t === 'overtime') {
+                return (
+                  <>
+                    <Space size={12}>
+                      <Form.Item name="ot_date" label="加班日期">
+                        <Input type="date" />
+                      </Form.Item>
+                      <Form.Item name="ot_start" label="开始时间">
+                        <Input type="time" />
+                      </Form.Item>
+                      <Form.Item name="ot_end" label="结束时间">
+                        <Input type="time" />
+                      </Form.Item>
+                    </Space>
+                    <Space size={12}>
+                      <Form.Item name="ot_hours" label="加班时数">
+                        <InputNumber min={0.5} max={24} step={0.5} addonAfter="小时" />
+                      </Form.Item>
+                      <Form.Item name="ot_kind" label="加班类型" initialValue="workday">
+                        <Select style={{ width: 150 }} options={[
+                          { value: 'workday', label: '工作日延时' },
+                          { value: 'restday', label: '休息日加班' },
+                          { value: 'holiday', label: '法定节假日加班' },
+                        ]} />
+                      </Form.Item>
+                    </Space>
+                  </>
+                )
+              }
+              if (t === 'business_trip') {
+                return (
+                  <Space size={12} wrap>
+                    <Form.Item name="trip_destination" label="目的地">
+                      <Input placeholder="如：上海出差" />
+                    </Form.Item>
+                    <Form.Item name="trip_start" label="开始日期">
+                      <Input type="date" />
+                    </Form.Item>
+                    <Form.Item name="trip_end" label="结束日期">
+                      <Input type="date" />
+                    </Form.Item>
+                  </Space>
+                )
+              }
+              if (t === 'outing') {
+                return (
+                  <Space size={12} wrap>
+                    <Form.Item name="outing_destination" label="目的地">
+                      <Input placeholder="如：客户现场" />
+                    </Form.Item>
+                    <Form.Item name="outing_date" label="日期">
+                      <Input type="date" />
+                    </Form.Item>
+                    <Form.Item name="outing_start" label="开始时间">
+                      <Input type="time" />
+                    </Form.Item>
+                    <Form.Item name="outing_end" label="结束时间">
+                      <Input type="time" />
+                    </Form.Item>
+                  </Space>
+                )
+              }
+              if (t === 'compensatory') {
+                return (
+                  <Space size={12}>
+                    <Form.Item name="comp_date" label="调休日期">
+                      <Input type="date" />
+                    </Form.Item>
+                    <Form.Item name="comp_hours" label="调休时数">
+                      <InputNumber min={0.5} max={8} step={0.5} addonAfter="小时" />
+                    </Form.Item>
+                  </Space>
+                )
+              }
+              if (t === 'punch_correction') {
+                return (
+                  <Space size={12}>
+                    <Form.Item name="punch_date" label="补卡日期">
+                      <Input type="date" />
+                    </Form.Item>
+                    <Form.Item name="punch_type" label="补卡类型" initialValue="punch_in">
+                      <Select style={{ width: 120 }} options={[
+                        { value: 'punch_in', label: '上班卡' },
+                        { value: 'punch_out', label: '下班卡' },
+                      ]} />
+                    </Form.Item>
+                    <Form.Item name="punch_time" label="补卡时间">
+                      <Input type="time" />
+                    </Form.Item>
+                  </Space>
+                )
+              }
+              return null
+            }}
+          </Form.Item>
           <Form.Item name="detail" label="说明（可选）">
             <Input.TextArea rows={3} placeholder="补充说明将随申请单提交给审批人" />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* W13 反馈⑫：员工考试弹窗 */}
+      <Modal
+        title={exam ? `考试：${exam.plan_title}` : '考试'}
+        open={examOpen}
+        onCancel={() => setExamOpen(false)}
+        footer={
+          examResult ? (
+            <Button type="primary" onClick={() => setExamOpen(false)}>完成</Button>
+          ) : (
+            <Space>
+              <Button onClick={() => setExamOpen(false)}>取消</Button>
+              <Button
+                type="primary"
+                loading={busy}
+                disabled={Object.keys(examAnswers).length === 0}
+                onClick={() => void submitExam()}
+              >
+                交卷
+              </Button>
+            </Space>
+          )
+        }
+        width={640}
+        destroyOnClose
+      >
+        {exam && (
+          <>
+            <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
+              试卷「{exam.paper_title}」· 共 {exam.question_count} 题 · 交卷后自动判分
+            </Text>
+            {examResult ? (
+              <div style={{ textAlign: 'center', padding: '24px 0' }}>
+                <Statistic
+                  title="考试成绩"
+                  value={examResult.score}
+                  suffix="分"
+                  valueStyle={{
+                    color: examResult.score >= 60 ? '#389e0d' : '#cf1322',
+                    fontSize: 40,
+                  }}
+                />
+                <Text type="secondary">
+                  答对 {examResult.correct}/{examResult.total} 题，成绩已同步到「我的培训记录」。
+                </Text>
+              </div>
+            ) : (
+              exam.questions.map((q, qi) => (
+                <div key={q.id} style={{ marginBottom: 16 }}>
+                  <Text strong>{qi + 1}. {q.stem}</Text>
+                  <div style={{ marginTop: 6 }}>
+                    {(q.options ?? []).map((opt) => {
+                      const label = opt.split('.')[0]?.trim() || opt
+                      const selected = examAnswers[String(q.id)] === label
+                      return (
+                        <Button
+                          key={opt}
+                          size="small"
+                          type={selected ? 'primary' : 'default'}
+                          style={{ marginRight: 8, marginBottom: 6 }}
+                          onClick={() =>
+                            setExamAnswers((prev) => ({ ...prev, [String(q.id)]: label }))
+                          }
+                        >
+                          {opt}
+                        </Button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
+          </>
+        )}
       </Modal>
 
       {/* 工资条明细 */}

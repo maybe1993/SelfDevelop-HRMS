@@ -1,8 +1,10 @@
 /**
- * 班次设置页（W12 用户反馈⑩）：考勤班次独立配置入口。
+ * 班次设置页（W12 用户反馈⑩：独立配置入口；W13 反馈①：时间化录入）。
  *
- * 从考勤工作台中拆出——班次是基础数据，不该藏在个人工作台里。
- * 支持：新增（含弹性/不定时/休班次、多班段）、停用（软删，不破坏历史排班）。
+ * W13 变化：上班/下班时间改为 HH:MM 时间录入 + 归属日下拉
+ * （前一天/当天/后一天，默认当天），不再让用户填「自 00:00 起的分钟数」。
+ * 下班归属日选「后一天」即表达跨天班次（如夜班 22:00–06:00）。
+ * 提交时换算为引擎分钟数（归属偏移 × 1440 + HH:MM 分钟）。
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -19,6 +21,33 @@ const { Text } = Typography
 
 const KIND_LABEL: Record<string, string> = {
   fixed: '固定', flexible: '弹性', free: '不定时', rest: '休',
+}
+
+const DAY_OFFSET_OPTIONS = [
+  { value: -1, label: '前一天' },
+  { value: 0, label: '当天' },
+  { value: 1, label: '后一天' },
+]
+
+const OFFSET_LABEL: Record<number, string> = { [-1]: '前一天', 0: '当天', 1: '后一天' }
+
+/** "HH:MM" → 分钟数（相对当日 00:00） */
+function minutesOfTime(t: string): number {
+  const parts = String(t).split(':')
+  const h = Number(parts[0] ?? 0)
+  const m = Number(parts[1] ?? 0)
+  return h * 60 + m
+}
+
+/**
+ * (归属日偏移, HH:MM) → 引擎分钟数。
+ * 当天 = HH:MM 原值；后一天 = +1440（>1440 表达跨日，引擎已支持）；
+ * 前一天 = 按跨日班次表达（引擎 end<start +1440 处理），分钟数取当日值。
+ */
+function toEngineMinute(offset: number, t: string): number {
+  const base = minutesOfTime(t)
+  if (offset === 1) return base + 1440
+  return base
 }
 
 export default function ShiftSettingsPage() {
@@ -44,17 +73,32 @@ export default function ShiftSettingsPage() {
 
   useEffect(() => { void load() }, [load])
 
+  const openCreate = () => {
+    form.resetFields()
+    form.setFieldsValue({
+      shift_kind: 'fixed',
+      start_offset: 0,
+      end_offset: 0,
+      late_tolerance_minutes: 0,
+      early_tolerance_minutes: 0,
+    })
+    setModalOpen(true)
+  }
+
   const createShift = async (values: Record<string, unknown>) => {
     setBusy(true)
     try {
-      const hhmm = (v: unknown, fallback = '00:00') => String(v ?? fallback)
+      const startOffset = Number(values.start_offset ?? 0)
+      const endOffset = Number(values.end_offset ?? 0)
+      const startTime = String(values.start_time ?? '09:00')
+      const endTime = String(values.end_time ?? '18:00')
       // 多班段（W11）：收集班段编辑器里非空的行
       const segs: { start: string; end: string; kind: string; punch: string }[] = []
       if (Array.isArray(values.segments)) {
         for (const s of values.segments as Record<string, string>[]) {
           if (s && s.start && s.end) {
             segs.push({
-              start: hhmm(s.start), end: hhmm(s.end),
+              start: String(s.start), end: String(s.end),
               kind: s.kind ?? 'work',
               punch: s.punch ?? 'required',
             })
@@ -65,8 +109,10 @@ export default function ShiftSettingsPage() {
       await schedulingApi.createShift({
         code: String(values.code),
         name: String(values.name),
-        start_minute: Number(values.start_minute),
-        end_minute: Number(values.end_minute),
+        start_minute: toEngineMinute(startOffset, startTime),
+        end_minute: toEngineMinute(endOffset, endTime),
+        start_day_offset: startOffset,
+        end_day_offset: endOffset,
         break_start_minute:
           values.break_start_minute === undefined ? null : Number(values.break_start_minute),
         break_end_minute:
@@ -116,14 +162,28 @@ export default function ShiftSettingsPage() {
         k && k !== 'fixed' ? <Tag color="blue">{KIND_LABEL[k] ?? k}</Tag> : <Tag>固定</Tag>,
     },
     {
-      title: '时段', width: 180,
+      title: '时段', width: 230,
       render: (_, r: Shift) => (
         <Space>
-          <span>{formatMinute(r.start_minute)}</span>
+          <span>
+            {(r.start_day_offset ?? 0) !== 0 && (
+              <Text type="secondary" style={{ fontSize: 12, marginRight: 4 }}>
+                {OFFSET_LABEL[r.start_day_offset ?? 0]}
+              </Text>
+            )}
+            {formatMinute(r.start_minute)}
+          </span>
           <Text type="secondary">→</Text>
-          <span>{formatMinute(r.end_minute)}</span>
+          <span>
+            {(r.end_day_offset ?? 0) !== 0 && (
+              <Text type="secondary" style={{ fontSize: 12, marginRight: 4 }}>
+                {OFFSET_LABEL[r.end_day_offset ?? 0]}
+              </Text>
+            )}
+            {formatMinute(r.end_minute)}
+          </span>
           {r.crosses_midnight && (
-            <Tooltip title="该班次跨日，下班时间属于次日；工时归属开始日">
+            <Tooltip title="跨天班次：下班时间归属另一天">
               <Tag color="purple">跨日</Tag>
             </Tooltip>
           )}
@@ -165,11 +225,11 @@ export default function ShiftSettingsPage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="班次设置"
-        description="班次是考勤计算的基础：迟到/早退/加班都依据班次时段与容忍参数。修改班次后请在考勤工作台「重新计算」。"
+        description="班次是考勤计算的基础：迟到/早退/加班都依据班次时段与容忍参数。跨天班次（如夜班 22:00–06:00）请把下班归属日选为「后一天」。修改班次后请在考勤工作台「重新计算」。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               新增班次
             </Button>
           </Space>
@@ -200,6 +260,7 @@ export default function ShiftSettingsPage() {
         confirmLoading={busy}
         okText="创建"
         width={640}
+        destroyOnClose
       >
         <Form form={form} layout="vertical" onFinish={createShift}>
           <Row gutter={12}>
@@ -247,35 +308,39 @@ export default function ShiftSettingsPage() {
             }
           </Form.Item>
           <Row gutter={12}>
-            <Col span={12}>
+            <Col span={9}>
               <Form.Item
-                name="start_minute"
-                label="上班时间（自 00:00 起分钟数）"
-                rules={[{ required: true, message: '请填写上班时间' }]}
+                name="start_time"
+                label="上班时间"
+                rules={[
+                  { required: true, message: '请选择上班时间' },
+                  { pattern: /^([01]\d|2[0-3]):[0-5]\d$/, message: '格式 HH:MM' },
+                ]}
               >
-                <InputNumber min={0} max={2880} style={{ width: '100%' }} addonAfter="分" />
+                <Input type="time" step={60} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col span={6}>
+              <Form.Item name="start_offset" label="归属日" initialValue={0}>
+                <Select options={DAY_OFFSET_OPTIONS} />
+              </Form.Item>
+            </Col>
+            <Col span={9}>
               <Form.Item
-                name="end_minute"
+                name="end_time"
                 label="下班时间"
-                rules={[{ required: true, message: '请填写下班时间' }]}
-                extra="小于上班时间表示跨日"
+                rules={[
+                  { required: true, message: '请选择下班时间' },
+                  { pattern: /^([01]\d|2[0-3]):[0-5]\d$/, message: '格式 HH:MM' },
+                ]}
               >
-                <InputNumber min={0} max={2880} style={{ width: '100%' }} addonAfter="分" />
+                <Input type="time" step={60} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
-          </Row>
-          <Row gutter={12}>
-            <Col span={12}>
-              <Form.Item name="break_start_minute" label="休息开始">
-                <InputNumber min={0} max={2880} style={{ width: '100%' }} addonAfter="分" />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="break_end_minute" label="休息结束">
-                <InputNumber min={0} max={2880} style={{ width: '100%' }} addonAfter="分" />
+            <Col span={6}>
+              <Form.Item name="end_offset" label="归属日" initialValue={0}
+                extra="跨天选「后一天」">
+                <Select options={DAY_OFFSET_OPTIONS} />
               </Form.Item>
             </Col>
           </Row>
@@ -294,7 +359,7 @@ export default function ShiftSettingsPage() {
           <Alert
             type="info"
             showIcon
-            message="标准工时自动计算。两段式上班（如 8-12 + 13-17）可直接用「上班+休息」表达。"
+            message="标准工时自动计算。跨天班次（如夜班 22:00–06:00）把下班归属日选为「后一天」即可；两段式上班（如 8-12 + 13-17）可直接用「上班+休息」表达。"
           />
         </Form>
       </Modal>

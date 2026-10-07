@@ -12,22 +12,26 @@
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+import json
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.api.scheduling import _split_by_break, _to_shift, ShiftCreate
 from app.models.attendance import (
+    AttendanceMonthSummary,
     AttendanceShift,
     DailyAttendance,
     HolidayCalendar,
+    LeaveQuota,
     LeaveRecord,
     LeaveType,
+    OvertimeRule,
     PunchRecord,
     ShiftSchedule,
 )
@@ -422,6 +426,23 @@ class LeaveTypeCreate(BaseModel):
     advance_notice_days: int = Field(default=0, ge=0, le=90,
                                      description="需提前申请天数，0=不限制")
     require_proof: bool = False
+    # W13 反馈③④⑤⑥：额度计算方式 / 调休 / 公休
+    quota_calc_mode: str = Field(default="none", pattern="^(none|fixed|tenure)$",
+                                 description="none无额度/fixed固定额度/tenure按司龄计算")
+    annual_tenure_rules: list[dict] | None = Field(
+        default=None, max_length=20,
+        description='司龄分档 [{"years":1,"days":5},...]，tenure 模式使用',
+    )
+    special_kind: str = Field(default="normal", pattern="^(normal|compensatory)$",
+                              description="normal普通/compensatory调休（额度来自加班）")
+    ot_type_scope: str | None = Field(default=None, pattern="^(all|workday|restday|holiday)$",
+                                      description="调休可抵扣的加班类型")
+    ot_to_leave_ratio: float = Field(default=1.0, ge=0.1, le=10,
+                                     description="加班时长→调休时长比例")
+    expiry_months: int = Field(default=0, ge=0, le=120,
+                               description="额度有效期（月），0=不过期")
+    is_public_rest: bool = Field(default=False,
+                                 description="公休：额度随排班休息日，不参与请假扣薪")
     remark: str | None = Field(default=None, max_length=200)
 
 
@@ -443,6 +464,15 @@ async def list_leave_types(db: DbSession, principal: CurrentPrincipal) -> list[d
             "max_continuous_days": float(r.max_continuous_days or 0),
             "advance_notice_days": r.advance_notice_days,
             "require_proof": r.require_proof,
+            "quota_calc_mode": r.quota_calc_mode or "none",
+            "annual_tenure_rules": (
+                json.loads(r.annual_tenure_rules) if r.annual_tenure_rules else None
+            ),
+            "special_kind": r.special_kind or "normal",
+            "ot_type_scope": r.ot_type_scope,
+            "ot_to_leave_ratio": float(r.ot_to_leave_ratio or 1),
+            "expiry_months": r.expiry_months or 0,
+            "is_public_rest": bool(r.is_public_rest),
             "remark": r.remark, "status": r.status,
         }
         for r in rows
@@ -468,6 +498,16 @@ async def create_leave_type(
         max_continuous_days=Decimal(str(payload.max_continuous_days)),
         advance_notice_days=payload.advance_notice_days,
         require_proof=payload.require_proof,
+        quota_calc_mode=payload.quota_calc_mode,
+        annual_tenure_rules=(
+            json.dumps(payload.annual_tenure_rules, ensure_ascii=False)
+            if payload.annual_tenure_rules else None
+        ),
+        special_kind=payload.special_kind,
+        ot_type_scope=payload.ot_type_scope if payload.special_kind == "compensatory" else None,
+        ot_to_leave_ratio=Decimal(str(payload.ot_to_leave_ratio)),
+        expiry_months=payload.expiry_months,
+        is_public_rest=payload.is_public_rest,
         remark=payload.remark,
     )
     db.add(row)
@@ -505,6 +545,16 @@ async def update_leave_type(
     row.max_continuous_days = Decimal(str(payload.max_continuous_days))
     row.advance_notice_days = payload.advance_notice_days
     row.require_proof = payload.require_proof
+    row.quota_calc_mode = payload.quota_calc_mode
+    row.annual_tenure_rules = (
+        json.dumps(payload.annual_tenure_rules, ensure_ascii=False)
+        if payload.annual_tenure_rules else None
+    )
+    row.special_kind = payload.special_kind
+    row.ot_type_scope = payload.ot_type_scope if payload.special_kind == "compensatory" else None
+    row.ot_to_leave_ratio = Decimal(str(payload.ot_to_leave_ratio))
+    row.expiry_months = payload.expiry_months
+    row.is_public_rest = payload.is_public_rest
     row.remark = payload.remark
     await db.commit()
     return {"id": row.id, "message": f"假期类型「{row.name}」已保存。"}
@@ -580,3 +630,395 @@ async def load_approved_leave_minutes(
                 out[(r.employee_id, day)] = r.end_minute - r.start_minute
         day = date.fromordinal(day.toordinal() + 1)
     return out
+
+
+# ---------- W13 反馈④⑤⑩：假期额度（计算/发放/查看）与考勤月报 ----------
+
+class QuotaGrantItem(BaseModel):
+    employee_id: int
+    leave_type: str = Field(min_length=1, max_length=24)
+    granted_days: float = Field(ge=0, le=366)
+    remark: str | None = Field(default=None, max_length=300)
+
+
+class QuotaGrantRequest(BaseModel):
+    year: int = Field(ge=2000, le=2100)
+    items: list[QuotaGrantItem] = Field(min_length=1, max_length=500)
+
+
+def _leave_quota_row_out(r, name_map: dict[str, str]) -> dict:
+    return {
+        "id": r.id, "employee_id": r.employee_id,
+        "leave_type": r.leave_type,
+        "leave_type_label": name_map.get(r.leave_type, r.leave_type),
+        "year": r.year,
+        "granted_days": float(r.granted_days),
+        "used_days": float(r.used_days),
+        "remaining_days": float(r.granted_days - r.used_days),
+        "source": r.source,
+        "remark": r.remark,
+    }
+
+
+@router.get("/attendance/leave-quotas", response_model=dict)
+async def list_leave_quotas(
+    db: DbSession, principal: CurrentPrincipal,
+    year: int = Query(..., ge=2000, le=2100),
+    leave_type: str | None = Query(default=None, max_length=24),
+    employee_id: int | None = Query(default=None),
+) -> dict:
+    """假期额度账本（反馈⑩：额度报表；反馈④⑤：额度的计算与占用）。"""
+    if not principal.has_permission("leave:read"):
+        raise Forbidden("leave:read")
+    conds = [LeaveQuota.year == year]
+    if leave_type:
+        conds.append(LeaveQuota.leave_type == leave_type)
+    if employee_id is not None:
+        conds.append(LeaveQuota.employee_id == employee_id)
+    rows = (await db.execute(
+        select(LeaveQuota).where(*conds).order_by(LeaveQuota.employee_id, LeaveQuota.leave_type)
+    )).scalars().all()
+    name_map = {r.key: r.name for r in (
+        await db.execute(select(LeaveType))).scalars().all()}
+    return {"items": [_leave_quota_row_out(r, name_map) for r in rows]}
+
+
+@router.post("/attendance/leave-quotas/grant", response_model=dict)
+async def grant_leave_quotas(
+    payload: QuotaGrantRequest, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """发放额度（手工/固定，upsert 同员工同假类同年）。"""
+    if not principal.has_permission("leave:write"):
+        raise Forbidden("leave:write")
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+    count = 0
+    for it in payload.items:
+        stmt = pg_insert(LeaveQuota).values(
+            employee_id=it.employee_id, leave_type=it.leave_type,
+            year=payload.year, granted_days=Decimal(str(it.granted_days)),
+            source="manual", remark=it.remark,
+        ).on_conflict_do_update(
+            index_elements=["employee_id", "leave_type", "year"],
+            set_={"granted_days": pg_insert(LeaveQuota).excluded.granted_days,
+                  "remark": pg_insert(LeaveQuota).excluded.remark},
+        )
+        await db.execute(stmt)
+        count += 1
+    await db.commit()
+    return {"count": count, "message": f"已发放/更新 {count} 条 {payload.year} 年度额度"}
+
+
+@router.post("/attendance/leave-quotas/calculate-annual", response_model=dict)
+async def calculate_annual_quota(
+    db: DbSession, principal: CurrentPrincipal,
+    year: int = Query(..., ge=2000, le=2100),
+) -> dict:
+    """按司龄自动计算年假额度（反馈④：年假额度有计算依据）。
+
+    对所有在职员工：取 quota_calc_mode=tenure 的假期类型，
+    按入职日期满 N 年匹配分档，upsert 额度（source=tenure）。
+    """
+    if not principal.has_permission("leave:write"):
+        raise Forbidden("leave:write")
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+    from app.models.system import Employee
+    from app.services.leave_quota import annual_quota_by_tenure, parse_tenure_rules
+
+    tenure_types = (await db.execute(
+        select(LeaveType).where(
+            LeaveType.quota_calc_mode == "tenure", LeaveType.status == "active",
+        )
+    )).scalars().all()
+    if not tenure_types:
+        raise NotFound("没有配置「按司龄计算」的假期类型。请先在假期类型中设置额度计算方式。")
+    employees = (await db.execute(
+        select(Employee).where(Employee.status.in_(("probation", "active")))
+    )).scalars().all()
+    count = 0
+    for emp in employees:
+        hire = emp.hire_date.date() if isinstance(emp.hire_date, datetime) else emp.hire_date
+        for lt in tenure_types:
+            rules = parse_tenure_rules(lt.annual_tenure_rules)
+            if not rules:
+                continue
+            days = annual_quota_by_tenure(hire, rules, on_date=date(year, 1, 1))
+            stmt = pg_insert(LeaveQuota).values(
+                employee_id=emp.id, leave_type=lt.key, year=year,
+                granted_days=days, source="tenure",
+                remark=f"按司龄自动计算（入职 {hire}）",
+            ).on_conflict_do_update(
+                index_elements=["employee_id", "leave_type", "year"],
+                set_={"granted_days": pg_insert(LeaveQuota).excluded.granted_days,
+                      "source": "tenure",
+                      "remark": pg_insert(LeaveQuota).excluded.remark},
+            )
+            await db.execute(stmt)
+            count += 1
+    await db.commit()
+    return {
+        "count": count,
+        "message": f"已按司龄计算 {len(employees)} 名员工的 {count} 条额度（{year} 年度）",
+    }
+
+
+@router.get("/attendance/monthly-report", response_model=dict)
+async def monthly_report(
+    db: DbSession, principal: CurrentPrincipal,
+    period: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    keyword: str | None = Query(default=None, max_length=64),
+) -> dict:
+    """考勤月报（反馈⑩）：员工 × 月份汇总（含按假别请假分类）。"""
+    if not principal.has_permission("attendance:read"):
+        raise Forbidden("attendance:read")
+
+    from app.models.system import Department, Employee
+
+    conds = [AttendanceMonthSummary.period == period]
+    if keyword:
+        like = f"%{keyword}%"
+        conds.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
+    rows = (await db.execute(
+        select(AttendanceMonthSummary, Employee, Department)
+        .join(Employee, Employee.id == AttendanceMonthSummary.employee_id)
+        .outerjoin(Department, Department.id == Employee.department_id)
+        .where(*conds)
+        .order_by(Employee.employee_no)
+    )).all()
+    items = []
+    for s, e, d in rows:
+        items.append({
+            "employee_id": s.employee_id,
+            "employee_name": e.name,
+            "employee_no": e.employee_no,
+            "department_name": d.name if d else None,
+            "period": s.period,
+            "should_come_days": float(s.should_come_days),
+            "actual_days": float(s.actual_days),
+            "workday_ot_minutes": s.workday_ot_minutes,
+            "restday_ot_minutes": s.restday_ot_minutes,
+            "holiday_ot_minutes": s.holiday_ot_minutes,
+            "late_minutes": s.late_minutes,
+            "early_leave_minutes": s.early_leave_minutes,
+            "absent_days": float(s.absent_days),
+            "missing_punch_days": s.missing_punch_days,
+            "leave_days_by_type": (
+                json.loads(s.leave_days_by_type) if s.leave_days_by_type else {}
+            ),
+        })
+    return {"period": period, "items": items}
+
+
+@router.post("/attendance/monthly-report/generate", response_model=dict)
+async def generate_monthly_report(
+    db: DbSession, principal: CurrentPrincipal,
+    period: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+) -> dict:
+    """生成/刷新指定月份的考勤月报（幂等 upsert）。
+
+    聚合 daily_attendance + 已批准请假（按假别分类）。
+    """
+    if not principal.has_permission("attendance:calculate"):
+        raise Forbidden("attendance:calculate")
+
+    from datetime import date as _date
+
+    from app.services.leave_quota import period_bounds
+
+    start, end = period_bounds(period)
+    day_rows = (await db.execute(
+        select(DailyAttendance).where(
+            DailyAttendance.work_date >= start,
+            DailyAttendance.work_date <= end,
+        )
+    )).scalars().all()
+    leave_rows = (await db.execute(
+        select(LeaveRecord).where(
+            LeaveRecord.status == "approved",
+            LeaveRecord.start_date <= end,
+            LeaveRecord.end_date >= start,
+        )
+    )).scalars().all()
+
+    # 聚合日表
+    agg: dict[int, dict] = {}
+    for r in day_rows:
+        a = agg.setdefault(r.employee_id, {
+            "std": 0, "act": 0, "wd_ot": 0, "rd_ot": 0, "h_ot": 0,
+            "late": 0, "early": 0, "absent": 0, "missing": 0, "should": 0,
+        })
+        if r.standard_minutes > 0:
+            a["should"] += 1
+        a["std"] += r.standard_minutes
+        a["act"] += r.actual_minutes
+        a["wd_ot"] += r.workday_ot_minutes
+        a["rd_ot"] += r.restday_ot_minutes
+        a["h_ot"] += r.holiday_ot_minutes
+        a["late"] += r.late_minutes
+        a["early"] += r.early_leave_minutes
+        if r.is_absent:
+            a["absent"] += 1
+        if r.is_missing_punch:
+            a["missing"] += 1
+    # 出勤天数：按 8h = 1 天折算（不足一天按比例，保留 1 位小数）
+    daily_work_minutes = 480
+    for a in agg.values():
+        a["actual_days"] = round(a["act"] / daily_work_minutes, 1)
+
+    # 按假别请假天数
+    leave_days: dict[int, dict[str, float]] = {}
+    for lv in leave_rows:
+        days = float(lv.leave_days) or 0
+        # 只计入落在该月的天数（跨月按整单天数近似：起止均月内则全计）
+        if lv.start_date >= start and lv.end_date <= end:
+            d = days
+        else:
+            overlap_start = max(lv.start_date, start)
+            overlap_end = min(lv.end_date, end)
+            span = (overlap_end - overlap_start).days + 1
+            total = (lv.end_date - lv.start_date).days + 1
+            d = round(days * span / max(1, total), 2)
+        if d > 0:
+            leave_days.setdefault(lv.employee_id, {})
+            leave_days[lv.employee_id][lv.leave_type] = round(
+                leave_days[lv.employee_id].get(lv.leave_type, 0) + d, 2)
+
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+    now = _date.today()
+    emp_ids = set(agg) | set(leave_days)
+    count = 0
+    for emp_id in emp_ids:
+        a = agg.get(emp_id, {})
+        ld = json.dumps(leave_days.get(emp_id, {}), ensure_ascii=False)
+        stmt = pg_insert(AttendanceMonthSummary).values(
+            employee_id=emp_id, period=period,
+            should_come_days=Decimal(str(a.get("should", 0))),
+            actual_days=Decimal(str(a.get("actual_days", 0))),
+            workday_ot_minutes=a.get("wd_ot", 0),
+            restday_ot_minutes=a.get("rd_ot", 0),
+            holiday_ot_minutes=a.get("h_ot", 0),
+            late_minutes=a.get("late", 0),
+            early_leave_minutes=a.get("early", 0),
+            absent_days=Decimal(str(a.get("absent", 0))),
+            missing_punch_days=a.get("missing", 0),
+            leave_days_by_type=ld,
+            calculated_at=None,
+        ).on_conflict_do_update(
+            index_elements=["employee_id", "period"],
+            set_={
+                "should_come_days": pg_insert(AttendanceMonthSummary).excluded.should_come_days,
+                "actual_days": pg_insert(AttendanceMonthSummary).excluded.actual_days,
+                "workday_ot_minutes": pg_insert(AttendanceMonthSummary).excluded.workday_ot_minutes,
+                "restday_ot_minutes": pg_insert(AttendanceMonthSummary).excluded.restday_ot_minutes,
+                "holiday_ot_minutes": pg_insert(AttendanceMonthSummary).excluded.holiday_ot_minutes,
+                "late_minutes": pg_insert(AttendanceMonthSummary).excluded.late_minutes,
+                "early_leave_minutes": pg_insert(AttendanceMonthSummary).excluded.early_leave_minutes,
+                "absent_days": pg_insert(AttendanceMonthSummary).excluded.absent_days,
+                "missing_punch_days": pg_insert(AttendanceMonthSummary).excluded.missing_punch_days,
+                "leave_days_by_type": pg_insert(AttendanceMonthSummary).excluded.leave_days_by_type,
+            },
+        )
+        await db.execute(stmt)
+        count += 1
+    await db.commit()
+    return {"count": count, "period": period,
+            "message": f"月报已生成/刷新：{period}，{count} 名员工（重复执行结果一致）"}
+
+
+# ---------- W13 反馈⑨：加班规则管理 ----------
+
+class OvertimeRuleIn(BaseModel):
+    code: str = Field(min_length=1, max_length=32, pattern="^[a-z][a-z0-9_]*$")
+    name: str = Field(min_length=1, max_length=64)
+    rule_type: str = Field(pattern="^(workday|restday|holiday)$")
+    min_minutes: int = Field(default=30, ge=0, le=480)
+    round_minutes: int = Field(default=30, ge=1, le=240)
+    pay_mode: str = Field(default="ot_pay", pattern="^(ot_pay|compensatory|both)$")
+    ratio: float = Field(default=1.5, ge=1.0, le=10)
+    compensatory_ratio: float = Field(default=1.0, ge=0.1, le=10)
+    need_approval: bool = True
+    remark: str | None = Field(default=None, max_length=300)
+
+
+@router.get("/attendance/overtime-rules", response_model=list[dict])
+async def list_overtime_rules(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    if not principal.has_permission("attendance:read"):
+        raise Forbidden("attendance:read")
+    rows = (await db.execute(
+        select(OvertimeRule).order_by(OvertimeRule.id)
+    )).scalars().all()
+    return [{
+        "id": r.id, "code": r.code, "name": r.name, "rule_type": r.rule_type,
+        "min_minutes": r.min_minutes, "round_minutes": r.round_minutes,
+        "pay_mode": r.pay_mode, "ratio": float(r.ratio),
+        "compensatory_ratio": float(r.compensatory_ratio),
+        "need_approval": r.need_approval, "status": r.status, "remark": r.remark,
+    } for r in rows]
+
+
+@router.post("/attendance/overtime-rules", status_code=201, response_model=dict)
+async def create_overtime_rule(
+    payload: OvertimeRuleIn, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+    exists = (await db.execute(
+        select(OvertimeRule).where(OvertimeRule.code == payload.code)
+    )).scalar_one_or_none()
+    if exists is not None:
+        raise NotFound(f"加班规则编码「{payload.code}」已存在")
+    row = OvertimeRule(
+        code=payload.code, name=payload.name, rule_type=payload.rule_type,
+        min_minutes=payload.min_minutes, round_minutes=payload.round_minutes,
+        pay_mode=payload.pay_mode, ratio=Decimal(str(payload.ratio)),
+        compensatory_ratio=Decimal(str(payload.compensatory_ratio)),
+        need_approval=payload.need_approval, remark=payload.remark,
+    )
+    db.add(row)
+    await db.commit()
+    return {"id": row.id, "message": f"加班规则「{row.name}」已创建。"}
+
+
+@router.put("/attendance/overtime-rules/{rule_id}", response_model=dict)
+async def update_overtime_rule(
+    rule_id: int, payload: OvertimeRuleIn, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+    row = await db.get(OvertimeRule, rule_id)
+    if row is None:
+        raise NotFound("加班规则不存在")
+    if row.code != payload.code:
+        other = (await db.execute(
+            select(OvertimeRule).where(OvertimeRule.code == payload.code)
+        )).scalar_one_or_none()
+        if other is not None:
+            raise NotFound(f"加班规则编码「{payload.code}」已被「{other.name}」使用")
+    row.code = payload.code
+    row.name = payload.name
+    row.rule_type = payload.rule_type
+    row.min_minutes = payload.min_minutes
+    row.round_minutes = payload.round_minutes
+    row.pay_mode = payload.pay_mode
+    row.ratio = Decimal(str(payload.ratio))
+    row.compensatory_ratio = Decimal(str(payload.compensatory_ratio))
+    row.need_approval = payload.need_approval
+    row.remark = payload.remark
+    await db.commit()
+    return {"id": row.id, "message": f"加班规则「{row.name}」已保存。"}
+
+
+@router.delete("/attendance/overtime-rules/{rule_id}", response_model=dict)
+async def disable_overtime_rule(
+    rule_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+    row = await db.get(OvertimeRule, rule_id)
+    if row is None:
+        raise NotFound("加班规则不存在")
+    row.status = "disabled"
+    await db.commit()
+    return {"message": f"加班规则「{row.name}」已停用。"}

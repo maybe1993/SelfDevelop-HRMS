@@ -1,0 +1,258 @@
+/**
+ * 考勤报表页（W13 用户反馈⑩）：考勤月报 + 假期额度两张报表。
+ *
+ * - 月报：员工 × 月份汇总（应/实出勤、加班三分、迟到早退、旷工缺卡、按假别请假天数），
+ *   点「生成/刷新月报」从日考勤聚合（幂等）。
+ * - 假期额度：员工 × 假类 × 年度额度账本（发放/已用/剩余/来源），
+ *   支持「按司龄自动计算年假额度」（反馈④：年假额度有计算依据）。
+ */
+import { useCallback, useEffect, useState } from 'react'
+import {
+  App, Button, Card, DatePicker, Input, Segmented, Space, Table, Tag, Typography,
+} from 'antd'
+import { ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import type { ColumnsType } from 'antd/es/table'
+import dayjs from 'dayjs'
+import {
+  schedulingApi,
+  type LeaveQuotaRow,
+  type MonthlyReportRow,
+} from '../api/scheduling'
+import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
+
+const { Text } = Typography
+
+function fmtMin(m: number): string {
+  if (m === 0) return '-'
+  const h = Math.floor(m / 60)
+  const mm = m % 60
+  return h > 0 ? `${h}h${mm ? ` ${mm}m` : ''}` : `${mm}m`
+}
+
+const QUOTA_SOURCE: Record<string, { text: string; color: string }> = {
+  manual: { text: '手工发放', color: 'default' },
+  fixed: { text: '固定额度', color: 'blue' },
+  tenure: { text: '按司龄计算', color: 'geekblue' },
+  overtime: { text: '加班转入', color: 'orange' },
+}
+
+export default function AttendanceReportPage() {
+  const [view, setView] = useState<'monthly' | 'quota'>('monthly')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+  const [keyword, setKeyword] = useState('')
+  const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
+  const [month, setMonth] = useState(dayjs())
+  const [year, setYear] = useState(dayjs().year())
+  const { message: toast } = App.useApp()
+
+  const [rows, setRows] = useState<MonthlyReportRow[]>([])
+  const [quotas, setQuotas] = useState<LeaveQuotaRow[]>([])
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      if (view === 'monthly') {
+        const res = await schedulingApi.monthlyReport(period, keyword || undefined)
+        setRows(res.items)
+      } else {
+        const qs = new URLSearchParams({ year: String(year) })
+        if (keyword) qs.set('keyword', keyword)
+        const res = await schedulingApi.leaveQuotas(qs.toString())
+        setQuotas(res.items)
+      }
+    } catch (e) {
+      setError(e)
+    } finally {
+      setLoading(false)
+    }
+  }, [view, period, year, keyword])
+
+  useEffect(() => { void load() }, [load])
+
+  const generateMonthly = async () => {
+    setBusy(true)
+    try {
+      const res = await schedulingApi.generateMonthlyReport(period)
+      toast.success(res.message)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '生成失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const calcAnnual = async () => {
+    setBusy(true)
+    try {
+      const res = await schedulingApi.calcAnnualQuota(year)
+      toast.success(res.message)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '计算失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const monthlyColumns: ColumnsType<MonthlyReportRow> = [
+    { title: '员工', key: 'emp', width: 140,
+      render: (_, r) => (
+        <Space size={4}>
+          <Text strong>{r.employee_name}</Text>
+          <Text type="secondary" style={{ fontSize: 12 }}>{r.employee_no}</Text>
+        </Space>
+      ) },
+    { title: '部门', dataIndex: 'department_name', width: 100,
+      render: (v: string | null) => v ?? '-' },
+    { title: '应出勤(天)', dataIndex: 'should_come_days', width: 90, align: 'right' },
+    { title: '实际出勤(天)', dataIndex: 'actual_days', width: 100, align: 'right',
+      render: (v: number) => <Text strong>{v}</Text> },
+    { title: '工作日加班', key: 'wdot', width: 100, align: 'right',
+      render: (_, r) => fmtMin(r.workday_ot_minutes) },
+    { title: '休息日加班', key: 'rdot', width: 100, align: 'right',
+      render: (_, r) => fmtMin(r.restday_ot_minutes) },
+    { title: '节假日加班', key: 'hot', width: 100, align: 'right',
+      render: (_, r) => fmtMin(r.holiday_ot_minutes) },
+    { title: '迟到', dataIndex: 'late_minutes', width: 80, align: 'right',
+      render: (v: number) => (v > 0 ? <Text type="danger">{fmtMin(v)}</Text> : '-') },
+    { title: '早退', dataIndex: 'early_leave_minutes', width: 80, align: 'right',
+      render: (v: number) => (v > 0 ? <Text type="danger">{fmtMin(v)}</Text> : '-') },
+    { title: '旷工(天)', dataIndex: 'absent_days', width: 80, align: 'right',
+      render: (v: number) => (v > 0 ? <Text type="danger">{v}</Text> : '-') },
+    { title: '缺卡(天)', dataIndex: 'missing_punch_days', width: 80, align: 'right',
+      render: (v: number) => (v > 0 ? <Text type="warning">{v}</Text> : '-') },
+    { title: '请假明细(天)', key: 'leave', width: 220,
+      render: (_, r) => {
+        const entries = Object.entries(r.leave_days_by_type ?? {})
+        if (entries.length === 0) return '-'
+        return (
+          <Space size={4} wrap>
+            {entries.map(([k, v]) => (
+              <Tag key={k} color="cyan">{k}: {v}</Tag>
+            ))}
+          </Space>
+        )
+      } },
+  ]
+
+  const quotaColumns: ColumnsType<LeaveQuotaRow> = [
+    { title: '员工', key: 'emp', width: 140,
+      render: (_, r) => (
+        <Space size={4}>
+          <Text strong>{(r as unknown as { employee_name?: string }).employee_name ?? r.employee_id}</Text>
+        </Space>
+      ) },
+    { title: '假期类型', dataIndex: 'leave_type_label', width: 110 },
+    { title: '年度', dataIndex: 'year', width: 70 },
+    { title: '已发放(天)', dataIndex: 'granted_days', width: 100, align: 'right' },
+    { title: '已使用(天)', dataIndex: 'used_days', width: 100, align: 'right' },
+    { title: '剩余(天)', key: 'remain', width: 100, align: 'right',
+      render: (_, r) => (
+        <Text type={r.remaining_days > 0 ? undefined : 'danger'}>{r.remaining_days}</Text>
+      ) },
+    { title: '来源', dataIndex: 'source', width: 110,
+      render: (s: string) => {
+        const meta = QUOTA_SOURCE[s] ?? { text: s, color: 'default' }
+        return <Tag color={meta.color}>{meta.text}</Tag>
+      } },
+    { title: '备注', dataIndex: 'remark', ellipsis: true,
+      render: (v: string | null) => v ?? '-' },
+  ]
+
+  return (
+    <div style={{ padding: 24 }}>
+      <PageHeader
+        title="考勤报表"
+        description="考勤月报（员工月度汇总）与假期额度（年度发放/使用/剩余）。月报先点「生成/刷新」从日考勤聚合，可反复执行（幂等）。"
+      />
+      <Space style={{ marginBottom: 16 }} wrap>
+        <Segmented
+          value={view}
+          onChange={(v) => setView(v as 'monthly' | 'quota')}
+          options={[
+            { value: 'monthly', label: '考勤月报' },
+            { value: 'quota', label: '假期额度' },
+          ]}
+        />
+        {view === 'monthly' ? (
+          <DatePicker
+            picker="month"
+            value={month}
+            allowClear={false}
+            onChange={(d) => {
+              if (d) {
+                setMonth(d)
+                setPeriod(d.format('YYYY-MM'))
+              }
+            }}
+          />
+        ) : (
+          <DatePicker
+            picker="year"
+            value={dayjs(String(year))}
+            allowClear={false}
+            onChange={(d) => d && setYear(d.year())}
+          />
+        )}
+        <Input.Search
+          placeholder="姓名 / 工号"
+          allowClear
+          style={{ width: 180 }}
+          onSearch={(v) => setKeyword(v)}
+        />
+        {view === 'monthly' && (
+          <Button
+            type="primary"
+            icon={<ThunderboltOutlined />}
+            loading={busy}
+            onClick={() => void generateMonthly()}
+          >
+            生成/刷新月报
+          </Button>
+        )}
+        {view === 'quota' && (
+          <Button
+            type="primary"
+            icon={<ThunderboltOutlined />}
+            loading={busy}
+            onClick={() => void calcAnnual()}
+          >
+            按司龄计算年假额度
+          </Button>
+        )}
+        <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
+      </Space>
+      <Card>
+        {loading ? (
+          <LoadingSkeleton />
+        ) : error ? (
+          <ErrorState error={error} onRetry={() => void load()} />
+        ) : view === 'monthly' ? (
+          <Table
+            rowKey="employee_id"
+            size="small"
+            columns={monthlyColumns}
+            dataSource={rows}
+            scroll={{ x: 1200 }}
+            pagination={false}
+            locale={{ emptyText: '该月份还没有月报数据——点「生成/刷新月报」从日考勤聚合（需先完成打卡导入与考勤重算）' }}
+          />
+        ) : (
+          <Table
+            rowKey="id"
+            size="small"
+            columns={quotaColumns}
+            dataSource={quotas}
+            scroll={{ x: 900 }}
+            pagination={false}
+            locale={{ emptyText: '该年度还没有额度数据——点「按司龄计算年假额度」自动计算，或通过 API 手工发放' }}
+          />
+        )}
+      </Card>
+    </div>
+  )
+}

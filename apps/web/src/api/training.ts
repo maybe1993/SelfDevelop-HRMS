@@ -12,6 +12,9 @@ export interface TrainingCourse {
   duration_hours: string
   status: string
   description: string | null
+  /** W13 反馈⑬：讲师与内容大纲 */
+  lecturer?: string | null
+  content_outline?: string | null
 }
 
 export interface TrainingPlan {
@@ -29,12 +32,16 @@ export interface TrainingPlanList {
   id: number
   course_id: number
   course_name: string
+  /** W13 反馈⑫：计划包含的全部课程名 */
+  courses?: string[]
   title: string
   training_date: string
   location: string | null
   capacity: number
   enrolled: number
   status: string
+  /** W13 反馈⑫：挂接的考试试卷 */
+  exam_paper_id?: number | null
 }
 
 export interface TrainingEnrollment {
@@ -84,6 +91,8 @@ export const trainingApi = {
     category?: string
     description?: string
     duration_hours?: number
+    lecturer?: string
+    content_outline?: string
   }) => api.post<{ course_id: number; message: string }>('/v1/training/courses', body),
   publishCourse: (courseId: number) =>
     api.post<{ message: string; idempotent: boolean }>(
@@ -97,6 +106,8 @@ export const trainingApi = {
       category?: string
       description?: string
       duration_hours?: number
+      lecturer?: string
+      content_outline?: string
     },
   ) => api.put<{ course_id: number; message: string }>(`/v1/training/courses/${courseId}`, body),
   /** W11：删除/归档课程 */
@@ -105,6 +116,7 @@ export const trainingApi = {
 
   createPlan: (body: {
     course_id: number
+    course_ids?: number[]
     title: string
     training_date: string
     location?: string
@@ -180,6 +192,13 @@ export const trainingApi = {
   }) => api.post<GeneratedPaper>('/v1/training/papers/generate', body),
   /* W12 用户反馈④：试卷列表 */
   listPapers: () => api.get<PaperListItem[]>('/v1/training/papers'),
+
+  /* ---- W13 反馈⑫：计划挂接考试试卷 ---- */
+  setPlanPaper: (planId: number, paperId: number) =>
+    api.put<{ plan_id: number; paper_id: number; message: string }>(
+      `/v1/training/plans/${planId}/paper`,
+      { paper_id: paperId },
+    ),
   getPaper: (paperId: number) =>
     api.get<{
       paper_id: number

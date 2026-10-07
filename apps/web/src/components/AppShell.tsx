@@ -90,6 +90,8 @@ export function AppShell({ user, onLogout, children }: Props) {
             { key: '/attendance/shifts', label: <Link to="/attendance/shifts">班次设置</Link> },
             { key: '/attendance/schedule', label: <Link to="/attendance/schedule">排班与请假</Link> },
             { key: '/attendance/records', label: <Link to="/attendance/records">考勤日报</Link> },
+            { key: '/attendance/overtime-rules', label: <Link to="/attendance/overtime-rules">加班规则</Link> },
+            { key: '/attendance/reports', label: <Link to="/attendance/reports">考勤报表</Link> },
             { key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> },
           ],
         }]
