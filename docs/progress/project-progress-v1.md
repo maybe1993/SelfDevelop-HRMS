@@ -634,3 +634,28 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
 **部署与验证**：服务器 742 测试全绿；api/web 镜像重建；迁移已 upgrade head（8 新表+25 列 psql 验证存在）；admin+E002 双账号浏览器走查（登录/建规则/建流程/画布渲染/发单/审批/考试交卷/公式列）。
 
 **遗留（W15 收尾续）**：~~① 加班规则 v2 前端表单~~ ✅ 已补：OvertimeRulePage 重写为 5-Tab 表单（基本/时长判定/归属日与类型/申请与控制/休息扣除）+ 列表新增 适用范围/时长判定/归属日/月周上限/休息扣除/生效日 列；antd Tabs 懒挂载导致未挂载字段落 undefined 的坑用 `?? 默认值` 兜底（String(undefined)→"undefined" 是真实事故）。浏览器验证：UI 创建 judge_mode=交集 规则落库正确、列表新列渲染正确、停用接口清理测试数据 ✅。剩余：~~② 8 张考勤新表的 API 端点~~ ✅ 已补 attendance_settings.py（8 组 CRUD，浏览器实测创建/唯一约束/豁免关联员工名全部通过，d414a91）；前端管理页面也已补齐：AttendanceSettingsPage 8-Tab（浏览器验证 UI 创建日历/跨Tab数据渲染/豁免移除按钮，4b50adf）。另：③ 请假单消费 count_mode ④ 员工端工资条明细公式列实测（E002 无已发工资条）。
+
+
+## W16：三项用户反馈整改（a45c4c0，已上线双账号验证）
+
+### ① 考勤设置补全（反馈①「内容明显没完成」）
+- 根因：后端 8 组 CRUD 全在，前端只有新建——排班分组连创建都没有，编辑入口 0 个。
+- AttendanceSettingsPage 重写：8 Tab 全部「创建+编辑」双模式（modalType + editingId）；补齐字段：工作日历休班次、打卡方案经纬度/默认/启用、排班分组（日历/可用班次/默认班次/打卡方式/排班专员/适用范围下拉）、补卡规则归属/每日限/工作时间限定/范围、周期自动锁定天数/锁定禁请类型、提醒方式 app/email、合规周期工时预警/N 天窗口。
+- 后端补 `/attendance/settings/specialist-candidates`（考勤管理员可读的 user_id+姓名轻量端点）；groups 输出补 specialist_name。
+- 浏览器验证：创建日历「标准工时制」→编辑改名+设默认→「已保存」；创建排班分组「总部标准组」（选日历）✅；其余 6 Tab 编辑/新增按钮全部就位 ✅。
+
+### ② 加班规则停用规则无法编辑（反馈②）
+- 根因：2 条 W15 验证遗留规则 status=disabled，前端对停用行渲染空操作列，且无 enable 端点。
+- 修复：`POST /attendance/overtime-rules/{id}/enable`；操作列停用行显示「启用+编辑」。顺带修 openEdit 步长回填丢失（row.round_minutes ↔ 表单 step_minutes 映射）。
+- 浏览器验证：w15_test_v2 启用→状态 Tag 变「启用」→再停用还原 ✅。
+
+### ③ 审批引擎对标明道云工作流（反馈③，help.mingdao.com 全系列文档研读）
+- **致命缺陷**：运行时只解析 specified_user——「直属上级审批」实际落发起人自己（instance 20 前 n_lead assignee=发起人证实）。cc_or 被当审批。多人只取 user_ids[0]。
+- 新建 `services/approval_runtime.py` 统一路由引擎：resolve_assignees 6 规则（direct_manager=employee.manager_id→user；department_manager=部门内被指定上级次数最多者；position/role 成员集）；group_decision 组判定（any/all/count+一票否决）；advance() 顺序扫描推进（approval/fill/cc/notify/condition 全类型；唯一分支 cases+else、parallel 并行分支；MAX_STEPS=64 防环）；自动通过（发起人同人/已审批过，落 auto_approve 日志）；empty_action（terminate/auto_skip）。
+- employee.py：act_on_todo 重写（组判定→推进→组内 skipped 同步）；新增 withdraw（action_count==0 才可）/urge（1h 限频）/resubmit（to_previous 重激活当前节点、to_applicant 重跑引擎）。create_request 接 advance。
+- flow.py：/instances 补 title/applicant_name/pending_nodes（含审批人姓名）；新增 terminate 端点。
+- 校验器：fill 节点入 VALID_NODE_TYPES；need_all_or 缺省=any 不再误报；首节点 end 检查移出 if not errors 块（收集全部错误语义）；empty_action 校验。
+- 前端：PortalPage 申请行 撤回/催办/重新提交 按钮 + 待办会签人数提示 + applicant_name；FlowConfigPage 节点类型+填写节点、审批人+指定职位（拉 /v1/hr/positions）、审批人为空时下拉；role 规则兼容 code 与数字 id（前端历史上传过 String(id)）。
+- **浏览器双账号端到端**：E002(李娜) 发起 days=5 请假 → 待办 assignee=张伟（李娜 manager，SQL 证实 user_id=2 而非发起人 4）→ emp01 通过 → days>2 分支 → 总经理复核（admin）通过 → approved。撤回闭环：新申请→「我的申请」撤回→状态「已撤回」+待办 cancelled ✅。
+
+**部署**：742 测试全绿（修 4 个因 need_all_or 缺省/首节点检查引发的失败）；api/web 镜像重建 up -d；git add 新文件先行（approval_runtime.py 差点漏 tar）。
