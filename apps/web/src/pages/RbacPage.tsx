@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, Checkbox, Form, Input, Modal, Select,
-  Space, Table, Tabs, Tag, Typography,
+  Space, Table, Tabs, Tag, Tooltip, Typography,
 } from 'antd'
 import {
   ReloadOutlined, SaveOutlined, PlusOutlined, UserAddOutlined,
@@ -212,22 +212,43 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
           <Tag color="purple">拥有一切权限（不可配置）</Tag>
         ) : (
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
-            {Array.from(new Set(perms.map((p) => p.group))).map((group) => (
-              <div key={group}>
-                <Text type="secondary" style={{ fontSize: 12 }}>{group}：</Text>
-                <Space size={[8, 4]} wrap style={{ marginTop: 4 }}>
-                  {perms.filter((p) => p.group === group).map((p) => (
+            {/* W14 反馈⑦：分组标题 + 全选。勾选粒度=单个权限码；
+                服务端按权限码逐项校验，勾什么给什么，不会因勾一项而放大 */}
+            {Array.from(new Set(perms.map((p) => p.group))).map((group) => {
+              const groupPerms = perms.filter((p) => p.group === group)
+              const checked = groupPerms.filter((p) => (drafts[r.id] ?? []).includes(p.code)).length
+              return (
+                <div key={group}>
+                  <Space size={8}>
                     <Checkbox
-                      key={p.code}
-                      checked={(drafts[r.id] ?? []).includes(p.code)}
-                      onChange={() => toggle(r.id, p.code)}
+                      checked={checked === groupPerms.length && groupPerms.length > 0}
+                      indeterminate={checked > 0 && checked < groupPerms.length}
+                      onChange={(e) => {
+                        const cur = new Set(drafts[r.id] ?? [])
+                        groupPerms.forEach((p) =>
+                          e.target.checked ? cur.add(p.code) : cur.delete(p.code))
+                        setDrafts((prev) => ({ ...prev, [r.id]: Array.from(cur) }))
+                      }}
                     >
-                      <Text style={{ fontSize: 13 }}>{p.name}</Text>
+                      <Text strong style={{ fontSize: 12 }}>{group}</Text>
                     </Checkbox>
-                  ))}
-                </Space>
-              </div>
-            ))}
+                    <Text type="secondary" style={{ fontSize: 11 }}>{checked}/{groupPerms.length}</Text>
+                  </Space>
+                  <Space size={[8, 4]} wrap style={{ marginTop: 4, paddingLeft: 24 }}>
+                    {groupPerms.map((p) => (
+                      <Tooltip key={p.code} title={p.description} placement="topLeft">
+                        <Checkbox
+                          checked={(drafts[r.id] ?? []).includes(p.code)}
+                          onChange={() => toggle(r.id, p.code)}
+                        >
+                          <Text style={{ fontSize: 13 }}>{p.name}</Text>
+                        </Checkbox>
+                      </Tooltip>
+                    ))}
+                  </Space>
+                </div>
+              )
+            })}
           </Space>
         ),
     },
@@ -650,8 +671,8 @@ export default function RbacPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="员工中心入口由 portal:access 控制"
-        description="纯后台账号不勾选「员工中心访问」即看不到员工中心菜单，调员工端 API 也会被拒绝；纯员工账号只勾选该权限，则只能看到员工中心。"
+        message="权限按「功能码」逐项生效——勾一项只授一项"
+        description="菜单显示与 API 权限一一对应：例如只勾「查看考勤」的角色不会出现班次设置、排班等维护入口，调对应后端 API 也会被拒绝。员工中心入口由 portal:access 单独控制；数据范围（本部门/全公司等）在数据权限列设置。"
       />
       <Card>
         <Tabs

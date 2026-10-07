@@ -138,7 +138,7 @@ export const portalApi = {
 
   /* ---- W13 反馈⑫⑬：员工端考试 ---- */
 
-  /** 我的考试：按计划取试卷题目（不含答案）+ 最近一次成绩 */
+  /** 我的考试：按计划取试卷题目（不含答案）+ 最近一次成绩 + 允许次数（W14 反馈⑩） */
   getMyExam: (planId: number) =>
     api.get<{
       plan_id: number
@@ -152,6 +152,10 @@ export const portalApi = {
         stem: string
         options: string[] | null
       }[]
+      /** W14 反馈⑩：允许考试次数（0=不限）与剩余 */
+      max_exam_attempts?: number
+      attempts_used?: number | null
+      attempts_left?: number | null
       last_attempt: {
         score: number
         correct_count: number

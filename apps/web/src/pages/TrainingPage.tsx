@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal,
-  Segmented, Select, Space, Table, Tag, Typography,
+  Radio, Segmented, Select, Space, Table, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined, FileTextOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -54,6 +54,13 @@ export default function TrainingPage() {
   const [planModal, setPlanModal] = useState(false)
   const [questionModal, setQuestionModal] = useState(false)
   const [paperModal, setPaperModal] = useState(false)
+  // W14 反馈⑧：手动创建固定试卷 + 试卷编辑
+  const [paperManualModal, setPaperManualModal] = useState(false)
+  const [paperEditModal, setPaperEditModal] = useState(false)
+  const [editingPaper, setEditingPaper] = useState<PaperListItem | null>(null)
+  const [editingPaperQuestions, setEditingPaperQuestions] = useState<ExamQuestionItem[]>([])
+  const [manualForm] = Form.useForm()
+  const [paperEditForm] = Form.useForm()
   const [enrollModal, setEnrollModal] = useState(false)
   // W13 反馈⑫：计划挂接考试试卷
   const [paperLinkModal, setPaperLinkModal] = useState(false)
@@ -167,6 +174,7 @@ export default function TrainingPage() {
           training_date: dateVal ? dateVal.format('YYYY-MM-DD') : undefined,
           location: values.location ? String(values.location) : undefined,
           capacity: values.capacity ? Number(values.capacity) : undefined,
+          max_exam_attempts: values.max_exam_attempts !== undefined ? Number(values.max_exam_attempts) : undefined,
         })
       } else {
         // W13 反馈⑫：多课程
@@ -180,6 +188,7 @@ export default function TrainingPage() {
           training_date: dateVal ? dateVal.format('YYYY-MM-DD') : String(values.training_date),
           location: values.location ? String(values.location) : undefined,
           capacity: values.capacity ? Number(values.capacity) : 50,
+          max_exam_attempts: Number(values.max_exam_attempts ?? 1),
         })
       }
       toast.success(res.message)
@@ -315,6 +324,7 @@ export default function TrainingPage() {
       course_id: p.course_id, title: p.title,
       training_date: dayjs(p.training_date), location: p.location ?? undefined,
       capacity: p.capacity,
+      max_exam_attempts: p.max_exam_attempts ?? 1,
     })
     setPlanModal(true)
   }
@@ -338,11 +348,19 @@ export default function TrainingPage() {
 
   const openQuestionEdit = (q: ExamQuestionItem) => {
     setEditingQuestion(q)
+    // W14 反馈⑨：判断题答案回填为布尔（answer 存 true/false 或 A/B 等历史值）
+    let answerTf: boolean | undefined
+    if (q.question_type === 'true_false') {
+      const a = String(q.answer ?? '').toLowerCase()
+      answerTf = ['true', 'a', '对', '正确', 'yes', 'y', 't'].includes(a)
+    }
     questionForm.setFieldsValue({
       course_id: q.course_id ?? undefined, question_type: q.question_type,
       stem: q.stem,
       options_text: (q.options ?? []).join('\n'),
-      answer: q.answer ?? undefined, difficulty: q.difficulty,
+      answer: q.question_type === 'true_false' ? undefined : (q.answer ?? undefined),
+      answer_tf: q.question_type === 'true_false' ? answerTf : undefined,
+      difficulty: q.difficulty,
     })
     setQuestionModal(true)
   }
@@ -373,6 +391,13 @@ export default function TrainingPage() {
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean)
+      // W14 反馈⑨：答案按题型生成——判断题 true/false，单选/多选字母
+      let answer: string
+      if (qtype === 'true_false') {
+        answer = values.answer_tf === true || values.answer_tf === 'true' ? 'true' : 'false'
+      } else {
+        answer = String(values.answer ?? '').toUpperCase()
+      }
       let res: { message: string }
       if (editingQuestion) {
         res = await trainingApi.updateQuestion(editingQuestion.id, {
@@ -380,7 +405,7 @@ export default function TrainingPage() {
           question_type: qtype,
           stem: String(values.stem),
           options: qtype === 'true_false' ? undefined : rawOpts,
-          answer: String(values.answer).toUpperCase(),
+          answer,
           difficulty: Number(values.difficulty ?? 1),
         })
       } else {
@@ -389,7 +414,7 @@ export default function TrainingPage() {
           question_type: qtype,
           stem: String(values.stem),
           options: qtype === 'true_false' ? undefined : rawOpts,
-          answer: String(values.answer).toUpperCase(),
+          answer,
           difficulty: Number(values.difficulty ?? 1),
         })
       }
@@ -425,6 +450,75 @@ export default function TrainingPage() {
     } catch (e) {
       // 题量不足的错误会说明缺哪个题型、差几题
       toast.error(e instanceof Error ? e.message : '组卷失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* ---- W14 反馈⑧：手动创建固定试卷 ---- */
+  const createManualPaper = async (values: Record<string, unknown>) => {
+    setBusy(true)
+    try {
+      const ids = (values.question_ids as { value: number }[] | undefined ?? [])
+        .map((x) => Number(x.value))
+      if (ids.length === 0) {
+        toast.warning('请至少选择 1 道题')
+        return
+      }
+      const res = await trainingApi.createPaperManual({
+        course_id: Number(values.course_id),
+        title: String(values.title),
+        question_ids: ids,
+      })
+      toast.success(res.message)
+      setPaperManualModal(false)
+      manualForm.resetFields()
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '创建失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* ---- W14 反馈⑧：编辑试卷（随机卷也可编辑） ---- */
+  const openPaperEdit = async (p: PaperListItem) => {
+    setEditingPaper(p)
+    paperEditForm.setFieldsValue({ title: p.title })
+    try {
+      const d = await trainingApi.getPaper(p.id)
+      setEditingPaperQuestions(d.questions)
+      paperEditForm.setFieldsValue({
+        question_ids: d.questions.map((q) => ({ value: q.id, label: `#${q.id} ${q.stem.slice(0, 30)}` })),
+      })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '加载试卷失败')
+    }
+    setPaperEditModal(true)
+  }
+
+  const savePaperEdit = async () => {
+    if (!editingPaper) return
+    setBusy(true)
+    try {
+      const values = await paperEditForm.validateFields()
+      const ids = (values.question_ids as { value: number }[] | undefined ?? [])
+        .map((x) => Number(x.value))
+      if (ids.length === 0) {
+        toast.warning('试卷至少保留 1 道题')
+        return
+      }
+      const res = await trainingApi.updatePaper(editingPaper.id, {
+        title: String(values.title),
+        question_ids: ids,
+      })
+      toast.success(res.message)
+      setPaperEditModal(false)
+      setEditingPaper(null)
+      setEditingPaperQuestions([])
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '保存失败')
     } finally {
       setBusy(false)
     }
@@ -483,8 +577,15 @@ export default function TrainingPage() {
       render: (_, q) => (q.options ? q.options.join(' / ') : '-'),
     },
     {
-      title: '答案', dataIndex: 'answer', width: 80,
-      render: (v: string) => <Tag color="green">{v}</Tag>,
+      title: '答案', dataIndex: 'answer', width: 90,
+      render: (v: string, q: ExamQuestionItem) => {
+        if (q.question_type === 'true_false') {
+          const a = String(v ?? '').toLowerCase()
+          const isTrue = ['true', 'a', '对', '正确', 'yes', 'y', 't'].includes(a)
+          return <Tag color={isTrue ? 'green' : 'red'}>{isTrue ? '正确' : '错误'}</Tag>
+        }
+        return <Tag color="green">{v}</Tag>
+      },
     },
     {
       title: '难度', dataIndex: 'difficulty', width: 70,
@@ -538,6 +639,20 @@ export default function TrainingPage() {
       render: (v: string | null) => v ?? '-' },
     { title: '报名', key: 'enrolled', width: 90,
       render: (_, p) => `${p.enrolled}/${p.capacity}` },
+    { title: '考试', key: 'exam', width: 160,
+      render: (_, p) => {
+        const paper = p.exam_paper
+        if (!paper) return <Text type="secondary">未挂卷</Text>
+        const n = p.max_exam_attempts ?? 1
+        return (
+          <Space size={4} wrap>
+            <Tag color="blue" style={{ margin: 0 }}>{paper.paper_title}</Tag>
+            <Tag style={{ margin: 0 }} color={n === 0 ? 'default' : 'geekblue'}>
+              {n === 0 ? '不限次数' : `限考 ${n} 次`}
+            </Tag>
+          </Space>
+        )
+      } },
     {
       title: '状态', dataIndex: 'status', width: 90,
       render: (s: string) =>
@@ -633,6 +748,27 @@ export default function TrainingPage() {
             </Button>
           </>
         )}
+        {tab === 'papers' && (
+          <>
+            <Button
+              icon={<PlusOutlined />}
+              disabled={questions.length === 0}
+              onClick={() => {
+                manualForm.resetFields()
+                setPaperManualModal(true)
+              }}
+            >
+              新建固定试卷
+            </Button>
+            <Button
+              icon={<FileTextOutlined />}
+              disabled={questions.length === 0}
+              onClick={() => setPaperModal(true)}
+            >
+              随机组卷
+            </Button>
+          </>
+        )}
         <Button icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
@@ -673,7 +809,7 @@ export default function TrainingPage() {
         </Card>
       )}
 
-      {/* W12 用户反馈④：试卷列表（随机组卷后可查看） */}
+      {/* W12 用户反馈④ + W14 反馈⑧：试卷列表（查看/编辑，手动卷+随机卷） */}
       {tab === 'papers' && (
         <Card title={`试卷（${papers.length} 份）`}>
           <Table
@@ -681,33 +817,41 @@ export default function TrainingPage() {
             size="small"
             pagination={{ pageSize: 20 }}
             dataSource={papers}
-            locale={{ emptyText: '还没有试卷——在「题库」页点「随机组卷」生成第一份试卷' }}
+            locale={{ emptyText: '还没有试卷——点「新建固定试卷」自选题目，或用「随机组卷」按配额生成' }}
             columns={[
               { title: 'ID', dataIndex: 'id', width: 60 },
-              { title: '试卷标题', dataIndex: 'title', width: 220 },
-              { title: '课程', dataIndex: 'course_name', width: 140,
+              { title: '试卷标题', dataIndex: 'title', width: 200 },
+              { title: '课程', dataIndex: 'course_name', width: 120,
                 render: (v: string | null) => v ?? '-' },
-              { title: '题量', dataIndex: 'question_count', width: 80 },
-              { title: 'seed', dataIndex: 'seed', width: 110,
-                render: (v: number) => <Text code style={{ fontSize: 12 }}>{v}</Text> },
-              { title: '生成时间', dataIndex: 'created_at', width: 160,
+              { title: '来源', dataIndex: 'source', width: 90,
+                render: (v: string | undefined) => v === 'manual'
+                  ? <Tag color="purple">手动创建</Tag>
+                  : <Tag color="blue">随机组卷</Tag> },
+              { title: '题量', dataIndex: 'question_count', width: 70 },
+              { title: '生成时间', dataIndex: 'created_at', width: 150,
                 render: (v: string | null) => (v ? new Date(v).toLocaleString('zh-CN') : '-') },
               {
-                title: '操作', key: 'act', width: 100,
+                title: '操作', key: 'act', width: 190,
                 render: (_, p: PaperListItem) => (
-                  <Button
-                    size="small" icon={<FileTextOutlined />}
-                    onClick={async () => {
-                      try {
-                        const d = await trainingApi.getPaper(p.id)
-                        setPaperDetail({ title: d.title, seed: d.seed, questions: d.questions })
-                      } catch (e) {
-                        toast.error(e instanceof Error ? e.message : '加载试卷失败')
-                      }
-                    }}
-                  >
-                    查看
-                  </Button>
+                  <Space size={0}>
+                    <Button
+                      size="small" type="link"
+                      icon={<FileTextOutlined />}
+                      onClick={async () => {
+                        try {
+                          const d = await trainingApi.getPaper(p.id)
+                          setPaperDetail({ title: d.title, seed: d.seed, questions: d.questions })
+                        } catch (e) {
+                          toast.error(e instanceof Error ? e.message : '加载试卷失败')
+                        }
+                      }}
+                    >
+                      查看
+                    </Button>
+                    <Button size="small" type="link" onClick={() => void openPaperEdit(p)}>
+                      编辑
+                    </Button>
+                  </Space>
                 ),
               },
             ]}
@@ -831,6 +975,16 @@ export default function TrainingPage() {
             <Form.Item name="capacity" label="名额" initialValue={50}>
               <InputNumber min={1} max={1000} style={{ width: 100 }} />
             </Form.Item>
+            {/* W14 反馈⑩：允许考试次数 */}
+            <Form.Item
+              name="max_exam_attempts"
+              label="允许考试次数"
+              initialValue={1}
+              tooltip="挂接试卷后，每位员工最多可交卷的次数；0 = 不限次数"
+              rules={[{ required: true, message: '请填写考试次数' }]}
+            >
+              <InputNumber min={0} max={100} style={{ width: 90 }} />
+            </Form.Item>
           </Space>
         </Form>
       </Modal>
@@ -892,25 +1046,53 @@ export default function TrainingPage() {
                   <Input.TextArea rows={4} placeholder={'安全帽\n反光衣\n手机\n手套'} />
                 </Form.Item>
               ) : getFieldValue('question_type') === 'true_false' ? (
-                <Alert type="info" showIcon message="判断题选项自动为 正确/错误" style={{ marginBottom: 16 }} />
+                <Alert type="info" showIcon message="判断题选项固定为「正确 / 错误」" style={{ marginBottom: 16 }} />
               ) : null
             }
           </Form.Item>
-          <Space size={12}>
-            <Form.Item name="answer" label="答案" rules={[{ required: true }]}>
-              <Input placeholder="如 A 或 ABD" style={{ width: 120 }} />
-            </Form.Item>
-            <Form.Item name="difficulty" label="难度" initialValue={1}>
-              <Select
-                style={{ width: 100 }}
-                options={[
-                  { value: 1, label: '易' },
-                  { value: 2, label: '中' },
-                  { value: 3, label: '难' },
-                ]}
-              />
-            </Form.Item>
-          </Space>
+          {/* W14 反馈⑨：答案控件按题型切换——判断题二选一，选择题填字母 */}
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.question_type !== cur.question_type}>
+            {({ getFieldValue }) => {
+              const t = getFieldValue('question_type')
+              if (t === 'true_false') {
+                return (
+                  <Form.Item name="answer_tf" label="正确答案" rules={[{ required: true, message: '请选择正确答案' }]}>
+                    <Radio.Group
+                      options={[
+                        { value: true, label: '✓ 正确' },
+                        { value: false, label: '✗ 错误' },
+                      ]}
+                      optionType="button"
+                      buttonStyle="solid"
+                    />
+                  </Form.Item>
+                )
+              }
+              return (
+                <Form.Item
+                  name="answer"
+                  label={t === 'multi' ? '正确答案（多个字母，如 ABD）' : '正确答案（单个字母）'}
+                  rules={[
+                    { required: true, message: '请填写正确答案' },
+                    { pattern: t === 'multi' ? /^[A-Ha-h]{2,8}$/ : /^[A-Ha-h]$/, message: t === 'multi' ? '2 个以上字母，如 AB' : '单个字母，如 A' },
+                  ]}
+                  extra="字母与上方选项顺序对应（第一行=A，第二行=B…）"
+                >
+                  <Input placeholder={t === 'multi' ? '如 ABD' : '如 A'} style={{ width: 160 }} maxLength={8} />
+                </Form.Item>
+              )
+            }}
+          </Form.Item>
+          <Form.Item name="difficulty" label="难度" initialValue={1}>
+            <Select
+              style={{ width: 100 }}
+              options={[
+                { value: 1, label: '易' },
+                { value: 2, label: '中' },
+                { value: 3, label: '难' },
+              ]}
+            />
+          </Form.Item>
           <Form.Item name="course_id" label="关联课程（可选）">
             <Select
               allowClear
@@ -953,6 +1135,76 @@ export default function TrainingPage() {
               <InputNumber min={0} max={100} style={{ width: 90 }} />
             </Form.Item>
           </Space>
+        </Form>
+      </Modal>
+
+      {/* W14 反馈⑧：手动创建固定试卷（自选题单） */}
+      <Modal
+        title="新建固定试卷（自选题目）"
+        open={paperManualModal}
+        onCancel={() => setPaperManualModal(false)}
+        onOk={() => manualForm.submit()}
+        confirmLoading={busy}
+        okText="创建试卷"
+        width={640}
+        destroyOnClose
+      >
+        <Form form={manualForm} layout="vertical" onFinish={createManualPaper}>
+          <Form.Item name="course_id" label="所属课程" rules={[{ required: true, message: '请选择课程' }]}>
+            <Select options={courses.map((c) => ({ value: c.id, label: c.name }))} />
+          </Form.Item>
+          <Form.Item name="title" label="试卷标题" rules={[{ required: true, message: '请输入试卷标题' }]}>
+            <Input placeholder="如 安全培训结业卷（固定）" />
+          </Form.Item>
+          <Form.Item
+            name="question_ids"
+            label="选择题目（按所选顺序组成试卷，可搜索）"
+            rules={[{ required: true, message: '请选择至少 1 道题' }]}
+          >
+            <Select
+              mode="multiple"
+              placeholder="按顺序点选题目"
+              optionFilterProp="label"
+              options={questions.map((q) => ({
+                value: q.id,
+                label: `#${q.id} [${q.question_type === 'single' ? '单选' : q.question_type === 'multi' ? '多选' : '判断'}] ${q.stem.slice(0, 40)}`,
+              }))}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* W14 反馈⑧：编辑试卷（改标题/换题，随机卷也可编辑） */}
+      <Modal
+        title={editingPaper ? `编辑试卷：${editingPaper.title}` : '编辑试卷'}
+        open={paperEditModal}
+        onCancel={() => { setPaperEditModal(false); setEditingPaper(null) }}
+        onOk={() => void savePaperEdit()}
+        confirmLoading={busy}
+        okText="保存"
+        width={640}
+        destroyOnClose
+      >
+        <Form form={paperEditForm} layout="vertical">
+          <Form.Item name="title" label="试卷标题" rules={[{ required: true, message: '请输入试卷标题' }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item
+            name="question_ids"
+            label="试卷题目（可增删/重选，按所选顺序组成试卷）"
+            rules={[{ required: true, message: '请保留至少 1 道题' }]}
+            extra={`当前共 ${editingPaperQuestions.length} 题`}
+          >
+            <Select
+              mode="multiple"
+              placeholder="点选要保留/新增的题目"
+              optionFilterProp="label"
+              options={questions.map((q) => ({
+                value: q.id,
+                label: `#${q.id} [${q.question_type === 'single' ? '单选' : q.question_type === 'multi' ? '多选' : '判断'}] ${q.stem.slice(0, 40)}`,
+              }))}
+            />
+          </Form.Item>
         </Form>
       </Modal>
 

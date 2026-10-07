@@ -42,6 +42,10 @@ export interface TrainingPlanList {
   status: string
   /** W13 反馈⑫：挂接的考试试卷 */
   exam_paper_id?: number | null
+  /** W14 反馈⑩：允许考试次数（0=不限） */
+  max_exam_attempts?: number
+  /** W14：挂接试卷明细 */
+  exam_paper?: { paper_id: number; paper_title: string; question_count: number } | null
 }
 
 export interface TrainingEnrollment {
@@ -80,6 +84,8 @@ export interface PaperListItem {
   course_name: string | null
   question_count: number
   seed: number
+  /** W14 反馈⑧：manual 手动创建 / random 随机组卷（两者都可编辑） */
+  source?: string
   created_at: string | null
 }
 
@@ -121,6 +127,7 @@ export const trainingApi = {
     training_date: string
     location?: string
     capacity?: number
+    max_exam_attempts?: number
   }) => api.post<{ plan_id: number; message: string }>('/v1/training/plans', body),
   /** W11：修改培训计划 */
   updatePlan: (
@@ -130,6 +137,7 @@ export const trainingApi = {
       training_date?: string
       location?: string
       capacity?: number
+      max_exam_attempts?: number
     },
   ) => api.put<{ plan_id: number; message: string }>(`/v1/training/plans/${planId}`, body),
   /** W11：删除/取消培训计划 */
@@ -192,6 +200,16 @@ export const trainingApi = {
   }) => api.post<GeneratedPaper>('/v1/training/papers/generate', body),
   /* W12 用户反馈④：试卷列表 */
   listPapers: () => api.get<PaperListItem[]>('/v1/training/papers'),
+
+  /* ---- W14 反馈⑧：手动创建固定试卷 + 编辑试卷（题单/标题） ---- */
+  createPaperManual: (body: { course_id: number; title: string; question_ids: number[] }) =>
+    api.post<{ paper_id: number; question_count: number; message: string }>(
+      '/v1/training/papers/manual', body,
+    ),
+  updatePaper: (paperId: number, body: { title?: string; question_ids?: number[] }) =>
+    api.put<{ paper_id: number; question_count: number; message: string }>(
+      `/v1/training/papers/${paperId}`, body,
+    ),
 
   /* ---- W13 反馈⑫：计划挂接考试试卷 ---- */
   setPlanPaper: (planId: number, paperId: number) =>

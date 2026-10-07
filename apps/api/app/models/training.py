@@ -62,6 +62,11 @@ class TrainingPlan(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="draft", server_default="draft"
     )
+    # W14 反馈⑩：考试允许次数（0=不限）
+    max_exam_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1",
+        comment="允许考试次数，0=不限",
+    )
 
 
 class TrainingPlanCourse(Base, TimestampMixin):
@@ -182,3 +187,8 @@ class ExamPaper(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(128), nullable=False)
     question_ids: Mapped[str] = mapped_column(Text, nullable=False)
     seed: Mapped[int] = mapped_column(Integer, nullable=False)
+    # W14 反馈⑧：试卷来源（manual 手动创建 / random 随机组卷），都可编辑
+    source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="random", server_default="random",
+        comment="manual手动创建/random随机组卷",
+    )

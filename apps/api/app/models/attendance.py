@@ -443,6 +443,11 @@ class OvertimeRule(Base, TimestampMixin):
         String(16), nullable=False, default="ot_pay", server_default="ot_pay",
         comment="ot_pay加班费/compensatory转调休/both两者",
     )
+    # W14 反馈④：每人每月加班时长上限（分钟），0=不限
+    max_minutes_per_month: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0",
+        comment="每人每月加班时长上限（分钟），0=不限",
+    )
     ratio: Mapped[Decimal] = mapped_column(
         Numeric(6, 3), nullable=False, default=Decimal("1.5"), server_default="1.5",
         comment="加班费倍率",

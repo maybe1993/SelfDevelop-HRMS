@@ -34,6 +34,47 @@ router = APIRouter(prefix="/api/v1", tags=["training"])
 
 QUESTION_TYPES = ("single", "multi", "true_false")
 
+# W14 反馈⑨：判断题统一选项与答案（选项 = 正确/错误，答案 = true/false）
+TRUE_FALSE_OPTIONS = ["正确", "错误"]
+TRUE_FALSE_ANSWERS = ("true", "false")
+
+
+def normalize_question_payload(
+    question_type: str, options: list[str] | None, answer: str | None, *, partial: bool = False
+) -> tuple[list[str] | None, str | None]:
+    """按题型规范化选项与答案（W14 反馈⑨：答案设置考虑题型）。
+
+    - true_false：选项强制 [正确, 错误]；答案接受 对/正确/A/T/true 等，统一为 true/false。
+    - single/multi：答案必须是选项字母（single 1 个字母，multi ≥2 个）。
+    partial=True 时（PUT），None 表示「不修改」。
+    """
+    if question_type == "true_false":
+        if answer is None:
+            return (None if partial else TRUE_FALSE_OPTIONS), None
+        a = answer.strip().upper()
+        true_set = {"A", "T", "TRUE", "Y", "YES", "对", "正确"}
+        false_set = {"B", "F", "FALSE", "N", "NO", "错", "错误"}
+        if a in true_set:
+            norm = "true"
+        elif a in false_set:
+            norm = "false"
+        else:
+            raise NotFound("判断题答案只允许「正确 / 错误」（也接受 A/B、true/false）")
+        return TRUE_FALSE_OPTIONS, norm
+
+    # 选择题：答案按选项数校验为字母
+    if answer is not None:
+        a = answer.strip().upper().replace(" ", "").replace(",", "")
+        if not a or any(ch not in "ABCDEFGH" for ch in a):
+            raise NotFound("选择题答案必须是选项字母（如 A 或 ABD）")
+        letters = "".join(sorted(set(a)))
+        if question_type == "single" and len(letters) != 1:
+            raise NotFound("单选题答案只能是一个字母")
+        if question_type == "multi" and len(letters) < 2:
+            raise NotFound("多选题答案至少 2 个字母（如 AB）")
+        return options, letters
+    return options, None
+
 
 # ---------- 课程 ----------
 
@@ -84,8 +125,9 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             )
         ).all():
             counts[plan_id] = cnt
-    # 计划的多课程（W13 反馈⑫）
+    # 计划的多课程（W13 反馈⑫）+ 挂接试卷（W14 展示）
     course_names_map: dict[int, list[str]] = {}
+    paper_map: dict[int, dict] = {}
     if rows:
         pc_rows = (await db.execute(
             select(TrainingPlanCourse.plan_id, TrainingPlanCourse.course_id, TrainingPlanCourse.sort_no,
@@ -96,6 +138,10 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         )).all()
         for plan_id, _cid, _sort, name in pc_rows:
             course_names_map.setdefault(plan_id, []).append(name)
+        plan_paper_map = await _get_plan_paper_map(db, [p.id for p, _ in rows])
+        for pid, paper in plan_paper_map.items():
+            paper_map[pid] = {"paper_id": paper.id, "paper_title": paper.title,
+                              "question_count": len(json.loads(paper.question_ids))}
     return [{
         "id": p.id, "course_id": c.id, "course_name": c.name,
         "courses": course_names_map.get(p.id, [c.name]),
@@ -103,6 +149,8 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         "location": p.location, "capacity": p.capacity,
         "enrolled": counts.get(p.id, 0),
         "status": p.status,
+        "max_exam_attempts": getattr(p, "max_exam_attempts", 1),
+        "exam_paper": paper_map.get(p.id),
     } for p, c in rows]
 
 
@@ -160,6 +208,8 @@ class PlanUpdate(BaseModel):
     training_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     location: str | None = Field(default=None, max_length=128)
     capacity: int | None = Field(default=None, ge=1, le=1000)
+    # W14 反馈⑩：考试允许次数（0=不限）
+    max_exam_attempts: int | None = Field(default=None, ge=0, le=100)
 
 
 class QuestionUpdate(BaseModel):
@@ -239,6 +289,8 @@ async def update_plan(
         p.location = payload.location
     if payload.capacity is not None:
         p.capacity = payload.capacity
+    if payload.max_exam_attempts is not None:
+        p.max_exam_attempts = payload.max_exam_attempts
     await db.commit()
     return {"plan_id": p.id, "message": f"培训计划「{p.title}」已保存。"}
 
@@ -279,26 +331,28 @@ async def update_question(
         raise NotFound("题目不存在")
 
     new_type = payload.question_type or q.question_type
-    new_answer = payload.answer or q.answer
-    new_options = (
-        json.dumps(payload.options, ensure_ascii=False)
-        if payload.options is not None else q.options
+    # W14 反馈⑨：按题型规范化（partial 模式：未提供的字段不改）
+    current_options = json.loads(q.options) if q.options else None
+    norm_options, norm_answer = normalize_question_payload(
+        new_type,
+        payload.options if payload.options is not None else current_options,
+        payload.answer,
+        partial=payload.answer is None,
     )
     if new_type in ("single", "multi"):
-        opts = json.loads(new_options) if new_options else None
+        opts = norm_options if payload.options is not None or payload.answer is not None else current_options
         if not opts or len(opts) < 2:
             raise NotFound("选择题必须提供至少 2 个选项")
-    if new_type == "multi" and len(new_answer) < 2:
-        raise NotFound("多选题答案至少 2 个字母（如 AB）")
 
     if payload.question_type is not None:
         q.question_type = payload.question_type
     if payload.stem is not None:
         q.stem = payload.stem
-    if payload.options is not None:
-        q.options = new_options
-    if payload.answer is not None:
-        q.answer = payload.answer
+    if payload.options is not None or new_type == "true_false":
+        if norm_options is not None:
+            q.options = json.dumps(norm_options, ensure_ascii=False)
+    if payload.answer is not None and norm_answer is not None:
+        q.answer = norm_answer
     if payload.difficulty is not None:
         q.difficulty = payload.difficulty
     if payload.course_id is not None:
@@ -334,6 +388,9 @@ class PlanCreate(BaseModel):
     training_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     location: str | None = Field(default=None, max_length=128)
     capacity: int = Field(default=50, ge=1, le=1000)
+    # W14 反馈⑩：考试允许次数（0=不限）
+    max_exam_attempts: int = Field(default=1, ge=0, le=100,
+                                   description="允许考试次数，0=不限次数")
 
 
 async def _sync_plan_courses(db, plan_id: int, course_ids: list[int]) -> None:
@@ -382,6 +439,7 @@ async def create_plan(
         course_id=course_ids[0], title=payload.title,
         training_date=_date.fromisoformat(payload.training_date),
         location=payload.location, capacity=payload.capacity,
+        max_exam_attempts=payload.max_exam_attempts,
     )
     db.add(p)
     await db.flush()
@@ -503,17 +561,20 @@ async def create_question(
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
+    # W14 反馈⑨：按题型规范化（判断题选项强制 正确/错误、答案 true/false；
+    # 选择题答案按字母校验）
+    norm_options, norm_answer = normalize_question_payload(
+        payload.question_type, payload.options, payload.answer, partial=False
+    )
     if payload.question_type in ("single", "multi") and (
-        not payload.options or len(payload.options) < 2
+        not norm_options or len(norm_options) < 2
     ):
         raise NotFound("选择题必须提供至少 2 个选项")
-    if payload.question_type == "multi" and len(payload.answer) < 2:
-        raise NotFound("多选题答案至少 2 个字母（如 AB）")
     q = ExamQuestion(
         course_id=payload.course_id,
         question_type=payload.question_type, stem=payload.stem,
-        options=json.dumps(payload.options, ensure_ascii=False) if payload.options else None,
-        answer=payload.answer, difficulty=payload.difficulty,
+        options=json.dumps(norm_options, ensure_ascii=False) if norm_options else None,
+        answer=norm_answer or "", difficulty=payload.difficulty,
     )
     db.add(q)
     await db.commit()
@@ -605,6 +666,7 @@ async def generate_paper_api(
     paper = ExamPaper(
         course_id=payload.course_id, title=payload.title,
         question_ids=json.dumps(ids), seed=used_seed,
+        source="random",
     )
     db.add(paper)
     await db.commit()
@@ -614,6 +676,84 @@ async def generate_paper_api(
         "message": f"试卷「{payload.title}」已生成（{len(ids)} 题，seed={used_seed}）。"
                    f"同 seed 可复现同一张卷。",
     }
+
+
+# ---------- W14 反馈⑧：手动创建固定试卷 + 试卷编辑 ----------
+
+class PaperManualCreate(BaseModel):
+    course_id: int
+    title: str = Field(min_length=1, max_length=128)
+    question_ids: list[int] = Field(min_length=1, max_length=200,
+                                    description="按顺序排列的题目 id（试卷题序）")
+
+
+class PaperUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=128)
+    question_ids: list[int] | None = Field(default=None, min_length=1, max_length=200)
+
+
+@router.post("/training/papers/manual", status_code=201)
+async def create_paper_manual(
+    payload: PaperManualCreate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """手动创建固定试卷（反馈⑧）：自选题目与题序，seed=0（非随机卷）。"""
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    c = await db.get(TrainingCourse, payload.course_id)
+    if c is None:
+        raise NotFound("课程不存在")
+    unique_ids = list(dict.fromkeys(payload.question_ids))
+    rows = (await db.execute(
+        select(ExamQuestion).where(
+            ExamQuestion.id.in_(unique_ids), ExamQuestion.status == "active",
+        )
+    )).scalars().all()
+    found = {q.id for q in rows}
+    missing = [qid for qid in unique_ids if qid not in found]
+    if missing:
+        raise NotFound(f"以下题目不存在或已停用：{missing}")
+    paper = ExamPaper(
+        course_id=payload.course_id, title=payload.title,
+        question_ids=json.dumps(unique_ids), seed=0, source="manual",
+    )
+    db.add(paper)
+    await db.commit()
+    return {
+        "paper_id": paper.id, "question_count": len(unique_ids),
+        "message": f"固定试卷「{payload.title}」已创建（{len(unique_ids)} 题）。",
+    }
+
+
+@router.put("/training/papers/{paper_id}", response_model=dict)
+async def update_paper(
+    paper_id: int, payload: PaperUpdate, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """编辑试卷（反馈⑧：随机卷也可编辑）：改标题 / 调整题单（增删改题序）。
+
+    已被计划挂接也能改——快照语义是「题库变更不影响已建卷」，
+    编辑试卷本身就是显式变更快照。
+    """
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    p = await db.get(ExamPaper, paper_id)
+    if p is None:
+        raise NotFound("试卷不存在")
+    if payload.title is not None:
+        p.title = payload.title
+    if payload.question_ids is not None:
+        unique_ids = list(dict.fromkeys(payload.question_ids))
+        rows = (await db.execute(
+            select(ExamQuestion).where(ExamQuestion.id.in_(unique_ids))
+        )).scalars().all()
+        found = {q.id for q in rows}
+        missing = [qid for qid in unique_ids if qid not in found]
+        if missing:
+            raise NotFound(f"以下题目不存在（或为已停用/已删除的历史题目）：{missing}")
+        p.question_ids = json.dumps(unique_ids)
+    await db.commit()
+    count = len(json.loads(p.question_ids))
+    return {"paper_id": p.id, "question_count": count,
+            "message": f"试卷「{p.title}」已保存（{count} 题）。"}
 
 
 @router.get("/training/papers/{paper_id}", response_model=dict)
@@ -643,6 +783,7 @@ async def get_paper(
         })
     return {
         "paper_id": p.id, "title": p.title, "seed": p.seed,
+        "source": getattr(p, "source", None) or "random",
         "question_count": len(ids), "questions": questions,
     }
 
@@ -674,6 +815,7 @@ async def list_papers(
         "course_name": name_map.get(p.course_id),
         "question_count": len(json.loads(p.question_ids)),
         "seed": p.seed,
+        "source": getattr(p, "source", None) or "random",
         "created_at": p.created_at.isoformat() if p.created_at else None,
     } for p in rows]
 

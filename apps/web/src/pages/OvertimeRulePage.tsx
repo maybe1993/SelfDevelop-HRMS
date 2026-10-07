@@ -82,6 +82,7 @@ export default function OvertimeRulePage() {
         ratio: Number(v.ratio),
         compensatory_ratio: Number(v.compensatory_ratio),
         need_approval: !!v.need_approval,
+        max_minutes_per_month: Number(v.max_minutes_per_month ?? 0),
         remark: v.remark ? String(v.remark) : undefined,
       }
       const res = editing
@@ -133,6 +134,8 @@ export default function OvertimeRulePage() {
       render: (v: number) => (v ? `${v} 倍` : '-') },
     { title: '转调休比例', dataIndex: 'compensatory_ratio', width: 100, align: 'right',
       render: (v: number) => (v ? `1:${v}` : '-') },
+    { title: '月上限', dataIndex: 'max_minutes_per_month', width: 90, align: 'right',
+      render: (v: number) => (v ? `${(v / 60).toFixed(v % 60 === 0 ? 0 : 1)} 小时` : '不限') },
     { title: '需审批', dataIndex: 'need_approval', width: 80,
       render: (v: boolean) => (v ? <Tag color="green">是</Tag> : <Tag>否</Tag>) },
     { title: '状态', dataIndex: 'status', width: 80,
@@ -234,6 +237,12 @@ export default function OvertimeRulePage() {
               <Select style={{ width: 90 }} options={[
                 { value: true, label: '是' }, { value: false, label: '否' },
               ]} />
+            </Form.Item>
+            {/* W14 反馈④：月度加班上限（合规） */}
+            <Form.Item name="max_minutes_per_month" label="每人每月加班上限" initialValue={0}
+              tooltip="0 = 不限。劳动法建议每月不超过 36 小时（=2160 分钟），超限会被提示"
+              extra="0 = 不限制">
+              <InputNumber min={0} max={10000} step={30} style={{ width: 110 }} addonAfter="分" />
             </Form.Item>
           </Space>
           <Form.Item name="remark" label="备注">

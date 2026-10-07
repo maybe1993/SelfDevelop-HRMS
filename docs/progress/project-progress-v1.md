@@ -580,3 +580,33 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
   教训：凡模型继承 TimestampMixin 的新建表迁移必须带这两列。
 - publish 类 POST 端点即使无 body 也要传 json={}，否则 422 Field required。
 - ASGITransport 覆写测试要记得 Host 头与 Origin 匹配（CSRF origin gate）。
+
+## W14 用户反馈 11 项整改（2026-10-07，已上线+双账号浏览器验证）
+
+**修复清单（全部完成）**：
+1. 班次设置：休息时段开关+时间录入；「上班属于/下班属于」+tooltip 说明；表单四分区（基础信息/上下班时间/休息时段/打卡容差）；界面重排。
+2. 班次编辑+启用：新增与编辑共用 Modal（编码锁定）；新端点 POST /attendance/shifts/{id}/enable；停用行显示「启用」。
+3. 菜单高亮：AppShell selected 收集全部层级 key 最长前缀匹配 + defaultOpenKeys 展开父菜单——考勤 5 个子页各自正确高亮。
+4. 假期额度/加班规则：请假录入按 leave_quota 额度占用校验（0 额度拒绝/超剩余拒绝/公休禁提单）；加班规则加 max_minutes_per_month（月上限列，36h=2160 合规提示）；按司龄计算年假额度验证（3 员工 3 条）。
+5. 审批覆盖全部表单：员工端 REQUEST_TYPE_TO_BUSINESS 映射（punch_correction→makeup 关键 bug 修复——此前补卡永远无模板）；request_type pattern 扩到 14 类；新建抽屉显示「共 13 类业务表单」+ 已有模板标签。
+6. 流程画布重做（钉钉/飞书风格）：发起申请节点→彩色左边框节点卡（图标+类型徽标+审批人摘要）→节点间悬浮「＋」→条件分支绿/红双列→固定「流程结束」；视觉验证确认结构到位。
+7. 权限：AppShell 菜单显隐细化到权限码（考勤：shifts→write、import→import、其余→read）；RbacPage 分组全选/半选+计数+说明 tooltip；E002 双角色实测：班次设置/考勤导入菜单不可见，enable-shift API 403、rbac API 403。
+8. 试卷：POST /training/papers/manual 手动建固定卷；PUT /training/papers/{id} 随机卷也可编辑（标题+题单）；试卷列表来源列（手动创建/随机组卷）。
+9. 判断题规范化：选项固定「正确/错误」、答案统一 true/false（迁移 0014 自动转换存量 A/B）；create/update 按题型 normalize（单选 1 字母/多选≥2）；判分双向归一化（对/正确/A→true）；前端答案控件按题型切换；员工端判断题渲染 ✓正确/✗错误 按钮。
+10. 考试次数：training_plan.max_exam_attempts（0=不限）；创建/编辑计划表单字段；计划列表「考试」列（试卷名+限考N次）；员工端弹窗「允许考3次（已用0次剩3次）」；交卷服务端硬校验（超次 NOT_FOUND 可读提示）；次数用完按钮置灰「次数已用完」。
+11. 培训对标：docs/progress/w14-training-benchmark-plan.md（四层能力模型/已落地清单/P0-P3 路线图）。
+
+**部署**：tar→/opt/hrms→build api+web（tsc 过）→迁移 0014→697 测试全过→双账号浏览器验证。
+
+**浏览器验证记录**：
+- admin：5 个考勤子页高亮逐一正确；标准班停用→启用→编辑（迟到容忍 10→5→10）全链路；编辑 Modal 正确回填休息 12:00–13:00；请假审批画布（发起申请/HR 审核/管理员复核条件分支 days>2/双列/结束）视觉核验 ✓
+- admin：试卷 A 卷编辑保存（12 题）；判断题 #13 编辑 Modal 答案 Radio「✓正确/✗错误」正确勾选「错误」；计划限考 1→3 次列表即时刷新
+- admin：加班规则月上限设 2160→列表显示「36 小时」；假期额度按司龄计算 3 条（含入职 2024-02-29→5 天分档正确）
+- admin：审批新建抽屉「共 13 类业务表单」+ 搜索「薪资/培训」可见全部选项
+- E002：菜单只见员工中心+组织架构+考勤管理（无班次/导入）+薪资管理（training:read 触发的培训入口）；直调 attendance:write API 403、rbac API 403
+- E002：培训工作台 4 计划按钮状态各正（暂无试卷×2/次数已用完/开始考试）；plan6 交卷被拦「考试次数已用完：最多1次已考1次」；plan1 真实答题交卷 30 分→次数 3→剩2→成绩回填报名记录
+- 验证数据清理：att_viewer 角色已删（E002 解绑），考试记录保留作演示
+
+**新坑**：
+- 本地 tar 打包会把 macOS AppleDouble（._*）带进服务器（即使 git ls-files 排除了，陈旧 ._ 文件已存在于 /opt/hrms 时会被 build context 吸收并固化进镜像层）→ 镜像内 SyntaxError null bytes；修法：宿主机 + 容器内双清理 + api --no-cache 重建。
+- 浏览器验证 antd Modal 需注意多 Modal 叠加时用 title 精确定位；footer 按钮文本含空格（「保 存」）要 replace(/\s/g,'')。

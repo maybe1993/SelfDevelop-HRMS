@@ -202,6 +202,8 @@ export interface OvertimeRuleRow {
   ratio: number
   compensatory_ratio: number
   need_approval: boolean
+  /** W14 反馈④：每人每月加班时长上限（分钟），0=不限 */
+  max_minutes_per_month?: number
   status: string
   remark: string | null
 }
@@ -249,6 +251,12 @@ export const schedulingApi = {
   /** W11：停用班次 */
   deleteShift: (shiftId: number) =>
     api.delete<{ message: string }>(`/v1/attendance/shifts/${shiftId}`),
+
+  /** W14 反馈②：重新启用已停用班次 */
+  enableShift: (shiftId: number) =>
+    api.post<{ id: number; message: string; idempotent?: boolean }>(
+      `/v1/attendance/shifts/${shiftId}/enable`, {},
+    ),
 
   /** W11：假期类型配置 */
   listLeaveTypes: () => api.get<LeaveTypeConfig[]>('/v1/attendance/leave-types'),
@@ -319,6 +327,7 @@ export const schedulingApi = {
     ratio: number
     compensatory_ratio: number
     need_approval: boolean
+    max_minutes_per_month?: number
     remark?: string
   }) => api.post<{ id: number; message: string }>('/v1/attendance/overtime-rules', body),
   updateOvertimeRule: (
@@ -333,6 +342,7 @@ export const schedulingApi = {
       ratio: number
       compensatory_ratio: number
       need_approval: boolean
+      max_minutes_per_month?: number
       remark?: string
     },
   ) => api.put<{ id: number; message: string }>(`/v1/attendance/overtime-rules/${ruleId}`, body),

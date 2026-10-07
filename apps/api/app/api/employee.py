@@ -132,11 +132,32 @@ async def my_attendance_summary(
 
 class LeaveRequest(BaseModel):
     # W13 反馈⑧：扩展出差/外出/调休申请类型
+    # W14 反馈⑤：补卡业务类型从 punch_correction 统一为 makeup（与审批流 BUSINESS_TYPES 对齐）；
+    # punch_correction 保留兼容（提交时映射到 makeup）
     request_type: str = Field(
-        pattern="^(leave|overtime|punch_correction|business_trip|outing|compensatory)$"
+        pattern="^(leave|overtime|punch_correction|makeup|business_trip|outing|compensatory|regular|transfer|resign|contract|salary_adjust|si_change|training)$"
     )
     title: str = Field(min_length=1, max_length=128)
     detail: dict = Field(default_factory=dict, description="业务表单内容快照")
+
+
+# 员工端类型 → 审批流业务类型（W14 反馈⑤：覆盖所有表单类型）
+REQUEST_TYPE_TO_BUSINESS = {
+    "leave": "leave",
+    "overtime": "overtime",
+    "punch_correction": "makeup",
+    "makeup": "makeup",
+    "business_trip": "business_trip",
+    "outing": "outing",
+    "compensatory": "compensatory",
+    "regular": "regular",
+    "transfer": "transfer",
+    "resign": "resign",
+    "contract": "contract",
+    "salary_adjust": "salary_adjust",
+    "si_change": "si_change",
+    "training": "training",
+}
 
 
 @router.post("/requests", status_code=201)
@@ -149,21 +170,24 @@ async def create_request(
     """
     emp = await _require_employee(db, principal)
 
+    # W14 反馈⑤：员工端类型 → 审批流业务类型（punch_correction → makeup 等）
+    business_type = REQUEST_TYPE_TO_BUSINESS.get(payload.request_type, payload.request_type)
+
     tpl = (await db.execute(
         select(FlowTemplate).where(
-            FlowTemplate.business_type == payload.request_type,
+            FlowTemplate.business_type == business_type,
             FlowTemplate.status == "published",
         )
     )).scalar_one_or_none()
     if tpl is None or tpl.current_version_id is None:
         raise NotFound(
-            f"「{payload.request_type}」还没有可用的审批模板。请先由管理员"
+            f"「{business_type}」还没有可用的审批模板。请先由管理员"
             f"在流程模板中配置并发布该类型的审批流。"
         )
 
     today = date.today().isoformat()
     idempotency_key = (
-        f"{payload.request_type}:{emp.id}:{payload.title}:{today}"
+        f"{business_type}:{emp.id}:{payload.title}:{today}"
     )
     exists = (await db.execute(
         select(FlowInstance).where(
@@ -179,10 +203,10 @@ async def create_request(
     form = dict(payload.detail)
     form["applicant_employee_id"] = emp.id
     form["applicant_name"] = emp.name
-    form["request_type"] = payload.request_type
+    form["request_type"] = business_type
 
     inst = FlowInstance(
-        business_type=payload.request_type,
+        business_type=business_type,
         business_id=f"myreq-{emp.id}-{today}",
         template_version_id=tpl.current_version_id,
         applicant_id=principal.user_id,
@@ -679,16 +703,21 @@ async def get_my_exam(
     ids = _json.loads(paper.question_ids)
     q_rows = (await db.execute(
         select(ExamQuestion).where(ExamQuestion.id.in_(ids))
-    )).scalars().all()
+    )).scalars().all() if ids else []
     by_id = {q.id: q for q in q_rows}
     questions = []
     for qid in ids:
         q = by_id.get(qid)
         if q is None:
             continue
+        # W14 反馈⑨：判断题选项统一 正确/错误（存量题目 options 可能为空或 A/B）
+        if q.question_type == "true_false":
+            options = ["正确", "错误"]
+        else:
+            options = _json.loads(q.options) if q.options else None
         questions.append({
             "id": q.id, "question_type": q.question_type, "stem": q.stem,
-            "options": _json.loads(q.options) if q.options else None,
+            "options": options,
         })
 
     my_latest = (await db.execute(
@@ -702,6 +731,21 @@ async def get_my_exam(
         .limit(1)
     )).scalar_one_or_none()
 
+    # W14 反馈⑩：考试允许次数（0=不限）
+    max_attempts = int(getattr(p, "max_exam_attempts", 1) or 0)
+    my_count = 0
+    if max_attempts > 0:
+        from sqlalchemy import func as _func
+
+        my_count = (await db.execute(
+            select(_func.count(TrainingExamAttempt.id)).where(
+                TrainingExamAttempt.plan_id == plan_id,
+                TrainingExamAttempt.employee_id == emp.id,
+                TrainingExamAttempt.submitted_at.isnot(None),
+            )
+        )).scalar_one()
+    attempts_left = max(0, max_attempts - my_count) if max_attempts > 0 else None
+
     return {
         "plan_id": plan_id,
         "plan_title": p.title,
@@ -709,6 +753,9 @@ async def get_my_exam(
         "paper_title": paper.title,
         "question_count": len(questions),
         "questions": questions,
+        "max_exam_attempts": max_attempts,
+        "attempts_used": my_count if max_attempts > 0 else None,
+        "attempts_left": attempts_left,
         "last_attempt": ({
             "score": my_latest.score,
             "correct_count": my_latest.correct_count,
@@ -738,6 +785,24 @@ async def submit_my_exam(
     if paper is None:
         raise NotFound("该培训还没有配置考试试卷。")
 
+    # W14 反馈⑩：允许考试次数硬校验（0=不限）
+    max_attempts = int(getattr(p, "max_exam_attempts", 1) or 0)
+    if max_attempts > 0:
+        from sqlalchemy import func as _func
+
+        used = (await db.execute(
+            select(_func.count(TrainingExamAttempt.id)).where(
+                TrainingExamAttempt.plan_id == plan_id,
+                TrainingExamAttempt.employee_id == emp.id,
+                TrainingExamAttempt.submitted_at.isnot(None),
+            )
+        )).scalar_one()
+        if used >= max_attempts:
+            raise NotFound(
+                f"考试次数已用完：该考试最多允许考 {max_attempts} 次，你已考 {used} 次。"
+                "如需重考请联系 HR 调整考试次数。"
+            )
+
     import json as _json
     from datetime import datetime as _dt, timezone as _tz
 
@@ -746,6 +811,20 @@ async def submit_my_exam(
         select(ExamQuestion).where(ExamQuestion.id.in_(ids))
     )).scalars().all()
     answer_map = {q.id: (q.answer or "").strip() for q in q_rows}
+    type_map = {q.id: q.question_type for q in q_rows}
+
+    def _norm_answer(qid: int, ans: str) -> str:
+        """提交答案规范化（W14 反馈⑨）：判断题 对/正确/A→true，错/错误/B→false。"""
+        a = str(ans).strip()
+        if type_map.get(qid) == "true_false":
+            au = a.upper()
+            if au in {"A", "T", "TRUE", "Y", "YES", "对", "正确"}:
+                return "true"
+            if au in {"B", "F", "FALSE", "N", "NO", "错", "错误"}:
+                return "false"
+            return a
+        return a.upper()
+
     correct = 0
     answered = 0
     for qid_str, ans in payload.answers.items():
@@ -755,7 +834,7 @@ async def submit_my_exam(
             continue
         if qid in answer_map:
             answered += 1
-            if str(ans).strip() == answer_map[qid]:
+            if _norm_answer(qid, ans) == answer_map[qid]:
                 correct += 1
     total = len(ids)
     score = round(correct / total * 100) if total else 0

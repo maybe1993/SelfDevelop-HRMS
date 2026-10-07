@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  App, Button, Card, Drawer, Form, Input, InputNumber, Modal, Radio,
+  Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Modal, Radio,
   Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
@@ -716,7 +716,14 @@ function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr
   )
 }
 
-/* ---------------- 流程画布（W12 用户反馈⑨：画布直接增删改移） ---------------- */
+/* ---------------- 流程画布（W14 反馈⑥：参照钉钉/飞书审批流设计重做） ----------------
+ * 设计要点（对标主流工作流设计器）：
+ * - 节点纵向排列，每个节点是白底圆角卡片：图标 + 类型徽标 + 名称 + 摘要 + 操作钮
+ * - 节点之间的连接线上悬浮「＋」，点击在该处插入节点
+ * - 条件分支节点下方拆出「满足 / 不满足」两条列，各自由虚线框包裹，列内显示去向
+ * - 末尾固定「结束」节点，所有分支汇聚
+ * - 删除/上移/下移直接放在节点卡片上（hover 高亮）
+ */
 
 const NODE_COLOR: Record<string, string> = {
   approval: '#1677ff',
@@ -724,6 +731,143 @@ const NODE_COLOR: Record<string, string> = {
   cc_or: '#722ed1',
   notify: '#13c2c2',
   end: '#8c8c8c',
+}
+
+const NODE_ICON: Record<string, string> = {
+  approval: '✓',
+  condition: '⑂',
+  cc_or: '⧉',
+  notify: '🔔',
+  end: '■',
+}
+
+function NodeCard({
+  node, idx, total, onEdit, onDelete, onMove,
+}: {
+  node: FlowNode
+  idx: number
+  total: number
+  onEdit: (n: FlowNode) => void
+  onDelete: (id: string) => void
+  onMove: (idx: number, dir: -1 | 1) => void
+}) {
+  const meta = NODE_TYPE_LABEL[node.type] ?? { text: node.type, color: 'default' }
+  const color = NODE_COLOR[node.type] ?? '#1677ff'
+  const isBranch = node.type === 'condition'
+  const summary: string[] = []
+  if (node.approver_rule) {
+    const who = {
+      direct_manager: '直属上级',
+      department_manager: '部门负责人',
+      specified_user: `${(node.approver_rule.user_ids ?? []).length} 名指定用户`,
+      role: '按角色',
+    }[node.approver_rule.type] ?? node.approver_rule.type
+    let line = `由 ${who} 审批`
+    if (node.need_all_or === 'all') line += ' · 会签（全部通过）'
+    if (node.need_all_or === 'count') line += ` · 计数会签 ≥${node.min_approvals ?? 1} 人`
+    if (node.reject_strategy === 'to_applicant') line += ' · 驳回退发起人'
+    summary.push(line)
+  }
+  if (node.condition?.expr) summary.push(`条件：${node.condition.expr}`)
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+      {/* 节点卡片 */}
+      <div
+        onClick={() => onEdit(node)}
+        style={{
+          cursor: 'pointer',
+          width: isBranch ? 380 : 300,
+          maxWidth: '95%',
+          background: '#fff',
+          border: `1px solid ${color}33`,
+          borderLeft: `4px solid ${color}`,
+          borderRadius: 10,
+          padding: '10px 14px',
+          boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
+        }}
+      >
+        <Space size={8} style={{ justifyContent: 'space-between', width: '100%' }}>
+          <Space size={8}>
+            <span
+              style={{
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                width: 24, height: 24, borderRadius: 6, background: `${color}1a`,
+                color, fontSize: 13, fontWeight: 600,
+              }}
+            >
+              {NODE_ICON[node.type] ?? '•'}
+            </span>
+            <Text strong style={{ fontSize: 14 }}>{node.name}</Text>
+            <Tag color={meta.color} style={{ marginRight: 0, fontSize: 11 }}>{meta.text}</Tag>
+          </Space>
+        </Space>
+        {summary.length > 0 && (
+          <div style={{ marginTop: 4, paddingLeft: 32 }}>
+            {summary.map((s, i) => (
+              <div key={i} style={{ fontSize: 12, color: '#8c8c8c', lineHeight: '18px' }}>{s}</div>
+            ))}
+          </div>
+        )}
+        {/* 操作条（hover 才出现） */}
+        <div className="flow-node-actions" style={{ marginTop: 6, paddingLeft: 32 }}>
+          <Space size={0}>
+            <Button size="small" type="text" icon={<EditOutlined />}
+              onClick={(e) => { e.stopPropagation(); onEdit(node) }} />
+            <Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={idx === 0}
+              onClick={(e) => { e.stopPropagation(); onMove(idx, -1) }} />
+            <Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={idx === total - 1}
+              onClick={(e) => { e.stopPropagation(); onMove(idx, 1) }} />
+            <Button size="small" type="text" danger icon={<DeleteOutlined />}
+              onClick={(e) => { e.stopPropagation(); onDelete(node.id) }} />
+          </Space>
+        </div>
+      </div>
+
+      {/* 条件分支的双列展示（满足 / 不满足） */}
+      {isBranch && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%', marginTop: 0 }}>
+          {(['true', 'false'] as const).map((side) => {
+            const isTrue = side === 'true'
+            const targets = node.branches?.[side] ?? []
+            return (
+              <div
+                key={side}
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center',
+                  border: `1px dashed ${isTrue ? '#b7eb8f' : '#ffa39e'}`,
+                  borderRadius: '0 0 8px 8px',
+                  borderTop: 'none',
+                  padding: '0 8px 10px',
+                  margin: '0 6px',
+                  background: isTrue ? '#f6ffed80' : '#fff1f080',
+                }}
+              >
+                <Tag
+                  color={isTrue ? 'green' : 'red'}
+                  style={{ margin: '6px 0', fontSize: 11 }}
+                >
+                  {isTrue ? '✓ 满足条件' : '✗ 不满足条件'}
+                </Tag>
+                <Button
+                  size="small" type="dashed"
+                  style={{
+                    fontSize: 11, maxWidth: '95%',
+                    color: isTrue ? '#389e0d' : '#cf1322',
+                    borderColor: isTrue ? '#b7eb8f' : '#ffa39e',
+                  }}
+                  onClick={(e) => { e.stopPropagation(); onEdit(node) }}
+                >
+                  {(targets.length > 0
+                    ? `→ ${targets.join('、')}`
+                    : '→ 流程结束（未配置去向）')}
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function FlowCanvas({
@@ -735,174 +879,96 @@ function FlowCanvas({
   onMove: (idx: number, dir: -1 | 1) => void
   onInsertAfter: (idx: number) => void
 }) {
-  if (nodes.length === 0) {
-    return (
-      <div
-        style={{
-          border: '1px dashed #d9d9d9', borderRadius: 8, padding: 24,
-          background: '#fafafa', marginBottom: 16, textAlign: 'center',
-        }}
-      >
-        <Text type="secondary">还没有节点。点下方「添加节点」设计流程；结束节点自动生成，无需手动添加。</Text>
-      </div>
-    )
-  }
+  // 条件分支显示时需要展示目标节点名而不是 id
+  const idToName = (id: string) => nodes.find((n) => n.id === id)?.name ?? id
   return (
     <div
+      className="flow-canvas"
       style={{
-        border: '1px solid #f0f0f0', borderRadius: 8, padding: 16,
-        background: '#fafafa', marginBottom: 16,
+        border: '1px solid #f0f0f0', borderRadius: 12, padding: 20,
+        background: 'linear-gradient(180deg,#fafafa 0%,#f5f7fa 100%)', marginBottom: 16,
       }}
     >
       <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        流程画布（自上而下执行）：点节点编辑 · 卡片按钮删除/移动 · 节点间「+」插入 · 结束自动生成
+        点节点编辑 · 节点间「＋」插入 · 卡片按钮移动/删除 · 结束节点自动生成
       </Text>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        {nodes.map((n, idx) => {
-          const meta = NODE_TYPE_LABEL[n.type] ?? { text: n.type, color: 'default' }
-          const color = NODE_COLOR[n.type] ?? '#1677ff'
-          const isBranch = n.type === 'condition'
-          return (
+        {/* 发起节点（固定） */}
+        <div
+          style={{
+            width: 220, textAlign: 'center', background: '#fff',
+            border: '1px solid #d9d9d9', borderRadius: 10, padding: '8px 12px',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+          }}
+        >
+          <Text strong>👤 发起申请</Text>
+          <div style={{ fontSize: 12, color: '#8c8c8c' }}>申请人提交后进入流程</div>
+        </div>
+
+        {nodes.length === 0 ? (
+          <>
+            <ConnectorWithPlus onInsert={() => onInsertAfter(-1)} />
+            <Text type="secondary" style={{ padding: '8px 0' }}>
+              还没有节点——点上方「＋」添加第一个审批节点
+            </Text>
+          </>
+        ) : (
+          nodes.map((n, idx) => (
             <div key={n.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-              {/* 连接线 + 插入点 */}
-              {idx > 0 && (
-                <>
-                  <div style={{ width: 2, height: 14, background: '#bfbfbf' }} />
-                  <PlusCircleOutlined
-                    title="在此插入节点"
-                    onClick={() => onInsertAfter(idx - 1)}
-                    style={{ color: '#1677ff', cursor: 'pointer', fontSize: 15, margin: '2px 0' }}
+              <ConnectorWithPlus onInsert={() => onInsertAfter(idx - 1)} first={idx === 0} />
+              {/* 条件分支目标显示转换 */}
+              {(() => {
+                const decorated: FlowNode = n.type === 'condition' ? {
+                  ...n,
+                  branches: {
+                    true: (n.branches?.true ?? []).map(idToName),
+                    false: (n.branches?.false ?? []).map(idToName),
+                  },
+                } : n
+                return (
+                  <NodeCard
+                    node={decorated}
+                    idx={idx}
+                    total={nodes.length}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                    onMove={onMove}
                   />
-                  <div style={{ width: 2, height: 14, background: '#bfbfbf' }} />
-                </>
-              )}
-              <div
-                onClick={() => onEdit(n)}
-                style={{
-                  cursor: 'pointer',
-                  minWidth: isBranch ? 340 : 280,
-                  maxWidth: '95%',
-                  border: `1.5px solid ${color}`,
-                  borderRadius: isBranch ? 10 : 8,
-                  background: '#fff',
-                  padding: '8px 14px',
-                  textAlign: 'center',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                }}
-              >
-                <Space size={6} wrap style={{ justifyContent: 'center' }}>
-                  <Tag color={meta.color} style={{ marginRight: 0 }}>{meta.text}</Tag>
-                  <Text strong>{n.name}</Text>
-                </Space>
-                {n.approver_rule && (
-                  <div style={{ fontSize: 12, color: '#8c8c8c', marginTop: 2 }}>
-                    审批人：{{
-                      direct_manager: '直属上级',
-                      department_manager: '部门负责人',
-                      specified_user: (n.approver_rule.user_ids ?? []).length + ' 名指定用户',
-                      role: '按角色',
-                    }[n.approver_rule.type] ?? n.approver_rule.type}
-                    {n.need_all_or === 'all' && ' · 会签'}
-                    {n.need_all_or === 'count' && ` · 计数≥${n.min_approvals ?? 1}`}
-                  </div>
-                )}
-                {n.condition?.expr && (
-                  <div style={{ fontSize: 12, color: '#fa8c16', marginTop: 2 }}>
-                    条件：{n.condition.expr}
-                  </div>
-                )}
-                {/* 卡片操作按钮（反馈⑨：删除/移动直接在画布上） */}
-                <Space size={2} style={{ marginTop: 6 }}>
-                  <Button
-                    size="small" type="text" icon={<EditOutlined />}
-                    onClick={(e) => { e.stopPropagation(); onEdit(n) }}
-                  />
-                  <Button
-                    size="small" type="text" icon={<ArrowUpOutlined />}
-                    disabled={idx === 0}
-                    onClick={(e) => { e.stopPropagation(); onMove(idx, -1) }}
-                  />
-                  <Button
-                    size="small" type="text" icon={<ArrowDownOutlined />}
-                    disabled={idx === nodes.length - 1}
-                    onClick={(e) => { e.stopPropagation(); onMove(idx, 1) }}
-                  />
-                  <Button
-                    size="small" type="text" danger icon={<DeleteOutlined />}
-                    onClick={(e) => { e.stopPropagation(); onDelete(n.id) }}
-                  />
-                </Space>
-              </div>
-              {/* W13 反馈②：条件节点向下分出两条可视分支（满足/不满足各一条线，
-                  不再一条线到底）。每条分支显示去向标签，可点击直接编辑该节点。 */}
-              {isBranch && (
-                <div style={{ position: 'relative', width: '100%', marginTop: 2 }}>
-                  {(() => {
-                    // 中线高度：垂直干线
-                    const trunk = 18
-                    const sides = (['true', 'false'] as const).map((side) => {
-                      const targets = n.branches?.[side] ?? []
-                      const targetNodes = targets
-                        .map((t) => nodes.find((x) => x.id === t))
-                        .filter((x): x is FlowNode => !!x)
-                      const label =
-                        targetNodes.length > 0
-                          ? targetNodes.map((x) => x.name).join('、')
-                          : '结束'
-                      return { side, label, targetIds: targets }
-                    })
-                    return (
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: '1fr 2px 1fr',
-                          alignItems: 'start',
-                          width: '100%',
-                        }}
-                      >
-                        {/* 左侧：满足分支 */}
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                          <div style={{
-                            width: 2, height: trunk, background: '#52c41a',
-                            // 从中线拐到左支
-                            position: 'relative',
-                          }} />
-                          <Tag color="green" style={{ fontSize: 11, margin: '2px 0' }}>满足</Tag>
-                          <Button
-                            size="small" type="dashed"
-                            style={{ fontSize: 11, color: '#389e0d', borderColor: '#b7eb8f', maxWidth: '95%' }}
-                            onClick={(e) => { e.stopPropagation(); onEdit(n) }}
-                          >
-                            {sides[0].label}
-                          </Button>
-                        </div>
-                        {/* 中线：从条件节点向下 */}
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                          <div style={{ width: 2, height: trunk + 34, background: '#bfbfbf' }} />
-                        </div>
-                        {/* 右侧：不满足分支 */}
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                          <div style={{ width: 2, height: trunk, background: '#ff4d4f' }} />
-                          <Tag color="red" style={{ fontSize: 11, margin: '2px 0' }}>不满足</Tag>
-                          <Button
-                            size="small" type="dashed"
-                            style={{ fontSize: 11, color: '#cf1322', borderColor: '#ffa39e', maxWidth: '95%' }}
-                            onClick={(e) => { e.stopPropagation(); onEdit(n) }}
-                          >
-                            {sides[1].label}
-                          </Button>
-                        </div>
-                      </div>
-                    )
-                  })()}
-                </div>
-              )}
+                )
+              })()}
             </div>
-          )
-        })}
-        <div style={{ width: 2, height: 20, background: '#bfbfbf' }} />
-        <Tag icon={<FlagOutlined />} style={{ background: '#fff' }}>结束（自动）</Tag>
+          ))
+        )}
+        <ConnectorWithPlus onInsert={() => onInsertAfter(nodes.length - 1)} last />
+        {/* 结束节点（固定） */}
+        <Tag icon={<FlagOutlined />} style={{ background: '#fff', padding: '4px 14px' }}>
+          流程结束
+        </Tag>
       </div>
+    </div>
+  )
+}
+
+/** 节点间连接线 + 悬浮「＋」插入按钮 */
+function ConnectorWithPlus({
+  onInsert, first, last,
+}: { onInsert: () => void; first?: boolean; last?: boolean }) {
+  return (
+    <div
+      className="flow-connector"
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: 34, position: 'relative' }}
+    >
+      {!first && <div style={{ width: 2, flex: 1, background: '#d9d9d9' }} />}
+      {(first || last) && <div style={{ width: 2, flex: 1, background: '#d9d9d9' }} />}
+      <PlusCircleOutlined
+        title="在此插入节点"
+        onClick={onInsert}
+        style={{
+          position: 'absolute', top: '50%', transform: 'translateY(-50%)',
+          color: '#1677ff', cursor: 'pointer', fontSize: 17,
+          background: '#fff', borderRadius: '50%', zIndex: 1,
+        }}
+      />
     </div>
   )
 }
@@ -1062,18 +1128,38 @@ export default function FlowConfigPage() {
         title="新建流程模板"
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        width={420}
+        width={460}
         destroyOnClose
         extra={<Button type="primary" onClick={() => void submitCreate()}>创建</Button>}
       >
+        <Alert
+          type="info" showIcon style={{ marginBottom: 12 }}
+          message={`共 ${businessTypes.length} 类业务表单`}
+          description="每类业务的申请单都需要一个已发布流程才能走审批；员工端发起申请时按这里的业务类型匹配。每个业务类型同时只允许一条生效流程。"
+        />
         <Form form={form} layout="vertical">
-          <Form.Item name="business_type" label="业务类型" rules={[{ required: true, message: '请选择业务类型' }]}>
-            <Select options={businessTypes.map((b) => ({ value: b.value, label: b.label }))} />
+          <Form.Item name="business_type" label="业务类型（覆盖全部申请表单）" rules={[{ required: true, message: '请选择业务类型' }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={businessTypes.map((b) => ({ value: b.value, label: b.label }))}
+            />
           </Form.Item>
           <Form.Item name="name" label="模板名称" rules={[{ required: true, message: '请输入模板名称' }]}>
             <Input placeholder="如：请假审批流（3 天以上加签）" />
           </Form.Item>
         </Form>
+        <div style={{ marginTop: 8 }}>
+          <Text type="secondary" style={{ fontSize: 12 }}>已有模板的业务类型：</Text>
+          <div style={{ marginTop: 6 }}>
+            {rows.map((r) => (
+              <Tag key={r.id} color={r.status === 'published' ? 'green' : 'default'}
+                style={{ marginBottom: 4 }}>
+                {r.business_type_label}
+              </Tag>
+            ))}
+          </div>
+        </div>
       </Drawer>
 
       <DesignerDrawer

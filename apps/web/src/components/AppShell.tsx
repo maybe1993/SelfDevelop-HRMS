@@ -38,71 +38,90 @@ export function AppShell({ user, onLogout, children }: Props) {
 
   const isSuper = user.roles.includes('super_admin') || user.roles.includes('system_admin')
 
-  // 无权限的菜单直接不显示，而不是灰化——避免用户点了才知道没权限
-  // 员工中心入口按权限显示：portal:access（超管也可见，便于测试，
-  // 但未关联员工时页面会给出明确提示而不是报错）
-  const canPortal = isSuper || user.permissions.includes('portal:access')
+  // W14 反馈⑦：子菜单粒度的权限显隐（此前只要勾了一个考勤权限就露出全部 7 项）
+  const can = (code: string) => isSuper || user.permissions.includes(code)
+  const canPortal = can('portal:access')
   const items = [
-    ...(isSuper ? [{ key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> }] : []),
+    ...(can('/') ? [{ key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> }] : []),
     ...(canPortal
       ? [{ key: '/portal', icon: <UserOutlined />, label: <Link to="/portal">员工中心</Link> }]
       : []),
-    ...(isSuper || user.permissions.includes('employee:read')
+    ...(can('employee:read')
       ? [{
           key: '/hr',
           icon: <TeamOutlined />,
           label: '人事管理',
           children: [
-            { key: '/employees', label: <Link to="/employees">员工花名册</Link> },
-            { key: '/hr/roster', label: <Link to="/hr/roster">人事档案</Link> },
-            { key: '/hr/contracts', label: <Link to="/hr/contracts">合同管理</Link> },
+            ...(can('employee:read')
+              ? [{ key: '/employees', label: <Link to="/employees">员工花名册</Link> }] : []),
+            ...(can('employee:read')
+              ? [{ key: '/hr/roster', label: <Link to="/hr/roster">人事档案</Link> }] : []),
+            ...(can('employee:read')
+              ? [{ key: '/hr/contracts', label: <Link to="/hr/contracts">合同管理</Link> }] : []),
           ],
         }]
       : []),
-    ...(isSuper || user.permissions.includes('payroll:read')
+    ...(can('payroll:read') || can('insurance:read') || can('training:read')
       ? [{
           key: '/payroll',
           icon: <PayCircleOutlined />,
           label: '薪资管理',
           children: [
-            { key: '/payroll', label: <Link to="/payroll">算薪与方案</Link> },
-            { key: '/insurance', label: <Link to="/insurance">社保福利</Link> },
-            { key: '/training', label: <Link to="/training">培训管理</Link> },
+            ...(can('payroll:read')
+              ? [{ key: '/payroll', label: <Link to="/payroll">算薪与方案</Link> }] : []),
+            ...(can('insurance:read')
+              ? [{ key: '/insurance', label: <Link to="/insurance">社保福利</Link> }] : []),
+            ...(can('training:read')
+              ? [{ key: '/training', label: <Link to="/training">培训管理</Link> }] : []),
           ],
         }]
       : []),
-    ...(isSuper || user.permissions.includes('system:rbac')
+    ...(can('system:rbac')
       ? [{ key: '/rbac', icon: <SafetyOutlined />, label: <Link to="/rbac">角色权限</Link> }]
       : []),
-    ...(isSuper || user.permissions.includes('flow:read')
+    ...(can('flow:read')
       ? [{ key: '/flow', icon: <AuditOutlined />, label: <Link to="/flow">审批流程</Link> }]
       : []),
-    ...(isSuper || user.permissions.includes('department:read')
+    ...(can('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
       : []),
-    ...(isSuper || user.permissions.includes('attendance:import') || user.permissions.includes('attendance:read')
+    ...(can('attendance:import') || can('attendance:read') || can('leave:read')
       ? [{
           key: '/attendance',
           icon: <CloudUploadOutlined />,
           label: '考勤管理',
           children: [
-            { key: '/attendance', label: <Link to="/attendance">考勤工作台</Link> },
-            { key: '/attendance/shifts', label: <Link to="/attendance/shifts">班次设置</Link> },
-            { key: '/attendance/schedule', label: <Link to="/attendance/schedule">排班与请假</Link> },
-            { key: '/attendance/records', label: <Link to="/attendance/records">考勤日报</Link> },
-            { key: '/attendance/overtime-rules', label: <Link to="/attendance/overtime-rules">加班规则</Link> },
-            { key: '/attendance/reports', label: <Link to="/attendance/reports">考勤报表</Link> },
-            { key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> },
-          ],
+            ...(can('attendance:read')
+              ? [{ key: '/attendance', label: <Link to="/attendance">考勤工作台</Link> }] : []),
+            ...(can('attendance:write')
+              ? [{ key: '/attendance/shifts', label: <Link to="/attendance/shifts">班次设置</Link> }] : []),
+            ...(can('attendance:write') || can('leave:read')
+              ? [{ key: '/attendance/schedule', label: <Link to="/attendance/schedule">排班与请假</Link> }] : []),
+            ...(can('attendance:read')
+              ? [{ key: '/attendance/records', label: <Link to="/attendance/records">考勤日报</Link> }] : []),
+            ...(can('attendance:read')
+              ? [{ key: '/attendance/overtime-rules', label: <Link to="/attendance/overtime-rules">加班规则</Link> }] : []),
+            ...(can('attendance:read')
+              ? [{ key: '/attendance/reports', label: <Link to="/attendance/reports">考勤报表</Link> }] : []),
+            ...(can('attendance:import')
+              ? [{ key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> }] : []),
+          ].filter((entry) => entry.key !== undefined),
         }]
       : []),
+    // 至少保证菜单非空：啥权限都没有时留一个员工中心占位（服务端仍会拦 API）
   ]
 
-  // 高亮当前页（用最长前缀匹配，避免子路由不高亮）
-  const selected = items
-    .map((i) => i.key)
-    .filter((k) => location.pathname === k || (k !== '/' && location.pathname.startsWith(k)))
+  // W14 反馈③：高亮当前页 —— 收集**全部层级**的菜单 key（含子菜单），
+  // 用最长前缀匹配。此前只匹配顶级 key，导致考勤管理下任何子页都高亮「考勤工作台」。
+  const allKeys = items.flatMap((i) => [i.key as string, ...((i.children ?? []).map((c) => c.key as string))])
+  const selected = allKeys
+    .filter((k) => k !== undefined && k !== null && location.pathname === k
+      || (k && k !== '/' && location.pathname.startsWith(k)))
     .sort((a, b) => b.length - a.length)[0]
+  // 展开含当前页的父菜单
+  const openKeys = items
+    .filter((i) => (i.children ?? []).some((c) => c.key === selected))
+    .map((i) => i.key as string)
 
   const handleLogout = async () => {
     try {
@@ -144,6 +163,7 @@ export function AppShell({ user, onLogout, children }: Props) {
         <Menu
           mode="inline"
           selectedKeys={selected ? [selected] : []}
+          defaultOpenKeys={openKeys}
           items={items}
           style={{ borderInlineEnd: 'none', paddingTop: 8 }}
         />

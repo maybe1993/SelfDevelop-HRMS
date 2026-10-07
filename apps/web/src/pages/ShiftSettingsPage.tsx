@@ -1,20 +1,23 @@
 /**
- * 班次设置页（W12 用户反馈⑩：独立配置入口；W13 反馈①：时间化录入）。
+ * 班次设置页（W12 反馈⑩ 独立配置入口；W13 反馈① 时间化录入；
+ * W14 反馈①② 休息时段录入 + 归属日说明 + 界面重排 + 编辑/启用）。
  *
- * W13 变化：上班/下班时间改为 HH:MM 时间录入 + 归属日下拉
- * （前一天/当天/后一天，默认当天），不再让用户填「自 00:00 起的分钟数」。
- * 下班归属日选「后一天」即表达跨天班次（如夜班 22:00–06:00）。
- * 提交时换算为引擎分钟数（归属偏移 × 1440 + HH:MM 分钟）。
+ * W14 变化：
+ * - 新增班次与编辑共用一个 Modal（编码创建后锁定）
+ * - 休息时段直接用时间选择（起止 HH:MM），支持「计入工时」说明
+ * - 归属日说明清晰化：上班=当天出发的日期；下班跨天（如夜班）选「后一天」
+ * - 表单分区：基础信息 / 上下班时间 / 休息时段 / 打卡容差
+ * - 列表：已停用班次可一键启用
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, Col, Form, Input, InputNumber, Modal,
-  Row, Select, Space, Table, Tag, Tooltip, Typography,
+  Alert, App, Button, Card, Col, Divider, Form, Input, InputNumber, Modal,
+  Row, Select, Space, Switch, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { schedulingApi, type Shift } from '../api/scheduling'
-import { formatDuration, formatMinute } from '../utils/attendance'
+import { formatDuration } from '../utils/attendance'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
 const { Text } = Typography
@@ -24,12 +27,11 @@ const KIND_LABEL: Record<string, string> = {
 }
 
 const DAY_OFFSET_OPTIONS = [
-  { value: -1, label: '前一天' },
-  { value: 0, label: '当天' },
-  { value: 1, label: '后一天' },
+  { value: 0, label: '当天（默认）' },
+  { value: 1, label: '后一天（跨天班次）' },
 ]
 
-const OFFSET_LABEL: Record<number, string> = { [-1]: '前一天', 0: '当天', 1: '后一天' }
+const OFFSET_LABEL: Record<number, string> = { 0: '当天', 1: '后一天', [-1]: '前一天' }
 
 /** "HH:MM" → 分钟数（相对当日 00:00） */
 function minutesOfTime(t: string): number {
@@ -41,8 +43,7 @@ function minutesOfTime(t: string): number {
 
 /**
  * (归属日偏移, HH:MM) → 引擎分钟数。
- * 当天 = HH:MM 原值；后一天 = +1440（>1440 表达跨日，引擎已支持）；
- * 前一天 = 按跨日班次表达（引擎 end<start +1440 处理），分钟数取当日值。
+ * 当天 = HH:MM 原值；后一天 = +1440（>1440 表达跨日，引擎已支持）。
  */
 function toEngineMinute(offset: number, t: string): number {
   const base = minutesOfTime(t)
@@ -56,6 +57,7 @@ export default function ShiftSettingsPage() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<Shift | null>(null)
   const [form] = Form.useForm()
   const { message: toast, modal } = App.useApp()
 
@@ -73,62 +75,91 @@ export default function ShiftSettingsPage() {
 
   useEffect(() => { void load() }, [load])
 
+  /** 引擎分钟 → 表单值（HH:MM + 归属日） */
+  const fromEngine = (minute: number | undefined | null): { time: string; offset: number } => {
+    const m = minute ?? 0
+    if (m >= 1440) return { time: fmtHM(m - 1440), offset: 1 }
+    return { time: fmtHM(m), offset: 0 }
+  }
+
+  const fmtHM = (m: number): string => {
+    const mm = ((m % 1440) + 1440) % 1440
+    return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`
+  }
+
   const openCreate = () => {
+    setEditing(null)
     form.resetFields()
     form.setFieldsValue({
       shift_kind: 'fixed',
-      start_offset: 0,
-      end_offset: 0,
+      start_time: '09:00', start_offset: 0,
+      end_time: '18:00', end_offset: 0,
+      has_break: true,
+      break_start_time: '12:00', break_end_time: '13:00',
       late_tolerance_minutes: 0,
       early_tolerance_minutes: 0,
     })
     setModalOpen(true)
   }
 
-  const createShift = async (values: Record<string, unknown>) => {
+  const openEdit = (s: Shift) => {
+    setEditing(s)
+    form.resetFields()
+    const st = fromEngine(s.start_minute)
+    const et = fromEngine(s.end_minute)
+    const hasBreak = s.break_start_minute !== null && s.break_end_minute !== null
+    form.setFieldsValue({
+      code: s.code, name: s.name, shift_kind: s.shift_kind ?? 'fixed',
+      flexible_minutes: s.flexible_minutes ?? 0,
+      start_time: st.time, start_offset: st.offset,
+      end_time: et.time, end_offset: et.offset,
+      has_break: hasBreak,
+      break_start_time: hasBreak ? fmtHM(s.break_start_minute ?? 0) : '12:00',
+      break_end_time: hasBreak ? fmtHM(s.break_end_minute ?? 0) : '13:00',
+      late_tolerance_minutes: s.late_tolerance_minutes,
+      early_tolerance_minutes: s.early_tolerance_minutes,
+    })
+    setModalOpen(true)
+  }
+
+  const submitShift = async (values: Record<string, unknown>) => {
     setBusy(true)
     try {
       const startOffset = Number(values.start_offset ?? 0)
       const endOffset = Number(values.end_offset ?? 0)
       const startTime = String(values.start_time ?? '09:00')
       const endTime = String(values.end_time ?? '18:00')
-      // 多班段（W11）：收集班段编辑器里非空的行
-      const segs: { start: string; end: string; kind: string; punch: string }[] = []
-      if (Array.isArray(values.segments)) {
-        for (const s of values.segments as Record<string, string>[]) {
-          if (s && s.start && s.end) {
-            segs.push({
-              start: String(s.start), end: String(s.end),
-              kind: s.kind ?? 'work',
-              punch: s.punch ?? 'required',
-            })
-          }
-        }
-      }
       const kind = String(values.shift_kind ?? 'fixed')
-      await schedulingApi.createShift({
+      // 休息时段（W14 反馈①）：勾选后按起止时间录入
+      const hasBreak = !!values.has_break
+      const breakStart = hasBreak && values.break_start_time ? toEngineMinute(0, String(values.break_start_time)) : null
+      const breakEnd = hasBreak && values.break_end_time ? toEngineMinute(0, String(values.break_end_time)) : null
+
+      const body = {
         code: String(values.code),
         name: String(values.name),
         start_minute: toEngineMinute(startOffset, startTime),
         end_minute: toEngineMinute(endOffset, endTime),
         start_day_offset: startOffset,
         end_day_offset: endOffset,
-        break_start_minute:
-          values.break_start_minute === undefined ? null : Number(values.break_start_minute),
-        break_end_minute:
-          values.break_end_minute === undefined ? null : Number(values.break_end_minute),
+        break_start_minute: breakStart,
+        break_end_minute: breakEnd,
         late_tolerance_minutes: Number(values.late_tolerance_minutes ?? 0),
         early_tolerance_minutes: Number(values.early_tolerance_minutes ?? 0),
         shift_kind: kind,
         flexible_minutes: kind === 'flexible' ? Number(values.flexible_minutes ?? 0) : 0,
-        segments: segs.length > 0 ? segs : null,
-      })
-      toast.success('班次已创建')
+        segments: null,
+      }
+      const res = editing
+        ? await schedulingApi.updateShift(editing.id, body)
+        : await schedulingApi.createShift(body)
+      toast.success(editing ? `班次「${res.name}」已保存` : '班次已创建')
       setModalOpen(false)
+      setEditing(null)
       form.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '创建班次失败')
+      toast.error(e instanceof Error ? e.message : '保存班次失败')
     } finally {
       setBusy(false)
     }
@@ -137,7 +168,7 @@ export default function ShiftSettingsPage() {
   const disableShift = (s: Shift) => {
     modal.confirm({
       title: `停用班次「${s.name}」？`,
-      content: '停用后不能再排新班，已有排班与历史考勤不受影响（不物理删除）。',
+      content: '停用后不能再排新班，已有排班与历史考勤不受影响（可随时重新启用）。',
       okText: '停用',
       okButtonProps: { danger: true },
       cancelText: '取消',
@@ -153,71 +184,84 @@ export default function ShiftSettingsPage() {
     })
   }
 
+  const enableShift = async (s: Shift) => {
+    try {
+      const res = await schedulingApi.enableShift(s.id)
+      toast.success(res.message)
+      await load()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '启用失败')
+    }
+  }
+
   const columns: ColumnsType<Shift> = [
-    { title: '编码', dataIndex: 'code', width: 110 },
-    { title: '名称', dataIndex: 'name', width: 150 },
     {
-      title: '类型', dataIndex: 'shift_kind', width: 90,
-      render: (k: string | undefined) =>
-        k && k !== 'fixed' ? <Tag color="blue">{KIND_LABEL[k] ?? k}</Tag> : <Tag>固定</Tag>,
-    },
-    {
-      title: '时段', width: 230,
+      title: '班次', key: 'shift', width: 200, fixed: 'left',
       render: (_, r: Shift) => (
-        <Space>
-          <span>
-            {(r.start_day_offset ?? 0) !== 0 && (
-              <Text type="secondary" style={{ fontSize: 12, marginRight: 4 }}>
-                {OFFSET_LABEL[r.start_day_offset ?? 0]}
-              </Text>
-            )}
-            {formatMinute(r.start_minute)}
-          </span>
-          <Text type="secondary">→</Text>
-          <span>
-            {(r.end_day_offset ?? 0) !== 0 && (
-              <Text type="secondary" style={{ fontSize: 12, marginRight: 4 }}>
-                {OFFSET_LABEL[r.end_day_offset ?? 0]}
-              </Text>
-            )}
-            {formatMinute(r.end_minute)}
-          </span>
-          {r.crosses_midnight && (
-            <Tooltip title="跨天班次：下班时间归属另一天">
-              <Tag color="purple">跨日</Tag>
-            </Tooltip>
-          )}
+        <Space direction="vertical" size={0}>
+          <Space size={6}>
+            <Text strong>{r.name}</Text>
+            <Tag color={r.shift_kind === 'fixed' ? 'default' : 'blue'}>
+              {KIND_LABEL[r.shift_kind ?? 'fixed'] ?? r.shift_kind}
+            </Tag>
+          </Space>
+          <Text type="secondary" style={{ fontSize: 12 }}>{r.code}</Text>
         </Space>
       ),
     },
     {
-      title: '休息时段', width: 140,
+      title: '工作时间', key: 'time', width: 230,
+      render: (_, r: Shift) => {
+        const st = fromEngine(r.start_minute)
+        const et = fromEngine(r.end_minute)
+        return (
+          <Space size={6}>
+            <span>{st.time}<Text type="secondary" style={{ fontSize: 11 }}> 上班</Text></span>
+            <Text type="secondary">→</Text>
+            <span>{et.time}<Text type="secondary" style={{ fontSize: 11 }}> 下班</Text></span>
+            {(r.start_day_offset ?? 0) !== 0 && <Tag style={{ margin: 0 }}>{OFFSET_LABEL[r.start_day_offset ?? 0]}</Tag>}
+            {(r.end_day_offset ?? 0) !== 0 && <Tag style={{ margin: 0 }}>{OFFSET_LABEL[r.end_day_offset ?? 0]}</Tag>}
+          </Space>
+        )
+      },
+    },
+    {
+      title: '休息时段', key: 'break', width: 150,
       render: (_, r: Shift) =>
         r.break_start_minute !== null && r.break_end_minute !== null ? (
-          <span>{formatMinute(r.break_start_minute)} – {formatMinute(r.break_end_minute)}</span>
+          <Tooltip title="休息时段不计入标准工时">
+            <span>{fmtHM(r.break_start_minute)} – {fmtHM(r.break_end_minute)}</span>
+          </Tooltip>
         ) : (
           <Text type="secondary">无</Text>
         ),
     },
     {
-      title: '标准工时', dataIndex: 'standard_minutes', width: 100,
+      title: '标准工时', dataIndex: 'standard_minutes', width: 90,
       render: (v: number) => <Text strong>{formatDuration(v)}</Text>,
     },
     {
-      title: '迟到/早退容忍', key: 'tol', width: 130,
+      title: '迟到/早退容忍', key: 'tol', width: 120,
       render: (_, r: Shift) => `${r.late_tolerance_minutes} / ${r.early_tolerance_minutes} 分`,
     },
     {
-      title: '状态', dataIndex: 'status', width: 90,
+      title: '状态', dataIndex: 'status', width: 80,
       render: (s: string) =>
         s === 'active' ? <Tag color="green">启用</Tag> : <Tag color="default">已停用</Tag>,
     },
     {
-      title: '操作', key: 'act', width: 90,
+      title: '操作', key: 'act', width: 170, fixed: 'right',
       render: (_, r: Shift) =>
         r.status === 'active' ? (
-          <Button size="small" danger onClick={() => disableShift(r)}>停用</Button>
-        ) : null,
+          <Space size={0}>
+            <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
+            <Button size="small" type="link" danger onClick={() => disableShift(r)}>停用</Button>
+          </Space>
+        ) : (
+          <Space size={0}>
+            <Button size="small" type="link" onClick={() => void enableShift(r)}>启用</Button>
+          </Space>
+        ),
     },
   ]
 
@@ -225,7 +269,7 @@ export default function ShiftSettingsPage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="班次设置"
-        description="班次是考勤计算的基础：迟到/早退/加班都依据班次时段与容忍参数。跨天班次（如夜班 22:00–06:00）请把下班归属日选为「后一天」。修改班次后请在考勤工作台「重新计算」。"
+        description="定义每天的上下班时间与休息时段，考勤的迟到/早退/加班都以班次为基准计算。修改班次后请在考勤工作台点「重新计算」。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
@@ -253,25 +297,28 @@ export default function ShiftSettingsPage() {
       </Card>
 
       <Modal
-        title="新增班次"
+        title={editing ? `编辑班次：${editing.name}` : '新增班次'}
         open={modalOpen}
-        onCancel={() => setModalOpen(false)}
+        onCancel={() => { setModalOpen(false); setEditing(null) }}
         onOk={() => form.submit()}
         confirmLoading={busy}
-        okText="创建"
-        width={640}
+        okText={editing ? '保存' : '创建'}
+        width={680}
         destroyOnClose
       >
-        <Form form={form} layout="vertical" onFinish={createShift}>
+        <Form form={form} layout="vertical" onFinish={submitShift}>
+          <Divider orientation="left" plain style={{ fontSize: 13, margin: '8px 0 12px' }}>
+            基础信息
+          </Divider>
           <Row gutter={12}>
             <Col span={8}>
               <Form.Item
                 name="code"
                 label="班次编码"
                 rules={[{ required: true, message: '请输入班次编码' }]}
-                extra="创建后不可修改"
+                extra={editing ? '编码不可修改' : '唯一标识，创建后不可改'}
               >
-                <Input placeholder="如 DAY / NIGHT" maxLength={32} />
+                <Input placeholder="如 DAY / NIGHT" maxLength={32} disabled={!!editing} />
               </Form.Item>
             </Col>
             <Col span={8}>
@@ -284,7 +331,7 @@ export default function ShiftSettingsPage() {
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="shift_kind" label="班次类型" initialValue="fixed"
+              <Form.Item name="shift_kind" label="班次类型"
                 extra="弹性=宽放内到岗不算迟到；不定时=不记迟到早退">
                 <Select
                   options={[
@@ -307,8 +354,12 @@ export default function ShiftSettingsPage() {
               ) : null
             }
           </Form.Item>
+
+          <Divider orientation="left" plain style={{ fontSize: 13, margin: '8px 0 12px' }}>
+            上下班时间
+          </Divider>
           <Row gutter={12}>
-            <Col span={9}>
+            <Col span={7}>
               <Form.Item
                 name="start_time"
                 label="上班时间"
@@ -320,12 +371,14 @@ export default function ShiftSettingsPage() {
                 <Input type="time" step={60} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
-            <Col span={6}>
-              <Form.Item name="start_offset" label="归属日" initialValue={0}>
+            <Col span={5}>
+              <Form.Item name="start_offset" label="上班属于"
+                initialValue={0}
+                tooltip="上班打卡按哪一天计算。一般选「当天」；只有跨天班次且上班在前一天时才需要改。">
                 <Select options={DAY_OFFSET_OPTIONS} />
               </Form.Item>
             </Col>
-            <Col span={9}>
+            <Col span={7}>
               <Form.Item
                 name="end_time"
                 label="下班时间"
@@ -337,29 +390,70 @@ export default function ShiftSettingsPage() {
                 <Input type="time" step={60} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
-            <Col span={6}>
-              <Form.Item name="end_offset" label="归属日" initialValue={0}
-                extra="跨天选「后一天」">
+            <Col span={5}>
+              <Form.Item name="end_offset" label="下班属于"
+                initialValue={0}
+                tooltip="下班打卡按哪一天计算。夜班等跨天班次（如 22:00–06:00）请选「后一天」。">
                 <Select options={DAY_OFFSET_OPTIONS} />
               </Form.Item>
             </Col>
           </Row>
+
+          <Divider orientation="left" plain style={{ fontSize: 13, margin: '8px 0 12px' }}>
+            休息时段
+          </Divider>
+          <Form.Item name="has_break" label="班次中有休息时段（如午休）" valuePropName="checked"
+            initialValue={true}
+            extra="休息时段不计入标准工时，也不会算作出勤">
+            <Switch checkedChildren="有休息" unCheckedChildren="无休息" />
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(p, c) => p.has_break !== c.has_break}>
+            {({ getFieldValue }) =>
+              getFieldValue('has_break') ? (
+                <Row gutter={12}>
+                  <Col span={8}>
+                    <Form.Item name="break_start_time" label="休息开始"
+                      rules={[{ required: true, message: '请选择休息开始时间' }]}>
+                      <Input type="time" step={60} style={{ width: '100%' }} />
+                    </Form.Item>
+                  </Col>
+                  <Col span={8}>
+                    <Form.Item name="break_end_time" label="休息结束"
+                      rules={[{ required: true, message: '请选择休息结束时间' }]}>
+                      <Input type="time" step={60} style={{ width: '100%' }} />
+                    </Form.Item>
+                  </Col>
+                  <Col span={8}>
+                    <Alert
+                      type="info" showIcon style={{ marginTop: 4 }}
+                      message="例：12:00–13:00 午休 1 小时"
+                    />
+                  </Col>
+                </Row>
+              ) : null
+            }
+          </Form.Item>
+
+          <Divider orientation="left" plain style={{ fontSize: 13, margin: '8px 0 12px' }}>
+            打卡容差
+          </Divider>
           <Row gutter={12}>
             <Col span={12}>
-              <Form.Item name="late_tolerance_minutes" label="迟到容忍" initialValue={0}>
-                <InputNumber min={0} max={240} style={{ width: '100%' }} addonAfter="分" />
+              <Form.Item name="late_tolerance_minutes" label="迟到容忍（分钟）" initialValue={0}
+                extra="迟到不超过该分钟数不记异常">
+                <InputNumber min={0} max={240} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="early_tolerance_minutes" label="早退容忍" initialValue={0}>
-                <InputNumber min={0} max={240} style={{ width: '100%' }} addonAfter="分" />
+              <Form.Item name="early_tolerance_minutes" label="早退容忍（分钟）" initialValue={0}
+                extra="早退不超过该分钟数不记异常">
+                <InputNumber min={0} max={240} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
           <Alert
-            type="info"
-            showIcon
-            message="标准工时自动计算。跨天班次（如夜班 22:00–06:00）把下班归属日选为「后一天」即可；两段式上班（如 8-12 + 13-17）可直接用「上班+休息」表达。"
+            type="info" showIcon
+            message="标准工时 = 上班到下班之间的时长 − 休息时段。夜班（如 22:00–06:00）把「下班属于」选为「后一天」即可。"
           />
         </Form>
       </Modal>

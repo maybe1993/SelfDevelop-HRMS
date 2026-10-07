@@ -328,6 +328,41 @@ async def list_leaves(
     }
 
 
+async def _check_leave_quota(
+    db, employee_id: int, leave_type: str, leave_days: float, *, exclude_leave_id: int | None = None
+) -> None:
+    """额度占用校验（W14 反馈④）：假类有额度账本且额度为 0 时拒绝请假。
+
+    - 额度账本无该员工该假类记录：不拦截（额度管理可选，不强制全员建档）
+    - granted_days <= 0：拒绝（有账本但没发额度，员工不能无额度请假）
+    - 剩余 = granted - used（used 由月报/重算统计），本次 leave_days 超剩余时拒绝
+    """
+    from decimal import Decimal as _D
+
+    year = date.today().year
+    quota = (await db.execute(
+        select(LeaveQuota).where(
+            LeaveQuota.employee_id == employee_id,
+            LeaveQuota.leave_type == leave_type,
+            LeaveQuota.year == year,
+        )
+    )).scalar_one_or_none()
+    if quota is None:
+        return
+    granted = float(quota.granted_days or 0)
+    used = float(quota.used_days or 0)
+    if granted <= 0:
+        raise NotFound(
+            f"该员工的「{leave_type}」{year} 年度额度为 0，无法请假。请先在假期额度中发放额度。"
+        )
+    remaining = granted - used
+    if leave_days > remaining + 1e-9:
+        raise NotFound(
+            f"「{leave_type}」额度不足：剩余 {remaining:g} 天，本次申请 {leave_days:g} 天。"
+            f"（年度额度 {granted:g} 天，已使用 {used:g} 天）"
+        )
+
+
 @router.post("/attendance/leaves", status_code=201)
 async def create_leave(
     payload: LeaveItem, db: DbSession, principal: CurrentPrincipal,
@@ -351,6 +386,8 @@ async def create_leave(
     if lt is not None:
         if lt.status != "active":
             raise NotFound(f"假期类型「{lt.name}」已停用，不能新增请假")
+        if lt.is_public_rest:
+            raise NotFound(f"「{lt.name}」是公休假类（随排班休息日），不需要也不应该提交请假单")
         if lt.gender_limit != "none":
             from app.models.hr import PersonnelProfile
             profile = (await db.execute(
@@ -374,6 +411,9 @@ async def create_leave(
             raise NotFound(
                 f"「{lt.name}」需至少提前 {lt.advance_notice_days} 天申请"
             )
+
+    # W14 反馈④：额度占用校验（有额度账本时按剩余额度拦截）
+    await _check_leave_quota(db, payload.employee_id, payload.leave_type, payload.leave_days)
 
     from decimal import Decimal
     row = LeaveRecord(
@@ -939,6 +979,8 @@ class OvertimeRuleIn(BaseModel):
     ratio: float = Field(default=1.5, ge=1.0, le=10)
     compensatory_ratio: float = Field(default=1.0, ge=0.1, le=10)
     need_approval: bool = True
+    # W14 反馈④：每人每月加班时长上限（分钟），0=不限（劳动法建议 36h=2160）
+    max_minutes_per_month: int = Field(default=0, ge=0, le=10000)
     remark: str | None = Field(default=None, max_length=300)
 
 
@@ -954,7 +996,9 @@ async def list_overtime_rules(db: DbSession, principal: CurrentPrincipal) -> lis
         "min_minutes": r.min_minutes, "round_minutes": r.round_minutes,
         "pay_mode": r.pay_mode, "ratio": float(r.ratio),
         "compensatory_ratio": float(r.compensatory_ratio),
-        "need_approval": r.need_approval, "status": r.status, "remark": r.remark,
+        "need_approval": r.need_approval,
+        "max_minutes_per_month": getattr(r, "max_minutes_per_month", 0) or 0,
+        "status": r.status, "remark": r.remark,
     } for r in rows]
 
 
@@ -974,7 +1018,8 @@ async def create_overtime_rule(
         min_minutes=payload.min_minutes, round_minutes=payload.round_minutes,
         pay_mode=payload.pay_mode, ratio=Decimal(str(payload.ratio)),
         compensatory_ratio=Decimal(str(payload.compensatory_ratio)),
-        need_approval=payload.need_approval, remark=payload.remark,
+        need_approval=payload.need_approval,
+        max_minutes_per_month=payload.max_minutes_per_month, remark=payload.remark,
     )
     db.add(row)
     await db.commit()
@@ -1005,6 +1050,7 @@ async def update_overtime_rule(
     row.ratio = Decimal(str(payload.ratio))
     row.compensatory_ratio = Decimal(str(payload.compensatory_ratio))
     row.need_approval = payload.need_approval
+    row.max_minutes_per_month = payload.max_minutes_per_month
     row.remark = payload.remark
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已保存。"}

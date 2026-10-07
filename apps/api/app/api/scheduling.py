@@ -337,6 +337,24 @@ async def delete_shift(
     return {"message": f"班次「{row.name}」已停用（排班历史保留）。"}
 
 
+@router.post("/attendance/shifts/{shift_id}/enable", response_model=dict)
+async def enable_shift(
+    shift_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """重新启用已停用的班次（W14 反馈②：停用后可恢复）。"""
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+
+    row = await db.get(AttendanceShift, shift_id)
+    if row is None:
+        raise NotFound("班次不存在")
+    if row.status == "active":
+        return {"id": row.id, "message": f"班次「{row.name}」已是启用状态（幂等）。", "idempotent": True}
+    row.status = "active"
+    await db.commit()
+    return {"id": row.id, "message": f"班次「{row.name}」已启用，可重新排班。", "idempotent": False}
+
+
 # ---------- 重算 ----------
 @router.post("/attendance/calculate", response_model=dict)
 async def recalculate(

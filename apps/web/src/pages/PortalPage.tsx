@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
-  Modal, Select, Space, Spin, Statistic, Table, Tag, Tabs, Typography,
+  Modal, Select, Space, Spin, Statistic, Table, Tabs, Tag, Tooltip, Typography,
 } from 'antd'
 import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -62,6 +62,8 @@ export default function PortalPage() {
   const [examAnswers, setExamAnswers] = useState<Record<string, string>>({})
   const [examResult, setExamResult] = useState<{ score: number; correct: number; total: number } | null>(null)
   const [examLoading, setExamLoading] = useState(false)
+  // W14 反馈⑩：已报名计划的考试状态预取（次数用完/无试卷 → 按钮置灰）
+  const [examState, setExamState] = useState<Record<number, 'ok' | 'exhausted' | 'no_paper'>>({})
   const [enrollment, setEnrollment] = useState<{
     policy_name?: string
     declared_base?: string
@@ -75,6 +77,29 @@ export default function PortalPage() {
   const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
   const [applyForm] = Form.useForm()
   const { message: toast, modal } = App.useApp()
+
+  /* W14 反馈⑩：预取考试状态（在 catalog 加载后调用） */
+  const prefetchExamStates = useCallback(async (planIds: number[]) => {
+    setExamState((prev) => {
+      const next = { ...prev }
+      for (const pid of planIds) {
+        if (next[pid] === undefined) next[pid] = 'ok'
+      }
+      return next
+    })
+    await Promise.all(planIds.map(async (pid) => {
+      try {
+        const d = await portalApi.getMyExam(pid)
+        if (d.max_exam_attempts != null && d.max_exam_attempts > 0
+          && d.attempts_left != null && d.attempts_left <= 0) {
+          setExamState((prev) => ({ ...prev, [pid]: 'exhausted' }))
+        }
+      } catch {
+        // 404 = 没有配置试卷
+        setExamState((prev) => ({ ...prev, [pid]: 'no_paper' }))
+      }
+    }))
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -106,6 +131,15 @@ export default function PortalPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // W14 反馈⑩：加载已报名计划的考试状态（次数用完/无试卷 → 按钮置灰）
+  useEffect(() => {
+    const ids = catalog
+      .filter((c) => c.enrolled_by_me)
+      .map((c) => c.plan_id)
+    if (ids.length > 0) void prefetchExamStates(ids)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog])
 
   const loadInsurance = useCallback(async () => {
     try {
@@ -590,15 +624,27 @@ export default function PortalPage() {
                         {c.enrolled_by_me ? (
                           <Space size={4}>
                             <Tag color="cyan">已报名</Tag>
-                            <Button
-                              size="small"
-                              type="primary"
-                              ghost
-                              loading={examLoading}
-                              onClick={() => void startExam(c.plan_id)}
+                            <Tooltip
+                              title={
+                                examState[c.plan_id] === 'exhausted'
+                                  ? '考试次数已用完，如需重考请联系 HR'
+                                  : examState[c.plan_id] === 'no_paper'
+                                    ? '该培训还未配置考试试卷'
+                                    : undefined
+                              }
                             >
-                              开始考试
-                            </Button>
+                              <Button
+                                size="small"
+                                type="primary"
+                                ghost
+                                loading={examLoading}
+                                disabled={examState[c.plan_id] === 'exhausted' || examState[c.plan_id] === 'no_paper'}
+                                onClick={() => void startExam(c.plan_id)}
+                              >
+                                {examState[c.plan_id] === 'exhausted' ? '次数已用完'
+                                  : examState[c.plan_id] === 'no_paper' ? '暂无试卷' : '开始考试'}
+                              </Button>
+                            </Tooltip>
                           </Space>
                         ) : (
                           <Button
@@ -940,6 +986,15 @@ export default function PortalPage() {
           <>
             <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
               试卷「{exam.paper_title}」· 共 {exam.question_count} 题 · 交卷后自动判分
+              {exam.max_exam_attempts != null && exam.max_exam_attempts > 0 && (
+                <> · 允许考 {exam.max_exam_attempts} 次
+                  {exam.attempts_left != null && (
+                    <Text type={exam.attempts_left > 0 ? undefined : 'danger'}>
+                      （已用 {exam.attempts_used ?? 0} 次，剩 {exam.attempts_left} 次）
+                    </Text>
+                  )}
+                </>
+              )}
             </Text>
             {examResult ? (
               <div style={{ textAlign: 'center', padding: '24px 0' }}>
@@ -957,30 +1012,43 @@ export default function PortalPage() {
                 </Text>
               </div>
             ) : (
-              exam.questions.map((q, qi) => (
-                <div key={q.id} style={{ marginBottom: 16 }}>
-                  <Text strong>{qi + 1}. {q.stem}</Text>
-                  <div style={{ marginTop: 6 }}>
-                    {(q.options ?? []).map((opt) => {
-                      const label = opt.split('.')[0]?.trim() || opt
-                      const selected = examAnswers[String(q.id)] === label
-                      return (
-                        <Button
-                          key={opt}
-                          size="small"
-                          type={selected ? 'primary' : 'default'}
-                          style={{ marginRight: 8, marginBottom: 6 }}
-                          onClick={() =>
-                            setExamAnswers((prev) => ({ ...prev, [String(q.id)]: label }))
-                          }
-                        >
-                          {opt}
-                        </Button>
-                      )
-                    })}
+              exam.questions.map((q, qi) => {
+                // W14 反馈⑨：判断题选项固定 正确/错误，提交 true/false；
+                // 选择题按选项序号提交字母
+                const isTF = q.question_type === 'true_false'
+                const opts: { label: string; text: string }[] = isTF
+                  ? [{ label: 'true', text: '✓ 正确' }, { label: 'false', text: '✗ 错误' }]
+                  : (q.options ?? []).map((opt, j) => ({
+                    label: String.fromCharCode(65 + j),
+                    text: opt,
+                  }))
+                return (
+                  <div key={q.id} style={{ marginBottom: 16 }}>
+                    <Text strong>{qi + 1}. {q.stem}</Text>
+                    <Text type="secondary" style={{ fontSize: 11, marginLeft: 6 }}>
+                      [{isTF ? '判断题' : q.question_type === 'multi' ? '多选题' : '单选题'}]
+                    </Text>
+                    <div style={{ marginTop: 6 }}>
+                      {opts.map((o) => {
+                        const selected = examAnswers[String(q.id)] === o.label
+                        return (
+                          <Button
+                            key={o.label}
+                            size="small"
+                            type={selected ? 'primary' : 'default'}
+                            style={{ marginRight: 8, marginBottom: 6 }}
+                            onClick={() =>
+                              setExamAnswers((prev) => ({ ...prev, [String(q.id)]: o.label }))
+                            }
+                          >
+                            {isTF ? o.text : `${o.label}. ${o.text}`}
+                          </Button>
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))
+                )
+              })
             )}
           </>
         )}
