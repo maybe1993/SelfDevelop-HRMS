@@ -218,47 +218,44 @@ async def create_request(
     db.add(inst)
     await db.flush()
 
-    # 生成首节点待办：按模板定义解析第一个可执行节点（条件节点穿透）；
-    # 无定义则自动结单（简化流程）
+    # W16：统一路由引擎——从模板头推进（条件穿透/并行分支/抄送/自动通过/
+    # 审批人为空处理全部在 approval_runtime.advance 内）
     from sqlalchemy import text as _text
 
-    from app.services.approval_routing import find_first_approval
+    from app.services import approval_runtime
 
     ver_def = (await db.execute(
         _text("SELECT definition FROM flow_template_version WHERE id = :i"),
         {"i": tpl.current_version_id},
     )).scalar_one()
     nodes = (ver_def or {}).get("nodes") or []
-    n0 = find_first_approval(nodes)
-    if n0 is not None:
-        # W10：新格式 approver_rule.specified_user 优先；旧格式 assignee_id 兼容
-        approver_rule = n0.get("approver_rule") or {}
-        assignee = None
-        if approver_rule.get("type") == "specified_user" and approver_rule.get("user_ids"):
-            assignee = approver_rule["user_ids"][0]
-        elif n0.get("assignee_id"):
-            assignee = n0["assignee_id"]
-        else:
-            assignee = principal.user_id
-        n0_key = n0.get("key", n0.get("id", "node-1"))
-        db.add(FlowNodeInstance(
-            instance_id=inst.id, node_key=n0_key,
-            node_type="approval", name=n0.get("name", "审批"),
-            assignee_id=assignee,
-            need_all_or=n0.get("need_all_or", "any"),
-            min_approvals=n0.get("min_approvals", 1),
-            dedup_key=f"{inst.id}:{n0_key}:{assignee}",
+    variables = dict(form)
+    variables["_definition"] = ver_def or {}
+    result = await approval_runtime.advance(
+        db, inst, nodes, None, variables, action_count=0,
+    )
+    for lg in result.logs:
+        db.add(FlowActionLog(
+            instance_id=inst.id, node_instance_id=None,
+            node_key=lg.get("node_key"),
+            action=lg["action"], actor_id=lg.get("actor_id", principal.user_id),
+            comment=lg.get("comment"), form_snapshot={},
+            created_at=datetime.now(timezone.utc),
         ))
-        inst.current_node_key = n0_key
-    else:
-        inst.status = "approved"
+    if result.finished:
+        inst.status = result.finished_status or "approved"
         inst.finished_at = datetime.now(timezone.utc)
-
+        if inst.status == "terminated":
+            raise NotFound(
+                "流程无法开始：「"
+                + (result.logs[-1]["comment"] if result.logs else "审批人为空")
+                + "」。请联系管理员修正审批模板。"
+            )
     await db.commit()
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": "申请已提交，等待审批。" if inst.status == "pending"
-        else "申请已提交（该流程无审批节点，自动通过）。",
+        else "申请已提交（流程自动通过）。",
         "idempotent": False,
     }
 
@@ -302,6 +299,8 @@ async def my_request_detail(
     return {
         "instance_id": inst.id, "business_type": inst.business_type,
         "status": inst.status,
+        "reject_strategy": inst.reject_strategy,
+        "action_count": inst.action_count,
         "form": inst.form_snapshot,
         "nodes": [{
             "node_key": n.node_key, "name": n.name,
@@ -342,29 +341,26 @@ async def my_todo(
         )
         .order_by(FlowNodeInstance.id.desc())
     )).all()
+    # 同节点待办总数（会签时前端可显示「3 人会签」）
+    inst_ids = {i.id for _, i in rows}
+    group_counts: dict[tuple[int, str], int] = {}
+    if inst_ids:
+        g_rows = (await db.execute(
+            select(FlowNodeInstance.instance_id, FlowNodeInstance.node_key,
+                   func.count(FlowNodeInstance.id))
+            .where(FlowNodeInstance.instance_id.in_(inst_ids),
+                   FlowNodeInstance.status == "pending")
+            .group_by(FlowNodeInstance.instance_id, FlowNodeInstance.node_key)
+        )).all()
+        group_counts = {(r[0], r[1]): r[2] for r in g_rows}
     return [{
         "node_id": n.id, "instance_id": i.id,
         "business_type": i.business_type,
         "node_name": n.name,
         "applicant_id": i.applicant_id,
-        "form": i.form_snapshot,
-        "submitted_at": i.created_at.isoformat() if i.created_at else None,
-    } for n, i in rows]
-    rows = (await db.execute(
-        select(FlowNodeInstance, FlowInstance)
-        .join(FlowInstance, FlowInstance.id == FlowNodeInstance.instance_id)
-        .where(
-            FlowNodeInstance.assignee_id == principal.user_id,
-            FlowNodeInstance.status == "pending",
-            FlowInstance.status == "pending",
-        )
-        .order_by(FlowNodeInstance.id.desc())
-    )).all()
-    return [{
-        "node_id": n.id, "instance_id": i.id,
-        "business_type": i.business_type,
-        "node_name": n.name,
-        "applicant_id": i.applicant_id,
+        "applicant_name": (i.form_snapshot or {}).get("applicant_name", ""),
+        "group_pending": group_counts.get((i.id, n.node_key), 1),
+        "need_all_or": n.need_all_or,
         "form": i.form_snapshot,
         "submitted_at": i.created_at.isoformat() if i.created_at else None,
     } for n, i in rows]
@@ -380,7 +376,14 @@ async def act_on_todo(
     node_id: int, payload: ApproveAction,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
-    """审批动作：通过/驳回。只允许节点 assignee 本人操作。"""
+    """审批动作：通过/驳回（W16 会签组判定 + 统一路由引擎）。
+
+    - 同节点多人待办构成审批组：按节点 need_all_or（any/all/count）判定组状态
+    - 组未完成 → 流程继续等待其他人
+    - 组通过 → 从该节点之后由 approval_runtime.advance 推进（条件/并行/抄送/自动通过）
+    - 任一拒绝 → 整单驳回（一票否决），驳回去向 = 实例 reject_strategy
+      （to_previous=退回上一审批节点重审；to_applicant=退回发起人重新提交）
+    """
     if not principal.has_permission("portal:access"):
         raise Forbidden(
             "portal:access",
@@ -392,6 +395,8 @@ async def act_on_todo(
     inst = await db.get(FlowInstance, node.instance_id)
     if inst is None or inst.status != "pending":
         raise NotFound("该申请不在待审批状态")
+    if node.status != "pending":
+        raise NotFound("该待办已被处理")
 
     if not can_transition(inst.status, payload.action):
         raise NotFound(
@@ -405,106 +410,6 @@ async def act_on_todo(
     else:
         node.rejected_count += 1
 
-    # 简化规则：any 节点一票即过/即驳；all 需全部通过
-    node_done = (
-        node.status == "rejected"
-        or node.need_all_or == "any"
-        or (node.need_all_or == "all" and node.approved_count >= node.min_approvals)
-    )
-    if node_done:
-        node.status = node.status if node.status == "rejected" else "approved"
-        inst.action_count += 1
-        if node.status == "rejected":
-            inst.status = "rejected"
-            inst.finished_at = now
-        else:
-            # 通过：按路由引擎解析下一个节点（支持条件分支穿透）；无下一节点则实例完成
-            remaining = (
-                await db.execute(
-                    select(func.count(FlowNodeInstance.id)).where(
-                        FlowNodeInstance.instance_id == inst.id,
-                        FlowNodeInstance.status == "pending",
-                        FlowNodeInstance.id != node.id,
-                    )
-                )
-            ).scalar_one()
-            if remaining == 0:
-                from sqlalchemy import text as _text
-
-                from app.services.approval_routing import next_node_key
-
-                ver_def = (await db.execute(
-                    _text("SELECT definition FROM flow_template_version WHERE id = :i"),
-                    {"i": inst.template_version_id},
-                )).scalar_one_or_none()
-                nodes = ((ver_def or {}).get("nodes")) or []
-                # 条件求值变量 = 表单快照（扁平 dict；嵌套结构拍平一层）
-                variables = dict(inst.form_snapshot or {})
-                nxt_key, nxt = next_node_key(nodes, node.node_key, variables)
-
-                if nxt is None or nxt_key is None:
-                    inst.status = "approved"
-                    inst.finished_at = now
-                elif nxt.get("type") in ("approval", "cc_or", "approve"):
-                    approver_rule = nxt.get("approver_rule") or {}
-                    assignee = None
-                    if approver_rule.get("type") == "specified_user" and approver_rule.get("user_ids"):
-                        assignee = approver_rule["user_ids"][0]
-                    elif nxt.get("assignee_id"):
-                        assignee = nxt["assignee_id"]
-                    if assignee is not None:
-                        db.add(FlowNodeInstance(
-                            instance_id=inst.id, node_key=nxt_key,
-                            node_type="approval", name=nxt.get("name", "审批"),
-                            assignee_id=assignee,
-                            need_all_or=nxt.get("need_all_or", "any"),
-                            min_approvals=nxt.get("min_approvals", 1),
-                            dedup_key=f"{inst.id}:{nxt_key}:{assignee}:{inst.action_count}",
-                        ))
-                        inst.current_node_key = nxt_key
-                    else:
-                        # 下一节点没有可解析的审批人：流程终止为通过（fail-open 到完成，
-                        # 避免申请卡死；模板校验会在发布前拦住这种情况）
-                        inst.status = "approved"
-                        inst.finished_at = now
-                else:
-                    # 解析到的目标不是审批节点（通知等）：继续向后穿透到审批或结束
-                    guard = 0
-                    cur_key = nxt_key
-                    while guard < 32:
-                        guard += 1
-                        k2, n2 = next_node_key(nodes, cur_key, variables)
-                        if n2 is None or k2 is None:
-                            inst.status = "approved"
-                            inst.finished_at = now
-                            break
-                        if n2.get("type") in ("approval", "cc_or", "approve"):
-                            approver_rule = n2.get("approver_rule") or {}
-                            assignee = None
-                            if approver_rule.get("type") == "specified_user" and approver_rule.get("user_ids"):
-                                assignee = approver_rule["user_ids"][0]
-                            elif n2.get("assignee_id"):
-                                assignee = n2["assignee_id"]
-                            if assignee is None:
-                                inst.status = "approved"
-                                inst.finished_at = now
-                                break
-                            db.add(FlowNodeInstance(
-                                instance_id=inst.id, node_key=k2,
-                                node_type="approval", name=n2.get("name", "审批"),
-                                assignee_id=assignee,
-                                need_all_or=n2.get("need_all_or", "any"),
-                                min_approvals=n2.get("min_approvals", 1),
-                                dedup_key=f"{inst.id}:{k2}:{assignee}:{inst.action_count}",
-                            ))
-                            inst.current_node_key = k2
-                            break
-                        cur_key = k2
-                    else:
-                        inst.status = "approved"
-                        inst.finished_at = now
-            # 否则保持 pending（并行节点未审完）
-
     db.add(FlowActionLog(
         instance_id=inst.id, node_instance_id=node.id,
         node_key=node.node_key,
@@ -513,10 +418,275 @@ async def act_on_todo(
         form_snapshot={"status_after": inst.status},
         created_at=now,
     ))
+
+    from sqlalchemy import text as _text
+
+    from app.services import approval_runtime
+
+    ver_def = (await db.execute(
+        _text("SELECT definition FROM flow_template_version WHERE id = :i"),
+        {"i": inst.template_version_id},
+    )).scalar_one_or_none()
+    nodes = ((ver_def or {}).get("nodes")) or []
+    variables = dict(inst.form_snapshot or {})
+    variables["_definition"] = ver_def or {}
+
+    if node.status == "rejected":
+        # 一票否决 → 整单驳回
+        inst.action_count += 1
+        inst.status = "rejected"
+        inst.finished_at = now
+        await db.commit()
+        return {
+            "instance_id": inst.id, "status": inst.status,
+            "message": "已驳回。",
+        }
+
+    # 组判定：同 instance 同 node_key 的全部待办
+    group = (await db.execute(
+        select(FlowNodeInstance).where(
+            FlowNodeInstance.instance_id == inst.id,
+            FlowNodeInstance.node_key == node.node_key,
+        )
+    )).scalars().all()
+    decision = approval_runtime.group_decision(
+        [n.status for n in group], node.need_all_or, node.min_approvals,
+    )
+    if decision is None:
+        # 组未完成：等待其他人
+        await db.commit()
+        return {
+            "instance_id": inst.id, "status": inst.status,
+            "message": "已记录你的审批（等待其他审批人）。",
+        }
+    if decision == "rejected":
+        inst.action_count += 1
+        inst.status = "rejected"
+        inst.finished_at = now
+        await db.commit()
+        return {
+            "instance_id": inst.id, "status": inst.status,
+            "message": "该审批组未通过，申请已驳回。",
+        }
+
+    # 组通过：同步组内其余 pending 待办状态，推进流程
+    for n in group:
+        if n.status == "pending":
+            n.status = "skipped"
+    inst.action_count += 1
+    result = await approval_runtime.advance(
+        db, inst, nodes, node.node_key, variables,
+        action_count=inst.action_count,
+    )
+    for lg in result.logs:
+        db.add(FlowActionLog(
+            instance_id=inst.id, node_instance_id=None,
+            node_key=lg.get("node_key"),
+            action=lg["action"], actor_id=lg.get("actor_id", principal.user_id),
+            comment=lg.get("comment"), form_snapshot={},
+            created_at=now,
+        ))
+    if result.finished:
+        inst.status = result.finished_status or "approved"
+        inst.finished_at = now
+    await db.commit()
+    msg = "已通过。"
+    if result.empty_action_used == "auto_skip":
+        msg = "已通过（部分节点审批人为空已自动跳过）。"
+    elif result.finished and inst.status == "approved":
+        msg = "已通过，流程结束。"
+    return {
+        "instance_id": inst.id, "status": inst.status,
+        "message": msg,
+    }
+
+
+class WithdrawBody(BaseModel):
+    comment: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/requests/{instance_id}/withdraw", response_model=dict)
+async def withdraw_request(
+    instance_id: int, payload: WithdrawBody,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """撤回申请（明道云：允许发起人撤回）。
+
+    仅当流程尚无任何审批动作（action_count==0）时可撤回；撤回后可重新发起。
+    """
+    inst = await db.get(FlowInstance, instance_id)
+    if inst is None or inst.applicant_id != principal.user_id:
+        raise NotFound("申请不存在")
+    if inst.status != "pending":
+        raise NotFound("该申请不在待审批状态，无法撤回")
+    if inst.action_count > 0:
+        raise NotFound("已有审批人处理过该申请，不能撤回（请联系管理员终止）")
+    now = datetime.now(timezone.utc)
+    inst.status = "withdrawn"
+    inst.finished_at = now
+    # 撤回所有 pending 待办
+    pend = (await db.execute(
+        select(FlowNodeInstance).where(
+            FlowNodeInstance.instance_id == inst.id,
+            FlowNodeInstance.status == "pending",
+        )
+    )).scalars().all()
+    for n in pend:
+        n.status = "cancelled"
+    db.add(FlowActionLog(
+        instance_id=inst.id, node_instance_id=None, node_key=None,
+        action="withdraw", actor_id=principal.user_id,
+        comment=payload.comment, form_snapshot={},
+        created_at=now,
+    ))
+    await db.commit()
+    return {"instance_id": inst.id, "status": inst.status, "message": "申请已撤回。"}
+
+
+class UrgeBody(BaseModel):
+    comment: str | None = Field(default=None, max_length=200)
+
+
+@router.post("/requests/{instance_id}/urge", response_model=dict)
+async def urge_request(
+    instance_id: int, payload: UrgeBody,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """催办（明道云：允许发起人催办）——向当前待办审批人追加一条提醒日志。
+
+    提醒在前端待办列表以「催办」标记展示（FlowActionLog.action=urge）。
+    频控：同一实例 1 小时内只允许 1 次。
+    """
+    inst = await db.get(FlowInstance, instance_id)
+    if inst is None or inst.applicant_id != principal.user_id:
+        raise NotFound("申请不存在")
+    if inst.status != "pending":
+        raise NotFound("该申请已结束，无需催办")
+    last = (await db.execute(
+        select(FlowActionLog).where(
+            FlowActionLog.instance_id == inst.id,
+            FlowActionLog.action == "urge",
+        ).order_by(FlowActionLog.id.desc()).limit(1)
+    )).scalar_one_or_none()
+    if last is not None and last.created_at is not None:
+        from datetime import timedelta
+        if datetime.now(timezone.utc) - last.created_at < timedelta(hours=1):
+            raise NotFound("1 小时内已催办过，请稍后再试")
+    db.add(FlowActionLog(
+        instance_id=inst.id, node_instance_id=None,
+        node_key=inst.current_node_key,
+        action="urge", actor_id=principal.user_id,
+        comment=payload.comment or "发起人催办",
+        form_snapshot={}, created_at=datetime.now(timezone.utc),
+    ))
+    await db.commit()
+    return {"instance_id": inst.id, "message": "已提醒审批人尽快处理。"}
+
+
+class ResubmitBody(BaseModel):
+    detail: dict = Field(default_factory=dict)
+
+
+@router.post("/requests/{instance_id}/resubmit", response_model=dict)
+async def resubmit_request(
+    instance_id: int, payload: ResubmitBody,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """被驳回后重新提交（明道云：退回后再次提交）。
+
+    规则（按实例 reject_strategy）：
+    - to_applicant：从流程头重新推进（重新执行流程），表单可更新
+    - to_previous：退回的审批节点重新激活（直接返回审批节点）
+    """
+    emp = await _require_employee(db, principal)
+    inst = await db.get(FlowInstance, instance_id)
+    if inst is None or inst.applicant_id != principal.user_id:
+        raise NotFound("申请不存在")
+    if inst.status != "rejected":
+        raise NotFound("仅被驳回的申请可以重新提交")
+
+    from sqlalchemy import text as _text
+
+    from app.services import approval_runtime
+
+    now = datetime.now(timezone.utc)
+    ver_def = (await db.execute(
+        _text("SELECT definition FROM flow_template_version WHERE id = :i"),
+        {"i": inst.template_version_id},
+    )).scalar_one_or_none()
+    nodes = ((ver_def or {}).get("nodes")) or []
+
+    if payload.detail:
+        merged = dict(inst.form_snapshot or {})
+        merged.update(payload.detail)
+        inst.form_snapshot = merged
+    variables = dict(inst.form_snapshot or {})
+    variables["_definition"] = ver_def or {}
+
+    # 清理遗留 pending 待办（驳回时组内其他人可能仍 pending）
+    stale = (await db.execute(
+        select(FlowNodeInstance).where(
+            FlowNodeInstance.instance_id == inst.id,
+            FlowNodeInstance.status == "pending",
+        )
+    )).scalars().all()
+    for n in stale:
+        n.status = "cancelled"
+
+    inst.action_count += 1
+    inst.status = "pending"
+    inst.finished_at = None
+
+    start_key = None  # to_applicant / 默认：从头重跑
+    if inst.reject_strategy == "to_previous" and inst.current_node_key:
+        # 直接返回被驳回的节点：重新为该节点生成待办
+        cur = next(
+            (n for n in nodes if isinstance(n, dict)
+             and (n.get("id") or n.get("key")) == inst.current_node_key),
+            None,
+        )
+        if cur is not None and cur.get("type") in approval_runtime.APPROVABLE:
+            rule = cur.get("approver_rule") or {}
+            assignees = await approval_runtime.resolve_assignees(
+                db, rule, variables.get("applicant_employee_id"))
+            assignees = [a for a in assignees if a] or [inst.applicant_id]
+            for a in assignees:
+                db.add(FlowNodeInstance(
+                    instance_id=inst.id, node_key=inst.current_node_key,
+                    node_type=cur.get("type"), name=cur.get("name", "审批"),
+                    assignee_id=a,
+                    need_all_or=cur.get("need_all_or", "any"),
+                    min_approvals=cur.get("min_approvals", 1),
+                    dedup_key=f"{inst.id}:{inst.current_node_key}:{a}:re:{inst.action_count}",
+                ))
+            start_key = "RESUMED"  # 标记：不再从头推进
+    if start_key is None:
+        result = await approval_runtime.advance(
+            db, inst, nodes, None, variables,
+            action_count=inst.action_count,
+        )
+        for lg in result.logs:
+            db.add(FlowActionLog(
+                instance_id=inst.id, node_instance_id=None,
+                node_key=lg.get("node_key"),
+                action=lg["action"], actor_id=lg.get("actor_id", principal.user_id),
+                comment=lg.get("comment"), form_snapshot={},
+                created_at=now,
+            ))
+        if result.finished:
+            inst.status = result.finished_status or "approved"
+            inst.finished_at = now
+
+    db.add(FlowActionLog(
+        instance_id=inst.id, node_instance_id=None, node_key=None,
+        action="resubmit", actor_id=principal.user_id,
+        comment="重新提交", form_snapshot={"status_after": inst.status},
+        created_at=now,
+    ))
     await db.commit()
     return {
         "instance_id": inst.id, "status": inst.status,
-        "message": f"已{'通过' if payload.action == 'approve' else '驳回'}。",
+        "message": "申请已重新提交。",
     }
 
 

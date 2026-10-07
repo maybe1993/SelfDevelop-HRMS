@@ -1189,3 +1189,20 @@ async def disable_overtime_rule(
     row.status = "disabled"
     await db.commit()
     return {"message": f"加班规则「{row.name}」已停用。"}
+
+
+@router.post("/attendance/overtime-rules/{rule_id}/enable", response_model=dict)
+async def enable_overtime_rule(
+    rule_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """重新启用已停用的加班规则（W16：停用规则此前无法恢复/编辑）。"""
+    if not principal.has_permission("attendance:write"):
+        raise Forbidden("attendance:write")
+    row = await db.get(OvertimeRule, rule_id)
+    if row is None:
+        raise NotFound("加班规则不存在")
+    if row.status == "active":
+        return {"id": row.id, "message": f"加班规则「{row.name}」已是启用状态（幂等）。", "idempotent": True}
+    row.status = "active"
+    await db.commit()
+    return {"id": row.id, "message": f"加班规则「{row.name}」已启用。", "idempotent": False}

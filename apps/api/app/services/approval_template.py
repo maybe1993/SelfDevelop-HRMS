@@ -13,14 +13,18 @@ from app.models.approval import (
     NODE_CC_OR,
     NODE_CONDITION,
     NODE_END,
+    NODE_FILL,
     NODE_NOTIFY,
     NODE_TRANSFER,
 )
 from app.services.expr import ExpressionError, parse as parse_expr
 
 VALID_NODE_TYPES = frozenset(
-    {NODE_APPROVAL, NODE_CONDITION, NODE_CC_OR, NODE_NOTIFY, NODE_TRANSFER, NODE_END}
+    {NODE_APPROVAL, NODE_CONDITION, NODE_CC_OR, NODE_NOTIFY, NODE_TRANSFER,
+     NODE_END, NODE_FILL}
 )
+
+VALID_EMPTY_ACTIONS = frozenset({"terminate", "auto_skip"})
 
 VALID_APPROVER_RULE_TYPES = frozenset(
     {"direct_manager", "department_manager", "role", "specified_user", "position", "expression"}
@@ -107,8 +111,8 @@ def validate_definition(definition: object) -> list[str]:
         if not node.get("name") or node.get("_name_missing"):
             errors.append(f"{label}：缺少节点名称")
 
-        # 审批类节点必须有审批人规则
-        if ntype in (NODE_APPROVAL, NODE_CC_OR):
+        # 审批类节点必须有审批人规则（W16：填写节点同样新增待办，也要求规则）
+        if ntype in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL):
             rule = node.get("approver_rule")
             if not isinstance(rule, dict):
                 errors.append(f"{label}：审批节点必须配置 approver_rule")
@@ -124,9 +128,10 @@ def validate_definition(definition: object) -> list[str]:
                 if rtype == "role" and not rule.get("role"):
                     errors.append(f"{label}：按角色审批时必须填写 role")
 
-            if ntype == NODE_CC_OR:
+            if ntype in (NODE_APPROVAL, NODE_CC_OR):
                 need = node.get("need_all_or")
-                if need not in ("all", "any", "count"):
+                # 未配置 = 默认或签（any），只在显式配置了才校验合法性
+                if need is not None and need not in ("all", "any", "count"):
                     errors.append(
                         f"{label}：会签模式「{need}」无效，应为 all/any/count"
                     )
@@ -139,6 +144,14 @@ def validate_definition(definition: object) -> list[str]:
             if rs is not None and rs not in ("to_previous", "to_applicant"):
                 errors.append(
                     f"{label}：驳回策略「{rs}」无效，应为 to_previous/to_applicant"
+                )
+
+        # W16：审批/填写人为空处理方式校验
+        if ntype in (NODE_APPROVAL, NODE_FILL):
+            ea = node.get("empty_action")
+            if ea is not None and ea not in VALID_EMPTY_ACTIONS:
+                errors.append(
+                    f"{label}：审批人为空处理「{ea}」无效，应为 terminate/auto_skip"
                 )
 
         # 条件节点必须有合法表达式
@@ -195,10 +208,10 @@ def validate_definition(definition: object) -> list[str]:
     node_keys |= ref_keys
 
     # 起点与终点（W12 用户反馈⑦：结束节点隐含，模板不再强制显式 end 节点）
-    if not errors:
-        first = nodes[0]
-        if first.get("type") == NODE_END:
-            errors.append("第一个节点不能是结束节点")
+    # W16：不再依赖 errors 为空——有其他错误时也要报告首节点问题（收集全部错误）
+    first = nodes[0]
+    if isinstance(first, dict) and first.get("type") == NODE_END:
+        errors.append("第一个节点不能是结束节点")
 
     # W15：cases/else 分支目标的引用完整性（独立于旧 true/false 循环）
     for idx, node in enumerate(nodes):

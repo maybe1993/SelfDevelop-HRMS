@@ -27,6 +27,23 @@ from app.models.system import Employee
 router = APIRouter(prefix="/api/v1/attendance/settings", tags=["attendance-settings"])
 
 
+@router.get("/specialist-candidates")
+async def specialist_candidates(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    """排班专员候选（考勤管理员可读的轻量账号清单：user_id + 姓名）。"""
+    _require_read(principal)
+    from sqlalchemy import func as _func
+
+    from app.models.system import User as _User
+
+    rows = (await db.execute(
+        select(_User.id, _func.coalesce(_User.display_name, _User.username))
+        .where(_User.status == "active")
+        .order_by(_User.id)
+        .limit(500)
+    )).all()
+    return [{"user_id": r[0], "name": r[1]} for r in rows]
+
+
 def _require_read(principal: CurrentPrincipal) -> None:
     if not principal.has_permission("attendance:read"):
         raise Forbidden("attendance:read")
@@ -200,12 +217,26 @@ class GroupIn(BaseModel):
 async def list_groups(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     _require_read(principal)
     rows = (await db.execute(select(AttendanceGroup).order_by(AttendanceGroup.id))).scalars().all()
+    # 排班专员姓名（回显用）
+    from sqlalchemy import func as _func
+
+    from app.models.system import User as _User
+
+    sp_ids = {g.specialist_user_id for g in rows if g.specialist_user_id}
+    sp_names: dict[int, str] = {}
+    if sp_ids:
+        for r in (await db.execute(
+            select(_User.id, _func.coalesce(_User.display_name, _User.username))
+            .where(_User.id.in_(sp_ids))
+        )).all():
+            sp_names[r[0]] = r[1]
     return [{
         "id": g.id, "name": g.name, "calendar_id": g.calendar_id,
         "shift_ids": json.loads(g.shift_ids) if g.shift_ids else [],
         "default_shift_id": g.default_shift_id,
         "punch_method_ids": json.loads(g.punch_method_ids) if g.punch_method_ids else [],
         "specialist_user_id": g.specialist_user_id,
+        "specialist_name": sp_names.get(g.specialist_user_id),
         "scope_type": g.scope_type,
         "scope_values": json.loads(g.scope_values) if g.scope_values else [],
         "status": g.status,

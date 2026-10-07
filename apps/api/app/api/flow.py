@@ -26,8 +26,10 @@ from sqlalchemy import func, select
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.approval import (
     BUSINESS_TYPES,
+    FlowActionLog,
     FlowInstance,
     FlowNodeDef,
+    FlowNodeInstance,
     FlowTemplate,
     FlowTemplateVersion,
 )
@@ -367,15 +369,81 @@ async def list_instances(
         stmt.order_by(FlowInstance.id.desc())
         .offset((page - 1) * page_size).limit(page_size)
     )).scalars().all()
+    # 当前待办审批人（运营观测：这单在谁手上）
+    pending_rows = (await db.execute(
+        select(FlowNodeInstance.instance_id, FlowNodeInstance.node_key,
+               FlowNodeInstance.name, FlowNodeInstance.assignee_id)
+        .where(
+            FlowNodeInstance.instance_id.in_([i.id for i in rows] or [0]),
+            FlowNodeInstance.status == "pending",
+        )
+    )).all()
+    from app.models.system import User as _User
+
+    assignee_ids = {r[3] for r in pending_rows}
+    user_names: dict[int, str] = {}
+    if assignee_ids:
+        for u in (await db.execute(
+            select(_User.id, _User.display_name, _User.username)
+            .where(_User.id.in_(assignee_ids))
+        )).all():
+            user_names[u[0]] = u[1] or u[2]
+    pending_map: dict[int, list[dict]] = {}
+    for iid, nkey, nname, aid in pending_rows:
+        pending_map.setdefault(iid, []).append({
+            "node_key": nkey, "name": nname,
+            "assignee_id": aid, "assignee_name": user_names.get(aid, f"#{aid}"),
+        })
     return {
         "total": total,
         "items": [{
             "id": i.id, "business_type": i.business_type,
             "business_type_label": BUSINESS_TYPE_LABELS.get(i.business_type, i.business_type),
             "status": i.status,
+            "title": (i.form_snapshot or {}).get("title", ""),
+            "applicant_name": (i.form_snapshot or {}).get("applicant_name", ""),
             "form": i.form_snapshot,
             "current_node_key": i.current_node_key,
+            "pending_nodes": pending_map.get(i.id, []),
             "submitted_at": i.created_at.isoformat() if i.created_at else None,
             "finished_at": i.finished_at.isoformat() if i.finished_at else None,
         } for i in rows],
     }
+
+
+class TerminateBody(BaseModel):
+    reason: str = Field(min_length=1, max_length=255)
+
+
+@router.post("/instances/{instance_id}/terminate")
+async def terminate_instance(
+    instance_id: int, payload: TerminateBody,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """管理员终止进行中的审批实例（对标明道云「中止流程」运维语义）。"""
+    _require_flow_write(principal)
+    inst = await db.get(FlowInstance, instance_id)
+    if inst is None:
+        raise NotFound("审批实例不存在")
+    if inst.status != "pending":
+        raise NotFound("该实例已结束，无需终止")
+    now = datetime.now(timezone.utc)
+    inst.status = "terminated"
+    inst.finished_at = now
+    pend = (await db.execute(
+        select(FlowNodeInstance).where(
+            FlowNodeInstance.instance_id == inst.id,
+            FlowNodeInstance.status == "pending",
+        )
+    )).scalars().all()
+    for n in pend:
+        n.status = "cancelled"
+    db.add(FlowActionLog(
+        instance_id=inst.id, node_instance_id=None, node_key=None,
+        action="terminate", actor_id=principal.user_id,
+        comment=payload.reason, form_snapshot={},
+        created_at=now,
+    ))
+    await db.commit()
+    return {"instance_id": inst.id, "status": inst.status,
+            "message": "审批实例已终止。"}

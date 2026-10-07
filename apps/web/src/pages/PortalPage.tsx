@@ -67,6 +67,8 @@ const FLOW_TAG: Record<string, { color: string; text: string }> = {
   pending: { color: 'blue', text: '审批中' },
   approved: { color: 'green', text: '已通过' },
   rejected: { color: 'red', text: '已驳回' },
+  withdrawn: { color: 'default', text: '已撤回' },
+  terminated: { color: 'default', text: '已终止' },
 }
 
 function fmtMoney(v: string | undefined): string {
@@ -359,9 +361,16 @@ export default function PortalPage() {
       title: '申请', key: 't',
       render: (_, t) => (
         <Space direction="vertical" size={0}>
-          <Text strong>{String(t.form?.title ?? t.business_type)}</Text>
+          <Text strong>
+            {String(t.form?.title ?? t.business_type)}
+            <Text type="secondary" style={{ fontSize: 12 }}> · {String(t.form?.applicant_name ?? '')}</Text>
+          </Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
             {t.node_name} · {t.submitted_at ? dayjs(t.submitted_at).format('MM-DD HH:mm') : ''}
+            {(t as unknown as { group_pending?: number }).group_pending != null
+              && (t as unknown as { group_pending?: number }).group_pending! > 1
+              ? ` · ${((t as unknown as { need_all_or?: string }).need_all_or === 'all' ? '会签' : '多人')}${(t as unknown as { group_pending?: number }).group_pending} 人待审`
+              : ''}
           </Text>
         </Space>
       ),
@@ -378,6 +387,49 @@ export default function PortalPage() {
       ),
     },
   ]
+
+  const withdrawReq = (r: MyRequest) => {
+    modal.confirm({
+      title: '撤回该申请？',
+      content: '仅限尚无审批人处理过的申请；撤回后可重新发起。',
+      okText: '撤回',
+      onOk: async () => {
+        try {
+          const res = await portalApi.withdrawRequest(r.instance_id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '操作失败')
+        }
+      },
+    })
+  }
+
+  const urgeReq = async (r: MyRequest) => {
+    try {
+      const res = await portalApi.urgeRequest(r.instance_id)
+      toast.success(res.message)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '催办失败')
+    }
+  }
+
+  const resubmitReq = (r: MyRequest) => {
+    modal.confirm({
+      title: '重新提交该申请？',
+      content: '按审批模板的驳回策略重新进入流程（表单内容不变）。',
+      okText: '重新提交',
+      onOk: async () => {
+        try {
+          const res = await portalApi.resubmitRequest(r.instance_id)
+          toast.success(res.message)
+          await load()
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '操作失败')
+        }
+      },
+    })
+  }
 
   const requestColumns: ColumnsType<MyRequest> = [
     { title: '标题', dataIndex: 'title' },
@@ -396,6 +448,22 @@ export default function PortalPage() {
     {
       title: '提交时间', dataIndex: 'submitted_at', width: 130,
       render: (v: string | null) => (v ? dayjs(v).format('MM-DD HH:mm') : '-'),
+    },
+    {
+      title: '操作', key: 'act', width: 200,
+      render: (_, r) => (
+        <Space size={0}>
+          {r.status === 'pending' && (
+            <Button size="small" type="link" onClick={() => void urgeReq(r)}>催办</Button>
+          )}
+          {r.status === 'pending' && (
+            <Button size="small" type="link" danger onClick={() => withdrawReq(r)}>撤回</Button>
+          )}
+          {r.status === 'rejected' && (
+            <Button size="small" type="link" onClick={() => resubmitReq(r)}>重新提交</Button>
+          )}
+        </Space>
+      ),
     },
   ]
 

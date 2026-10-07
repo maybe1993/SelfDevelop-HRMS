@@ -35,10 +35,11 @@ interface FlowNode {
   id: string
   type: string          // approval / condition / cc_or / notify / end
   name: string
-  approver_rule?: { type: string; user_ids?: number[]; role?: string }
+  approver_rule?: { type: string; user_ids?: number[]; role?: string; position_id?: number }
   need_all_or?: string  // all / any / count
   min_approvals?: number
   reject_strategy?: string
+  empty_action?: string // W16：审批人为空 terminate/auto_skip
   condition?: { expr: string }
   // W15：多条件分支（树状）cases 顺序求值第一个真命中；else 兜底。
   // 旧 true/false 二元结构继续兼容。
@@ -118,6 +119,7 @@ function DesignerDrawer({
   const [errors, setErrors] = useState<string[] | null>(null)
   const [userOptions, setUserOptions] = useState<UserOption[]>([])
   const [roleOptions, setRoleOptions] = useState<{ id: number; name: string }[]>([])
+  const [positionOptions, setPositionOptions] = useState<{ id: number; name: string }[]>([])
   const [nodeForm] = Form.useForm()
   const { message: toast } = App.useApp()
   // W12 用户反馈⑨：画布「+」插入新节点的位置（索引）
@@ -149,6 +151,8 @@ function DesignerDrawer({
           setUserOptions(u.items)
           const r = await api.get<{ id: number; name: string; is_super: boolean }[]>('/v1/rbac/roles')
           setRoleOptions(r.filter((x) => !x.is_super))
+          const pos = await api.get<{ id: number; name: string }[]>('/v1/hr/positions')
+          setPositionOptions(pos)
         } catch { /* 下拉数据失败不阻塞 */ }
       })()
     }
@@ -173,6 +177,8 @@ function DesignerDrawer({
       approver_type: n.approver_rule?.type ?? 'direct_manager',
       approver_user: n.approver_rule?.user_ids ?? [],
       approver_role: n.approver_rule?.role,
+      approver_position: n.approver_rule?.position_id,
+      empty_action: n.empty_action,
       reject_strategy: n.reject_strategy ?? 'to_previous',
       condition_expr: n.condition?.expr,
       branch_else: n.branches?.else ?? [],
@@ -376,6 +382,7 @@ function DesignerDrawer({
                 { value: 'condition', label: '条件分支' },
                 { value: 'cc_or', label: '抄送' },
                 { value: 'notify', label: '通知' },
+                { value: 'fill', label: '填写节点' },
               ]}
             />
           </Form.Item>
@@ -388,11 +395,13 @@ function DesignerDrawer({
               if (t === 'approval' || t === 'cc_or') {
                 return (
                   <>
-                    <Form.Item name="approver_type" label="审批人" rules={[{ required: true }]}>
+                    <Form.Item name="approver_type" label="审批人" rules={[{ required: true }]}
+                      extra={t === 'fill' ? '填写节点：被通知人补录信息后流程继续（按通过处理）' : undefined}>
                       <Select
                         options={[
                           { value: 'direct_manager', label: '直属上级' },
                           { value: 'department_manager', label: '部门负责人' },
+                          { value: 'position', label: '指定职位（该职位全部成员）' },
                           { value: 'role', label: '指定角色' },
                           { value: 'specified_user', label: '指定用户' },
                         ]}
@@ -407,6 +416,12 @@ function DesignerDrawer({
                               options={userOptions.map((u) => ({
                                 value: u.id, label: `${u.display_name ?? u.username} (${u.username})`,
                               }))}
+                            />
+                          </Form.Item>
+                        ) : gf('approver_type') === 'position' ? (
+                          <Form.Item name="approver_position" label="选择职位" rules={[{ required: true, message: '请选择职位' }]}>
+                            <Select
+                              options={positionOptions.map((p: { id: number; name: string }) => ({ value: p.id, label: p.name }))}
                             />
                           </Form.Item>
                         ) : gf('approver_type') === 'role' ? (
@@ -436,14 +451,26 @@ function DesignerDrawer({
                         ) : null
                       }
                     </Form.Item>
-                    <Form.Item name="reject_strategy" label="驳回策略">
+                    <Form.Item name="reject_strategy" label="驳回策略"
+                      extra="驳回后：上一节点重审，或退回发起人重新提交">
                       <Select
                         options={[
                           { value: 'to_previous', label: '驳回上一节点' },
-                          { value: 'to_applicant', label: '退回发起人' },
+                          { value: 'to_applicant', label: '退回发起人（可重新提交）' },
                         ]}
                       />
                     </Form.Item>
+                    {t === 'approval' && (
+                      <Form.Item name="empty_action" label="审批人为空时"
+                        extra="按规则解析不到审批人（如无直属上级）时的处理">
+                        <Select
+                          options={[
+                            { value: 'terminate', label: '流程终止（保守，默认）' },
+                            { value: 'auto_skip', label: '自动跳过该节点' },
+                          ]}
+                        />
+                      </Form.Item>
+                    )}
                   </>
                 )
               }

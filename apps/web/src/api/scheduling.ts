@@ -389,6 +389,8 @@ export const schedulingApi = {
     api.put<{ id: number; message: string }>(`/v1/attendance/overtime-rules/${ruleId}`, body),
   disableOvertimeRule: (ruleId: number) =>
     api.delete<{ message: string }>(`/v1/attendance/overtime-rules/${ruleId}`),
+  enableOvertimeRule: (ruleId: number) =>
+    api.post<{ id: number; message: string }>(`/v1/attendance/overtime-rules/${ruleId}/enable`, {}),
 
   /** 重算考勤。幂等：重复执行结果一致，HR 可放心多次点击。 */
   recalculate: (body: { start_date: string; end_date: string; employee_ids?: number[] }) =>

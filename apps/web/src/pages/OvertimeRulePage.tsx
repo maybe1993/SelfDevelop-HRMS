@@ -142,6 +142,8 @@ export default function OvertimeRulePage() {
     form.resetFields()
     form.setFieldsValue({
       ...r,
+      // 列表行的 round_minutes ↔ 表单字段 step_minutes（编辑时回填，否则步长丢失）
+      step_minutes: r.step_minutes ?? r.round_minutes,
       effective_date: r.effective_date ? dayjs(r.effective_date) : null,
       rest_fixed_segments: r.rest_fixed_segments ? JSON.stringify(r.rest_fixed_segments) : undefined,
     })
@@ -232,6 +234,13 @@ export default function OvertimeRulePage() {
     })
   }
 
+  const enable = (r: OvertimeRuleRow) => {
+    void schedulingApi.enableOvertimeRule(r.id).then((res) => {
+      toast.success(res.message)
+      return load()
+    }).catch((e) => toast.error(e instanceof Error ? e.message : '操作失败'))
+  }
+
   const scopeText = (r: OvertimeRuleRow): string => {
     const names = (ids: number[] | null | undefined, pool: { id: number; name: string }[]) =>
       (ids ?? []).map((id) => pool.find((x) => x.id === id)?.name ?? `#${id}`).join('、')
@@ -276,13 +285,18 @@ export default function OvertimeRulePage() {
       render: (v: string | null) => v ?? '当日' },
     { title: '状态', dataIndex: 'status', width: 75,
       render: (s: string) => (s === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
-    { title: '操作', key: 'act', width: 120, fixed: 'right',
+    { title: '操作', key: 'act', width: 140, fixed: 'right',
       render: (_, r) => r.status === 'active' ? (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
           <Button size="small" type="link" danger onClick={() => disable(r)}>停用</Button>
         </Space>
-      ) : null },
+      ) : (
+        <Space size={0}>
+          <Button size="small" type="link" onClick={() => enable(r)}>启用</Button>
+          <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
+        </Space>
+      ) },
   ]
 
   const restDeductMode = Form.useWatch('rest_deduct_mode', form)

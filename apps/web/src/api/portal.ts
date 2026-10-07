@@ -34,6 +34,19 @@ export interface MyRequest {
   submitted_at: string | null
 }
 
+export interface TodoItemW16 {
+  node_id: number
+  instance_id: number
+  business_type: string
+  node_name: string
+  applicant_id: number
+  applicant_name?: string
+  group_pending?: number
+  need_all_or?: string
+  form: Record<string, unknown>
+  submitted_at: string | null
+}
+
 export interface TodoItem {
   node_id: number
   instance_id: number
@@ -123,6 +136,22 @@ export const portalApi = {
     api.post<{ instance_id: number; status: string; message: string }>(
       `/v1/my/todo/${nodeId}/act`,
       body,
+    ),
+
+  /** W16：撤回（无审批动作时） */
+  withdrawRequest: (instanceId: number, comment?: string) =>
+    api.post<{ instance_id: number; status: string; message: string }>(
+      `/v1/my/requests/${instanceId}/withdraw`, { comment },
+    ),
+  /** W16：催办（1 小时限频） */
+  urgeRequest: (instanceId: number, comment?: string) =>
+    api.post<{ instance_id: number; message: string }>(
+      `/v1/my/requests/${instanceId}/urge`, { comment },
+    ),
+  /** W16：被驳回后重新提交 */
+  resubmitRequest: (instanceId: number, detail?: Record<string, unknown>) =>
+    api.post<{ instance_id: number; status: string; message: string }>(
+      `/v1/my/requests/${instanceId}/resubmit`, { detail: detail ?? {} },
     ),
 
   contracts: () => api.get<MyContract[]>('/v1/my/contracts'),

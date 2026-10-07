@@ -34,9 +34,11 @@ NODE_CC_OR = "cc_or"
 NODE_NOTIFY = "notify"
 NODE_TRANSFER = "transfer"
 NODE_END = "end"
+NODE_FILL = "fill"   # W16：填写节点（对标明道云「填写」——被通知人补录信息后流程继续）
 
 NODE_TYPES = frozenset(
-    {NODE_APPROVAL, NODE_CONDITION, NODE_CC_OR, NODE_NOTIFY, NODE_TRANSFER, NODE_END}
+    {NODE_APPROVAL, NODE_CONDITION, NODE_CC_OR, NODE_NOTIFY, NODE_TRANSFER,
+     NODE_END, NODE_FILL}
 )
 
 # --- 业务类型（IDEA.md 要求覆盖 10 类场景）---
