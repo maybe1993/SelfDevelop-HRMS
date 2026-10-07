@@ -443,3 +443,62 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
 授权保存/权限矩阵/用户管理/批量建号/花名册详情编辑档案/流程设计器
 加节点→校验→发布 v2/员工发起→工作台两节点审批→员工看到 approved/
 排班+节假日+请假录入→重算→日考勤正确联动。
+
+
+---
+
+## W11 用户反馈 11 项整改（2026-10-07）
+
+**问题清单**（用户原话归纳）：① 合同无管理功能 ② 薪资项显示技术化字段名 ③ 薪资项不能改
+④ 培训无员工端界面 ⑤ 课程/题库不能改 ⑥ 社保政策不能改 ⑦ 审批流无可视化+条件技术化
+⑧ 班次局限（缺多班段/不定时/弹性）⑨ 假期设置不灵活 ⑩ 无全员考勤记录页
+⑪ 参照 i人事考勤文档补充复杂场景
+
+**后端**（迁移 0011_w11_feedback；684 tests passed）：
+1. contract + signed_date/probation_months/contract_category（labor/labor_renewal/intern/
+   part_time/labor_service/confidentiality/non_compete/other 8 类）
+2. 合同 API：GET /hr/contracts 台账（keyword/category/status 分页）、PUT 修改、
+   POST /renew 续签（编号 -R{n}、两次固定期限续签提示无固定期限合规）、POST /terminate
+3. 薪资：GET /payroll/variable-catalog（5 组变量带中文前缀名）、
+   PUT/DELETE /payroll/schemes/{id}/items/{item_id}（编码锁定、删除查引用方）
+4. 培训：课程/计划/题目 PUT+DELETE（有计划/报名/试卷引用时归档/取消/停用而非物理删）、
+   GET /training/plans 计划列表、员工端 GET /my/training/catalog +
+   POST /my/training/catalog/{plan_id}/self-enroll（名额/过期/幂等）
+5. 社保：PUT /insurance/policies/{id}（名称/状态/费率，改后整组 validate_policy_rates）、
+   DELETE（active 参保引用时拒绝并提示停用）
+6. 班次：attendance_shift + shift_kind(fixed/flexible/free/rest)/flexible_minutes/
+   segments_json 多班段；_to_shift 优先多班段；班次 PUT + DELETE（软停用）
+7. 假期：leave_type 表预置 8 类 + CRUD（paid/unit/annual_quota/quota_mode/allow_half_day），
+   有请假记录引用时停用而非删除
+8. 考勤：GET /attendance/records 全员记录总表（员工姓名/工号/部门 join、keyword、
+   exception_only 过滤）
+
+**前端**（tsc 构建通过）：
+- 新页面 ContractManagePage（台账/新建/续签/解除/详情，30 天到期预警着色）、
+  AttendanceRecordsPage（区间/搜索/只看异常 Segmented）
+- PayrollPage：薪资项行内编辑删除 + 变量目录弹窗点选插入（标签显示「考勤_工作日加班分钟 (workday_ot_minutes)」）
+- TrainingPage：课程/计划行内编辑删除、计划列表卡、题目编辑停用
+- InsurancePage：政策编辑（费率数字框可改）/删除
+- SchedulePage：假期类型第 4 Tab（预置 8 类 + 新增「探亲假」实测）
+- FlowConfigPage：FlowCanvas 垂直流程图（节点着色、审批人/会签/条件分支「满足/不满足→去向」标注）
+  + ConditionBuilder 条件选择器（字段/运算符/值 下拉点选，and/or 组合；高级模式切手写表达式）
+- PortalPage：我的培训卡内嵌可报名课程（名额余量、已报名标记、报名按钮）
+
+**浏览器端到端验证**（admin + E002 双账号，全 PASS）：
+- admin：合同初签（张伟 HT-2026-001）→ 续签生成 HT-2026-001-R1 标「劳动合同（续签）」✓
+- admin：变量目录展示 + 点选 total_ot_pay 插入公式 → 添加 TESTOT → 编辑改名/公式保存 ✓
+- admin：培训课程编辑（课时 2.0→3.0）✓；社保政策养老个人 0.08→0.09 保存 ✓
+- admin：假期类型 Tab 预置 8 类 + 新增「探亲假(family_visit)」✓
+- admin：考勤记录总表 3 员工月度记录 + 只看异常过滤 59 条 ✓
+- admin：流程图渲染 + 条件节点「days > 3」分支标注 + 校验通过 ✓
+- E002（员工）：登录 → 员工中心 → 培训卡展示可报名课程（余 48/50）→
+  点报名成功 → 状态变「已报名」→ 我的培训列表新增记录 ✓
+
+**部署坑补充**：tar 未加 --null -T 保护时，`._*` AppleDouble 会进 build context 固化进
+镜像层（alembic/versions/ 下 ._.py 文件含 null 字节 → SyntaxError）。.dockerignore 只挡
+**新**构建；已污染的镜像需 --no-cache 重建。主机文件系统 find -delete 即可清。
+
+**注意**：E002 登录触发账号锁定（5 次失败 → 15 分钟），测试时先查 app_user.locked_until；
+本次已解锁并重置密码为 Emp@123456（memory 已记）。
+
+**提交**：7832fb8 已推送 GitHub main。
