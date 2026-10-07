@@ -502,3 +502,36 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
 本次已解锁并重置密码为 Emp@123456（memory 已记）。
 
 **提交**：7832fb8 已推送 GitHub main。
+
+---
+
+## W12 用户反馈 13 项（2026-10-07，提交 9db51c2 已推送）
+
+**后端**：迁移 0012（leave_type 5 规则字段：gender_limit/min_unit/max_continuous_days/advance_notice_days/require_proof + attendance_special 考勤专项表）；payroll unpublish API（locked 任务守卫）；training questions 带 answer/course_name + GET /papers；**approval_routing 条件分支引擎**（括号组合表达式复用 expr.py 求值、双分支路由、空分支=结束、非审批节点穿透、fail-closed）接入 create_request + act_on_todo；attendance/special-records + records/{id}/detail（打卡+请假+专项聚合）；create_leave 落实性别/连续上限/提前天数校验。
+
+**前端**：PayrollPage 变量面板内嵌公式编辑 Modal（左来源表/右变量/搜索，点击即写入）+ 取消发布按钮；TrainingPage 题库补列 + 试卷 Tab + 明细 Modal；FlowConfigPage 重构（分组条件构建器 [组内 and/组间 and|or]、双分支目标选择、画布卡片直接编辑/删除/上移/下移/「+」插入、结束节点类型移除）；ShiftSettingsPage 独立页（/attendance/shifts）+ 工作台瘦身；AttendanceRecordsPage → 考勤日报（日报/请假/加班/出差/外出分类 Tab + 行详情抽屉）；SchedulePage 假期类型表单补 5 规则字段；PortalPage 新增培训工作台 Tab。
+
+**测试**：697 passed（新增 test_approval_routing 13 用例）；2 个旧断言按新行为更新（end 节点隐含、branches 可空）。
+
+**浏览器双账号验证（全 PASS）**：
+- 反馈①：点「考勤_迟到分钟」→ 公式追加 late_minutes；搜「公积金」跨组命中 ✓
+- 反馈②：取消发布（守卫先拦 locked，解锁后成功撤回 → 草稿），后重新发布还原 ✓
+- 反馈③④：题库 8 列含答案/选项/课程；试卷 Tab 3 份 + 查看（seed/题目/答案）✓
+- 反馈⑤：E002 培训工作台 Tab（可报名 48/50 + 我的记录）✓
+- 反馈⑥⑦⑧⑨：画布「+」插入节点/删除/保存；条件节点 days>2 + false 分支目标 → 发布 v3；
+  端到端：days=5 实例走 true 分支（空=结束）approved；days 缺失 fail-closed 走 false 分支回
+  HR 审核（第二轮待办生成）→ 驳回闭环 rejected ✓
+- 反馈⑩：/attendance/shifts 独立页（新增/停用/类型列）✓
+- 反馈⑪：假期类型表单 13 字段；病假 advance=1 → 昨天病假被拦「需至少提前 1 天」→ 还原 ✓
+- 反馈⑫⑬：日报 5 Tab（请假 2 条记录、加班/出差空态正常）；张伟 10-31 详情抽屉（打卡/请假/专项/班次）✓
+
+**新坑记录**：
+- antd 多选 Select 自动化：React 合成事件 + CDP 原生 click 都不触发 option 选中，
+  唯一可靠路径是 fiber 找 onChange 直接调用（node 选中后 form 才有值）。
+- 条件分支「审批人回跳同一节点」会产生 dedup_key 冲突（INV-031 唯一约束）——
+  回跳场景 dedup_key 必须带轮次（action_count）后缀，否则 500。
+- 旧模板节点可能无 id 只有 key（种子数据）→ 校验器 node_keys 需同时收集 key，
+  branches 指向 key 才不会误报；前端 branchTargetOptions 需过滤 undefined id。
+- tar 在服务器解压后仍需 `find . -name "._*" -delete`（--exclude 只管打包端）；
+  已污染镜像需 rebuild 覆盖。scripts/clean_appledouble.sh 可复用。
+- /attendance/leaves page_size 上限 100（200 会 422）。
