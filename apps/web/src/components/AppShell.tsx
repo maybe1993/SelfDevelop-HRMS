@@ -102,6 +102,8 @@ export function AppShell({ user, onLogout, children }: Props) {
             ...(can('attendance:read')
               ? [{ key: '/attendance/overtime-rules', label: <Link to="/attendance/overtime-rules">加班规则</Link> }] : []),
             ...(can('attendance:read')
+              ? [{ key: '/attendance/settings', label: <Link to="/attendance/settings">考勤设置</Link> }] : []),
+            ...(can('attendance:read')
               ? [{ key: '/attendance/reports', label: <Link to="/attendance/reports">考勤报表</Link> }] : []),
             ...(can('attendance:import')
               ? [{ key: '/attendance/import', label: <Link to="/attendance/import">考勤数据导入</Link> }] : []),
