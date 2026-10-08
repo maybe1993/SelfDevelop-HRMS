@@ -1018,7 +1018,7 @@ function TreeCanvas({
         const cols = isCondition ? branchColumnsOf(n) : []
         return (
           <div key={n.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-            <ConnectorWithPlus onInsert={() => onInsertAfter(idx - 1)} first={depth === 0 && idx === 0} />
+            <ConnectorWithPlus onInsert={() => onInsertAfter(idx - 1)} />
             <NodeCard node={n} idx={idx} total={nodes.length} onEdit={onEdit} onDelete={onDelete} onMove={onMove} />
 
             {isCondition && cols.length > 0 && (
@@ -1120,7 +1120,7 @@ function TreeCanvas({
         )
       })}
       {depth === 0 && mainline.length > 0 && (
-        <ConnectorWithPlus onInsert={() => onInsertAfter(nodes.length - 1)} last />
+        <ConnectorWithPlus onInsert={() => onInsertAfter(nodes.length - 1)} />
       )}
     </>
   )
@@ -1181,8 +1181,8 @@ function FlowCanvas({
 
 /** 节点间连接线 + 悬浮「＋」插入按钮 */
 function ConnectorWithPlus({
-  onInsert, first, last,
-}: { onInsert: () => void; first?: boolean; last?: boolean }) {
+  onInsert,
+}: { onInsert: () => void }) {
   return (
     <div
       className="flow-connector"
