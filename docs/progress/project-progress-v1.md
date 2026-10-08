@@ -659,3 +659,15 @@ contain null bytes"；修复：COPYFILE_DISABLE=1 + tar --exclude='._*' +
 - **浏览器双账号端到端**：E002(李娜) 发起 days=5 请假 → 待办 assignee=张伟（李娜 manager，SQL 证实 user_id=2 而非发起人 4）→ emp01 通过 → days>2 分支 → 总经理复核（admin）通过 → approved。撤回闭环：新申请→「我的申请」撤回→状态「已撤回」+待办 cancelled ✅。
 
 **部署**：742 测试全绿（修 4 个因 need_all_or 缺省/首节点检查引发的失败）；api/web 镜像重建 up -d；git add 新文件先行（approval_runtime.py 差点漏 tar）。
+
+## W17：审批流画布树状重做（dba99be + 520fd55，已上线验证）
+
+用户出示明道云式设计器截图，要求画布以树状结构显示（此前条件分支是「节点卡下方的脚注列」，目标节点仍在主干线性排列）。
+
+- **TreeCanvas 递归渲染**：主干扫描渲染非内联节点；condition 节点经 branchColumnsOf() 取 cases+else（旧 true/false 自动转两列），渲染为「三段折线分流 → 分支列并排 → 汇聚线回主干」。
+- **分支列内联目标节点**：列头彩色顶边卡（分支号+表达式原文），列内递归 TreeCanvas 渲染 targets 指向的节点卡；inlinedIdsOf() 收集「顺序上紧跟条件节点之后」的目标 id，主干跳过——与运行时 advance() 唯一分支推进语义严格一致（更远的节点留主干）。
+- 分支列颜色循环 BRANCH_COLORS；兜底列灰显「所有其他数据」；未配置去向显示「无节点，直接结束」；列尾「＋」插入到条件节点之后。
+- 分支列内禁用上下移（moveNode 索引基于全局 nodes，列内 idx 错位）。
+- ConnectorWithPlus 移除 first/last 死参数（tsc noUnusedLocals）。
+- **验证**：web build 绿；742 测试全绿；浏览器 admin——请假模板（1 分支：days>2→总经理复核内嵌+兜底空列）与加班模板（3 分支：hours>=8/hours>=4/兜底，各内嵌审批卡）树状布局/彩色顶边/汇聚线全部正确；几何检查三列等宽等距同轴对齐；点校验「校验通过，可以发布」= 画布重构未破坏 definition 结构。
+- **教训**：服务器 SSH 可能长时间断连（本次 ~40 分钟，安全组/sshd 问题）；期间 web 8080 不受影响。断连时把代码先 git 提交推送留档，恢复后立即 tar 部署；tsc 错误在本地用括号配对 + JSX 标签计数预检可减少一轮 build 往返。
