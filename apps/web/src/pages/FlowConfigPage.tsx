@@ -841,6 +841,7 @@ function NodeCard({
   const meta = NODE_TYPE_LABEL[node.type] ?? { text: node.type, color: 'default' }
   const color = NODE_COLOR[node.type] ?? '#1677ff'
   const isBranch = node.type === 'condition'
+  void isBranch  // 分支渲染已上移到 TreeCanvas，卡片统一宽度
   const summary: string[] = []
   if (node.approver_rule) {
     const who = {
@@ -863,7 +864,7 @@ function NodeCard({
         onClick={() => onEdit(node)}
         style={{
           cursor: 'pointer',
-          width: isBranch ? 380 : 300,
+          width: 300,
           maxWidth: '95%',
           background: '#fff',
           border: `1px solid ${color}33`,
@@ -910,84 +911,222 @@ function NodeCard({
         </div>
       </div>
 
-      {/* W15：条件分支树状展示——每个分支条件一列 + 兜底列 */}
-      {isBranch && <BranchTree node={node} onEdit={onEdit} />}
     </div>
   )
 }
 
 /** 条件分支树状渲染：cases 多列 + else 兜底列（列内显示表达式与去向节点名）。 */
-function BranchTree({
-  node, onEdit,
-}: {
-  node: FlowNode
-  onEdit: (n: FlowNode) => void
-}) {
-  const cases = node.branches?.cases ?? []
-  const hasElse = node.branches?.else != null
-  interface BranchColumn { title: string; color: string; bg: string; border: string; expr?: string; targets: string[] }
-  const columns: BranchColumn[] = [
-    ...cases.map((cs): BranchColumn => ({
-      title: '✓ 条件成立',
-      color: '#389e0d',
-      bg: '#f6ffed80',
-      border: '#b7eb8f',
+/**
+ * 树状画布（对标低代码平台样式）：
+ * 主干自上而下；condition 节点渲染为菱形分流器 + 各分支列并排，
+ * 每列头部为「分支」条件卡，列内**内嵌渲染目标节点卡**（递归），列尾汇聚回主干。
+ * 非条件节点保持线性主干。
+ */
+
+const BRANCH_COLORS = ['#1677ff', '#722ed1', '#13c2c2', '#eb2f96', '#faad14', '#52c41a']
+
+/** 一棵画布树：主干节点序列；condition 节点携带分支列（每列是另一棵子树序列）。 */
+interface CanvasColumn {
+  key: string
+  label: string        // 分支条件摘要 / 兜底
+  expr?: string
+  color: string
+  isElse: boolean
+  nodeIds: string[]    // 该分支列内联渲染的节点 id 序列
+  targetsRaw: string[] // 原始 targets（配置了但节点不存在时提示）
+}
+
+function branchColumnsOf(node: FlowNode): CanvasColumn[] {
+  const branches = node.branches ?? {}
+  const cases = branches.cases ?? []
+  if (cases.length > 0 || branches.else != null) {
+    const cols: CanvasColumn[] = cases.map((cs, i) => ({
+      key: `case-${i}`,
+      label: cs.expr ? cs.expr : `分支 ${i + 1}`,
       expr: cs.expr,
-      targets: cs.targets ?? [],
-    })),
-    ...((hasElse || cases.length > 0) ? [{
-      title: '↳ 兜底（都不满足）',
-      color: '#d46b08',
-      bg: '#fff7e680',
-      border: '#ffd591',
-      expr: undefined,
-      targets: node.branches?.else ?? [],
-    } satisfies BranchColumn] : [
-      { title: '✓ 满足条件', color: '#389e0d', bg: '#f6ffed80', border: '#b7eb8f', expr: undefined, targets: node.branches?.true ?? [] },
-      { title: '✗ 不满足条件', color: '#cf1322', bg: '#fff1f080', border: '#ffa39e', expr: undefined, targets: node.branches?.false ?? [] },
-    ] satisfies BranchColumn[]),
+      color: BRANCH_COLORS[i % BRANCH_COLORS.length],
+      isElse: false,
+      nodeIds: (cs.targets ?? []).filter((t) => t),
+      targetsRaw: cs.targets ?? [],
+    }))
+    cols.push({
+      key: 'else',
+      label: '所有其他数据',
+      color: '#8c8c8c',
+      isElse: true,
+      nodeIds: (branches.else ?? []).filter((t) => t),
+      targetsRaw: branches.else ?? [],
+    })
+    return cols
+  }
+  // 旧二元结构
+  return [
+    { key: 'true', label: '满足条件', color: '#52c41a', isElse: false,
+      nodeIds: (branches.true ?? []).filter((t) => t), targetsRaw: branches.true ?? [] },
+    { key: 'false', label: '不满足条件', color: '#8c8c8c', isElse: true,
+      nodeIds: (branches.false ?? []).filter((t) => t), targetsRaw: branches.false ?? [] },
   ]
+}
+
+/** 条件节点及其分支列内联渲染掉的节点 id 集合（主干跳过它们）。 */
+function inlinedIdsOf(nodes: FlowNode[]): Set<string> {
+  const inlined = new Set<string>()
+  for (const n of nodes) {
+    if (n.type !== 'condition') continue
+    for (const col of branchColumnsOf(n)) {
+      for (const id of col.nodeIds) {
+        // 只内联「顺序上紧跟在条件节点之后」的目标——与运行时 advance 的
+        // 唯一分支语义一致（分支目标执行完落汇聚点）；更远的节点留在主干
+        const tIdx = nodes.findIndex((x) => x.id === id)
+        const cIdx = nodes.findIndex((x) => x.id === n.id)
+        if (tIdx > cIdx) inlined.add(id)
+      }
+    }
+  }
+  return inlined
+}
+
+function TreeCanvas({
+  nodes, onEdit, onDelete, onMove, onInsertAfter, depth = 0, hideIds,
+}: {
+  nodes: FlowNode[]
+  onEdit: (n: FlowNode) => void
+  onDelete: (id: string) => void
+  onMove: (idx: number, dir: -1 | 1) => void
+  onInsertAfter: (idx: number) => void
+  depth?: number
+  hideIds?: Set<string>
+}) {
+  const hidden = hideIds ?? new Set<string>()
+  const idToName = (id: string) => nodes.find((n) => n.id === id)?.name ?? id
+  const mainline = nodes
+    .map((n, idx) => ({ n, idx }))
+    .filter(({ n }) => !hidden.has(n.id))
+
   return (
-    <div
-      style={{
-        display: 'flex', width: '100%', marginTop: 0, alignItems: 'stretch',
-        overflowX: 'auto', justifyContent: 'center',
-      }}
-    >
-      {columns.map((col, i) => (
-        <div
-          key={i}
-          style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'center',
-            flex: '1 0 150px', maxWidth: 200,
-            border: `1px dashed ${col.border}`,
-            borderTop: 'none', borderRadius: '0 0 8px 8px',
-            padding: '0 6px 10px', margin: '0 4px', background: col.bg,
-          }}
-        >
-          <Tag style={{ margin: '6px 0', fontSize: 11, color: col.color, borderColor: col.border }}>
-            {col.title}
-          </Tag>
-          {col.expr && (
-            <Text code style={{ fontSize: 11, marginBottom: 4, wordBreak: 'break-all' }}>
-              {col.expr}
-            </Text>
-          )}
-          <Button
-            size="small" type="dashed"
-            style={{ fontSize: 11, maxWidth: '95%', color: col.color, borderColor: col.border }}
-            onClick={(e) => { e.stopPropagation(); onEdit(node) }}
-          >
-            {(col.targets.length > 0
-              ? `→ ${col.targets.join('、')}`
-              : '→ 流程结束（未配置去向）')}
-          </Button>
-        </div>
-      ))}
-    </div>
+    <>
+      {mainline.length === 0 && depth === 0 && (
+        <>
+          <ConnectorWithPlus onInsert={() => onInsertAfter(-1)} />
+          <Text type="secondary" style={{ padding: '8px 0' }}>
+            还没有节点——点上方「＋」添加第一个审批节点
+          </Text>
+        </>
+      )}
+      {mainline.map(({ n, idx }) => {
+        const isCondition = n.type === 'condition'
+        const cols = isCondition ? branchColumnsOf(n) : []
+        return (
+          <div key={n.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+            <ConnectorWithPlus onInsert={() => onInsertAfter(idx - 1)} first={depth === 0 && idx === 0} />
+            <NodeCard node={n} idx={idx} total={nodes.length} onEdit={onEdit} onDelete={onDelete} onMove={onMove} />
+
+            {isCondition && cols.length > 0 && (
+              <>
+                {/* 分流指示：三叉线 */}
+                <div style={{ position: 'relative', width: '100%', height: 26 }}>
+                  <div style={{ position: 'absolute', left: '50%', top: 0, width: 2, height: 13, background: '#d9d9d9', transform: 'translateX(-50%)' }} />
+                  <div style={{
+                    position: 'absolute', left: '12%', right: '12%', top: 13, height: 2,
+                    background: '#d9d9d9',
+                  }} />
+                  {cols.map((col, i) => {
+                    const left = cols.length === 1 ? '50%' : `${12 + (76 / (cols.length - 1)) * i}%`
+                    return (
+                      <div key={col.key} style={{
+                        position: 'absolute', top: 13, left, width: 2, height: 13,
+                        background: '#d9d9d9', transform: 'translateX(-50%)',
+                      }} />
+                    )
+                  })}
+                </div>
+                {/* 分支列并排 */}
+                <div style={{
+                  display: 'flex', width: '100%', justifyContent: 'center',
+                  gap: 12, overflowX: 'auto', padding: '0 8px 4px',
+                }}>
+                  {cols.map((col) => {
+                    const colNodes = col.nodeIds
+                      .map((id) => nodes.find((x) => x.id === id))
+                      .filter((x): x is FlowNode => !!x)
+                    const missing = col.targetsRaw.filter((t) => !nodes.find((x) => x.id === t))
+                    return (
+                      <div key={col.key} style={{
+                        minWidth: 220, maxWidth: 280, flex: '1 0 220px',
+                        border: `1px solid ${col.color}44`, borderTop: `3px solid ${col.color}`,
+                        borderRadius: 10, background: col.isElse ? '#fafafa' : '#fff',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
+                        display: 'flex', flexDirection: 'column', alignItems: 'center',
+                        padding: '8px 8px 10px',
+                      }}>
+                        {/* 分支条件卡 */}
+                        <div style={{ width: '100%', textAlign: 'center', padding: '2px 6px 6px' }}>
+                          <Text strong style={{ fontSize: 13, color: col.color }}>
+                            {col.isElse ? '兜底' : '分支'}{cols.length > 1 ? ` ${col.isElse ? '' : cols.indexOf(col) + 1}` : ''}
+                          </Text>
+                          <div style={{
+                            marginTop: 4, background: `${col.color}0d`, borderRadius: 6,
+                            padding: '3px 8px', fontSize: 12, color: '#595959',
+                            wordBreak: 'break-all',
+                          }}>
+                            {col.label}
+                          </div>
+                        </div>
+                        {/* 列内目标节点（递归主干渲染） */}
+                        {colNodes.length > 0 ? (
+                          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                            <TreeCanvas
+                              nodes={colNodes}
+                              onEdit={onEdit}
+                              onDelete={onDelete}
+                              onMove={depth === 0 ? onMove : () => undefined}
+                              onInsertAfter={onInsertAfter}
+                              depth={depth + 1}
+                            />
+                          </div>
+                        ) : (
+                          <Text type="secondary" style={{ fontSize: 12, padding: '6px 0' }}>
+                            {missing.length > 0
+                              ? `→ ${missing.map(idToName).join('、')}（节点未找到）`
+                              : '无节点，直接结束'}
+                          </Text>
+                        )}
+                        <PlusCircleOutlined
+                          title="在此分支添加节点（插入到条件节点之后）"
+                          onClick={() => onInsertAfter(nodes.findIndex((x) => x.id === n.id))}
+                          style={{ color: '#1677ff', cursor: 'pointer', fontSize: 16, marginTop: 6 }}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+                {/* 汇聚指示 */}
+                <div style={{ position: 'relative', width: '100%', height: 22 }}>
+                  {cols.map((col, i) => {
+                    const left = cols.length === 1 ? '50%' : `${12 + (76 / (cols.length - 1)) * i}%`
+                    return (
+                      <div key={col.key} style={{
+                        position: 'absolute', top: 0, left, width: 2, height: 11,
+                        background: '#d9d9d9', transform: 'translateX(-50%)',
+                      }} />
+                    )
+                  })}
+                  <div style={{ position: 'absolute', left: '12%', right: '12%', top: 11, height: 2, background: '#d9d9d9' }} />
+                  <div style={{ position: 'absolute', left: '50%', top: 11, width: 2, height: 11, background: '#d9d9d9', transform: 'translateX(-50%)' }} />
+                </div>
+              </>
+            )}
+          </div>
+        )
+      })}
+      {depth === 0 && mainline.length > 0 && (
+        <ConnectorWithPlus onInsert={() => onInsertAfter(nodes.length - 1)} last />
+      )}
+    </>
   )
 }
 
+/** 顶层画布：主干扫描渲染；条件分支目标节点内联进分支列。 */
 function FlowCanvas({
   nodes, onEdit, onDelete, onMove, onInsertAfter,
 }: {
@@ -997,8 +1136,7 @@ function FlowCanvas({
   onMove: (idx: number, dir: -1 | 1) => void
   onInsertAfter: (idx: number) => void
 }) {
-  // 条件分支显示时需要展示目标节点名而不是 id
-  const idToName = (id: string) => nodes.find((n) => n.id === id)?.name ?? id
+  const hideIds = inlinedIdsOf(nodes)
   return (
     <div
       className="flow-canvas"
@@ -1008,7 +1146,7 @@ function FlowCanvas({
       }}
     >
       <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        点节点编辑 · 节点间「＋」插入 · 卡片按钮移动/删除 · 结束节点自动生成
+        点节点编辑 · 节点间「＋」插入 · 条件分支按树状并列展示 · 结束节点自动生成
       </Text>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {/* 发起节点（固定） */}
@@ -1023,48 +1161,17 @@ function FlowCanvas({
           <div style={{ fontSize: 12, color: '#8c8c8c' }}>申请人提交后进入流程</div>
         </div>
 
-        {nodes.length === 0 ? (
-          <>
-            <ConnectorWithPlus onInsert={() => onInsertAfter(-1)} />
-            <Text type="secondary" style={{ padding: '8px 0' }}>
-              还没有节点——点上方「＋」添加第一个审批节点
-            </Text>
-          </>
-        ) : (
-          nodes.map((n, idx) => (
-            <div key={n.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-              <ConnectorWithPlus onInsert={() => onInsertAfter(idx - 1)} first={idx === 0} />
-              {/* 条件分支目标显示转换 */}
-              {(() => {
-                const decorated: FlowNode = n.type === 'condition' ? {
-                  ...n,
-                  branches: {
-                    true: (n.branches?.true ?? []).map(idToName),
-                    false: (n.branches?.false ?? []).map(idToName),
-                    cases: (n.branches?.cases ?? []).map((cs) => ({
-                      expr: cs.expr,
-                      targets: (cs.targets ?? []).map(idToName),
-                    })),
-                    else: (n.branches?.else ?? []).map(idToName),
-                  },
-                } : n
-                return (
-                  <NodeCard
-                    node={decorated}
-                    idx={idx}
-                    total={nodes.length}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                    onMove={onMove}
-                  />
-                )
-              })()}
-            </div>
-          ))
-        )}
-        <ConnectorWithPlus onInsert={() => onInsertAfter(nodes.length - 1)} last />
+        <TreeCanvas
+          nodes={nodes}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onMove={onMove}
+          onInsertAfter={onInsertAfter}
+          hideIds={hideIds}
+        />
+
         {/* 结束节点（固定） */}
-        <Tag icon={<FlagOutlined />} style={{ background: '#fff', padding: '4px 14px' }}>
+        <Tag icon={<FlagOutlined />} style={{ background: '#fff', padding: '4px 14px', marginTop: 12 }}>
           流程结束
         </Tag>
       </div>
@@ -1081,8 +1188,7 @@ function ConnectorWithPlus({
       className="flow-connector"
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: 34, position: 'relative' }}
     >
-      {!first && <div style={{ width: 2, flex: 1, background: '#d9d9d9' }} />}
-      {(first || last) && <div style={{ width: 2, flex: 1, background: '#d9d9d9' }} />}
+      <div style={{ width: 2, flex: 1, background: '#d9d9d9' }} />
       <PlusCircleOutlined
         title="在此插入节点"
         onClick={onInsert}
