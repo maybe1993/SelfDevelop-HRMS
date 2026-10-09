@@ -16,8 +16,10 @@ from app.models.attendance import (
     AttendanceExempt,
     AttendanceGroup,
     AttendancePeriod,
+    ComprehensiveHoursRule,
     ExceptionAlertRule,
     MakeupRule,
+    OutingRule,
     PunchMethod,
     ScheduleCompliance,
     WorkCalendar,
@@ -63,6 +65,7 @@ class CalendarIn(BaseModel):
     rest_weekdays: str | None = Field(default=None, max_length=16, description="如 '5,6'（0=周一）")
     rest_month_days: str | None = Field(default=None, max_length=64, description="如 '1,8,15,22'")
     sync_legal_holiday: bool = True
+    holiday_region: str | None = Field(default=None, max_length=32)
     rest_shift_id: int | None = None
     special_dates: list[dict] | None = None
     is_default: bool = False
@@ -73,6 +76,7 @@ def _cal_out(c: WorkCalendar) -> dict:
         "id": c.id, "name": c.name, "rest_kind": c.rest_kind,
         "rest_weekdays": c.rest_weekdays, "rest_month_days": c.rest_month_days,
         "sync_legal_holiday": c.sync_legal_holiday,
+        "holiday_region": c.holiday_region,
         "rest_shift_id": c.rest_shift_id,
         "special_dates": json.loads(c.special_dates) if c.special_dates else [],
         "is_default": c.is_default,
@@ -100,7 +104,8 @@ async def create_calendar(payload: CalendarIn, db: DbSession, principal: Current
     row = WorkCalendar(
         name=payload.name, rest_kind=payload.rest_kind,
         rest_weekdays=payload.rest_weekdays, rest_month_days=payload.rest_month_days,
-        sync_legal_holiday=payload.sync_legal_holiday, rest_shift_id=payload.rest_shift_id,
+        sync_legal_holiday=payload.sync_legal_holiday, holiday_region=payload.holiday_region,
+        rest_shift_id=payload.rest_shift_id,
         special_dates=json.dumps(payload.special_dates, ensure_ascii=False) if payload.special_dates else None,
         is_default=payload.is_default,
     )
@@ -122,6 +127,7 @@ async def update_calendar(
     row.rest_weekdays = payload.rest_weekdays
     row.rest_month_days = payload.rest_month_days
     row.sync_legal_holiday = payload.sync_legal_holiday
+    row.holiday_region = payload.holiday_region
     row.rest_shift_id = payload.rest_shift_id
     row.special_dates = json.dumps(payload.special_dates, ensure_ascii=False) if payload.special_dates else None
     if payload.is_default:
@@ -144,6 +150,8 @@ class PunchMethodIn(BaseModel):
     radius_meters: int | None = Field(default=None, ge=10, le=10000)
     wifi_name: str | None = Field(default=None, max_length=64)
     wifi_mac: str | None = Field(default=None, max_length=32)
+    wifi_entries: list[dict] | None = None
+    photo_required: bool = False
     is_default: bool = False
     enabled: bool = True
 
@@ -157,6 +165,8 @@ async def list_punch_methods(db: DbSession, principal: CurrentPrincipal) -> list
         "latitude": float(m.latitude) if m.latitude else None,
         "longitude": float(m.longitude) if m.longitude else None,
         "radius_meters": m.radius_meters, "wifi_name": m.wifi_name, "wifi_mac": m.wifi_mac,
+        "wifi_entries": json.loads(m.wifi_entries) if m.wifi_entries else [],
+        "photo_required": m.photo_required,
         "is_default": m.is_default, "enabled": m.enabled,
     } for m in rows]
 
@@ -171,6 +181,8 @@ async def create_punch_method(
         latitude=payload.latitude, longitude=payload.longitude,
         radius_meters=payload.radius_meters,
         wifi_name=payload.wifi_name, wifi_mac=payload.wifi_mac,
+        wifi_entries=json.dumps(payload.wifi_entries, ensure_ascii=False) if payload.wifi_entries else None,
+        photo_required=payload.photo_required,
         is_default=payload.is_default, enabled=payload.enabled,
     )
     db.add(row)
@@ -193,6 +205,8 @@ async def update_punch_method(
     row.radius_meters = payload.radius_meters
     row.wifi_name = payload.wifi_name
     row.wifi_mac = payload.wifi_mac
+    row.wifi_entries = json.dumps(payload.wifi_entries, ensure_ascii=False) if payload.wifi_entries else None
+    row.photo_required = payload.photo_required
     row.is_default = payload.is_default
     row.enabled = payload.enabled
     await db.commit()
@@ -207,9 +221,19 @@ class GroupIn(BaseModel):
     calendar_id: int | None = None
     shift_ids: list[int] | None = None
     default_shift_id: int | None = None
+    auto_default_shift_id: int | None = None
+    employee_can_choose_shift: bool = False
+    multi_shift_per_day: bool = False
+    photo_required: bool = False
+    outside_policy: str = Field(default="outing", pattern="^(outing|forbid|approve)$")
+    outside_photo: bool = False
+    outside_face: bool = False
+    timezone: str = Field(default="UTC+8", max_length=32)
     punch_method_ids: list[int] | None = None
     specialist_user_id: int | None = None
     scope_type: str = Field(default="department", pattern="^(employee|position|department)$")
+    scope_relation: str = Field(default="or", pattern="^(or|and)$")
+    position_ids: list[int] | None = None
     scope_values: list[int] | None = None
 
 
@@ -234,10 +258,20 @@ async def list_groups(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         "id": g.id, "name": g.name, "calendar_id": g.calendar_id,
         "shift_ids": json.loads(g.shift_ids) if g.shift_ids else [],
         "default_shift_id": g.default_shift_id,
+        "auto_default_shift_id": g.auto_default_shift_id,
+        "employee_can_choose_shift": g.employee_can_choose_shift,
+        "multi_shift_per_day": g.multi_shift_per_day,
+        "photo_required": g.photo_required,
+        "outside_policy": g.outside_policy,
+        "outside_photo": g.outside_photo,
+        "outside_face": g.outside_face,
+        "timezone": g.timezone,
         "punch_method_ids": json.loads(g.punch_method_ids) if g.punch_method_ids else [],
         "specialist_user_id": g.specialist_user_id,
         "specialist_name": sp_names.get(g.specialist_user_id),
         "scope_type": g.scope_type,
+        "scope_relation": g.scope_relation,
+        "position_ids": json.loads(g.position_ids) if g.position_ids else [],
         "scope_values": json.loads(g.scope_values) if g.scope_values else [],
         "status": g.status,
     } for g in rows]
@@ -250,9 +284,19 @@ async def create_group(payload: GroupIn, db: DbSession, principal: CurrentPrinci
         name=payload.name, calendar_id=payload.calendar_id,
         shift_ids=json.dumps(payload.shift_ids) if payload.shift_ids else None,
         default_shift_id=payload.default_shift_id,
+        auto_default_shift_id=payload.auto_default_shift_id,
+        employee_can_choose_shift=payload.employee_can_choose_shift,
+        multi_shift_per_day=payload.multi_shift_per_day,
+        photo_required=payload.photo_required,
+        outside_policy=payload.outside_policy,
+        outside_photo=payload.outside_photo,
+        outside_face=payload.outside_face,
+        timezone=payload.timezone,
         punch_method_ids=json.dumps(payload.punch_method_ids) if payload.punch_method_ids else None,
         specialist_user_id=payload.specialist_user_id,
         scope_type=payload.scope_type,
+        scope_relation=payload.scope_relation,
+        position_ids=json.dumps(payload.position_ids) if payload.position_ids else None,
         scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
     )
     db.add(row)
@@ -272,9 +316,19 @@ async def update_group(
     row.calendar_id = payload.calendar_id
     row.shift_ids = json.dumps(payload.shift_ids) if payload.shift_ids else None
     row.default_shift_id = payload.default_shift_id
+    row.auto_default_shift_id = payload.auto_default_shift_id
+    row.employee_can_choose_shift = payload.employee_can_choose_shift
+    row.multi_shift_per_day = payload.multi_shift_per_day
+    row.photo_required = payload.photo_required
+    row.outside_policy = payload.outside_policy
+    row.outside_photo = payload.outside_photo
+    row.outside_face = payload.outside_face
+    row.timezone = payload.timezone
     row.punch_method_ids = json.dumps(payload.punch_method_ids) if payload.punch_method_ids else None
     row.specialist_user_id = payload.specialist_user_id
     row.scope_type = payload.scope_type
+    row.scope_relation = payload.scope_relation
+    row.position_ids = json.dumps(payload.position_ids) if payload.position_ids else None
     row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
     await db.commit()
     return {"id": row.id, "message": f"排班分组「{row.name}」已保存。"}
@@ -291,8 +345,16 @@ class MakeupRuleIn(BaseModel):
     reasons: list[str] | None = None
     belong_mode: str = Field(default="schedule_day", pattern="^(schedule_day|natural_day)$")
     monthly_limit: int = Field(default=0, ge=0, le=99)
+    monthly_limit_start_day: int | None = Field(default=None, ge=1, le=31)
     daily_limit: int = Field(default=0, ge=0, le=99)
     defer_days_limit: int = Field(default=0, ge=0, le=365)
+    deadline_mode: str = Field(
+        default="natural_days", pattern="^(natural_days|current_month|next_month_n_day)$",
+    )
+    next_month_deadline_day: int | None = Field(default=None, ge=1, le=31)
+    allowed_types: str | None = Field(default=None, max_length=64)
+    hint_mode: str = Field(default="none", pattern="^(none|recent_days|whole_month)$")
+    hint_recent_days: int | None = Field(default=None, ge=1, le=92)
     work_time_only: bool = False
     scope_type: str = Field(default="department", pattern="^(employee|position|department)$")
     scope_values: list[int] | None = None
@@ -307,7 +369,12 @@ async def list_makeup_rules(db: DbSession, principal: CurrentPrincipal) -> list[
         "allow_makeup": m.allow_makeup, "require_reason": m.require_reason,
         "reasons": json.loads(m.reasons) if m.reasons else [],
         "belong_mode": m.belong_mode, "monthly_limit": m.monthly_limit,
+        "monthly_limit_start_day": m.monthly_limit_start_day,
         "daily_limit": m.daily_limit, "defer_days_limit": m.defer_days_limit,
+        "deadline_mode": m.deadline_mode,
+        "next_month_deadline_day": m.next_month_deadline_day,
+        "allowed_types": m.allowed_types,
+        "hint_mode": m.hint_mode, "hint_recent_days": m.hint_recent_days,
         "work_time_only": m.work_time_only, "scope_type": m.scope_type,
         "scope_values": json.loads(m.scope_values) if m.scope_values else [],
         "status": m.status,
@@ -324,7 +391,12 @@ async def create_makeup_rule(
         allow_makeup=payload.allow_makeup, require_reason=payload.require_reason,
         reasons=json.dumps(payload.reasons, ensure_ascii=False) if payload.reasons else None,
         belong_mode=payload.belong_mode, monthly_limit=payload.monthly_limit,
+        monthly_limit_start_day=payload.monthly_limit_start_day,
         daily_limit=payload.daily_limit, defer_days_limit=payload.defer_days_limit,
+        deadline_mode=payload.deadline_mode,
+        next_month_deadline_day=payload.next_month_deadline_day,
+        allowed_types=payload.allowed_types,
+        hint_mode=payload.hint_mode, hint_recent_days=payload.hint_recent_days,
         work_time_only=payload.work_time_only, scope_type=payload.scope_type,
         scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
     )
@@ -348,8 +420,14 @@ async def update_makeup_rule(
     row.reasons = json.dumps(payload.reasons, ensure_ascii=False) if payload.reasons else None
     row.belong_mode = payload.belong_mode
     row.monthly_limit = payload.monthly_limit
+    row.monthly_limit_start_day = payload.monthly_limit_start_day
     row.daily_limit = payload.daily_limit
     row.defer_days_limit = payload.defer_days_limit
+    row.deadline_mode = payload.deadline_mode
+    row.next_month_deadline_day = payload.next_month_deadline_day
+    row.allowed_types = payload.allowed_types
+    row.hint_mode = payload.hint_mode
+    row.hint_recent_days = payload.hint_recent_days
     row.work_time_only = payload.work_time_only
     row.scope_type = payload.scope_type
     row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
@@ -368,8 +446,11 @@ class PeriodIn(BaseModel):
     lock_mode: str = Field(default="manual", pattern="^(manual|auto)$")
     auto_lock_days: int | None = Field(default=None, ge=1, le=60)
     require_confirm: bool = False
+    notify_employee: bool = False
+    pending_doc_action: str = Field(default="keep", pattern="^(void|keep)$")
     lock_restrict: bool = False
     locked_types: str | None = Field(default=None, max_length=128)
+    exclude_employee_ids: list[int] | None = None
     scope_type: str = Field(default="all", pattern="^(all|department|position|employee_type)$")
     scope_values: list[int] | None = None
     is_default: bool = False
@@ -383,10 +464,13 @@ async def list_periods(db: DbSession, principal: CurrentPrincipal) -> list[dict]
         "id": p.id, "name": p.name, "start_day": p.start_day, "end_day": p.end_day,
         "cross_month": p.cross_month, "lock_mode": p.lock_mode,
         "auto_lock_days": p.auto_lock_days, "require_confirm": p.require_confirm,
+        "notify_employee": p.notify_employee,
+        "pending_doc_action": p.pending_doc_action,
         "lock_restrict": p.lock_restrict, "locked_types": p.locked_types,
+        "exclude_employee_ids": json.loads(p.exclude_employee_ids) if p.exclude_employee_ids else [],
         "scope_type": p.scope_type,
         "scope_values": json.loads(p.scope_values) if p.scope_values else [],
-        "is_default": p.is_default, "status": p.status,
+        "is_default": p.is_default, "locked": p.locked, "status": p.status,
     } for p in rows]
 
 
@@ -397,7 +481,10 @@ async def create_period(payload: PeriodIn, db: DbSession, principal: CurrentPrin
         name=payload.name, start_day=payload.start_day, end_day=payload.end_day,
         cross_month=payload.cross_month, lock_mode=payload.lock_mode,
         auto_lock_days=payload.auto_lock_days, require_confirm=payload.require_confirm,
+        notify_employee=payload.notify_employee,
+        pending_doc_action=payload.pending_doc_action,
         lock_restrict=payload.lock_restrict, locked_types=payload.locked_types,
+        exclude_employee_ids=json.dumps(payload.exclude_employee_ids) if payload.exclude_employee_ids else None,
         scope_type=payload.scope_type,
         scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
         is_default=payload.is_default,
@@ -415,15 +502,18 @@ async def update_period(
     row = await db.get(AttendancePeriod, period_id)
     if row is None:
         raise NotFound("考勤周期不存在")
+    if (row.start_day, row.end_day) != (payload.start_day, payload.end_day):
+        raise NotFound("考勤周期创建后起止时间不可修改；如需调整请停用本周期后重新创建（对标 iHR360）")
     row.name = payload.name
-    row.start_day = payload.start_day
-    row.end_day = payload.end_day
     row.cross_month = payload.cross_month
     row.lock_mode = payload.lock_mode
     row.auto_lock_days = payload.auto_lock_days
     row.require_confirm = payload.require_confirm
+    row.notify_employee = payload.notify_employee
+    row.pending_doc_action = payload.pending_doc_action
     row.lock_restrict = payload.lock_restrict
     row.locked_types = payload.locked_types
+    row.exclude_employee_ids = json.dumps(payload.exclude_employee_ids) if payload.exclude_employee_ids else None
     row.scope_type = payload.scope_type
     row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
     row.is_default = payload.is_default
@@ -431,11 +521,42 @@ async def update_period(
     return {"id": row.id, "message": f"考勤周期「{row.name}」已保存。"}
 
 
+@router.post("/periods/{period_id}/lock", status_code=200)
+async def lock_period(
+    period_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    """锁定周期（运行态）：锁定后按配置限制单据申请。幂等。"""
+    _require_write(principal)
+    row = await db.get(AttendancePeriod, period_id)
+    if row is None:
+        raise NotFound("考勤周期不存在")
+    row.locked = True
+    await db.commit()
+    return {"id": row.id, "message": f"考勤周期「{row.name}」已锁定。"}
+
+
+@router.post("/periods/{period_id}/unlock", status_code=200)
+async def unlock_period(
+    period_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_write(principal)
+    row = await db.get(AttendancePeriod, period_id)
+    if row is None:
+        raise NotFound("考勤周期不存在")
+    row.locked = False
+    await db.commit()
+    return {"id": row.id, "message": f"考勤周期「{row.name}」已解锁。"}
+
+
 # ---------- 异常提醒规则 ----------
 
 
 class AlertRuleIn(BaseModel):
     target: str = Field(pattern="^(employee|mgr_leader|dept_leader|schedule_specialist)$")
+    alert_type: str = Field(
+        default="attendance", pattern="^(attendance|missed_punch|schedule_forget)$",
+    )
+    alert_time: str | None = Field(default=None, max_length=8)
     cycle: str = Field(default="week", pattern="^(day|week|month)$")
     weekdays: str | None = Field(default=None, max_length=16)
     month_day: int | None = Field(default=None, ge=1, le=31)
@@ -452,7 +573,9 @@ async def list_alert_rules(db: DbSession, principal: CurrentPrincipal) -> list[d
     _require_read(principal)
     rows = (await db.execute(select(ExceptionAlertRule).order_by(ExceptionAlertRule.id))).scalars().all()
     return [{
-        "id": a.id, "target": a.target, "cycle": a.cycle, "weekdays": a.weekdays,
+        "id": a.id, "target": a.target,
+        "alert_type": a.alert_type, "alert_time": a.alert_time,
+        "cycle": a.cycle, "weekdays": a.weekdays,
         "month_day": a.month_day, "scope": a.scope, "channels": a.channels,
         "enabled": a.enabled,
     } for a in rows]
@@ -464,7 +587,9 @@ async def create_alert_rule(
 ) -> dict:
     _require_write(principal)
     row = ExceptionAlertRule(
-        target=payload.target, cycle=payload.cycle, weekdays=payload.weekdays,
+        target=payload.target, alert_type=payload.alert_type,
+        alert_time=payload.alert_time,
+        cycle=payload.cycle, weekdays=payload.weekdays,
         month_day=payload.month_day, scope=payload.scope,
         channels=payload.channels, enabled=payload.enabled,
     )
@@ -482,6 +607,8 @@ async def update_alert_rule(
     if row is None:
         raise NotFound("异常提醒规则不存在")
     row.target = payload.target
+    row.alert_type = payload.alert_type
+    row.alert_time = payload.alert_time
     row.cycle = payload.cycle
     row.weekdays = payload.weekdays
     row.month_day = payload.month_day
@@ -505,6 +632,11 @@ class ComplianceIn(BaseModel):
     weekly_warn_hours: float | None = Field(default=None, ge=0, le=168)
     period_warn_hours: float | None = Field(default=None, ge=0, le=744)
     ot_block_hours: float | None = Field(default=None, ge=0, le=744)
+    no_overlap_consecutive_days: bool = False
+    rest_day_no_rest_shift: bool = False
+    holiday_no_rest_shift: bool = False
+    ot_day_rest_only: bool = False
+    approval_enabled: bool = False
     notify_employee: bool = False
     notify_specialist: bool = False
     scope_type: str = Field(default="all", pattern="^(all|employee|position|department)$")
@@ -521,6 +653,11 @@ async def list_compliances(db: DbSession, principal: CurrentPrincipal) -> list[d
         "weekly_warn_hours": float(s.weekly_warn_hours) if s.weekly_warn_hours else None,
         "period_warn_hours": float(s.period_warn_hours) if s.period_warn_hours else None,
         "ot_block_hours": float(s.ot_block_hours) if s.ot_block_hours else None,
+        "no_overlap_consecutive_days": s.no_overlap_consecutive_days,
+        "rest_day_no_rest_shift": s.rest_day_no_rest_shift,
+        "holiday_no_rest_shift": s.holiday_no_rest_shift,
+        "ot_day_rest_only": s.ot_day_rest_only,
+        "approval_enabled": s.approval_enabled,
         "notify_employee": s.notify_employee, "notify_specialist": s.notify_specialist,
         "scope_type": s.scope_type,
         "scope_values": json.loads(s.scope_values) if s.scope_values else [],
@@ -541,6 +678,11 @@ async def create_compliance(
         weekly_warn_hours=Decimal(str(payload.weekly_warn_hours)) if payload.weekly_warn_hours is not None else None,
         period_warn_hours=Decimal(str(payload.period_warn_hours)) if payload.period_warn_hours is not None else None,
         ot_block_hours=Decimal(str(payload.ot_block_hours)) if payload.ot_block_hours is not None else None,
+        no_overlap_consecutive_days=payload.no_overlap_consecutive_days,
+        rest_day_no_rest_shift=payload.rest_day_no_rest_shift,
+        holiday_no_rest_shift=payload.holiday_no_rest_shift,
+        ot_day_rest_only=payload.ot_day_rest_only,
+        approval_enabled=payload.approval_enabled,
         notify_employee=payload.notify_employee, notify_specialist=payload.notify_specialist,
         scope_type=payload.scope_type,
         scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
@@ -566,6 +708,11 @@ async def update_compliance(
     row.weekly_warn_hours = Decimal(str(payload.weekly_warn_hours)) if payload.weekly_warn_hours is not None else None
     row.period_warn_hours = Decimal(str(payload.period_warn_hours)) if payload.period_warn_hours is not None else None
     row.ot_block_hours = Decimal(str(payload.ot_block_hours)) if payload.ot_block_hours is not None else None
+    row.no_overlap_consecutive_days = payload.no_overlap_consecutive_days
+    row.rest_day_no_rest_shift = payload.rest_day_no_rest_shift
+    row.holiday_no_rest_shift = payload.holiday_no_rest_shift
+    row.ot_day_rest_only = payload.ot_day_rest_only
+    row.approval_enabled = payload.approval_enabled
     row.notify_employee = payload.notify_employee
     row.notify_specialist = payload.notify_specialist
     row.scope_type = payload.scope_type
@@ -628,3 +775,208 @@ async def delete_exempt(exempt_id: int, db: DbSession, principal: CurrentPrincip
     await db.delete(row)
     await db.commit()
     return {"message": "考勤豁免已移除。"}
+
+
+# ---------- 综合工时规则（W18 对标 iHR360 综合工时） ----------
+
+
+def _chr_out(r: ComprehensiveHoursRule) -> dict:
+    return {
+        "id": r.id, "name": r.name,
+        "scope_type": r.scope_type, "scope_relation": r.scope_relation,
+        "scope_values": json.loads(r.scope_values) if r.scope_values else [],
+        "status": r.status,
+        "cycle_months": r.cycle_months,
+        "standard_hours_mode": r.standard_hours_mode,
+        "standard_hours": float(r.standard_hours) if r.standard_hours else None,
+        "effective_month": r.effective_month,
+        "prorate_mode": r.prorate_mode,
+        "settle_mode": r.settle_mode, "settle_n": r.settle_n,
+        "overtime_out_mode": r.overtime_out_mode,
+        "split_salary_hours": float(r.split_salary_hours) if r.split_salary_hours else None,
+        "split_comp_hours": float(r.split_comp_hours) if r.split_comp_hours else None,
+        "day_hours_ratio": float(r.day_hours_ratio) if r.day_hours_ratio else None,
+        "under_hours_mode": r.under_hours_mode,
+        "defer_max_hours": float(r.defer_max_hours) if r.defer_max_hours else None,
+        "holiday_hours_mode": r.holiday_hours_mode,
+    }
+
+
+class ComprehensiveHoursIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    scope_type: str = Field(default="position", pattern="^(position|employee)$")
+    scope_relation: str = Field(default="or", pattern="^(or|and)$")
+    scope_values: list[int] | None = None
+    cycle_months: int = Field(default=1, ge=1, le=12)
+    standard_hours_mode: str = Field(default="fixed", pattern="^(fixed|shift)$")
+    standard_hours: float | None = Field(default=None, ge=0, le=2000)
+    effective_month: str | None = Field(default=None, max_length=7)
+    prorate_mode: str = Field(default="natural_day", pattern="^(natural_day)$")
+    settle_mode: str = Field(default="current", pattern="^(current|previous|before_n)$")
+    settle_n: int | None = Field(default=None, ge=1, le=24)
+    overtime_out_mode: str = Field(default="to_salary", pattern="^(to_salary|to_comp|split)$")
+    split_salary_hours: float | None = Field(default=None, ge=0, le=2000)
+    split_comp_hours: float | None = Field(default=None, ge=0, le=2000)
+    day_hours_ratio: float | None = Field(default=None, ge=1, le=24)
+    under_hours_mode: str = Field(
+        default="ignore", pattern="^(ignore|defer|comp_offset|comp_offset_overdraft)$",
+    )
+    defer_max_hours: float | None = Field(default=None, ge=0, le=2000)
+    holiday_hours_mode: str = Field(default="natural_day", pattern="^(natural_day|schedule_day)$")
+
+
+@router.get("/comprehensive-hours")
+async def list_comprehensive_hours(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    _require_read(principal)
+    rows = (await db.execute(
+        select(ComprehensiveHoursRule).order_by(ComprehensiveHoursRule.id)
+    )).scalars().all()
+    return [_chr_out(r) for r in rows]
+
+
+@router.post("/comprehensive-hours", status_code=201)
+async def create_comprehensive_hours(
+    payload: ComprehensiveHoursIn, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_write(principal)
+    from decimal import Decimal
+
+    row = ComprehensiveHoursRule(
+        name=payload.name,
+        scope_type=payload.scope_type, scope_relation=payload.scope_relation,
+        scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
+        cycle_months=payload.cycle_months,
+        standard_hours_mode=payload.standard_hours_mode,
+        standard_hours=Decimal(str(payload.standard_hours)) if payload.standard_hours is not None else None,
+        effective_month=payload.effective_month,
+        prorate_mode=payload.prorate_mode,
+        settle_mode=payload.settle_mode, settle_n=payload.settle_n,
+        overtime_out_mode=payload.overtime_out_mode,
+        split_salary_hours=Decimal(str(payload.split_salary_hours)) if payload.split_salary_hours is not None else None,
+        split_comp_hours=Decimal(str(payload.split_comp_hours)) if payload.split_comp_hours is not None else None,
+        day_hours_ratio=Decimal(str(payload.day_hours_ratio)) if payload.day_hours_ratio is not None else None,
+        under_hours_mode=payload.under_hours_mode,
+        defer_max_hours=Decimal(str(payload.defer_max_hours)) if payload.defer_max_hours is not None else None,
+        holiday_hours_mode=payload.holiday_hours_mode,
+    )
+    db.add(row)
+    await db.commit()
+    return {"id": row.id, "message": f"综合工时规则「{row.name}」已创建。"}
+
+
+@router.put("/comprehensive-hours/{rule_id}")
+async def update_comprehensive_hours(
+    rule_id: int, payload: ComprehensiveHoursIn, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_write(principal)
+    from decimal import Decimal
+
+    row = await db.get(ComprehensiveHoursRule, rule_id)
+    if row is None:
+        raise NotFound("综合工时规则不存在")
+    row.name = payload.name
+    row.scope_type = payload.scope_type
+    row.scope_relation = payload.scope_relation
+    row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
+    row.cycle_months = payload.cycle_months
+    row.standard_hours_mode = payload.standard_hours_mode
+    row.standard_hours = Decimal(str(payload.standard_hours)) if payload.standard_hours is not None else None
+    row.effective_month = payload.effective_month
+    row.prorate_mode = payload.prorate_mode
+    row.settle_mode = payload.settle_mode
+    row.settle_n = payload.settle_n
+    row.overtime_out_mode = payload.overtime_out_mode
+    row.split_salary_hours = Decimal(str(payload.split_salary_hours)) if payload.split_salary_hours is not None else None
+    row.split_comp_hours = Decimal(str(payload.split_comp_hours)) if payload.split_comp_hours is not None else None
+    row.day_hours_ratio = Decimal(str(payload.day_hours_ratio)) if payload.day_hours_ratio is not None else None
+    row.under_hours_mode = payload.under_hours_mode
+    row.defer_max_hours = Decimal(str(payload.defer_max_hours)) if payload.defer_max_hours is not None else None
+    row.holiday_hours_mode = payload.holiday_hours_mode
+    await db.commit()
+    return {"id": row.id, "message": f"综合工时规则「{row.name}」已保存。"}
+
+
+@router.post("/comprehensive-hours/{rule_id}/enable")
+async def enable_comprehensive_hours(
+    rule_id: int, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_write(principal)
+    row = await db.get(ComprehensiveHoursRule, rule_id)
+    if row is None:
+        raise NotFound("综合工时规则不存在")
+    row.status = "active"
+    await db.commit()
+    return {"id": row.id, "message": f"综合工时规则「{row.name}」已启用。"}
+
+
+# ---------- 公出规则：出差/外出（W18 对标 iHR360 公出规则） ----------
+
+
+def _outing_out(r: OutingRule) -> dict:
+    return {
+        "id": r.id, "name": r.name, "kind": r.kind,
+        "scope_type": r.scope_type,
+        "scope_values": json.loads(r.scope_values) if r.scope_values else [],
+        "status": r.status,
+        "min_minutes": r.min_minutes, "step_minutes": r.step_minutes,
+        "max_minutes": r.max_minutes,
+        "punch_required": r.punch_required, "count_rest_days": r.count_rest_days,
+    }
+
+
+class OutingRuleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    kind: str = Field(pattern="^(trip|outing)$")
+    scope_type: str = Field(default="all", pattern="^(all|employee|position|department)$")
+    scope_values: list[int] | None = None
+    min_minutes: int | None = Field(default=None, ge=0, le=10080)
+    step_minutes: int | None = Field(default=None, ge=1, le=1440)
+    max_minutes: int | None = Field(default=None, ge=0, le=10080)
+    punch_required: bool = False
+    count_rest_days: bool = False
+
+
+@router.get("/outing-rules")
+async def list_outing_rules(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    _require_read(principal)
+    rows = (await db.execute(select(OutingRule).order_by(OutingRule.id))).scalars().all()
+    return [_outing_out(r) for r in rows]
+
+
+@router.post("/outing-rules", status_code=201)
+async def create_outing_rule(
+    payload: OutingRuleIn, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_write(principal)
+    row = OutingRule(
+        name=payload.name, kind=payload.kind,
+        scope_type=payload.scope_type,
+        scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
+        min_minutes=payload.min_minutes, step_minutes=payload.step_minutes,
+        max_minutes=payload.max_minutes,
+        punch_required=payload.punch_required, count_rest_days=payload.count_rest_days,
+    )
+    db.add(row)
+    await db.commit()
+    return {"id": row.id, "message": f"公出规则「{row.name}」已创建。"}
+
+
+@router.put("/outing-rules/{rule_id}")
+async def update_outing_rule(
+    rule_id: int, payload: OutingRuleIn, db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_write(principal)
+    row = await db.get(OutingRule, rule_id)
+    if row is None:
+        raise NotFound("公出规则不存在")
+    row.name = payload.name
+    row.kind = payload.kind
+    row.scope_type = payload.scope_type
+    row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
+    row.min_minutes = payload.min_minutes
+    row.step_minutes = payload.step_minutes
+    row.max_minutes = payload.max_minutes
+    row.punch_required = payload.punch_required
+    row.count_rest_days = payload.count_rest_days
+    await db.commit()
+    return {"id": row.id, "message": f"公出规则「{row.name}」已保存。"}

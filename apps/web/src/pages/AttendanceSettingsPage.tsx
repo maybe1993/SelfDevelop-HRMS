@@ -24,7 +24,8 @@ import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 interface WorkCalendarRow {
   id: number; name: string; rest_kind: string
   rest_weekdays: string | null; rest_month_days: string | null
-  sync_legal_holiday: boolean; rest_shift_id: number | null
+  sync_legal_holiday: boolean; holiday_region: string | null
+  rest_shift_id: number | null
   special_dates: { date: string; to_rest: boolean }[] | null
   is_default: boolean
 }
@@ -32,43 +33,75 @@ interface PunchMethodRow {
   id: number; name: string; kind: string
   latitude: number | null; longitude: number | null
   radius_meters: number | null; wifi_name: string | null; wifi_mac: string | null
+  wifi_entries: { name: string; mac: string }[] | null
+  photo_required: boolean
   is_default: boolean; enabled: boolean
 }
 interface GroupRow {
   id: number; name: string; calendar_id: number | null
   shift_ids: number[] | null; default_shift_id: number | null
+  auto_default_shift_id: number | null
+  employee_can_choose_shift: boolean; multi_shift_per_day: boolean
+  photo_required: boolean; outside_policy: string
+  outside_photo: boolean; outside_face: boolean; timezone: string
   punch_method_ids: number[] | null; specialist_user_id: number | null
   specialist_name?: string | null
-  scope_type: string; scope_values: number[] | null; status: string
+  scope_type: string; scope_relation: string; position_ids: number[] | null
+  scope_values: number[] | null; status: string
 }
 interface MakeupRuleRow {
   id: number; name: string; is_default: boolean; allow_makeup: boolean
   require_reason: boolean; reasons: string[] | null; belong_mode: string
-  monthly_limit: number; daily_limit: number; defer_days_limit: number
+  monthly_limit: number; monthly_limit_start_day: number | null
+  daily_limit: number; defer_days_limit: number
+  deadline_mode: string; next_month_deadline_day: number | null
+  allowed_types: string | null; hint_mode: string; hint_recent_days: number | null
   work_time_only: boolean; scope_type: string; scope_values: number[] | null
   status: string
 }
 interface PeriodRow {
   id: number; name: string; start_day: number; end_day: number
   cross_month: boolean; lock_mode: string; auto_lock_days: number | null
-  require_confirm: boolean; lock_restrict: boolean; locked_types: string | null
+  require_confirm: boolean; notify_employee: boolean; pending_doc_action: string
+  lock_restrict: boolean; locked_types: string | null
+  exclude_employee_ids: number[] | null
   scope_type: string; scope_values: number[] | null
-  is_default: boolean; status: string
+  is_default: boolean; locked: boolean; status: string
 }
 interface AlertRuleRow {
-  id: number; target: string; cycle: string; weekdays: string | null
+  id: number; target: string; alert_type: string; alert_time: string | null
+  cycle: string; weekdays: string | null
   month_day?: number | null; scope: string; channels: string; enabled: boolean
 }
 interface ComplianceRow {
   id: number; name: string; edit_window: string; edit_window_days: number | null
   weekly_warn_hours: number | null; period_warn_hours: number | null
   ot_block_hours: number | null
+  no_overlap_consecutive_days: boolean; rest_day_no_rest_shift: boolean
+  holiday_no_rest_shift: boolean; ot_day_rest_only: boolean
+  approval_enabled: boolean
   notify_employee: boolean; notify_specialist: boolean
   scope_type: string; scope_values: number[] | null; status: string
 }
 interface ExemptRow {
   id: number; target_type: string; target_id: number
   target_name: string | null; reason: string | null
+}
+interface ComprehensiveHoursRow {
+  id: number; name: string; scope_type: string; scope_relation: string
+  scope_values: number[] | null; status: string
+  cycle_months: number; standard_hours_mode: string; standard_hours: number | null
+  effective_month: string | null; settle_mode: string; settle_n: number | null
+  overtime_out_mode: string; split_salary_hours: number | null
+  split_comp_hours: number | null; day_hours_ratio: number | null
+  under_hours_mode: string; defer_max_hours: number | null
+  holiday_hours_mode: string
+}
+interface OutingRuleRow {
+  id: number; name: string; kind: string; scope_type: string
+  scope_values: number[] | null; status: string
+  min_minutes: number | null; step_minutes: number | null; max_minutes: number | null
+  punch_required: boolean; count_rest_days: boolean
 }
 
 interface ShiftOption { id: number; name: string }
@@ -119,6 +152,14 @@ const settingsApi = {
   exempts: () => api.get<ExemptRow[]>('/v1/attendance/settings/exempts'),
   createExempt: (body: object) => api.post<{ id: number; message: string }>('/v1/attendance/settings/exempts', body),
   deleteExempt: (id: number) => api.delete<{ message: string }>(`/v1/attendance/settings/exempts/${id}`),
+  comprehensiveHours: () => api.get<ComprehensiveHoursRow[]>('/v1/attendance/settings/comprehensive-hours'),
+  createComprehensiveHours: (body: object) => api.post<{ id: number; message: string }>('/v1/attendance/settings/comprehensive-hours', body),
+  updateComprehensiveHours: (id: number, body: object) => api.put<{ id: number; message: string }>(`/v1/attendance/settings/comprehensive-hours/${id}`, body),
+  outingRules: () => api.get<OutingRuleRow[]>('/v1/attendance/settings/outing-rules'),
+  createOutingRule: (body: object) => api.post<{ id: number; message: string }>('/v1/attendance/settings/outing-rules', body),
+  updateOutingRule: (id: number, body: object) => api.put<{ id: number; message: string }>(`/v1/attendance/settings/outing-rules/${id}`, body),
+  lockPeriod: (id: number) => api.post<{ id: number; message: string }>(`/v1/attendance/settings/periods/${id}/lock`, {}),
+  unlockPeriod: (id: number) => api.post<{ id: number; message: string }>(`/v1/attendance/settings/periods/${id}/unlock`, {}),
   specialistCandidates: () => api.get<UserOption[]>('/v1/attendance/settings/specialist-candidates'),
 }
 
@@ -137,12 +178,15 @@ export default function AttendanceSettingsPage() {
   const [alertRules, setAlertRules] = useState<AlertRuleRow[]>([])
   const [compliances, setCompliances] = useState<ComplianceRow[]>([])
   const [exempts, setExempts] = useState<ExemptRow[]>([])
+  const [comprehensiveHours, setComprehensiveHours] = useState<ComprehensiveHoursRow[]>([])
+  const [outingRules, setOutingRules] = useState<OutingRuleRow[]>([])
 
   // 下拉候选：班次 / 排班专员
   const [shifts, setShifts] = useState<ShiftOption[]>([])
   const [specialists, setSpecialists] = useState<UserOption[]>([])
   const [departments, setDepartments] = useState<{ id: number; name: string }[]>([])
   const [employees, setEmployees] = useState<{ id: number; name: string }[]>([])
+  const [positions, setPositions] = useState<{ id: number; name: string }[]>([])
 
   // Modal：type + editingId（null = 新建）
   const [modalType, setModalType] = useState<string | null>(null)
@@ -154,13 +198,15 @@ export default function AttendanceSettingsPage() {
     setLoading(true)
     setError(null)
     try {
-      const [c, p, g, m, pd, ar, cp, ex] = await Promise.all([
+      const [c, p, g, m, pd, ar, cp, ex, ch, or_] = await Promise.all([
         settingsApi.calendars(), settingsApi.punchMethods(), settingsApi.groups(),
         settingsApi.makeupRules(), settingsApi.periods(), settingsApi.alertRules(),
         settingsApi.compliances(), settingsApi.exempts(),
+        settingsApi.comprehensiveHours(), settingsApi.outingRules(),
       ])
       setCalendars(c); setPunchMethods(p); setGroups(g); setMakeupRules(m)
       setPeriods(pd); setAlertRules(ar); setCompliances(cp); setExempts(ex)
+      setComprehensiveHours(ch); setOutingRules(or_)
     } catch (e) {
       setError(e)
     } finally {
@@ -174,16 +220,18 @@ export default function AttendanceSettingsPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const [sh, roster, dept, sp] = await Promise.all([
+        const [sh, roster, dept, sp, pos] = await Promise.all([
           schedulingApi.listShifts(),
           hrApi.roster({ page: 1, page_size: 200 }),
           orgApi.listDepartments(),
           settingsApi.specialistCandidates(),
+          hrApi.listPositions().catch(() => []),
         ])
         setShifts(sh.map((s) => ({ id: s.id, name: s.name })))
         setEmployees((roster.items || []).map((x) => ({ id: x.id, name: `${x.name}（${x.employee_no}）` })))
         setDepartments(dept.map((d) => ({ id: d.id, name: d.name })))
         setSpecialists(sp)
+        setPositions(pos.map((p) => ({ id: p.id, name: p.name })))
       } catch { /* 候选失败不阻塞 */ }
     })()
   }, [])
@@ -195,12 +243,14 @@ export default function AttendanceSettingsPage() {
     const defaults: Record<string, object> = {
       calendar: { rest_kind: 'weekly', rest_weekdays: ['5', '6'], sync_legal_holiday: true },
       punch: { kind: 'location', radius_meters: 200, enabled: true },
-      group: { scope_type: 'department', status: 'active' },
-      makeup: { belong_mode: 'schedule_day', monthly_limit: 3, defer_days_limit: 7, allow_makeup: true, scope_type: 'department' },
-      period: { start_day: 1, end_day: 31, lock_mode: 'manual', scope_type: 'all' },
-      alert: { target: 'employee', cycle: 'week', weekdays: ['1', '5'], scope: 'this_week', channels: 'app', enabled: true },
+      group: { scope_type: 'department', status: 'active', outside_policy: 'outing', timezone: 'UTC+8', scope_relation: 'or' },
+      makeup: { belong_mode: 'schedule_day', monthly_limit: 3, defer_days_limit: 7, allow_makeup: true, scope_type: 'department', deadline_mode: 'natural_days', hint_mode: 'none' },
+      period: { start_day: 1, end_day: 31, lock_mode: 'manual', scope_type: 'all', pending_doc_action: 'keep' },
+      alert: { target: 'employee', alert_type: 'attendance', cycle: 'week', weekdays: ['1', '5'], scope: 'this_week', channels: 'app', enabled: true },
       compliance: { edit_window: 'this_month', scope_type: 'all', notify_employee: true },
       exempt: { target_type: 'employee' },
+      comprehensiveHours: { scope_type: 'position', scope_relation: 'or', cycle_months: 1, standard_hours_mode: 'fixed', settle_mode: 'current', overtime_out_mode: 'to_salary', under_hours_mode: 'ignore', holiday_hours_mode: 'natural_day', prorate_mode: 'natural_day' },
+      outing: { kind: 'trip', scope_type: 'all' },
     }
     if (defaults[type]) form.setFieldsValue(defaults[type])
     setModalType(type)
@@ -233,6 +283,7 @@ export default function AttendanceSettingsPage() {
             ? (v.rest_weekdays as string[] ?? []).join(',') : null,
           rest_month_days: v.rest_kind === 'monthly' ? v.rest_month_days ?? null : null,
           sync_legal_holiday: !!v.sync_legal_holiday,
+          holiday_region: v.sync_legal_holiday ? (v.holiday_region ?? null) : null,
           rest_shift_id: v.rest_shift_id ?? null,
           is_default: !!v.is_default,
         }
@@ -242,6 +293,7 @@ export default function AttendanceSettingsPage() {
           latitude: v.latitude ?? null, longitude: v.longitude ?? null,
           radius_meters: v.radius_meters ?? null,
           wifi_name: v.wifi_name ?? null, wifi_mac: v.wifi_mac ?? null,
+          photo_required: !!v.photo_required,
           is_default: !!v.is_default, enabled: v.enabled !== false,
         }
       case 'group':
@@ -249,9 +301,18 @@ export default function AttendanceSettingsPage() {
           name: v.name, calendar_id: v.calendar_id ?? null,
           shift_ids: ((v.shift_ids as number[] | null) ?? []).length ? v.shift_ids : null,
           default_shift_id: v.default_shift_id ?? null,
+          auto_default_shift_id: v.auto_default_shift_id ?? null,
+          employee_can_choose_shift: !!v.employee_can_choose_shift,
+          multi_shift_per_day: !!v.multi_shift_per_day,
+          photo_required: !!v.photo_required,
+          outside_policy: v.outside_policy ?? 'outing',
+          outside_photo: !!v.outside_photo,
+          outside_face: !!v.outside_face,
+          timezone: v.timezone ?? 'UTC+8',
           punch_method_ids: ((v.punch_method_ids as number[] | null) ?? []).length ? v.punch_method_ids : null,
           specialist_user_id: v.specialist_user_id ?? null,
           scope_type: v.scope_type ?? 'department',
+          scope_relation: v.scope_relation ?? 'or',
           scope_values: ((v.scope_values as number[] | null) ?? []).map(Number),
         }
       case 'makeup':
@@ -263,8 +324,16 @@ export default function AttendanceSettingsPage() {
             ? String(v.reasons).split(/[,，]/).map((s) => s.trim()).filter(Boolean) : null,
           belong_mode: v.belong_mode ?? 'schedule_day',
           monthly_limit: v.monthly_limit ?? 0,
+          monthly_limit_start_day: Number(v.monthly_limit) > 0 ? (v.monthly_limit_start_day ?? null) : null,
           daily_limit: v.daily_limit ?? 0,
-          defer_days_limit: v.defer_days_limit ?? 0,
+          deadline_mode: v.deadline_mode ?? 'natural_days',
+          next_month_deadline_day: v.deadline_mode === 'next_month_n_day'
+            ? (v.next_month_deadline_day ?? null) : null,
+          defer_days_limit: v.deadline_mode === 'natural_days' ? (v.defer_days_limit ?? 0) : 0,
+          allowed_types: v.allowed_types
+            ? String(v.allowed_types).split(/[,，]/).map((s) => s.trim()).filter(Boolean).join(',') : null,
+          hint_mode: v.hint_mode ?? 'none',
+          hint_recent_days: v.hint_mode === 'recent_days' ? (v.hint_recent_days ?? null) : null,
           work_time_only: !!v.work_time_only,
           scope_type: v.scope_type ?? 'department',
           scope_values: ((v.scope_values as number[] | null) ?? []).map(Number),
@@ -276,6 +345,8 @@ export default function AttendanceSettingsPage() {
           lock_mode: v.lock_mode ?? 'manual',
           auto_lock_days: v.lock_mode === 'auto' ? (v.auto_lock_days ?? null) : null,
           require_confirm: !!v.require_confirm,
+          notify_employee: !!v.notify_employee,
+          pending_doc_action: v.pending_doc_action ?? 'keep',
           lock_restrict: !!v.lock_restrict,
           locked_types: v.lock_restrict ? (v.locked_types ?? null) : null,
           scope_type: v.scope_type ?? 'all',
@@ -284,7 +355,10 @@ export default function AttendanceSettingsPage() {
         }
       case 'alert':
         return {
-          target: v.target, cycle: v.cycle,
+          target: v.target,
+          alert_type: v.alert_type ?? 'attendance',
+          alert_time: v.alert_time ?? null,
+          cycle: v.cycle,
           weekdays: v.cycle === 'week' ? (v.weekdays as string[] ?? []).join(',') : null,
           month_day: v.cycle === 'month' ? (v.month_day ?? null) : null,
           scope: v.scope,
@@ -298,6 +372,11 @@ export default function AttendanceSettingsPage() {
           weekly_warn_hours: v.weekly_warn_hours ?? null,
           period_warn_hours: v.period_warn_hours ?? null,
           ot_block_hours: v.ot_block_hours ?? null,
+          no_overlap_consecutive_days: !!v.no_overlap_consecutive_days,
+          rest_day_no_rest_shift: !!v.rest_day_no_rest_shift,
+          holiday_no_rest_shift: !!v.holiday_no_rest_shift,
+          ot_day_rest_only: !!v.ot_day_rest_only,
+          approval_enabled: !!v.approval_enabled,
           notify_employee: !!v.notify_employee,
           notify_specialist: !!v.notify_specialist,
           scope_type: v.scope_type ?? 'all',
@@ -307,6 +386,36 @@ export default function AttendanceSettingsPage() {
         return {
           target_type: v.target_type, target_id: Number(v.target_id),
           reason: v.reason ?? null,
+        }
+      case 'comprehensiveHours':
+        return {
+          name: v.name, scope_type: v.scope_type ?? 'position',
+          scope_relation: v.scope_relation ?? 'or',
+          scope_values: ((v.scope_values as number[] | null) ?? []).map(Number),
+          cycle_months: v.cycle_months ?? 1,
+          standard_hours_mode: v.standard_hours_mode ?? 'fixed',
+          standard_hours: v.standard_hours ?? null,
+          effective_month: v.effective_month ?? null,
+          settle_mode: v.settle_mode ?? 'current',
+          settle_n: v.settle_mode === 'before_n' ? (v.settle_n ?? null) : null,
+          overtime_out_mode: v.overtime_out_mode ?? 'to_salary',
+          split_salary_hours: v.overtime_out_mode === 'split' ? (v.split_salary_hours ?? null) : null,
+          split_comp_hours: v.overtime_out_mode === 'split' ? (v.split_comp_hours ?? null) : null,
+          day_hours_ratio: v.day_hours_ratio ?? null,
+          under_hours_mode: v.under_hours_mode ?? 'ignore',
+          defer_max_hours: v.under_hours_mode === 'defer' ? (v.defer_max_hours ?? null) : null,
+          holiday_hours_mode: v.holiday_hours_mode ?? 'natural_day',
+        }
+      case 'outing':
+        return {
+          name: v.name, kind: v.kind,
+          scope_type: v.scope_type ?? 'all',
+          scope_values: ((v.scope_values as number[] | null) ?? []).map(Number),
+          min_minutes: v.min_minutes ?? null,
+          step_minutes: v.step_minutes ?? null,
+          max_minutes: v.max_minutes ?? null,
+          punch_required: !!v.punch_required,
+          count_rest_days: !!v.count_rest_days,
         }
       default:
         return {}
@@ -323,6 +432,7 @@ export default function AttendanceSettingsPage() {
         calendar: 'calendars', punch: 'punch-methods', group: 'groups',
         makeup: 'makeup-rules', period: 'periods', alert: 'alert-rules',
         compliance: 'compliances', exempt: 'exempts',
+        comprehensiveHours: 'comprehensive-hours', outing: 'outing-rules',
       }
       const base = `/v1/attendance/settings/${pathMap[modalType]}`
       const res = editingId != null && modalType !== 'exempt'
@@ -340,6 +450,12 @@ export default function AttendanceSettingsPage() {
 
   const removeExempt = (id: number) => {
     void settingsApi.deleteExempt(id).then(() => { toast.success('已移除'); return load() })
+      .catch((e) => toast.error(e instanceof Error ? e.message : '操作失败'))
+  }
+
+  const togglePeriodLock = (row: PeriodRow) => {
+    const call = row.locked ? settingsApi.unlockPeriod(row.id) : settingsApi.lockPeriod(row.id)
+    void call.then((res) => { toast.success(res.message); return load() })
       .catch((e) => toast.error(e instanceof Error ? e.message : '操作失败'))
   }
 
@@ -439,12 +555,24 @@ export default function AttendanceSettingsPage() {
         ? <Tag color="red">禁{r.locked_types ?? '全部'}</Tag> : '—') },
     { title: '默认', dataIndex: 'is_default', width: 80,
       render: (v: boolean) => (v ? <Tag color="blue">默认</Tag> : '') },
-    { title: '操作', key: 'act', width: 80, render: (_, r) => editBtn('period', r as unknown as Record<string, unknown>) },
+    { title: '操作', key: 'act', width: 140,
+      render: (_, r) => (
+        <Space size={0}>
+          {editBtn('period', r as unknown as Record<string, unknown>)}
+          <Button size="small" type="link" onClick={() => togglePeriodLock(r)}>
+            {r.locked ? '解锁' : '锁定'}
+          </Button>
+        </Space>
+      ) },
   ]
 
   const alertCols: ColumnsType<AlertRuleRow> = [
     { title: '提醒对象', dataIndex: 'target', width: 120,
       render: (v: string) => ALERT_TARGET[v] ?? v },
+    { title: '提醒类型', dataIndex: 'alert_type', width: 100,
+      render: (v: string) => ({ attendance: '出勤异常', missed_punch: '漏卡', schedule_forget: '排班遗忘' }[v] ?? v) },
+    { title: '提醒时点', dataIndex: 'alert_time', width: 90,
+      render: (v: string | null) => v ?? '考勤完成后' },
     { title: '周期', dataIndex: 'cycle', width: 80,
       render: (v: string) => ({ day: '按日', week: '按周', month: '按月' }[v] ?? v) },
     { title: '提醒日', key: 'days', width: 140,
@@ -470,12 +598,65 @@ export default function AttendanceSettingsPage() {
       render: (v: number | null) => (v ? `${v} 小时` : '—') },
     { title: '加班合规上限', dataIndex: 'ot_block_hours', width: 110, align: 'right',
       render: (v: number | null) => (v ? `${v} 小时` : '—') },
+    { title: '控制', key: 'ctrl', width: 180,
+      render: (_, r) => {
+        const tags: string[] = []
+        if (r.no_overlap_consecutive_days) tags.push('连续日不重叠')
+        if (r.rest_day_no_rest_shift) tags.push('休息日禁排休')
+        if (r.holiday_no_rest_shift) tags.push('节假日禁排休')
+        if (r.ot_day_rest_only) tags.push('加班日只排休')
+        if (r.approval_enabled) tags.push('排班审批')
+        return tags.length ? tags.join('、') : '—'
+      } },
     { title: '通知', key: 'notify', width: 110,
       render: (_, r) => [r.notify_employee && '员工', r.notify_specialist && '排班专员']
         .filter(Boolean).join('、') || '—' },
     { title: '状态', dataIndex: 'status', width: 90,
       render: (v: string) => (v === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
     { title: '操作', key: 'act', width: 80, render: (_, r) => editBtn('compliance', r as unknown as Record<string, unknown>) },
+  ]
+
+  const compHoursCols: ColumnsType<ComprehensiveHoursRow> = [
+    { title: '规则名称', dataIndex: 'name', width: 150 },
+    { title: '周期', dataIndex: 'cycle_months', width: 110,
+      render: (v: number) => `月（${v}个月）` },
+    { title: '标准工时', key: 'std', width: 120,
+      render: (_, r) => (r.standard_hours_mode === 'fixed'
+        ? `固定 ${r.standard_hours ?? '—'} 小时` : '按排班') },
+    { title: '生效月', dataIndex: 'effective_month', width: 100,
+      render: (v: string | null) => v ?? '—' },
+    { title: '超时结转', key: 'ot', width: 180,
+      render: (_, r) => {
+        const mode = { to_salary: '全部转薪资', to_comp: '全部转调休',
+          split: `限${r.split_salary_hours ?? '—'}h转薪资/${r.split_comp_hours ?? '—'}h转调休` }[r.overtime_out_mode]
+        const settle = { current: '当期结算', previous: '结算上期',
+          before_n: `前${r.settle_n ?? 'N'}期结算` }[r.settle_mode]
+        return `${settle}·${mode}`
+      } },
+    { title: '不足工时', dataIndex: 'under_hours_mode', width: 120,
+      render: (v: string, r) => ({
+        ignore: '不处理', comp_offset: '调休抵扣', comp_offset_overdraft: '调休抵扣（透支）',
+        defer: `挂账${r.defer_max_hours ? ` ≤${r.defer_max_hours}h` : ''}`,
+      }[v] ?? v) },
+    { title: '状态', dataIndex: 'status', width: 90,
+      render: (v: string) => (v === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
+    { title: '操作', key: 'act', width: 80, render: (_, r) => editBtn('comprehensiveHours', r as unknown as Record<string, unknown>) },
+  ]
+
+  const outingCols: ColumnsType<OutingRuleRow> = [
+    { title: '规则名称', dataIndex: 'name', width: 150 },
+    { title: '类型', dataIndex: 'kind', width: 90,
+      render: (v: string) => (v === 'trip' ? <Tag color="blue">出差</Tag> : <Tag color="cyan">外出</Tag>) },
+    { title: '时长限制', key: 'dur', width: 200,
+      render: (_, r) => {
+        const fmt = (m: number | null) => (m == null ? '—' : m % 60 === 0 ? `${m / 60}h` : `${m}分`)
+        return `最小 ${fmt(r.min_minutes)} / 步长 ${fmt(r.step_minutes)} / 最大 ${fmt(r.max_minutes)}`
+      } },
+    { title: '含上下班需打卡', dataIndex: 'punch_required', width: 130,
+      render: (v: boolean) => (v ? <Tag color="green">需要</Tag> : <Tag>不需要</Tag>) },
+    { title: '计算含休息日', dataIndex: 'count_rest_days', width: 120,
+      render: (v: boolean) => (v ? <Tag color="green">包含</Tag> : <Tag>不包含</Tag>) },
+    { title: '操作', key: 'act', width: 80, render: (_, r) => editBtn('outing', r as unknown as Record<string, unknown>) },
   ]
 
   const exemptCols: ColumnsType<ExemptRow> = [
@@ -555,6 +736,7 @@ export default function AttendanceSettingsPage() {
   const modalTitle: Record<string, string> = {
     calendar: '工作日历', punch: '打卡方案', group: '排班分组', makeup: '补卡规则',
     period: '考勤周期', alert: '异常提醒规则', compliance: '排班合规规则', exempt: '考勤豁免',
+    comprehensiveHours: '综合工时规则', outing: '公出规则',
   }
 
   return (
@@ -638,6 +820,26 @@ export default function AttendanceSettingsPage() {
               ),
             },
             {
+              key: 'comprehensiveHours', label: '综合工时',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 12 }}>{addBtn('comprehensiveHours', '创建综合工时规则')}</Space>
+                  <Table rowKey="id" size="small" columns={compHoursCols} dataSource={comprehensiveHours} pagination={false}
+                    locale={{ emptyText: '暂无综合工时规则——按月/多月周期核算工时制员工在此配置（对标 iHR360 综合工时）' }} />
+                </>
+              ),
+            },
+            {
+              key: 'outing', label: '公出规则',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 12 }}>{addBtn('outing', '创建公出规则')}</Space>
+                  <Table rowKey="id" size="small" columns={outingCols} dataSource={outingRules} pagination={false}
+                    locale={{ emptyText: '暂无公出规则——出差/外出的时长限制与打卡要求在此配置' }} />
+                </>
+              ),
+            },
+            {
               key: 'exempt', label: '考勤豁免',
               children: (
                 <>
@@ -699,6 +901,17 @@ export default function AttendanceSettingsPage() {
               <Form.Item name="sync_legal_holiday" label="遇法定节假日自动排休" valuePropName="checked">
                 <Switch />
               </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.sync_legal_holiday !== c2.sync_legal_holiday}>
+                {({ getFieldValue }) => (
+                  getFieldValue('sync_legal_holiday') ? (
+                    <Form.Item name="holiday_region" label="节假日地区"
+                      extra="同步该地区的国家节假日安排（对标 iHR360 日历模板）">
+                      <Select showSearch optionFilterProp="label" placeholder="中国大陆"
+                        options={[{ value: '中国大陆', label: '中国大陆' }]} />
+                    </Form.Item>
+                  ) : null
+                )}
+              </Form.Item>
               <Form.Item name="is_default" label="设为默认日历" valuePropName="checked">
                 <Switch />
               </Form.Item>
@@ -743,6 +956,10 @@ export default function AttendanceSettingsPage() {
                   </>
                 )}
               </Form.Item>
+              <Form.Item name="photo_required" label="拍照打卡" valuePropName="checked"
+                extra="打卡时需拍摄现场照片（对标 iHR360）">
+                <Switch />
+              </Form.Item>
               <Form.Item name="is_default" label="设为默认方案" valuePropName="checked">
                 <Switch />
               </Form.Item>
@@ -769,10 +986,51 @@ export default function AttendanceSettingsPage() {
                 <Select allowClear placeholder="不指定"
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
+              <Form.Item name="auto_default_shift_id" label="默认自动排班班次"
+                extra="自动排班取近30天排得最多的班次；不满足时取默认班次（对标 iHR360）">
+                <Select allowClear placeholder="不指定"
+                  options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
+              </Form.Item>
+              <Form.Item name="employee_can_choose_shift" label="员工可选择班次" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="multi_shift_per_day" label="一天可多班次" valuePropName="checked">
+                <Switch />
+              </Form.Item>
               <Form.Item name="punch_method_ids" label="打卡方式"
                 extra="留空 = 使用全部打卡方案">
                 <Select mode="multiple" placeholder="留空为全部方案"
                   options={punchMethods.map((p) => ({ value: p.id, label: p.name }))} />
+              </Form.Item>
+              <Form.Item name="timezone" label="时区设置">
+                <Select showSearch optionFilterProp="label" options={[
+                  'UTC+8', 'UTC+9', 'UTC+7', 'UTC+0', 'UTC-5', 'UTC-8',
+                ].map((t) => ({ value: t, label: t }))} />
+              </Form.Item>
+              <Form.Item name="photo_required" label="拍照打卡" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="outside_policy" label="地点半径外打卡">
+                <Select options={[
+                  { value: 'outing', label: '外勤打卡' },
+                  { value: 'forbid', label: '禁止打卡' },
+                  { value: 'approve', label: '需要审批' },
+                ]} />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.outside_policy !== c2.outside_policy}>
+                {({ getFieldValue }) => (
+                  getFieldValue('outside_policy') === 'outing' ? (
+                    <>
+                      <Form.Item name="outside_photo" label="外勤需现场拍照" valuePropName="checked">
+                        <Switch />
+                      </Form.Item>
+                      <Form.Item name="outside_face" label="外勤需人脸识别" valuePropName="checked"
+                        extra="现场拍照与人脸识别只能二选一">
+                        <Switch />
+                      </Form.Item>
+                    </>
+                  ) : null
+                )}
               </Form.Item>
               <Form.Item name="specialist_user_id" label="排班专员"
                 extra="留空 = HR 负责该分组排班">
@@ -802,11 +1060,65 @@ export default function AttendanceSettingsPage() {
               <Form.Item name="monthly_limit" label="每月补卡次数上限" extra="0 = 不限">
                 <InputNumber min={0} max={99} style={{ width: '100%' }} />
               </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => Number(p.monthly_limit) > 0 !== (Number(c2.monthly_limit) > 0)}>
+                {({ getFieldValue }) => (
+                  Number(getFieldValue('monthly_limit')) > 0 ? (
+                    <Form.Item name="monthly_limit_start_day" label="每月次数从 N 号起算"
+                      extra="留空 = 自然月 1 号起算（对标 iHR360）">
+                      <InputNumber min={1} max={31} style={{ width: '100%' }} />
+                    </Form.Item>
+                  ) : null
+                )}
+              </Form.Item>
               <Form.Item name="daily_limit" label="每日补卡次数上限" extra="0 = 不限">
                 <InputNumber min={0} max={99} style={{ width: '100%' }} />
               </Form.Item>
-              <Form.Item name="defer_days_limit" label="仅允许补 N 天内的卡" extra="0 = 不限">
-                <InputNumber min={0} max={365} style={{ width: '100%' }} />
+              <Form.Item name="deadline_mode" label="补卡时限">
+                <Select options={[
+                  { value: 'natural_days', label: '可申请过去 N 自然日的补卡' },
+                  { value: 'current_month', label: '仅允许申请当前考勤月的卡' },
+                  { value: 'next_month_n_day', label: '可在次月 N 日前申请补卡' },
+                ]} />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.deadline_mode !== c2.deadline_mode}>
+                {({ getFieldValue }) => (
+                  <>
+                    {getFieldValue('deadline_mode') === 'natural_days' && (
+                      <Form.Item name="defer_days_limit" label="N（自然日）" extra="0 = 不限">
+                        <InputNumber min={0} max={365} style={{ width: '100%' }} />
+                      </Form.Item>
+                    )}
+                    {getFieldValue('deadline_mode') === 'next_month_n_day' && (
+                      <Form.Item name="next_month_deadline_day" label="次月 N 日前"
+                        extra="若下月无该日期，则顺延至下月最后一天">
+                        <InputNumber min={1} max={31} style={{ width: '100%' }} />
+                      </Form.Item>
+                    )}
+                  </>
+                )}
+              </Form.Item>
+              <Form.Item name="allowed_types" label="允许补卡类型"
+                extra="逗号分隔：缺卡,迟到,早退；留空 = 不限">
+                <Input placeholder="缺卡,迟到,早退" />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.hint_mode !== c2.hint_mode}>
+                {({ getFieldValue }) => (
+                  <>
+                    <Form.Item name="hint_mode" label="补卡申请提示"
+                      extra="员工发起补卡时展示的异常信息窗口">
+                      <Select options={[
+                        { value: 'none', label: '不展示' },
+                        { value: 'recent_days', label: '展示当天及以前 N 天的缺卡/迟到/早退时间' },
+                        { value: 'whole_month', label: '展示考勤月的缺卡/迟到/早退时间' },
+                      ]} />
+                    </Form.Item>
+                    {getFieldValue('hint_mode') === 'recent_days' && (
+                      <Form.Item name="hint_recent_days" label="N（天）">
+                        <InputNumber min={1} max={92} style={{ width: '100%' }} />
+                      </Form.Item>
+                    )}
+                  </>
+                )}
               </Form.Item>
               <Form.Item name="work_time_only" label="仅允许补工作时间内的卡" valuePropName="checked">
                 <Switch />
@@ -850,6 +1162,15 @@ export default function AttendanceSettingsPage() {
               <Form.Item name="require_confirm" label="月报需员工确认" valuePropName="checked">
                 <Switch />
               </Form.Item>
+              <Form.Item name="notify_employee" label="锁定月报时给员工发送通知" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="pending_doc_action" label="锁定后进行中的考勤单据">
+                <Select options={[
+                  { value: 'keep', label: '不处理' },
+                  { value: 'void', label: '作废' },
+                ]} />
+              </Form.Item>
               <Form.Item noStyle shouldUpdate={(p, c2) => p.lock_restrict !== c2.lock_restrict}>
                 {({ getFieldValue }) => (
                   <>
@@ -889,6 +1210,17 @@ export default function AttendanceSettingsPage() {
                   { value: 'dept_leader', label: '部门负责人' },
                   { value: 'schedule_specialist', label: '排班专员' },
                 ]} />
+              </Form.Item>
+              <Form.Item name="alert_type" label="提醒类型">
+                <Select options={[
+                  { value: 'attendance', label: '出勤异常' },
+                  { value: 'missed_punch', label: '漏卡' },
+                  { value: 'schedule_forget', label: '排班遗忘' },
+                ]} />
+              </Form.Item>
+              <Form.Item name="alert_time" label="提醒时间点"
+                extra="格式 HH:MM；留空 = 当天考勤完成后">
+                <Input placeholder="18:30" />
               </Form.Item>
               <Form.Item noStyle shouldUpdate={(p, c2) => p.cycle !== c2.cycle}>
                 {({ getFieldValue }) => (
@@ -968,11 +1300,216 @@ export default function AttendanceSettingsPage() {
                 extra="加班+加班申请合计超过即禁止排班；劳动法建议 36">
                 <InputNumber min={0} max={744} style={{ width: '100%' }} />
               </Form.Item>
+              <Form.Item name="no_overlap_consecutive_days" label="连续两天班次不可重叠" valuePropName="checked"
+                extra="指至少大于 1 分钟的重叠（对标 iHR360 连续排班控制）">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="rest_day_no_rest_shift" label="万年历休息日不可排休息班次" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="holiday_no_rest_shift" label="万年历法定节假日不可排休息班次" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="ot_day_rest_only" label="有当天归属加班申请的日子只能排休" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="approval_enabled" label="排班审批" valuePropName="checked">
+                <Switch />
+              </Form.Item>
               <Form.Item name="notify_employee" label="排班变更通知员工本人" valuePropName="checked">
                 <Switch />
               </Form.Item>
               <Form.Item name="notify_specialist" label="排班变更通知排班专员" valuePropName="checked">
                 <Switch />
+              </Form.Item>
+            </>
+          )}
+          {modalType === 'comprehensiveHours' && (
+            <>
+              <Form.Item name="name" label="规则名称" rules={[{ required: true, message: '必填' }]}>
+                <Input placeholder="如 生产部综合工时（季度）" />
+              </Form.Item>
+              <Form.Item name="scope_type" label="适用对象"
+                extra="仅可选择已确定为综合工时制的职位/员工">
+                <Select options={[
+                  { value: 'position', label: '按职位' },
+                  { value: 'employee', label: '按员工' },
+                ]} />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.scope_type !== c2.scope_type}>
+                {({ getFieldValue }) => (
+                  getFieldValue('scope_type') === 'employee' ? (
+                    <Form.Item name="scope_values" label="适用员工">
+                      <Select mode="multiple" showSearch optionFilterProp="label"
+                        placeholder="留空 = 全体员工"
+                        options={employees.map((e) => ({ value: e.id, label: e.name }))} />
+                    </Form.Item>
+                  ) : (
+                    <Form.Item name="scope_values" label="适用职位">
+                      <Select mode="multiple" showSearch optionFilterProp="label"
+                        placeholder="留空 = 全部职位"
+                        options={positions.map((p) => ({ value: p.id, label: p.name }))} />
+                    </Form.Item>
+                  )
+                )}
+              </Form.Item>
+              <Form.Item name="cycle_months" label="综合工时周期（月）"
+                extra="以 N 个自然月为一个核算周期">
+                <InputNumber min={1} max={12} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.standard_hours_mode !== c2.standard_hours_mode}>
+                {({ getFieldValue }) => (
+                  <>
+                    <Form.Item name="standard_hours_mode" label="周期标准工时">
+                      <Select options={[
+                        { value: 'fixed', label: '固定标准工时' },
+                        { value: 'shift', label: '按排班计算' },
+                      ]} />
+                    </Form.Item>
+                    {getFieldValue('standard_hours_mode') === 'fixed' && (
+                      <Form.Item name="standard_hours" label="固定标准工时（小时/周期）">
+                        <InputNumber min={0} max={2000} style={{ width: '100%' }} />
+                      </Form.Item>
+                    )}
+                  </>
+                )}
+              </Form.Item>
+              <Form.Item name="effective_month" label="生效月"
+                extra="格式 YYYY-MM，如 2026-07；留空立即生效">
+                <Input placeholder="2026-07" />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.settle_mode !== c2.settle_mode}>
+                {({ getFieldValue }) => (
+                  <>
+                    <Form.Item name="settle_mode" label="转薪资结算周期"
+                      extra="每周期结算超时工时的方式">
+                      <Select options={[
+                        { value: 'current', label: '每周期结算当前周期超时工时' },
+                        { value: 'previous', label: '每周期结算上个周期超时工时' },
+                        { value: 'before_n', label: '每周期结算前 N 个周期超时工时' },
+                      ]} />
+                    </Form.Item>
+                    {getFieldValue('settle_mode') === 'before_n' && (
+                      <Form.Item name="settle_n" label="N（周期数）">
+                        <InputNumber min={1} max={24} style={{ width: '100%' }} />
+                      </Form.Item>
+                    )}
+                  </>
+                )}
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.overtime_out_mode !== c2.overtime_out_mode}>
+                {({ getFieldValue }) => (
+                  <>
+                    <Form.Item name="overtime_out_mode" label="累计超时工时">
+                      <Select options={[
+                        { value: 'to_salary', label: '全部转薪资' },
+                        { value: 'to_comp', label: '全部转调休' },
+                        { value: 'split', label: '限额拆分（剩余结转下周期）' },
+                      ]} />
+                    </Form.Item>
+                    {getFieldValue('overtime_out_mode') === 'split' && (
+                      <>
+                        <Form.Item name="split_salary_hours" label="限最多 N 小时优先转薪资">
+                          <InputNumber min={0} max={2000} style={{ width: '100%' }} />
+                        </Form.Item>
+                        <Form.Item name="split_comp_hours" label="限最多 N 小时转调休">
+                          <InputNumber min={0} max={2000} style={{ width: '100%' }} />
+                        </Form.Item>
+                      </>
+                    )}
+                  </>
+                )}
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.under_hours_mode !== c2.under_hours_mode}>
+                {({ getFieldValue }) => (
+                  <>
+                    <Form.Item name="under_hours_mode" label="不足工时">
+                      <Select options={[
+                        { value: 'ignore', label: '不处理' },
+                        { value: 'defer', label: '挂账（最多 N 小时）' },
+                        { value: 'comp_offset', label: '调休额度抵扣（不足结转下期）' },
+                        { value: 'comp_offset_overdraft', label: '调休额度抵扣（不足仍透支）' },
+                      ]} />
+                    </Form.Item>
+                    {getFieldValue('under_hours_mode') === 'defer' && (
+                      <Form.Item name="defer_max_hours" label="最多可挂账（小时）">
+                        <InputNumber min={0} max={2000} style={{ width: '100%' }} />
+                      </Form.Item>
+                    )}
+                  </>
+                )}
+              </Form.Item>
+              <Form.Item name="day_hours_ratio" label="折算比例：一天折算为 N 小时"
+                extra="用于加班报表-累计调休结余时长">
+                <InputNumber min={1} max={24} step={0.5} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item name="holiday_hours_mode" label="节假日工时归属">
+                <Select options={[
+                  { value: 'natural_day', label: '工时按自然日拆分' },
+                  { value: 'schedule_day', label: '工时归属于排班日' },
+                ]} />
+              </Form.Item>
+            </>
+          )}
+          {modalType === 'outing' && (
+            <>
+              <Form.Item name="name" label="规则名称" rules={[{ required: true, message: '必填' }]}>
+                <Input placeholder="如 华东区域出差规则" />
+              </Form.Item>
+              <Form.Item name="kind" label="类型" rules={[{ required: true }]}>
+                <Select options={[
+                  { value: 'trip', label: '出差' },
+                  { value: 'outing', label: '外出' },
+                ]} />
+              </Form.Item>
+              <Form.Item name="min_minutes" label="最小时长（分钟）">
+                <InputNumber min={0} max={10080} step={30} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item name="step_minutes" label="时长步长（分钟）"
+                extra="申请时长按步长取整，如 30 = 半小时粒度">
+                <InputNumber min={1} max={1440} step={30} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item name="max_minutes" label="最大时长（分钟）">
+                <InputNumber min={0} max={10080} step={60} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item name="punch_required" label="区间含上下班需打卡" valuePropName="checked"
+                extra="出差/外出申请时间区间包含上班或下班时间点时，要求正常打卡">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="count_rest_days" label="时长计算包含休息日" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="scope_type" label="适用范围">
+                <Select options={[
+                  { value: 'all', label: '全体员工' },
+                  { value: 'department', label: '按部门' },
+                  { value: 'position', label: '按职位' },
+                  { value: 'employee', label: '指定员工' },
+                ]} />
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate={(p, c2) => p.scope_type !== c2.scope_type}>
+                {({ getFieldValue }) => {
+                  const st = getFieldValue('scope_type')
+                  if (st === 'department') {
+                    return (
+                      <Form.Item name="scope_values" label="适用部门">
+                        <Select mode="multiple" showSearch optionFilterProp="label"
+                          placeholder="留空 = 全体部门"
+                          options={departments.map((d) => ({ value: d.id, label: d.name }))} />
+                      </Form.Item>
+                    )
+                  }
+                  if (st === 'employee') {
+                    return (
+                      <Form.Item name="scope_values" label="适用员工">
+                        <Select mode="multiple" showSearch optionFilterProp="label"
+                          placeholder="留空 = 全体员工"
+                          options={employees.map((e) => ({ value: e.id, label: e.name }))} />
+                      </Form.Item>
+                    )
+                  }
+                  return null
+                }}
               </Form.Item>
             </>
           )}

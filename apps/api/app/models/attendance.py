@@ -675,6 +675,9 @@ class WorkCalendar(Base, TimestampMixin):
     rest_shift_id: Mapped[int | None] = mapped_column(
         Integer, nullable=True, comment="休班次（排休自动排成该班次）",
     )
+    holiday_region: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, comment="同步国家节假日地区，如 中国大陆",
+    )
     special_dates: Mapped[str | None] = mapped_column(
         Text, nullable=True,
         comment='特殊日期 JSON [{"date":"2026-05-01","to_rest":true}]',
@@ -702,6 +705,38 @@ class AttendanceGroup(Base, TimestampMixin):
         Text, nullable=True, comment="可用班次 JSON 数组，空=全部",
     )
     default_shift_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    auto_default_shift_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True,
+        comment="默认自动排班班次（近30天排得最多，不满足则取默认班次）",
+    )
+    employee_can_choose_shift: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="员工是否可选择班次",
+    )
+    multi_shift_per_day: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="一天可多班次",
+    )
+    photo_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="拍照打卡",
+    )
+    outside_policy: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="outing", server_default="outing",
+        comment="地点半径外打卡：outing外勤打卡/forbid禁止打卡/approve需审批",
+    )
+    outside_photo: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="半径外打卡需现场拍照",
+    )
+    outside_face: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="半径外打卡需人脸识别",
+    )
+    timezone: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="UTC+8", server_default="UTC+8",
+        comment="时区设置",
+    )
     punch_method_ids: Mapped[str | None] = mapped_column(
         Text, nullable=True, comment="打卡方式 JSON 数组",
     )
@@ -710,6 +745,13 @@ class AttendanceGroup(Base, TimestampMixin):
     )
     scope_type: Mapped[str] = mapped_column(
         String(16), nullable=False, default="department", server_default="department",
+    )
+    scope_relation: Mapped[str] = mapped_column(
+        String(4), nullable=False, default="or", server_default="or",
+        comment="适用范围关系 or或/and且",
+    )
+    position_ids: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="适用职位 JSON 数组",
     )
     scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(
@@ -736,6 +778,14 @@ class PunchMethod(Base, TimestampMixin):
     radius_meters: Mapped[int | None] = mapped_column(Integer, nullable=True)
     wifi_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
     wifi_mac: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    wifi_entries: Mapped[str | None] = mapped_column(
+        Text, nullable=True,
+        comment='WiFi条目 JSON [{"name":"办公WiFi","mac":"AA:BB:CC:DD:EE:FF"}]（一方案多 WiFi）',
+    )
+    photo_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="拍照打卡",
+    )
     is_default: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false",
     )
@@ -785,6 +835,26 @@ class MakeupRule(Base, TimestampMixin):
     work_time_only: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false",
         comment="仅允许补工作时间内的卡",
+    )
+    monthly_limit_start_day: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="每月次数从 N 号起算（空=1号）",
+    )
+    allowed_types: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, comment="允许补卡类型，逗号分隔：缺卡/迟到/早退；空=不限",
+    )
+    deadline_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="natural_days", server_default="natural_days",
+        comment="补卡时限：natural_days过去N自然日/current_month当前考勤月/next_month_n_day次月N日前",
+    )
+    next_month_deadline_day: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="deadline_mode=next_month_n_day 时的 N 日",
+    )
+    hint_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="none", server_default="none",
+        comment="补卡申请提示：none不展示/recent_days展示当天及以前N天/whole_month考勤月",
+    )
+    hint_recent_days: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="hint_mode=recent_days 的 N 天",
     )
     scope_type: Mapped[str] = mapped_column(
         String(16), nullable=False, default="department", server_default="department",
@@ -838,6 +908,21 @@ class AttendancePeriod(Base, TimestampMixin):
         comment="all全体/department/position/employee_type",
     )
     scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
+    exclude_employee_ids: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="排除员工 JSON 数组（适用范围之外再排除）",
+    )
+    pending_doc_action: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="keep", server_default="keep",
+        comment="锁定后进行中单据：void作废/keep不处理",
+    )
+    notify_employee: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="锁定月报是否给员工发送通知",
+    )
+    locked: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="当前周期是否已锁定（运行态）",
+    )
     is_default: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false",
         comment="默认周期（仅一个）",
@@ -860,6 +945,13 @@ class ExceptionAlertRule(Base, TimestampMixin):
     target: Mapped[str] = mapped_column(
         String(16), nullable=False,
         comment="employee/mgr_leader/dept_leader/schedule_specialist",
+    )
+    alert_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="attendance", server_default="attendance",
+        comment="提醒类型：attendance出勤异常/missed_punch漏卡/schedule_forget排班遗忘",
+    )
+    alert_time: Mapped[str | None] = mapped_column(
+        String(8), nullable=True, comment="提醒时间点 HH:MM（空=当天考勤完成后）",
     )
     cycle: Mapped[str] = mapped_column(
         String(8), nullable=False, default="week", server_default="week",
@@ -910,6 +1002,26 @@ class ScheduleCompliance(Base, TimestampMixin):
     notify_specialist: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false",
     )
+    no_overlap_consecutive_days: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="连续两天班次时间不可重叠（至少大于1分钟）",
+    )
+    rest_day_no_rest_shift: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="万年历休息日不可排休息班次",
+    )
+    holiday_no_rest_shift: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="万年历法定节假日不可排休息班次",
+    )
+    ot_day_rest_only: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="有归属时间在当天的加班申请的当天只能排休",
+    )
+    approval_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="排班审批开启",
+    )
     scope_type: Mapped[str] = mapped_column(
         String(16), nullable=False, default="all", server_default="all",
     )
@@ -936,3 +1048,123 @@ class AttendanceExempt(Base, TimestampMixin):
     )
     target_id: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    no_punch_display: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true",
+        comment="考勤豁免人员不展示打卡记录",
+    )
+
+
+class ComprehensiveHoursRule(Base, TimestampMixin):
+    """综合工时制规则（W18 对标 iHR360《综合工时》文档）。
+
+    周期（月1/2/3/6/12）+ 周期标准工时（固定/按排班）+ 生效月；
+    超时结转（当前周期/上周期/前N周期结算；全部转薪资/全部转调休/限额拆分）；
+    不足工时（不处理/挂账/调休抵扣/透支）；节假日工时归属。
+    """
+
+    __tablename__ = "comprehensive_hours_rule"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    scope_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="position", server_default="position",
+        comment="position职位/employee员工（仅综合工时制的对象）",
+    )
+    scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scope_relation: Mapped[str] = mapped_column(
+        String(4), nullable=False, default="or", server_default="or",
+        comment="适用范围关系 or/and",
+    )
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="active", server_default="active",
+    )
+    cycle_months: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1",
+        comment="综合工时周期（月）：1/2/3/6/12",
+    )
+    standard_hours_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="fixed", server_default="fixed",
+        comment="周期标准工时：fixed固定/shift按排班",
+    )
+    standard_hours: Mapped[Decimal | None] = mapped_column(
+        Numeric(7, 1), nullable=True, comment="固定标准工时（小时）",
+    )
+    effective_month: Mapped[str | None] = mapped_column(
+        String(7), nullable=True, comment="生效月 YYYY-MM",
+    )
+    prorate_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="natural_day", server_default="natural_day",
+        comment="入离职/调转折算：natural_day按自然日",
+    )
+    settle_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="current", server_default="current",
+        comment="转薪资结算周期：current当前周期/previous上周期/before_n前N周期",
+    )
+    settle_n: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="settle_mode=before_n 的 N",
+    )
+    overtime_out_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="to_salary", server_default="to_salary",
+        comment="累计超时工时：to_salary全部转薪资/to_comp全部转调休/split限额拆分",
+    )
+    split_salary_hours: Mapped[Decimal | None] = mapped_column(
+        Numeric(6, 1), nullable=True, comment="split：限最多 N 小时优先转薪资",
+    )
+    split_comp_hours: Mapped[Decimal | None] = mapped_column(
+        Numeric(6, 1), nullable=True, comment="split：限最多 N 小时转调休，剩余结转下周期",
+    )
+    day_hours_ratio: Mapped[Decimal | None] = mapped_column(
+        Numeric(4, 1), nullable=True, comment="折算比例：一天折算为 N 小时",
+    )
+    under_hours_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="ignore", server_default="ignore",
+        comment="不足工时：ignore不处理/defer挂账/comp_offset调休抵扣/comp_offset_overdraft透支",
+    )
+    defer_max_hours: Mapped[Decimal | None] = mapped_column(
+        Numeric(6, 1), nullable=True, comment="defer：最多可挂账小时",
+    )
+    holiday_hours_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="natural_day", server_default="natural_day",
+        comment="节假日工时归属：natural_day按自然日拆分/schedule_day归属于排班日",
+    )
+
+
+class OutingRule(Base, TimestampMixin):
+    """公出规则：出差/外出（W18 对标 iHR360《公出规则》文档）。
+
+    最小时长/步长/最大时长；申请区间包含上下班时需打卡；
+    时长计算是否包含休息日；适用范围。
+    """
+
+    __tablename__ = "outing_rule"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(
+        String(8), nullable=False, comment="trip出差/outing外出",
+    )
+    scope_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="all", server_default="all",
+        comment="all全体/employee/position/department",
+    )
+    scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="active", server_default="active",
+    )
+    min_minutes: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="最小时长（分钟）",
+    )
+    step_minutes: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="步长（分钟）",
+    )
+    max_minutes: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="最大时长（分钟）",
+    )
+    punch_required: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="申请区间包含上班/下班时需打卡",
+    )
+    count_rest_days: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+        comment="时长计算包含休息日",
+    )
