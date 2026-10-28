@@ -1,5 +1,7 @@
 # 项目进度快照 v1
 
+> **2026-10-29 自动测试收尾**：HS-02本轮PASS / LIMITED-SCOPE；接口改密与双浏览器失效、Safari新口令重登已验证，演示资源已清理，不再等待用户。真实浏览器改密表单提交未测，详见[最新结论](../operations/hs02-login-security-completion-2026-10-29.md)。
+
 > **2026-10-29 登录安全更新**：已部署 `hs02-ff1a2b4-20261028-r1`，迁移0017，两模式各828项、前端97项。HS-02仍PARTIAL：待用户在独立Safari演示页亲自改密并重登；详见[记录与剩余操作](../operations/hs02-login-security-2026-10-28.md)。
 
 > **2026-10-28 后续扩查更新**：社保、考勤、审批管理范围已修复并部署，后端两模式各814项、前端94项，Safari双账号已检查。本轮PASS / LIMITED-SCOPE，HS-01整体仍PARTIAL；见[最新交付与未完成项](../operations/hs01-scope-extension-2026-10-28.md)。

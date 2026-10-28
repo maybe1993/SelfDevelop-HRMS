@@ -2,6 +2,8 @@
 
 ## 2026-10-28 追加要求
 
+- 2026-10-29自动测试收尾已完成：用户要求不再人工操作；服务器接口改密、双浏览器旧登录失效、Safari新口令重登通过，演示资源已清理。最新结论见 docs/operations/hs02-login-security-completion-2026-10-29.md；旧“等待用户”说明仅为历史。
+
 - 最新运行版本 `hs02-ff1a2b4-20261028-r1`，迁移0017；登录版本与后台强制改密已上线，HS-02仍PARTIAL，等待用户亲自完成独立Safari演示改密。先读 docs/operations/hs02-login-security-2026-10-28.md；暂留hs02-demo-*资源供此操作，完成后定点清理。
 
 - 最新版本 `hs01-ext-ec505ce-20261028-r1`：社保/考勤/审批管理范围扩查已实施；整体HS-01仍PARTIAL，HS-02/HS-03仍OPEN。先读 docs/operations/hs01-scope-extension-2026-10-28.md，旧条目按时间保留。

@@ -29,5 +29,25 @@
   },
   "display": "沿用桌面窗口与缩放，2880x1600截图含工具栏，不等同CSS尺寸；未做其他尺寸验收",
   "screenshots": "safari-*.png仅本地保留；demo-login.local.md含临时原口令，已忽略不推送",
-  "handoff_date": "2026-10-29"
+  "handoff_date": "2026-10-29",
+  "latest_status": "PASS / LIMITED-SCOPE",
+  "automated_completion_2026_10_29": {
+    "method": "按用户要求，服务器隔离演示环境通过真实HTTP接口自动改密，浏览器不提交改密表单",
+    "api_evidence": "automated-demo-2026-10-29.json",
+    "before": "Safari和辅助内置浏览器均能使用改密前的有效登录，处于强制改密页",
+    "after": [
+      "Safari刷新回到登录页",
+      "辅助内置浏览器刷新回到登录页",
+      "Safari用已生效的新口令重新登录成功",
+      "可返回工作台并打开员工中心"
+    ],
+    "password_form_ui_submission": "NOT VERIFIED",
+    "pending_user_action": false,
+    "cleanup": "5个容器、2个网络、临时口令和会话文件、转发及两个演示标签已清理；正式账号保持不变",
+    "screenshots": [
+      "safari-old-session-expired.png",
+      "safari-relogin-success.png"
+    ],
+    "history_note": "上方isolated_demo中的pending/retention等为当时交接快照，保留原记录；当前状态以本节为准"
+  }
 }

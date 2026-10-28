@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "account": "HS02_DEMO",
+  "environment": "isolated_server_demo",
+  "before_me": 200,
+  "before_forced_business": 403,
+  "change_password_api": 200,
+  "old_session_after": 401,
+  "old_password_login": 401,
+  "new_password_login": 200,
+  "new_must_change_password": false,
+  "new_business_access": 200,
+  "visible_employees": 1,
+  "checked_at_utc": "2026-10-28T16:06:17.445526+00:00"
+}

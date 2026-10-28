@@ -1,0 +1,20 @@
+正式账号口令及配置与发布前一致 PASS
+{
+  "services": [
+    "hrms-api-1 013a7f6f1c08 Up 17 minutes (healthy)",
+    "hrms-web-1 d9a14236aac8 Up 17 minutes (healthy)",
+    "hrms-postgres-1 bc3415543a7a Up 10 hours (healthy)",
+    "hrms-redis-1 3194bf1d870c Up 10 hours (healthy)",
+    "hrms-nginx-1 869b23f4a125 Up 3 weeks (healthy)",
+    "new-api-for-dev b93227c2bddd Up 3 weeks"
+  ],
+  "readyz": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "host_nginx": "active",
+  "demo_resources_removed": true
+}
