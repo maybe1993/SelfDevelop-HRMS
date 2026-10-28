@@ -1,0 +1,5 @@
+
+# 原始测试输出按字节保留，不为排版修改日志
+docs/testing/**/*.txt -whitespace
+docs/testing/**/*.log -whitespace
+docs/testing/**/*.stderr -whitespace

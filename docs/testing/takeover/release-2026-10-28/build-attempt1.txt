@@ -1,0 +1,483 @@
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'
+源码清单核对通过
+time="2026-10-28T14:01:08+08:00" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [web internal] load build definition from web.Dockerfile
+#1 transferring dockerfile: 1.27kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from api.Dockerfile
+#2 transferring dockerfile: 3.20kB done
+#2 DONE 0.0s
+
+#3 [api internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.0s
+
+#4 [web internal] load metadata for docker.io/library/node:22-alpine
+#4 DONE 0.0s
+
+#5 [web internal] load metadata for docker.io/library/nginx:1.27-alpine
+#5 DONE 0.0s
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 813B done
+#6 DONE 0.0s
+
+#7 [web internal] load .dockerignore
+#7 transferring context: 813B done
+#7 DONE 0.0s
+
+#8 [api internal] load build context
+#8 transferring context: 25.26kB done
+#8 DONE 0.0s
+
+#9 [api builder 1/6] FROM docker.io/library/python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d
+#9 resolve docker.io/library/python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d 0.0s done
+#9 DONE 0.0s
+
+#10 [web builder 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#10 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#10 DONE 0.0s
+
+#11 [web runtime 1/5] FROM docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+#11 resolve docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 0.0s done
+#11 CACHED
+
+#9 [api builder 1/6] FROM docker.io/library/python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d
+#9 CACHED
+
+#12 [web internal] load build context
+#12 transferring context: 2.93kB done
+#12 DONE 0.0s
+
+#13 [api builder 5/6] COPY apps/api/requirements.txt ./requirements.txt
+#13 CACHED
+
+#14 [api builder 3/6] WORKDIR /build
+#14 CACHED
+
+#15 [api builder 4/6] RUN apt-get update && apt-get install -y --no-install-recommends         build-essential libpq-dev     && rm -rf /var/lib/apt/lists/*
+#15 CACHED
+
+#16 [api builder 2/6] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g;             s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null ||     sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g' /etc/apt/sources.list
+#16 CACHED
+
+#17 [api builder 6/6] RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+#17 CACHED
+
+#18 [web builder 3/6] COPY apps/web/package.json ./
+#18 CACHED
+
+#19 [web builder 5/6] COPY apps/web/ .
+#19 CACHED
+
+#20 [web builder 2/6] WORKDIR /build
+#20 CACHED
+
+#21 [web builder 4/6] RUN npm install --no-audit --no-fund
+#21 CACHED
+
+#22 [web builder 6/6] RUN npm run build
+#22 CACHED
+
+#23 [web runtime 2/5] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+#23 ...
+
+#24 [api runtime 2/9] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g;             s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+#24 DONE 0.2s
+
+#23 [web runtime 2/5] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+#23 DONE 0.2s
+
+#25 [web runtime 3/5] RUN apk add --no-cache tzdata 2>/dev/null || true
+#25 0.234 fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/APKINDEX.tar.gz
+#25 ...
+
+#26 [api runtime 3/9] RUN apt-get update && apt-get install -y --no-install-recommends         curl tzdata     && rm -rf /var/lib/apt/lists/*
+#26 0.279 Get:1 http://mirrors.aliyun.com/debian trixie InRelease [140 kB]
+#26 0.893 Get:2 http://mirrors.aliyun.com/debian trixie-updates InRelease [47.3 kB]
+#26 1.104 Get:3 http://mirrors.aliyun.com/debian-security trixie-security InRelease [43.4 kB]
+#26 1.317 Get:4 http://mirrors.aliyun.com/debian trixie/main amd64 Packages [9678 kB]
+#26 41.61 Get:5 http://mirrors.aliyun.com/debian trixie-updates/main amd64 Packages [720 B]
+#26 41.62 Get:6 http://mirrors.aliyun.com/debian-security trixie-security/main amd64 Packages [270 kB]
+#26 42.77 Fetched 10.2 MB in 43s (239 kB/s)
+#26 42.77 Reading package lists...
+#26 43.53 Reading package lists...
+#26 44.24 Building dependency tree...
+#26 44.45 Reading state information...
+#26 44.73 The following additional packages will be installed:
+#26 44.73   libbrotli1 libcom-err2 libcurl4t64 libgnutls30t64 libgssapi-krb5-2 libidn2-0
+#26 44.73   libk5crypto3 libkeyutils1 libkrb5-3 libkrb5support0 libldap2 libnghttp2-14
+#26 44.73   libnghttp3-9 libp11-kit0 libpsl5t64 librtmp1 libsasl2-2 libsasl2-modules-db
+#26 44.73   libssh2-1t64 libtasn1-6 libunistring5
+#26 44.73 Suggested packages:
+#26 44.73   gnutls-bin krb5-doc krb5-user
+#26 44.73 Recommended packages:
+#26 44.73   bash-completion krb5-locales libldap-common publicsuffix libsasl2-modules
+#26 44.91 The following NEW packages will be installed:
+#26 44.91   curl libbrotli1 libcom-err2 libcurl4t64 libgnutls30t64 libgssapi-krb5-2
+#26 44.91   libidn2-0 libk5crypto3 libkeyutils1 libkrb5-3 libkrb5support0 libldap2
+#26 44.91   libnghttp2-14 libnghttp3-9 libp11-kit0 libpsl5t64 librtmp1 libsasl2-2
+#26 44.91   libsasl2-modules-db libssh2-1t64 libtasn1-6 libunistring5
+#26 44.92 The following packages will be upgraded:
+#26 44.92   tzdata
+#26 44.97 1 upgraded, 22 newly installed, 0 to remove and 3 not upgraded.
+#26 44.97 Need to get 5151 kB of archives.
+#26 44.97 After this operation, 14.7 MB of additional disk space will be used.
+#26 44.97 Get:1 http://mirrors.aliyun.com/debian trixie-updates/main amd64 tzdata all 2026e-0+deb13u1 [266 kB]
+#26 45.78 Get:2 http://mirrors.aliyun.com/debian-security trixie-security/main amd64 libbrotli1 amd64 1.1.0-2+deb13u1 [304 kB]
+#26 46.79 Get:3 http://mirrors.aliyun.com/debian trixie/main amd64 libkrb5support0 amd64 1.21.3-5+deb13u1 [33.1 kB]
+#26 46.79 Get:4 http://mirrors.aliyun.com/debian trixie/main amd64 libcom-err2 amd64 1.47.2-3+b12 [25.0 kB]
+#26 46.79 Get:5 http://mirrors.aliyun.com/debian trixie/main amd64 libk5crypto3 amd64 1.21.3-5+deb13u1 [81.2 kB]
+#26 46.99 Get:6 http://mirrors.aliyun.com/debian trixie/main amd64 libkeyutils1 amd64 1.6.3-6 [9456 B]
+#26 47.00 Get:7 http://mirrors.aliyun.com/debian trixie/main amd64 libkrb5-3 amd64 1.21.3-5+deb13u1 [326 kB]
+#26 48.00 Get:8 http://mirrors.aliyun.com/debian trixie/main amd64 libgssapi-krb5-2 amd64 1.21.3-5+deb13u1 [138 kB]
+#26 48.41 Get:9 http://mirrors.aliyun.com/debian trixie/main amd64 libunistring5 amd64 1.3-2 [477 kB]
+#26 50.02 Get:10 http://mirrors.aliyun.com/debian trixie/main amd64 libidn2-0 amd64 2.3.8-2 [109 kB]
+#26 50.23 Get:11 http://mirrors.aliyun.com/debian trixie/main amd64 libsasl2-modules-db amd64 2.1.28+dfsg1-9 [19.8 kB]
+#26 50.23 Get:12 http://mirrors.aliyun.com/debian trixie/main amd64 libsasl2-2 amd64 2.1.28+dfsg1-9 [57.5 kB]
+#26 50.43 Get:13 http://mirrors.aliyun.com/debian trixie/main amd64 libldap2 amd64 2.6.10+dfsg-1 [194 kB]
+#26 51.03 Get:14 http://mirrors.aliyun.com/debian trixie/main amd64 libnghttp2-14 amd64 1.64.0-1.1+deb13u1 [76.2 kB]
+#26 51.24 Get:15 http://mirrors.aliyun.com/debian trixie/main amd64 libnghttp3-9 amd64 1.8.0-1 [67.7 kB]
+#26 51.44 Get:16 http://mirrors.aliyun.com/debian trixie/main amd64 libpsl5t64 amd64 0.21.2-1.1+b1 [57.2 kB]
+#26 51.65 Get:17 http://mirrors.aliyun.com/debian trixie/main amd64 libp11-kit0 amd64 0.25.5-3 [425 kB]
+#26 53.06 Get:18 http://mirrors.aliyun.com/debian trixie/main amd64 libtasn1-6 amd64 4.20.0-2+deb13u1 [50.1 kB]
+#26 53.06 Get:19 http://mirrors.aliyun.com/debian trixie/main amd64 libgnutls30t64 amd64 3.8.9-3+deb13u4 [1469 kB]
+#26 58.10 Get:20 http://mirrors.aliyun.com/debian trixie/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b5 [58.8 kB]
+#26 58.30 Get:21 http://mirrors.aliyun.com/debian trixie/main amd64 libssh2-1t64 amd64 1.11.1-1+deb13u2 [245 kB]
+#26 59.10 Get:22 http://mirrors.aliyun.com/debian-security trixie-security/main amd64 libcurl4t64 amd64 8.14.1-2+deb13u7 [392 kB]
+#26 60.31 Get:23 http://mirrors.aliyun.com/debian-security trixie-security/main amd64 curl amd64 8.14.1-2+deb13u7 [270 kB]
+#26 61.27 debconf: unable to initialize frontend: Dialog
+#26 61.27 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#26 61.27 debconf: falling back to frontend: Readline
+#26 61.27 debconf: unable to initialize frontend: Readline
+#26 61.27 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/x86_64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/x86_64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/x86_64-linux-gnu/perl-base /usr/lib/x86_64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8, <STDIN> line 23.)
+#26 61.27 debconf: falling back to frontend: Teletype
+#26 61.28 debconf: unable to initialize frontend: Teletype
+#26 61.28 debconf: (This frontend requires a controlling tty.)
+#26 61.28 debconf: falling back to frontend: Noninteractive
+#26 61.99 Preconfiguring packages ...
+#26 62.08 Fetched 5151 kB in 16s (318 kB/s)
+#26 62.10 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5660 files and directories currently installed.)
+#26 62.11 Preparing to unpack .../00-tzdata_2026e-0+deb13u1_all.deb ...
+#26 62.11 Unpacking tzdata (2026e-0+deb13u1) over (2026c-0+deb13u1) ...
+#26 62.65 Selecting previously unselected package libbrotli1:amd64.
+#26 62.65 Preparing to unpack .../01-libbrotli1_1.1.0-2+deb13u1_amd64.deb ...
+#26 62.66 Unpacking libbrotli1:amd64 (1.1.0-2+deb13u1) ...
+#26 62.69 Selecting previously unselected package libkrb5support0:amd64.
+#26 62.69 Preparing to unpack .../02-libkrb5support0_1.21.3-5+deb13u1_amd64.deb ...
+#26 62.70 Unpacking libkrb5support0:amd64 (1.21.3-5+deb13u1) ...
+#26 62.72 Selecting previously unselected package libcom-err2:amd64.
+#26 62.72 Preparing to unpack .../03-libcom-err2_1.47.2-3+b12_amd64.deb ...
+#26 62.72 Unpacking libcom-err2:amd64 (1.47.2-3+b12) ...
+#26 62.74 Selecting previously unselected package libk5crypto3:amd64.
+#26 62.75 Preparing to unpack .../04-libk5crypto3_1.21.3-5+deb13u1_amd64.deb ...
+#26 62.75 Unpacking libk5crypto3:amd64 (1.21.3-5+deb13u1) ...
+#26 62.77 Selecting previously unselected package libkeyutils1:amd64.
+#26 62.77 Preparing to unpack .../05-libkeyutils1_1.6.3-6_amd64.deb ...
+#26 62.78 Unpacking libkeyutils1:amd64 (1.6.3-6) ...
+#26 62.80 Selecting previously unselected package libkrb5-3:amd64.
+#26 62.80 Preparing to unpack .../06-libkrb5-3_1.21.3-5+deb13u1_amd64.deb ...
+#26 62.80 Unpacking libkrb5-3:amd64 (1.21.3-5+deb13u1) ...
+#26 62.84 Selecting previously unselected package libgssapi-krb5-2:amd64.
+#26 62.85 Preparing to unpack .../07-libgssapi-krb5-2_1.21.3-5+deb13u1_amd64.deb ...
+#26 62.85 Unpacking libgssapi-krb5-2:amd64 (1.21.3-5+deb13u1) ...
+#26 62.88 Selecting previously unselected package libunistring5:amd64.
+#26 62.88 Preparing to unpack .../08-libunistring5_1.3-2_amd64.deb ...
+#26 62.88 Unpacking libunistring5:amd64 (1.3-2) ...
+#26 62.93 Selecting previously unselected package libidn2-0:amd64.
+#26 62.93 Preparing to unpack .../09-libidn2-0_2.3.8-2_amd64.deb ...
+#26 62.94 Unpacking libidn2-0:amd64 (2.3.8-2) ...
+#26 62.96 Selecting previously unselected package libsasl2-modules-db:amd64.
+#26 62.96 Preparing to unpack .../10-libsasl2-modules-db_2.1.28+dfsg1-9_amd64.deb ...
+#26 62.97 Unpacking libsasl2-modules-db:amd64 (2.1.28+dfsg1-9) ...
+#26 62.99 Selecting previously unselected package libsasl2-2:amd64.
+#26 62.99 Preparing to unpack .../11-libsasl2-2_2.1.28+dfsg1-9_amd64.deb ...
+#26 62.99 Unpacking libsasl2-2:amd64 (2.1.28+dfsg1-9) ...
+#26 63.01 Selecting previously unselected package libldap2:amd64.
+#26 63.02 Preparing to unpack .../12-libldap2_2.6.10+dfsg-1_amd64.deb ...
+#26 63.02 Unpacking libldap2:amd64 (2.6.10+dfsg-1) ...
+#26 63.05 Selecting previously unselected package libnghttp2-14:amd64.
+#26 63.05 Preparing to unpack .../13-libnghttp2-14_1.64.0-1.1+deb13u1_amd64.deb ...
+#26 63.05 Unpacking libnghttp2-14:amd64 (1.64.0-1.1+deb13u1) ...
+#26 63.08 Selecting previously unselected package libnghttp3-9:amd64.
+#26 63.08 Preparing to unpack .../14-libnghttp3-9_1.8.0-1_amd64.deb ...
+#26 63.08 Unpacking libnghttp3-9:amd64 (1.8.0-1) ...
+#26 63.11 Selecting previously unselected package libpsl5t64:amd64.
+#26 63.11 Preparing to unpack .../15-libpsl5t64_0.21.2-1.1+b1_amd64.deb ...
+#26 63.11 Unpacking libpsl5t64:amd64 (0.21.2-1.1+b1) ...
+#26 63.13 Selecting previously unselected package libp11-kit0:amd64.
+#26 63.13 Preparing to unpack .../16-libp11-kit0_0.25.5-3_amd64.deb ...
+#26 63.14 Unpacking libp11-kit0:amd64 (0.25.5-3) ...
+#26 63.18 Selecting previously unselected package libtasn1-6:amd64.
+#26 63.18 Preparing to unpack .../17-libtasn1-6_4.20.0-2+deb13u1_amd64.deb ...
+#26 63.18 Unpacking libtasn1-6:amd64 (4.20.0-2+deb13u1) ...
+#26 63.20 Selecting previously unselected package libgnutls30t64:amd64.
+#26 63.21 Preparing to unpack .../18-libgnutls30t64_3.8.9-3+deb13u4_amd64.deb ...
+#26 63.21 Unpacking libgnutls30t64:amd64 (3.8.9-3+deb13u4) ...
+#26 63.28 Selecting previously unselected package librtmp1:amd64.
+#26 63.28 Preparing to unpack .../19-librtmp1_2.4+20151223.gitfa8646d.1-2+b5_amd64.deb ...
+#26 63.28 Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b5) ...
+#26 63.30 Selecting previously unselected package libssh2-1t64:amd64.
+#26 63.31 Preparing to unpack .../20-libssh2-1t64_1.11.1-1+deb13u2_amd64.deb ...
+#26 63.31 Unpacking libssh2-1t64:amd64 (1.11.1-1+deb13u2) ...
+#26 63.34 Selecting previously unselected package libcurl4t64:amd64.
+#26 63.34 Preparing to unpack .../21-libcurl4t64_8.14.1-2+deb13u7_amd64.deb ...
+#26 63.34 Unpacking libcurl4t64:amd64 (8.14.1-2+deb13u7) ...
+#26 63.38 Selecting previously unselected package curl.
+#26 63.38 Preparing to unpack .../22-curl_8.14.1-2+deb13u7_amd64.deb ...
+#26 63.39 Unpacking curl (8.14.1-2+deb13u7) ...
+#26 63.43 Setting up libkeyutils1:amd64 (1.6.3-6) ...
+#26 63.44 Setting up libbrotli1:amd64 (1.1.0-2+deb13u1) ...
+#26 63.44 Setting up libnghttp2-14:amd64 (1.64.0-1.1+deb13u1) ...
+#26 63.45 Setting up libcom-err2:amd64 (1.47.2-3+b12) ...
+#26 63.45 Setting up libkrb5support0:amd64 (1.21.3-5+deb13u1) ...
+#26 63.46 Setting up libsasl2-modules-db:amd64 (2.1.28+dfsg1-9) ...
+#26 63.46 Setting up tzdata (2026e-0+deb13u1) ...
+#26 63.58 debconf: unable to initialize frontend: Dialog
+#26 63.58 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#26 63.58 debconf: falling back to frontend: Readline
+#26 63.58 debconf: unable to initialize frontend: Readline
+#26 63.58 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/x86_64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/x86_64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/x86_64-linux-gnu/perl-base /usr/lib/x86_64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8.)
+#26 63.58 debconf: falling back to frontend: Teletype
+#26 63.58 debconf: unable to initialize frontend: Teletype
+#26 63.58 debconf: (This frontend requires a controlling tty.)
+#26 63.58 debconf: falling back to frontend: Noninteractive
+#26 63.65 
+#26 63.65 Current default time zone: 'Etc/UTC'
+#26 63.65 Local time is now:      Wed Oct 28 06:02:12 UTC 2026.
+#26 63.65 Universal Time is now:  Wed Oct 28 06:02:12 UTC 2026.
+#26 63.65 Run 'dpkg-reconfigure tzdata' if you wish to change it.
+#26 63.65 
+#26 63.66 Setting up libp11-kit0:amd64 (0.25.5-3) ...
+#26 63.67 Setting up libunistring5:amd64 (1.3-2) ...
+#26 63.67 Setting up libk5crypto3:amd64 (1.21.3-5+deb13u1) ...
+#26 63.68 Setting up libsasl2-2:amd64 (2.1.28+dfsg1-9) ...
+#26 63.68 Setting up libnghttp3-9:amd64 (1.8.0-1) ...
+#26 63.69 Setting up libtasn1-6:amd64 (4.20.0-2+deb13u1) ...
+#26 63.69 Setting up libkrb5-3:amd64 (1.21.3-5+deb13u1) ...
+#26 63.70 Setting up libssh2-1t64:amd64 (1.11.1-1+deb13u2) ...
+#26 63.70 Setting up libldap2:amd64 (2.6.10+dfsg-1) ...
+#26 63.70 Setting up libidn2-0:amd64 (2.3.8-2) ...
+#26 63.71 Setting up libgssapi-krb5-2:amd64 (1.21.3-5+deb13u1) ...
+#26 63.72 Setting up libgnutls30t64:amd64 (3.8.9-3+deb13u4) ...
+#26 63.72 Setting up libpsl5t64:amd64 (0.21.2-1.1+b1) ...
+#26 63.73 Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b5) ...
+#26 63.73 Setting up libcurl4t64:amd64 (8.14.1-2+deb13u7) ...
+#26 63.74 Setting up curl (8.14.1-2+deb13u7) ...
+#26 63.74 Processing triggers for libc-bin (2.41-12+deb13u4) ...
+#26 DONE 63.8s
+
+#25 [web runtime 3/5] RUN apk add --no-cache tzdata 2>/dev/null || true
+#25 ...
+
+#27 [api runtime 4/9] RUN groupadd --system app && useradd --system --gid app --home /app app
+#27 DONE 0.2s
+
+#25 [web runtime 3/5] RUN apk add --no-cache tzdata 2>/dev/null || true
+#25 ...
+
+#28 [api runtime 5/9] WORKDIR /app
+#28 DONE 0.0s
+
+#29 [api runtime 6/9] COPY --from=builder /install /usr/local
+#29 DONE 1.2s
+
+#25 [web runtime 3/5] RUN apk add --no-cache tzdata 2>/dev/null || true
+#25 ...
+
+#30 [api runtime 7/9] COPY apps/api/app ./app
+#30 DONE 0.1s
+
+#31 [api runtime 8/9] COPY apps/api/alembic.ini ./alembic.ini
+#31 DONE 0.0s
+
+#32 [api runtime 9/9] COPY apps/api/alembic ./alembic
+#32 DONE 0.0s
+
+#33 [api] exporting to image
+#33 exporting layers
+#33 exporting layers 5.9s done
+#33 exporting manifest sha256:f01907ffee8dd4b22a4af7926f4a70d2e064d0d9e97ee199f345d97454ab40f3 done
+#33 exporting config sha256:9d07a7fcce80585d10e04a4f9f0c0350c5d7e68b7c05eb6eaccfb753555ed3f5 done
+#33 exporting attestation manifest sha256:dcff3ebbfad865c710e137510a23ab1ec25e6177bb434c05d5ba9a1a07a90007 0.0s done
+#33 exporting manifest list sha256:2c3966e655b1127d3e859617736b9e372f423dc863b3265a382d6918fc4c4fe4 done
+#33 naming to docker.io/library/hrms-api:fdb6039-20261028-r1 done
+#33 unpacking to docker.io/library/hrms-api:fdb6039-20261028-r1
+#33 unpacking to docker.io/library/hrms-api:fdb6039-20261028-r1 1.5s done
+#33 DONE 7.4s
+
+#34 [api] resolving provenance for metadata file
+#34 DONE 0.0s
+
+#25 [web runtime 3/5] RUN apk add --no-cache tzdata 2>/dev/null || true
+#25 CANCELED
+

@@ -1,0 +1,32 @@
+{
+  "baseline": "fdb60390c2f5d2a6b967f3e0e25a9da582bf7a1e",
+  "archive_sha256": "920caab72925bcddc81be4cb803f2cd02dcd5d6f606c38b58e74f8f3995805d7",
+  "backup": "/private/tmp/hrms-takeover-20261028/local-before-merge.tar.gz",
+  "added_cloud_files": [
+    "docs/design/business-closure-and-rule-execution-v1.md",
+    "docs/operations/takeover-check-results-2026-10-28.md",
+    "docs/operations/takeover-file-check-2026-10-28.json",
+    "docs/operations/takeover-readiness-2026-10-28.md",
+    "docs/planning/takeover-development-plan-2026-10-28.md",
+    "docs/requirements/writing-guidelines.md",
+    "docs/reviews/takeover-code-environment-audit-2026-10-28.md",
+    "docs/testing/takeover-audit/environment.json",
+    "docs/testing/takeover-audit/observations.json",
+    "docs/testing/takeover-audit/probe.py"
+  ],
+  "patch": "git apply --check 后应用，5 份文档文字补丁；AGENTS.md 原为未跟踪文件",
+  "retained_original_files": {
+    "HANDOVER.md": true,
+    "docs/testing/w18-attendance-settings-test-report.md": true,
+    "docs/testing/w18-attendance-settings-test-plan.md": true,
+    "docs/testing/scripts/w18_test_b.py": true,
+    "docs/testing/scripts/w18_test_a.py": true
+  },
+  "business_code_changed": false,
+  "commit_push_deploy": false,
+  "later_additions": [
+    "本地接手报告及测试证据",
+    "现有入口补充本次检查链接",
+    "AGENTS.md 补充用户指定本地 Safari 为主要测试浏览器"
+  ]
+}

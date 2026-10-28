@@ -74,3 +74,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsS http://localhost:8000/healthz || exit 1
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+ARG SOURCE_REVISION=unknown
+ARG SOURCE_MANIFEST_SHA256=unknown
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION \
+      io.hrms.source-manifest-sha256=$SOURCE_MANIFEST_SHA256

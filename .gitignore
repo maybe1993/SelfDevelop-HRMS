@@ -72,3 +72,14 @@ tmp/
 .idea/
 .vscode/
 *.swp
+# 接手原始资料与浏览器证据仅保留本地，避免上传口令或页面资料
+/本地继续工作资料-2026-10-28.zip
+/docs/testing/scripts/w18_test_a.py
+/docs/testing/scripts/w18_test_b.py
+/docs/testing/takeover/**/safari-*.png
+/docs/testing/takeover/**/safari-*-state.txt
+
+# 可入库的去敏发布测试输出（不包含运行配置）
+!/docs/testing/takeover/release-2026-10-28/api-tests.log
+!/docs/testing/takeover/release-2026-10-28/web-tests.log
+!/docs/testing/takeover/release-2026-10-28/build.log

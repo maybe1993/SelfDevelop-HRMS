@@ -1,0 +1,19 @@
+{
+  "environment": "cloud_workspace_not_test_server",
+  "python": "3.12.14",
+  "versions": {
+    "fastapi": "0.141.1",
+    "starlette": "1.6.0",
+    "pydantic": "2.13.4",
+    "sqlalchemy": "not_installed",
+    "pytest": "not_installed"
+  },
+  "source_sha256": {
+    "apps/api/app/api/auth.py": "f4bb12edb6f3c573d3749b5da8881e5e3c4b8c9b511b50d2c063336658be309e",
+    "apps/api/app/api/deps.py": "634669b6f3b4f1fe336493aea80a22e3819bc7fc33930d9700564c928cdcd85b",
+    "apps/api/app/api/payroll.py": "26fae29a3dcc705322e63484977c6516cc611ba0cbe1086aaa6bd08244e998d2",
+    "apps/api/app/api/attendance.py": "38d279dc485a3e30ebe35f7276509cca0e091cfc7f4ec745d965c50ac065e939",
+    "apps/api/app/main.py": "cea9d2b7bba703e268e29efe0ea05bd3754aa0fed374508e6cd2a2b077774aeb",
+    "apps/api/app/core/db.py": "bf55a80860f468332e276491f0f8016b2aa882460801616c38af7d8e0e0a16c6"
+  }
+}

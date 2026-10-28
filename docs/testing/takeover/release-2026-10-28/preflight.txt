@@ -1,0 +1,20 @@
+2026-10-28T13:55:39+08:00
+NAME              IMAGE                                                                     COMMAND                  SERVICE    CREATED       STATUS                 PORTS
+hrms-api-1        sha256:87de7fbae20678829b229e1c88dcb8e40bc8730f580487d0d0987b336bfd8bf7   "uvicorn app.main:ap…"   api        2 weeks ago   Up 2 weeks (healthy)   8000/tcp
+hrms-nginx-1      nginx:1.27-alpine                                                         "/docker-entrypoint.…"   nginx      3 weeks ago   Up 3 weeks (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+hrms-postgres-1   postgres:16-alpine                                                        "docker-entrypoint.s…"   postgres   3 weeks ago   Up 3 weeks (healthy)   5432/tcp
+hrms-redis-1      redis:7-alpine                                                            "docker-entrypoint.s…"   redis      3 weeks ago   Up 3 weeks (healthy)   6379/tcp
+hrms-web-1        hrms-web:latest                                                           "/docker-entrypoint.…"   web        2 weeks ago   Up 2 weeks (healthy)   80/tcp
+{'APP_ENV': 'development', 'COOKIE_SECURE': False}
+NAMES             STATUS                 PORTS
+hrms-api-1        Up 2 weeks (healthy)   8000/tcp
+hrms-web-1        Up 2 weeks (healthy)   80/tcp
+hrms-nginx-1      Up 3 weeks (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+hrms-postgres-1   Up 3 weeks (healthy)   5432/tcp
+hrms-redis-1      Up 3 weeks (healthy)   6379/tcp
+new-api-for-dev   Up 3 weeks             0.0.0.0:43000->3000/tcp, [::]:43000->3000/tcp
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda3        40G   20G   18G  52% /
+               total        used        free      shared  buff/cache   available
+Mem:           15070        1468         496          67       13509       13601
+Swap:           4095           0        4095

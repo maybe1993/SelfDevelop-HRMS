@@ -1,0 +1,5 @@
+密钥轮换步骤：protected_configuration_prepared
+密钥轮换步骤：database_role_updated
+密钥轮换步骤：services_restarted
+密钥轮换步骤：verified
+运行密钥已轮换，新连接有效，旧数据库及 Redis 口令已确认拒绝。

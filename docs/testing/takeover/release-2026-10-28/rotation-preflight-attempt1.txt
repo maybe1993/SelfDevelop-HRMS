@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "<stdin>", line 42, in <module>
+  File "<stdin>", line 35, in run
+RuntimeError: 命令未通过，当前步骤：preflight

@@ -1,0 +1,49 @@
+{
+  "mode": "in_memory_extracted_functions_not_full_application",
+  "findings": [
+    {
+      "id": "S04A",
+      "observed": {
+        "status": 403,
+        "code": "CSRF_TOKEN_MISMATCH",
+        "handler_reached": false
+      }
+    },
+    {
+      "id": "S04B",
+      "observed": {
+        "success_rows": 1,
+        "writes_in_core": 0
+      }
+    },
+    {
+      "id": "S02",
+      "observed": {
+        "current_session_exists": false,
+        "other_session_exists": true
+      }
+    },
+    {
+      "id": "S03",
+      "observed": {
+        "business_permission_granted": true
+      }
+    },
+    {
+      "id": "S01",
+      "observed": {
+        "allowed_departments": [
+          1
+        ],
+        "returned_employee_department": 2,
+        "payroll_detail_returned": true
+      }
+    },
+    {
+      "id": "S05",
+      "observed": {
+        "two_clients_resolve_same_key": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "browser": "本地 Safari",
+  "version": {
+    "CFBundleShortVersionString": "27.0.1",
+    "CFBundleVersion": "22625.1.29.11.28"
+  },
+  "screenshots_pixels_including_browser_chrome": {
+    "safari-employee-attendance.png": [
+      4718592,
+      4292935744
+    ],
+    "safari-employee-request-form.png": [
+      4718592,
+      4292935744
+    ],
+    "safari-admin-period-restored.png": [
+      4718592,
+      4292935744
+    ],
+    "safari-login.png": [
+      4718592,
+      4292935744
+    ]
+  },
+  "css_viewport_and_zoom": "NOT VERIFIED",
+  "accounts_logged_in": [
+    "admin",
+    "E002"
+  ],
+  "employee_actions": [
+    "打开员工中心",
+    "切换我的考勤",
+    "切换我的申请",
+    "打开申请弹窗后关闭，未提交"
+  ],
+  "credentials": "仅从已授权的历史资料读取，交付记录不含口令",
+  "period_restore": "id=1, locked=false，已通过只读查询确认",
+  "scope": "基础页面检查，非全部功能验收"
+}

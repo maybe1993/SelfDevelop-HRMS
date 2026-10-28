@@ -1,0 +1,92 @@
+{
+  "status": "PASS",
+  "scope": "本次部署与运行密钥整改；非完整业务验收",
+  "release": "fdb6039-20261028-r1",
+  "source_manifest_sha256": "f6a27a0ccc6675e2fa6209954e7d6cece94fe94a8d9cbf56833899037fe37e2a",
+  "services": {
+    "hrms-api-1": {
+      "id": "dab56d614fc297805a87f582cbbdd78c7a52646d1fb892029c52c6bb3252c0bd",
+      "image": "sha256:e4685daa06e36eb5e66cc57f31edb621676709209b9f9cc47b27c11af86b27cb",
+      "health": "healthy"
+    },
+    "hrms-web-1": {
+      "id": "9d333978e5da13c9972c70c3f4633e8b28bb1752bfbc231d0def273166d041bf",
+      "image": "sha256:f1eaa2facdd89ab76cfc5704fc4f0eb567e7fce571774195e64f0fa60419aa41",
+      "health": "healthy"
+    },
+    "hrms-postgres-1": {
+      "id": "bc3415543a7ad57f554c719abea462942dc760f3d3aa049ab58ae8012da8e2ba",
+      "image": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+      "health": "healthy"
+    },
+    "hrms-redis-1": {
+      "id": "3194bf1d870c2b58729eefcaf53f40ca5f5cbae2824b0014b8aa016a5275b85d",
+      "image": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+      "health": "healthy"
+    },
+    "hrms-nginx-1": {
+      "id": "869b23f4a12519175ca1fcf819dcec1d05d7559bdf2f5cee9961c12cfc1a4690",
+      "image": "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10",
+      "health": "healthy"
+    }
+  },
+  "http": {
+    "/": 200,
+    "/healthz": 200,
+    "/readyz": 200
+  },
+  "migration": "0016_w18_att_settings (head)",
+  "runtime_source_changes": [],
+  "repeat_activation_preserved_container_ids": true,
+  "new_api_container_unchanged": true,
+  "host_nginx_active": true,
+  "temporary_test_containers_remaining": 0,
+  "retired_image": {
+    "image": "sha256:bd3e4cd8b228aab2ff93aa4a9c5a1b64b772327d5ecf44a905c33661e8c956b9",
+    "repo_tags": [
+      "hrms-api:latest"
+    ],
+    "repo_digests": [
+      "hrms-api@sha256:bd3e4cd8b228aab2ff93aa4a9c5a1b64b772327d5ecf44a905c33661e8c956b9"
+    ],
+    "application_secret_names": [
+      "CSRF_SECRET",
+      "POSTGRES_PASSWORD",
+      "SECRET_KEY",
+      "REDIS_PASSWORD"
+    ],
+    "external_copies": "NOT VERIFIED",
+    "removed_from_current_daemon": true
+  },
+  "rotation": {
+    "status": "PASS",
+    "phase": "verified",
+    "changed_names": [
+      "POSTGRES_PASSWORD",
+      "DATABASE_URL",
+      "REDIS_PASSWORD",
+      "REDIS_URL",
+      "SECRET_KEY",
+      "CSRF_SECRET"
+    ],
+    "updated_at_utc": "2026-10-28T06:19:53.629532+00:00",
+    "checks": {
+      "new_database_auth": true,
+      "new_redis_auth": true,
+      "old_database_password_rejected": true,
+      "old_redis_password_rejected": true,
+      "application_keys_changed": true
+    },
+    "sessions_require_login": true,
+    "session_revocation": {
+      "revoked_counts": {
+        "session:*": 1,
+        "csrf:*": 1
+      },
+      "old_login_keys_remaining": 0,
+      "revocation_persisted": true,
+      "persistence_last_save": "2026-10-28T14:31:46"
+    }
+  },
+  "checked_at_utc": "2026-10-28T06:31:53.146910+00:00"
+}

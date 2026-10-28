@@ -1,0 +1,22 @@
+错误镜像记录已被部署入口拒绝，服务和配置未变化。
+源码清单核对通过
+ Container hrms-api-1  Recreate
+ Container hrms-web-1  Recreate
+ Container hrms-web-1  Recreated
+ Container hrms-api-1  Recreated
+ Container hrms-web-1  Starting
+ Container hrms-api-1  Starting
+ Container hrms-web-1  Started
+ Container hrms-api-1  Started
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/10/28 06:18:11 [notice] 461684#461684: signal process started
+{"status":"ok"}{"status":"ok","checks":{"database":"ok","redis":"ok"}}新镜像已启用；请继续 Safari 双账号检查。
+NAME              IMAGE                          COMMAND                  SERVICE    CREATED          STATUS                   PORTS
+hrms-api-1        hrms-api:fdb6039-20261028-r1   "uvicorn app.main:ap…"   api        10 seconds ago   Up 8 seconds (healthy)   8000/tcp
+hrms-nginx-1      nginx:1.27-alpine              "/docker-entrypoint.…"   nginx      3 weeks ago      Up 3 weeks (healthy)     0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+hrms-postgres-1   postgres:16-alpine             "docker-entrypoint.s…"   postgres   3 weeks ago      Up 3 weeks (healthy)     5432/tcp
+hrms-redis-1      redis:7-alpine                 "docker-entrypoint.s…"   redis      3 weeks ago      Up 3 weeks (healthy)     6379/tcp
+hrms-web-1        hrms-web:fdb6039-20261028-r1   "/docker-entrypoint.…"   web        10 seconds ago   Up 8 seconds (healthy)   80/tcp

@@ -1,9 +1,14 @@
 # 自研人事管理系统（HRMS）
 
-自主代码开发的 Web 人事管理系统，覆盖 **人事管理、考勤管理、薪资管理、社保福利管理、培训管理** 五大业务模块，内置可配置的**审批流程引擎**。系统区分**员工端**与 **HR 独立后台**，核心业务规则全部配置化。
+> 后续实施已完成（2026-10-28）：干净版本 fdb6039-20261028-r1 已启用，后端两模式各 744 项及前端 94 项通过，Safari 双账号已检查，运行密钥及旧镜像已处理。范围和证据见[部署整改交付记录](./docs/operations/deployment-release-2026-10-28.md)。下文保留此前检查范围。
 
-> 📌 **项目状态：文档阶段（Gate 0/1），尚无业务代码、尚未部署、尚未推送远程仓库。**
-> 依据 `IDEA.md` 的流程要求：需求确认 → 方案设计 → 评审 → 开发 → 测试 → 验收，**技术选型需经用户确认后才开工**。
+> 本地继续检查（2026-10-28）：云端资料已合并；服务器源码核对及独立空库的 742 项原有测试通过，镜像复现问题仍 OPEN。浏览器以本地 Safari 为主；当前结果和限制见[本地接手报告](./docs/operations/local-takeover-results-2026-10-28.md)。下文保留各阶段的原检查范围。
+
+自主开发的人事管理系统，覆盖 **人事管理、考勤管理、薪资管理、社保福利管理、培训管理** 五大业务模块，支持配置审批流程。系统区分**员工端**与 **HR 独立后台**，以 HR 能在页面维护业务规则为目标，部分设置参与实际计算的能力仍需补齐。
+
+> **当前情况（2026-10-28）**：主要模块已有实现，GitHub 已保存至 W18。本次已核对上传的项目与交接资料，195 个已入库文件全部一致；服务器当前运行情况和原有测试尚未重新检查。
+> 先读[接手核对结果](./docs/operations/takeover-check-results-2026-10-28.md)，了解已完成、仍有问题和待验证的内容。旧测试通过不等于全部需求已经验收。
+> 项目所有页面、返回提示和文档采用[通俗文字约定](./docs/requirements/writing-guidelines.md)。
 
 ---
 
@@ -20,14 +25,14 @@
 |---|---|
 | [`docs/requirements/PRD-v1.md`](./docs/requirements/PRD-v1.md) | 产品需求规格 |
 | [`docs/requirements/user-stories.md`](./docs/requirements/user-stories.md) | 用户故事与优先级 Backlog |
-| [`docs/requirements/open-questions.md`](./docs/requirements/open-questions.md) | **待用户决策问题清单（阻塞开工）** |
+| [`docs/requirements/open-questions.md`](./docs/requirements/open-questions.md) | 历史待确认事项，需结合最新交接记录核对 |
 | [`docs/requirements/ai-change-governance.md`](./docs/requirements/ai-change-governance.md) | AI 变更治理红线 |
 
 ### 方案设计（Gate 1）
 | 文档 | 内容 |
 |---|---|
 | [`docs/adr/ADR-000-phase1-baseline.md`](./docs/adr/ADR-000-phase1-baseline.md) | 阶段基线与边界 |
-| [`docs/adr/ADR-001-technology-stack.md`](./docs/adr/ADR-001-technology-stack.md) | **技术选型（待确认）** |
+| [`docs/adr/ADR-001-technology-stack.md`](./docs/adr/ADR-001-technology-stack.md) | 已确认的开发方案及选择依据 |
 | [`docs/design/domain-model-and-workflow.md`](./docs/design/domain-model-and-workflow.md) | 领域模型 + 业务不变式 |
 | [`docs/design/rbac-and-security-design.md`](./docs/design/rbac-and-security-design.md) | 功能/数据权限 + 字段脱敏 + 审计 |
 | [`docs/design/approval-engine.md`](./docs/design/approval-engine.md) | 可配置审批流引擎 |
@@ -84,7 +89,7 @@
 
 ---
 
-## 技术选型（推荐方案，待确认）
+## 开发方案（历史记录已确认）
 
 模块化单体：Python 3.12 + FastAPI + PostgreSQL 16 + Celery/Redis + React 18 + Ant Design 5 + Nginx（全部容器化）。
 

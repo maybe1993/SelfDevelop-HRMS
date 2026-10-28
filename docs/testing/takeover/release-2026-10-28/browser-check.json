@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "scope": "新发布的基础登录、设置列表与员工页面检查；非完整业务验收",
+  "browser": "本地 Safari",
+  "version": "27.0.1",
+  "zoom_observation": "显示菜单的实际大小为 disabled；本轮未改变缩放",
+  "css_viewport": "NOT VERIFIED",
+  "screenshots_pixels_including_browser_chrome": {
+    "safari-admin-settings.png": [
+      4718592,
+      4292935744
+    ],
+    "safari-employee-attendance.png": [
+      4718592,
+      4292935744
+    ],
+    "safari-employee-request.png": [
+      4718592,
+      4292935744
+    ],
+    "safari-old-session-expired.png": [
+      4718592,
+      4292935744
+    ]
+  },
+  "old_login_rejected": true,
+  "admin": [
+    "重新登录",
+    "工作台",
+    "考勤设置10页签",
+    "考勤周期保持未锁定"
+  ],
+  "E002": [
+    "重新登录",
+    "员工中心",
+    "本人考勤明细",
+    "我的申请",
+    "打开申请弹窗后取消，未提交"
+  ],
+  "direct_manager_scenario": "NOT RUN；本次未改审批逻辑"
+}

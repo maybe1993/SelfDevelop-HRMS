@@ -77,6 +77,9 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/api.Dockerfile
+      args:
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+        SOURCE_MANIFEST_SHA256: ${SOURCE_MANIFEST_SHA256:-unknown}
     image: hrms-api:${IMAGE_TAG:-latest}
     restart: unless-stopped
     env_file: ${HRMS_ROOT:-..}/.env
@@ -106,6 +109,9 @@ services:
     build:
       context: ..
       dockerfile: infra/docker/web.Dockerfile
+      args:
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
+        SOURCE_MANIFEST_SHA256: ${SOURCE_MANIFEST_SHA256:-unknown}
     image: hrms-web:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:

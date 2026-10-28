@@ -21,15 +21,18 @@ def get_engine() -> AsyncEngine:
     global _engine
     if _engine is None:
         settings = get_settings()
+        pool_options = (
+            {"poolclass": NullPool}
+            if settings.is_production
+            else {"pool_size": 10, "max_overflow": 10}
+        )
         _engine = create_async_engine(
             settings.DATABASE_URL,
             pool_pre_ping=True,      # 避免使用已断开的连接
-            pool_size=10,
-            max_overflow=10,
             pool_recycle=1800,
-            poolclass=NullPool if settings.is_production else None,
             echo=settings.DEBUG,
             future=True,
+            **pool_options,
         )
     return _engine
 

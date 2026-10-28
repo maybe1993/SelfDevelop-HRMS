@@ -1,0 +1,54 @@
+{
+  "source": "user_uploaded_zip",
+  "zip_sha256": "1e34daf1022f1619f6bf32898277e27f33e46ff68732e0a7a9e4154f11ff4a32",
+  "head": "fdb60390c2f5d2a6b967f3e0e25a9da582bf7a1e",
+  "tracked_files_compared": 195,
+  "identical_files": 195,
+  "files": [
+    {
+      "file": "AGENTS.md",
+      "source_sha256": "27f7a190f0428b71596048f83a1d5959c926567ec3583dcc8b78dfe43b347f07",
+      "copied_without_changes": true,
+      "current_sha256": "b66390f28245123133a853e11386d2ff2c5d12d618e03c52d1a66a7a5bec856a",
+      "unchanged_since_copy": false,
+      "note": "original retained in separate upload copy; appended current user writing requirement and reading guidance"
+    },
+    {
+      "file": "HANDOVER.md",
+      "source_sha256": "2de566c74dc3905f1fea8d2dd9179b06c459fa2ae631181d233354d2b1f93bfc",
+      "copied_without_changes": true,
+      "current_sha256": "2de566c74dc3905f1fea8d2dd9179b06c459fa2ae631181d233354d2b1f93bfc",
+      "unchanged_since_copy": true
+    },
+    {
+      "file": "docs/testing/w18-attendance-settings-test-plan.md",
+      "source_sha256": "8631831a1959ad400a2afffca038dc5e76d41e85c1be1475b829c1289b66dc71",
+      "copied_without_changes": true,
+      "current_sha256": "8631831a1959ad400a2afffca038dc5e76d41e85c1be1475b829c1289b66dc71",
+      "unchanged_since_copy": true
+    },
+    {
+      "file": "docs/testing/w18-attendance-settings-test-report.md",
+      "source_sha256": "b6ff41f957dca5b718a07f0d1df6d5f5e3f87a16b6d5873a2dfc952e133f9e8c",
+      "copied_without_changes": true,
+      "current_sha256": "b6ff41f957dca5b718a07f0d1df6d5f5e3f87a16b6d5873a2dfc952e133f9e8c",
+      "unchanged_since_copy": true
+    },
+    {
+      "file": "docs/testing/scripts/w18_test_a.py",
+      "source_sha256": "74211ec8ba5a3251ce1573ac378fe83300e443f9fc1ee8b8b75796f63cff6839",
+      "copied_without_changes": false,
+      "reason": "contains_hardcoded_test_password_and_changes_database; retained_only_in_separate_upload_copy"
+    },
+    {
+      "file": "docs/testing/scripts/w18_test_b.py",
+      "source_sha256": "cb163f8cd3537f68c16d634f240be369e315189b9d349acd982ed386269d0a41",
+      "copied_without_changes": false,
+      "reason": "contains_hardcoded_test_password_and_changes_database; retained_only_in_separate_upload_copy"
+    }
+  ],
+  "server_rechecked": false,
+  "tests_rerun": false,
+  "comparison_target": "committed_HEAD_not_document_edits_after_import",
+  "different_files": []
+}

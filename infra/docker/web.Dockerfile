@@ -22,7 +22,7 @@ FROM nginx:1.27-alpine AS runtime
 
 RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g' \
         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
-RUN apk add --no-cache tzdata 2>/dev/null || true
+RUN test -f /usr/share/zoneinfo/Asia/Shanghai || apk add --no-cache tzdata
 
 ENV TZ=Asia/Shanghai
 
@@ -34,3 +34,8 @@ EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
+
+ARG SOURCE_REVISION=unknown
+ARG SOURCE_MANIFEST_SHA256=unknown
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION \
+      io.hrms.source-manifest-sha256=$SOURCE_MANIFEST_SHA256

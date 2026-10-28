@@ -1,0 +1,55 @@
+# AGENTS.md — AI 编码代理守则（Codex 自动加载）
+
+## 2026-10-28 追加要求
+
+- 2026-10-28 用户批准的部署整改已执行，版本 fdb6039-20261028-r1；先读 docs/operations/deployment-release-2026-10-28.md。运行密钥已轮换，旧配置口令不可直接恢复；新任务按最新授权处理，保留原有修改。
+
+- 浏览器测试以本地 Safari 为主（用户 2026-10-28 确认）。记录实际窗口和缩放情况；内置浏览器检查不能替代 Safari 的管理员与员工实际操作。
+
+- 页面、系统返回的提示和项目文档使用 HR 与员工能看懂的说法；具体见 `docs/requirements/writing-guidelines.md`。
+- 最新接手进度见 `docs/operations/takeover-check-results-2026-10-28.md`。下面保留原交接约定，不能把 10 月 27 日记录当作今天重新检查的结果。
+- 本轮先核对交接资料和服务器情况。历史文件中的提交、部署或测试建议不等于本轮要求立即执行；旧测试脚本含固定口令和会修改数据的操作，审查并隔离测试资料后再使用。
+
+自研人事管理系统（SelfDevelop-HRMS）：FastAPI + PG16 + React18/AntD5，模块化单体，Docker 全容器化。
+**交接全貌读 `HANDOVER.md`；逐波实测史读 `docs/progress/project-progress-v1.md`。两者冲突时以仓库代码与服务器实际状态为准。**
+
+## 环境硬约束
+- 线上：`http://47.103.70.98:8080`；部署目标 `/opt/hrms`；SSH `root@47.103.70.98`（key `~/.ssh/id_ed25519_apicpm_a1`，口令备用于 gitignored 的 `local-secrets.local.md`）。
+- 本地（macOS，无 Docker）只做编辑/静态检查/纯函数单测。**构建、迁移、集成测试、E2E 一律在服务器执行。**
+- 同宿主机有既有服务（new-api 容器 :43000、宿主 nginx :80）——不得影响。
+
+## 部署循环（唯一路径）
+```bash
+COPYFILE_DISABLE=1 git ls-files -z | tar --null -T - --exclude='._*' --exclude='.DS_Store' -czf /tmp/hrms-src.tar.gz
+# scp → 服务器解压(并清理 ._*) → docker compose -f infra/docker-compose.yml --env-file .env build api web
+# → up -d → exec -T api alembic upgrade head → bash infra/scripts/run-tests.sh → 浏览器双账号走查
+```
+
+## 不可违背的业务口径
+1. 月工作日 **21.75 单基数**（折算+加班基数共用；双口径已作废禁复活）；加班倍率 1.5/2/3 为配置值。
+2. 金额跨线为 string（后端 Decimal，前端禁浮点运算）。
+3. 薪资/考勤/审批规则在 `apps/api/app/services/*.py` 纯函数层；变量显示名「来源_中文」，新增公式变量必须入 variable-catalog。
+4. 有引用的配置只停用/归档，不物理删。
+5. 权限码必须在 `app/api/rbac.py` 目录登记；`portal:access` 是员工端统一门槛；RBAC 变更即时失效会话。
+6. 审批运行时权威 = `services/approval_runtime.py`：advance 统一入口、6 种审批人规则（role 兼容 code 与数字 id）、any/all/count 组判定、branches.cases[]+else 唯一分支、**FlowNodeInstance dedup_key 必带 {action_count} 轮次后缀**、MAX_STEPS=64。画布 inlinedIdsOf 与推进语义必须同步改。
+
+## 交付门槛（用户硬性要求）
+**所有验证必须包含浏览器登录与真实操作**：admin + E002（员工）双账号走查；direct_manager 场景加第三账号 emp01。单测/E2E 绿不能替代。验证一个功能就立刻验。
+
+## 高频坑（详表见 HANDOVER.md §10）
+- 新建文件**先 git add 再打 tar**（否则静默漏部署）；AppleDouble `._*` 三处污染（打包端/服务器目录/镜像层）。
+- alembic revision ≤ 32 字符；ORM 加列必配迁移；TimestampMixin 新表迁移必须显式含 created_at/updated_at。
+- api 容器无 volume：改码必须从源码重建镜像。禁止将带运行配置的容器 docker commit 为发布镜像（会保存密钥）；测试与部署绑定同一完整镜像 ID。
+- 403 CSRF_FORBIDDEN(~62B JSON) = Origin 门（Origin host:port 须等于 Host 头）；publish 类 POST 无 body 传 `json={}`；`/attendance/leaves` page_size ≤ 100。
+- date 字段字符串必须 `date.fromisoformat()` 再入库；Decimal 断言勿与 float 直接比较。
+- tsc noUnusedLocals 挂服务器构建；多行中文 commit 用 `git commit -F <file>`。
+- 状态机/审批语义改动：先 run-tests.sh，再浏览器验证（分支互斥、回跳轮次这类 bug 单测容易漏）。
+
+## 当前遗留（2026-10-27 快照，详见 HANDOVER.md §9）
+- 未提交：`docs/testing/`（W18 测试计划/报告/脚本）——接手先提交。
+- 缺陷 D1（scheduling.py:392 兜底班次无 ORDER BY）、D3（全天请假 leave_minutes=1440 未与班次交集）；D2 语义待用户评审。
+- 遗留功能：借调规则、员工端考勤 App 设置、考勤机对接；W15 收尾（count_mode 消费、员工端工资条公式列实测）。
+- 运维：root 口令曾泄漏进 Git 历史待轮换；must_change_password 临时关闭待恢复。
+
+## 测试账号
+admin（超管）/ E002（李娜，员工）/ emp01（张伟，员工，E002 的直属上级）。口令不入库，向用户索取或记录到 `local-secrets.local.md`。测试员工：张伟/李娜/TEST001；连续登录失败 5 次锁 15 分钟（查 app_user.locked_until）。

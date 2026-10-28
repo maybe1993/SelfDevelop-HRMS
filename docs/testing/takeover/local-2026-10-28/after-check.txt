@@ -1,0 +1,7 @@
+BEGIN
+ id |    name    | locked 
+----+------------+--------
+  1 | 自然月周期 | f
+(1 row)
+
+COMMIT

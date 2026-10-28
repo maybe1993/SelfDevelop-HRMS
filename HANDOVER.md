@@ -1,0 +1,311 @@
+# 自研人事系统（SelfDevelop-HRMS）交接文档
+
+> **文档目的**：让任何一位新接手的 AI 编码代理（Codex 等）或工程师，在不翻阅历史聊天记录的情况下，完整、无误地接管本项目。
+> **整理日期**：2026-10-27（基于当天对仓库、服务器、会话历史的实际核查，全部数据为实测回读，非凭记忆）
+> **权威顺序**：业务范围与流程以 `docs/project-master-plan.md` 为准 → 当前可验证事实以 `docs/progress/project-progress-v1.md` 为准 → 交接操作以本文件为准。三者冲突时，以上游仓库实际代码与服务器实际状态为准。
+
+---
+
+## 1. 项目是什么
+
+自主代码开发的 Web 人事管理系统（区别于此前基于明道云 HAP 的搭建方案），覆盖五大业务模块 + 一个可配置审批流引擎：
+
+- **人事管理**（组织架构、花名册、档案、入转调离、合同全生命周期）
+- **考勤管理**（多班次/倒班排班、制造业场景、加班/请假/补卡、外部导入接口）
+- **薪资管理**（可配置薪资项/公式、月薪/年薪/计时/计件、个税专项扣除、算薪联动考勤与社保、工资条）
+- **社保福利**（参保地政策、员工参保、算薪联动）
+- **培训管理**（课程/计划/报名、题库、随机组卷、在线考试）
+- **审批流引擎**（多级/条件分支/会签或签/撤回催办/重新提交，全类型可视化设计器）
+- **员工端**（员工自助中心 /portal）+ **HR 后台**（权限门控）
+
+原始目标见 `IDEA.md`；**MVP 明确排除**：打卡机硬件协议、银行代发真实对接、税务/社保申报对接、电子签章、手机 App、多租户 SaaS。
+
+**用户核心要求（贯穿全程，不可违背）**：
+1. 核心业务规则全部由 HR 在界面配置，不硬编码；
+2. 考勤数据外部导入，预留外部 App/设备接口（HMAC 签名 + 防重放 + 三级幂等 + 字段映射 + 对账回执）；
+3. 界面必须友好易用，不得交付"能跑但难用"的后台；
+4. **部署与测试全部在服务器**（本地禁止装 Docker/数据库/起服务）；
+5. 凭据绝不入库。
+
+---
+
+## 2. 当前状态快照（2026-10-27 实测）
+
+| 项 | 状态 |
+|---|---|
+| **交付进度** | W0–W18 全部完成并上线（W9 起为"上线后按用户反馈逐波整改"模式，W10–W18 每波均为用户实测反馈驱动） |
+| **线上入口** | `http://47.103.70.98:8080`（web=200，/healthz=200，当日实测） |
+| **容器** | hrms-api-1 / hrms-web-1 / hrms-nginx-1 / hrms-postgres-1 / hrms-redis-1 全部 healthy |
+| **数据库迁移** | alembic head = `0016_w18_att_settings`（0001→0016 共 16 个迁移，服务器实测 current 一致） |
+| **测试基线** | 服务器 `run-tests.sh` **742 passed**（后端 pytest；前端 vitest 94+ 在 web 容器内） |
+| **Git** | `main` 分支 @ `fdb6039`（feat(W18): 考勤设置对标 iHR360），共 157 commits，已推 GitHub |
+| **未提交内容** | ⚠️ `docs/testing/`（W18 测试计划/报告/脚本 3 项）**尚未 git add + commit** —— 接手后第一件事就是把它提交，避免丢失 |
+| **远程仓库** | `https://github.com/maybe1993/SelfDevelop-HRMS`（私有） |
+
+---
+
+## 3. 仓库结构导览
+
+```
+自研人事系统/
+├── IDEA.md                    # 项目目标原始输入（用户手写需求）
+├── HANDOVER.md                # 本文件
+├── apps/
+│   ├── api/                   # FastAPI 后端（Python 3.12）
+│   │   ├── app/
+│   │   │   ├── api/           # 14 个路由模块：auth/org/employee/hr/flow/rbac/
+│   │   │   │                  #   payroll/insurance/training/attendance/
+│   │   │   │                  #   attendance_schedule/attendance_settings/scheduling/employee
+│   │   │   ├── services/      # 24 个纯函数服务（业务规则核心，全部可单测）
+│   │   │   │                  #   payroll_calc / payroll_tax / payroll_insurance /
+│   │   │   │                  #   attendance_rules / attendance_calc / overtime_engine /
+│   │   │   │                  #   leave_quota / exam_generator / expr(表达式引擎) /
+│   │   │   │                  #   approval_runtime(审批运行时权威) / approval_routing(旧兼容) /
+│   │   │   │                  #   approval_template(校验器) / attendance_import(外部导入契约) ...
+│   │   │   ├── models/        # SQLAlchemy ORM（async）
+│   │   │   ├── schemas/       # Pydantic In/Out
+│   │   │   └── core/          # config/db/security/session
+│   │   ├── alembic/versions/  # 0001_baseline → 0016_w18_att_settings
+│   │   └── tests/             # 30 个测试文件（含 e2e_acceptance_w9.py 全链路 26 断言）
+│   └── web/                   # React 18 + AntD 5 + Vite（tsc strict）
+│       └── src/pages/         # 22 个页面（AppShell.tsx 做权限码级菜单显隐）
+├── infra/
+│   ├── docker-compose.yml     # 5 服务（api/web/nginx/postgres/redis），命令必须 --env-file .env
+│   ├── docker/                # api.Dockerfile / web.Dockerfile（多阶段、非 root、资源限额）
+│   ├── nginx/                 # hrms.conf / web.conf
+│   └── scripts/               # deploy.sh / run-tests.sh（bind mount 挂测试，不打进生产镜像）
+├── scripts/                   # clean_appledouble.sh / find_nullbytes.sh / diag_flow14.py（审批路由复现）
+├── docs/
+│   ├── requirements/          # PRD-v1 / user-stories / open-questions / ai-change-governance
+│   ├── adr/                   # ADR-000 阶段基线 / ADR-001 技术选型
+│   ├── design/                # 领域模型 / RBAC 安全 / 审批引擎 / 考勤导入契约 / 薪资引擎 / 前端设计 / 运行时基线 / 表达式黄金用例
+│   ├── progress/              # ★ project-progress-v1.md（V1-V82 逐条实测记录 + W10-W18 全史）+ w14-training-benchmark-plan.md
+│   ├── testing/               # ★ 未提交！W18 测试计划/报告 + scripts/（w18_test_a.py / w18_test_b.py）
+│   ├── reviews/               # Gate 0/1 评审记录
+│   └── project-master-plan.md # ★ 主计划（波次/门禁/环境实测）
+└── local-secrets.local.md     # 凭据文件（.gitignore 排除，绝不入库）
+```
+
+后端 api+services 共约 1.56 万行；前端 42 个 TS/TSX 文件。
+
+---
+
+## 4. 技术架构与运行拓扑
+
+- **后端**：Python 3.12 + FastAPI + SQLAlchemy (async, asyncpg) + PostgreSQL 16 + Redis。算薪/考勤/审批等业务规则全部在 `app/services/*.py` 纯函数层，端点薄。
+- **前端**：React 18 + Ant Design 5 + Vite + TypeScript strict（`noUnusedLocals` 开启，未用导入会挂服务器构建）。**金额跨线传输一律为 string**（后端 Decimal），前端禁止对金额做浮点运算。
+- **表达式求值**：`services/expr.py` 白名单 AST，禁 eval/exec（W2 曾修复 4 个"看起来对"的解析缺陷：or 求值错、右结合、not 优先级、COALESCE 失效——每个计算引擎必须配黄金数值用例）。
+- **认证/安全**：argon2 密码哈希、会话 Cookie + CSRF 双门（Origin 门 + double-submit，见 §11）、防账号枚举、登录失败 5 次锁 15 分钟、RBAC 改动即时失效全角色用户会话。
+- **部署拓扑**（47.103.70.98，阿里云 ecs.e-c1m4.xlarge 经济型 4C/14G，cn-shanghai）：
+  - 唯一对外入口 `:8080`（宿主机 80 被既有 nginx 占用；43000 被既有 `new-api-for-dev` 容器占用——**两者均不得影响**）；
+  - postgres/redis **零端口暴露**（仅容器网络内可达）；所有容器设 CPU/内存限额；
+  - 代码目录 `/opt/hrms`；服务器 `.env` 为运行时权威配置（gitignored，改配置须同步该文件并重建容器）。
+- **本地环境**：macOS arm64、无 Docker。**禁止**本地起任何服务；本地只做编辑、静态检查、纯函数单测。类型门槛 = 服务器 `docker compose build web` 内的 `tsc -b`。
+
+---
+
+## 5. 交付波次全史（W0 → W18）
+
+每个波次的标准：真实跑测试 → 服务器 Docker 验证 → 浏览器双账号走查 → 进度文档留痕 → 提交推送。**"代码写完" ≠ "完成"。**
+
+| 波次 | 日期 | 代表提交 | 内容 | 服务器测试 |
+|---|---|---|---|---|
+| Gate 0/1 | 10-05 | 60a4251 | PRD/用户故事/8 份设计文档/ADR/评审记录；用户确认技术选型并授权开工（Gate 2） | — |
+| W0 工程基座 | 10-05 | 4a29821 | monorepo + Dockerfile + compose + 健康检查 + 测试脚本；修 7 个部署缺陷 | 62 |
+| W1 系统基座 | 10-05 | 3e6ff22→bce5519 | 认证/会话/CSRF/组织树(INV-001 成环检测)/员工 API；修 5 个安全缺陷（空 Cookie、账号枚举、假 200、登录被 CSRF 拦、容器 502） | 128 |
+| W2 审批引擎 | 10-05 | a48ab15→841cffb | 状态机/会签判定/受限表达式引擎(45+ 用例)/模板校验/迁移 0003；修 4 个表达式求值缺陷 | 240 |
+| 前端骨架 | 10-05 | d28f0c4 | React+AntD 管理界面骨架 | 240+12 |
+| W3 人事 | 10-05 | f88aa1d→c5b1c39 | 生命周期规则/合同到期预警/花名册+档案页 | 446+94 |
+| W4 考勤 | 10-05 | 1e92b12→3516b97 | 考勤规则引擎(黄金用例)/外部导入契约(HMAC+幂等+映射+对账)/导入 API+五步向导前端 | 533+40 |
+| W5 薪资 | 10-06 | dcc19c2→b584bba | 个税+社保折算引擎/薪资项编排/算薪任务(试算/锁定/调整)/21.75 单基数统一/工资条发放/薪资前端 | 614→671 |
+| W6 社保 | 10-06 | f7f9738→b34dfd3 | 参保地政策(生效版本化)/员工参保(区间制)/算薪联动 CLAMP/五险公积金拆分修混算/前端三 Tab | 631 |
+| W7 培训 | 10-06 | c585078→dbb77fc | 随机组卷引擎(500 seed 均匀性验收)/课程计划题库 API/培训前端 | 642 |
+| W8 员工端 | 10-06 | 026e5fc→e91b0c6 | /my/* 自助 API(数据范围强制本人)/员工中心五 Tab/flow_node_instance 迁移漂移修复 | 642 |
+| W9 集成验收 | 10-06 | f9e74ce + 112591e | 全链路 E2E 26 断言全过(ACCEPTANCE_ALL_PASS)；权限管理补强(权限目录+portal:access+入口收敛) | 650 |
+| W10 后台补全 | 10-06 | 0a99919 | 7 项用户反馈：RBAC 双 Tab/花名册详情/批量建号(首登强改密)/流程设计器/制造业考勤(排班+节假日+请假重算) | 684 |
+| W11 反馈 11 项 | 10-07 | 7832fb8 | 合同台账/薪资项维护+变量目录/培训员工端/社保编辑/FlowCanvas 可视化/班次多类型/假期 CRUD/考勤总表 | 684 |
+| W12 反馈 13 项 | 10-07 | 9db51c2 | 公式编辑 Modal/取消发布/试卷 Tab/员工培训台/条件分支引擎(approval_routing)/班次独立页/考勤日报 5 Tab | 697 |
+| W13 反馈 13 项 | 10-07 | 7966219 | 跨日班次(归属日)/假期额度(司龄分档+调休换算)/公休/加班规则 v1/月报/多课程/在线考试/出差外出 | 697 |
+| W14 反馈 11 项 | 10-07 | f421b8d | 班次编辑+启用/菜单权限码级显隐/额度校验/14 类申请映射/钉钉风画布/试卷手动建/判断题规范化/考试次数 | 697 |
+| W15 考勤对标 | 10-07~08 | 55b117e→5302fb8 | **加班规则 v2 引擎**(4 场景判定/6 场景归属日/满减休息/范围优先级，29 单测)/迁移 0015(8 新表+25 列)/审批多分支树/公式中文名/多选题修复；续：v2 表单、8 组考勤设置 API、8-Tab 设置页 | 742 |
+| W16 三项反馈 | 10-08 | a45c4c0 | 考勤设置全 CRUD 补全/加班规则启停/**审批引擎对标明道云**（新建 approval_runtime.py 统一运行时：direct_manager 等 6 种审批人规则、组判定、自动通过、撤回/催办/重新提交） | 742 |
+| W17 树状画布 | 10-08 | dba99be+520fd55 | TreeCanvas 递归渲染（分流线+分支列并排+目标节点内联，与运行时推进语义严格一致）；期间 SSH 断连 40 分钟处置 | 742 |
+| W18 考勤设置实测 | 10-09 | fdb6039 | 登录 iHR360 测试环境逐项实测 19 个设置项→迁移 0016(30+ 列+综合工时/公出规则 2 新表)/周期锁定语义/前端 8→10 Tab | 742 |
+| W18 验证 | 10-09 | （未提交 docs/testing/） | A 线计算联动 27/27 + B 线设置语义 30/30 + 浏览器 4 项，发现 D1/D2/D3 三个缺陷 | — |
+
+---
+
+## 6. 核心业务规则（接手后不得漂移）
+
+1. **21.75 单基数**：月工作日统一 21.75（用户 2026-10-06 指示）。日/时薪折算与加班基数**共用这一个分母**；早期 21.71/21.75 双口径已作废，**永不复活**。改分母必须同步重算所有黄金用例期望值（如年薪 240000×0.5/12/21.75=459.77）。
+2. **加班倍率**：工作日/休息日/法定节假日 = 1.5/2/3。倍率、`STANDARD_WORKDAYS` 等均为配置值（服务器 `.env`），公式里禁止硬编码。
+3. **薪资方案公式**：变量目录 `GET /payroll/variable-catalog`，显示名约定「来源_中文」（考勤_/薪资档案_/社保公积金_/口径参数_/派生金额_）。**新增公式变量必须入目录**。
+4. **算薪状态机**：试算(不写台账)→锁定(幂等，锁定后拒绝重算)→调整单(只增不改)→发放工资条(逐单幂等，他人 404 不泄露存在性)。缺考勤的员工触发可读报错阻断，绝不静默按 0 算。
+5. **五险/公积金拆分**：si_* 与 hf_* 独立合计——个税专项扣除与工资条展示都依赖这一拆分，不得混算。
+6. **软删约定**：有业务引用的配置（课程/假期类型/班次/政策/薪资项）只能停用/归档/取消并明确告知引用数量，绝不物理删除破坏历史可解释性。
+7. **RBAC**：权限目录在 `app/api/rbac.py`（26 码 @W10）。**每个 API 的 has_permission 校验码必须出现在目录里**（漏登记=该功能永远无法授予）；授权接口拒绝目录外码；super_admin 角色不可配置；`portal:access` 是员工端全部自助端点 + 员工中心菜单的统一门槛（服务端判定才是边界，菜单显隐只是体验层）；角色授权变更后**即时失效**该角色全部用户会话。
+8. **审批运行时权威 = `services/approval_runtime.py`**（W16 起；`approval_routing.py` 仅剩旧 next_node_key 兼容）。细则见 skill 文件 `references/w16-approval-runtime.md`，要点：
+   - 统一入口 `advance(db, inst, nodes, start_key, variables, action_count)`；发起与审批通过后推进共用；
+   - 审批人 6 规则：specified_user / direct_manager(employee.manager_id) / department_manager(被指上级次数最多) / position / role(兼容 code 与数字 id！) / expression(按空处理走 empty_action)；
+   - 组判定 any/all/count（一票否决优先）；组通过后其余 pending 置 skipped（非 approved，保历史可解释）；
+   - 自动通过：发起人同人 / 已审批过（落 auto_approve 日志，不静默）；
+   - 分支：`branches.cases[]` 顺序求值第一个真命中（唯一分支）+ `else` 兜底；空 targets = 流程结束（fail-closed）；
+   - **回跳同一节点必撞 `uq_flow_node_instance_dedup_key`（INV-031）**：所有创建 FlowNodeInstance 处 dedup_key 必须带 `{action_count}` 轮次后缀，漏一处审批即 500；
+   - MAX_STEPS=64 防配置环；校验器"收集全部错误"语义（首节点检查不得放进 `if not errors:` 块）。
+   - **画布与运行时一致性约定**：前端 `inlinedIdsOf` 只内联"顺序上紧跟条件节点之后"的分支目标——改推进语义必须同步改内联规则。
+9. **员工申请类型扩展四处同步**：request_type pattern + `REQUEST_TYPE_TO_BUSINESS` 映射（punch_correction→makeup）+ flow BUSINESS_TYPES + PortalPage 类型专属表单，漏一处该类型发不出或不可见。
+10. **假期额度**（services/leave_quota.py）：tenure 模式按"满 N 年取最高档"；调休额度 = 已批准加班(可按类型过滤) × 比例 ÷ 8h，0.5 天向下取整；请假录入按额度账本校验（无账本不拦截）。
+11. **考勤计算入口**：`POST /api/v1/attendance/calculate`（不是 recalc）。链路：排班(`POST /attendance/schedule/assign`)→打卡导入(需 `client_batch_no`)→calculate→查 daily_attendance。日类型优先级：节假日表 > 排班班次 > 周末。
+12. **考勤周期语义**（对标 iHR360 实测确认）：创建后起止时间不可修改（PUT 返回 404 可读提示），须停用重建；锁定/解锁端点幂等。
+
+---
+
+## 7. 部署与验证循环（唯一权威路径，全部在服务器执行）
+
+```bash
+# ① 本地打包（只打已跟踪文件！新建文件必须先 git add，否则静默漏掉）
+COPYFILE_DISABLE=1 git ls-files -z | tar --null -T - --exclude='._*' --exclude='.DS_Store' -czf /tmp/hrms-src.tar.gz
+# ② 上传并解压（scp / ssh 均用 ~/.ssh/id_ed25519_apicpm_a1，root@47.103.70.98）
+scp -i ~/.ssh/id_ed25519_apicpm_a1 /tmp/hrms-src.tar.gz root@47.103.70.98:/tmp/
+ssh -i ~/.ssh/id_ed25519_apicpm_a1 root@47.103.70.98 \
+  "tar -xzf /tmp/hrms-src.tar.gz -C /opt/hrms && python3 -c \"import os;[os.remove(os.path.join(r,f)) for r,_,fs in os.walk('/opt/hrms') for f in fs if f.startswith('._') or f=='.DS_Store']\""
+# ③ 构建 + 起容器 + 迁移（顺序固定；命令必须带 --env-file .env）
+ssh … "cd /opt/hrms && docker compose -f infra/docker-compose.yml --env-file .env build api && \
+       docker compose -f infra/docker-compose.yml --env-file .env build web && \
+       docker compose -f infra/docker-compose.yml --env-file .env up -d api web && \
+       docker compose -f infra/docker-compose.yml --env-file .env exec -T api alembic upgrade head"
+# ④ 全量测试
+ssh … "cd /opt/hrms && bash infra/scripts/run-tests.sh"
+# ⑤ 浏览器双账号走查（硬性交付门槛，见 §9）
+```
+
+关键纪律：
+- **api 容器无 volume**：镜像内是 build 时代的代码。改代码必须重建镜像；紧急修复用 `docker cp` + `docker commit` 固化，否则重建即回退（W18 实际发生过）。
+- 迁移文件改完要先落宿主机 `/opt/hrms` **再 docker cp 进容器**（容器内不读宿主机文件）。
+- 一次性 E2E 脚本：scp 到服务器 `/srv/` → `docker cp` 进 `hrms-api-1:/tmp/` → `docker compose … exec -T api sh -c 'cd /app && PYTHONPATH=/app python /tmp/x.py'`。**重建镜像会清空 /tmp，需重新 docker cp**。
+- 改配置键：同步改服务器 `/opt/hrms/.env` → 重建容器 → 从容器内 `get_settings()` 回读运行值。
+- `tsc` 错误只在服务器 web 构建暴露：红构建 = 类型检查轮，逐条修 `error TS` 后重建（BuildKit 缓存下重跑 ~30s）。
+- 多行中文 commit message 用 `git commit -F <file>`（`-m` 会把 `\uXXXX` 字面量写进历史）。
+
+---
+
+## 8. 验收测试基线
+
+| 层 | 内容 | 位置 |
+|---|---|---|
+| 单测/集成 | 742 passed（`infra/scripts/run-tests.sh`，bind mount 挂 `/opt/hrms/apps/api/tests`，始终测工作树） | 服务器 |
+| 全链路 E2E | `tests/e2e_acceptance_w9.py` 26 断言：入职→薪资档案→参保→导入→重算→**缺考勤阻断**→算薪→**社保精确金额**→锁定→发放→员工 403→工资条自查→请假→待办→审批→培训。重构后必须保持全绿 | 服务器 |
+| W18 设置验证 | A 线 27/27（真实打卡→calculate→逐字段比对）+ B 线 30/30（设置 API 行为）；脚本在 `docs/testing/scripts/`（w18_test_a/b.py） | 容器内 |
+| **浏览器走查（硬门槛）** | **所有验证必须包含前端浏览器登录与真实操作**：admin + 员工（E002）双账号把每个新功能点一遍；HTTP E2E 与单测不能替代。验证 direct_manager 路由需第三账号 emp01（张伟，作 E002 的直属上级） | 服务器 |
+| 前端单测 | vitest（web 容器内，94+） | 服务器 |
+
+E2E 写法约定：httpx ASGITransport + 覆写 `get_current_principal`（同步 callable 返回 Principal）；CSRF 双门见 §11；脏库重跑时 create-conflict 查行继续、结尾按唯一键清理。
+
+---
+
+## 9. 未修缺陷与遗留任务（接手后的工作清单）
+
+### 9.1 已确认未修缺陷（W18 验证发现，均不阻塞但已留痕）
+
+| # | 级别 | 现象 | 位置 | 建议 |
+|---|---|---|---|---|
+| D1 | 低 | calculate 兜底班次取 `shift_rows[0]` **无 ORDER BY**：完全未排班的员工随机落到任一班次（实测曾全员按夜班算） | `apps/api/app/api/scheduling.py:392` | `ORDER BY id` 或仅唯一班次时兜底 |
+| D2 | 边界 | 只打一张卡 = missing_punch + absent 并存、工时 0；iHR360 语义为"缺卡≠旷工" | `app/services/attendance_rules.py:165-252` | 需用户评审后再改 |
+| D3 | 中 | `load_approved_leave_minutes` 不与班次求交集：全天请假 leave_minutes=1440 而非 480；不影响旷工抑制，但影响按分钟计薪扣减的口径 | `app/api/attendance_schedule.py:654` | 计薪扣减前必须修或确认口径 |
+
+### 9.2 遗留功能项
+
+1. **借调规则**（考勤设置对标 iHR360 的 19 项中未做的低频项之一）；
+2. **员工端考勤 App 设置**（同上）；
+3. **考勤机对接**（现仅外部导入 API，硬件协议明确排除在 MVP 外）；
+4. W15 收尾遗留：请假单消费 leave_type `count_mode` 字段；员工端工资条明细公式列尚未实测（E002 当时无已发工资条）；
+5. 培训对标路线图（docs/progress/w14-training-benchmark-plan.md）：及格线/补考重置 → 学习进度/提醒/签到 → 课件/证书 → 数据看板（P0-P3）；
+6. `docs/testing/` 三文件未提交（W18 计划/报告/脚本）。
+
+### 9.3 运维/安全遗留
+
+- 服务器 root 口令曾泄漏进 Git 历史（20fa92e 已移除明文）——**建议轮换口令并改密钥登录**（用户一直未处理）；
+- `must_change_password` 曾为方便测试临时关闭——**正式启用前必须恢复**；
+- 阿里云安全组是唯一网络边界（iptables INPUT 全 ACCEPT）。
+
+---
+
+## 10. 工程红线与高频坑（血泪清单，完整版在 Hermes skill `selfdevelop-hrms-delivery`）
+
+**部署/构建类**
+1. macOS AppleDouble `._*`（含 null 字节）三处污染：tar 打包端（`COPYFILE_DISABLE=1` + exclude）、服务器目录（解压后 python 清理）、**已固化进镜像层**（需宿主机+容器内双清理 + `build --no-cache`）。症状：`source code string cannot contain null bytes`。
+2. `git ls-files` 只打已跟踪文件 → **新建迁移/页面先 `git add` 再打包**，否则服务器上文件不存在（症状：登录 500 / `Cannot find module './pages/X'` / 新迁移不跑）。
+3. **alembic_version.version_num 是 varchar(32)**：revision 标识符不得超过 32 字符（0016 首版 39 字符报 StringDataRightTruncation）。
+4. ORM 与迁移漂移对单测**不可见**（测试库走 ORM metadata 建表，真实库只认迁移）。新表继承 TimestampMixin 时迁移 create_table 必须显式含 `created_at`/`updated_at`（server_default now()）；模型加列必配迁移。历史教训：flow_node_instance 缺列、W13 三张新表缺列。
+
+**HTTP/CSRF 类**
+5. CSRF 双门（main.py `csrf_origin_guard`）：① 带 Origin 头的请求必须 same-origin（Origin host:port == Host 头）或在 `CORS_ORIGINS`，否则 403 `CSRF_FORBIDDEN`；② 无 Origin 的请求走 double-submit（X-CSRF-Token 头 + csrf_token cookie）。~62 字节的 403 JSON 且 API 无日志 = Origin 门，别去查端点代码。
+6. 服务器 curl 自测要 `-H "Host: 47.103.70.98:8080"` 对齐 Origin；httpx 同理。
+7. publish 类 POST 端点**无 body 也必须传 `json={}`**，否则 422 Field required。
+8. `/attendance/leaves` page_size 上限 100（传 200 报 422）。
+
+**数据/计算类**
+9. Pydantic 只用 `pattern=` 校验的 date 字段以字符串到达 → `date.fromisoformat()` 转换后再进 SQLAlchemy，否则 asyncpg `'str' object has no attribute 'toordinal'`。
+10. DB Numeric 回读是 Decimal：断言用 `float(row[0]) - expected` 或 `Decimal("840.00")`，`Decimal == float` 恒 False。
+11. 容器内脚本连库用 `from app.core.db import get_sessionmaker`；SQL 字面日期直接写，参数化 date=str 会报 operator does not exist（复杂 SQL 走 psql .sql 文件最稳）。psql 账号是 `hrms_app`。
+
+**前端/TS 类**
+12. tsc strict + noUnusedLocals：未用导入/未用参数直接挂服务器构建；`Record<string, unknown>` 表单值取数组须 `((v.x as number[] | null) ?? []).map(...)`；大改 TSX 先本地括号配对 + JSX 标签计数预检（省一轮 ~2 分钟构建往返）。
+13. AntD：`App.useApp()` message 不接受 `{duration}`；多 Modal 叠加按 `.ant-modal-title` 定位、footer 按钮文本去空格匹配（「保 存」）；modal.confirm 确认按钮文本就是动作词（「通 过」）；自动化选 Select 选项用 mousedown→mouseup→click 序列。
+
+**流程类**
+14. 服务器 SSH 断连时：先把改动 `git commit + push` 留档，恢复后立即部署；不要反复盲试（nc 22 不通但 web 200 = 服务器活着，查安全组/sshd）。ssh build 超 600s 会被转后台，用 `docker images --format` 轮询。
+15. expect+scp 传文件可能静默 no-op：用 `base64 | ssh 'base64 -d'` + 两端 md5 比对。
+16. 测试账号连登失败 5 次锁 15 分钟：先查 `app_user.locked_until`。
+
+---
+
+## 11. 账号、环境与凭据
+
+| 对象 | 值 | 说明 |
+|---|---|---|
+| 服务器 | `root@47.103.70.98`，SSH key `~/.ssh/id_ed25519_apicpm_a1` | 口令备用值在 `local-secrets.local.md`（gitignored） |
+| HR 后台超管 | `admin` | 未关联员工；打开员工中心会得到可读指引而非报错 |
+| 员工账号 | `E002`（李娜）、`emp01`（张伟） | emp01 是 E002 的直属上级，用于 direct_manager 审批链验证 |
+| 测试员工数据 | 张伟 / 李娜 / TEST001 | TEST001(id=1) 是 W18 验证专用数据载体 |
+| 演示配置 | W18测试综合工时 / W18测试外出规则 / W18测试地点方案 | 无删除端点，与既有配置并存 |
+| 宿主机共存服务 | 容器 `new-api-for-dev`(:43000)、宿主 nginx(:80)、宿主 PG16(:5432 loopback) | **不得影响** |
+
+⚠️ 测试账号的**口令**按项目红线不入任何入库文件；记录在操作方（Hermes 记忆/用户本人）。接手者需要时向用户索取，或由用户补进 `local-secrets.local.md`。
+
+---
+
+## 12. 会话历史索引（Hermes 会话，供追溯）
+
+| 会话 link | 日期 | 主题 | 对应波次 |
+|---|---|---|---|
+| @session:default/20261005_100124_462dc2 | 10-05~06 | 按 IDEA.md 完成项目目标并部署服务器（主线大会话，约 5000+ 消息） | Gate0/1 + W0–W9 + 权限补强 |
+| @session:default/20261006_221157_5da302 | 10-06~07 | 修复权限、考勤及审批流程问题 | W10 |
+| @session:default/20261007_112027_f89508 | 10-07 | 修复人事、薪资、培训、社保、审批与考勤功能问题 | W11 |
+| @session:default/20261007_131651_e084e4 | 10-07 | 修复薪资公式、审批流程与考勤培训问题 | W12 |
+| @session:default/20261007_150031_cda07e | 10-07 | 修复考勤假期审批与培训管理问题 | W13 |
+| @session:default/20261007_183837_8a192c | 10-07 | 修复考勤、审批流、权限与培训管理问题 | W14 |
+| @session:default/20261007_201907_e5163f | 10-07~08 | 修复考勤审批薪资及考试功能 | W15 |
+| @session:default/20261007_225222_c2ed59 | 10-07~08 | 完善考勤设置与审批流程引擎（含 SSH 断连 40 分钟事件） | W15续/W16/W17 |
+| @session:default/20261009_133610_7a703d | 10-09 | 理解并完善考勤设置功能（iHR360 测试环境实测） | W18 |
+| @session:default/20261009_145854_fefd57 | 10-09 | 考勤设置测试计划与数据验证 | W18 验证 |
+
+> 注意：会话 `20261009_152749_ebd0ac`（排查郭一澔节假日加班未显示）属于 **iHR360 自定义页面插件项目**（另一个项目），与本仓库无关，勿混淆。
+
+---
+
+## 13. 接手后建议的第一批动作
+
+1. `git add docs/testing/ && git commit`——把 W18 测试计划/报告/脚本入库（唯一未提交内容）。
+2. 通读 `docs/progress/project-progress-v1.md`（权威状态记录）+ 本文件 §6/§10。
+3. 修 D1（scheduling.py:392 加 ORDER BY，一行）+ D3（leave_minutes 与班次求交集）——均为小改动，改完跑 run-tests.sh 回归 + 浏览器走查。
+4. 如需动审批引擎：先读 `references/w16-approval-runtime.md`（Hermes skill 内；如用 Codex 可从本文件 §6.8 获取全部语义），改完先 run-tests.sh 再浏览器三账号验证。
+5. 向用户确认：D2 语义是否对齐 iHR360、遗留三项（借调/员工端设置/考勤机）优先级、root 口令轮换。
+
+---
+
+## 14. 一句话工作方式（来自用户的长期反馈）
+
+- 直接、简洁，不要铺垫；先动手查证再回答；
+- 每个功能：后端纯函数+单测 → API → 服务器部署+全量测试 → 前端页 → 浏览器双账号走查 → 文档留痕 → 提交推送；
+- 诚实报告：未通过绝不说完成；单测绿不等于上线（容器内是旧代码）；浏览器验证是硬门槛。

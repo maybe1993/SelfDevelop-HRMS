@@ -1,0 +1,165 @@
+{
+  "checked_at_utc": "2026-10-28T05:48:02.904691+00:00",
+  "containers": {
+    "hrms-api-1": {
+      "image": "sha256:87de7fbae20678829b229e1c88dcb8e40bc8730f580487d0d0987b336bfd8bf7",
+      "configured_image": "hrms-api:latest",
+      "created": "2026-10-09T06:23:15.331645915Z",
+      "started": "2026-10-09T06:23:16.667449399Z",
+      "status": "running",
+      "health": "healthy",
+      "mounts": []
+    },
+    "hrms-web-1": {
+      "image": "sha256:1de14b34825f4d6c2dc4603ef6dd97752750e638913f6ef4908b8e123cb028bb",
+      "configured_image": "hrms-web:latest",
+      "created": "2026-10-09T06:23:15.331599715Z",
+      "started": "2026-10-09T06:23:16.163837206Z",
+      "status": "running",
+      "health": "healthy",
+      "mounts": []
+    },
+    "hrms-nginx-1": {
+      "image": "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10",
+      "configured_image": "nginx:1.27-alpine",
+      "created": "2026-10-05T08:24:40.297024313Z",
+      "started": "2026-10-05T08:24:41.076276301Z",
+      "status": "running",
+      "health": "healthy",
+      "mounts": [
+        {
+          "destination": "/etc/nginx/conf.d/app.conf",
+          "rw": false
+        }
+      ]
+    },
+    "new-api-for-dev": {
+      "image": "sha256:03b7cf7ad82313a9ab01bfe01f10ee288864c7a4a2cd2ee78d959fbb0065579f",
+      "configured_image": "harbor.ihr360.com/agent/new-api:v1.0.0-rc.21-ihr360-amd64-2609071708",
+      "created": "2026-09-24T07:08:10.345686596Z",
+      "started": "2026-10-05T03:08:25.467791246Z",
+      "status": "running",
+      "health": null,
+      "mounts": [
+        {
+          "destination": "/data",
+          "rw": true
+        }
+      ]
+    }
+  },
+  "images": {
+    "sha256:87de7fbae20678829b229e1c88dcb8e40bc8730f580487d0d0987b336bfd8bf7": {
+      "id": "sha256:87de7fbae20678829b229e1c88dcb8e40bc8730f580487d0d0987b336bfd8bf7",
+      "parent": null,
+      "created": "2026-10-09T14:22:43.782328101+08:00",
+      "repo_tags": [],
+      "layer_count": 12,
+      "layers": [
+        "sha256:a6dc765193a52cbaede3c93a9ff48b9540948dd0774bbe7031fcb5847606f9ac",
+        "sha256:ec5ef3f1cbefdce6c6ac6574e6609310d57e2baab89df410bf30228f5f567273",
+        "sha256:5b57eb74119f41ab33783352993c069e1f4ac4136e711d205e136808aad526b6",
+        "sha256:d88e62f9bbff6447c00667778988589b711cebf26b8046fdf54eebc0a543c204",
+        "sha256:bc4ea6a9fa8c1fbd30ea3de76a953af9865bda62208f34390bae4397818d58da",
+        "sha256:060d2105f844fb1a353f3452b2d0e01f8f69a0f9e3ba7570a576e24c7d80377d",
+        "sha256:ba4a2f799fe94d84e6ad4abee77e59cf1dd3cecfcc97b7294da841f548f65a26",
+        "sha256:ee8591cba76fd9511073cbfade8ed2eb7daa0282132d68a6cccc3ba3781c6837",
+        "sha256:123d1c5828bbe49261722aca64a0f1c6fcc8db686c08be980d3f42ee97d7eaa0",
+        "sha256:0ece85bc452d60ca876fa3237519ad1118b6fb2a5e13ef9b5895cf7b9e22b991",
+        "sha256:e5e11820403165e167f20d65dbfb2d5b830d0a1c49d0ae3a43e46774bbcdeaf0",
+        "sha256:15f7f7a9f29acb3cb2ab45c89e49170dd1d78dd9e34f5f0d4a56796c1a110c0f"
+      ]
+    },
+    "hrms-api:latest": {
+      "id": "sha256:bd3e4cd8b228aab2ff93aa4a9c5a1b64b772327d5ecf44a905c33661e8c956b9",
+      "parent": "sha256:87de7fbae20678829b229e1c88dcb8e40bc8730f580487d0d0987b336bfd8bf7",
+      "created": "2026-10-09T14:44:19.563888634+08:00",
+      "repo_tags": [
+        "hrms-api:latest"
+      ],
+      "layer_count": 13,
+      "layers": [
+        "sha256:a6dc765193a52cbaede3c93a9ff48b9540948dd0774bbe7031fcb5847606f9ac",
+        "sha256:ec5ef3f1cbefdce6c6ac6574e6609310d57e2baab89df410bf30228f5f567273",
+        "sha256:5b57eb74119f41ab33783352993c069e1f4ac4136e711d205e136808aad526b6",
+        "sha256:d88e62f9bbff6447c00667778988589b711cebf26b8046fdf54eebc0a543c204",
+        "sha256:bc4ea6a9fa8c1fbd30ea3de76a953af9865bda62208f34390bae4397818d58da",
+        "sha256:060d2105f844fb1a353f3452b2d0e01f8f69a0f9e3ba7570a576e24c7d80377d",
+        "sha256:ba4a2f799fe94d84e6ad4abee77e59cf1dd3cecfcc97b7294da841f548f65a26",
+        "sha256:ee8591cba76fd9511073cbfade8ed2eb7daa0282132d68a6cccc3ba3781c6837",
+        "sha256:123d1c5828bbe49261722aca64a0f1c6fcc8db686c08be980d3f42ee97d7eaa0",
+        "sha256:0ece85bc452d60ca876fa3237519ad1118b6fb2a5e13ef9b5895cf7b9e22b991",
+        "sha256:e5e11820403165e167f20d65dbfb2d5b830d0a1c49d0ae3a43e46774bbcdeaf0",
+        "sha256:15f7f7a9f29acb3cb2ab45c89e49170dd1d78dd9e34f5f0d4a56796c1a110c0f",
+        "sha256:644a5b9d54c9c6bd6f463c583e5d41d186420b4492709079d10d9181e2fd6e5a"
+      ]
+    },
+    "sha256:1de14b34825f4d6c2dc4603ef6dd97752750e638913f6ef4908b8e123cb028bb": {
+      "id": "sha256:1de14b34825f4d6c2dc4603ef6dd97752750e638913f6ef4908b8e123cb028bb",
+      "parent": null,
+      "created": "2026-10-09T14:23:14.733860181+08:00",
+      "repo_tags": [
+        "hrms-web:latest"
+      ],
+      "layer_count": 12,
+      "layers": [
+        "sha256:08000c18d16dadf9553d747a58cf44023423a9ab010aab96cf263d2216b8b350",
+        "sha256:d71eae0084c1aa823dd8fb2ecf8604d5c0f4911226c042bb1f8297e819f4b192",
+        "sha256:c56f134d380585340a68d0db2f2c170641a1c0ff72ccf2438cf2f693df756a85",
+        "sha256:e244aa659f612a80c40dd8645812301e3def6b15ec67b9e486ed2201172b51d1",
+        "sha256:b8d7d1d2263425d6044e059b2810017d062d659b9b755241f3747eda77726250",
+        "sha256:811a4dbbf4a5309e4390cf655c12db92e1a4304fb9d9731f83e7b02e95a617c6",
+        "sha256:947e805a4ac71f68e6703550c0b36c2aa2e554c4fa670ca2da6a25c6d7dccb66",
+        "sha256:0d853d50b128aa460b47e7121849463a14b18d4fd976caf5014744aae24d28aa",
+        "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+        "sha256:24e8bf8b9109eaef5c2c588f79edc2291137c5d3409747ada329207111053652",
+        "sha256:a7fe711f5713b2ad79f43dc8e91d1b948d247e381a90635f8a7aa46ea0246e92",
+        "sha256:28a9d3340bb1f53d789aea621a3ea16d92fbd10e24bc51a7ccf8029d8ceca331"
+      ]
+    }
+  },
+  "file_checks": {
+    "running_container": {
+      "checked": 79,
+      "missing": [],
+      "different": []
+    },
+    "running_base_image": {
+      "checked": 79,
+      "missing": [],
+      "different": [
+        {
+          "path": "/app/alembic/versions/0016_w18_attendance_settings_benchmark.py",
+          "local_sha256": "b80049159cdce81e87aa2b5eedab4d7a66c19fdf9adeb6c26bf6101f9c497444",
+          "actual_sha256": "3c8bd26648056990a76460846a8d4cee79a6640da43bf514b87bf4548f769309"
+        }
+      ]
+    },
+    "latest_image": {
+      "checked": 79,
+      "missing": [],
+      "different": []
+    }
+  },
+  "runtime_changes_under_source_paths": [
+    "C /app/alembic/versions",
+    "C /app/alembic/versions/0016_w18_attendance_settings_benchmark.py"
+  ],
+  "revisions": {
+    "running_container": {
+      "revision": "0016_w18_att_settings",
+      "down_revision": "0015_w15_attendance_benchmark"
+    },
+    "running_base_image": {
+      "revision": "0016_w18_attendance_settings_benchmark",
+      "down_revision": "0015_w15_attendance_benchmark"
+    },
+    "latest_image": {
+      "revision": "0016_w18_att_settings",
+      "down_revision": "0015_w15_attendance_benchmark"
+    }
+  },
+  "host_revision": {
+    "revision": "0016_w18_att_settings"
+  }
+}

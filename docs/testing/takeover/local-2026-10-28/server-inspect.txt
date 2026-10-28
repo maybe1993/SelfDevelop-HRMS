@@ -1,0 +1,57 @@
+检查时间
+2026-10-28T13:29:04+08:00
+容器状态
+NAME              IMAGE                                                                     COMMAND                  SERVICE    CREATED       STATUS                 PORTS
+hrms-api-1        sha256:87de7fbae20678829b229e1c88dcb8e40bc8730f580487d0d0987b336bfd8bf7   "uvicorn app.main:ap…"   api        2 weeks ago   Up 2 weeks (healthy)   8000/tcp
+hrms-nginx-1      nginx:1.27-alpine                                                         "/docker-entrypoint.…"   nginx      3 weeks ago   Up 3 weeks (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+hrms-postgres-1   postgres:16-alpine                                                        "docker-entrypoint.s…"   postgres   3 weeks ago   Up 3 weeks (healthy)   5432/tcp
+hrms-redis-1      redis:7-alpine                                                            "docker-entrypoint.s…"   redis      3 weeks ago   Up 3 weeks (healthy)   6379/tcp
+hrms-web-1        hrms-web:latest                                                           "/docker-entrypoint.…"   web        2 weeks ago   Up 2 weeks (healthy)   80/tcp
+版本和镜像
+服务器无 Git 目录，不能仅凭交接文档认定部署版本
+/hrms-api-1 image=sha256:87de7fbae20678829b229e1c88dcb8e40bc8730f580487d0d0987b336bfd8bf7 created=2026-10-09T06:23:15.331645915Z privileged=false mounts=
+/hrms-web-1 image=sha256:1de14b34825f4d6c2dc4603ef6dd97752750e638913f6ef4908b8e123cb028bb created=2026-10-09T06:23:15.331599715Z privileged=false mounts=
+latest_api=sha256:bd3e4cd8b228aab2ff93aa4a9c5a1b64b772327d5ecf44a905c33661e8c956b9
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+0016_w18_att_settings (head)
+0016_w18_att_settings (head)
+入口状态
+/ http=200
+/healthz http=200
+/readyz http=200
+资源与共存服务
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda3        40G   20G   18G  52% /
+               total        used        free      shared  buff/cache   available
+Mem:           15070        1489         395          67       13589       13581
+Swap:           4095           0        4095
+NAMES             STATUS                 PORTS
+hrms-api-1        Up 2 weeks (healthy)   8000/tcp
+hrms-web-1        Up 2 weeks (healthy)   80/tcp
+hrms-nginx-1      Up 3 weeks (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+hrms-postgres-1   Up 3 weeks (healthy)   5432/tcp
+hrms-redis-1      Up 3 weeks (healthy)   6379/tcp
+new-api-for-dev   Up 3 weeks             0.0.0.0:43000->3000/tcp, [::]:43000->3000/tcp
+active
+测试账号状态（不读取口令）
+BEGIN
+ username | status | must_change_password | failed_attempts | locked_until 
+----------+--------+----------------------+-----------------+--------------
+ admin    | active | f                    |               0 | 
+ E002     | active | f                    |               0 | 
+ emp01    | active | f                    |               0 | 
+(3 rows)
+
+COMMIT
+运行依赖版本
+{'fastapi': '0.115.6', 'starlette': '0.41.3', 'pydantic': '2.10.4', 'SQLAlchemy': '2.0.36', 'pytest': '8.3.4'}
+源码比对
+{
+  "host_checked": 164,
+  "host_missing": [],
+  "host_different": [],
+  "runtime_checked": 78,
+  "runtime_missing": [],
+  "runtime_different": []
+}
