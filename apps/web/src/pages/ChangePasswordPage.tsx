@@ -11,7 +11,7 @@ import { PageHeader } from '../components/States'
 
 const { Text } = Typography
 
-export default function ChangePasswordPage() {
+export default function ChangePasswordPage({ onSuccess, required = false }: { onSuccess: () => void; required?: boolean }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
@@ -26,7 +26,8 @@ export default function ChangePasswordPage() {
       await authApi.changePassword(values.old_password, values.new_password)
       setDone(true)
       message.success('密码修改成功，请重新登录')
-      setTimeout(() => navigate('/login', { replace: true }), 1200)
+      onSuccess()
+      navigate('/login', { replace: true })
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '修改失败，请稍后重试')
     } finally {
@@ -37,7 +38,7 @@ export default function ChangePasswordPage() {
   return (
     <div style={{ maxWidth: 480, margin: '40px auto' }}>
       <Card>
-        <PageHeader title="修改密码" description="修改成功后需要重新登录" />
+        <PageHeader title="修改密码" description="修改成功后，所有设备都需要重新登录" />
         {done ? (
           <Alert type="success" showIcon message="密码已修改，正在跳转登录页…" />
         ) : (
@@ -80,7 +81,10 @@ export default function ChangePasswordPage() {
                   <Button type="primary" htmlType="submit" loading={saving} data-testid="submit-password">
                     确认修改
                   </Button>
-                  <Button onClick={() => navigate('/')}>返回工作台</Button>
+                  {required ? <Button onClick={async () => {
+                    try { await authApi.logout(); onSuccess(); navigate('/login', { replace: true }) }
+                    catch (e) { setError(e instanceof Error ? e.message : '退出失败，请稍后重试') }
+                  }}>退出登录</Button> : <Button onClick={() => navigate('/')}>返回工作台</Button>}
                 </Space>
               </Form.Item>
             </Form>

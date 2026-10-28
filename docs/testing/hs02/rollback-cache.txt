@@ -1,0 +1,4 @@
+旧登录已撤销并保存，可以恢复旧镜像。
+独立Redis：会话和CSRF已删除，其他键保留，SAVE成功 PASS
+Error response from daemon: container a7f1adc1ba8c4e6181f3edda5ad21b2e4e22990871c55ca5ba830d401da1b9b5 is not running
+缓存不可用时拒绝继续回退 PASS；本轮未停止正式API

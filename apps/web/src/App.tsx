@@ -24,13 +24,17 @@ import OvertimeRulePage from './pages/OvertimeRulePage'
 import AttendanceSettingsPage from './pages/AttendanceSettingsPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import ForbiddenPage from './pages/ForbiddenPage'
-import { authApi, onUnauthorized, type CurrentUser } from './api/client'
+import { authApi, onUnauthorized, onPasswordChangeRequired, type CurrentUser } from './api/client'
 
 export default function App() {
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [booting, setBooting] = useState(true)
   const navigate = useNavigate()
   const location = useLocation()
+
+  useEffect(() => onPasswordChangeRequired(() => {
+    setUser((current) => current ? { ...current, must_change_password: true } : current)
+  }), [])
 
   // 启动时校验会话
   useEffect(() => {
@@ -89,10 +93,14 @@ export default function App() {
     )
   }
 
+  if (user.must_change_password && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />
+  }
+
   return (
     <Routes>
       <Route path="/login" element={<Navigate to="/" replace />} />
-      <Route path="/change-password" element={<ChangePasswordPage />} />
+      <Route path="/change-password" element={<ChangePasswordPage onSuccess={() => setUser(null)} required={Boolean(user.must_change_password)} />} />
       <Route
         path="*"
         element={

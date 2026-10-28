@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.login_access import current_login, clean_user_sessions
 from app.core.cache import get_redis
 from app.core.config import get_settings
 from app.core.db import get_session
@@ -89,7 +90,7 @@ async def login(
     redis = get_redis()
 
     user = (
-        await db.execute(select(User).where(User.username == payload.username))
+        await db.execute(select(User).where(User.username == payload.username).with_for_update().execution_options(populate_existing=True))
     ).scalar_one_or_none()
 
     # 统一提示：无论用户不存在还是密码错误，对外表现一致（防枚举）
@@ -130,7 +131,6 @@ async def login(
     # 登录成功：清零失败计数
     user.failed_attempts, user.locked_until = register_success()
     user.last_login_at = datetime.now(timezone.utc)
-    await db.commit()
 
     # 装载权限
     role_rows = (
@@ -173,9 +173,11 @@ async def login(
         is_super=any(r.is_super for r in role_rows),
         scopes=scopes,
     )
+    payload_data["session_version"] = user.session_version
     await store_session(redis, session_id, payload_data, settings.SESSION_TTL_SECONDS)
     await store_csrf(redis, session_id, csrf, settings.SESSION_TTL_SECONDS)
 
+    await db.commit()
     response.set_cookie(
         **session_cookie_kwargs(
             session_id,
@@ -217,28 +219,18 @@ async def logout(request: Request, response: Response) -> dict:
 async def change_password(
     payload: ChangePasswordRequest,
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_session),
 ) -> dict:
-    settings = get_settings()
-    session_id = request.cookies.get("session_id")
-    if not session_id:
-        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
-
+    _, user = await current_login(request, db, allow_password_change=True, lock=True)
     redis = get_redis()
-    sess = await load_session(redis, session_id)
-    if sess is None or is_session_expired(sess.get("issued_at", ""), settings.SESSION_ABSOLUTE_TTL):
-        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
-
-    user = await db.get(User, sess["user_id"])
-    if user is None:
-        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
 
     if not verify_password(user.password_hash, payload.old_password):
         logger.warning("修改密码失败", extra={"user_id": user.id, "reason": "wrong_old_password"})
-        raise ApiError("OLD_PASSWORD_WRONG", "原密码不正确")
+        raise ApiError("OLD_PASSWORD_WRONG", "原密码不正确，请重新输入", status=400)
 
     if payload.old_password == payload.new_password:
-        raise ApiError("PASSWORD_UNCHANGED", "新密码不能与原密码相同")
+        raise ApiError("PASSWORD_UNCHANGED", "新密码不能与原密码相同", status=400)
 
     try:
         user.password_hash = hash_password(payload.new_password)
@@ -246,28 +238,24 @@ async def change_password(
         raise ApiError("PASSWORD_TOO_LONG", str(exc), status=422)
 
     user.must_change_password = False
+    user.session_version += 1
     await db.commit()
 
     # 改密后强制所有会话失效（含当前会话），要求重新登录
-    await invalidate_session(redis, session_id)
+    await clean_user_sessions(redis, [user.id])
+    response.delete_cookie("session_id", path="/")
+    response.delete_cookie("csrf_token", path="/")
     logger.info("密码修改成功", extra={"user_id": user.id})
     return {"message": "密码修改成功，请重新登录"}
 
 
 @router.get("/me")
-async def me(request: Request) -> dict:
-    settings = get_settings()
-    session_id = request.cookies.get("session_id")
-    if not session_id:
-        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
-    redis = get_redis()
-    sess = await load_session(redis, session_id)
-    if sess is None or is_session_expired(sess.get("issued_at", ""), settings.SESSION_ABSOLUTE_TTL):
-        raise ApiError("UNAUTHENTICATED", "登录状态已失效，请重新登录", status=401)
+async def me(request: Request, db: AsyncSession = Depends(get_session)) -> dict:
+    sess, user = await current_login(request, db, allow_password_change=True)
     return {
-        "user_id": sess["user_id"],
-        "username": sess["username"],
+        "user_id": sess["user_id"], "username": sess["username"],
         "employee_id": sess.get("employee_id"),
-        "permissions": sess.get("permission_codes", []),
+        "permissions": [] if user.must_change_password else sess.get("permission_codes", []),
         "roles": sess.get("role_codes", []),
+        "must_change_password": user.must_change_password,
     }

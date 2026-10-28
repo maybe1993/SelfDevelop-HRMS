@@ -41,6 +41,11 @@ const BASE = '/api'
 
 type Listener = () => void
 const unauthorizedListeners = new Set<Listener>()
+const passwordRequiredListeners = new Set<Listener>()
+export function onPasswordChangeRequired(fn: Listener): () => void {
+  passwordRequiredListeners.add(fn)
+  return () => passwordRequiredListeners.delete(fn)
+}
 
 /** 会话失效时通知（由路由层注册跳转登录）。 */
 export function onUnauthorized(fn: Listener): () => void {
@@ -92,6 +97,7 @@ async function request<T>(
         }
       }
     }
+    if (payload.code === 'PASSWORD_CHANGE_REQUIRED') passwordRequiredListeners.forEach((fn) => fn())
     // 后端返回的 code 优先：给可读文案，前端不显示裸 code
     if (payload.code === 'CSRF_FORBIDDEN' || payload.code === 'CSRF_INVALID') {
       payload = { ...payload, message: '安全校验未通过，请刷新页面后重试' }
@@ -124,6 +130,7 @@ export interface LoginResult {
 }
 
 export interface CurrentUser {
+  must_change_password?: boolean
   user_id: number
   username: string
   employee_id: number | null

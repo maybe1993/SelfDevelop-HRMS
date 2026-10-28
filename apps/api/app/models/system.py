@@ -133,6 +133,7 @@ class User(Base, TimestampMixin):
     employee_id: Mapped[int | None] = mapped_column(
         ForeignKey("employee.id", ondelete="SET NULL"), nullable=True
     )
+    session_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="1"
     )

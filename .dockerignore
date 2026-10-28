@@ -15,7 +15,9 @@ secrets/
 # macOS 元数据（含 null 字节，混入 build context 会让 Python import 报
 # "source code string cannot contain null bytes"——服务器实测踩坑）
 ._*
+**/._*
 .DS_Store
+**/.DS_Store
 
 __pycache__/
 *.pyc

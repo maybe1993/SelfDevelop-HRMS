@@ -148,6 +148,17 @@ async def csrf_origin_guard(request: Request, call_next):
     return await call_next(request)
 
 
+from app.core.login_access import LoginAccessError
+from redis.exceptions import RedisError
+
+@app.exception_handler(LoginAccessError)
+async def login_access_error(request: Request, exc: LoginAccessError):
+    return JSONResponse({'code':exc.code,'message':exc.message},status_code=exc.status)
+
+@app.exception_handler(RedisError)
+async def login_cache_unavailable(request: Request, exc: RedisError):
+    return JSONResponse({'code':'LOGIN_SERVICE_UNAVAILABLE','message':'登录服务暂时不可用，请稍后重试'},status_code=503)
+
 @app.exception_handler(ApiError)
 async def api_error_handler(request: Request, exc: "ApiError"):
     """业务异常：返回真实 HTTP 状态码 + 可读文案。

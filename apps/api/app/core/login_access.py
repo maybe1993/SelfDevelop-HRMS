@@ -1,0 +1,45 @@
+"""登录有效性由数据库版本和Redis会话共同确认，失败时不放行业务请求。"""
+from fastapi import Request
+from sqlalchemy import select, update
+from redis.exceptions import RedisError
+from app.core.cache import get_redis
+from app.core.config import get_settings
+from app.core.session import load_session, is_session_expired, invalidate_sessions_for_users
+from app.core.logging import get_logger
+from app.models.system import User
+
+logger=get_logger('hrms.login_access')
+
+class LoginAccessError(Exception):
+    def __init__(self,code='UNAUTHENTICATED',message='登录状态已失效，请重新登录',status=401):
+        self.code,self.message,self.status=code,message,status
+
+async def current_login(request: Request,db,*,allow_password_change=False,lock=False):
+    sid=request.cookies.get('session_id')
+    if not sid:raise LoginAccessError()
+    sess=await load_session(get_redis(),sid)
+    if (not isinstance(sess, dict) or type(sess.get('user_id')) is not int
+            or type(sess.get('session_version')) is not int
+            or not isinstance(sess.get('issued_at'), str)
+            or is_session_expired(sess['issued_at'],get_settings().SESSION_ABSOLUTE_TTL)):
+        raise LoginAccessError()
+    query=select(User).where(User.id==sess['user_id']).execution_options(populate_existing=True)
+    if lock:query=query.with_for_update()
+    user=(await db.execute(query)).scalar_one_or_none()
+    if user is None or user.status!='active' or sess.get('session_version')!=user.session_version:
+        raise LoginAccessError()
+    if user.must_change_password and not allow_password_change:
+        raise LoginAccessError('PASSWORD_CHANGE_REQUIRED','请先修改初始密码，再使用其他功能',403)
+    return sess,user
+
+async def bump_session_versions(db,user_ids):
+    ids=set(user_ids)
+    if ids:
+        await db.execute(update(User).where(User.id.in_(ids)).values(session_version=User.session_version+1))
+
+async def clean_user_sessions(redis,user_ids):
+    try:return await invalidate_sessions_for_users(redis,user_ids)
+    except RedisError:
+        # 版本已在同一数据库事务中失效；清理失败不能让旧会话恢复权限。
+        logger.warning('旧登录缓存清理暂不可用，数据库登录版本已更新')
+        return 0

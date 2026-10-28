@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.cache import get_redis
 from app.core.security import hash_password
-from app.core.session import invalidate_sessions_for_users
+from app.core.login_access import bump_session_versions, clean_user_sessions as invalidate_sessions_for_users
 from app.models.system import DataScopeRule, Department, Employee, Permission, Role, User, UserRole
 
 router = APIRouter(prefix="/api/v1", tags=["rbac"])
@@ -269,12 +269,13 @@ async def update_role(
         role.data_scope_type = payload.data_scope_type
     if payload.status is not None:
         role.status = payload.status
-    await db.commit()
 
     # 数据范围/停用影响会话内的判定 → 强制该角色用户重登
     affected = (await db.execute(
         select(UserRole.user_id).where(UserRole.role_id == role_id)
     )).scalars().all()
+    await bump_session_versions(db, affected)
+    await db.commit()
     if affected:
         await invalidate_sessions_for_users(get_redis(), affected)
     return {"id": role.id, "message": f"角色「{role.name}」已更新，相关用户重新登录后生效"}
@@ -308,13 +309,14 @@ async def grant_role_permissions(
         raise NotFound(f"未知权限码：{unknown}。可用清单见 GET /rbac/permissions")
 
     await _grant(db, role_id, set(payload.permission_codes))
-    await db.commit()
 
     # 服务端权威：会话里缓存了 permission_codes，授权变更必须即时生效。
     # 使该角色全部用户的现有会话失效，强制重新登录装载新权限。
     affected = (
         await db.execute(select(UserRole.user_id).where(UserRole.role_id == role_id))
     ).scalars().all()
+    await bump_session_versions(db, affected)
+    await db.commit()
     invalidated = await invalidate_sessions_for_users(get_redis(), affected)
 
     return {
@@ -462,7 +464,7 @@ async def update_user(
 ) -> dict:
     """改显示名/关联员工/分配角色/重置密码/启停。"""
     _require_rbac(principal)
-    user = await db.get(User, user_id)
+    user = (await db.execute(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if user is None:
         raise NotFound("账号不存在")
 
@@ -501,8 +503,11 @@ async def update_user(
             db.add(UserRole(user_id=user_id, role_id=r.id))
         invalidate = True
 
+    revoke = payload.reset_password is not None or payload.status is not None or invalidate or payload.clear_employee or payload.employee_id is not None
+    if revoke:
+        user.session_version += 1
     await db.commit()
-    if payload.reset_password is not None or payload.status is not None or invalidate:
+    if revoke:
         await invalidate_sessions_for_users(get_redis(), [user_id])
     return {"id": user.id, "message": f"账号「{user.username}」已更新"}
 

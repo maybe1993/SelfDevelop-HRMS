@@ -52,8 +52,26 @@ wait_entrypoint() {
   done
   echo '入口在规定时间内仍不可用。' >&2; return 1
 }
+revoke_logins_before_rollback() {
+  # 旧镜像不认识新的登录版本；先停入口目标并撤销缓存，避免旧登录复活。
+  "${compose[@]}" stop api web || return 1
+  docker exec hrms-redis-1 sh -ec '
+    export REDISCLI_AUTH="$REDIS_PASSWORD"
+    [ "$(redis-cli --raw ping)" = PONG ]
+    for pattern in "session:*" "csrf:*"; do
+      keys=$(redis-cli --raw --scan --pattern "$pattern")
+      for key in $keys; do
+        result=$(redis-cli --raw del "$key")
+        [ "$result" = 1 ] || [ "$result" = 0 ]
+      done
+    done
+    [ "$(redis-cli --raw save)" = OK ]
+  ' || return 1
+  echo '旧登录已撤销并保存，可以恢复旧镜像。'
+}
 rollback() {
   [ -f "$state/rollback.json" ] && [ -f "$state/env.before" ] || { echo '缺少回退资料。' >&2; return 1; }
+  revoke_logins_before_rollback || return 1
   cp -p "$state/env.before" .env || return 1
   docker compose -f infra/docker-compose.yml -f "$state/rollback.json" --env-file .env up -d --no-deps api web || return 1
   wait_services || return 1

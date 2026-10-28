@@ -2,6 +2,8 @@
 
 ## 2026-10-28 追加要求
 
+- 最新运行版本 `hs02-ff1a2b4-20261028-r1`，迁移0017；登录版本与后台强制改密已上线，HS-02仍PARTIAL，等待用户亲自完成独立Safari演示改密。先读 docs/operations/hs02-login-security-2026-10-28.md；暂留hs02-demo-*资源供此操作，完成后定点清理。
+
 - 最新版本 `hs01-ext-ec505ce-20261028-r1`：社保/考勤/审批管理范围扩查已实施；整体HS-01仍PARTIAL，HS-02/HS-03仍OPEN。先读 docs/operations/hs01-scope-extension-2026-10-28.md，旧条目按时间保留。
 
 - 最新运行版本 `hs01-3271ec9-20261028-r1`；普通员工角色仅本人，其他角色按设置，多角色取并集。人事/薪资范围已验证，整体 HS-01 仍 PARTIAL；先读 docs/operations/hs01-employee-payroll-scope-2026-10-28.md。
@@ -24,7 +26,7 @@
 
 ## 部署循环（唯一路径）
 ```bash
-COPYFILE_DISABLE=1 git ls-files -z | tar --null -T - --exclude='._*' --exclude='.DS_Store' -czf /tmp/hrms-src.tar.gz
+git ls-files -z | COPYFILE_DISABLE=1 tar --null -T - --exclude='._*' --exclude='.DS_Store' -czf /tmp/hrms-src.tar.gz
 # scp → 服务器解压(并清理 ._*) → docker compose -f infra/docker-compose.yml --env-file .env build api web
 # → up -d → exec -T api alembic upgrade head → bash infra/scripts/run-tests.sh → 浏览器双账号走查
 ```

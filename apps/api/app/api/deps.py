@@ -48,26 +48,13 @@ class NotFound(Exception):
         self.message = message
 
 
-async def get_current_principal(request: Request) -> Principal:
+async def get_current_principal(request: Request, db: AsyncSession = Depends(get_session)) -> Principal:
     """从会话 Cookie 解析当前主体。
 
     未登录/会话过期/会话数据损坏 → Unauthenticated。
     """
-    settings = get_settings()
-    session_id = request.cookies.get("session_id")
-    if not session_id:
-        raise Unauthenticated()
-
-    sess = await load_session(get_redis(), session_id)
-    if sess is None:
-        raise Unauthenticated()
-
-    if is_session_expired(sess.get("issued_at", ""), settings.SESSION_ABSOLUTE_TTL):
-        # 会话过期：主动清理，避免残留
-        from app.core.session import invalidate_session
-
-        await invalidate_session(get_redis(), session_id)
-        raise Unauthenticated()
+    from app.core.login_access import current_login
+    sess, _ = await current_login(request, db)
 
     return Principal(
         user_id=sess["user_id"],

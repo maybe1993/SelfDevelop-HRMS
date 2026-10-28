@@ -35,6 +35,7 @@ export default function LoginPage({ onSuccess }: { onSuccess: (u: CurrentUser) =
           user_id: result.user.id,
           username: result.user.username,
           employee_id: result.user.employee_id,
+          must_change_password: true,
           permissions: [],
           roles: [],
         })
