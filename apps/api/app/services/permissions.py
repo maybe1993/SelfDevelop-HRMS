@@ -152,3 +152,16 @@ def filter_sensitive_fields(
         k: ("***" if k in sensitive and v not in (None, "") else v)
         for k, v in data.items()
     }
+
+def scopes_for_roles(roles, rules) -> dict[str, list[int]]:
+    """角色页面的选择为权威；历史规则仅提供指定部门的明细。"""
+    merged: dict[str, set[int]] = {}
+    for role in roles:
+        if role.status != 'active':
+            continue
+        scope = role.data_scope_type if role.data_scope_type in VALID_SCOPES else SCOPE_SELF
+        targets = merged.setdefault(scope, set())
+        if scope == SCOPE_DEPT_CUSTOM:
+            targets.update(r.target_department_id for r in rules
+                           if r.role_id == role.id and r.scope_type == SCOPE_DEPT_CUSTOM and r.target_department_id is not None)
+    return {scope: sorted(ids) for scope, ids in merged.items()}

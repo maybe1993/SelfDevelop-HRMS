@@ -83,3 +83,7 @@ tmp/
 !/docs/testing/takeover/release-2026-10-28/api-tests.log
 !/docs/testing/takeover/release-2026-10-28/web-tests.log
 !/docs/testing/takeover/release-2026-10-28/build.log
+
+# HS-01 浏览器原始页面证据留在本地
+/docs/testing/hs01/safari-*.png
+/docs/testing/hs01/safari-*-state.txt

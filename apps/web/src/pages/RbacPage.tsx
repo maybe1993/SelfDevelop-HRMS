@@ -41,6 +41,7 @@ interface RoleItem {
   is_super: boolean
   status: string
   data_scope_type: string
+  department_ids: number[]
   user_count: number
   permission_codes: string[]
 }
@@ -63,6 +64,7 @@ interface EmployeeOption { id: number; employee_no: string; name: string }
 const rbacApi = {
   permissions: () => api.get<PermissionItem[]>('/v1/rbac/permissions'),
   roles: () => api.get<RoleItem[]>('/v1/rbac/roles'),
+  departments: () => api.get<{ id: number; name: string }[]>('/v1/departments'),
   dataScopes: () => api.get<{ value: string; label: string }[]>('/v1/rbac/data-scopes'),
   grant: (roleId: number, codes: string[]) =>
     api.post<{ message: string }>(`/v1/rbac/roles/${roleId}/permissions`, {
@@ -70,10 +72,10 @@ const rbacApi = {
     }),
   createRole: (body: {
     code: string; name: string; description?: string
-    data_scope_type: string; permission_codes: string[]
+    data_scope_type: string; department_ids?: number[]; permission_codes: string[]
   }) => api.post<{ id: number; message: string }>('/v1/rbac/roles', body),
   updateRole: (roleId: number, body: {
-    name?: string; description?: string; data_scope_type?: string; status?: string
+    name?: string; description?: string; data_scope_type?: string; department_ids?: number[]; status?: string
   }) => api.patch<{ message: string }>(`/v1/rbac/roles/${roleId}`, body),
   users: (params: Record<string, string | number>) => {
     const qs = new URLSearchParams()
@@ -97,7 +99,7 @@ const rbacApi = {
 
 const SCOPE_LABEL: Record<string, string> = {
   company: '全公司', dept_and_children: '本部门及下级',
-  dept: '仅本部门', dept_custom: '自定义', self: '仅本人',
+  dept: '仅本部门', dept_custom: '指定部门', self: '仅本人',
 }
 
 /* ---------------- Tab 1：角色与权限 ---------------- */
@@ -107,6 +109,8 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
   const [scopes, setScopes] = useState<{ value: string; label: string }[]>([])
   const [drafts, setDrafts] = useState<Record<number, string[]>>({})
   const [scopeDrafts, setScopeDrafts] = useState<Record<number, string>>({})
+  const [departmentOptions, setDepartmentOptions] = useState<{ value: number; label: string }[]>([])
+  const [departmentDrafts, setDepartmentDrafts] = useState<Record<number, number[]>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [busyRoleId, setBusyRoleId] = useState<number | null>(null)
@@ -118,7 +122,9 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
     setLoading(true)
     setError(null)
     try {
-      const [r, sc] = await Promise.all([rbacApi.roles(), rbacApi.dataScopes()])
+      const [r, sc, depts] = await Promise.all([rbacApi.roles(), rbacApi.dataScopes(), rbacApi.departments()])
+      setDepartmentOptions(depts.map((d) => ({ value: d.id, label: d.name })))
+      setDepartmentDrafts(Object.fromEntries(r.map((role) => [role.id, role.department_ids ?? []])))
       setRoles(r)
       setScopes(sc)
       const d: Record<number, string[]> = {}
@@ -149,11 +155,23 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
   const save = async (role: RoleItem) => {
     setBusyRoleId(role.id)
     try {
-      const res = await rbacApi.grant(role.id, drafts[role.id] ?? [])
-      if (scopeDrafts[role.id] && scopeDrafts[role.id] !== role.data_scope_type) {
-        await rbacApi.updateRole(role.id, { data_scope_type: scopeDrafts[role.id] })
+      const scope = scopeDrafts[role.id] ?? role.data_scope_type
+      const departments = departmentDrafts[role.id] ?? []
+      if (scope === 'dept_custom' && departments.length === 0) {
+        toast.error('请至少选择一个部门')
+        return
       }
-      toast.success(res.message)
+      if (scope !== role.data_scope_type ||
+          (scope === 'dept_custom' && [...departments].sort().join(',') !== [...(role.department_ids ?? [])].sort().join(','))) {
+        await rbacApi.updateRole(role.id, {
+          data_scope_type: scope,
+          ...(scope === 'dept_custom' ? { department_ids: departments } : {}),
+        })
+      }
+      if ([...(drafts[role.id] ?? [])].sort().join(',') !== [...role.permission_codes].sort().join(',')) {
+        await rbacApi.grant(role.id, drafts[role.id] ?? [])
+      }
+      toast.success('已保存，相关用户需要重新登录')
       await load()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '保存失败')
@@ -168,7 +186,8 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
       const res = await rbacApi.createRole({
         code: values.code, name: values.name,
         description: values.description || undefined,
-        data_scope_type: values.data_scope_type || 'company',
+        data_scope_type: values.data_scope_type || 'self',
+        ...(values.data_scope_type === 'dept_custom' ? { department_ids: values.department_ids } : {}),
         permission_codes: values.permission_codes || [],
       })
       toast.success(res.message)
@@ -194,15 +213,24 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
       ),
     },
     {
-      title: '数据权限', width: 170,
+      title: '数据权限', width: 220,
       render: (_, r) =>
         r.is_super ? <Tag color="purple">全部数据</Tag> : (
+          <Space direction="vertical">
           <Select
-            size="small" style={{ width: 140 }}
+            size="small" style={{ width: 190 }}
             value={scopeDrafts[r.id] ?? r.data_scope_type}
             onChange={(v) => setScopeDrafts((p) => ({ ...p, [r.id]: v }))}
             options={scopes.map((s) => ({ value: s.value, label: s.label }))}
           />
+          {(scopeDrafts[r.id] ?? r.data_scope_type) === 'dept_custom' && (
+            <Select mode="multiple" size="small" style={{ width: 190 }}
+              placeholder="请选择部门" aria-label={`${r.name}可查看的部门`}
+              options={departmentOptions} value={departmentDrafts[r.id] ?? []}
+              onChange={(ids: number[]) => setDepartmentDrafts((p) => ({ ...p, [r.id]: ids }))}
+              optionFilterProp="label" />
+          )}
+          </Space>
         ),
     },
     {
@@ -293,7 +321,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
         okText="创建"
         destroyOnClose
       >
-        <Form form={form} layout="vertical" initialValues={{ data_scope_type: 'company' }}>
+        <Form form={form} layout="vertical" initialValues={{ data_scope_type: 'self' }}>
           <Form.Item
             name="code" label="角色编码"
             rules={[
@@ -308,6 +336,14 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
           </Form.Item>
           <Form.Item name="data_scope_type" label="数据权限（数据范围）">
             <Select options={scopes.map((s) => ({ value: s.value, label: s.label }))} />
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(before, after) => before.data_scope_type !== after.data_scope_type}>
+            {({ getFieldValue }) => getFieldValue('data_scope_type') === 'dept_custom' ? (
+              <Form.Item name="department_ids" label="可查看的部门"
+                rules={[{ required: true, type: 'array', min: 1, message: '请至少选择一个部门' }]}>
+                <Select mode="multiple" options={departmentOptions} optionFilterProp="label" placeholder="请选择部门" />
+              </Form.Item>
+            ) : null}
           </Form.Item>
           <Form.Item name="permission_codes" label="初始功能权限">
             <Select

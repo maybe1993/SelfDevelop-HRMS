@@ -1,0 +1,72 @@
+time="2026-10-28T16:46:38+08:00" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [web internal] load build definition from web.Dockerfile
+#1 transferring dockerfile: 1.30kB done
+#1 DONE 0.0s
+
+#2 [web internal] load metadata for docker.io/library/node:22-alpine
+#2 DONE 0.0s
+
+#3 [web internal] load .dockerignore
+#3 transferring context: 813B done
+#3 DONE 0.0s
+
+#4 [web builder 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#4 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#4 DONE 0.0s
+
+#5 [web internal] load build context
+#5 transferring context: 785.98kB 0.0s done
+#5 DONE 0.0s
+
+#6 [web builder 4/6] RUN npm install --no-audit --no-fund
+#6 CACHED
+
+#7 [web builder 5/6] COPY apps/web/ .
+#7 CACHED
+
+#8 [web builder 2/6] WORKDIR /build
+#8 CACHED
+
+#9 [web builder 3/6] COPY apps/web/package.json ./
+#9 CACHED
+
+#10 [web builder 6/6] RUN npm run build
+#10 CACHED
+
+#11 [web] exporting to image
+#11 exporting layers
+#11 exporting layers 0.3s done
+#11 exporting manifest sha256:1fdc39cd5ecaf79dd8eb5c1905df7d41922b7fe46b9ab678ae138b7ff7ce10d5 done
+#11 exporting config sha256:a34b4c17f0433fbca585092f4abf4222629d9cdb179ce201431e6ff9f64bd2ce done
+#11 exporting attestation manifest sha256:1c5c888f5d9384dff9390ed46bbb8d6d69dbc544aab4cf3493141da2bc05d39e 0.0s done
+#11 exporting manifest list sha256:fd4d7290986345a85a51f7f00539d2c7a91582d2ec07e3f92120e739fa1bb367 done
+#11 naming to docker.io/library/hrms-web-test:hs01-3271ec9-20261028-r1 done
+#11 unpacking to docker.io/library/hrms-web-test:hs01-3271ec9-20261028-r1
+#11 unpacking to docker.io/library/hrms-web-test:hs01-3271ec9-20261028-r1 5.8s done
+#11 DONE 6.2s
+
+#12 [web] resolving provenance for metadata file
+#12 DONE 0.0s
+ web  Built
+
+> hrms-web@0.1.0 test
+> vitest run --maxWorkers=1 --minWorkers=1
+
+
+ RUN  v3.2.7 /build
+
+ ✓ src/test/attendance.test.ts (35 tests) 86ms
+ ✓ src/test/csv.test.ts (28 tests) 11ms
+ ✓ src/test/components.test.tsx (12 tests) 2096ms
+   ✓ 空状态四态必须区分 > 首次无数据显示引导行动按钮  982ms
+   ✓ 错误文案必须可行动 > 展示后端返回的可读文案  371ms
+ ✓ src/test/hr.test.ts (19 tests) 82ms
+
+ Test Files  4 passed (4)
+      Tests  94 passed (94)
+   Start at  08:46:48
+   Duration  15.14s (transform 704ms, setup 1.23s, collect 4.50s, tests 2.28s, environment 4.63s, prepare 951ms)
+
+前端测试及发布文件逐份比对 PASS 5

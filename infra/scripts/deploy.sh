@@ -40,13 +40,25 @@ reload_proxy() {
   "${compose[@]}" exec -T nginx nginx -t </dev/null
   "${compose[@]}" exec -T nginx nginx -s reload </dev/null
 }
+wait_entrypoint() {
+  local attempt
+  # nginx -s reload 仅发送信号；新进程完成解析后入口才真正就绪。
+  for attempt in $(seq 1 30); do
+    if curl --fail --silent --max-time 3 http://127.0.0.1:8080/healthz >/dev/null && \
+       curl --fail --silent --max-time 3 http://127.0.0.1:8080/readyz >/dev/null; then
+      echo '入口健康与资料连接检查通过。'; return 0
+    fi
+    sleep 1
+  done
+  echo '入口在规定时间内仍不可用。' >&2; return 1
+}
 rollback() {
   [ -f "$state/rollback.json" ] && [ -f "$state/env.before" ] || { echo '缺少回退资料。' >&2; return 1; }
   cp -p "$state/env.before" .env || return 1
   docker compose -f infra/docker-compose.yml -f "$state/rollback.json" --env-file .env up -d --no-deps api web || return 1
   wait_services || return 1
   reload_proxy || return 1
-  curl --fail --silent --show-error http://127.0.0.1:8080/readyz || return 1
+  wait_entrypoint || return 1
   echo '已恢复切换前的镜像和运行配置；未回退数据库。'
 }
 case "${1:-}" in
@@ -81,8 +93,7 @@ PYTAG
     wait_services
     "${compose[@]}" exec -T api alembic upgrade head </dev/null
     reload_proxy
-    curl --fail --silent --show-error http://127.0.0.1:8080/healthz
-    curl --fail --silent --show-error http://127.0.0.1:8080/readyz
+    wait_entrypoint
     [ "$(docker inspect hrms-api-1 --format '{{.Image}}')" = "$api_image" ]
     [ "$(docker inspect hrms-web-1 --format '{{.Image}}')" = "$web_image" ]
     trap - ERR

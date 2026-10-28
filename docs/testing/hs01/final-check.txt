@@ -1,0 +1,8 @@
+{"roles": [{"id": 1, "code": "super_admin", "scope": "company", "status": "active"}, {"id": 2, "code": "employee", "scope": "self", "status": "active"}, {"id": 3, "code": "att_viewer", "scope": "company", "status": "active"}], "migration": "0016_w18_att_settings"}
+hrms-api-1 26228c1d2cc6 Up 8 minutes (healthy)
+hrms-web-1 b2b0bfc7b552 Up 8 minutes (healthy)
+hrms-postgres-1 bc3415543a7a Up 9 hours (healthy)
+hrms-redis-1 3194bf1d870c Up 9 hours (healthy)
+hrms-nginx-1 869b23f4a125 Up 3 weeks (healthy)
+new-api-for-dev b93227c2bddd Up 3 weeks
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}active

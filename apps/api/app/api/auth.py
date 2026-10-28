@@ -135,7 +135,7 @@ async def login(
     # 装载权限
     role_rows = (
         await db.execute(
-            select(Role).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user.id)
+            select(Role).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == user.id, Role.status == "active")
         )
     ).scalars().all()
     role_codes = [r.code for r in role_rows]
@@ -157,16 +157,10 @@ async def login(
             ).scalars()
         )
 
-    scopes: dict[str, list[int]] = {}
-    if role_ids:
-        scope_rows = (
-            await db.execute(select(DataScopeRule).where(DataScopeRule.role_id.in_(role_ids)))
-        ).scalars().all()
-        for s in scope_rows:
-            if s.scope_type == "dept_custom" and s.target_department_id:
-                scopes.setdefault(s.scope_type, []).append(s.target_department_id)
-            else:
-                scopes.setdefault(s.scope_type, [])
+    from app.services.permissions import scopes_for_roles
+
+    scope_rows = (await db.execute(select(DataScopeRule).where(DataScopeRule.role_id.in_(role_ids)))).scalars().all() if role_ids else []
+    scopes = scopes_for_roles(role_rows, scope_rows)
 
     session_id = new_session_id()
     csrf = new_csrf_token()

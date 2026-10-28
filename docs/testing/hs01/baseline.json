@@ -1,0 +1,26 @@
+{
+  "roles": [
+    {
+      "id": 1,
+      "code": "super_admin",
+      "scope": "company",
+      "status": "active",
+      "is_super": true
+    },
+    {
+      "id": 2,
+      "code": "employee",
+      "scope": "company",
+      "status": "active",
+      "is_super": false
+    },
+    {
+      "id": 3,
+      "code": "att_viewer",
+      "scope": "company",
+      "status": "active",
+      "is_super": false
+    }
+  ],
+  "rules": []
+}

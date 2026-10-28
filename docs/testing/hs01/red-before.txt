@@ -1,0 +1,527 @@
+检查镜像：sha256:e4685daa06e36eb5e66cc57f31edb621676709209b9f9cc47b27c11af86b27cb
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFF.FFFF..FFFF.FFFFFFFFFFFFF..FF..F                                     [100%]
+=================================== FAILURES ===================================
+____________ test_employee_and_payroll_detail_matrix[self-indices0] ____________
+tests/test_hs01_scope.py:120: in test_employee_and_payroll_detail_matrix
+    assert r.status_code == (200 if i in indices else 404), (path, scope, r.status_code)
+E   AssertionError: ('/api/v1/hr/employees/2', 'self', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "d7f638ea19fa4d8dbf8193e65131349d", "path": "/api/v1/employees/1", "method": "GET", "status_code": 200, "duration_ms": 4.11}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/1 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "69e9327f9b9545828676eef1e45e014c", "path": "/api/v1/hr/employees/1", "method": "GET", "status_code": 200, "duration_ms": 16.96}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/1 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "46abc2a97cb14720819c1156fb87fb85", "path": "/api/v1/payroll/details/1", "method": "GET", "status_code": 200, "duration_ms": 7.69}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/details/1 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "0219098eba494c068580a78a75960e05", "path": "/api/v1/employees/2", "method": "GET", "status_code": 404, "duration_ms": 2.03}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/2 \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "0d03a972f7484666b6572d1115c2646b", "path": "/api/v1/hr/employees/2", "method": "GET", "status_code": 200, "duration_ms": 6.32}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/2 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/1 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/1 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/details/1 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/2 "HTTP/1.1 404 Not Found"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/2 "HTTP/1.1 200 OK"
+____________ test_employee_and_payroll_detail_matrix[dept-indices1] ____________
+tests/test_hs01_scope.py:120: in test_employee_and_payroll_detail_matrix
+    assert r.status_code == (200 if i in indices else 404), (path, scope, r.status_code)
+E   AssertionError: ('/api/v1/hr/employees/8', 'dept', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c263e71b30b44c0e859be278527b4dfe", "path": "/api/v1/employees/6", "method": "GET", "status_code": 200, "duration_ms": 3.72}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/6 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "b8aec5136251476db3d5b87bbb046da0", "path": "/api/v1/hr/employees/6", "method": "GET", "status_code": 200, "duration_ms": 12.42}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/6 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f68d43fc6d70455f8ca032168f14eae2", "path": "/api/v1/payroll/details/9", "method": "GET", "status_code": 200, "duration_ms": 6.08}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/details/9 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "dbe595d381af4f2587407cf1caead5c0", "path": "/api/v1/employees/7", "method": "GET", "status_code": 200, "duration_ms": 1.9}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/7 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "d19167e0345a41c3a90ea61b06f0f429", "path": "/api/v1/hr/employees/7", "method": "GET", "status_code": 200, "duration_ms": 4.84}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/7 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f2fcbaf7796641558b8b633ec5b01726", "path": "/api/v1/payroll/details/10", "method": "GET", "status_code": 200, "duration_ms": 2.9}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/details/10 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "06d4f7c545784869b1b67e0eedaf61eb", "path": "/api/v1/employees/8", "method": "GET", "status_code": 404, "duration_ms": 1.68}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/8 \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "2eaf5a6c4f154a33ab33a67362b63a9c", "path": "/api/v1/hr/employees/8", "method": "GET", "status_code": 200, "duration_ms": 4.43}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/8 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/6 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/6 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/details/9 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/7 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/7 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/details/10 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/8 "HTTP/1.1 404 Not Found"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/8 "HTTP/1.1 200 OK"
+_____ test_employee_and_payroll_detail_matrix[dept_and_children-indices2] ______
+tests/test_hs01_scope.py:120: in test_employee_and_payroll_detail_matrix
+    assert r.status_code == (200 if i in indices else 404), (path, scope, r.status_code)
+E   AssertionError: ('/api/v1/hr/employees/14', 'dept_and_children', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "8928b8f0f583413d9c24acc39a5ae0bc", "path": "/api/v1/employees/11", "method": "GET", "status_code": 200, "duration_ms": 3.44}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/11 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "9f3c5533942a4234b9526be13c9e7289", "path": "/api/v1/hr/employees/11", "method": "GET", "status_code": 200, "duration_ms": 14.15}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/11 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "a1b2818418b84f5dbdc9a193bccf9aca", "path": "/api/v1/payroll/details/17", "method": "GET", "status_code": 200, "duration_ms": 8.93}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/details/17 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "abbce9b180a24f0a965a7763dcca7df7", "path": "/api/v1/employees/12", "method": "GET", "status_code": 200, "duration_ms": 2.79}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/12 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "83646fe614004ca1b54e75a50134e47a", "path": "/api/v1/hr/employees/12", "method": "GET", "status_code": 200, "duration_ms": 5.91}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/12 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "4d6a8e2eeb8f432d98a3897cfeeb9a6c", "path": "/api/v1/payroll/details/18", "method": "GET", "status_code": 200, "duration_ms": 3.72}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/details/18 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f83dde9e8c81421e82d5705aa797f08f", "path": "/api/v1/employees/13", "method": "GET", "status_code": 200, "duration_ms": 2.63}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/13 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "3c86223eeda54e88b9d8dca8961a4d62", "path": "/api/v1/hr/employees/13", "method": "GET", "status_code": 200, "duration_ms": 6.7}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/13 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "e402fd11e4774cfa8e75dc67ad5163f6", "path": "/api/v1/payroll/details/19", "method": "GET", "status_code": 200, "duration_ms": 4.01}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/details/19 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "d119d592d2d146de9a17eeccca3d4094", "path": "/api/v1/employees/14", "method": "GET", "status_code": 404, "duration_ms": 2.43}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/14 \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "4823b8885d9a4f8baf5b743090912c6f", "path": "/api/v1/hr/employees/14", "method": "GET", "status_code": 200, "duration_ms": 6.24}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/14 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/11 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/11 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/details/17 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/12 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/12 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/details/18 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/13 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/13 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/details/19 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/14 "HTTP/1.1 404 Not Found"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/14 "HTTP/1.1 200 OK"
+________ test_employee_and_payroll_detail_matrix[dept_custom-indices3] _________
+tests/test_hs01_scope.py:120: in test_employee_and_payroll_detail_matrix
+    assert r.status_code == (200 if i in indices else 404), (path, scope, r.status_code)
+E   AssertionError: ('/api/v1/hr/employees/17', 'dept_custom', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "22b460fc02264692ad56834739928952", "path": "/api/v1/employees/16", "method": "GET", "status_code": 200, "duration_ms": 3.7}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/16 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "25133b3e0a5545ffa92fea5a854a096a", "path": "/api/v1/hr/employees/16", "method": "GET", "status_code": 200, "duration_ms": 15.07}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/16 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "0146c530683741e8ae6a915bb0ffd9b3", "path": "/api/v1/payroll/details/25", "method": "GET", "status_code": 200, "duration_ms": 7.41}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/details/25 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "fffb444be4314bc4980169db5b876ac1", "path": "/api/v1/employees/17", "method": "GET", "status_code": 404, "duration_ms": 2.16}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees/17 \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "9d869fec23594281bc8a51807bbd3b47", "path": "/api/v1/hr/employees/17", "method": "GET", "status_code": 200, "duration_ms": 6.02}
+{"ts": "2026-10-28T08:35:36+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/17 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/16 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/16 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/details/25 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees/17 "HTTP/1.1 404 Not Found"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/17 "HTTP/1.1 200 OK"
+_______ test_lists_counts_and_contract_alerts_share_scope[self-indices0] _______
+tests/test_hs01_scope.py:132: in test_lists_counts_and_contract_alerts_share_scope
+    assert result['total'] == len(expected), path
+E   AssertionError: /api/v1/hr/contracts
+E   assert 5 == 1
+E    +  where 1 = len({26})
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "a41a589b2bab44439d3d443d521db688", "path": "/api/v1/employees", "method": "GET", "status_code": 200, "duration_ms": 15.14}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c919b99198064f3aad8615bbf28d41b5", "path": "/api/v1/hr/roster", "method": "GET", "status_code": 200, "duration_ms": 21.16}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/roster?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "8e085491257c4c78854b5774d48e6fc1", "path": "/api/v1/hr/contracts", "method": "GET", "status_code": 200, "duration_ms": 6.64}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/contracts?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/roster?page=1&page_size=100 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/contracts?page=1&page_size=100 "HTTP/1.1 200 OK"
+_______ test_lists_counts_and_contract_alerts_share_scope[dept-indices1] _______
+tests/test_hs01_scope.py:132: in test_lists_counts_and_contract_alerts_share_scope
+    assert result['total'] == len(expected), path
+E   AssertionError: /api/v1/hr/contracts
+E   assert 5 == 2
+E    +  where 2 = len({31, 32})
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "16954969d10d46bb9dd1ba0a1857edea", "path": "/api/v1/employees", "method": "GET", "status_code": 200, "duration_ms": 13.64}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "03d3fd0b4ec946d5922c1e38c6105448", "path": "/api/v1/hr/roster", "method": "GET", "status_code": 200, "duration_ms": 22.93}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/roster?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "7e2515dafd50498bbb6e345a0a2019a4", "path": "/api/v1/hr/contracts", "method": "GET", "status_code": 200, "duration_ms": 6.46}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/contracts?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/roster?page=1&page_size=100 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/contracts?page=1&page_size=100 "HTTP/1.1 200 OK"
+_ test_lists_counts_and_contract_alerts_share_scope[dept_and_children-indices2] _
+tests/test_hs01_scope.py:132: in test_lists_counts_and_contract_alerts_share_scope
+    assert result['total'] == len(expected), path
+E   AssertionError: /api/v1/hr/contracts
+E   assert 5 == 3
+E    +  where 3 = len({36, 37, 38})
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "974b99307cfc4b48ad8508c592e6d179", "path": "/api/v1/employees", "method": "GET", "status_code": 200, "duration_ms": 12.82}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "03cb5b34856a4b098496d38ab64c1247", "path": "/api/v1/hr/roster", "method": "GET", "status_code": 200, "duration_ms": 20.82}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/roster?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "56e2c88fafc541f691ea38f381803228", "path": "/api/v1/hr/contracts", "method": "GET", "status_code": 200, "duration_ms": 6.84}
+{"ts": "2026-10-28T08:35:37+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/contracts?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/roster?page=1&page_size=100 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/contracts?page=1&page_size=100 "HTTP/1.1 200 OK"
+___ test_lists_counts_and_contract_alerts_share_scope[dept_custom-indices3] ____
+tests/test_hs01_scope.py:132: in test_lists_counts_and_contract_alerts_share_scope
+    assert result['total'] == len(expected), path
+E   AssertionError: /api/v1/employees
+E   assert 1 == 2
+E    +  where 2 = len({41, 44})
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "4234fd4eb8334f9cb304a18164805bcf", "path": "/api/v1/employees", "method": "GET", "status_code": 200, "duration_ms": 14.47}
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees?page=1&page_size=100 "HTTP/1.1 200 OK"
+_________ test_task_totals_only_include_visible_people[self-indices0] __________
+tests/test_hs01_scope.py:158: in test_task_totals_only_include_visible_people
+    assert mixed['employee_count']==len(indices)
+E   assert 5 == 1
+E    +  where 1 = len([0])
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "e0e8074c0c464865a65a1893a16014c7", "path": "/api/v1/payroll/tasks", "method": "GET", "status_code": 200, "duration_ms": 5.61}
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/tasks \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/tasks "HTTP/1.1 200 OK"
+_________ test_task_totals_only_include_visible_people[dept-indices1] __________
+tests/test_hs01_scope.py:158: in test_task_totals_only_include_visible_people
+    assert mixed['employee_count']==len(indices)
+E   assert 5 == 2
+E    +  where 2 = len([0, 1])
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "980c67650aca49a68e68bae5d18dbf99", "path": "/api/v1/payroll/tasks", "method": "GET", "status_code": 200, "duration_ms": 5.87}
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/tasks \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/tasks "HTTP/1.1 200 OK"
+___ test_task_totals_only_include_visible_people[dept_and_children-indices2] ___
+tests/test_hs01_scope.py:158: in test_task_totals_only_include_visible_people
+    assert mixed['employee_count']==len(indices)
+E   assert 5 == 3
+E    +  where 3 = len([0, 1, 2])
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "fd6dcddd88964c09b885d3d7682c4f71", "path": "/api/v1/payroll/tasks", "method": "GET", "status_code": 200, "duration_ms": 5.0}
+{"ts": "2026-10-28T08:35:38+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/tasks \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/tasks "HTTP/1.1 200 OK"
+______ test_task_totals_only_include_visible_people[dept_custom-indices3] ______
+tests/test_hs01_scope.py:158: in test_task_totals_only_include_visible_people
+    assert mixed['employee_count']==len(indices)
+E   assert 5 == 2
+E    +  where 2 = len([0, 3])
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "5013d422690b4b208a1532093f27368f", "path": "/api/v1/payroll/tasks", "method": "GET", "status_code": 200, "duration_ms": 5.07}
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/tasks \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/tasks "HTTP/1.1 200 OK"
+_________ test_outside_writes_are_rejected_before_any_change[profile] __________
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('profile', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "bbe01d170724427b998ca552f5bc7554", "path": "/api/v1/hr/employees/84/profile", "method": "PUT", "status_code": 200, "duration_ms": 12.31}
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PUT http://scope.test/api/v1/hr/employees/84/profile \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PUT http://scope.test/api/v1/hr/employees/84/profile "HTTP/1.1 200 OK"
+__________ test_outside_writes_are_rejected_before_any_change[salary] __________
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('salary', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "b8dc471b84e84cb4b98f62d61ba45f9f", "path": "/api/v1/hr/employees/89/salary-profile", "method": "PUT", "status_code": 200, "duration_ms": 11.23}
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PUT http://scope.test/api/v1/hr/employees/89/salary-profile \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PUT http://scope.test/api/v1/hr/employees/89/salary-profile "HTTP/1.1 200 OK"
+________ test_outside_writes_are_rejected_before_any_change[lifecycle] _________
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('lifecycle', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "0b3bbe4ad8f549c58c29d2f3970be4a1", "path": "/api/v1/hr/employees/94/lifecycle", "method": "POST", "status_code": 200, "duration_ms": 16.19}
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/hr/employees/94/lifecycle \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/hr/employees/94/lifecycle "HTTP/1.1 200 OK"
+_____ test_outside_writes_are_rejected_before_any_change[contract_create] ______
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('contract_create', 201)
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "4585cbe4daaf4a029a0d66cc75d4fbf8", "path": "/api/v1/hr/contracts", "method": "POST", "status_code": 201, "duration_ms": 12.49}
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/hr/contracts?employee_id=99 \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/hr/contracts?employee_id=99 "HTTP/1.1 201 Created"
+_____ test_outside_writes_are_rejected_before_any_change[contract_update] ______
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('contract_update', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "39c8ad9ea8734414b640d1723253514d", "path": "/api/v1/hr/contracts/105", "method": "PUT", "status_code": 200, "duration_ms": 8.84}
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PUT http://scope.test/api/v1/hr/contracts/105 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PUT http://scope.test/api/v1/hr/contracts/105 "HTTP/1.1 200 OK"
+______ test_outside_writes_are_rejected_before_any_change[contract_renew] ______
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('contract_renew', 201)
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "fabade8a90bf4ce1b90a9ebe2ecae0b3", "path": "/api/v1/hr/contracts/110/renew", "method": "POST", "status_code": 201, "duration_ms": 15.21}
+{"ts": "2026-10-28T08:35:39+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/hr/contracts/110/renew \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/hr/contracts/110/renew "HTTP/1.1 201 Created"
+____ test_outside_writes_are_rejected_before_any_change[contract_terminate] ____
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('contract_terminate', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "e09373be502245ac914d45aa3eeb0f00", "path": "/api/v1/hr/contracts/116/terminate", "method": "POST", "status_code": 200, "duration_ms": 5.13}
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/hr/contracts/116/terminate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/hr/contracts/116/terminate "HTTP/1.1 200 OK"
+________ test_outside_writes_are_rejected_before_any_change[adjustment] ________
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('adjustment', 201)
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "8397d886929743d2b894fa08d3cae218", "path": "/api/v1/payroll/details/188/adjustments", "method": "POST", "status_code": 201, "duration_ms": 11.82}
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/payroll/details/188/adjustments \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/payroll/details/188/adjustments "HTTP/1.1 201 Created"
+_________ test_outside_writes_are_rejected_before_any_change[payslip] __________
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('payslip', 201)
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "26151a5ff42d49cbba0fc771db96491d", "path": "/api/v1/payroll/details/196/payslip", "method": "POST", "status_code": 201, "duration_ms": 8.89}
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/payroll/details/196/payslip \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/payroll/details/196/payslip "HTTP/1.1 201 Created"
+___________ test_outside_writes_are_rejected_before_any_change[lock] ___________
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('lock', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "18b8f83c4bea48bd84ccbc4d1c9448c2", "path": "/api/v1/payroll/tasks/76/lock", "method": "POST", "status_code": 200, "duration_ms": 1.72}
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/payroll/tasks/76/lock \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/payroll/tasks/76/lock "HTTP/1.1 200 OK"
+_______ test_outside_writes_are_rejected_before_any_change[batch_issue] ________
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('batch_issue', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "9eb54d8c4fb24127a00364dfe7b0c841", "path": "/api/v1/payroll/tasks/79/issue-payslips", "method": "POST", "status_code": 200, "duration_ms": 17.63}
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/payroll/tasks/79/issue-payslips \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/payroll/tasks/79/issue-payslips "HTTP/1.1 200 OK"
+_____ test_outside_writes_are_rejected_before_any_change[create_employee] ______
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('create_employee', 201)
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "902df0c230e34890be6fd362719dcaae", "path": "/api/v1/hr/employees", "method": "POST", "status_code": 201, "duration_ms": 41.01}
+{"ts": "2026-10-28T08:35:40+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/hr/employees \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/hr/employees "HTTP/1.1 201 Created"
+_______ test_outside_writes_are_rejected_before_any_change[transfer_out] _______
+tests/test_hs01_scope.py:186: in test_outside_writes_are_rejected_before_any_change
+    assert r.status_code==404,(action,r.status_code)
+E   AssertionError: ('transfer_out', 200)
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "0d211ae950ac467fb198dc77bac3e99a", "path": "/api/v1/hr/employees/142/lifecycle", "method": "POST", "status_code": 200, "duration_ms": 19.2}
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/hr/employees/142/lifecycle \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/hr/employees/142/lifecycle "HTTP/1.1 200 OK"
+______________ test_missing_and_invisible_details_look_identical _______________
+tests/test_hs01_scope.py:211: in test_missing_and_invisible_details_look_identical
+    assert a.status_code==b.status_code==404
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+E    +  and   404 = <Response [404 Not Found]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "78d139178bc643438469231742565799", "path": "/api/v1/hr/employees/160", "method": "GET", "status_code": 200, "duration_ms": 12.23}
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/160 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "b8e98dfdd248486c9f48f1f86ded66e6", "path": "/api/v1/hr/employees/2147483647", "method": "GET", "status_code": 404, "duration_ms": 3.1}
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/hr/employees/2147483647 \"HTTP/1.1 404 Not Found\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/160 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/hr/employees/2147483647 "HTTP/1.1 404 Not Found"
+_____________ test_unlinked_without_scope_has_no_records_or_totals _____________
+tests/test_hs01_scope.py:219: in test_unlinked_without_scope_has_no_records_or_totals
+    assert (await s.client.get('/api/v1/payroll/tasks')).json()==[]
+E   AssertionError: assert [{'employee_c...026-01', ...}] == []
+E     
+E     Left contains 3 more items, first extra item: {'employee_count': 1, 'id': 99, 'locked_at': None, 'period': '2026-03', ...}
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f85e9ba55b0c4c0585fabdc297ac929d", "path": "/api/v1/employees", "method": "GET", "status_code": 200, "duration_ms": 3.74}
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "bd6bea2874dc4ea0bb067694d49a6831", "path": "/api/v1/payroll/tasks", "method": "GET", "status_code": 200, "duration_ms": 4.55}
+{"ts": "2026-10-28T08:35:41+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/payroll/tasks \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/payroll/tasks "HTTP/1.1 200 OK"
+_______ test_real_login_uses_role_setting_and_ignores_stale_legacy_rule ________
+tests/test_hs01_scope.py:259: in test_real_login_uses_role_setting_and_ignores_stale_legacy_rule
+    assert result.status_code==200
+E   assert 401 == 200
+E    +  where 401 = <Response [401 Unauthorized]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T08:35:42+0000", "level": "INFO", "logger": "hrms.auth", "msg": "登录成功", "user_id": 1}
+{"ts": "2026-10-28T08:35:42+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "157adcf20bca41c48515f08151b3624a", "path": "/api/v1/auth/login", "method": "POST", "status_code": 200, "duration_ms": 404.28}
+{"ts": "2026-10-28T08:35:42+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST http://scope.test/api/v1/auth/login \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T08:35:42+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "3a129cefb8e54e138c97f96610fa830b", "path": "/api/v1/employees", "method": "GET", "status_code": 401, "duration_ms": 0.57}
+{"ts": "2026-10-28T08:35:42+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://scope.test/api/v1/employees?page_size=100 \"HTTP/1.1 401 Unauthorized\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.auth:auth.py:201 登录成功
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST http://scope.test/api/v1/auth/login "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET http://scope.test/api/v1/employees?page_size=100 "HTTP/1.1 401 Unauthorized"
+=========================== short test summary info ============================
+FAILED tests/test_hs01_scope.py::test_employee_and_payroll_detail_matrix[self-indices0]
+FAILED tests/test_hs01_scope.py::test_employee_and_payroll_detail_matrix[dept-indices1]
+FAILED tests/test_hs01_scope.py::test_employee_and_payroll_detail_matrix[dept_and_children-indices2]
+FAILED tests/test_hs01_scope.py::test_employee_and_payroll_detail_matrix[dept_custom-indices3]
+FAILED tests/test_hs01_scope.py::test_lists_counts_and_contract_alerts_share_scope[self-indices0]
+FAILED tests/test_hs01_scope.py::test_lists_counts_and_contract_alerts_share_scope[dept-indices1]
+FAILED tests/test_hs01_scope.py::test_lists_counts_and_contract_alerts_share_scope[dept_and_children-indices2]
+FAILED tests/test_hs01_scope.py::test_lists_counts_and_contract_alerts_share_scope[dept_custom-indices3]
+FAILED tests/test_hs01_scope.py::test_task_totals_only_include_visible_people[self-indices0]
+FAILED tests/test_hs01_scope.py::test_task_totals_only_include_visible_people[dept-indices1]
+FAILED tests/test_hs01_scope.py::test_task_totals_only_include_visible_people[dept_and_children-indices2]
+FAILED tests/test_hs01_scope.py::test_task_totals_only_include_visible_people[dept_custom-indices3]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[profile]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[salary]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[lifecycle]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[contract_create]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[contract_update]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[contract_renew]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[contract_terminate]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[adjustment]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[payslip]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[lock]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[batch_issue]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[create_employee]
+FAILED tests/test_hs01_scope.py::test_outside_writes_are_rejected_before_any_change[transfer_out]
+FAILED tests/test_hs01_scope.py::test_missing_and_invisible_details_look_identical
+FAILED tests/test_hs01_scope.py::test_unlinked_without_scope_has_no_records_or_totals
+FAILED tests/test_hs01_scope.py::test_real_login_uses_role_setting_and_ignores_stale_legacy_rule
+28 failed, 8 passed in 10.55s

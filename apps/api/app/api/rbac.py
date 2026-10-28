@@ -18,14 +18,14 @@ import re
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.cache import get_redis
 from app.core.security import hash_password
 from app.core.session import invalidate_sessions_for_users
-from app.models.system import Employee, Permission, Role, User, UserRole
+from app.models.system import DataScopeRule, Department, Employee, Permission, Role, User, UserRole
 
 router = APIRouter(prefix="/api/v1", tags=["rbac"])
 
@@ -165,11 +165,16 @@ async def list_roles(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         text("SELECT role_id, COUNT(*) FROM user_role GROUP BY role_id")
     )).all():
         counts[role_id] = cnt
+    custom_departments: dict[int, list[int]] = {}
+    for rule in (await db.execute(select(DataScopeRule).where(DataScopeRule.scope_type == "dept_custom"))).scalars():
+        if rule.target_department_id is not None:
+            custom_departments.setdefault(rule.role_id, []).append(rule.target_department_id)
     return [{
         "id": r.id, "code": r.code, "name": r.name,
         "description": r.description,
         "is_super": r.is_super, "status": r.status,
         "data_scope_type": r.data_scope_type,
+        "department_ids": sorted(set(custom_departments.get(r.id, []))),
         "user_count": counts.get(r.id, 0),
         "permission_codes": sorted(grants.get(r.id, [])),
     } for r in roles]
@@ -179,7 +184,8 @@ class RoleCreate(BaseModel):
     code: str = Field(min_length=2, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
     name: str = Field(min_length=1, max_length=64)
     description: str | None = Field(default=None, max_length=255)
-    data_scope_type: str = Field(default="company")
+    data_scope_type: str = Field(default="self")
+    department_ids: list[int] = Field(default_factory=list, max_length=1000)
     permission_codes: list[str] = Field(default_factory=list, max_length=100)
 
 
@@ -187,6 +193,7 @@ class RoleUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=64)
     description: str | None = Field(default=None, max_length=255)
     data_scope_type: str | None = None
+    department_ids: list[int] | None = Field(default=None, max_length=1000)
     status: str | None = Field(default=None, pattern="^(active|disabled)$")
 
 
@@ -205,6 +212,11 @@ async def create_role(
     if unknown:
         raise NotFound(f"未知权限码：{unknown}")
 
+    if payload.data_scope_type == "dept_custom":
+        await _validate_scope_departments(db, payload.department_ids)
+    elif payload.department_ids:
+        raise NotFound("请选择指定部门范围后再选择部门")
+
     role = Role(
         code=payload.code, name=payload.name,
         description=payload.description,
@@ -214,6 +226,9 @@ async def create_role(
     db.add(role)
     await db.flush()
     await _grant(db, role.id, set(payload.permission_codes))
+    if payload.data_scope_type == "dept_custom":
+        for department_id in sorted(set(payload.department_ids)):
+            db.add(DataScopeRule(role_id=role.id, scope_type="dept_custom", target_department_id=department_id))
     await db.commit()
     return {"id": role.id, "code": role.code, "name": role.name,
             "message": f"角色「{role.name}」已创建"}
@@ -233,6 +248,19 @@ async def update_role(
         raise NotFound("超级管理员角色不允许修改")
     if payload.data_scope_type is not None and payload.data_scope_type not in VALID_DATA_SCOPES:
         raise NotFound(f"数据范围「{payload.data_scope_type}」无效")
+    chosen_scope = payload.data_scope_type or role.data_scope_type
+    if chosen_scope == "dept_custom":
+        chosen_ids = payload.department_ids
+        if chosen_ids is None:
+            chosen_ids = list((await db.execute(select(DataScopeRule.target_department_id).where(DataScopeRule.role_id == role.id, DataScopeRule.scope_type == "dept_custom"))).scalars())
+        await _validate_scope_departments(db, chosen_ids)
+    elif payload.department_ids:
+        raise NotFound("请选择指定部门范围后再选择部门")
+    if payload.department_ids is not None and chosen_scope == "dept_custom":
+        await db.execute(delete(DataScopeRule).where(DataScopeRule.role_id == role.id, DataScopeRule.scope_type == "dept_custom"))
+        for department_id in sorted(set(payload.department_ids)):
+            db.add(DataScopeRule(role_id=role.id, scope_type="dept_custom", target_department_id=department_id))
+
     if payload.name is not None:
         role.name = payload.name
     if payload.description is not None:
@@ -545,6 +573,15 @@ async def list_data_scopes(principal: CurrentPrincipal) -> list[dict]:
         {"value": "company", "label": "全公司"},
         {"value": "dept_and_children", "label": "本部门及下级"},
         {"value": "dept", "label": "仅本部门"},
-        {"value": "dept_custom", "label": "自定义部门（预留）"},
+        {"value": "dept_custom", "label": "指定部门"},
         {"value": "self", "label": "仅本人数据"},
     ]
+
+
+async def _validate_scope_departments(db, ids):
+    requested = set(ids)
+    if not requested or any(not isinstance(i, int) or i <= 0 for i in requested):
+        raise NotFound("请至少选择一个有效部门")
+    found = set((await db.execute(select(Department.id).where(Department.id.in_(requested)))).scalars())
+    if found != requested:
+        raise NotFound("所选部门不存在，请刷新后重新选择")

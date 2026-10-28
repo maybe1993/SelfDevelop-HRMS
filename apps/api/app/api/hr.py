@@ -23,8 +23,8 @@ from app.api.deps import (
     DbSession,
     Forbidden,
     NotFound,
-    visible_departments,
 )
+from app.services.employee_access import employee_access
 from app.models.hr import (
     Contract,
     LifecycleEvent,
@@ -224,20 +224,10 @@ async def roster(
         raise Forbidden("employee:read")
 
     today = date.today()
-    visible = await visible_departments(db, principal)
-    own_emp_id = principal.employee_id
-
+    access = await employee_access(db, principal)
     stmt = select(Employee)
     count_stmt = select(func.count(Employee.id))
-    conds = []
-
-    if visible is not None:
-        if visible:
-            conds.append(Employee.department_id.in_(visible))
-        elif own_emp_id is not None:
-            conds.append(Employee.id == own_emp_id)
-        else:
-            return {"total": 0, "items": []}
+    conds = [access.predicate()]
 
     if keyword:
         like = f"%{keyword}%"
@@ -362,6 +352,9 @@ async def create_employee(
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
+    access = await employee_access(db, principal)
+    await access.require_department(db, payload.department_id)
+
     exists = (
         await db.execute(
             select(Employee).where(Employee.employee_no == payload.employee_no)
@@ -409,9 +402,8 @@ async def employee_detail(
     """员工详情：主数据 + 档案 + 合同 + 生命周期事件（花名册详情抽屉）。"""
     if not principal.has_permission("employee:read"):
         raise Forbidden("employee:read")
-    emp = await db.get(Employee, employee_id)
-    if emp is None:
-        raise NotFound("员工不存在或无权访问")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
 
     from app.models.hr import LifecycleEvent as LE
     from app.models.hr import PersonnelProfile
@@ -488,9 +480,8 @@ async def upsert_profile(
     """维护人事档案扩展字段（手机/邮箱/紧急联系人/证件号等）。"""
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
-    emp = await db.get(Employee, employee_id)
-    if emp is None:
-        raise NotFound("员工不存在或无权访问")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
 
     from app.models.hr import PersonnelProfile
 
@@ -518,9 +509,11 @@ async def employee_lifecycle(
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
-    emp = await db.get(Employee, employee_id)
-    if emp is None:
-        raise NotFound("员工不存在或无权访问")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
+
+    if payload.department_id is not None and payload.department_id != emp.department_id:
+        await access.require_department(db, payload.department_id)
 
     before_status = emp.status
     before_dept, before_pos = emp.department_id, emp.position_id
@@ -582,9 +575,10 @@ async def list_expiring_contracts(
         raise Forbidden("employee:read")
 
     today = date.today()
+    access = await employee_access(db, principal)
     rows = (
         await db.execute(
-            select(Contract)
+            select(Contract).where(Contract.employee_id.in_(access.employee_ids()))
             .where(Contract.terminated.is_(False), Contract.end_date.isnot(None))
             .order_by(Contract.end_date)
         )
@@ -623,9 +617,8 @@ async def create_contract(
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
-    emp = await db.get(Employee, employee_id)
-    if emp is None:
-        raise NotFound("员工不存在或无权访问")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
 
     if payload.end_date is not None and payload.end_date < payload.start_date:
         raise NotFound("合同到期日不能早于起始日")
@@ -677,8 +670,9 @@ async def list_contracts(
     if not principal.has_permission("employee:read"):
         raise Forbidden("employee:read")
 
+    access = await employee_access(db, principal)
     stmt = (
-        select(Contract, Employee)
+        select(Contract, Employee).where(access.predicate())
         .join(Employee, Employee.id == Contract.employee_id)
         .order_by(Contract.start_date.desc(), Contract.id.desc())
     )
@@ -741,9 +735,8 @@ async def update_contract(
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
-    c = await db.get(Contract, contract_id)
-    if c is None:
-        raise NotFound("合同不存在")
+    access = await employee_access(db, principal)
+    c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
 
     new_start = payload.start_date or c.start_date
     new_end = payload.end_date if payload.end_date is not None else c.end_date
@@ -780,9 +773,8 @@ async def renew_contract(
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
-    c = await db.get(Contract, contract_id)
-    if c is None:
-        raise NotFound("合同不存在")
+    access = await employee_access(db, principal)
+    c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
     if c.terminated:
         raise NotFound("合同已解除，不能续签。请走新签。")
     if payload.start_date < c.start_date:
@@ -837,9 +829,8 @@ async def terminate_contract(
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
-    c = await db.get(Contract, contract_id)
-    if c is None:
-        raise NotFound("合同不存在")
+    access = await employee_access(db, principal)
+    c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
     if c.terminated:
         return {"id": c.id, "message": "该合同此前已解除（幂等）。", "idempotent": True}
 
@@ -867,9 +858,8 @@ async def upsert_salary_profile(
     if not principal.has_permission("salary:write"):
         raise Forbidden("salary:write")
 
-    emp = await db.get(Employee, employee_id)
-    if emp is None:
-        raise NotFound("员工不存在或无权访问")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
 
     if payload.monthly_salary is None and payload.annual_salary is None:
         raise NotFound("月薪与年薪至少填写一项")

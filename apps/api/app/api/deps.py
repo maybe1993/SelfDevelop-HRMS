@@ -125,7 +125,7 @@ async def load_subtree_department_ids(
             """
             WITH RECURSIVE subtree AS (
                 SELECT id FROM department WHERE id = :root
-                UNION ALL
+                UNION
                 SELECT d.id FROM department d JOIN subtree s ON d.parent_id = s.id
             )
             SELECT id FROM subtree

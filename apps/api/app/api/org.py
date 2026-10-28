@@ -23,6 +23,7 @@ from app.api.deps import (
     NotFound,
     visible_departments,
 )
+from app.services.employee_access import employee_access
 from app.models.system import Department, Employee
 from app.services.org_tree import build_path, compute_level, would_create_cycle
 
@@ -217,22 +218,10 @@ async def list_employees(
     if not principal.has_permission("employee:read"):
         raise Forbidden("employee:read")
 
-    visible = await visible_departments(db, principal)
-    # None = 不限制（超管/全公司）；空集 = 无任何部门可见，仅本人
-    own_emp_id = principal.employee_id
-
+    access = await employee_access(db, principal)
     stmt = select(Employee)
     count_stmt = select(func.count(Employee.id))
-
-    conds = []
-    if visible is not None:
-        if visible:
-            conds.append(Employee.department_id.in_(visible))
-        elif own_emp_id is not None:
-            conds.append(Employee.id == own_emp_id)
-        else:
-            # 没有任何可见范围，直接返回空
-            return PageOut(total=0, items=[])
+    conds = [access.predicate()]
 
     if keyword:
         like = f"%{keyword}%"
@@ -273,28 +262,11 @@ async def get_employee(
 
     INV-041：无权访问时返回 404 而非 403，避免泄露该员工是否存在。
     """
-    from app.api.deps import load_employee_context, load_subtree_department_ids
-    from app.services.permissions import can_access_employee
-
     if not principal.has_permission("employee:read"):
         raise Forbidden("employee:read")
 
-    emp = await db.get(Employee, employee_id)
-    if emp is None:
-        raise NotFound("员工不存在或无权访问")
-
-    own_id, own_dept = await load_employee_context(db, principal)
-    subtree = await load_subtree_department_ids(db, own_dept)
-
-    if not can_access_employee(
-        principal,
-        target_employee_id=emp.id,
-        target_department_id=emp.department_id,
-        own_employee_id=own_id,
-        own_department_id=own_dept,
-        subtree_of=subtree,
-    ):
-        raise NotFound("员工不存在或无权访问")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
 
     data = EmployeeOut(
         id=emp.id, employee_no=emp.employee_no, name=emp.name,

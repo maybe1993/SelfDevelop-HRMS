@@ -1,0 +1,31 @@
+{"before": [{"id": 1, "code": "super_admin", "scope": "company", "status": "active"}, {"id": 2, "code": "employee", "scope": "company", "status": "active"}, {"id": 3, "code": "att_viewer", "scope": "company", "status": "active"}], "after": [{"id": 1, "code": "super_admin", "scope": "company", "status": "active"}, {"id": 2, "code": "employee", "scope": "self", "status": "active"}, {"id": 3, "code": "att_viewer", "scope": "company", "status": "active"}], "changed_role": "employee"}
+{"old_login_keys_revoked": 0, "redis_saved": true}
+源码清单核对通过
+ Container hrms-api-1  Recreate
+ Container hrms-web-1  Recreate
+ Container hrms-web-1  Recreated
+ Container hrms-api-1  Recreated
+ Container hrms-api-1  Starting
+ Container hrms-web-1  Starting
+ Container hrms-api-1  Started
+ Container hrms-web-1  Started
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/10/28 14:45:58 [notice] 468846#468846: signal process started
+curl: (22) The requested URL returned error: 502
+切换失败，开始恢复旧发布。
+ Container hrms-web-1  Recreate
+ Container hrms-api-1  Recreate
+ Container hrms-web-1  Recreated
+ Container hrms-api-1  Recreated
+ Container hrms-api-1  Starting
+ Container hrms-web-1  Starting
+ Container hrms-web-1  Started
+ Container hrms-api-1  Started
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/10/28 14:46:06 [notice] 468862#468862: signal process started
+curl: (22) The requested URL returned error: 502
+自动恢复失败，请检查服务器。

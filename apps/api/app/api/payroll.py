@@ -23,6 +23,7 @@ from sqlalchemy import delete, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.services.employee_access import employee_access
 from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
@@ -636,6 +637,18 @@ async def calculate(
     if not principal.has_permission("payroll:calculate"):
         raise Forbidden("payroll:calculate")
 
+    access = await employee_access(db, principal)
+    target_stmt = select(Employee).where(Employee.status != "left")
+    if payload.employee_ids is not None:
+        if not payload.employee_ids:
+            raise NotFound("请选择需要试算的员工")
+        await access.require_ids(db, payload.employee_ids, "员工不存在或无权处理本次试算")
+        target_stmt = target_stmt.where(Employee.id.in_(payload.employee_ids))
+    employees = (await db.execute(target_stmt)).scalars().all()
+    await access.require_ids(db, [e.id for e in employees], "员工不存在或无权处理本次试算")
+    if not employees:
+        raise NotFound("没有符合条件的在职员工，无法算薪")
+
     scheme = await db.get(SalaryScheme, payload.scheme_id)
     if scheme is None:
         raise NotFound("薪资方案不存在")
@@ -673,6 +686,9 @@ async def calculate(
         await db.execute(select(PayrollTask).where(PayrollTask.idempotency_key == key))
     ).scalar_one_or_none()
 
+    if task is not None:
+        await _accessible_task(db, principal, access, task.id)
+
     reused = task is not None
     if task is None:
         task = PayrollTask(
@@ -686,15 +702,6 @@ async def calculate(
             f"{payload.period} 的工资已锁定，不能重新试算覆盖。"
             f"如需修正请使用调整单追加补发或冲回。"
         )
-
-    # 取员工
-    stmt = select(Employee).where(Employee.status != "left")
-    if payload.employee_ids:
-        stmt = stmt.where(Employee.id.in_(payload.employee_ids))
-    employees = (await db.execute(stmt)).scalars().all()
-
-    if not employees:
-        raise NotFound("没有符合条件的在职员工，无法算薪")
 
     # 取薪资档案（年薪逐人配置）
     profiles = (
@@ -979,9 +986,8 @@ async def lock_task(
     if not principal.has_permission("payroll:lock"):
         raise Forbidden("payroll:lock")
 
-    task = await db.get(PayrollTask, task_id)
-    if task is None:
-        raise NotFound("算薪任务不存在")
+    access = await employee_access(db, principal)
+    task = await _accessible_task(db, principal, access, task_id)
 
     if task.status == TASK_LOCKED:
         return {
@@ -1041,9 +1047,8 @@ async def create_adjustment(
     if not principal.has_permission("payroll:adjust"):
         raise Forbidden("payroll:adjust")
 
-    detail = await db.get(PayrollDetail, detail_id)
-    if detail is None:
-        raise NotFound("工资单不存在")
+    access = await employee_access(db, principal)
+    detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
 
     try:
         validate_adjustment(
@@ -1088,9 +1093,8 @@ async def get_detail(
     if not principal.has_permission("payroll:read"):
         raise Forbidden("payroll:read")
 
-    detail = await db.get(PayrollDetail, detail_id)
-    if detail is None:
-        raise NotFound("工资单不存在")
+    access = await employee_access(db, principal)
+    detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
 
     emp = await db.get(Employee, detail.employee_id)
     items = (
@@ -1149,7 +1153,17 @@ async def list_tasks(
     if not principal.has_permission("payroll:read"):
         raise Forbidden("payroll:read")
 
+    access = await employee_access(db, principal)
+    summaries = {}
     stmt = select(PayrollTask).order_by(PayrollTask.period.desc(), PayrollTask.id.desc())
+    if not access.unrestricted:
+        grouped = (select(PayrollDetail.task_id.label("task_id"), func.count(PayrollDetail.id).label("employee_count"),
+                          func.sum(PayrollDetail.net_pay).label("net"), func.sum(PayrollDetail.tax).label("tax"))
+                   .where(PayrollDetail.employee_id.in_(access.employee_ids()))
+                   .group_by(PayrollDetail.task_id).subquery())
+        stmt = stmt.join(grouped, grouped.c.task_id == PayrollTask.id)
+        summary_rows = (await db.execute(select(grouped))).all()
+        summaries = {r.task_id: r for r in summary_rows}
     if period:
         stmt = stmt.where(PayrollTask.period == period)
     rows = (await db.execute(stmt.limit(limit))).scalars().all()
@@ -1162,9 +1176,9 @@ async def list_tasks(
         {
             "id": t.id, "period": t.period, "status": t.status,
             "status_label": labels.get(t.status, t.status),
-            "employee_count": t.employee_count,
-            "total_net": str(t.total_net) if t.total_net is not None else None,
-            "total_tax": str(t.total_tax) if t.total_tax is not None else None,
+            "employee_count": summaries[t.id].employee_count if t.id in summaries else t.employee_count,
+            "total_net": str(summaries[t.id].net) if t.id in summaries else (str(t.total_net) if t.total_net is not None else None),
+            "total_tax": str(summaries[t.id].tax) if t.id in summaries else (str(t.total_tax) if t.total_tax is not None else None),
             "locked_at": t.locked_at.isoformat() if t.locked_at else None,
         }
         for t in rows
@@ -1185,9 +1199,8 @@ async def issue_payslip(
     if not principal.has_permission("payroll:issue_payslip"):
         raise Forbidden("payroll:issue_payslip")
 
-    detail = await db.get(PayrollDetail, detail_id)
-    if detail is None:
-        raise NotFound("工资单不存在")
+    access = await employee_access(db, principal)
+    detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
 
     try:
         assert_can_issue(detail.status)
@@ -1236,9 +1249,8 @@ async def issue_task_payslips(
     if not principal.has_permission("payroll:issue_payslip"):
         raise Forbidden("payroll:issue_payslip")
 
-    task = await db.get(PayrollTask, task_id)
-    if task is None:
-        raise NotFound("算薪任务不存在")
+    access = await employee_access(db, principal)
+    task = await _accessible_task(db, principal, access, task_id)
     if task.status != TASK_LOCKED:
         raise NotFound(
             "任务尚未锁定，不能发放工资条。请先试算确认并锁定工资。"
@@ -1419,3 +1431,15 @@ async def acknowledge_payslip(
         "detail_id": detail_id, "acknowledged": True,
         "message": "已确认收到工资条。",
     }
+
+
+async def _accessible_task(db, principal, access, task_id):
+    task = await db.get(PayrollTask, task_id)
+    message = "算薪任务不存在或无权处理"
+    if task is None:
+        raise NotFound(message)
+    ids = (await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id == task_id))).scalars().all()
+    if not ids and not access.unrestricted and (principal.employee_id is None or task.created_by != principal.employee_id):
+        raise NotFound(message)
+    await access.require_ids(db, ids, message)
+    return task
