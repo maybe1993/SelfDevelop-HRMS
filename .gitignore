@@ -87,3 +87,5 @@ tmp/
 # HS-01 浏览器原始页面证据留在本地
 /docs/testing/hs01/safari-*.png
 /docs/testing/hs01/safari-*-state.txt
+/docs/testing/hs01-extension/safari-*.png
+/docs/testing/hs01-extension/safari-*-state.txt

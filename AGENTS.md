@@ -2,6 +2,8 @@
 
 ## 2026-10-28 追加要求
 
+- 最新版本 `hs01-ext-ec505ce-20261028-r1`：社保/考勤/审批管理范围扩查已实施；整体HS-01仍PARTIAL，HS-02/HS-03仍OPEN。先读 docs/operations/hs01-scope-extension-2026-10-28.md，旧条目按时间保留。
+
 - 最新运行版本 `hs01-3271ec9-20261028-r1`；普通员工角色仅本人，其他角色按设置，多角色取并集。人事/薪资范围已验证，整体 HS-01 仍 PARTIAL；先读 docs/operations/hs01-employee-payroll-scope-2026-10-28.md。
 
 - 2026-10-28 用户批准的部署整改已执行，版本 fdb6039-20261028-r1；先读 docs/operations/deployment-release-2026-10-28.md。运行密钥已轮换，旧配置口令不可直接恢复；新任务按最新授权处理，保留原有修改。

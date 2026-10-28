@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.api.scheduling import _split_by_break, _to_shift, ShiftCreate
 from app.models.attendance import (
@@ -86,7 +87,8 @@ async def list_schedule(
         raise Forbidden("attendance:read")
     if end_date < start_date:
         raise NotFound("结束日期不能早于开始日期")
-    conds = [ShiftSchedule.work_date >= start_date, ShiftSchedule.work_date <= end_date]
+    access = await employee_access(db, principal)
+    conds = [ShiftSchedule.employee_id.in_(access.employee_ids()), ShiftSchedule.work_date >= start_date, ShiftSchedule.work_date <= end_date]
     if employee_id is not None:
         conds.append(ShiftSchedule.employee_id == employee_id)
     rows = (await db.execute(
@@ -113,6 +115,9 @@ async def assign_schedule(
     """手工排班（覆盖写：同员工同日期以新班次为准）。冲突班次校验。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+
+    access = await employee_access(db, principal)
+    await access.require_ids(db, [i.employee_id for i in payload.items])
 
     shift_ids = {i.shift_id for i in payload.items}
     shifts = (await db.execute(
@@ -154,6 +159,9 @@ async def cycle_schedule(
     """倒班循环排班：如「做一休一」pattern=[早班,null]；「做六休一」pattern=[早×6,null]。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+
+    access = await employee_access(db, principal)
+    await access.require_ids(db, payload.employee_ids)
     if payload.end_date < payload.anchor_date:
         raise NotFound("结束日期不能早于起始日")
     if (payload.end_date - payload.anchor_date).days > 370:
@@ -204,6 +212,11 @@ async def clear_schedule(
     conds = [ShiftSchedule.work_date >= start_date, ShiftSchedule.work_date <= end_date]
     if employee_id is not None:
         conds.append(ShiftSchedule.employee_id == employee_id)
+    access = await employee_access(db, principal)
+    if employee_id is not None:
+        await access.require_ids(db, [employee_id])
+    targets = (await db.execute(select(ShiftSchedule.employee_id).where(*conds))).scalars().all()
+    await access.require_ids(db, targets)
     result = await db.execute(delete(ShiftSchedule).where(*conds))
     await db.commit()
     return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班"}
@@ -287,7 +300,8 @@ async def list_leaves(
 ) -> dict:
     if not principal.has_permission("leave:read"):
         raise Forbidden("leave:read")
-    conds = []
+    access = await employee_access(db, principal)
+    conds = [LeaveRecord.employee_id.in_(access.employee_ids())]
     if start_date is not None:
         conds.append(LeaveRecord.end_date >= start_date)
     if end_date is not None:
@@ -375,9 +389,8 @@ async def create_leave(
     if payload.end_minute <= payload.start_minute:
         raise NotFound("请假时段无效：结束时间必须晚于开始时间")
     from app.models.system import Employee
-    emp = await db.get(Employee, payload.employee_id)
-    if emp is None:
-        raise NotFound("员工不存在")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, payload.employee_id)
 
     # W12 用户反馈⑪：按假期类型的规则校验
     lt = (await db.execute(
@@ -437,9 +450,8 @@ async def update_leave_status(
     """审批/撤销请假。approved 生效参与考勤；cancelled/rejected 不参与。"""
     if not principal.has_permission("leave:write"):
         raise Forbidden("leave:write")
-    row = await db.get(LeaveRecord, leave_id)
-    if row is None:
-        raise NotFound("请假记录不存在")
+    access = await employee_access(db, principal)
+    row = await access.record(db, LeaveRecord, leave_id, "请假记录不存在或无权访问")
     status = payload.get("status")
     if status not in ("approved", "rejected", "cancelled"):
         raise NotFound("状态只允许 approved/rejected/cancelled")
@@ -710,7 +722,8 @@ async def list_leave_quotas(
     """假期额度账本（反馈⑩：额度报表；反馈④⑤：额度的计算与占用）。"""
     if not principal.has_permission("leave:read"):
         raise Forbidden("leave:read")
-    conds = [LeaveQuota.year == year]
+    access = await employee_access(db, principal)
+    conds = [LeaveQuota.employee_id.in_(access.employee_ids()), LeaveQuota.year == year]
     if leave_type:
         conds.append(LeaveQuota.leave_type == leave_type)
     if employee_id is not None:
@@ -730,6 +743,9 @@ async def grant_leave_quotas(
     """发放额度（手工/固定，upsert 同员工同假类同年）。"""
     if not principal.has_permission("leave:write"):
         raise Forbidden("leave:write")
+
+    access = await employee_access(db, principal)
+    await access.require_ids(db, [i.employee_id for i in payload.items])
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
     count = 0
@@ -776,6 +792,8 @@ async def calculate_annual_quota(
     employees = (await db.execute(
         select(Employee).where(Employee.status.in_(("probation", "active")))
     )).scalars().all()
+    access = await employee_access(db, principal)
+    await access.require_ids(db, [e.id for e in employees])
     count = 0
     for emp in employees:
         hire = emp.hire_date.date() if isinstance(emp.hire_date, datetime) else emp.hire_date
@@ -815,7 +833,8 @@ async def monthly_report(
 
     from app.models.system import Department, Employee
 
-    conds = [AttendanceMonthSummary.period == period]
+    access = await employee_access(db, principal)
+    conds = [AttendanceMonthSummary.employee_id.in_(access.employee_ids()), AttendanceMonthSummary.period == period]
     if keyword:
         like = f"%{keyword}%"
         conds.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
@@ -880,6 +899,9 @@ async def generate_monthly_report(
             LeaveRecord.end_date >= start,
         )
     )).scalars().all()
+
+    access = await employee_access(db, principal)
+    await access.require_ids(db, {r.employee_id for r in day_rows} | {r.employee_id for r in leave_rows})
 
     # 聚合日表
     agg: dict[int, dict] = {}

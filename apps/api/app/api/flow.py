@@ -23,6 +23,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.approval import (
     BUSINESS_TYPES,
@@ -359,8 +360,10 @@ async def list_instances(
 ) -> dict:
     """审批实例列表（管理端观测）。"""
     _require_flow_read(principal)
-    stmt = select(FlowInstance)
-    count_stmt = select(func.count(FlowInstance.id))
+    access = await employee_access(db, principal)
+    predicate = _instance_scope(access)
+    stmt = select(FlowInstance).where(predicate)
+    count_stmt = select(func.count(FlowInstance.id)).where(predicate)
     if status:
         stmt = stmt.where(FlowInstance.status == status)
         count_stmt = count_stmt.where(FlowInstance.status == status)
@@ -422,9 +425,10 @@ async def terminate_instance(
 ) -> dict:
     """管理员终止进行中的审批实例（对标明道云「中止流程」运维语义）。"""
     _require_flow_write(principal)
-    inst = await db.get(FlowInstance, instance_id)
+    access = await employee_access(db, principal)
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id, _instance_scope(access)))).scalar_one_or_none()
     if inst is None:
-        raise NotFound("审批实例不存在")
+        raise NotFound("审批实例不存在或无权访问")
     if inst.status != "pending":
         raise NotFound("该实例已结束，无需终止")
     now = datetime.now(timezone.utc)
@@ -447,3 +451,13 @@ async def terminate_instance(
     await db.commit()
     return {"instance_id": inst.id, "status": inst.status,
             "message": "审批实例已终止。"}
+
+
+def _instance_scope(access):
+    from sqlalchemy import String, cast, true
+    from app.models.system import Employee
+    if access.unrestricted:
+        return true()
+    # 只信创建申请时由服务器写入的员工快照；历史缺失身份时不猜测。
+    return FlowInstance.form_snapshot['applicant_employee_id'].as_string().in_(
+        select(cast(Employee.id, String)).where(access.predicate()))

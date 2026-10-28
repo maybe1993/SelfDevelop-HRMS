@@ -1,5 +1,7 @@
 # 自研人事系统（SelfDevelop-HRMS）交接文档
 
+> **2026-10-28 后续扩查更新**：社保、考勤、审批管理范围已修复并部署，后端两模式各814项、前端94项，Safari双账号已检查。本轮PASS / LIMITED-SCOPE，HS-01整体仍PARTIAL；见[最新交付与未完成项](docs/operations/hs01-scope-extension-2026-10-28.md)。
+
 > **2026-10-28 本地后续更新**：人事与薪资资料范围已部署，普通员工仅本人；本轮 `PASS / LIMITED-SCOPE`，整体 HS-01 仍 `PARTIAL`。最新版本与未完成项见 [本轮交付](docs/operations/hs01-employee-payroll-scope-2026-10-28.md)。旧文中的版本和遗留以对应日期理解。
 
 > **文档目的**：让任何一位新接手的 AI 编码代理（Codex 等）或工程师，在不翻阅历史聊天记录的情况下，完整、无误地接管本项目。

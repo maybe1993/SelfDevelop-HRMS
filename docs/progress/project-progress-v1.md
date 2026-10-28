@@ -1,5 +1,7 @@
 # 项目进度快照 v1
 
+> **2026-10-28 后续扩查更新**：社保、考勤、审批管理范围已修复并部署，后端两模式各814项、前端94项，Safari双账号已检查。本轮PASS / LIMITED-SCOPE，HS-01整体仍PARTIAL；见[最新交付与未完成项](../operations/hs01-scope-extension-2026-10-28.md)。
+
 > **2026-10-28 最新**：已启用 `hs01-3271ec9-20261028-r1`，后端两模式各787项、前端94项；Safari正式双账号与隔离范围检查已做。人事薪资范围 `PASS / LIMITED-SCOPE`，整体HS-01 `PARTIAL`；见[交付与边界](../operations/hs01-employee-payroll-scope-2026-10-28.md)。
 
 > 后续实施已完成（2026-10-28）：干净版本 fdb6039-20261028-r1 已启用，后端两模式各 744 项及前端 94 项通过，Safari 双账号已检查，运行密钥及旧镜像已处理。范围和证据见[部署整改交付记录](../operations/deployment-release-2026-10-28.md)。下文保留此前检查范围。

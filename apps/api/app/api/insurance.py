@@ -17,6 +17,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.system import Employee
@@ -286,9 +287,11 @@ async def list_enrollments(
     if not principal.has_permission("insurance:read"):
         raise Forbidden("insurance:read")
 
+    access = await employee_access(db, principal)
     stmt = (
         select(EmployeeInsurance, Employee, SiPolicy)
         .join(Employee, Employee.id == EmployeeInsurance.employee_id)
+        .where(access.predicate())
         .join(SiPolicy, SiPolicy.id == EmployeeInsurance.policy_id)
         .order_by(EmployeeInsurance.employee_id, EmployeeInsurance.effective_from.desc())
     )
@@ -322,9 +325,8 @@ async def create_enrollment(
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
 
-    emp = await db.get(Employee, payload.employee_id)
-    if emp is None:
-        raise NotFound("员工不存在")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, payload.employee_id)
     policy = await db.get(SiPolicy, payload.policy_id)
     if policy is None:
         raise NotFound("参保地政策不存在")
@@ -375,9 +377,8 @@ async def close_enrollment(
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
 
-    ei = await db.get(EmployeeInsurance, enrollment_id)
-    if ei is None:
-        raise NotFound("参保记录不存在")
+    access = await employee_access(db, principal)
+    ei = await access.record(db, EmployeeInsurance, enrollment_id, "参保记录不存在或无权访问")
     if ei.effective_to is not None:
         return {
             "enrollment_id": ei.id,
@@ -420,12 +421,13 @@ async def preview_month(
             date(year, month + 1, 1).toordinal() - 1
         )
 
+    access = await employee_access(db, principal)
     emps = (
-        await db.execute(select(Employee).where(Employee.status != "left"))
+        await db.execute(select(Employee).where(Employee.status != "left", access.predicate()))
     ).scalars().all()
     enrollments = (
         await db.execute(
-            select(EmployeeInsurance).where(EmployeeInsurance.status == "active")
+            select(EmployeeInsurance).where(EmployeeInsurance.status == "active", EmployeeInsurance.employee_id.in_(access.employee_ids()))
         )
     ).scalars().all()
     policies = (await db.execute(select(SiPolicy))).scalars().all()

@@ -1,0 +1,287 @@
+检查镜像：sha256:fce2a86f5b41abb446ec576dca7ef9d4f15e37e87716474e29de159ab98f459f
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFF..FFFFFFFFFFFFFF.                                                    [100%]
+=================================== FAILURES ===================================
+___________________ test_extended_read_matrix[self-indices0] ___________________
+tests/test_hs01_extension.py:70: in test_extended_read_matrix
+    assert {row['employee_id'] for row in rows}==expected,(scope,path)
+E   AssertionError: ('self', '/insurance/enrollments')
+E   assert {1, 2, 3, 4, 5} == {1}
+E     
+E     Extra items in the left set:
+E     2
+E     3
+E     4
+E     5
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:11:52+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "0e2222efb90a4343b1bd1a81f57739b0", "path": "/api/v1/insurance/enrollments", "method": "GET", "status_code": 200, "duration_ms": 59.06}
+{"ts": "2026-10-28T15:11:52+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/insurance/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/insurance/enrollments "HTTP/1.1 200 OK"
+___________________ test_extended_read_matrix[dept-indices1] ___________________
+tests/test_hs01_extension.py:70: in test_extended_read_matrix
+    assert {row['employee_id'] for row in rows}==expected,(scope,path)
+E   AssertionError: ('dept', '/insurance/enrollments')
+E   assert {6, 7, 8, 9, 10} == {6, 7}
+E     
+E     Extra items in the left set:
+E     8
+E     9
+E     10
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:11:54+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "be137409bc384d98aec97924c9d630b8", "path": "/api/v1/insurance/enrollments", "method": "GET", "status_code": 200, "duration_ms": 8.16}
+{"ts": "2026-10-28T15:11:54+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/insurance/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/insurance/enrollments "HTTP/1.1 200 OK"
+____________ test_extended_read_matrix[dept_and_children-indices2] _____________
+tests/test_hs01_extension.py:70: in test_extended_read_matrix
+    assert {row['employee_id'] for row in rows}==expected,(scope,path)
+E   AssertionError: ('dept_and_children', '/insurance/enrollments')
+E   assert {11, 12, 13, 14, 15} == {11, 12, 13}
+E     
+E     Extra items in the left set:
+E     14
+E     15
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:11:55+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "eff6474e066e4517b656320293de3c39", "path": "/api/v1/insurance/enrollments", "method": "GET", "status_code": 200, "duration_ms": 59.24}
+{"ts": "2026-10-28T15:11:55+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/insurance/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/insurance/enrollments "HTTP/1.1 200 OK"
+_______________ test_extended_read_matrix[dept_custom-indices3] ________________
+tests/test_hs01_extension.py:70: in test_extended_read_matrix
+    assert {row['employee_id'] for row in rows}==expected,(scope,path)
+E   AssertionError: ('dept_custom', '/insurance/enrollments')
+E   assert {16, 17, 18, 19, 20} == {16, 19}
+E     
+E     Extra items in the left set:
+E     17
+E     18
+E     20
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:11:57+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "22acdb35cb97449fbe38ecb328f6b2fb", "path": "/api/v1/insurance/enrollments", "method": "GET", "status_code": 200, "duration_ms": 6.67}
+{"ts": "2026-10-28T15:11:57+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/insurance/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/insurance/enrollments "HTTP/1.1 200 OK"
+________ test_extended_unauthorized_writes_are_atomic[insurance_close] _________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('insurance_close', 200, '{"enrollment_id":34,"message":"参保已于 2026-12-31 结束，之后月份算薪将按未参保阻断。","idempotent":false}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:03+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "101d0d7a056343dfb7c6484d694028b4", "path": "/api/v1/insurance/enrollments/34/close", "method": "POST", "status_code": 200, "duration_ms": 4.77}
+{"ts": "2026-10-28T15:12:03+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/insurance/enrollments/34/close?effective_to=2026-12-31 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/insurance/enrollments/34/close?effective_to=2026-12-31 "HTTP/1.1 200 OK"
+_____________ test_extended_unauthorized_writes_are_atomic[assign] _____________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('assign', 200, '{"count":2,"message":"已保存 2 条排班"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:04+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "9b02bc466f0f42b88ca59239f1abc6de", "path": "/api/v1/attendance/schedule/assign", "method": "POST", "status_code": 200, "duration_ms": 12.01}
+{"ts": "2026-10-28T15:12:04+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/schedule/assign \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/schedule/assign "HTTP/1.1 200 OK"
+_____________ test_extended_unauthorized_writes_are_atomic[cycle] ______________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('cycle', 200, '{"count":2,"message":"循环排班完成，共生成 2 条排班"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:06+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "b02ab8be148b4420a2326b5bef43293b", "path": "/api/v1/attendance/schedule/cycle", "method": "POST", "status_code": 200, "duration_ms": 16.62}
+{"ts": "2026-10-28T15:12:06+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/schedule/cycle \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/schedule/cycle "HTTP/1.1 200 OK"
+_____________ test_extended_unauthorized_writes_are_atomic[clear] ______________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('clear', 200, '{"deleted":5,"message":"已清除 5 条排班"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:08+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "bf6cae641456478facd459a69a40789e", "path": "/api/v1/attendance/schedule", "method": "DELETE", "status_code": 200, "duration_ms": 4.8}
+{"ts": "2026-10-28T15:12:08+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: DELETE https://scope.test/api/v1/attendance/schedule?start_date=2026-10-20&end_date=2026-10-20 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: DELETE https://scope.test/api/v1/attendance/schedule?start_date=2026-10-20&end_date=2026-10-20 "HTTP/1.1 200 OK"
+__________ test_extended_unauthorized_writes_are_atomic[leave_create] __________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('leave_create', 201, '{"id":56,"message":"已录入 隔离员工3 的事假记录"}')
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:10+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "7f943bf592294f2591729c4899921a3d", "path": "/api/v1/attendance/leaves", "method": "POST", "status_code": 201, "duration_ms": 14.89}
+{"ts": "2026-10-28T15:12:10+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/leaves \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/leaves "HTTP/1.1 201 Created"
+__________ test_extended_unauthorized_writes_are_atomic[leave_update] __________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('leave_update', 200, '{"id":60,"status":"cancelled","message":"请假状态已更新"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:11+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "cd5a740f32664d2aa50efdf254af112c", "path": "/api/v1/attendance/leaves/60", "method": "PATCH", "status_code": 200, "duration_ms": 4.56}
+{"ts": "2026-10-28T15:12:11+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/60 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/60 "HTTP/1.1 200 OK"
+_____________ test_extended_unauthorized_writes_are_atomic[quota] ______________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('quota', 200, '{"count":2,"message":"已发放/更新 2 条 2026 年度额度"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:13+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "debe8d55153c488c8a5266a19f1131f2", "path": "/api/v1/attendance/leave-quotas/grant", "method": "POST", "status_code": 200, "duration_ms": 9.12}
+{"ts": "2026-10-28T15:12:13+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/leave-quotas/grant \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/leave-quotas/grant "HTTP/1.1 200 OK"
+__________ test_extended_unauthorized_writes_are_atomic[recalculate] ___________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('recalculate', 200, '{"computed_days":2,"start_date":"2026-10-20","end_date":"2026-10-20","scheduled_employees_days":5,"message":"已重算 2 条日考勤记录（重复执行结果一致）"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:15+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "5aa594822e184793b10aeac4d5655688", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 39.17}
+{"ts": "2026-10-28T15:12:15+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+____________ test_extended_unauthorized_writes_are_atomic[monthly] _____________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('monthly', 200, '{"count":5,"period":"2026-10","message":"月报已生成/刷新：2026-10，5 名员工（重复执行结果一致）"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "38cac02e5a8c4bc49cb56455ec25fdaa", "path": "/api/v1/attendance/monthly-report/generate", "method": "POST", "status_code": 200, "duration_ms": 60.98}
+{"ts": "2026-10-28T15:12:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/monthly-report/generate?period=2026-10 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/monthly-report/generate?period=2026-10 "HTTP/1.1 200 OK"
+_________ test_extended_unauthorized_writes_are_atomic[flow_terminate] _________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('flow_terminate', 200, '{"instance_id":79,"status":"terminated","message":"审批实例已终止。"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:18+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "cbd7008a709049d6aa9f75d72644c9bb", "path": "/api/v1/flow/instances/79/terminate", "method": "POST", "status_code": 200, "duration_ms": 14.24}
+{"ts": "2026-10-28T15:12:18+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/flow/instances/79/terminate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/flow/instances/79/terminate "HTTP/1.1 200 OK"
+_____________ test_extended_unauthorized_writes_are_atomic[import] _____________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('import', 200, '{"total_rows":2,"success_rows":2,"duplicate_rows":0,"failed_rows":0,"error_summary":{},"errors":[],"status":"success","batch_no":"ISOLATED-HS01-db79bc9620-new"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:20+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "d095ee40f8e6484b96355738c89640f4", "path": "/api/v1/attendance/import/punches", "method": "POST", "status_code": 200, "duration_ms": 26.3}
+{"ts": "2026-10-28T15:12:20+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/import/punches \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/import/punches "HTTP/1.1 200 OK"
+__________ test_extended_unauthorized_writes_are_atomic[batch_retry] ___________
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('batch_retry', 200, '{"total_rows":1,"success_rows":0,"duplicate_rows":1,"failed_rows":0,"error_summary":{},"errors":[],"status":"success","batch_no":"ISOLATED-x"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:22+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c8c42d57c2d3478e9e3bfe315c70214b", "path": "/api/v1/attendance/import/punches", "method": "POST", "status_code": 200, "duration_ms": 10.0}
+{"ts": "2026-10-28T15:12:22+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/import/punches \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/import/punches "HTTP/1.1 200 OK"
+_____ test_extended_unauthorized_writes_are_atomic[external_id_collision] ______
+tests/test_hs01_extension.py:109: in test_extended_unauthorized_writes_are_atomic
+    assert r.status_code==404,(action,r.status_code,r.text)
+E   AssertionError: ('external_id_collision', 200, '{"total_rows":1,"success_rows":0,"duplicate_rows":0,"failed_rows":0,"error_summary":{"...c95571683」已存在且内容不同，请确认是否需要修正","retryable":false}],"status":"success","batch_no":"ISOLATED-HS01-f8c9557168-collision"}')
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:24+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "21aaa2c883bc4283b06ab56aef514607", "path": "/api/v1/attendance/import/punches", "method": "POST", "status_code": 200, "duration_ms": 15.6}
+{"ts": "2026-10-28T15:12:24+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/import/punches \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/import/punches "HTTP/1.1 200 OK"
+________________ test_missing_and_foreign_objects_share_errors _________________
+tests/test_hs01_extension.py:121: in test_missing_and_foreign_objects_share_errors
+    assert a.status_code==b.status_code==404
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+E    +  and   404 = <Response [404 Not Found]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-28T15:12:25+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "37b4a1aa01a04b7e8d627a1591467d43", "path": "/api/v1/attendance/records/101/detail", "method": "GET", "status_code": 200, "duration_ms": 11.95}
+{"ts": "2026-10-28T15:12:25+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/records/101/detail \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-28T15:12:25+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "867dae0b56b44df8adb9c71b485882f6", "path": "/api/v1/attendance/records/2147483647/detail", "method": "GET", "status_code": 404, "duration_ms": 4.07}
+{"ts": "2026-10-28T15:12:25+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/records/2147483647/detail \"HTTP/1.1 404 Not Found\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/records/101/detail "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/records/2147483647/detail "HTTP/1.1 404 Not Found"
+=========================== short test summary info ============================
+FAILED tests/test_hs01_extension.py::test_extended_read_matrix[self-indices0]
+FAILED tests/test_hs01_extension.py::test_extended_read_matrix[dept-indices1]
+FAILED tests/test_hs01_extension.py::test_extended_read_matrix[dept_and_children-indices2]
+FAILED tests/test_hs01_extension.py::test_extended_read_matrix[dept_custom-indices3]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[insurance_close]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[assign]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[cycle]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[clear]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[leave_create]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[leave_update]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[quota]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[recalculate]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[monthly]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[flow_terminate]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[import]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[batch_retry]
+FAILED tests/test_hs01_extension.py::test_extended_unauthorized_writes_are_atomic[external_id_collision]
+FAILED tests/test_hs01_extension.py::test_missing_and_foreign_objects_share_errors
+18 failed, 3 passed in 40.20s

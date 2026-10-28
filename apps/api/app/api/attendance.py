@@ -18,9 +18,10 @@ from datetime import date
 
 from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, exists, func, select, true
 from sqlalchemy.exc import IntegrityError
 
+from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import AttendanceImportBatch, PunchRecord
 from app.models.system import Employee
@@ -93,10 +94,10 @@ class ImportOut(PrecheckOut):
 
 
 # ---------- 内部工具 ----------
-async def _known_employee_nos(db) -> dict[str, Employee]:
+async def _known_employee_nos(db, access=None) -> dict[str, Employee]:
     """取所有在职员工的工号 → Employee，用于校验外部数据。"""
     rows = (
-        await db.execute(select(Employee).where(Employee.status != "left"))
+        await db.execute(select(Employee).where(Employee.status != "left", access.predicate() if access else true()))
     ).scalars().all()
     return {e.employee_no: e for e in rows}
 
@@ -128,7 +129,8 @@ async def precheck_import(
     if not principal.has_permission("attendance:import"):
         raise Forbidden("attendance:import")
 
-    employees = await _known_employee_nos(db)
+    access = await employee_access(db, principal)
+    employees = await _known_employee_nos(db, access)
     report = build_precheck_report(
         payload.records, DEFAULT_MAPPING, set(employees.keys())
     )
@@ -153,10 +155,20 @@ async def import_punches(
     if not principal.has_permission("attendance:import"):
         raise Forbidden("attendance:import")
 
-    employees = await _known_employee_nos(db)
+    access = await employee_access(db, principal)
+    employees = await _known_employee_nos(db, access)
     report = build_precheck_report(
         payload.records, DEFAULT_MAPPING, set(employees.keys())
     )
+
+    requested = {str(row.get('employee_no', '')).strip() for row in payload.records}
+    if not access.unrestricted and not requested.issubset(employees):
+        raise NotFound("员工不存在或无权导入本次资料")
+    collision_ids = list((await db.execute(select(PunchRecord.employee_id).where(
+        PunchRecord.source_system == payload.source_system,
+        PunchRecord.external_id.in_([str(row.get('external_id', '')).strip() for row in payload.records])
+    ))).scalars())
+    await access.require_ids(db, collision_ids, "记录不存在或无权导入本次资料")
 
     # 先收集候选行（只处理通过预校验的）
     candidates: list[dict] = []
@@ -201,6 +213,7 @@ async def import_punches(
         )
     ).scalar_one_or_none()
     if prior is not None:
+        await _require_visible_batch(db, access, prior.batch_no)
         return ImportOut(
             batch_no=prior.batch_no,
             total_rows=prior.total_rows,
@@ -319,10 +332,10 @@ async def get_batch_status(
             select(AttendanceImportBatch).where(AttendanceImportBatch.batch_no == batch_no)
         )
     ).scalar_one_or_none()
-    if batch is None:
-        raise NotFound("导入批次不存在")
+    access = await employee_access(db, principal)
+    if batch is None or not (await db.execute(select(AttendanceImportBatch.id).where(AttendanceImportBatch.id == batch.id, _batch_scope(access)))).scalar_one_or_none():
+        raise NotFound("导入批次不存在或无权访问")
 
-    total = batch.total_rows or 1
     return {
         "batch_no": batch.batch_no,
         "status": batch.status,
@@ -342,9 +355,10 @@ async def list_batches(
     if not principal.has_permission("attendance:import"):
         raise Forbidden("attendance:import")
 
+    access = await employee_access(db, principal)
     rows = (
         await db.execute(
-            select(AttendanceImportBatch)
+            select(AttendanceImportBatch).where(_batch_scope(access))
             .order_by(AttendanceImportBatch.created_at.desc())
             .limit(min(limit, 100))
         )
@@ -447,9 +461,10 @@ async def reconciliation(
     if not principal.has_permission("attendance:import"):
         raise Forbidden("attendance:import")
 
+    access = await employee_access(db, principal)
     local_rows = (
         await db.execute(
-            select(PunchRecord).where(PunchRecord.work_date == work_date)
+            select(PunchRecord).where(PunchRecord.work_date == work_date, PunchRecord.employee_id.in_(access.employee_ids()))
         )
     ).scalars().all()
 
@@ -468,3 +483,24 @@ async def reconciliation(
         "resolution": "manual_review",
         "note": "当前为单侧统计，外部总数需由上报方提供；存在差异时系统不会自动覆盖人工修正",
     }
+
+
+def _batch_scope(access):
+    if access.unrestricted:
+        return true()
+    counted = select(func.count(PunchRecord.id)).where(
+        PunchRecord.import_batch_id == AttendanceImportBatch.id).correlate(AttendanceImportBatch).scalar_subquery()
+    foreign = exists(select(PunchRecord.id).where(
+        PunchRecord.import_batch_id == AttendanceImportBatch.id,
+        ~PunchRecord.employee_id.in_(access.employee_ids())))
+    # 历史错误行及重复行没有完整员工关联，不向受限账号猜算整批统计。
+    return and_(AttendanceImportBatch.failed_rows == 0, AttendanceImportBatch.duplicate_rows == 0,
+                AttendanceImportBatch.total_rows == AttendanceImportBatch.success_rows,
+                AttendanceImportBatch.success_rows > 0, counted == AttendanceImportBatch.success_rows, ~foreign)
+
+
+async def _require_visible_batch(db, access, batch_no):
+    row = (await db.execute(select(AttendanceImportBatch.id).where(
+        AttendanceImportBatch.batch_no == batch_no, _batch_scope(access)))).scalar_one_or_none()
+    if row is None:
+        raise NotFound("导入批次不存在或无权访问")

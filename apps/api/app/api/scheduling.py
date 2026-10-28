@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import (
     AttendanceShift,
@@ -377,6 +378,17 @@ async def recalculate(
     if payload.end_date < payload.start_date:
         raise NotFound("结束日期不能早于开始日期")
 
+    from app.models.system import Employee
+    access = await employee_access(db, principal)
+    emp_stmt = select(Employee).where(Employee.status != "left")
+    if payload.employee_ids is not None:
+        if not payload.employee_ids:
+            raise NotFound("请选择需要重算的员工")
+        await access.require_ids(db, payload.employee_ids)
+        emp_stmt = emp_stmt.where(Employee.id.in_(payload.employee_ids))
+    employees = (await db.execute(emp_stmt)).scalars().all()
+    await access.require_ids(db, [e.id for e in employees])
+
     from app.api.attendance_schedule import (
         load_approved_leave_minutes,
         load_day_type_map,
@@ -434,14 +446,6 @@ async def recalculate(
 
     # 已批准请假：(员工, 日期) → 分钟
     leave_map = await load_approved_leave_minutes(db, payload.start_date, payload.end_date)
-
-    # 取涉及员工
-    from app.models.system import Employee
-
-    emp_stmt = select(Employee).where(Employee.status != "left")
-    if payload.employee_ids:
-        emp_stmt = emp_stmt.where(Employee.id.in_(payload.employee_ids))
-    employees = (await db.execute(emp_stmt)).scalars().all()
 
     computed = 0
     for emp in employees:
@@ -529,7 +533,9 @@ async def list_daily(
 
     from sqlalchemy import func
 
+    access = await employee_access(db, principal)
     cond = (
+        DailyAttendance.employee_id.in_(access.employee_ids()),
         DailyAttendance.work_date >= start_date,
         DailyAttendance.work_date <= end_date,
     )
@@ -594,7 +600,9 @@ async def list_all_records(
 
     from app.models.system import Department, Employee
 
+    access = await employee_access(db, principal)
     cond = [
+        DailyAttendance.employee_id.in_(access.employee_ids()),
         DailyAttendance.work_date >= start_date,
         DailyAttendance.work_date <= end_date,
     ]
@@ -603,6 +611,11 @@ async def list_all_records(
     if keyword:
         like = f"%{keyword}%"
         cond.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
+
+    if exception_only:
+        cond.append(or_(DailyAttendance.is_absent.is_(True), DailyAttendance.is_missing_punch.is_(True),
+                        DailyAttendance.late_minutes > 0, DailyAttendance.early_leave_minutes > 0,
+                        (DailyAttendance.exceptions.isnot(None) & (DailyAttendance.exceptions != ""))))
 
     total = (
         await db.execute(
@@ -625,11 +638,6 @@ async def list_all_records(
 
     items = []
     for r, e, d in rows:
-        if exception_only:
-            has_exc = bool(r.is_absent or r.is_missing_punch or r.late_minutes
-                           or r.early_leave_minutes or r.exceptions)
-            if not has_exc:
-                continue
         items.append({
             "id": r.id,
             "employee_id": r.employee_id,
@@ -705,7 +713,9 @@ async def list_special_records(
 
     from app.models.system import Employee
 
+    access = await employee_access(db, principal)
     cond = [
+        AttendanceSpecial.employee_id.in_(access.employee_ids()),
         AttendanceSpecial.special_type == special_type,
         AttendanceSpecial.start_date <= end_date,
         AttendanceSpecial.end_date >= start_date,
@@ -754,9 +764,8 @@ async def daily_record_detail(
 
     from app.models.system import Department, Employee
 
-    r = await db.get(DailyAttendance, record_id)
-    if r is None:
-        raise NotFound("考勤记录不存在")
+    access = await employee_access(db, principal)
+    r = await access.record(db, DailyAttendance, record_id, "考勤记录不存在或无权访问")
     emp = await db.get(Employee, r.employee_id)
     dept = await db.get(Department, emp.department_id) if emp and emp.department_id else None
     shift = await db.get(AttendanceShift, r.shift_id) if r.shift_id else None
