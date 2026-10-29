@@ -70,6 +70,7 @@ class AttendanceImportBatch(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     batch_no: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
     source_system: Mapped[str] = mapped_column(String(32), nullable=False)
+    request_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     client_batch_no: Mapped[str | None] = mapped_column(String(120), nullable=True)
     mapping_version: Mapped[str] = mapped_column(String(32), nullable=False, default="v1")
 

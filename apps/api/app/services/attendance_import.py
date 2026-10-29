@@ -349,7 +349,7 @@ def build_precheck_report(
             mapping.resolve(record, "punch_minute"), "punch_minute", idx, result
         )
 
-    result.failed_rows = len(result.errors)
+    result.failed_rows = len({err.row_number for err in result.errors})
     return result
 
 

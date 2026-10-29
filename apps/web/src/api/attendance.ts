@@ -67,6 +67,7 @@ export const attendanceImportApi = {
   /** 确认导入。 */
   commit: (payload: {
     client_batch_no: string
+    source_system?: string
     mapping_version: string
     records: unknown[]
   }) => api.post<{ batch_no: string; status: ImportStatus; success_rows: number; duplicate_rows: number; failed_rows: number; errors: ImportErrorItem[] }>(

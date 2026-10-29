@@ -1,0 +1,23 @@
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/10/29 06:31:03 [notice] 31#31: signal process started
+curl: (22) The requested URL returned error: 502
+curl: (22) The requested URL returned error: 502
+curl: (22) The requested URL returned error: 502
+curl: (22) The requested URL returned error: 502
+curl: (22) The requested URL returned error: 502
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}{
+  "status": "PASS",
+  "signed_insert": 200,
+  "inserted_rows": 2,
+  "same_batch_retry": 200,
+  "duplicate_rows": 2,
+  "changed_content": 409,
+  "source_a_cannot_claim_b": 403,
+  "source_b_independent_insert": 2,
+  "batch_readback": 200,
+  "batch_success_rows": 2,
+  "attendance_recalculate": 200,
+  "daily_record_detail": 200,
+  "daily_record_id": 1
+}

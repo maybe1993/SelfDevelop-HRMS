@@ -8,13 +8,13 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
     )
 
     # --- 应用 ---
@@ -47,11 +47,28 @@ class Settings(BaseSettings):
 
     # --- 外部考勤导入（预留）---
     ATTENDANCE_IMPORT_ENABLED: bool = False
+    ATTENDANCE_IMPORT_CLIENT_KEYS: dict[str, dict[str, SecretStr]] = Field(default_factory=dict, repr=False)
     ATTENDANCE_IMPORT_CLIENT_IDS: list[str] = Field(default_factory=list)
     ATTENDANCE_IMPORT_SHARED_SECRET: str | None = Field(
         default=None,
-        description="外部考勤导入的 HMAC 签名密钥（留空则外部通道关闭）",
+        description="历史共享密钥，仅保留兼容读取，不用于外部身份认证", repr=False,
     )
+
+    @model_validator(mode="after")
+    def validate_import_clients(self):
+        import re
+        seen=set()
+        for source, keys in self.ATTENDANCE_IMPORT_CLIENT_KEYS.items():
+            if source == "browser_csv" or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,31}",source) or not 1<=len(keys)<=2:
+                raise ValueError("外部导入来源或密钥版本设置无效")
+            for key_id, secret in keys.items():
+                value=secret.get_secret_value()
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}",key_id) or len(value)<32 or value in seen:
+                    raise ValueError("每个外部来源和版本需使用独立且至少32字符的密钥")
+                seen.add(value)
+        if self.ATTENDANCE_IMPORT_ENABLED and not seen:
+            raise ValueError("启用外部导入前必须配置独立来源密钥")
+        return self
 
     # --- 薪资基准（可配置，勿硬编码）---
     STANDARD_WORKDAYS: float = Field(default=21.75, gt=0, description="月工作日，用于日薪折算")

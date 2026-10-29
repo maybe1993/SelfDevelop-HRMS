@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "saved_rows_by_source": {
+    "device_a": 2,
+    "browser_csv": 1,
+    "device_b": 2
+  },
+  "browser_batch": {
+    "status": "partial",
+    "success_rows": 1,
+    "failed_rows": 1,
+    "error_items": 4
+  },
+  "invalid_row_saved": false,
+  "synthetic_employees": 2
+}

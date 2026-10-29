@@ -102,7 +102,7 @@ async def test_extended_unauthorized_writes_are_atomic(expanded,action):
     }
     if action=='batch_retry':
         from app.services.attendance_import import build_batch_no
-        s.batches[3].batch_no=build_batch_no('isolated','x');await s.db.flush()
+        s.batches[3].batch_no=build_batch_no('isolated','x');s.batches[3].client_batch_no='x';await s.db.flush()
     models=[EmployeeInsurance,ShiftSchedule,LeaveRecord,LeaveQuota,DailyAttendance,AttendanceMonthSummary,AttendanceImportBatch,PunchRecord]
     before=[(await s.db.execute(select(func.count(m.id)))).scalar_one() for m in models]
     method,path,body=jobs[action];r=await s.client.request(method,'/api/v1'+path,json=body)

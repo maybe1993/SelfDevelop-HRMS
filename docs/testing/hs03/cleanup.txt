@@ -1,0 +1,8 @@
+hs03-demo-proxy
+hs03-demo-web
+hs03-demo-api
+hs03-demo-pg
+hs03-demo-redis
+hs03-demo-net
+hs03-demo-entry
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}

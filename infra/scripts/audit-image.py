@@ -19,7 +19,7 @@ assert labels.get("org.opencontainers.image.revision") == manifest["revision"], 
 secret_names = []
 for item in metadata["Config"].get("Env", []):
     name, value = item.split("=", 1)
-    if value and (name in ("DATABASE_URL", "REDIS_URL") or any(s in name.upper() for s in ("PASSWORD", "SECRET", "TOKEN", "API_KEY"))):
+    if value and (name in ("DATABASE_URL", "REDIS_URL", "ATTENDANCE_IMPORT_CLIENT_KEYS") or any(s in name.upper() for s in ("PASSWORD", "SECRET", "TOKEN", "API_KEY"))):
         secret_names.append(name)
 assert not secret_names, "镜像保存了运行密钥，变量名称：" + str(secret_names)
 expected = {}

@@ -17,10 +17,14 @@ import json
 from datetime import date
 
 from fastapi import APIRouter, Header, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import and_, exists, func, select, true
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import get_settings
+from app.api.auth import ApiError
+from app.services.punch_import import persist_import
+from app.services.external_import_auth import verify_external
 from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import AttendanceImportBatch, PunchRecord
@@ -155,168 +159,10 @@ async def import_punches(
     if not principal.has_permission("attendance:import"):
         raise Forbidden("attendance:import")
 
+    if payload.source_system in get_settings().ATTENDANCE_IMPORT_CLIENT_KEYS:
+        raise ApiError('IMPORT_SOURCE_RESERVED','这个来源专供设备报送，请使用浏览器导入来源',403)
     access = await employee_access(db, principal)
-    employees = await _known_employee_nos(db, access)
-    report = build_precheck_report(
-        payload.records, DEFAULT_MAPPING, set(employees.keys())
-    )
-
-    requested = {str(row.get('employee_no', '')).strip() for row in payload.records}
-    if not access.unrestricted and not requested.issubset(employees):
-        raise NotFound("员工不存在或无权导入本次资料")
-    collision_ids = list((await db.execute(select(PunchRecord.employee_id).where(
-        PunchRecord.source_system == payload.source_system,
-        PunchRecord.external_id.in_([str(row.get('external_id', '')).strip() for row in payload.records])
-    ))).scalars())
-    await access.require_ids(db, collision_ids, "记录不存在或无权导入本次资料")
-
-    # 先收集候选行（只处理通过预校验的）
-    candidates: list[dict] = []
-    failed_rows = {e.row_number for e in report.errors}
-
-    for idx, record in enumerate(payload.records, start=1):
-        if idx in failed_rows:
-            continue
-        emp_no = str(record.get("employee_no", "")).strip()
-        employee = employees.get(emp_no)
-        if employee is None:
-            continue
-        work_date = parse_date(record.get("work_date"), "work_date", idx, report)
-        minute = parse_time_minute(
-            record.get("punch_minute"), "punch_minute", idx, report
-        )
-        if work_date is None or minute is None or employee is None:
-            continue
-        candidates.append(
-            {
-                # 行号随候选一起传递，不依赖两个列表的顺序对齐
-                "row_number": idx,
-                "employee": employee,
-                "external_id": str(record.get("external_id", "")).strip(),
-                "work_date": work_date,
-                "punch_minute": minute,
-                "punch_type": str(record.get("punch_type") or "punch_in").strip(),
-            }
-        )
-
-    external_ids = [c["external_id"] for c in candidates]
-    existing = await _existing_hashes(db, payload.source_system, external_ids)
-
-    batch_no = build_batch_no(payload.source_system, payload.client_batch_no)
-
-    # 批次号幂等：上游用同一个 client_batch_no 重试时（网络超时/未收到响应），
-    # batch_no 唯一约束会抛 UniqueViolation → 500。
-    # 这里直接返回既有批次结果，让上游可以安全重试。
-    prior = (
-        await db.execute(
-            select(AttendanceImportBatch).where(AttendanceImportBatch.batch_no == batch_no)
-        )
-    ).scalar_one_or_none()
-    if prior is not None:
-        await _require_visible_batch(db, access, prior.batch_no)
-        return ImportOut(
-            batch_no=prior.batch_no,
-            total_rows=prior.total_rows,
-            success_rows=0,
-            duplicate_rows=prior.success_rows,
-            failed_rows=0,
-            error_summary={},
-            errors=[],
-            status=prior.status,
-        )
-    to_insert: list[PunchRecord] = []
-    duplicate_rows = 0
-
-    for cand in candidates:
-        idx = cand["row_number"]
-        fingerprint = content_hash(
-            {
-                "external_id": cand["external_id"],
-                "employee_no": cand["employee"].employee_no,
-                "work_date": cand["work_date"].isoformat(),
-                "punch_minute": cand["punch_minute"],
-                "punch_type": cand["punch_type"],
-            },
-            CONTENT_KEYS,
-        )
-        skip, code = classify_existing(
-            external_id=cand["external_id"],
-            existing_hash=existing.get(cand["external_id"]),
-            incoming_hash=fingerprint,
-        )
-        if skip:
-            if code is None:
-                # 完全重复：跳过但**不报错**，上游可安全重试
-                duplicate_rows += 1
-            else:
-                report.add_error(
-                    ImportError(
-                        idx, cand["external_id"], None, code,
-                        f"记录「{cand['external_id']}」已存在且内容不同，请确认是否需要修正",
-                    )
-                )
-            continue
-
-        to_insert.append(
-            PunchRecord(
-                employee_id=cand["employee"].id,
-                work_date=cand["work_date"],
-                punch_minute=cand["punch_minute"],
-                punch_type=cand["punch_type"],
-                source_system=payload.source_system,
-                external_id=cand["external_id"],
-                content_hash=fingerprint,
-            )
-        )
-
-    batch = AttendanceImportBatch(
-        batch_no=batch_no,
-        source_system=payload.source_system,
-        client_batch_no=payload.client_batch_no,
-        mapping_version=payload.mapping_version,
-        status="success",
-        total_rows=len(payload.records),
-        success_rows=len(to_insert),
-        duplicate_rows=duplicate_rows,
-        failed_rows=report.failed_rows,
-        errors=json.dumps([e.to_dict() for e in report.errors], ensure_ascii=False),
-        submitted_by=principal.employee_id,
-    )
-    db.add(batch)
-    await db.flush()
-
-    for rec in to_insert:
-        rec.import_batch_id = batch.id
-    db.add_all(to_insert)
-
-    try:
-        await db.commit()
-    except IntegrityError:
-        # 并发兜底：两个相同批次同时到达时唯一约束会拦截。
-        # 不整体失败（幂等 INV-003），回滚后按"全部重复"返回，上游可安全重试。
-        await db.rollback()
-        return ImportOut(
-            batch_no=batch_no,
-            total_rows=len(payload.records),
-            success_rows=0,
-            duplicate_rows=len(to_insert),
-            failed_rows=report.failed_rows,
-            error_summary={code: len(errs) for code, errs in report.errors_by_code.items()},
-            errors=[ErrorItem(**e.to_dict()) for e in report.errors],
-            status=report.status,
-        )
-
-    await db.refresh(batch)
-    return ImportOut(
-        batch_no=batch_no,
-        total_rows=len(payload.records),
-        success_rows=len(to_insert),
-        duplicate_rows=duplicate_rows,
-        failed_rows=report.failed_rows,
-        error_summary={code: len(errs) for code, errs in report.errors_by_code.items()},
-        errors=[ErrorItem(**e.to_dict()) for e in report.errors],
-        status=report.status,
-    )
+    return ImportOut(**await persist_import(db,payload,DEFAULT_MAPPING,access=access,submitted_by=principal.employee_id))
 
 
 @router.get("/attendance/import/batches/{batch_no}", response_model=dict)
@@ -385,69 +231,29 @@ async def external_import_punches(
     db: DbSession,
     x_hrms_signature: str | None = Header(default=None, alias="X-HRMS-Signature"),
     x_hrms_timestamp: str | None = Header(default=None, alias="X-HRMS-Timestamp"),
-    x_hrms_source: str = Header(default="external", alias="X-HRMS-Source"),
+    x_hrms_source: str | None = Header(default=None, alias="X-HRMS-Source"),
+    x_hrms_key_id: str | None = Header(default=None, alias="X-HRMS-Key-Id"),
 ) -> ImportOut:
-    """外部系统导入入口。
-
-    鉴权：HMAC-SHA256 签名 + 时间戳防重放。
-    签名串为 METHOD\\nPATH\\nTIMESTAMP\\nsha256(body)，密钥按来源系统配置。
-    """
-    from app.core.config import get_settings
-
-    settings = get_settings()
+    settings=get_settings()
     if not settings.ATTENDANCE_IMPORT_ENABLED:
-        # 开关未开启时对外表现为"无权限"，不暴露内部实现细节
-        raise Forbidden("外部导入未启用")
-
-    secret = _secret_for(settings, x_hrms_source)
-    if not secret:
-        raise Forbidden("外部系统未配置导入密钥")
-
-    body = (await request.body()).decode("utf-8")
-    ok, code = verify_signature(
-        method="POST",
-        path=str(request.url.path),
-        timestamp=x_hrms_timestamp or "",
-        body=body,
-        provided_signature=x_hrms_signature,
-        secret=secret,
-    )
-    if not ok:
-        raise Forbidden(code)
-
-    payload = ImportRequest.model_validate_json(body)
-    principal = None
-    # 外部系统走独立通道，这里复用导入逻辑但跳过员工会话鉴权
-    return await _import_core(db, payload)
-
-
-def _secret_for(settings, source_system: str) -> str | None:
-    """按来源系统取导入密钥。
-
-    多来源时每系统独立密钥；未在白名单中的来源一律拒绝，
-    避免任何持有共享密钥的系统都能冒充其他来源写入。
-    """
-    if source_system not in (settings.ATTENDANCE_IMPORT_CLIENT_IDS or []):
-        return None
-    return settings.ATTENDANCE_IMPORT_SHARED_SECRET or None
-
-
-async def _import_core(db, payload: ImportRequest) -> ImportOut:
-    """导入核心逻辑（HR 端与外部端共用，保证行为一致）。"""
-    employees = await _known_employee_nos(db)
-    report = build_precheck_report(
-        payload.records, DEFAULT_MAPPING, set(employees.keys())
-    )
-    return ImportOut(
-        batch_no=build_batch_no(payload.source_system, payload.client_batch_no),
-        total_rows=report.total_rows,
-        success_rows=report.total_rows - report.failed_rows,
-        duplicate_rows=0,
-        failed_rows=report.failed_rows,
-        error_summary={code: len(errs) for code, errs in report.errors_by_code.items()},
-        errors=[ErrorItem(**e.to_dict()) for e in report.errors],
-        status=report.status,
-    )
+        raise ApiError('EXTERNAL_IMPORT_DISABLED','外部考勤导入尚未开启',403)
+    if request.headers.get('cookie') or request.headers.get('origin') or request.headers.get('referer'):
+        raise ApiError('EXTERNAL_AUTH_FAILED','设备报送不能混用浏览器登录或来源信息',403)
+    if request.url.query:
+        raise ApiError('IMPORT_INPUT_INVALID','报送参数请放在JSON正文中',422)
+    raw=await request.body()
+    if len(raw)>5*1024*1024:raise ApiError('IMPORT_TOO_LARGE','单次报送内容过大，请分批提交',413)
+    secret=_secret_for(settings,x_hrms_source,x_hrms_key_id)
+    if secret is None or not verify_external(source=x_hrms_source,key_id=x_hrms_key_id,timestamp=x_hrms_timestamp,
+            signature=x_hrms_signature,body=raw,secret=secret,path=str(request.url.path)):
+        raise ApiError('EXTERNAL_AUTH_FAILED','外部考勤身份校验未通过，请核对来源、密钥编号和时间',403)
+    try:payload=ImportRequest.model_validate_json(raw)
+    except ValidationError:
+        raise ApiError('IMPORT_INPUT_INVALID','导入内容格式或必填项不正确，请按接口说明核对',422) from None
+    if 'source_system' in payload.model_fields_set and payload.source_system!=x_hrms_source:
+        raise ApiError('EXTERNAL_AUTH_FAILED','正文来源与已验证的报送身份不一致',403)
+    payload.source_system=x_hrms_source
+    return ImportOut(**await persist_import(db,payload,DEFAULT_MAPPING))
 
 
 @router.get("/attendance/reconciliation/{work_date}", response_model=dict)
@@ -504,3 +310,8 @@ async def _require_visible_batch(db, access, batch_no):
         AttendanceImportBatch.batch_no == batch_no, _batch_scope(access)))).scalar_one_or_none()
     if row is None:
         raise NotFound("导入批次不存在或无权访问")
+
+
+def _secret_for(settings,source,key_id=None):
+    value=getattr(settings,'ATTENDANCE_IMPORT_CLIENT_KEYS',{}).get(source,{}).get(key_id)
+    return value.get_secret_value() if value is not None else None

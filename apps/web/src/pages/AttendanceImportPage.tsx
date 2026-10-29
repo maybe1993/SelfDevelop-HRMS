@@ -130,6 +130,7 @@ export default function AttendanceImportPage() {
       const res = await attendanceImportApi.commit({
         client_batch_no: `${fileName}-${Date.now()}`,
         mapping_version: 'v1',
+        source_system: 'browser_csv',
         records: buildRecords,
       })
       setResult(res)
@@ -308,7 +309,7 @@ export default function AttendanceImportPage() {
             <Descriptions.Item label="总行数">{precheck.total_rows}</Descriptions.Item>
             <Descriptions.Item label="可导入">
               <Text strong style={{ color: '#389e0d' }}>
-                {precheck.success_rows - precheck.failed_rows}
+                {precheck.success_rows}
               </Text>
             </Descriptions.Item>
             <Descriptions.Item label="存在问题">
@@ -332,7 +333,7 @@ export default function AttendanceImportPage() {
             <Alert
               type="warning"
               showIcon
-              message={`确认后将导入 ${precheck.success_rows - precheck.failed_rows} 行，${precheck.failed_rows} 行存在问题需修正`}
+              message={`确认后将导入 ${precheck.success_rows} 行，${precheck.failed_rows} 行存在问题需修正`}
               description="存在问题行不会导入，可下载明细修正后重新上传。"
               action={
                 <Button size="small" icon={<DownloadOutlined />} onClick={downloadErrors}>
@@ -349,7 +350,7 @@ export default function AttendanceImportPage() {
                   const d = describeError(code)
                   return (
                     <Tag key={code} color="orange" style={{ padding: '4px 10px' }}>
-                      {d.label}：{count} 行
+                      {d.label}：{count} 项问题
                     </Tag>
                   )
                 })}
@@ -377,9 +378,10 @@ export default function AttendanceImportPage() {
               loading={importing}
               icon={<CheckCircleOutlined />}
               onClick={() => void runImport()}
+              disabled={precheck.success_rows === 0}
               data-testid="confirm-import"
             >
-              确认导入 {precheck.success_rows - precheck.failed_rows} 行
+              确认导入 {precheck.success_rows} 行
             </Button>
           </Space>
         </Space>
@@ -388,13 +390,15 @@ export default function AttendanceImportPage() {
       {/* 第 4 步：结果 */}
       {step === 4 && result && (
         <Result
-          status={result.status === 'success' ? 'success' : 'warning'}
+          status={result.status === 'success' ? 'success' : result.status === 'failed' ? 'error' : 'warning'}
           title={
             result.status === 'success'
               ? '导入完成'
               : result.status === 'duplicate'
                 ? '全部为重复数据，未新增记录'
-                : '导入完成，部分数据存在问题'
+                : result.status === 'failed'
+                  ? '没有导入成功，请修正错误后重试'
+                  : '已导入有效数据，其余行请按错误明细修正'
           }
           subTitle={
             <Space direction="vertical" size={2}>

@@ -189,38 +189,31 @@ class TestBatchIdempotency:
 
 class TestExternalChannelGuards:
     def test_unknown_source_system_rejected(self):
-        """未在白名单中的来源一律拒绝——持有共享密钥也不能冒充其他来源。"""
-
-        class S:
-            ATTENDANCE_IMPORT_CLIENT_IDS = ["partner-a"]
-            ATTENDANCE_IMPORT_SHARED_SECRET = "secret"
-
+        from pydantic import SecretStr
         from app.api.attendance import _secret_for
-
-        assert _secret_for(S, "partner-a") == "secret"
-        assert _secret_for(S, "attacker") is None
+        class S:
+            ATTENDANCE_IMPORT_CLIENT_KEYS={'partner-a':{'k1':SecretStr('a'*32)},'partner-b':{'k1':SecretStr('b'*32)}}
+        assert _secret_for(S,'partner-a','k1')=='a'*32
+        assert _secret_for(S,'partner-b','k1')=='b'*32
+        assert _secret_for(S,'attacker','k1') is None
+        assert _secret_for(S,'partner-a','unknown') is None
 
     def test_empty_secret_disables_channel(self):
-        class S:
-            ATTENDANCE_IMPORT_CLIENT_IDS = ["partner-a"]
-            ATTENDANCE_IMPORT_SHARED_SECRET = None
-
         from app.api.attendance import _secret_for
-
-        assert _secret_for(S, "partner-a") is None
-
-    def test_empty_whitelist_rejects_everything(self):
         class S:
-            ATTENDANCE_IMPORT_CLIENT_IDS = []
-            ATTENDANCE_IMPORT_SHARED_SECRET = "secret"
+            ATTENDANCE_IMPORT_CLIENT_KEYS={}
+        assert _secret_for(S,'partner-a','k1') is None
 
+    def test_legacy_shared_secret_is_not_a_device_identity(self):
         from app.api.attendance import _secret_for
-
-        assert _secret_for(S, "partner-a") is None
+        class S:
+            ATTENDANCE_IMPORT_CLIENT_IDS=['partner-a']
+            ATTENDANCE_IMPORT_SHARED_SECRET='legacy-test-only'
+        assert _secret_for(S,'partner-a','k1') is None
 
 
 class TestSignatureIntegration:
-    """端点用 verify_signature 做鉴权，这里确认它与端点约定一致。"""
+    """保留历史通用签名工具的验证；设备新协议由HS-03完整应用用例验证。"""
 
     def test_signature_covers_path_and_body(self):
         import hmac

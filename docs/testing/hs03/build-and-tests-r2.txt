@@ -1,0 +1,336 @@
+源码清单核对通过
+time="2026-10-29T14:27:16+08:00" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [api internal] load build definition from api.Dockerfile
+#1 transferring dockerfile: 3.20kB done
+#1 DONE 0.0s
+
+#2 [web internal] load build definition from web.Dockerfile
+#2 transferring dockerfile: 1.30kB done
+#2 DONE 0.0s
+
+#3 [web internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 0.0s
+
+#4 [api internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 0.0s
+
+#5 [web internal] load metadata for docker.io/library/nginx:1.27-alpine
+#5 DONE 0.0s
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 833B done
+#6 DONE 0.0s
+
+#7 [web internal] load .dockerignore
+#7 transferring context: 833B done
+#7 DONE 0.0s
+
+#8 [api internal] load build context
+#8 transferring context: 901.13kB 0.0s done
+#8 DONE 0.0s
+
+#9 [api builder 1/6] FROM docker.io/library/python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d
+#9 resolve docker.io/library/python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d 0.0s done
+#9 DONE 0.0s
+
+#10 [web runtime 1/5] FROM docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+#10 resolve docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 0.0s done
+#10 DONE 0.0s
+
+#11 [web builder 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#11 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#11 DONE 0.0s
+
+#12 [web internal] load build context
+#12 transferring context: 18.27kB done
+#12 DONE 0.0s
+
+#13 [web builder 3/6] COPY apps/web/package.json ./
+#13 CACHED
+
+#14 [web builder 2/6] WORKDIR /build
+#14 CACHED
+
+#15 [api runtime 7/9] COPY apps/api/app ./app
+#15 CACHED
+
+#16 [api builder 6/6] RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+#16 CACHED
+
+#17 [api builder 5/6] COPY apps/api/requirements.txt ./requirements.txt
+#17 CACHED
+
+#18 [api builder 3/6] WORKDIR /build
+#18 CACHED
+
+#19 [api runtime 6/9] COPY --from=builder /install /usr/local
+#19 CACHED
+
+#20 [api runtime 5/9] WORKDIR /app
+#20 CACHED
+
+#21 [api builder 2/6] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g;             s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null ||     sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g' /etc/apt/sources.list
+#21 CACHED
+
+#22 [api builder 4/6] RUN apt-get update && apt-get install -y --no-install-recommends         build-essential libpq-dev     && rm -rf /var/lib/apt/lists/*
+#22 CACHED
+
+#23 [api runtime 2/9] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g;             s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+#23 CACHED
+
+#24 [api runtime 3/9] RUN apt-get update && apt-get install -y --no-install-recommends         curl tzdata     && rm -rf /var/lib/apt/lists/*
+#24 CACHED
+
+#25 [api runtime 8/9] COPY apps/api/alembic.ini ./alembic.ini
+#25 CACHED
+
+#26 [api runtime 4/9] RUN groupadd --system app && useradd --system --gid app --home /app app
+#26 CACHED
+
+#27 [web builder 4/6] RUN npm install --no-audit --no-fund
+#27 CACHED
+
+#28 [api runtime 9/9] COPY apps/api/alembic ./alembic
+#28 CACHED
+
+#29 [web builder 5/6] COPY apps/web/ .
+#29 DONE 0.0s
+
+#30 [api] exporting to image
+#30 exporting layers done
+#30 exporting manifest sha256:692e34029cc925ae0630ca56d4e6bfe18215c7850f721911288e2adc6420a455 0.0s done
+#30 exporting config sha256:58d37016a37d271e102859e9c67f2413f10a924a74495aa0197da9d7db5640fe 0.0s done
+#30 exporting attestation manifest sha256:8f157938107ce7bbf99e056bb88a330b2f1097c00741d2c5a96378b98be69839 0.0s done
+#30 exporting manifest list sha256:19157e3f357563ca936f082717afa6ddf287e7bdd50d2304beb88c94190ae59e
+#30 exporting manifest list sha256:19157e3f357563ca936f082717afa6ddf287e7bdd50d2304beb88c94190ae59e 0.0s done
+#30 naming to docker.io/library/hrms-api:hs03-a8ab3c3-20261029-r1 done
+#30 unpacking to docker.io/library/hrms-api:hs03-a8ab3c3-20261029-r1 0.0s done
+#30 DONE 0.2s
+
+#31 [web builder 6/6] RUN npm run build
+#31 ...
+
+#32 [api] resolving provenance for metadata file
+#32 DONE 0.0s
+
+#31 [web builder 6/6] RUN npm run build
+#31 0.651 
+#31 0.651 > hrms-web@0.1.0 build
+#31 0.651 > tsc -b && vite build
+#31 0.651 
+#31 9.350 vite v6.4.3 building for production...
+#31 9.444 transforming...
+#31 28.81 ✓ 3064 modules transformed.
+#31 29.57 rendering chunks...
+#31 29.63 [plugin vite:reporter] 
+#31 29.63 (!) /build/src/api/client.ts is dynamically imported by /build/src/components/AppShell.tsx but also statically imported by /build/src/App.tsx, /build/src/api/attendance.ts, /build/src/api/hr.ts, /build/src/api/insurance.ts, /build/src/api/payroll.ts, /build/src/api/portal.ts, /build/src/api/schedule.ts, /build/src/api/scheduling.ts, /build/src/api/training.ts, /build/src/components/States.tsx, /build/src/pages/AttendanceSettingsPage.tsx, /build/src/pages/ChangePasswordPage.tsx, /build/src/pages/ContractManagePage.tsx, /build/src/pages/DashboardPage.tsx, /build/src/pages/DepartmentsPage.tsx, /build/src/pages/EmployeesPage.tsx, /build/src/pages/FlowConfigPage.tsx, /build/src/pages/HrRosterPage.tsx, /build/src/pages/InsurancePage.tsx, /build/src/pages/LoginPage.tsx, /build/src/pages/OvertimeRulePage.tsx, /build/src/pages/RbacPage.tsx, /build/src/pages/TrainingPage.tsx, dynamic import will not move module into another chunk.
+#31 29.63 
+#31 29.99 computing gzip size...
+#31 30.04 dist/index.html                     0.56 kB │ gzip:   0.34 kB
+#31 30.04 dist/assets/index-D9ov42ta.css      0.31 kB │ gzip:   0.23 kB
+#31 30.04 dist/assets/react-CUbahAl8.js     163.86 kB │ gzip:  53.64 kB
+#31 30.04 
+#31 30.04 (!) Some chunks are larger than 900 kB after minification. Consider:
+#31 30.04 - Using dynamic import() to code-split the application
+#31 30.04 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+#31 30.04 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+#31 30.04 dist/assets/index-bLQgmfPg.js     321.00 kB │ gzip:  88.48 kB
+#31 30.04 dist/assets/antd-DIdkk-LS.js    1,192.09 kB │ gzip: 371.75 kB
+#31 30.04 ✓ built in 20.65s
+#31 30.38 npm notice
+#31 30.38 npm notice New major version of npm available! 10.9.9 -> 12.2.1
+#31 30.38 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.1
+#31 30.38 npm notice To update run: npm install -g npm@12.2.1
+#31 30.38 npm notice
+#31 DONE 30.4s
+
+#33 [web runtime 3/5] RUN test -f /usr/share/zoneinfo/Asia/Shanghai || apk add --no-cache tzdata
+#33 CACHED
+
+#34 [web runtime 2/5] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+#34 CACHED
+
+#35 [web runtime 4/5] COPY infra/nginx/web.conf /etc/nginx/conf.d/default.conf
+#35 CACHED
+
+#36 [web runtime 5/5] COPY --from=builder /build/dist /usr/share/nginx/html
+#36 DONE 0.0s
+
+#37 [web] exporting to image
+#37 exporting layers 0.1s done
+#37 exporting manifest sha256:3595f69a569ac2f6612d7fa9baf894d0579cf85c58ef584f42f99517673604ed done
+#37 exporting config sha256:3ae6be5cf642472390ba747a8d29f1fe5fa64aa2fb6c5ae3341309e9f0fe865f done
+#37 exporting attestation manifest sha256:e1e961b72ec76d583ca3da8159ca0f5afe8dcd9976d8de313f46a32631694951 0.0s done
+#37 exporting manifest list sha256:d01b68a33dec2c4c92d9389f56d93689325040921723f7e168bfee8e732a1aa1 done
+#37 naming to docker.io/library/hrms-web:hs03-a8ab3c3-20261029-r1 done
+#37 unpacking to docker.io/library/hrms-web:hs03-a8ab3c3-20261029-r1 0.0s done
+#37 DONE 0.2s
+
+#38 [web] resolving provenance for metadata file
+#38 DONE 0.0s
+ api  Built
+ web  Built
+镜像构建与内容检查通过；尚未切换服务。
+检查镜像：sha256:19157e3f357563ca936f082717afa6ddf287e7bdd50d2304beb88c94190ae59e
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [  8%]
+........................................................................ [ 16%]
+........................................................................ [ 25%]
+........................................................................ [ 33%]
+........................................................................ [ 41%]
+........................................................................ [ 50%]
+........................................................................ [ 58%]
+........................................................................ [ 67%]
+........................................................................ [ 75%]
+........................................................................ [ 83%]
+........................................................................ [ 92%]
+...................................................................      [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40
+  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+859 passed, 1 warning in 123.43s (0:02:03)
+{"ts": "2026-10-29T06:30:07+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "364a7f9676264cb0b5f33c05cfacc916", "path": "/healthz", "method": "GET", "status_code": 200, "duration_ms": 0.75}
+{"ts": "2026-10-29T06:30:07+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/healthz \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T06:30:07+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c612a2c8e9594a8fb2992e5928fd487e", "path": "/readyz", "method": "GET", "status_code": 200, "duration_ms": 108.44}
+{"ts": "2026-10-29T06:30:07+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/readyz \"HTTP/1.1 200 OK\""}
+完整应用健康与数据库、Redis 连接检查 PASS
+运行模式：production
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+........................................................................ [  8%]
+........................................................................ [ 16%]
+........................................................................ [ 25%]
+........................................................................ [ 33%]
+........................................................................ [ 41%]
+........................................................................ [ 50%]
+........................................................................ [ 58%]
+........................................................................ [ 67%]
+........................................................................ [ 75%]
+........................................................................ [ 83%]
+........................................................................ [ 92%]
+...................................................................      [100%]
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/starlette/testclient.py:40
+  /usr/local/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+859 passed, 1 warning in 123.81s (0:02:03)
+{"ts": "2026-10-29T06:32:19+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "e1884db33e7b4619bcd1d10195a3cd55", "path": "/healthz", "method": "GET", "status_code": 200, "duration_ms": 0.75}
+{"ts": "2026-10-29T06:32:19+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/healthz \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T06:32:19+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "e56404266d994c4c8d386128ae4a398c", "path": "/readyz", "method": "GET", "status_code": 200, "duration_ms": 110.29}
+{"ts": "2026-10-29T06:32:19+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/readyz \"HTTP/1.1 200 OK\""}
+完整应用健康与数据库、Redis 连接检查 PASS
+薪资折算基准检查
+薪资折算检查 PASS
+检查通过。记录：/opt/hrms-release-backups/hs03-a8ab3c3-20261029-r1/api-tests.json
+time="2026-10-29T14:32:20+08:00" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [web internal] load build definition from web.Dockerfile
+#1 transferring dockerfile: 1.30kB done
+#1 DONE 0.0s
+
+#2 [web internal] load metadata for docker.io/library/node:22-alpine
+#2 DONE 0.0s
+
+#3 [web internal] load .dockerignore
+#3 transferring context: 833B done
+#3 DONE 0.0s
+
+#4 [web builder 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#4 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#4 DONE 0.0s
+
+#5 [web internal] load build context
+#5 transferring context: 789.59kB 0.0s done
+#5 DONE 0.0s
+
+#6 [web builder 5/6] COPY apps/web/ .
+#6 CACHED
+
+#7 [web builder 2/6] WORKDIR /build
+#7 CACHED
+
+#8 [web builder 3/6] COPY apps/web/package.json ./
+#8 CACHED
+
+#9 [web builder 4/6] RUN npm install --no-audit --no-fund
+#9 CACHED
+
+#10 [web builder 6/6] RUN npm run build
+#10 CACHED
+
+#11 [web] exporting to image
+#11 exporting layers
+#11 exporting layers 0.3s done
+#11 exporting manifest sha256:d85a224f43be2201f1653dd2e1edc1141cadff0977066634d044dec29b9ca1da done
+#11 exporting config sha256:94faf27d67d3c3cce08b5029c13235c5b7e6e4fe56ade6c3407fdf4d09ba1259 done
+#11 exporting attestation manifest sha256:a10c4959852ba021c81216dab2f015b1b9c8734e7217e2d0b7efff5635b87cf7 0.0s done
+#11 exporting manifest list sha256:3b47c138512b61ae76bae41454004ee2c60d7440fddd2c8b56b1c8bac31e63ee done
+#11 naming to docker.io/library/hrms-web-test:hs03-a8ab3c3-20261029-r1 done
+#11 unpacking to docker.io/library/hrms-web-test:hs03-a8ab3c3-20261029-r1 0.1s done
+#11 DONE 0.4s
+
+#12 [web] resolving provenance for metadata file
+#12 DONE 0.0s
+ web  Built
+
+> hrms-web@0.1.0 test
+> vitest run --maxWorkers=1 --minWorkers=1
+
+
+ RUN  v3.2.7 /build
+
+ ✓ src/test/attendance.test.ts (35 tests) 13ms
+ ✓ src/test/csv.test.ts (28 tests) 19ms
+ ✓ src/test/components.test.tsx (12 tests) 1878ms
+   ✓ 空状态四态必须区分 > 首次无数据显示引导行动按钮  895ms
+ ✓ src/test/hr.test.ts (19 tests) 9ms
+stderr | src/test/login-security.test.tsx > 必须改密的页面约束 > 直接打开业务地址也会回到改密页
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ ✓ src/test/login-security.test.tsx (3 tests) 8267ms
+   ✓ 必须改密的页面约束 > 直接打开业务地址也会回到改密页  4399ms
+   ✓ 必须改密的页面约束 > 刷新改密页后仍保留约束  1574ms
+   ✓ 必须改密的页面约束 > 主动改密成功后清除旧登录并显示登录页  2292ms
+
+ Test Files  5 passed (5)
+      Tests  97 passed (97)
+   Start at  06:32:22
+   Duration  33.22s (transform 2.97s, setup 1.29s, collect 13.66s, tests 10.19s, environment 5.11s, prepare 1.09s)
+
+前端测试及发布文件逐份比对 PASS 5

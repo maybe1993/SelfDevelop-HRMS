@@ -107,6 +107,10 @@ async def csrf_origin_guard(request: Request, call_next):
     if request.method in SAFE_METHODS:
         return await call_next(request)
 
+    # 仅此精确设备入口使用独立签名认证，处理器仍须完成完整鉴权。
+    if request.method == 'POST' and request.url.path == '/api/v1/external/v1/attendance/import/punches':
+        return await call_next(request)
+
     # 登录接口必须豁免 CSRF：此时用户尚无会话，也就无从取得 csrf_token。
     # 该接口自身以用户名+口令+失败锁定作为防护，且不依赖 Cookie 状态。
     if request.url.path.endswith("/auth/login"):
