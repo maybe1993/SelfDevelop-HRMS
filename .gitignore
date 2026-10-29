@@ -93,3 +93,6 @@ tmp/
 /docs/testing/hs02/safari-*-state.txt
 /docs/testing/hs03/safari-*.png
 /docs/testing/hs03/safari-*-state.txt
+
+/docs/testing/hs01-training/safari-*.png
+/docs/testing/hs01-training/safari-*-state.txt

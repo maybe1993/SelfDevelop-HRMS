@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.system import Employee
+from app.services.employee_access import employee_access
 from app.models.training import (
     ExamPaper,
     ExamQuestion,
@@ -477,9 +478,8 @@ async def enroll(
         raise NotFound("培训计划不存在")
     if p.status != "published":
         raise NotFound("该计划当前不在报名期")
-    emp = await db.get(Employee, employee_id)
-    if emp is None:
-        raise NotFound("员工不存在")
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
 
     exists = (await db.execute(
         select(TrainingEnrollment).where(
@@ -510,10 +510,11 @@ async def list_enrollments(
 ) -> list[dict]:
     if not principal.has_permission("training:read"):
         raise Forbidden("training:read")
+    access = await employee_access(db, principal)
     rows = (await db.execute(
         select(TrainingEnrollment, Employee)
         .join(Employee, Employee.id == TrainingEnrollment.employee_id)
-        .where(TrainingEnrollment.plan_id == plan_id)
+        .where(TrainingEnrollment.plan_id == plan_id, access.predicate())
         .order_by(TrainingEnrollment.id)
     )).all()
     return [{
@@ -532,9 +533,8 @@ async def record_result(
     """记录出勤/成绩。completed 必须带分数。"""
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
-    e = await db.get(TrainingEnrollment, enrollment_id)
-    if e is None:
-        raise NotFound("报名记录不存在")
+    access = await employee_access(db, principal)
+    e = await access.record(db, TrainingEnrollment, enrollment_id, "报名记录不存在或无权处理")
     if status == "completed" and score is None:
         raise NotFound("标记「已完成」必须提供成绩（0-100）")
     e.status = status

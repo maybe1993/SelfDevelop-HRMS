@@ -1,5 +1,7 @@
 # 自研人事系统（SelfDevelop-HRMS）交接文档
 
+> **2026-10-29 培训与配置人员范围更新**：本轮 **PASS / LIMITED-SCOPE**，运行 `hs01-training-b9b9fe1-20261029-r1`、迁移仍0018；后端两模式各885项、前端97项通过，隔离Safari代报/记成绩/本人记录与配置范围已验证。HS-01整体仍PARTIAL；见[交付记录](docs/operations/hs01-training-scope-2026-10-29.md)。
+
 > **2026-10-29 外部考勤导入更新**：HS-03本轮 **PASS / LIMITED-SCOPE**，已部署 `hs03-a8ab3c3-20261029-r1`、迁移0018；后端两模式各859项、前端97项通过，Safari正式双账号及隔离导入已验证，演示资源已清理。正式设备入口仍关闭，真实设备接入未验证。见[交付记录](docs/operations/hs03-external-import-2026-10-29.md)。
 
 > **2026-10-29 自动测试收尾**：HS-02本轮PASS / LIMITED-SCOPE；接口改密与双浏览器失效、Safari新口令重登已验证，演示资源已清理，不再等待用户。真实浏览器改密表单提交未测，详见[最新结论](docs/operations/hs02-login-security-completion-2026-10-29.md)。

@@ -1,0 +1,8 @@
+hs01-training-demo-proxy
+hs01-training-demo-web
+hs01-training-demo-api
+hs01-training-demo-pg
+hs01-training-demo-redis
+hs01-training-demo-net
+hs01-training-demo-entry
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}

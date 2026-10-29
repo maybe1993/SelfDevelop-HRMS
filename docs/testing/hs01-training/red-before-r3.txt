@@ -1,0 +1,338 @@
+检查镜像：sha256:28eff4883fc17abc1517da420e4168c7326506bd7fc57f5d5cf17fa21a1c2d0a
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFF.F.FFFFFFFFFFFFFFF.F                                                 [100%]
+=================================== FAILURES ===================================
+____________ test_training_and_person_config_matrix[self-indices0] _____________
+tests/test_hs01_training.py:35: in test_training_and_person_config_matrix
+    assert {v['employee_id'] for v in r.json()}=={s.people[i].id for i in indices}
+E   assert {1, 2, 3, 4, 5} == {1}
+E     
+E     Extra items in the left set:
+E     2
+E     3
+E     4
+E     5
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:13+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "2922ec55ebb4460685edd428ba0c423b", "path": "/api/v1/training/plans/1/enrollments", "method": "GET", "status_code": 200, "duration_ms": 8.94}
+{"ts": "2026-10-29T07:01:13+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/training/plans/1/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/training/plans/1/enrollments "HTTP/1.1 200 OK"
+____________ test_training_and_person_config_matrix[dept-indices1] _____________
+tests/test_hs01_training.py:35: in test_training_and_person_config_matrix
+    assert {v['employee_id'] for v in r.json()}=={s.people[i].id for i in indices}
+E   assert {6, 7, 8, 9, 10} == {6, 7}
+E     
+E     Extra items in the left set:
+E     8
+E     9
+E     10
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "76db91ffd90943daa4aa1586ceb0fd3d", "path": "/api/v1/training/plans/2/enrollments", "method": "GET", "status_code": 200, "duration_ms": 7.07}
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/training/plans/2/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/training/plans/2/enrollments "HTTP/1.1 200 OK"
+______ test_training_and_person_config_matrix[dept_and_children-indices2] ______
+tests/test_hs01_training.py:35: in test_training_and_person_config_matrix
+    assert {v['employee_id'] for v in r.json()}=={s.people[i].id for i in indices}
+E   assert {11, 12, 13, 14, 15} == {11, 12, 13}
+E     
+E     Extra items in the left set:
+E     14
+E     15
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "aed103217ca24fb68f006cea432c0ec5", "path": "/api/v1/training/plans/3/enrollments", "method": "GET", "status_code": 200, "duration_ms": 125.11}
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/training/plans/3/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/training/plans/3/enrollments "HTTP/1.1 200 OK"
+_________ test_training_and_person_config_matrix[dept_custom-indices3] _________
+tests/test_hs01_training.py:35: in test_training_and_person_config_matrix
+    assert {v['employee_id'] for v in r.json()}=={s.people[i].id for i in indices}
+E   assert {16, 17, 18, 19, 20} == {16, 19}
+E     
+E     Extra items in the left set:
+E     17
+E     18
+E     20
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "3abf7cd2a2f842b0b09b48efff06d3d9", "path": "/api/v1/training/plans/4/enrollments", "method": "GET", "status_code": 200, "duration_ms": 5.48}
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/training/plans/4/enrollments \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/training/plans/4/enrollments "HTTP/1.1 200 OK"
+________________ test_training_foreign_writes_and_unknown_equal ________________
+tests/test_hs01_training.py:48: in test_training_foreign_writes_and_unknown_equal
+    r=await s.client.post(f'/api/v1/training/plans/{s.plan.id}/enroll',params={'employee_id':eid},json={});assert r.status_code==404
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "65127ff9744048e78a69ca2a37c684f1", "path": "/api/v1/training/plans/6/enroll", "method": "POST", "status_code": 201, "duration_ms": 8.57}
+{"ts": "2026-10-29T07:01:14+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/training/plans/6/enroll?employee_id=29 \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/training/plans/6/enroll?employee_id=29 "HTTP/1.1 201 Created"
+_____________ test_person_rule_write_scope[groups-AttendanceGroup] _____________
+tests/test_hs01_training.py:69: in test_person_rule_write_scope
+    r=await s.client.request(method,url,json=body);assert r.status_code==404,(path,r.text)
+E   AssertionError: ('groups', '{"id":41,"message":"排班分组「本部规则」已创建。"}')
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "12d05664140543e7afd4699bc6ae598e", "path": "/api/v1/attendance/settings/groups", "method": "POST", "status_code": 201, "duration_ms": 40.05}
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/groups \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/groups "HTTP/1.1 201 Created"
+____________ test_person_rule_write_scope[makeup-rules-MakeupRule] _____________
+tests/test_hs01_training.py:69: in test_person_rule_write_scope
+    r=await s.client.request(method,url,json=body);assert r.status_code==404,(path,r.text)
+E   AssertionError: ('makeup-rules', '{"id":46,"message":"补卡规则「本部规则」已创建。"}')
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "ed38bfbf23054963a01a8cf96f83efa6", "path": "/api/v1/attendance/settings/makeup-rules", "method": "POST", "status_code": 201, "duration_ms": 11.39}
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/makeup-rules \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/makeup-rules "HTTP/1.1 201 Created"
+_________ test_person_rule_write_scope[compliances-ScheduleCompliance] _________
+tests/test_hs01_training.py:69: in test_person_rule_write_scope
+    r=await s.client.request(method,url,json=body);assert r.status_code==404,(path,r.text)
+E   AssertionError: ('compliances', '{"id":51,"message":"排班合规规则「本部规则」已创建。"}')
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "bf176a8204884cadb926bcc2d9b7181f", "path": "/api/v1/attendance/settings/compliances", "method": "POST", "status_code": 201, "duration_ms": 9.91}
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/compliances \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/compliances "HTTP/1.1 201 Created"
+___ test_person_rule_write_scope[comprehensive-hours-ComprehensiveHoursRule] ___
+tests/test_hs01_training.py:69: in test_person_rule_write_scope
+    r=await s.client.request(method,url,json=body);assert r.status_code==404,(path,r.text)
+E   AssertionError: ('comprehensive-hours', '{"id":56,"message":"综合工时规则「本部规则」已创建。"}')
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "eeeb173d5f674b7ea099df1c05dc0faf", "path": "/api/v1/attendance/settings/comprehensive-hours", "method": "POST", "status_code": 201, "duration_ms": 12.56}
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/comprehensive-hours \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/comprehensive-hours "HTTP/1.1 201 Created"
+____________ test_person_rule_write_scope[outing-rules-OutingRule] _____________
+tests/test_hs01_training.py:69: in test_person_rule_write_scope
+    r=await s.client.request(method,url,json=body);assert r.status_code==404,(path,r.text)
+E   AssertionError: ('outing-rules', '{"id":61,"message":"公出规则「本部规则」已创建。"}')
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "d634d1d147074817a159a7442db493a8", "path": "/api/v1/attendance/settings/outing-rules", "method": "POST", "status_code": 201, "duration_ms": 8.75}
+{"ts": "2026-10-29T07:01:15+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/outing-rules \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/outing-rules "HTTP/1.1 201 Created"
+__________________ test_period_foreign_refs_protected[create] __________________
+tests/test_hs01_training.py:79: in test_period_foreign_refs_protected
+    r=await s.client.request(method,url,json=payload);assert r.status_code==404
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "a775d1278be34294b56e389f94af5b4b", "path": "/api/v1/attendance/settings/periods", "method": "POST", "status_code": 201, "duration_ms": 11.29}
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods "HTTP/1.1 201 Created"
+__________________ test_period_foreign_refs_protected[update] __________________
+tests/test_hs01_training.py:79: in test_period_foreign_refs_protected
+    r=await s.client.request(method,url,json=payload);assert r.status_code==404
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "ce977fb66eae48dca8ca3869194b8968", "path": "/api/v1/attendance/settings/periods/70", "method": "PUT", "status_code": 200, "duration_ms": 5.58}
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PUT https://scope.test/api/v1/attendance/settings/periods/70 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PUT https://scope.test/api/v1/attendance/settings/periods/70 "HTTP/1.1 200 OK"
+___________________ test_period_foreign_refs_protected[lock] ___________________
+tests/test_hs01_training.py:79: in test_period_foreign_refs_protected
+    r=await s.client.request(method,url,json=payload);assert r.status_code==404
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "89d8f97351734198b1f959ded5a1ddf7", "path": "/api/v1/attendance/settings/periods/75/lock", "method": "POST", "status_code": 200, "duration_ms": 167.3}
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/75/lock \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/75/lock "HTTP/1.1 200 OK"
+__________________ test_period_foreign_refs_protected[unlock] __________________
+tests/test_hs01_training.py:79: in test_period_foreign_refs_protected
+    r=await s.client.request(method,url,json=payload);assert r.status_code==404
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "da3d48f26c96437c998b62fc7e3a73aa", "path": "/api/v1/attendance/settings/periods/80/unlock", "method": "POST", "status_code": 200, "duration_ms": 2.24}
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/80/unlock \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/80/unlock "HTTP/1.1 200 OK"
+________________ test_exempt_scope_before_duplicates_or_delete _________________
+tests/test_hs01_training.py:85: in test_exempt_scope_before_duplicates_or_delete
+    r=await s.client.post(base,json={'target_type':t,'target_id':i});assert r.status_code==404
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f0075082752c4ba2a7d95110316638d7", "path": "/api/v1/attendance/settings/exempts", "method": "POST", "status_code": 404, "duration_ms": 7.61}
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/exempts \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "67572bc5d4fe4625ab1a54a378595e14", "path": "/api/v1/attendance/settings/exempts", "method": "POST", "status_code": 201, "duration_ms": 4.4}
+{"ts": "2026-10-29T07:01:16+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/exempts \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/exempts "HTTP/1.1 404 Not Found"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/exempts "HTTP/1.1 201 Created"
+_________ test_specialist_binding_cannot_leak_or_replace_hidden_group __________
+tests/test_hs01_training.py:91: in test_specialist_binding_cannot_leak_or_replace_hidden_group
+    r=await s.client.get('/api/v1/attendance/settings/groups');assert g.id not in {v['id'] for v in r.json()}
+E   assert 87 not in {87, 88, 89, 90, 91}
+E    +  where 87 = <app.models.attendance.AttendanceGroup object at 0x75de15fb99d0>.id
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "d06036ea54124a798ab95ad24c90799d", "path": "/api/v1/attendance/settings/groups", "method": "GET", "status_code": 200, "duration_ms": 5.53}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/settings/groups \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/settings/groups "HTTP/1.1 200 OK"
+___________________ test_mixed_and_corrupt_refs_not_trimmed ____________________
+tests/test_hs01_training.py:105: in test_mixed_and_corrupt_refs_not_trimmed
+    assert not {s.configs[path][i].id for i in [0,1]}&{v['id'] for v in r.json()}
+E   assert not ({92, 93} & {92, 93, 94, 95, 96})
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "9c2ede1abc484d64b0293ac3d26065fa", "path": "/api/v1/attendance/settings/groups", "method": "GET", "status_code": 200, "duration_ms": 3.6}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/settings/groups \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/settings/groups "HTTP/1.1 200 OK"
+____________ test_without_employee_or_permission_cannot_gain_people ____________
+tests/test_hs01_training.py:111: in test_without_employee_or_permission_cannot_gain_people
+    r=await s.client.get('/api/v1/attendance/settings/'+path);assert r.status_code==200 and r.json()==[]
+E   AssertionError: assert (200 == 200 and [{'name': '隔离...ser_id': 120}] == []
+E    +  where 200 = <Response [200 OK]>.status_code
+E     
+E     Left contains 6 more items, first extra item: {'name': '隔离账号0', 'user_id': 115}
+E     Use -v to get more diff)
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "800c1d8185e94899b4e0a9418ec8e9f0", "path": "/api/v1/attendance/settings/specialist-candidates", "method": "GET", "status_code": 200, "duration_ms": 5.86}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/settings/specialist-candidates \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/settings/specialist-candidates "HTTP/1.1 200 OK"
+_______________ test_visible_period_and_department_exempt_writes _______________
+tests/test_hs01_training.py:123: in test_visible_period_and_department_exempt_writes
+    s.set_scope('self');r=await s.client.get(base+'/exempts');assert not any(v['target_type']=='department' for v in r.json())
+E   assert not True
+E    +  where True = any(<generator object test_visible_period_and_department_exempt_writes.<locals>.<genexpr> at 0x75de15ed7e00>)
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "17c448b28cd34b5e83b8aa120036aace", "path": "/api/v1/attendance/settings/periods/102/lock", "method": "POST", "status_code": 200, "duration_ms": 3.96}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/102/lock \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c2bce26035ec42ef89b493b851653fcf", "path": "/api/v1/attendance/settings/periods/102/unlock", "method": "POST", "status_code": 200, "duration_ms": 2.5}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/102/unlock \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "6ae0d04ced134058bbad6e8ecd3645ea", "path": "/api/v1/attendance/settings/periods", "method": "POST", "status_code": 201, "duration_ms": 4.67}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods \"HTTP/1.1 201 Created\""}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "a4807a4e72b845f08f38b8432192fb0c", "path": "/api/v1/attendance/settings/exempts", "method": "POST", "status_code": 201, "duration_ms": 7.67}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/exempts \"HTTP/1.1 201 Created\""}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "41a14e3264f14165baaf8f126ecfbd26", "path": "/api/v1/attendance/settings/exempts", "method": "GET", "status_code": 200, "duration_ms": 2.85}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/settings/exempts \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "ed1968a5428a434184e6ca692f2a2f89", "path": "/api/v1/attendance/settings/exempts", "method": "GET", "status_code": 200, "duration_ms": 1.69}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/settings/exempts \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/102/lock "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods/102/unlock "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/periods "HTTP/1.1 201 Created"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/exempts "HTTP/1.1 201 Created"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/settings/exempts "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/settings/exempts "HTTP/1.1 200 OK"
+________________ test_hidden_enable_and_unknown_share_response _________________
+tests/test_hs01_training.py:129: in test_hidden_enable_and_unknown_share_response
+    r=await s.client.post(base+str(rid)+'/enable',json={});assert r.status_code==404;responses.append(r.json()['message'])
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "753caba96b8f4702ba9c9b753218495b", "path": "/api/v1/attendance/settings/comprehensive-hours/110/enable", "method": "POST", "status_code": 200, "duration_ms": 2.24}
+{"ts": "2026-10-29T07:01:17+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/comprehensive-hours/110/enable \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/comprehensive-hours/110/enable "HTTP/1.1 200 OK"
+_____ test_inactive_user_not_candidate_and_company_invalid_person_rejected _____
+tests/test_hs01_training.py:144: in test_inactive_user_not_candidate_and_company_invalid_person_rejected
+    r=await s.client.post('/api/v1/attendance/settings/groups',json={'name':'未知员工','scope_type':'employee','scope_values':[99999999]});assert r.status_code==404
+E   assert 201 == 404
+E    +  where 201 = <Response [201 Created]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T07:01:18+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "5a16e15f446748b0befd90dd4385052e", "path": "/api/v1/attendance/settings/specialist-candidates", "method": "GET", "status_code": 200, "duration_ms": 4.94}
+{"ts": "2026-10-29T07:01:18+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET https://scope.test/api/v1/attendance/settings/specialist-candidates \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T07:01:18+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "7db25d5848e744168981b6839671a99e", "path": "/api/v1/attendance/settings/groups", "method": "POST", "status_code": 201, "duration_ms": 5.91}
+{"ts": "2026-10-29T07:01:18+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/settings/groups \"HTTP/1.1 201 Created\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: GET https://scope.test/api/v1/attendance/settings/specialist-candidates "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/settings/groups "HTTP/1.1 201 Created"
+=========================== short test summary info ============================
+FAILED tests/test_hs01_training.py::test_training_and_person_config_matrix[self-indices0]
+FAILED tests/test_hs01_training.py::test_training_and_person_config_matrix[dept-indices1]
+FAILED tests/test_hs01_training.py::test_training_and_person_config_matrix[dept_and_children-indices2]
+FAILED tests/test_hs01_training.py::test_training_and_person_config_matrix[dept_custom-indices3]
+FAILED tests/test_hs01_training.py::test_training_foreign_writes_and_unknown_equal
+FAILED tests/test_hs01_training.py::test_person_rule_write_scope[groups-AttendanceGroup]
+FAILED tests/test_hs01_training.py::test_person_rule_write_scope[makeup-rules-MakeupRule]
+FAILED tests/test_hs01_training.py::test_person_rule_write_scope[compliances-ScheduleCompliance]
+FAILED tests/test_hs01_training.py::test_person_rule_write_scope[comprehensive-hours-ComprehensiveHoursRule]
+FAILED tests/test_hs01_training.py::test_person_rule_write_scope[outing-rules-OutingRule]
+FAILED tests/test_hs01_training.py::test_period_foreign_refs_protected[create]
+FAILED tests/test_hs01_training.py::test_period_foreign_refs_protected[update]
+FAILED tests/test_hs01_training.py::test_period_foreign_refs_protected[lock]
+FAILED tests/test_hs01_training.py::test_period_foreign_refs_protected[unlock]
+FAILED tests/test_hs01_training.py::test_exempt_scope_before_duplicates_or_delete
+FAILED tests/test_hs01_training.py::test_specialist_binding_cannot_leak_or_replace_hidden_group
+FAILED tests/test_hs01_training.py::test_mixed_and_corrupt_refs_not_trimmed
+FAILED tests/test_hs01_training.py::test_without_employee_or_permission_cannot_gain_people
+FAILED tests/test_hs01_training.py::test_visible_period_and_department_exempt_writes
+FAILED tests/test_hs01_training.py::test_hidden_enable_and_unknown_share_response
+FAILED tests/test_hs01_training.py::test_inactive_user_not_candidate_and_company_invalid_person_rejected
+21 failed, 3 passed in 7.49s

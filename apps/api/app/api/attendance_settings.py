@@ -25,6 +25,8 @@ from app.models.attendance import (
     WorkCalendar,
 )
 from app.models.system import Employee
+from app.services.employee_access import employee_access
+from app.services.settings_access import MESSAGE, visible_settings, require_settings_access, validate_settings_people
 
 router = APIRouter(prefix="/api/v1/attendance/settings", tags=["attendance-settings"])
 
@@ -37,9 +39,10 @@ async def specialist_candidates(db: DbSession, principal: CurrentPrincipal) -> l
 
     from app.models.system import User as _User
 
+    access = await employee_access(db, principal)
     rows = (await db.execute(
         select(_User.id, _func.coalesce(_User.display_name, _User.username))
-        .where(_User.status == "active")
+        .where(_User.status == "active", True if access.unrestricted else _User.employee_id.in_(access.employee_ids()))
         .order_by(_User.id)
         .limit(500)
     )).all()
@@ -241,6 +244,7 @@ class GroupIn(BaseModel):
 async def list_groups(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     _require_read(principal)
     rows = (await db.execute(select(AttendanceGroup).order_by(AttendanceGroup.id))).scalars().all()
+    rows = await visible_settings(db, principal, rows)
     # 排班专员姓名（回显用）
     from sqlalchemy import func as _func
 
@@ -280,6 +284,7 @@ async def list_groups(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
 @router.post("/groups", status_code=201)
 async def create_group(payload: GroupIn, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    await validate_settings_people(db, principal, payload)
     row = AttendanceGroup(
         name=payload.name, calendar_id=payload.calendar_id,
         shift_ids=json.dumps(payload.shift_ids) if payload.shift_ids else None,
@@ -311,7 +316,9 @@ async def update_group(
     _require_write(principal)
     row = await db.get(AttendanceGroup, group_id)
     if row is None:
-        raise NotFound("排班分组不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    await validate_settings_people(db, principal, payload)
     row.name = payload.name
     row.calendar_id = payload.calendar_id
     row.shift_ids = json.dumps(payload.shift_ids) if payload.shift_ids else None
@@ -364,6 +371,7 @@ class MakeupRuleIn(BaseModel):
 async def list_makeup_rules(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     _require_read(principal)
     rows = (await db.execute(select(MakeupRule).order_by(MakeupRule.id))).scalars().all()
+    rows = await visible_settings(db, principal, rows)
     return [{
         "id": m.id, "name": m.name, "is_default": m.is_default,
         "allow_makeup": m.allow_makeup, "require_reason": m.require_reason,
@@ -386,6 +394,7 @@ async def create_makeup_rule(
     payload: MakeupRuleIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    await validate_settings_people(db, principal, payload)
     row = MakeupRule(
         name=payload.name, is_default=payload.is_default,
         allow_makeup=payload.allow_makeup, require_reason=payload.require_reason,
@@ -412,7 +421,9 @@ async def update_makeup_rule(
     _require_write(principal)
     row = await db.get(MakeupRule, rule_id)
     if row is None:
-        raise NotFound("补卡规则不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    await validate_settings_people(db, principal, payload)
     row.name = payload.name
     row.is_default = payload.is_default
     row.allow_makeup = payload.allow_makeup
@@ -460,6 +471,7 @@ class PeriodIn(BaseModel):
 async def list_periods(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     _require_read(principal)
     rows = (await db.execute(select(AttendancePeriod).order_by(AttendancePeriod.id))).scalars().all()
+    rows = await visible_settings(db, principal, rows)
     return [{
         "id": p.id, "name": p.name, "start_day": p.start_day, "end_day": p.end_day,
         "cross_month": p.cross_month, "lock_mode": p.lock_mode,
@@ -477,6 +489,7 @@ async def list_periods(db: DbSession, principal: CurrentPrincipal) -> list[dict]
 @router.post("/periods", status_code=201)
 async def create_period(payload: PeriodIn, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    await validate_settings_people(db, principal, payload)
     row = AttendancePeriod(
         name=payload.name, start_day=payload.start_day, end_day=payload.end_day,
         cross_month=payload.cross_month, lock_mode=payload.lock_mode,
@@ -501,7 +514,9 @@ async def update_period(
     _require_write(principal)
     row = await db.get(AttendancePeriod, period_id)
     if row is None:
-        raise NotFound("考勤周期不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    await validate_settings_people(db, principal, payload)
     if (row.start_day, row.end_day) != (payload.start_day, payload.end_day):
         raise NotFound("考勤周期创建后起止时间不可修改；如需调整请停用本周期后重新创建（对标 iHR360）")
     row.name = payload.name
@@ -529,7 +544,8 @@ async def lock_period(
     _require_write(principal)
     row = await db.get(AttendancePeriod, period_id)
     if row is None:
-        raise NotFound("考勤周期不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
     row.locked = True
     await db.commit()
     return {"id": row.id, "message": f"考勤周期「{row.name}」已锁定。"}
@@ -542,7 +558,8 @@ async def unlock_period(
     _require_write(principal)
     row = await db.get(AttendancePeriod, period_id)
     if row is None:
-        raise NotFound("考勤周期不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
     row.locked = False
     await db.commit()
     return {"id": row.id, "message": f"考勤周期「{row.name}」已解锁。"}
@@ -647,6 +664,7 @@ class ComplianceIn(BaseModel):
 async def list_compliances(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     _require_read(principal)
     rows = (await db.execute(select(ScheduleCompliance).order_by(ScheduleCompliance.id))).scalars().all()
+    rows = await visible_settings(db, principal, rows)
     return [{
         "id": s.id, "name": s.name, "edit_window": s.edit_window,
         "edit_window_days": s.edit_window_days,
@@ -670,6 +688,7 @@ async def create_compliance(
     payload: ComplianceIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    await validate_settings_people(db, principal, payload)
     from decimal import Decimal
 
     row = ScheduleCompliance(
@@ -701,7 +720,9 @@ async def update_compliance(
 
     row = await db.get(ScheduleCompliance, rule_id)
     if row is None:
-        raise NotFound("排班合规规则不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    await validate_settings_people(db, principal, payload)
     row.name = payload.name
     row.edit_window = payload.edit_window
     row.edit_window_days = payload.edit_window_days
@@ -734,6 +755,7 @@ class ExemptIn(BaseModel):
 async def list_exempts(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     _require_read(principal)
     rows = (await db.execute(select(AttendanceExempt).order_by(AttendanceExempt.id))).scalars().all()
+    rows = await visible_settings(db, principal, rows)
     out: list[dict] = []
     for e in rows:
         name = None
@@ -750,6 +772,7 @@ async def list_exempts(db: DbSession, principal: CurrentPrincipal) -> list[dict]
 @router.post("/exempts", status_code=201)
 async def create_exempt(payload: ExemptIn, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    await validate_settings_people(db, principal, payload)
     dup = (await db.execute(
         select(AttendanceExempt).where(
             AttendanceExempt.target_type == payload.target_type,
@@ -771,7 +794,8 @@ async def delete_exempt(exempt_id: int, db: DbSession, principal: CurrentPrincip
     _require_write(principal)
     row = await db.get(AttendanceExempt, exempt_id)
     if row is None:
-        raise NotFound("考勤豁免记录不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
     await db.delete(row)
     await db.commit()
     return {"message": "考勤豁免已移除。"}
@@ -831,6 +855,7 @@ async def list_comprehensive_hours(db: DbSession, principal: CurrentPrincipal) -
     rows = (await db.execute(
         select(ComprehensiveHoursRule).order_by(ComprehensiveHoursRule.id)
     )).scalars().all()
+    rows = await visible_settings(db, principal, rows)
     return [_chr_out(r) for r in rows]
 
 
@@ -839,6 +864,7 @@ async def create_comprehensive_hours(
     payload: ComprehensiveHoursIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    await validate_settings_people(db, principal, payload)
     from decimal import Decimal
 
     row = ComprehensiveHoursRule(
@@ -873,7 +899,9 @@ async def update_comprehensive_hours(
 
     row = await db.get(ComprehensiveHoursRule, rule_id)
     if row is None:
-        raise NotFound("综合工时规则不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    await validate_settings_people(db, principal, payload)
     row.name = payload.name
     row.scope_type = payload.scope_type
     row.scope_relation = payload.scope_relation
@@ -903,7 +931,8 @@ async def enable_comprehensive_hours(
     _require_write(principal)
     row = await db.get(ComprehensiveHoursRule, rule_id)
     if row is None:
-        raise NotFound("综合工时规则不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
     row.status = "active"
     await db.commit()
     return {"id": row.id, "message": f"综合工时规则「{row.name}」已启用。"}
@@ -940,6 +969,7 @@ class OutingRuleIn(BaseModel):
 async def list_outing_rules(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     _require_read(principal)
     rows = (await db.execute(select(OutingRule).order_by(OutingRule.id))).scalars().all()
+    rows = await visible_settings(db, principal, rows)
     return [_outing_out(r) for r in rows]
 
 
@@ -948,6 +978,7 @@ async def create_outing_rule(
     payload: OutingRuleIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    await validate_settings_people(db, principal, payload)
     row = OutingRule(
         name=payload.name, kind=payload.kind,
         scope_type=payload.scope_type,
@@ -968,7 +999,9 @@ async def update_outing_rule(
     _require_write(principal)
     row = await db.get(OutingRule, rule_id)
     if row is None:
-        raise NotFound("公出规则不存在")
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    await validate_settings_people(db, principal, payload)
     row.name = payload.name
     row.kind = payload.kind
     row.scope_type = payload.scope_type

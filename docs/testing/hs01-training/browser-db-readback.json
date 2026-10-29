@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "training": [
+    {
+      "employee": "DEMO_A",
+      "status": "completed",
+      "score": 61
+    },
+    {
+      "employee": "DEMO_B",
+      "status": "completed",
+      "score": 86
+    }
+  ],
+  "periods": [
+    {
+      "name": "隔离周期0",
+      "locked": true
+    },
+    {
+      "name": "隔离周期1",
+      "locked": false
+    }
+  ],
+  "groups_unchanged": 3
+}
