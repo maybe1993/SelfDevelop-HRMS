@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "failed_recalculation_preserved_old_rows": 1,
+  "old_actual_minutes": 123,
+  "old_leave_minutes": 1440,
+  "schedule_completed_via_api": {
+    "count": 1,
+    "message": "已保存 1 条排班"
+  },
+  "old_rows_still_unchanged": true
+}

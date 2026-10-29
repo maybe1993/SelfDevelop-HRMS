@@ -1,0 +1,242 @@
+检查镜像：sha256:c95678a751a6fc80ad11856d0b4a2a0e8e3b7301c9391957817c7e8931f3089b
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+FFFF...FFFFFFFFFFFF                                                      [100%]
+=================================== FAILURES ===================================
+________ test_real_recalculation_intersects_work_segments[windows0-480] ________
+tests/test_leave_work_minutes.py:36: in test_real_recalculation_intersects_work_segments
+    assert row.standard_minutes==480 and row.leave_minutes==expected
+E   assert (480 == 480 and 1440 == 480)
+E    +  where 480 = <app.models.attendance.DailyAttendance object at 0x70aedc93b8f0>.standard_minutes
+E    +  and   1440 = <app.models.attendance.DailyAttendance object at 0x70aedc93b8f0>.leave_minutes
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "be45905a30fa4be697cd4e0050546e0e", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 33.6}
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+________ test_real_recalculation_intersects_work_segments[windows1-180] ________
+tests/test_leave_work_minutes.py:36: in test_real_recalculation_intersects_work_segments
+    assert row.standard_minutes==480 and row.leave_minutes==expected
+E   assert (480 == 480 and 720 == 180)
+E    +  where 480 = <app.models.attendance.DailyAttendance object at 0x70aed7fa4830>.standard_minutes
+E    +  and   720 = <app.models.attendance.DailyAttendance object at 0x70aed7fa4830>.leave_minutes
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "6c52c68185e94f78983840e7c540d80a", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 30.79}
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+________ test_real_recalculation_intersects_work_segments[windows2-300] ________
+tests/test_leave_work_minutes.py:36: in test_real_recalculation_intersects_work_segments
+    assert row.standard_minutes==480 and row.leave_minutes==expected
+E   assert (480 == 480 and 720 == 300)
+E    +  where 480 = <app.models.attendance.DailyAttendance object at 0x70aed7e0aab0>.standard_minutes
+E    +  and   720 = <app.models.attendance.DailyAttendance object at 0x70aed7e0aab0>.leave_minutes
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "aa4f595669214e0fb498dc0663a85918", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 30.58}
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+_________ test_real_recalculation_intersects_work_segments[windows3-0] _________
+tests/test_leave_work_minutes.py:36: in test_real_recalculation_intersects_work_segments
+    assert row.standard_minutes==480 and row.leave_minutes==expected
+E   assert (480 == 480 and 60 == 0)
+E    +  where 480 = <app.models.attendance.DailyAttendance object at 0x70aed7ebc6b0>.standard_minutes
+E    +  and   60 = <app.models.attendance.DailyAttendance object at 0x70aed7ebc6b0>.leave_minutes
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "74a134e35f8748a9b6c83c65342a6b3f", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 27.88}
+{"ts": "2026-10-29T14:38:48+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+________ test_real_recalculation_intersects_work_segments[windows7-480] ________
+tests/test_leave_work_minutes.py:36: in test_real_recalculation_intersects_work_segments
+    assert row.standard_minutes==480 and row.leave_minutes==expected
+E   assert (480 == 480 and 1440 == 480)
+E    +  where 480 = <app.models.attendance.DailyAttendance object at 0x70aedc9073b0>.standard_minutes
+E    +  and   1440 = <app.models.attendance.DailyAttendance object at 0x70aedc9073b0>.leave_minutes
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "58921599258740ab8e425c131badb6b5", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 27.93}
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+____________ test_missing_schedule_preserves_entire_batch[no_shift] ____________
+tests/test_leave_work_minutes.py:51: in test_missing_schedule_preserves_entire_batch
+    await s.db.flush();r=await s.client.post('/api/v1/attendance/calculate',json=payload);assert r.status_code==404,r.text
+E   AssertionError: {"computed_days":2,"start_date":"2026-10-20","end_date":"2026-10-20","scheduled_employees_days":0,"message":"已重算 2 条日考勤记录（重复执行结果一致）"}
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "851f03e4a4784645a753c7a6649ca3c0", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 27.83}
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+__________ test_missing_schedule_preserves_entire_batch[unique_shift] __________
+tests/test_leave_work_minutes.py:51: in test_missing_schedule_preserves_entire_batch
+    await s.db.flush();r=await s.client.post('/api/v1/attendance/calculate',json=payload);assert r.status_code==404,r.text
+E   AssertionError: {"computed_days":2,"start_date":"2026-10-20","end_date":"2026-10-20","scheduled_employees_days":1,"message":"已重算 2 条日考勤记录（重复执行结果一致）"}
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f6c1b6ba55a44be2add84ffdb752f0bb", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 30.38}
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+__________ test_missing_schedule_preserves_entire_batch[many_shifts] ___________
+tests/test_leave_work_minutes.py:51: in test_missing_schedule_preserves_entire_batch
+    await s.db.flush();r=await s.client.post('/api/v1/attendance/calculate',json=payload);assert r.status_code==404,r.text
+E   AssertionError: {"computed_days":2,"start_date":"2026-10-20","end_date":"2026-10-20","scheduled_employees_days":1,"message":"已重算 2 条日考勤记录（重复执行结果一致）"}
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "34cd085067e541bcad04b83aaaaa0fa4", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 28.16}
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+____________ test_missing_schedule_preserves_entire_batch[disabled] ____________
+tests/test_leave_work_minutes.py:51: in test_missing_schedule_preserves_entire_batch
+    await s.db.flush();r=await s.client.post('/api/v1/attendance/calculate',json=payload);assert r.status_code==404,r.text
+E   AssertionError: {"computed_days":1,"start_date":"2026-10-20","end_date":"2026-10-20","scheduled_employees_days":0,"message":"已重算 1 条日考勤记录（重复执行结果一致）"}
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "236c8a80766449d18d1ee6e896a23ce1", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 23.93}
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+_____________ test_missing_schedule_preserves_entire_batch[bypass] _____________
+tests/test_leave_work_minutes.py:51: in test_missing_schedule_preserves_entire_batch
+    await s.db.flush();r=await s.client.post('/api/v1/attendance/calculate',json=payload);assert r.status_code==404,r.text
+E   AssertionError: {"computed_days":1,"start_date":"2026-10-20","end_date":"2026-10-20","scheduled_employees_days":0,"message":"已重算 1 条日考勤记录（重复执行结果一致）"}
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "bc5c7920b05b42ed84c0790862739517", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 30.22}
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+____________ test_missing_schedule_preserves_entire_batch[partial] _____________
+tests/test_leave_work_minutes.py:51: in test_missing_schedule_preserves_entire_batch
+    await s.db.flush();r=await s.client.post('/api/v1/attendance/calculate',json=payload);assert r.status_code==404,r.text
+E   AssertionError: {"computed_days":2,"start_date":"2026-10-20","end_date":"2026-10-21","scheduled_employees_days":1,"message":"已重算 2 条日考勤记录（重复执行结果一致）"}
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "152e46e6538d4003ba8bab9a35d01937", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 29.48}
+{"ts": "2026-10-29T14:38:50+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+_________ test_missing_schedule_preserves_entire_batch[invalid_leave] __________
+tests/test_leave_work_minutes.py:51: in test_missing_schedule_preserves_entire_batch
+    await s.db.flush();r=await s.client.post('/api/v1/attendance/calculate',json=payload);assert r.status_code==404,r.text
+E   AssertionError: {"computed_days":2,"start_date":"2026-10-20","end_date":"2026-10-20","scheduled_employees_days":2,"message":"已重算 2 条日考勤记录（重复执行结果一致）"}
+E   assert 200 == 404
+E    +  where 200 = <Response [200 OK]>.status_code
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c7cd93a2abe94c3f9ec0be06b6f9f440", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 29.12}
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+_____________ test_continuous_multiday_and_rest_shift[False-fixed] _____________
+tests/test_leave_work_minutes.py:68: in test_continuous_multiday_and_rest_shift
+    assert [r.leave_minutes for r in rows]==([0,0] if kind=='rest' else [480,0] if night else [240,60])
+E   assert [-240, -240] == [240, 60]
+E     
+E     At index 0 diff: -240 != 240
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "3c3ec7103e064fc4a764226cd0583c98", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 32.64}
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+_____________ test_continuous_multiday_and_rest_shift[True-fixed] ______________
+tests/test_leave_work_minutes.py:68: in test_continuous_multiday_and_rest_shift
+    assert [r.leave_minutes for r in rows]==([0,0] if kind=='rest' else [480,0] if night else [240,60])
+E   assert [-240, -240] == [480, 0]
+E     
+E     At index 0 diff: -240 != 480
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "01ca4aa6d1674e5bb16031e5a10ff85b", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 27.28}
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+_____________ test_continuous_multiday_and_rest_shift[False-rest] ______________
+tests/test_leave_work_minutes.py:68: in test_continuous_multiday_and_rest_shift
+    assert [r.leave_minutes for r in rows]==([0,0] if kind=='rest' else [480,0] if night else [240,60])
+E   assert [-240, -240] == [0, 0]
+E     
+E     At index 0 diff: -240 != 0
+E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "75e91abbd3c945539737c0856195b7cb", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 29.01}
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+__________ test_night_reads_next_day_leave_and_preserves_daily_scope ___________
+tests/test_leave_work_minutes.py:79: in test_night_reads_next_day_leave_and_preserves_daily_scope
+    rows=(await s.db.execute(select(DailyAttendance))).scalars().all();assert len(rows)==1 and rows[0].leave_minutes==420
+E   assert (1 == 1 and 0 == 420)
+E    +  where 1 = len([<app.models.attendance.DailyAttendance object at 0x70aed79b8a70>])
+E    +  and   0 = <app.models.attendance.DailyAttendance object at 0x70aed79b8a70>.leave_minutes
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "da25ed73acef4975ae806d41b992d93b", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 31.16}
+{"ts": "2026-10-29T14:38:51+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+=========================== short test summary info ============================
+FAILED tests/test_leave_work_minutes.py::test_real_recalculation_intersects_work_segments[windows0-480]
+FAILED tests/test_leave_work_minutes.py::test_real_recalculation_intersects_work_segments[windows1-180]
+FAILED tests/test_leave_work_minutes.py::test_real_recalculation_intersects_work_segments[windows2-300]
+FAILED tests/test_leave_work_minutes.py::test_real_recalculation_intersects_work_segments[windows3-0]
+FAILED tests/test_leave_work_minutes.py::test_real_recalculation_intersects_work_segments[windows7-480]
+FAILED tests/test_leave_work_minutes.py::test_missing_schedule_preserves_entire_batch[no_shift]
+FAILED tests/test_leave_work_minutes.py::test_missing_schedule_preserves_entire_batch[unique_shift]
+FAILED tests/test_leave_work_minutes.py::test_missing_schedule_preserves_entire_batch[many_shifts]
+FAILED tests/test_leave_work_minutes.py::test_missing_schedule_preserves_entire_batch[disabled]
+FAILED tests/test_leave_work_minutes.py::test_missing_schedule_preserves_entire_batch[bypass]
+FAILED tests/test_leave_work_minutes.py::test_missing_schedule_preserves_entire_batch[partial]
+FAILED tests/test_leave_work_minutes.py::test_missing_schedule_preserves_entire_batch[invalid_leave]
+FAILED tests/test_leave_work_minutes.py::test_continuous_multiday_and_rest_shift[False-fixed]
+FAILED tests/test_leave_work_minutes.py::test_continuous_multiday_and_rest_shift[True-fixed]
+FAILED tests/test_leave_work_minutes.py::test_continuous_multiday_and_rest_shift[False-rest]
+FAILED tests/test_leave_work_minutes.py::test_night_reads_next_day_leave_and_preserves_daily_scope
+16 failed, 3 passed in 6.50s

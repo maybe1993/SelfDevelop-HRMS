@@ -60,7 +60,7 @@ class Shift:
     @property
     def is_cross_day(self) -> bool:
         """是否跨日：存在时长需要跨到次日的时段。"""
-        return any(s.end_minute <= s.start_minute and s.end_minute != s.start_minute
+        return any(s.end_minute >= 1440 or (s.end_minute <= s.start_minute and s.end_minute != s.start_minute)
                    for s in self.segments)
 
     @property
@@ -164,7 +164,7 @@ def compute_attendance(
 
     if punch is None or (punch.punch_in_minute is None and punch.punch_out_minute is None):
         if shift is not None:
-            result.missing_punch = True
+            result.missing_punch = shift.work_minutes > 0
             result.actual_minutes = 0
             # 请假当天没有打卡是正常的，不能记为旷工，
             # 否则会把正常请假计入缺勤并影响全勤奖。
@@ -176,6 +176,8 @@ def compute_attendance(
     # 取实际出勤区间
     ins = [m for m in (punch.punch_in_minute,) if m is not None]
     outs = [m for m in (punch.punch_out_minute,) if m is not None]
+    if shift is not None and shift.is_cross_day and ins:
+        outs = [m + 1440 if m < min(ins) else m for m in outs]
 
     if shift is not None:
         first_work = next((s for s in shift.segments if s.kind == "work"), None)

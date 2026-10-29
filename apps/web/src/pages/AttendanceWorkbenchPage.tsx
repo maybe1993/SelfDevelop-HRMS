@@ -100,7 +100,7 @@ export default function AttendanceWorkbenchPage() {
         <Space direction="vertical" size={4}>
           <span>将根据已导入的打卡记录重算 {range.start} 至 {range.end}。</span>
           <Text type="secondary">
-            此操作是安全的：重复执行不会把加班天数越加越多，结果始终一致。
+            所有员工的目标日期都要有有效排班，休息日安排休息班。缺少排班时整批暂停，保留原结果；重复重算不会累加。
           </Text>
         </Space>
       ),

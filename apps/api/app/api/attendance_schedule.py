@@ -386,7 +386,7 @@ async def create_leave(
         raise Forbidden("leave:write")
     if payload.end_date < payload.start_date:
         raise NotFound("结束日期不能早于开始日期")
-    if payload.end_minute <= payload.start_minute:
+    if (payload.end_date == payload.start_date and payload.end_minute <= payload.start_minute):
         raise NotFound("请假时段无效：结束时间必须晚于开始时间")
     from app.models.system import Employee
     access = await employee_access(db, principal)
@@ -663,24 +663,18 @@ async def load_day_type_map(
     return out
 
 
-async def load_approved_leave_minutes(
-    db: DbSession, start: date, end: date,
-) -> dict[tuple[int, date], int]:
-    """(员工, 日期) → 当日已批准请假分钟数（与班次重叠部分由调用方按需扣）。"""
-    rows = (await db.execute(
-        select(LeaveRecord).where(
-            LeaveRecord.status == "approved",
-            LeaveRecord.start_date <= end,
-            LeaveRecord.end_date >= start,
-        )
-    )).scalars().all()
-    out: dict[tuple[int, date], int] = {}
-    day = start
-    while day <= end:
-        for r in rows:
-            if r.start_date <= day <= r.end_date:
-                out[(r.employee_id, day)] = r.end_minute - r.start_minute
-        day = date.fromordinal(day.toordinal() + 1)
+async def load_approved_leave_intervals(db: DbSession, start: date, end: date):
+    """保留原请假连续区间；连同次日记录读取，供夜班跨日求交集。"""
+    from app.services.leave_work_minutes import LeaveInterval
+    rows = (await db.execute(select(LeaveRecord).where(
+        LeaveRecord.status == "approved",
+        LeaveRecord.start_date <= end + timedelta(days=2),
+        LeaveRecord.end_date >= start,
+    ))).scalars().all()
+    out = {}
+    for r in rows:
+        out.setdefault(r.employee_id, []).append(LeaveInterval(
+            r.start_date, r.end_date, r.start_minute, r.end_minute))
     return out
 
 

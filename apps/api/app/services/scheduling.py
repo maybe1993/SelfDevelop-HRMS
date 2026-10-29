@@ -120,3 +120,9 @@ def summary_by_day(results: list) -> dict:
         "late_days": late_days,
         "missing_punch_days": missing_days,
     }
+
+
+def required_schedule_gaps(employee_ids, dates, assignments, active_shift_ids):
+    """每个员工日期都必须明确安排有效班次；休息日不视为缺省排班。"""
+    return [(employee_id, day) for employee_id in employee_ids for day in dates
+            if assignments.get((employee_id, day)) not in active_shift_ids]

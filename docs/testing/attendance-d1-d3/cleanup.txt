@@ -1,0 +1,8 @@
+attendance-d1-d3-demo-proxy
+attendance-d1-d3-demo-web
+attendance-d1-d3-demo-api
+attendance-d1-d3-demo-pg
+attendance-d1-d3-demo-redis
+attendance-d1-d3-demo-net
+attendance-d1-d3-demo-entry
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}

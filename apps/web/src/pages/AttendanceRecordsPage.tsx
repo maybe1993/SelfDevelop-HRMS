@@ -309,8 +309,8 @@ export default function AttendanceRecordsPage() {
               dataSource={detail.leaves}
               columns={[
                 { title: '假别', dataIndex: 'leave_type', width: 90 },
-                { title: '时段', key: 't', width: 120,
-                  render: (_, r) => `${r.start_time} - ${r.end_time}` },
+                { title: '起止时间', key: 't', width: 230,
+                  render: (_, r) => `${r.start_date ?? ''} ${r.start_time} 至 ${r.end_date ?? ''} ${r.end_time}` },
                 { title: '状态', dataIndex: 'status', width: 80,
                   render: (s: string) => {
                     const st = LEAVE_STATUS[s] ?? { text: s, color: 'default' }

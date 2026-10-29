@@ -108,7 +108,7 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
   const clearMonth = async () => {
     Modal.confirm({
       title: `清空 ${month.format('YYYY-MM')} 全部排班？`,
-      content: '清空后这些日期将按无排班（默认班次/休息日）重算。',
+      content: '清空后这些日期将不能重算。请重新安排班次；休息日也要安排休息班。',
       okText: '清空', okType: 'danger', cancelText: '取消',
       onOk: async () => {
         try {
@@ -481,7 +481,7 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
       </Space>
       <Alert
         type="info" showIcon style={{ marginBottom: 12 }}
-        message="已批准的请假参与考勤计算：请假当天无打卡不算旷工，出勤按请假时长扣减。录入后请重算考勤。"
+        message="已批准请假按连续起止时间与排班工作段计算分钟数，休息时间不计入。录入后请重算考勤。"
       />
       <Table
         size="small" rowKey="id" columns={columns} dataSource={rows}

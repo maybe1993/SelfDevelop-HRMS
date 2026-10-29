@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "daily_rows": 62,
+  "schedules": 62,
+  "day20": [
+    {
+      "employee": "DEMO_A",
+      "leave_minutes": 480,
+      "standard_minutes": 480,
+      "absent": false
+    },
+    {
+      "employee": "DEMO_B",
+      "leave_minutes": 480,
+      "standard_minutes": 480,
+      "absent": false
+    }
+  ],
+  "leave_days_unchanged": [
+    "1.00",
+    "1.00"
+  ],
+  "quota_rows": 0
+}
