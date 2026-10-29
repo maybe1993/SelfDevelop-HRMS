@@ -112,6 +112,7 @@ export const portalApi = {
     api.get<MyAttendanceSummary>(`/v1/my/attendance/summary?period=${period}`),
 
   createRequest: (body: {
+    request_id?: string
     request_type: string
     title: string
     detail?: Record<string, unknown>

@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "instances": 2,
+  "same_title_retained": true,
+  "distinct_dates": [
+    "2026-11-02",
+    "2026-11-03"
+  ],
+  "source_and_owner_unchanged": true,
+  "resubmit_actions": 1,
+  "action_counts": [
+    2,
+    1
+  ],
+  "pending_assignees": [
+    "admin",
+    "emp01"
+  ],
+  "business_row_counts": {
+    "leaves": 0,
+    "quotas": 0,
+    "punches": 0
+  },
+  "final_approval_not_executed": true
+}

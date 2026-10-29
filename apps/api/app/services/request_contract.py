@@ -1,0 +1,134 @@
+"""员工申请的输入契约、可信字段与重试标识；不执行审批后业务回写。"""
+from datetime import date,time
+from decimal import Decimal
+import hashlib,json
+from typing import Literal
+from uuid import UUID
+from pydantic import BaseModel,ConfigDict,Field,ValidationError,field_validator,model_validator
+
+RESERVED=frozenset({'employee_id','employee_no','user_id','applicant_id','applicant_employee_id','applicant_name','request_type','business_type','business_id','status','idempotency_key','source_request_id','title','action_count','template_version_id'})
+class Detail(BaseModel):
+    model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
+    note: str|None=Field(default=None,max_length=2000)
+    @field_validator('note',mode='before')
+    @classmethod
+    def note_type(cls,v):
+        if v is not None and not isinstance(v,str):raise ValueError('说明请填写文字')
+        return v
+
+class DateRange(Detail):
+    start_date: date
+    end_date: date
+    @field_validator('start_date','end_date',mode='before')
+    @classmethod
+    def exact_date(cls,v):
+        if not isinstance(v,str) or len(v)!=10:raise ValueError('日期请使用年-月-日格式')
+        try:return date.fromisoformat(v)
+        except ValueError:raise ValueError('日期无效，请核对年月日')
+    @model_validator(mode='after')
+    def chronological(self):
+        if self.end_date<self.start_date:raise ValueError('结束日期不能早于开始日期')
+        return self
+
+def minute(value,end=False):
+    if value=='24:00' and end:return 1440
+    if not isinstance(value,str) or len(value)!=5 or value[2]!=':':raise ValueError('时间请使用小时:分钟格式')
+    try:t=time.fromisoformat(value)
+    except ValueError:raise ValueError('时间无效，请核对小时和分钟')
+    return t.hour*60+t.minute
+
+class LeaveDetail(DateRange):
+    leave_type: Literal['sick','personal','annual','marriage','maternity','paternity','bereavement','injury']
+    days: Decimal=Field(gt=0,le=366)
+    start_time: str='00:00'
+    end_time: str='24:00'
+    @model_validator(mode='after')
+    def valid_interval(self):
+        a=minute(self.start_time);b=minute(self.end_time,True)
+        if (self.end_date-self.start_date).days*1440+b<=a:raise ValueError('请假结束时间必须晚于开始时间')
+        return self
+class OvertimeDetail(Detail):
+    ot_date: date
+    start_time: str
+    end_time: str
+    hours: Decimal=Field(gt=0,le=24)
+    ot_kind: Literal['workday','restday','holiday']
+    @field_validator('ot_date',mode='before')
+    @classmethod
+    def exact_date(cls,v):return DateRange.exact_date(v)
+    @model_validator(mode='after')
+    def valid_times(self):
+        if minute(self.start_time)==minute(self.end_time,True):raise ValueError('加班开始与结束时间不能相同')
+        return self
+class TripDetail(DateRange):
+    destination: str=Field(min_length=1,max_length=128)
+class DatedDetail(Detail):
+    date: date
+    @field_validator('date',mode='before')
+    @classmethod
+    def exact_date(cls,v):return DateRange.exact_date(v)
+class OutingDetail(DatedDetail):
+    destination: str=Field(min_length=1,max_length=128)
+    start_time: str
+    end_time: str
+    @model_validator(mode='after')
+    def valid_times(self):
+        if minute(self.end_time,True)<=minute(self.start_time):raise ValueError('外出结束时间必须晚于开始时间；跨天请使用出差申请')
+        return self
+class CompensatoryDetail(DatedDetail):
+    hours: Decimal=Field(gt=0,le=24)
+class MakeupDetail(DatedDetail):
+    punch_type: Literal['punch_in','punch_out']
+    time: str
+    @field_validator('time')
+    @classmethod
+    def valid_time(cls,v):minute(v);return v
+
+SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail}
+LABELS={'start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','destination':'目的地','note':'说明'}
+
+def reject_reserved(detail):
+    def walk(value):
+        if isinstance(value,dict):
+            for key,v in value.items():
+                if key in RESERVED or key.startswith('_'):raise ValueError('申请人、申请类型和系统处理信息不能由表单修改')
+                walk(v)
+        elif isinstance(value,list):
+            for v in value:walk(v)
+    walk(detail)
+
+def normalize_detail(kind,detail):
+    reject_reserved(detail)
+    try:
+        raw=json.dumps(detail,ensure_ascii=False,allow_nan=False)
+    except (TypeError,ValueError,OverflowError,RecursionError):raise ValueError('申请内容格式有误，数值必须是有效数字')
+    if len(raw.encode())>65536:raise ValueError('申请内容过长，请精简后再提交')
+    if kind not in SCHEMAS:return detail.copy()
+    try:
+        obj=SCHEMAS[kind].model_validate(detail)
+    except ValidationError as exc:
+        error=exc.errors()[0];field=str(error['loc'][0]) if error['loc'] else ''
+        if error['type']=='value_error':raise ValueError(str(error['ctx']['error']))
+        if error['type']=='extra_forbidden':raise ValueError('申请包含不支持的字段，请核对表单')
+        raise ValueError('请核对'+LABELS.get(field,'申请内容')+'，必填内容不能留空，日期、时间和数值需有效')
+    out=obj.model_dump(mode='json')
+    for key,v in obj.model_dump().items():
+        if isinstance(v,Decimal):out[key]=format(v.normalize(),'f')
+    if out.get('note') is None:out.pop('note',None)
+    return out
+
+def payload_hash(kind,title,detail,employee_id):
+    raw=json.dumps({'kind':kind,'title':title,'detail':detail,'employee_id':employee_id},ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+def retry_key(user_id,client_id,digest,today):
+    if client_id is not None:
+        try:client_id=str(UUID(client_id))
+        except (ValueError,TypeError,AttributeError):raise ValueError('申请标识无效，请关闭表单后重新发起')
+        token=f'{user_id}:{client_id}'
+        prefix='myreq:v1:'
+    else:
+        token=f'{user_id}:{today}:{digest}';prefix='myreq:legacy:'
+    return prefix+hashlib.sha256(token.encode()).hexdigest(),client_id
+
+def lock_key(key):return int.from_bytes(hashlib.sha256(('employee-request:'+key).encode()).digest()[:8],byteorder='big',signed=True)

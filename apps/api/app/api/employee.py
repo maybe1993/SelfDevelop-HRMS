@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timezone
+from uuid import uuid4, uuid5, NAMESPACE_URL
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
@@ -38,6 +39,8 @@ from app.models.training import (
     TrainingExamAttempt,
     TrainingPlan,
 )
+from app.api.auth import ApiError
+from app.services.request_contract import RESERVED, normalize_detail, reject_reserved, payload_hash, retry_key, lock_key
 from app.services.approval_flow import can_transition, next_status
 
 router = APIRouter(prefix="/api/v1/my", tags=["employee-portal"])
@@ -139,6 +142,7 @@ class LeaveRequest(BaseModel):
     )
     title: str = Field(min_length=1, max_length=128)
     detail: dict = Field(default_factory=dict, description="业务表单内容快照")
+    request_id: str | None = Field(default=None, max_length=64)
 
 
 # 员工端类型 → 审批流业务类型（W14 反馈⑤：覆盖所有表单类型）
@@ -166,7 +170,7 @@ async def create_request(
 ) -> dict:
     """发起申请：走审批模板（该 business_type 的已发布模板）。
 
-    幂等键 = 类型+员工+标题+当天——同一天重复提交同一单被拦截。
+    同一申请标识重试不重复创建；不同内容、不同申请使用独立来源标识。
     """
     emp = await _require_employee(db, principal)
 
@@ -186,28 +190,34 @@ async def create_request(
         )
 
     today = date.today().isoformat()
-    idempotency_key = (
-        f"{business_type}:{emp.id}:{payload.title}:{today}"
-    )
-    exists = (await db.execute(
-        select(FlowInstance).where(
-            FlowInstance.idempotency_key == idempotency_key)
-    )).scalar_one_or_none()
+    title = payload.title.strip()
+    if not title:
+        raise ApiError("REQUEST_INVALID", "请填写申请标题", status=422)
+    try:
+        detail = normalize_detail(business_type, payload.detail)
+        digest = payload_hash(business_type, title, detail, emp.id)
+        idempotency_key, client_id = retry_key(principal.user_id, payload.request_id, digest, today)
+    except ValueError as exc:
+        raise ApiError("REQUEST_INVALID", str(exc), status=422)
+    from sqlalchemy import text as _text
+    await db.execute(_text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key(idempotency_key)})
+    exists = (await db.execute(select(FlowInstance).where(
+        FlowInstance.idempotency_key == idempotency_key).execution_options(populate_existing=True))).scalar_one_or_none()
     if exists is not None:
-        return {
-            "instance_id": exists.id, "status": exists.status,
-            "message": "今天已提交过同名申请（幂等），无需重复提交。",
-            "idempotent": True,
-        }
-
-    form = dict(payload.detail)
-    form["applicant_employee_id"] = emp.id
-    form["applicant_name"] = emp.name
-    form["request_type"] = business_type
+        if (exists.form_snapshot or {}).get('_request', {}).get('payload_hash') != digest:
+            raise ApiError("REQUEST_CONFLICT", "同一申请标识的内容已改变，请关闭表单后重新发起新的申请", status=409)
+        return {"instance_id": exists.id, "status": exists.status,
+                "message": "该申请已提交，本次未重复创建。", "idempotent": True}
+    source_id = str(uuid4())
+    form = dict(detail)
+    form.update(applicant_employee_id=emp.id, applicant_name=emp.name,
+                request_type=business_type, title=title)
+    form['_request'] = {'version': 1, 'source_id': source_id, 'client_request_id': client_id,
+                        'owner_employee_id': emp.id, 'payload_hash': digest}
 
     inst = FlowInstance(
         business_type=business_type,
-        business_id=f"myreq-{emp.id}-{today}",
+        business_id=f"myreq-{source_id}",
         template_version_id=tpl.current_version_id,
         applicant_id=principal.user_id,
         status="pending",
@@ -599,7 +609,8 @@ async def resubmit_request(
     - to_previous：退回的审批节点重新激活（直接返回审批节点）
     """
     emp = await _require_employee(db, principal)
-    inst = await db.get(FlowInstance, instance_id)
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id)
+        .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
     if inst.status != "rejected":
@@ -616,10 +627,32 @@ async def resubmit_request(
     )).scalar_one_or_none()
     nodes = ((ver_def or {}).get("nodes")) or []
 
-    if payload.detail:
-        merged = dict(inst.form_snapshot or {})
-        merged.update(payload.detail)
-        inst.form_snapshot = merged
+    saved = dict(inst.form_snapshot or {})
+    raw_metadata = saved.get('_request')
+    if raw_metadata is not None and not isinstance(raw_metadata, dict):
+        raise ApiError("REQUEST_OWNER_CONFLICT", "原申请处理信息异常，请联系管理员核对", status=409)
+    modern = inst.idempotency_key.startswith(('myreq:v1:', 'myreq:legacy:'))
+    metadata = dict(raw_metadata or {}) if modern else {}
+    if modern and (metadata.get('version') != 1 or inst.business_id != 'myreq-' + str(metadata.get('source_id'))):
+        raise ApiError("REQUEST_OWNER_CONFLICT", "原申请来源信息异常，请联系管理员核对", status=409)
+    owner_id = metadata.get('owner_employee_id', saved.get('applicant_employee_id'))
+    if owner_id != emp.id or saved.get('applicant_employee_id') != emp.id:
+        raise ApiError("REQUEST_OWNER_CONFLICT", "原申请员工信息不一致，请联系管理员核对后再处理", status=409)
+    try:
+        reject_reserved(payload.detail)
+        business = {k: v for k, v in saved.items() if k not in RESERVED and not k.startswith('_')}
+        business.update(payload.detail)
+        normalized = normalize_detail(inst.business_type, business)
+    except ValueError as exc:
+        raise ApiError("REQUEST_INVALID", str(exc), status=422)
+    title = saved.get('title') or '历史申请（原记录未保存标题）'
+    metadata.setdefault('version', 1)
+    metadata.setdefault('source_id', str(uuid5(NAMESPACE_URL, f'hrms:legacy-request:{inst.id}')))
+    metadata.setdefault('owner_employee_id', emp.id)
+    metadata['last_payload_hash'] = payload_hash(inst.business_type, title, normalized, emp.id)
+    normalized.update(applicant_employee_id=emp.id, applicant_name=emp.name,
+                      request_type=inst.business_type, title=title, _request=metadata)
+    inst.form_snapshot = normalized
     variables = dict(inst.form_snapshot or {})
     variables["_definition"] = ver_def or {}
 

@@ -1,0 +1,27 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "date": "2026-10-29",
+  "browser": "local Safari",
+  "screenshot_size": "2880x1600",
+  "zoom": "沿用当前设置，未独立测量",
+  "first_isolated_scenario": {
+    "E002": "真实创建两张同名不同日期请假，驳回单真实重提成功",
+    "emp01": "真实通过一张、驳回另一张",
+    "admin": "正确复核待办，打开操作后取消，未末级批准",
+    "post_resubmit_database_proof": "NOT VERIFIED：读取私有基线失败后过早清理，详见readback-attempt1.txt"
+  },
+  "supplemental_scenario": {
+    "same_final_images": true,
+    "precondition": "HTTP建立两张申请及通过/驳回状态",
+    "Safari_E002_resubmit": "PASS",
+    "database_readback": "PASS，见browser-db-readback.json",
+    "cleanup_after_verified_readback": true
+  },
+  "formal": {
+    "admin": "重新登录、工作台与审批流程列表",
+    "E002": "重新登录、本人申请列表、空表单提示后取消",
+    "formal_business_changed": false
+  },
+  "final_approval_business_write": "NOT VERIFIED / NOT IMPLEMENTED",
+  "multiple_viewports": "NOT VERIFIED"
+}

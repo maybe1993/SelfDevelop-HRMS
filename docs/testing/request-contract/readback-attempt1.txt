@@ -1,0 +1,5 @@
+第一次三账号Safari实操已完成。数据库回读读取docker cp进去的私有基线文件时失败：
+PermissionError: [Errno 13] Permission denied: '/tmp/baseline.json'
+
+随后在未确认回读成功前清理了隔离环境，首次重提后的数据库来源比对未完成。
+保留页面和网络证据；用相同最终镜像重建第二次隔离场景补验，不冒充首次批次回读。

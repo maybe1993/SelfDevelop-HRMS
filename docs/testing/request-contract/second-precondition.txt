@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "precondition_via_http": true,
+  "instances_created": 2,
+  "manager_actions": [
+    "approve",
+    "reject"
+  ]
+}

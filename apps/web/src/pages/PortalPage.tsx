@@ -7,7 +7,7 @@
  * - 申请表单极简：类型+标题+说明，提交后状态一目了然
  * - 审批待办出现在首页顶部，员工同时可能是审批人
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
   Modal, Select, Space, Spin, Statistic, Table, Tabs, Tag, Tooltip, Typography,
@@ -15,6 +15,7 @@ import {
 import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
+import { newRequestId } from '../utils/request-id'
 import {
   portalApi,
   type MyAttendanceSummary,
@@ -106,6 +107,8 @@ export default function PortalPage() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [applyModal, setApplyModal] = useState(false)
+  const applyRequestId = useRef<string | null>(null)
+  const openApply = () => { applyRequestId.current = newRequestId(); applyForm.resetFields(); setApplyModal(true) }
   const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
   const [applyForm] = Form.useForm()
   const { message: toast, modal } = App.useApp()
@@ -216,6 +219,8 @@ export default function PortalPage() {
       detail.start_date = values.leave_start ? String(values.leave_start) : undefined
       detail.end_date = values.leave_end ? String(values.leave_end) : undefined
       detail.days = values.leave_days != null ? Number(values.leave_days) : undefined
+      if (values.leave_start_time) detail.start_time = String(values.leave_start_time)
+      if (values.leave_end_time) detail.end_time = String(values.leave_end_time)
     } else if (t === 'overtime') {
       detail.ot_date = values.ot_date ? String(values.ot_date) : undefined
       detail.start_time = values.ot_start ? String(values.ot_start) : undefined
@@ -284,6 +289,7 @@ export default function PortalPage() {
     setBusy(true)
     try {
       const res = await portalApi.createRequest({
+        request_id: applyRequestId.current ?? (applyRequestId.current = newRequestId()),
         request_type: String(values.request_type),
         title: String(values.title),
         detail: buildApplyDetail(values),
@@ -295,6 +301,7 @@ export default function PortalPage() {
       }
       setApplyModal(false)
       applyForm.resetFields()
+      applyRequestId.current = null
       await load()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '提交失败')
@@ -630,7 +637,7 @@ export default function PortalPage() {
                   title="快捷申请"
                   size="small"
                   extra={
-                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setApplyModal(true)}>
+                    <Button type="primary" icon={<PlusOutlined />} onClick={openApply}>
                       发起申请
                     </Button>
                   }
@@ -671,7 +678,7 @@ export default function PortalPage() {
                 title="我的申请"
                 size="small"
                 extra={
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => setApplyModal(true)}>
+                  <Button type="primary" icon={<PlusOutlined />} onClick={openApply}>
                     发起申请
                   </Button>
                 }
@@ -946,13 +953,15 @@ export default function PortalPage() {
                       ]} />
                     </Form.Item>
                     <Space size={12}>
-                      <Form.Item name="leave_start" label="开始日期">
+                      <Form.Item name="leave_start" label="开始日期" rules={[{ required: true, message: '请填写开始日期' }]}>
                         <Input type="date" />
                       </Form.Item>
-                      <Form.Item name="leave_end" label="结束日期">
+                      <Form.Item name="leave_end" label="结束日期" rules={[{ required: true, message: '请填写结束日期' }]}>
                         <Input type="date" />
                       </Form.Item>
-                      <Form.Item name="leave_days" label="天数">
+                      <Form.Item name="leave_start_time" label="开始时间（选填）"><Input type="time" /></Form.Item>
+                      <Form.Item name="leave_end_time" label="结束时间（选填）"><Input type="time" /></Form.Item>
+                      <Form.Item name="leave_days" label="天数" rules={[{ required: true, message: '请填写请假天数' }]}>
                         <InputNumber min={0.5} max={366} step={0.5} />
                       </Form.Item>
                     </Space>
@@ -963,18 +972,18 @@ export default function PortalPage() {
                 return (
                   <>
                     <Space size={12}>
-                      <Form.Item name="ot_date" label="加班日期">
+                      <Form.Item name="ot_date" label="加班日期" rules={[{ required: true, message: '请填写加班日期' }]}>
                         <Input type="date" />
                       </Form.Item>
-                      <Form.Item name="ot_start" label="开始时间">
+                      <Form.Item name="ot_start" label="开始时间" rules={[{ required: true, message: '请填写开始时间' }]}>
                         <Input type="time" />
                       </Form.Item>
-                      <Form.Item name="ot_end" label="结束时间">
+                      <Form.Item name="ot_end" label="结束时间" rules={[{ required: true, message: '请填写结束时间' }]}>
                         <Input type="time" />
                       </Form.Item>
                     </Space>
                     <Space size={12}>
-                      <Form.Item name="ot_hours" label="加班时数">
+                      <Form.Item name="ot_hours" label="加班时数" rules={[{ required: true, message: '请填写加班时数' }]}>
                         <InputNumber min={0.5} max={24} step={0.5} addonAfter="小时" />
                       </Form.Item>
                       <Form.Item name="ot_kind" label="加班类型" initialValue="workday">
@@ -991,13 +1000,13 @@ export default function PortalPage() {
               if (t === 'business_trip') {
                 return (
                   <Space size={12} wrap>
-                    <Form.Item name="trip_destination" label="目的地">
+                    <Form.Item name="trip_destination" label="目的地" rules={[{ required: true, message: '请填写目的地' }]}>
                       <Input placeholder="如：上海出差" />
                     </Form.Item>
-                    <Form.Item name="trip_start" label="开始日期">
+                    <Form.Item name="trip_start" label="开始日期" rules={[{ required: true, message: '请填写开始日期' }]}>
                       <Input type="date" />
                     </Form.Item>
-                    <Form.Item name="trip_end" label="结束日期">
+                    <Form.Item name="trip_end" label="结束日期" rules={[{ required: true, message: '请填写结束日期' }]}>
                       <Input type="date" />
                     </Form.Item>
                   </Space>
@@ -1006,16 +1015,16 @@ export default function PortalPage() {
               if (t === 'outing') {
                 return (
                   <Space size={12} wrap>
-                    <Form.Item name="outing_destination" label="目的地">
+                    <Form.Item name="outing_destination" label="目的地" rules={[{ required: true, message: '请填写目的地' }]}>
                       <Input placeholder="如：客户现场" />
                     </Form.Item>
-                    <Form.Item name="outing_date" label="日期">
+                    <Form.Item name="outing_date" label="日期" rules={[{ required: true, message: '请填写日期' }]}>
                       <Input type="date" />
                     </Form.Item>
-                    <Form.Item name="outing_start" label="开始时间">
+                    <Form.Item name="outing_start" label="开始时间" rules={[{ required: true, message: '请填写开始时间' }]}>
                       <Input type="time" />
                     </Form.Item>
-                    <Form.Item name="outing_end" label="结束时间">
+                    <Form.Item name="outing_end" label="结束时间" rules={[{ required: true, message: '请填写结束时间' }]}>
                       <Input type="time" />
                     </Form.Item>
                   </Space>
@@ -1024,10 +1033,10 @@ export default function PortalPage() {
               if (t === 'compensatory') {
                 return (
                   <Space size={12}>
-                    <Form.Item name="comp_date" label="调休日期">
+                    <Form.Item name="comp_date" label="调休日期" rules={[{ required: true, message: '请填写调休日期' }]}>
                       <Input type="date" />
                     </Form.Item>
-                    <Form.Item name="comp_hours" label="调休时数">
+                    <Form.Item name="comp_hours" label="调休时数" rules={[{ required: true, message: '请填写调休时数' }]}>
                       <InputNumber min={0.5} max={8} step={0.5} addonAfter="小时" />
                     </Form.Item>
                   </Space>
@@ -1036,7 +1045,7 @@ export default function PortalPage() {
               if (t === 'punch_correction') {
                 return (
                   <Space size={12}>
-                    <Form.Item name="punch_date" label="补卡日期">
+                    <Form.Item name="punch_date" label="补卡日期" rules={[{ required: true, message: '请填写补卡日期' }]}>
                       <Input type="date" />
                     </Form.Item>
                     <Form.Item name="punch_type" label="补卡类型" initialValue="punch_in">
@@ -1045,7 +1054,7 @@ export default function PortalPage() {
                         { value: 'punch_out', label: '下班卡' },
                       ]} />
                     </Form.Item>
-                    <Form.Item name="punch_time" label="补卡时间">
+                    <Form.Item name="punch_time" label="补卡时间" rules={[{ required: true, message: '请填写补卡时间' }]}>
                       <Input type="time" />
                     </Form.Item>
                   </Space>
