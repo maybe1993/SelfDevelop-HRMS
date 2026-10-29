@@ -426,7 +426,7 @@ async def terminate_instance(
     """管理员终止进行中的审批实例（对标明道云「中止流程」运维语义）。"""
     _require_flow_write(principal)
     access = await employee_access(db, principal)
-    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id, _instance_scope(access)))).scalar_one_or_none()
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id, _instance_scope(access)).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None:
         raise NotFound("审批实例不存在或无权访问")
     if inst.status != "pending":

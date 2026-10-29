@@ -1,0 +1,5 @@
+/hrms-api-1 sha256:6f2a3804743fa352970b1bff6824448659b7121d9d3a07de644dcc98f04b3ccf running
+/hrms-web-1 sha256:8b23b3cebef0775b17a65fe11493e2ecb33a5253b9aac0afc44daad6257f7e7c running
+/new-api-for-dev sha256:03b7cf7ad82313a9ab01bfe01f10ee288864c7a4a2cd2ee78d959fbb0065579f running
+active
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}

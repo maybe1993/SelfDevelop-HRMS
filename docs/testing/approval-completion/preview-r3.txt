@@ -1,0 +1,50 @@
+检查镜像：sha256:6f2a3804743fa352970b1bff6824448659b7121d9d3a07de644dcc98f04b3ccf
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+INFO  [alembic.runtime.migration] Running upgrade 0018_import_request_hash -> 0019_approval_effect, 审批生效凭据；不补写历史已通过申请。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+...........................................................              [100%]
+59 passed in 20.17s
+{"ts": "2026-10-29T15:50:27+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "db19471f31894941849f2d2c27a05556", "path": "/healthz", "method": "GET", "status_code": 200, "duration_ms": 0.73}
+{"ts": "2026-10-29T15:50:27+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/healthz \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T15:50:27+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f30110925234461789e081ef949d0ca1", "path": "/readyz", "method": "GET", "status_code": 200, "duration_ms": 142.24}
+{"ts": "2026-10-29T15:50:27+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/readyz \"HTTP/1.1 200 OK\""}
+完整应用健康与数据库、Redis 连接检查 PASS
+运行模式：production
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+...........................................................              [100%]
+59 passed in 19.46s
+{"ts": "2026-10-29T15:50:54+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "23984e6d80954709a92d1526c143ea99", "path": "/healthz", "method": "GET", "status_code": 200, "duration_ms": 0.79}
+{"ts": "2026-10-29T15:50:54+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/healthz \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-29T15:50:54+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c913065a337a463c8266daedf7119c9b", "path": "/readyz", "method": "GET", "status_code": 200, "duration_ms": 107.86}
+{"ts": "2026-10-29T15:50:54+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: GET http://isolated/readyz \"HTTP/1.1 200 OK\""}
+完整应用健康与数据库、Redis 连接检查 PASS
+薪资折算基准检查
+薪资折算检查 PASS
+检查通过。记录：/tmp/hrms-check-1793288993-3790424.json

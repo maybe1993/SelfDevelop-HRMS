@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "approved_instances": 1,
+  "leave_records": 1,
+  "effect_receipts": 1,
+  "source_owner_and_content_match": true,
+  "blocked_instance_pending": true,
+  "blocked_admin_todo_preserved": true,
+  "blocked_approval_log_not_saved": true,
+  "quota_used_unchanged": true,
+  "automatic_business_refresh_rows": {
+    "daily_attendance": 0,
+    "punch_record": 0,
+    "payroll_detail": 0
+  }
+}

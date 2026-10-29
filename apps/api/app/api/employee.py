@@ -46,6 +46,15 @@ from app.services.approval_flow import can_transition, next_status
 router = APIRouter(prefix="/api/v1/my", tags=["employee-portal"])
 
 
+async def _finish_advance(db, inst, result):
+    from app.services.approval_completion import finish_advance, CompletionError
+    try:
+        await finish_advance(db, inst, result)
+    except CompletionError as exc:
+        await db.rollback()
+        raise ApiError("APPROVAL_NOT_APPLIED", str(exc), status=409)
+
+
 async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Employee:
     """员工自助的统一前置：有 portal:access 权限 + 会话关联员工。
 
@@ -252,9 +261,8 @@ async def create_request(
             comment=lg.get("comment"), form_snapshot={},
             created_at=datetime.now(timezone.utc),
         ))
+    await _finish_advance(db, inst, result)
     if result.finished:
-        inst.status = result.finished_status or "approved"
-        inst.finished_at = datetime.now(timezone.utc)
         if inst.status == "terminated":
             raise NotFound(
                 "流程无法开始：「"
@@ -265,7 +273,8 @@ async def create_request(
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": "申请已提交，等待审批。" if inst.status == "pending"
-        else "申请已提交（流程自动通过）。",
+        else ("申请已自动通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave"
+              else "申请已提交（流程自动通过）。"),
         "idempotent": False,
     }
 
@@ -402,7 +411,9 @@ async def act_on_todo(
     node = await db.get(FlowNodeInstance, node_id)
     if node is None or node.assignee_id != principal.user_id:
         raise NotFound("待办不存在")
-    inst = await db.get(FlowInstance, node.instance_id)
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == node.instance_id)
+        .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
+    await db.refresh(node)
     if inst is None or inst.status != "pending":
         raise NotFound("该申请不在待审批状态")
     if node.status != "pending":
@@ -457,6 +468,7 @@ async def act_on_todo(
         select(FlowNodeInstance).where(
             FlowNodeInstance.instance_id == inst.id,
             FlowNodeInstance.node_key == node.node_key,
+            FlowNodeInstance.dedup_key.endswith(":" + node.dedup_key.rsplit(":", 1)[-1]),
         )
     )).scalars().all()
     decision = approval_runtime.group_decision(
@@ -464,6 +476,7 @@ async def act_on_todo(
     )
     if decision is None:
         # 组未完成：等待其他人
+        inst.action_count += 1
         await db.commit()
         return {
             "instance_id": inst.id, "status": inst.status,
@@ -496,15 +509,15 @@ async def act_on_todo(
             comment=lg.get("comment"), form_snapshot={},
             created_at=now,
         ))
-    if result.finished:
-        inst.status = result.finished_status or "approved"
-        inst.finished_at = now
+    await _finish_advance(db, inst, result)
     await db.commit()
     msg = "已通过。"
     if result.empty_action_used == "auto_skip":
         msg = "已通过（部分节点审批人为空已自动跳过）。"
     elif result.finished and inst.status == "approved":
         msg = "已通过，流程结束。"
+    if inst.status == "approved" and inst.business_type == "leave":
+        msg = "已通过并生成请假记录；考勤需重新计算。"
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": msg,
@@ -524,7 +537,8 @@ async def withdraw_request(
 
     仅当流程尚无任何审批动作（action_count==0）时可撤回；撤回后可重新发起。
     """
-    inst = await db.get(FlowInstance, instance_id)
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id)
+        .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
     if inst.status != "pending":
@@ -706,9 +720,7 @@ async def resubmit_request(
                 comment=lg.get("comment"), form_snapshot={},
                 created_at=now,
             ))
-        if result.finished:
-            inst.status = result.finished_status or "approved"
-            inst.finished_at = now
+        await _finish_advance(db, inst, result)
 
     db.add(FlowActionLog(
         instance_id=inst.id, node_instance_id=None, node_key=None,
@@ -719,7 +731,8 @@ async def resubmit_request(
     await db.commit()
     return {
         "instance_id": inst.id, "status": inst.status,
-        "message": "申请已重新提交。",
+        "message": "申请已重新提交。" if inst.status != "approved" else (
+            "申请已通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave" else "申请已通过。"),
     }
 
 

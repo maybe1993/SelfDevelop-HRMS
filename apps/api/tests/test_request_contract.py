@@ -128,6 +128,10 @@ async def concurrent_requests(accounts):
    await db.execute(delete(FlowActionLog).where(FlowActionLog.instance_id.in_(ids)))
    await db.execute(delete(FlowCC).where(FlowCC.instance_id.in_(ids)))
    await db.execute(delete(FlowNodeInstance).where(FlowNodeInstance.instance_id.in_(ids)))
+   from app.models.approval import ApprovalBusinessEffect
+   from app.models.attendance import LeaveRecord
+   await db.execute(delete(ApprovalBusinessEffect).where(ApprovalBusinessEffect.instance_id.in_(ids)))
+   await db.execute(delete(LeaveRecord).where(LeaveRecord.approval_instance_id.in_(ids)))
    await db.execute(delete(FlowInstance).where(FlowInstance.template_version_id==vid))
    t=await db.get(FlowTemplate,tid);t.current_version_id=None;await db.flush()
    await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.id==vid));await db.delete(t)

@@ -157,6 +157,15 @@ class FlowInstance(Base, TimestampMixin):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ApprovalBusinessEffect(Base, TimestampMixin):
+    """审批生效凭据：同一实例仅写入一份业务资料。"""
+    __tablename__ = "approval_business_effect"
+    instance_id: Mapped[int] = mapped_column(ForeignKey("flow_instance.id", ondelete="RESTRICT"), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    leave_record_id: Mapped[int] = mapped_column(ForeignKey("leave_record.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class FlowNodeInstance(Base, TimestampMixin):
     """节点实例（一条待办）。"""
 
