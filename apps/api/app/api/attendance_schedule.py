@@ -710,6 +710,44 @@ async def list_leave_quotas(
     return {"items": [{**_leave_quota_row_out(r, name_map), "employee_name": employee_names.get(r.employee_id)} for r in rows]}
 
 
+class QuotaReviewRequest(BaseModel):
+    preview_token: str = Field(min_length=64, max_length=64)
+    historical_days: str = Field(min_length=1, max_length=24)
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+async def _review_quota(db, principal, quota_id):
+    if not principal.has_permission('leave:write') or not principal.has_permission('leave:read'):
+        raise Forbidden('leave:write')
+    access = await employee_access(db, principal)
+    return await access.record(db, LeaveQuota, quota_id, '额度不存在或无权处理')
+
+
+@router.get('/attendance/leave-quotas/{quota_id}/review')
+async def preview_quota_review(quota_id: int, db: DbSession, principal: CurrentPrincipal):
+    quota = await _review_quota(db, principal, quota_id)
+    from app.services.leave_usage import lock_employee
+    from app.services.leave_reconciliation import preview
+    await lock_employee(db, quota.employee_id)
+    await db.refresh(quota)
+    return await preview(db, quota)
+
+
+@router.post('/attendance/leave-quotas/{quota_id}/review')
+async def confirm_quota_review(quota_id: int, payload: QuotaReviewRequest, db: DbSession, principal: CurrentPrincipal):
+    quota = await _review_quota(db, principal, quota_id)
+    from app.services.leave_reconciliation import confirm
+    from app.services.leave_usage import LeaveUsageError
+    from app.api.auth import ApiError
+    try:
+        result = await confirm(db, quota, payload.preview_token, payload.historical_days, payload.reason, principal.user_id)
+        await db.commit()
+        return result
+    except LeaveUsageError as exc:
+        await db.rollback()
+        raise ApiError('QUOTA_REVIEW_NOT_SAVED', str(exc), status=409)
+
+
 @router.post("/attendance/leave-quotas/grant", response_model=dict)
 async def grant_leave_quotas(
     payload: QuotaGrantRequest, db: DbSession, principal: CurrentPrincipal,

@@ -295,6 +295,7 @@ export interface MonthlyReportRow {
 }
 
 export interface LeaveQuotaRow {
+  employee_name?: string
   id: number
   employee_id: number
   leave_type: string
@@ -306,6 +307,14 @@ export interface LeaveQuotaRow {
   remaining_days: number
   source: string
   remark: string | null
+}
+
+export interface QuotaReview {
+  quota_id: number; year: number; granted_days: string; used_days: string; reserved_days: string
+  managed_used_days: string; managed_reserved_days: string; preview_token: string
+  needs_review: boolean; last_confirmed_days: string | null
+  records: { id: number; start_date: string; end_date: string; start_minute: number; end_minute: number; recorded_days: string }[]
+  reviews: { id: number; actor_id: number; actor_name: string; created_at: string; historical_days: string; before_used_days: string; after_used_days: string; reason: string }[]
 }
 
 export const schedulingApi = {
@@ -359,6 +368,9 @@ export const schedulingApi = {
   /** 假期额度账本 */
   leaveQuotas: (qs: string) =>
     api.get<{ items: LeaveQuotaRow[] }>(`/v1/attendance/leave-quotas?${qs}`),
+  previewQuotaReview: (id: number) => api.get<QuotaReview>(`/v1/attendance/leave-quotas/${id}/review`),
+  confirmQuotaReview: (id: number, body: { preview_token: string; historical_days: string; reason: string }) =>
+    api.post<{ id: number; idempotent: boolean; message: string }>(`/v1/attendance/leave-quotas/${id}/review`, body),
   /** 手工/固定发放额度 */
   grantQuotas: (body: {
     year: number

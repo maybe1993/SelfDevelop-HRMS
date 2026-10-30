@@ -153,6 +153,8 @@ async def concurrent_requests(accounts):
    await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.id==vid));await db.delete(t)
    from app.models.attendance import ShiftSchedule,AttendanceShift
    await db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==eid));await db.execute(delete(AttendanceShift).where(AttendanceShift.id==shiftid))
+   from app.models.attendance import LeaveQuotaReview, LeaveQuota
+   await db.execute(delete(LeaveQuotaReview).where(LeaveQuotaReview.quota_id.in_(select(LeaveQuota.id).where(LeaveQuota.employee_id==eid))))
    user=await db.get(User,s.uid);user.employee_id=None;await db.flush();await db.execute(delete(Employee).where(Employee.id==eid));await db.commit()
 
 from tests.test_hs02_sessions import accounts

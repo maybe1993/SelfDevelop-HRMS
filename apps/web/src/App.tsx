@@ -116,7 +116,7 @@ export default function App() {
               <Route path="/hr/contracts" element={<ContractManagePage />} />
               <Route path="/attendance/records" element={<AttendanceRecordsPage />} />
               <Route path="/attendance/shifts" element={<ShiftSettingsPage />} />
-              <Route path="/attendance/reports" element={<AttendanceReportPage />} />
+              <Route path="/attendance/reports" element={<AttendanceReportPage user={user} />} />
               <Route path="/attendance/overtime-rules" element={<OvertimeRulePage />} />
               <Route path="/attendance/settings" element={<AttendanceSettingsPage />} />
               <Route path="/payroll" element={<PayrollPage />} />

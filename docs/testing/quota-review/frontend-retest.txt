@@ -1,0 +1,145 @@
+time="2026-10-30T19:51:31+08:00" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [web internal] load build definition from web.Dockerfile
+#1 transferring dockerfile: 1.30kB done
+#1 DONE 0.0s
+
+#2 [web internal] load metadata for docker.io/library/node:22-alpine
+#2 DONE 0.0s
+
+#3 [web internal] load .dockerignore
+#3 transferring context: 833B done
+#3 DONE 0.0s
+
+#4 [web builder 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#4 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#4 DONE 0.0s
+
+#5 [web internal] load build context
+#5 transferring context: 3.13kB done
+#5 DONE 0.0s
+
+#6 [web builder 2/6] WORKDIR /build
+#6 CACHED
+
+#7 [web builder 5/6] COPY apps/web/ .
+#7 CACHED
+
+#8 [web builder 3/6] COPY apps/web/package.json ./
+#8 CACHED
+
+#9 [web builder 4/6] RUN npm install --no-audit --no-fund
+#9 CACHED
+
+#10 [web builder 6/6] RUN npm run build
+#10 CACHED
+
+#11 [web] exporting to image
+#11 exporting layers done
+#11 exporting manifest sha256:9f22f863edd3c3d4638fa3cd37a2cafb48ade00077b7a936fbf780939aec1761 done
+#11 exporting config sha256:df78ccfa462b3e83743761d78de644e86bf4641eb0d918041d5b13480549f327 done
+#11 exporting attestation manifest sha256:7c659d8221dec95908ff0b043315fd8212aad12323684fa9c53aa7556e8a5ccd 0.0s done
+#11 exporting manifest list sha256:c5dcd4ead4430a85ad99f05370d89085f5ee14ad58dc214c8b10ddec5b8e1c4e
+#11 exporting manifest list sha256:c5dcd4ead4430a85ad99f05370d89085f5ee14ad58dc214c8b10ddec5b8e1c4e done
+#11 naming to docker.io/library/hrms-web-test:review-2488f1e-20261030-r1 done
+#11 unpacking to docker.io/library/hrms-web-test:review-2488f1e-20261030-r1 done
+#11 DONE 0.1s
+
+#12 [web] resolving provenance for metadata file
+#12 DONE 0.0s
+ web  Built
+
+> hrms-web@0.1.0 test
+> vitest run --maxWorkers=1 --minWorkers=1 --testTimeout=15000
+
+
+ RUN  v3.2.7 /build
+
+ ✓ src/test/attendance.test.ts (35 tests) 13ms
+ ✓ src/test/csv.test.ts (28 tests) 13ms
+ ✓ src/test/components.test.tsx (12 tests) 2008ms
+   ✓ 空状态四态必须区分 > 首次无数据显示引导行动按钮  1028ms
+ ✓ src/test/hr.test.ts (19 tests) 72ms
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 读取失败时不能进入保存确认
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+ ✓ src/test/quota-review.test.tsx (2 tests) 14295ms
+   ✓ 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交  12465ms
+   ✓ 历史额度明确确认 > 读取失败时不能进入保存确认  1828ms
+stderr | src/test/login-security.test.tsx > 必须改密的页面约束 > 直接打开业务地址也会回到改密页
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ ✓ src/test/login-security.test.tsx (3 tests) 8615ms
+   ✓ 必须改密的页面约束 > 直接打开业务地址也会回到改密页  4598ms
+   ✓ 必须改密的页面约束 > 刷新改密页后仍保留约束  1842ms
+   ✓ 必须改密的页面约束 > 主动改密成功后清除旧登录并显示登录页  2173ms
+ ✓ src/test/request-id.test.ts (1 test) 5ms
+
+ Test Files  7 passed (7)
+      Tests  100 passed (100)
+   Start at  11:51:33
+   Duration  56.37s (transform 3.27s, setup 1.92s, collect 17.67s, tests 25.02s, environment 7.35s, prepare 1.71s)
+
+前端测试及发布文件逐份比对 PASS 5

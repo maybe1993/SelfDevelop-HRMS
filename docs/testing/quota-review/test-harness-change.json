@@ -1,0 +1,8 @@
+{
+  "only_changed_source_after_runtime_build": "apps/web/src/test/quota-review.test.tsx",
+  "before_sha256": "8aedb88144234b0cbe5cb2f4b08e7a3fecfa48307a6953e7a8f064e714f991cb",
+  "after_sha256": "9788516e894784003641b389c6a1ec48ecd002b6020b36ebcf9d8fd994a8c651",
+  "change": "只为复杂确认用例设置15000毫秒等待，业务代码和断言不变",
+  "runtime_source_unchanged": true,
+  "validation": "frontend-default-command.txt；重建测试阶段，dist逐份对比已发布Web镜像"
+}

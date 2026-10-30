@@ -77,9 +77,8 @@ async def _managed(db,employee_id,kind,calc,lt,quotas):
     for year,days in calc['allocations'].items():
         q=quotas.get(int(year))
         if q is None:raise LeaveUsageError(f'{year}年度尚未发放该假别额度，请先联系HR核对')
-        # 不猜测旧used_days是否已包含历史单据，不自动补扣旧账。
-        legacy=(await db.execute(select(LeaveRecord.id).outerjoin(LeaveUsage,LeaveUsage.leave_record_id==LeaveRecord.id).where(LeaveRecord.employee_id==employee_id,LeaveRecord.leave_type==kind,LeaveRecord.status=='approved',LeaveRecord.start_date<=date(int(year),12,31),LeaveRecord.end_date>=date(int(year),1,1),LeaveUsage.id.is_(None)))).first()
-        if legacy:raise LeaveUsageError('该年度有尚未核对额度的历史请假，请先由HR核对旧账，暂不能新增占用')
+        from app.services.leave_reconciliation import require_review
+        await require_review(db, q)
         out[year]=days
     return out
 

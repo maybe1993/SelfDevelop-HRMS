@@ -661,6 +661,20 @@ class LeaveUsage(Base, TimestampMixin):
     calculation: Mapped[dict] = mapped_column(JSON, nullable=False)
 
 
+class LeaveQuotaReview(Base, TimestampMixin):
+    """每次人工核对仅追加，保留当时的旧单、原账、结果和依据。"""
+    __tablename__ = 'leave_quota_review'
+    __table_args__ = (UniqueConstraint('quota_id', 'preview_token', name='uq_quota_review_preview'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    quota_id: Mapped[int] = mapped_column(ForeignKey('leave_quota.id', ondelete='RESTRICT'), nullable=False, index=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False)
+    historical_days: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False)
+    history_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    preview_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
 class WorkCalendar(Base, TimestampMixin):
     """工作日历（W15 复刻 iHR360《工作日历》文档）。
 

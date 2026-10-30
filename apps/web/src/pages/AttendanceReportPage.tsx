@@ -20,6 +20,9 @@ import {
 } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
+import type { CurrentUser } from '../api/client'
+import { QuotaReviewModal } from '../components/QuotaReviewModal'
+
 const { Text } = Typography
 
 function fmtMin(m: number): string {
@@ -36,7 +39,9 @@ const QUOTA_SOURCE: Record<string, { text: string; color: string }> = {
   overtime: { text: '加班转入', color: 'orange' },
 }
 
-export default function AttendanceReportPage() {
+export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
+  const canReview = user.roles.some(r => ['super_admin', 'system_admin'].includes(r)) || (user.permissions.includes('leave:write') && user.permissions.includes('leave:read'))
+  const [review, setReview] = useState<LeaveQuotaRow | null>(null)
   const [view, setView] = useState<'monthly' | 'quota'>('monthly')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -162,10 +167,12 @@ export default function AttendanceReportPage() {
       } },
     { title: '备注', dataIndex: 'remark', ellipsis: true,
       render: (v: string | null) => v ?? '-' },
+    ...(canReview ? [{ title: '历史额度', key: 'review', width: 110, render: (_: unknown, r: LeaveQuotaRow) => <Button type="link" onClick={() => setReview(r)}>核对旧账</Button> }] : []),
   ]
 
   return (
     <div style={{ padding: 24 }}>
+      {review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
       <PageHeader
         title="考勤报表"
         description="考勤月报（员工月度汇总）与假期额度（年度发放/使用/剩余）。月报先点「生成/刷新」从日考勤聚合，可反复执行（幂等）。"

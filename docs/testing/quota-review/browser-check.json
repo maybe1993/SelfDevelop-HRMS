@@ -1,0 +1,37 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "review-2488f1e-20261030-r1",
+  "browser": "本地Safari",
+  "screenshot_pixels": [
+    2880,
+    1600
+  ],
+  "zoom": "沿用原缩放，未独立测量",
+  "isolated": {
+    "E002_real_submit_blocked_before_review": true,
+    "admin_real_fill_and_double_confirm_review": true,
+    "review_history_readback": true,
+    "E002_real_submit_after_review": true,
+    "emp01_real_approve": true,
+    "admin_real_final_approve": true,
+    "old_record_unchanged": true,
+    "final_used": "2",
+    "historical_used": "1",
+    "new_used": "1",
+    "review_count": 1,
+    "long_modal_scroll_and_footer_visible": true
+  },
+  "formal": {
+    "fresh_E002_login_and_requests": true,
+    "fresh_admin_login_and_quota_preview": true,
+    "no_formal_amount_filled_or_saved": true,
+    "business_data_unchanged": true,
+    "formal_review_count": 0
+  },
+  "limits": [
+    "其他尺寸与缩放未验证",
+    "并发/回滚/旧单变化由数据库测试覆盖，未逐项浏览器操作",
+    "实际正式旧账金额未确认",
+    "考勤工资未自动刷新"
+  ]
+}
