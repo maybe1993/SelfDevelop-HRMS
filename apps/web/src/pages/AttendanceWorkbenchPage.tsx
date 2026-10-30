@@ -35,6 +35,7 @@ export default function AttendanceWorkbenchPage() {
   const [rows, setRows] = useState<DailyAttendance[]>([])
   const [loading, setLoading] = useState(true)
   const [calculating, setCalculating] = useState(false)
+  const [pendingCount, setPendingCount] = useState(0)
   const [error, setError] = useState<unknown>(null)
   const { message: toast, modal } = App.useApp()
 
@@ -44,14 +45,16 @@ export default function AttendanceWorkbenchPage() {
     setLoading(true)
     setError(null)
     try {
-      const [shiftList, daily] = await Promise.all([
+      const [shiftList, daily, freshness] = await Promise.all([
         schedulingApi.listShifts(),
         schedulingApi.listDaily({
           start_date: range.start,
           end_date: range.end,
           page_size: 200,
         }),
+        schedulingApi.recalculationStatus(range.start, range.end),
       ])
+      setPendingCount(freshness.pending_count)
       setShifts(shiftList)
       setRows(daily.items)
     } catch (e) {
@@ -134,7 +137,8 @@ export default function AttendanceWorkbenchPage() {
     {
       title: '异常',
       dataIndex: 'exceptions',
-      render: (v: string | null) => {
+      render: (v: string | null, row: DailyAttendance) => {
+        if (row.needs_recalculation) return <Tag color="red">需重算考勤</Tag>
         const tags = parseExceptions(v)
         return tags.length ? (
           <Space wrap size={4}>
@@ -153,7 +157,7 @@ export default function AttendanceWorkbenchPage() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <PageHeader
         title="考勤工作台"
-        description="考勤数据由外部系统导入。修改排班后重新计算，结果始终一致，可放心重复执行。"
+        description="考勤数据由外部系统导入。请假变化后先重算，再用于工资；工作日和休息日都要先排班。"
       />
 
       {error !== null && <ErrorState error={error} onRetry={load} />}
@@ -161,6 +165,9 @@ export default function AttendanceWorkbenchPage() {
 
       {!loading && !error && (
         <>
+          {pendingCount > 0 && <Alert type="warning" showIcon
+            message={`本月有${pendingCount}个员工日期需要重算，以下统计仍为重算前资料。`}
+            description="可到考勤日报查看具体员工和日期，补齐排班后点击重新计算；更新前不能用于工资试算。" />}
           {/* 月度汇总：HR 最关心的数字直接置顶 */}
           <Row gutter={[16, 16]}>
             <Col xs={12} sm={8} lg={4}>

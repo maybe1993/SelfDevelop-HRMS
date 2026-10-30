@@ -682,6 +682,9 @@ async def calculate(
 
     # 幂等：同 (方案, 期间, 版本) 返回既有任务
     key = idempotency_key(scheme.id, payload.period, "v1")
+    from app.services.attendance_freshness import lock_payroll_key, lock_employees, checked_snapshot
+    await lock_payroll_key(db, key)
+    employees = await lock_employees(db, [e.id for e in employees])
     task = (
         await db.execute(select(PayrollTask).where(PayrollTask.idempotency_key == key))
     ).scalar_one_or_none()
@@ -703,6 +706,11 @@ async def calculate(
             f"如需修正请使用调整单追加补发或冲回。"
         )
 
+    if task.status not in (TASK_DRAFT, TASK_CALCULATED):
+        raise NotFound('该任务已作废，不能重新试算')
+    existing_ids = set((await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id==task.id))).scalars())
+    if existing_ids and existing_ids != {e.id for e in employees}:
+        raise NotFound('该任务已有不同的员工范围，请按原范围重新试算，本次未覆盖工资')
     # 取薪资档案（年薪逐人配置）
     profiles = (
         await db.execute(
@@ -754,6 +762,8 @@ async def calculate(
             f"请先在「考勤工作台」执行重算，再回来算薪。"
             f"（若本月确实无排班，请先配置班次或导入考勤数据。）"
         )
+
+    attendance_snapshots = {emp.id: await checked_snapshot(db, emp.id, start, end) for emp in employees}
 
     # ---- 社保公积金联动（W6）----
     # 结算日 = 期间最后一天。按区间命中参保，按结算日取已生效最新政策。
@@ -832,6 +842,7 @@ async def calculate(
 
         stmt_detail = pg_insert(PayrollDetail).values(
             task_id=task.id, employee_id=emp.id, period=payload.period,
+            attendance_snapshot=attendance_snapshots[emp.id],
             gross_pay=summary.gross_pay, si_employee=summary.si_employee,
             hf_employee=summary.hf_employee, taxable_income=summary.taxable_income,
             tax=summary.tax, net_pay=summary.net_pay, status="draft",
@@ -839,6 +850,7 @@ async def calculate(
         stmt_detail = stmt_detail.on_conflict_do_update(
             constraint="uq_payroll_detail_task_emp",
             set_={
+                "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "gross_pay": stmt_detail.excluded.gross_pay,
                 "si_employee": stmt_detail.excluded.si_employee,
                 "hf_employee": stmt_detail.excluded.hf_employee,
@@ -989,6 +1001,11 @@ async def lock_task(
     access = await employee_access(db, principal)
     task = await _accessible_task(db, principal, access, task_id)
 
+    from app.services.attendance_freshness import lock_payroll_key, lock_employees, detail_status
+    await lock_payroll_key(db, task.idempotency_key)
+    ids = list((await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id==task.id))).scalars())
+    await lock_employees(db, ids)
+    await db.refresh(task)
     if task.status == TASK_LOCKED:
         return {
             "task_id": task.id,
@@ -1011,6 +1028,14 @@ async def lock_task(
     details = (
         await db.execute(select(PayrollDetail).where(PayrollDetail.task_id == task.id))
     ).scalars().all()
+
+    start,end = period_bounds(task.period)
+    for detail in details:
+        message = await detail_status(db, detail, start, end)
+        if message:
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_ATTENDANCE_CHANGED', message, status=409)
 
     # 个税台账只在锁定时累加（P3/P4）——试算绝不写入。
     # 否则反复试算会让累计收入虚高，次月个税被多扣。
@@ -1168,12 +1193,27 @@ async def list_tasks(
         stmt = stmt.where(PayrollTask.period == period)
     rows = (await db.execute(stmt.limit(limit))).scalars().all()
 
+    from app.services.attendance_freshness import detail_status
+    freshness = {}
+    for task in rows:
+        if task.status != TASK_CALCULATED:
+            continue
+        start,end = period_bounds(task.period)
+        visible_details = (await db.execute(select(PayrollDetail).where(
+            PayrollDetail.task_id==task.id, PayrollDetail.employee_id.in_(access.employee_ids())))).scalars().all()
+        for detail in visible_details:
+            message = await detail_status(db, detail, start, end)
+            if message:
+                freshness[task.id] = message
+                break
     labels = {
         TASK_DRAFT: "草稿", TASK_CALCULATED: "试算完成",
         TASK_LOCKED: "已锁定", "void": "已作废",
     }
     return [
         {
+            "attendance_needs_refresh": t.id in freshness,
+            "attendance_message": freshness.get(t.id),
             "id": t.id, "period": t.period, "status": t.status,
             "status_label": labels.get(t.status, t.status),
             "employee_count": summaries[t.id].employee_count if t.id in summaries else t.employee_count,

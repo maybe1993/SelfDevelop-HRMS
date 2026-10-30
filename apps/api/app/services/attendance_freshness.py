@@ -1,0 +1,132 @@
+"""请假影响范围、考勤计算依据与草稿工资引用；不改已锁金额。"""
+import hashlib
+import json
+from datetime import timedelta
+from sqlalchemy import select, text
+from app.models.attendance import AttendanceChange, DailyAttendance, ShiftSchedule, AttendanceShift
+from app.models.system import Employee
+
+
+class AttendanceInputError(ValueError):
+    pass
+
+
+async def lock_employees(db, ids):
+    return (await db.execute(select(Employee).where(Employee.id.in_(set(ids))).order_by(
+        Employee.id).with_for_update().execution_options(populate_existing=True))).scalars().all()
+
+
+async def lock_payroll_key(db, key):
+    await db.execute(text('SELECT pg_advisory_xact_lock(hashtext(:key))'), {'key': 'payroll:' + key})
+
+
+async def leave_changed(db, row):
+    # 工作日按排班起始日归属；前一晚的夜班也可能受到影响。
+    start = row.start_date
+    end = row.end_date - timedelta(days=1) if row.end_minute == 0 else row.end_date
+    previous = start - timedelta(days=1)
+    shift = (await db.execute(select(AttendanceShift).join(
+        ShiftSchedule, ShiftSchedule.shift_id == AttendanceShift.id).where(
+        ShiftSchedule.employee_id == row.employee_id, ShiftSchedule.work_date == previous))).scalar_one_or_none()
+    old = (await db.execute(select(DailyAttendance).where(
+        DailyAttendance.employee_id == row.employee_id, DailyAttendance.work_date == previous))).scalar_one_or_none()
+    if shift is None and old and old.shift_id:
+        shift = await db.get(AttendanceShift, old.shift_id)
+    affects_previous = old is not None and shift is None
+    if shift:
+        from app.api.scheduling import _to_shift
+        from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift
+        try:
+            affects_previous = leave_minutes_for_shift(previous, _to_shift(shift), [LeaveInterval(
+                row.start_date,row.end_date,row.start_minute,row.end_minute)]) > 0
+        except (ValueError, KeyError, TypeError):
+            affects_previous = old is not None
+    if affects_previous:
+        start = previous
+    db.add(AttendanceChange(employee_id=row.employee_id, start_date=start, end_date=max(start,end),
+                            leave_record_id=row.id, reason='请假记录已变化，请重新计算考勤'))
+    await db.flush()
+
+
+
+async def events(db, ids, start, end):
+    return (await db.execute(select(AttendanceChange).where(
+        AttendanceChange.employee_id.in_(ids), AttendanceChange.start_date <= end,
+        AttendanceChange.end_date >= start))).scalars().all()
+
+
+def revision(changes, employee_id, day):
+    return max((c.id for c in changes if c.employee_id == employee_id and c.start_date <= day <= c.end_date), default=0)
+
+
+def row_status(row, changes):
+    if row.basis_event_id is None:
+        return '旧考勤尚未核对计算依据，请重新计算'
+    if row.basis_event_id != revision(changes, row.employee_id, row.work_date):
+        return '请假已变化，请重新计算考勤'
+    return None
+
+
+async def status(db, ids, start, end):
+    rows = (await db.execute(select(DailyAttendance).where(
+        DailyAttendance.employee_id.in_(ids), DailyAttendance.work_date >= start,
+        DailyAttendance.work_date <= end).execution_options(populate_existing=True))).scalars().all()
+    changes = await events(db, ids, start, end)
+    pending = {(r.employee_id,r.work_date): row_status(r,changes) for r in rows if row_status(r,changes)}
+    present = {(r.employee_id,r.work_date) for r in rows}
+    for c in changes:
+        day = max(start,c.start_date)
+        while day <= min(end,c.end_date):
+            if (c.employee_id,day) not in present:
+                pending[(c.employee_id,day)] = '请假已变化，该日期尚无考勤结果，请重新计算'
+            day += timedelta(days=1)
+    return rows, pending
+
+
+FIELDS = ('id','work_date','basis_event_id','shift_id','standard_minutes','actual_minutes',
+          'workday_ot_minutes','restday_ot_minutes','holiday_ot_minutes','late_minutes',
+          'early_leave_minutes','is_absent','is_missing_punch','exceptions','leave_minutes','rule_version')
+
+
+async def snapshot(db, employee_id, start, end):
+    rows,pending = await status(db,[employee_id],start,end)
+    if pending:
+        first = min(day for _,day in pending)
+        raise AttendanceInputError(f'{first}的考勤需要重新计算。请先在考勤工作台重算，再重新试算工资')
+    if not rows:
+        raise AttendanceInputError('本期间尚无考勤结果，请先完成考勤计算，再试算工资')
+    employee = await db.get(Employee, employee_id)
+    first, last = start, end
+    if employee.hire_date:
+        first = max(first, employee.hire_date.date())
+    if employee.leave_date:
+        last = min(last, employee.leave_date.date())
+    present = {r.work_date for r in rows}
+    day = first
+    while day <= last:
+        if day not in present:
+            raise AttendanceInputError(f'{day}缺少考勤结果，请先补齐在职期间每天的工作班或休息班并重算，再试算工资')
+        day += timedelta(days=1)
+    values = [[str(getattr(r,k)) for k in FIELDS] for r in sorted(rows,key=lambda r:r.work_date)]
+    return {'version':1,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
+
+
+async def detail_status(db, detail, start, end):
+    if not detail.attendance_snapshot:
+        return '旧工资草稿没有保存考勤依据，请重新试算后再锁定'
+    try:
+        current = await snapshot(db,detail.employee_id,start,end)
+    except AttendanceInputError as exc:
+        return str(exc)
+    if current != detail.attendance_snapshot:
+        return '试算后考勤已变化，请重新试算工资，确认后再锁定'
+    return None
+
+
+async def checked_snapshot(db, *args):
+    try:
+        return await snapshot(db,*args)
+    except AttendanceInputError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('ATTENDANCE_NOT_CURRENT',str(exc),status=409)

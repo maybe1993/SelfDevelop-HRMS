@@ -114,6 +114,8 @@ class DailyAttendance(Base, TimestampMixin):
     )
     work_date: Mapped[date] = mapped_column(Date, nullable=False)
 
+    basis_event_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     shift_id: Mapped[int | None] = mapped_column(
         ForeignKey("attendance_shift.id", ondelete="SET NULL"), nullable=True
     )
@@ -141,6 +143,17 @@ class DailyAttendance(Base, TimestampMixin):
     calculated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class AttendanceChange(Base, TimestampMixin):
+    """每次已生效请假变化的影响范围；同员工与重算共用锁。"""
+    __tablename__ = 'attendance_change'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey('employee.id', ondelete='CASCADE'), nullable=False, index=True)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    leave_record_id: Mapped[int] = mapped_column(ForeignKey('leave_record.id', ondelete='RESTRICT'), nullable=False)
+    reason: Mapped[str] = mapped_column(String(200), nullable=False)
 
 
 class AttendanceShift(Base, TimestampMixin):

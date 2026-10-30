@@ -1,0 +1,44 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "basis-c908165-20261030-r2",
+  "browser": "本地Safari",
+  "screenshot_pixels": [
+    2880,
+    1600
+  ],
+  "zoom": "沿用原缩放，未独立测量",
+  "preconditions": "HTTP准备初始62条日报、2000元草稿及锁定后的请假撤销",
+  "real_ui": [
+    "E002提交10月31日年假",
+    "emp01和admin真实批准",
+    "E002待更新提示",
+    "admin日报/工作台待重算提示",
+    "未重算试算被拒",
+    "重算62条日报",
+    "引用过期锁定被拒",
+    "重新试算1520",
+    "确认锁定1520",
+    "撤销预置后重算，已锁工资试算被拒"
+  ],
+  "readbacks": [
+    "browser-approved.json",
+    "browser-recalculated.json",
+    "browser-retrial.json",
+    "browser-locked-after-cancel.json",
+    "browser-frozen.json"
+  ],
+  "first_locked_readback": "FAIL：错误要求months_paid=1；实际保存月份10。隔离撤销准备已执行后只读补验，未重复锁定；原时点完整断言未完成，见browser-locked-first-failure.txt",
+  "formal": {
+    "fresh_admin_and_E002_logins": true,
+    "read_only": true,
+    "old_daily_rows_need_recalculation": 93,
+    "business_unchanged": true,
+    "no_history_stamped_current": true
+  },
+  "limits": [
+    "只覆盖请假引发的变更",
+    "其他输入自动标记和月报保护未完成",
+    "其他尺寸与缩放未验证",
+    "旧工资调整与工资条重发未测试"
+  ]
+}

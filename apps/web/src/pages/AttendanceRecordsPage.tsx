@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Button, DatePicker, Descriptions, Drawer, Input, Segmented, Space, Table, Tag, Typography,
+  Alert, Button, DatePicker, Descriptions, Drawer, Input, Segmented, Space, Table, Tag, Typography,
 } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -47,6 +47,7 @@ const TAB_LABEL: Record<TabKey, string> = {
 }
 
 export default function AttendanceRecordsPage() {
+  const [pending, setPending] = useState<{ pending_count: number; items: { employee_name: string; work_date: string; message: string }[] }>({ pending_count: 0, items: [] })
   const [tab, setTab] = useState<TabKey>('daily')
   const [rows, setRows] = useState<RecordRow[]>([])
   const [specials, setSpecials] = useState<SpecialRecordRow[]>([])
@@ -67,6 +68,7 @@ export default function AttendanceRecordsPage() {
       const start = range[0].format('YYYY-MM-DD')
       const end = range[1].format('YYYY-MM-DD')
       if (tab === 'daily') {
+        setPending(await schedulingApi.recalculationStatus(start, end))
         const qs = new URLSearchParams({ start_date: start, end_date: end, page_size: '200' })
         if (keyword) qs.set('keyword', keyword)
         const res = await schedulingApi.records(qs.toString())
@@ -111,6 +113,7 @@ export default function AttendanceRecordsPage() {
   }
 
   const excTag = (r: RecordRow) => {
+    if (r.needs_recalculation) return <Tag color="red">需重算考勤</Tag>
     const tags = []
     if (r.is_absent) tags.push(<Tag key="a" color="red">旷工</Tag>)
     if (r.is_missing_punch) tags.push(<Tag key="m" color="orange">缺卡</Tag>)
@@ -225,6 +228,9 @@ export default function AttendanceRecordsPage() {
             style={{ marginBottom: 16 }}
             options={Object.entries(TAB_LABEL).map(([value, label]) => ({ value, label }))}
           />
+          {tab === 'daily' && pending.pending_count > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon
+            message={`当前日期范围内有${pending.pending_count}个员工日期需要重算，旧结果暂不能用于工资试算。`}
+            description={<Space direction="vertical"><span>请到考勤工作台选择相应员工和日期重新计算；休息日也要排休息班。</span>{pending.items.slice(0, 5).map((p, i) => <span key={i}>{p.employee_name} · {p.work_date}：{p.message}</span>)}</Space>} />}
           {loading ? <LoadingSkeleton /> : (
             tab === 'daily' ? (
               <Table

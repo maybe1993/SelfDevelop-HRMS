@@ -144,7 +144,8 @@ async def concurrent_requests(accounts):
    await db.execute(delete(FlowCC).where(FlowCC.instance_id.in_(ids)))
    await db.execute(delete(FlowNodeInstance).where(FlowNodeInstance.instance_id.in_(ids)))
    from app.models.approval import ApprovalBusinessEffect
-   from app.models.attendance import LeaveRecord,LeaveUsage
+   from app.models.attendance import LeaveRecord,LeaveUsage,AttendanceChange
+   await db.execute(delete(AttendanceChange).where(AttendanceChange.employee_id==eid))
    await db.execute(delete(LeaveUsage).where(LeaveUsage.instance_id.in_(ids)))
    await db.execute(delete(ApprovalBusinessEffect).where(ApprovalBusinessEffect.instance_id.in_(ids)))
    await db.execute(delete(LeaveRecord).where(LeaveRecord.approval_instance_id.in_(ids)))

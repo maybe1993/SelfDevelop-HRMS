@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timezone, timedelta
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
@@ -372,6 +372,9 @@ async def recalculate(
     employees = (await db.execute(emp_stmt)).scalars().all()
     await access.require_ids(db, [e.id for e in employees])
 
+    from app.services.attendance_freshness import lock_employees, events, revision
+    employees = await lock_employees(db, [e.id for e in employees])
+    basis_changes = await events(db, [e.id for e in employees], payload.start_date, payload.end_date)
     from app.api.attendance_schedule import (
         load_approved_leave_intervals,
         load_day_type_map,
@@ -468,6 +471,8 @@ async def recalculate(
 
     for emp, day, shift_row, result in calculations:
         stmt = pg_insert(DailyAttendance).values(
+            basis_event_id=revision(basis_changes, emp.id, day),
+            calculated_at=datetime.now(timezone.utc),
             employee_id=emp.id,
             work_date=day,
             shift_id=shift_row.id if shift_row else None,
@@ -487,6 +492,8 @@ async def recalculate(
         stmt = stmt.on_conflict_do_update(
             index_elements=["employee_id", "work_date"],
             set_={
+                "basis_event_id": stmt.excluded.basis_event_id,
+                "calculated_at": stmt.excluded.calculated_at,
                 "standard_minutes": stmt.excluded.standard_minutes,
                 "actual_minutes": stmt.excluded.actual_minutes,
                 "workday_ot_minutes": stmt.excluded.workday_ot_minutes,
@@ -550,10 +557,14 @@ async def list_daily(
         )
     ).scalars().all()
 
+    from app.services.attendance_freshness import events, row_status
+    changes = await events(db, [r.employee_id for r in rows], start_date, end_date)
     return {
         "total": total,
         "items": [
             {
+                "needs_recalculation": bool(row_status(r, changes)),
+                "recalculation_message": row_status(r, changes),
                 "id": r.id,
                 "employee_id": r.employee_id,
                 "work_date": r.work_date.isoformat(),
@@ -632,9 +643,13 @@ async def list_all_records(
     )
     rows = (await db.execute(stmt)).all()
 
+    from app.services.attendance_freshness import events, row_status
+    changes = await events(db, [r.employee_id for r, _, _ in rows], start_date, end_date)
     items = []
     for r, e, d in rows:
         items.append({
+            "needs_recalculation": bool(row_status(r, changes)),
+            "recalculation_message": row_status(r, changes),
             "id": r.id,
             "employee_id": r.employee_id,
             "employee_name": e.name,
@@ -793,8 +808,12 @@ async def daily_record_detail(
         )
     )).scalars().all()
 
+    from app.services.attendance_freshness import events, row_status
+    changes = await events(db, [r.employee_id], r.work_date, r.work_date)
     return {
         "record": {
+            "needs_recalculation": bool(row_status(r, changes)),
+            "recalculation_message": row_status(r, changes),
             "id": r.id,
             "employee_name": emp.name if emp else None,
             "employee_no": emp.employee_no if emp else None,
@@ -872,3 +891,25 @@ async def daily_record_detail(
             "reason": sp.reason,
         } for sp in specials],
     }
+
+
+@router.get('/attendance/recalculation-status')
+async def recalculation_status(db: DbSession, principal: CurrentPrincipal,
+                               start_date: date, end_date: date, employee_id: int | None = None):
+    if not principal.has_permission('attendance:read'):
+        raise Forbidden('attendance:read')
+    if end_date < start_date or (end_date-start_date).days >= 366:
+        raise NotFound('请选择不超过366天的有效日期范围')
+    access = await employee_access(db, principal)
+    from app.models.system import Employee
+    from app.services.attendance_freshness import status
+    stmt = select(Employee).where(access.predicate())
+    if employee_id is not None:
+        await access.require_ids(db, [employee_id])
+        stmt = stmt.where(Employee.id==employee_id)
+    employees = (await db.execute(stmt)).scalars().all()
+    _,pending = await status(db,[e.id for e in employees],start_date,end_date)
+    names={e.id:e.name for e in employees}
+    return {'pending_count':len(pending), 'items':[
+        {'employee_id':eid,'employee_name':names[eid],'work_date':str(day),'message':msg}
+        for (eid,day),msg in sorted(pending.items())[:100]]}

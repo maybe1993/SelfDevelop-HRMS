@@ -16,7 +16,7 @@ from typing import Optional
 from decimal import Decimal
 
 from sqlalchemy import (
-    Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text,
+    Boolean, Date, DateTime, JSON, ForeignKey, Index, Integer, Numeric, String, Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -146,6 +146,8 @@ class PayrollDetail(Base, TimestampMixin):
 
     # draft草稿 / locked已锁定 / adjusted已调整
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", server_default="draft")
+
+    attendance_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     # 调整后指向原单（P3：不覆盖，只追加）
     original_detail_id: Mapped[int | None] = mapped_column(

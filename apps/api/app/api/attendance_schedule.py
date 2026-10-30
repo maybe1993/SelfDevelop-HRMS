@@ -404,6 +404,9 @@ async def create_leave(
     from app.api.leave_actions import apply_leave_usage
     await apply_leave_usage(db, "record_manual", row)
     db.add(row)
+    await db.flush()
+    from app.services.attendance_freshness import leave_changed
+    await leave_changed(db, row)
     await db.commit()
     return {"id": row.id, "message": f"已录入 {emp.name} 的{LEAVE_TYPES.get(payload.leave_type)}记录"}
 
@@ -425,6 +428,7 @@ async def update_leave_status(
     from app.api.leave_actions import apply_leave_usage
     await apply_leave_usage(db, 'lock_employee', row.employee_id)
     await db.refresh(row)
+    was_approved = row.status == 'approved'
     if status == 'approved' and row.status != 'approved':
         if row.approval_instance_id is not None:
             raise NotFound('审批生成的请假撤销后，请重新发起申请，不能直接恢复')
@@ -432,6 +436,9 @@ async def update_leave_status(
     elif status != 'approved':
         await apply_leave_usage(db, 'release_record', row)
     row.status = status
+    if was_approved != (status == 'approved'):
+        from app.services.attendance_freshness import leave_changed
+        await leave_changed(db, row)
     await db.commit()
     return {"id": row.id, "status": row.status, "message": "请假状态已更新；如已计算考勤，请重新计算"}
 

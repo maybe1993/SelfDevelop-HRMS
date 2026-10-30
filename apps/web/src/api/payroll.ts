@@ -39,6 +39,8 @@ export interface VariableEntry { code: string; label: string; name: string }
 export interface VariableGroup { group: string; items: VariableEntry[] }
 
 export interface PayrollTask {
+  attendance_needs_refresh?: boolean
+  attendance_message?: string | null
   id: number
   period: string
   status: 'draft' | 'calculated' | 'locked' | 'void' | string

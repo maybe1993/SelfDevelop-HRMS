@@ -59,6 +59,8 @@ export interface LeaveTypeConfig {
 }
 
 export interface DailyAttendance {
+  needs_recalculation?: boolean
+  recalculation_message?: string | null
   id: number
   employee_id: number
   work_date: string
@@ -76,6 +78,8 @@ export interface DailyAttendance {
 
 /** W11：全员考勤记录行 */
 export interface RecordRow {
+  needs_recalculation?: boolean
+  recalculation_message?: string | null
   id: number
   employee_id: number
   employee_name: string
@@ -318,6 +322,7 @@ export interface QuotaReview {
 }
 
 export const schedulingApi = {
+  recalculationStatus: (start: string, end: string) => api.get<{ pending_count: number; items: { employee_name: string; work_date: string; message: string }[] }>(`/v1/attendance/recalculation-status?start_date=${start}&end_date=${end}`),
   listShifts: () => api.get<Shift[]>('/v1/attendance/shifts'),
 
   createShift: (body: ShiftWriteBody) => api.post<Shift>('/v1/attendance/shifts', body),

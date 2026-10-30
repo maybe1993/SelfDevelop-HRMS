@@ -5,6 +5,7 @@
 import { api } from './client'
 
 export interface MyAttendanceSummary {
+  pending_recalculation_days?: number
   period: string
   summary: {
     worked_days: number
@@ -15,6 +16,7 @@ export interface MyAttendanceSummary {
     ot_hours: number
   }
   days: {
+    needs_recalculation?: boolean
     work_date: string
     standard_minutes: number | null
     actual_minutes: number | null

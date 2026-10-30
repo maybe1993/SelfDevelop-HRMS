@@ -89,6 +89,8 @@ async def complete_leave(db, inst):
     await db.flush()
     from app.services.leave_usage import consume
     await consume(db, inst, row)
+    from app.services.attendance_freshness import leave_changed
+    await leave_changed(db, row)
     db.add(ApprovalBusinessEffect(instance_id=inst.id, source_id=source, leave_record_id=row.id, payload_hash=digest))
     await db.flush()
     return row

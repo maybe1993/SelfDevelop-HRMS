@@ -1,0 +1,2 @@
+FORMAL_BUSINESS_UNCHANGED_PASS
+{"status": "PASS", "formal_no_history_stamped_current": true, "counts": {"attendance_change": 0, "daily_with_new_basis": 0, "payroll_with_new_reference": 0}}

@@ -385,7 +385,7 @@ export default function PayrollPage() {
     { title: '期间', dataIndex: 'period', width: 100 },
     {
       title: '状态', dataIndex: 'status', width: 100,
-      render: (s: string) => <StatusTag status={s} />,
+      render: (s: string, task: PayrollTask) => <Space direction="vertical"><StatusTag status={s} />{task.attendance_needs_refresh && <Text type="danger">{task.attendance_message}</Text>}</Space>,
     },
     { title: '人数', dataIndex: 'employee_count', width: 80 },
     {

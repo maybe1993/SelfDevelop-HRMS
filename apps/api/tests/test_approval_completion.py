@@ -116,6 +116,8 @@ async def test_storage_failure_rolls_back_entire_request(completion,monkeypatch)
         raise service.CompletionError('隔离故障注入：写入后失败')
     monkeypatch.setattr(service,'complete_leave',broken)
     r=await act(s,iid);assert r.status_code==409
+    from app.models.attendance import AttendanceChange
+    assert (await s.db.execute(select(func.count(AttendanceChange.id)))).scalar_one()==0
     inst=await s.db.get(FlowInstance,iid);assert inst.status=='pending' and inst.action_count==0
     assert not (await s.db.execute(select(LeaveRecord))).scalars().all()
     assert await s.db.get(ApprovalBusinessEffect,iid) is None

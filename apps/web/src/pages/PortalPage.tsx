@@ -512,7 +512,7 @@ export default function PortalPage() {
       render: (v: number) => (v ? (v / 60).toFixed(1) : '-') },
     {
       title: '异常', key: 'exc',
-      render: (_, d) => (
+      render: (_, d) => d.needs_recalculation ? <Tag color="orange">考勤待更新</Tag> : (
         <Space size={4} wrap>
           {d.is_absent && <Tag color="red">旷工</Tag>}
           {d.is_missing_punch && <Tag color="orange">缺卡</Tag>}
@@ -586,6 +586,9 @@ export default function PortalPage() {
         extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
       />
 
+      {!!att?.pending_recalculation_days && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
+        message={`本月有${att.pending_recalculation_days}天考勤需要更新，以下统计仍为重算前资料。`}
+        description="请联系HR重新计算考勤，再查看更新后的结果。" />}
       <Tabs
         activeKey={tab}
         onChange={setTab}
