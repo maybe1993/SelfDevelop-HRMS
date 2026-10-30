@@ -1,0 +1,189 @@
+"""新请假的预占、使用和释放；调用者与审批结果在同一事务提交。"""
+from datetime import date,timedelta
+from zoneinfo import ZoneInfo
+from decimal import Decimal
+import hashlib,json
+from sqlalchemy import select
+from app.models.attendance import LeaveUsage,LeaveQuota,LeaveRecord,LeaveType,ShiftSchedule,AttendanceShift
+from app.models.system import Employee,User
+from app.services.leave_charge import calculate_charge,shift_from_row,bounds
+
+class LeaveUsageError(ValueError):
+    pass
+
+async def lock_employee(db,employee_id):
+    emp=(await db.execute(select(Employee).where(Employee.id==employee_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
+    if emp is None:raise LeaveUsageError('员工资料不存在，请联系管理员核对')
+    return emp
+
+async def _owner(db,inst):
+    owner=(inst.form_snapshot or {}).get('applicant_employee_id')
+    user=(await db.execute(select(User).where(User.id==inst.applicant_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
+    if not user or user.employee_id!=owner:raise LeaveUsageError('申请人关联的员工信息已变化，请核对后重新发起')
+    emp=await lock_employee(db,owner)
+    if emp.status not in ('active','probation'):raise LeaveUsageError('员工当前不在职，不能提交请假')
+    return owner
+
+async def calculate(db,employee_id,detail):
+    lt=(await db.execute(select(LeaveType).where(LeaveType.key==detail['leave_type']).with_for_update())).scalar_one_or_none()
+    if lt is None or lt.status!='active' or lt.is_public_rest:raise LeaveUsageError('该假别不存在、已停用或属于排班公休，请核对')
+    if lt.special_kind!='normal' or lt.require_proof or lt.gender_limit!='none' or lt.expiry_months:
+        raise LeaveUsageError('该假别还需要证明、人员限制、到期规则或调休来源核对，暂不能自动处理')
+    shifts={}
+    if lt.count_mode=='workday':
+        first=date.fromisoformat(detail['start_date'])-timedelta(days=1);last=date.fromisoformat(detail['end_date'])
+        rows=(await db.execute(select(ShiftSchedule,AttendanceShift).join(AttendanceShift,AttendanceShift.id==ShiftSchedule.shift_id).where(ShiftSchedule.employee_id==employee_id,ShiftSchedule.work_date>=first,ShiftSchedule.work_date<=last).order_by(ShiftSchedule.work_date).with_for_update())).all()
+        for schedule,shift in rows:
+            if shift.status!='active':raise LeaveUsageError(f'{schedule.work_date}引用了停用班次，请先更换排班')
+            if shift.start_day_offset or shift.end_day_offset not in (0,1):raise LeaveUsageError('该班次包含尚未接入的日期偏移，请先核对班次配置')
+            try:shifts[schedule.work_date]=shift_from_row(shift)
+            except (ValueError,KeyError,TypeError):raise LeaveUsageError('班次时段配置无效，请联系管理员核对')
+        if first not in shifts:raise LeaveUsageError(f'{first}没有有效排班，请补齐前一天排班，以核对跨夜请假')
+    try:calc=calculate_charge(detail,lt.count_mode,shifts)
+    except ValueError as exc:raise LeaveUsageError(str(exc))
+    days=Decimal(calc['days'])
+    if days>366:raise LeaveUsageError('一次请假不能超过366天，请分段申请')
+    if lt.min_unit=='day' or not lt.allow_half_day:
+        if days!=days.to_integral_value():raise LeaveUsageError('该假别要求按整天请假，请调整起止时间')
+    elif lt.min_unit=='half' and days*2!=(days*2).to_integral_value():raise LeaveUsageError('该假别要求按半天请假，请调整起止时间')
+    if lt.max_continuous_days and days>lt.max_continuous_days:raise LeaveUsageError('本次请假超过该假别的单次上限')
+    if lt.min_minutes and calc['minutes']<lt.min_minutes:raise LeaveUsageError('本次请假少于该假别规定的最短时间')
+    if lt.step_minutes and calc['minutes']%lt.step_minutes:raise LeaveUsageError('请假时长不符合该假别规定的时间步长，请调整起止时间')
+    policy={k:str(getattr(lt,k)) for k in ('count_mode','min_unit','allow_half_day','min_minutes','step_minutes','max_continuous_days','advance_notice_days','quota_mode','quota_calc_mode','annual_quota','special_kind')}
+    calc['policy']=policy
+    calc['fingerprint']=hashlib.sha256(json.dumps(calc,sort_keys=True).encode()).hexdigest()
+    return calc,lt
+
+async def _quota_rows(db,employee_id,kind):
+    return {q.year:q for q in (await db.execute(select(LeaveQuota).where(LeaveQuota.employee_id==employee_id,LeaveQuota.leave_type==kind).order_by(LeaveQuota.year).with_for_update().execution_options(populate_existing=True))).scalars().all()}
+
+async def _check_overlap(db,employee_id,calc,ignore=None,ignore_record_id=None):
+    a,b=calc['interval']
+    usages=(await db.execute(select(LeaveUsage).where(LeaveUsage.employee_id==employee_id,LeaveUsage.state.in_(('reserved','used'))))).scalars().all()
+    for u in usages:
+        if ignore is not None and u.id==ignore.id:continue
+        x,y=u.calculation['interval']
+        if a<y and x<b:raise LeaveUsageError('该时段已有审批中或已批准请假，请先核对，不能重复申请')
+    rows=(await db.execute(select(LeaveRecord).where(LeaveRecord.employee_id==employee_id,LeaveRecord.status.in_(('pending','approved'))))).scalars().all()
+    for r in rows:
+        if r.id==ignore_record_id or (ignore is not None and r.id==ignore.leave_record_id):continue
+        x=r.start_date.toordinal()*1440+r.start_minute;y=r.end_date.toordinal()*1440+r.end_minute
+        if a<y and x<b:raise LeaveUsageError('该时段已有请假记录，请先核对，不能重复申请')
+
+async def _managed(db,employee_id,kind,calc,lt,quotas):
+    required=bool(quotas) or lt.quota_mode!='none' or lt.quota_calc_mode!='none' or lt.annual_quota is not None
+    if not required:return {}
+    out={}
+    for year,days in calc['allocations'].items():
+        q=quotas.get(int(year))
+        if q is None:raise LeaveUsageError(f'{year}年度尚未发放该假别额度，请先联系HR核对')
+        # 不猜测旧used_days是否已包含历史单据，不自动补扣旧账。
+        legacy=(await db.execute(select(LeaveRecord.id).outerjoin(LeaveUsage,LeaveUsage.leave_record_id==LeaveRecord.id).where(LeaveRecord.employee_id==employee_id,LeaveRecord.leave_type==kind,LeaveRecord.status=='approved',LeaveRecord.start_date<=date(int(year),12,31),LeaveRecord.end_date>=date(int(year),1,1),LeaveUsage.id.is_(None)))).first()
+        if legacy:raise LeaveUsageError('该年度有尚未核对额度的历史请假，请先由HR核对旧账，暂不能新增占用')
+        out[year]=days
+    return out
+
+async def _release_locked(db,u):
+    if u.state not in ('reserved','used'):return
+    quotas=await _quota_rows(db,u.employee_id,u.leave_type)
+    field='reserved_days' if u.state=='reserved' else 'used_days'
+    for year,days in u.calculation.get('managed',{}).items():
+        q=quotas.get(int(year));amount=Decimal(days)
+        if q is None or getattr(q,field)<amount:raise LeaveUsageError('额度记录与原申请不一致，请联系HR核对')
+        setattr(q,field,getattr(q,field)-amount)
+    u.state='released';await db.flush()
+
+async def reserve(db,inst):
+    if inst.business_type!='leave':return
+    if not inst.idempotency_key.startswith(('myreq:v1:','myreq:legacy:')):
+        raise LeaveUsageError('这张历史申请缺少可靠来源，请核对后重新发起，不能直接预占额度')
+    owner=await _owner(db,inst)
+    detail=dict(inst.form_snapshot);calc,lt=await calculate(db,owner,detail)
+    if lt.advance_notice_days and date.fromisoformat(detail['start_date'])<inst.created_at.astimezone(ZoneInfo("Asia/Shanghai")).date()+timedelta(days=lt.advance_notice_days):raise LeaveUsageError('未满足该假别规定的提前申请天数，请核对后重新发起')
+    old=(await db.execute(select(LeaveUsage).where(LeaveUsage.instance_id==inst.id))).scalar_one_or_none()
+    if old and old.state=='used':raise LeaveUsageError('该申请已经生效，不能重新占用额度')
+    await _check_overlap(db,owner,calc,old)
+    if old:await _release_locked(db,old)
+    quotas=await _quota_rows(db,owner,detail['leave_type'])
+    managed=await _managed(db,owner,detail['leave_type'],calc,lt,quotas)
+    for year,days in managed.items():
+        q=quotas[int(year)];amount=Decimal(days)
+        if q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度额度不足：可用{q.granted_days-q.used_days-q.reserved_days}天，本次需要{amount}天')
+        q.reserved_days+=amount
+    calc['managed']=managed
+    u=old or LeaveUsage(instance_id=inst.id,employee_id=owner)
+    u.leave_type=detail['leave_type'];u.state='reserved';u.calculation=calc
+    if old is None:db.add(u)
+    form=dict(inst.form_snapshot);form['days']=format(Decimal(calc['days']).normalize(),'f');form['_leave_charge']=calc;inst.form_snapshot=form
+    await db.flush()
+    return u
+
+async def consume(db,inst,row):
+    u=(await db.execute(select(LeaveUsage).where(LeaveUsage.instance_id==inst.id))).scalar_one_or_none()
+    if u is None or u.state!='reserved':raise LeaveUsageError('这张申请尚未核对请假时长和额度，请驳回后重提；本次审批未保存')
+    u.leave_record_id=row.id
+    await db.flush()
+    calc,lt=await calculate(db,u.employee_id,inst.form_snapshot)
+    if calc['fingerprint']!=u.calculation['fingerprint']:raise LeaveUsageError('排班或假别规则已变化，请驳回后重新提交核对；本次审批未保存')
+    quotas=await _quota_rows(db,u.employee_id,u.leave_type)
+    managed=await _managed(db,u.employee_id,u.leave_type,calc,lt,quotas)
+    if managed!=u.calculation['managed']:raise LeaveUsageError('额度设置已变化，请驳回后重提核对')
+    await _check_overlap(db,u.employee_id,calc,u)
+    for year,days in managed.items():
+        q=quotas[int(year)];amount=Decimal(days)
+        if q.reserved_days<amount or q.used_days+q.reserved_days>q.granted_days:raise LeaveUsageError('已预占额度与可用额度不一致，请联系HR核对')
+        q.reserved_days-=amount;q.used_days+=amount
+    u.state='used';u.leave_record_id=row.id;await db.flush()
+
+async def release_instance(db,inst):
+    if inst.business_type!='leave':return
+    u=(await db.execute(select(LeaveUsage).where(LeaveUsage.instance_id==inst.id))).scalar_one_or_none()
+    if u is None:return
+    await lock_employee(db,u.employee_id)
+    await _release_locked(db,u)
+
+async def release_record(db,row):
+    u=(await db.execute(select(LeaveUsage).where(LeaveUsage.leave_record_id==row.id))).scalar_one_or_none()
+    if u:
+        await lock_employee(db,row.employee_id)
+        await _release_locked(db,u)
+
+async def record_manual(db,row):
+    """有额度管理的HR代录也走同一账本；不绕过审批中预占。"""
+    await lock_employee(db,row.employee_id)
+    quotas=await _quota_rows(db,row.employee_id,row.leave_type)
+    lt=(await db.execute(select(LeaveType).where(LeaveType.key==row.leave_type))).scalar_one_or_none()
+    managed=bool(quotas) or (lt and (lt.quota_mode!='none' or lt.quota_calc_mode!='none' or lt.annual_quota is not None))
+    if not managed:
+        await _check_overlap(db,row.employee_id,{'interval':[row.start_date.toordinal()*1440+row.start_minute,row.end_date.toordinal()*1440+row.end_minute]},ignore_record_id=row.id)
+        return
+    detail={'leave_type':row.leave_type,'start_date':row.start_date.isoformat(),'end_date':row.end_date.isoformat(),
+        'start_time':f'{row.start_minute//60:02d}:{row.start_minute%60:02d}','end_time':f'{row.end_minute//60:02d}:{row.end_minute%60:02d}'}
+    calc,lt=await calculate(db,row.employee_id,detail)
+    old=(await db.execute(select(LeaveUsage).where(LeaveUsage.leave_record_id==row.id))).scalar_one_or_none() if row.id else None
+    if row.id is not None and old is None:raise LeaveUsageError('这条历史请假没有可靠的额度凭据，请先核对，不能直接恢复占用')
+    await _check_overlap(db,row.employee_id,calc,old)
+    if old and old.state=='used':return
+    charges=await _managed(db,row.employee_id,row.leave_type,calc,lt,quotas)
+    for year,days in charges.items():
+        q=quotas[int(year)];amount=Decimal(days)
+        if q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度可用额度不足，审批中申请也会预占额度')
+        q.used_days+=amount
+    calc['managed']=charges;row.leave_days=Decimal(calc['days']);db.add(row);await db.flush()
+    u=old or LeaveUsage(employee_id=row.employee_id,leave_record_id=row.id)
+    u.leave_type=row.leave_type;u.state='used';u.calculation=calc
+    if old is None:db.add(u)
+    await db.flush()
+
+async def set_grant(db,employee_id,kind,year,amount,source,remark):
+    await lock_employee(db,employee_id)
+    amount=Decimal(str(amount))
+    if not amount.is_finite() or amount<0 or amount!=amount.quantize(Decimal('.000001')):raise LeaveUsageError('发放额度请填写最多六位小数的有效非负数')
+    q=(await _quota_rows(db,employee_id,kind)).get(year)
+    if q is None:
+        q=LeaveQuota(employee_id=employee_id,leave_type=kind,year=year,granted_days=amount,source=source,remark=remark);db.add(q)
+    else:
+        if amount<q.used_days+q.reserved_days:raise LeaveUsageError('发放额度不能少于已经使用和审批中预占的合计天数')
+        q.granted_days=amount;q.source=source;q.remark=remark
+    await db.flush()
+    return q

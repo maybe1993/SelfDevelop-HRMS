@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "stage": "released",
+  "granted": "2.000000",
+  "reserved": "0.000000",
+  "used": "1.000000",
+  "available": "1.000000",
+  "instances": 2,
+  "usage_states": [
+    "used",
+    "released"
+  ],
+  "leave_records": 1,
+  "effect_receipts": 1,
+  "automatic_refresh_rows": {
+    "daily_attendance": 0,
+    "payroll_detail": 0
+  }
+}

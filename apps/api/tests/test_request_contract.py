@@ -15,7 +15,22 @@ DETAILS={
 }
 @pytest_asyncio.fixture
 async def requests_sample(sample):
- s=sample;s.set_scope('self',permissions=PERMISSIONS|frozenset({'portal:access'}))
+ s=sample
+ from dataclasses import replace
+ from datetime import date,timedelta
+ from app.models.system import User
+ from app.models.attendance import AttendanceShift,ShiftSchedule
+ from app.main import app
+ from app.api.deps import get_current_principal
+ user=User(username=s.prefix+'request',employee_id=s.people[0].id,password_hash='unused',status='active');s.db.add(user);await s.db.flush()
+ old_scope=s.set_scope;old_principal=app.dependency_overrides[get_current_principal]
+ def set_scope(*args,**kw):
+  old_scope(*args,**kw);principal=old_principal()
+  app.dependency_overrides[get_current_principal]=lambda:replace(principal,user_id=user.id)
+ s.set_scope=set_scope;s.set_scope('self',permissions=PERMISSIONS|frozenset({'portal:access'}))
+ shift=AttendanceShift(code=s.prefix+'shift',name='八小时班',start_minute=540,end_minute=1080,break_start_minute=720,break_end_minute=780,status='active');s.db.add(shift);await s.db.flush()
+ for n in range(8):s.db.add(ShiftSchedule(employee_id=s.people[0].id,work_date=date(2026,11,1)+timedelta(days=n),shift_id=shift.id))
+ await s.db.flush()
  for kind in DETAILS:
   t=FlowTemplate(business_type=kind,name='隔离'+kind,status='published');s.db.add(t);await s.db.flush()
   v=FlowTemplateVersion(template_id=t.id,version=1,definition={'nodes':[{'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[999]}},{'id':'end','type':'end'}],'config':{'auto_pass_same_person':False}},variables=[])
@@ -58,7 +73,7 @@ async def test_same_title_distinct_request_and_retry_conflict(requests_sample):
  rows=(await s.db.execute(select(FlowInstance))).scalars().all();assert len({v.business_id for v in rows})==2
 @pytest.mark.asyncio
 async def test_legacy_without_request_id_uses_content_not_title(requests_sample):
- s=requests_sample;a=s.body();a.pop('request_id');b=deepcopy(a);b['detail']['end_date']='2026-11-03'
+ s=requests_sample;a=s.body();a.pop('request_id');b=deepcopy(a);b['detail']['start_date']=b['detail']['end_date']='2026-11-03'
  ra=await s.client.post('/api/v1/my/requests',json=a);rb=await s.client.post('/api/v1/my/requests',json=b)
  assert ra.status_code==rb.status_code==201 and ra.json()['instance_id']!=rb.json()['instance_id']
  assert (await s.client.post('/api/v1/my/requests',json=a)).json()['idempotent']
@@ -85,13 +100,9 @@ async def test_legacy_wrong_employee_is_not_silently_rebound(requests_sample):
  r=await s.client.post(f'/api/v1/my/requests/{inst.id}/resubmit',json={});assert r.status_code==409,r.text
 @pytest.mark.asyncio
 async def test_legacy_metadata_is_not_trusted_and_source_is_stable(requests_sample):
- s=requests_sample;b=s.body();r=await s.client.post('/api/v1/my/requests',json=b);inst=await s.db.get(FlowInstance,r.json()['instance_id']);inst.status='rejected';inst.reject_strategy='to_applicant';inst.idempotency_key='old:'+s.prefix
- original_bid=inst.business_id
- f=dict(inst.form_snapshot);f['_request']={'source_id':'forged','owner_employee_id':s.people[3].id};inst.form_snapshot=f;await s.db.flush()
- r=await s.client.post(f'/api/v1/my/requests/{inst.id}/resubmit',json={});assert r.status_code==200,r.text
- await s.db.refresh(inst);source=inst.form_snapshot['_request']['source_id'];assert source!='forged' and inst.business_id==original_bid
- inst.status='rejected';await s.db.flush();r=await s.client.post(f'/api/v1/my/requests/{inst.id}/resubmit',json={});assert r.status_code==200
- await s.db.refresh(inst);assert inst.form_snapshot['_request']['source_id']==source
+ s=requests_sample;b=s.body();r=await s.client.post('/api/v1/my/requests',json=b);inst=await s.db.get(FlowInstance,r.json()['instance_id']);inst.status='rejected';inst.reject_strategy='to_applicant';inst.idempotency_key='old:'+s.prefix;await s.db.commit()
+ r=await s.client.post(f'/api/v1/my/requests/{inst.id}/resubmit',json={});assert r.status_code==409,r.text
+ await s.db.refresh(inst);assert inst.status=='rejected'
 @pytest.mark.asyncio
 async def test_alias_and_client_key_not_allowed_to_change_type(requests_sample):
  s=requests_sample;b=s.body('makeup');b['request_type']='punch_correction'
@@ -119,7 +130,11 @@ async def concurrent_requests(accounts):
   db.add(RolePermission(role_id=s.rid,permission_id=perm.id))
   t=FlowTemplate(business_type='leave',name='并发申请模板',status='published');db.add(t);await db.flush()
   v=FlowTemplateVersion(template_id=t.id,version=1,definition={'nodes':[{'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[s.aid]}},{'id':'end','type':'end'}]},variables=[]);db.add(v);await db.flush();t.current_version_id=v.id
-  await db.commit();eid,tid,vid=e.id,t.id,v.id
+  from app.models.attendance import AttendanceShift,ShiftSchedule
+  from datetime import date,timedelta
+  shift=AttendanceShift(code=e.employee_no,name='八小时班',start_minute=540,end_minute=1080,break_start_minute=720,break_end_minute=780,status='active');db.add(shift);await db.flush()
+  for n in range(8):db.add(ShiftSchedule(employee_id=e.id,work_date=date(2026,11,1)+timedelta(days=n),shift_id=shift.id))
+  await db.commit();eid,tid,vid=e.id,t.id,v.id;shiftid=shift.id
  try:yield s
  finally:
   async with s.factory() as db:
@@ -129,12 +144,15 @@ async def concurrent_requests(accounts):
    await db.execute(delete(FlowCC).where(FlowCC.instance_id.in_(ids)))
    await db.execute(delete(FlowNodeInstance).where(FlowNodeInstance.instance_id.in_(ids)))
    from app.models.approval import ApprovalBusinessEffect
-   from app.models.attendance import LeaveRecord
+   from app.models.attendance import LeaveRecord,LeaveUsage
+   await db.execute(delete(LeaveUsage).where(LeaveUsage.instance_id.in_(ids)))
    await db.execute(delete(ApprovalBusinessEffect).where(ApprovalBusinessEffect.instance_id.in_(ids)))
    await db.execute(delete(LeaveRecord).where(LeaveRecord.approval_instance_id.in_(ids)))
    await db.execute(delete(FlowInstance).where(FlowInstance.template_version_id==vid))
    t=await db.get(FlowTemplate,tid);t.current_version_id=None;await db.flush()
    await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.id==vid));await db.delete(t)
+   from app.models.attendance import ShiftSchedule,AttendanceShift
+   await db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==eid));await db.execute(delete(AttendanceShift).where(AttendanceShift.id==shiftid))
    user=await db.get(User,s.uid);user.employee_id=None;await db.flush();await db.execute(delete(Employee).where(Employee.id==eid));await db.commit()
 
 from tests.test_hs02_sessions import accounts
@@ -166,6 +184,6 @@ async def test_portal_and_instance_ownership_still_required(requests_sample,case
 @pytest.mark.asyncio
 async def test_normalized_decimal_still_drives_numeric_branch(requests_sample):
  from app.services.expr import evaluate_condition
- s=requests_sample;b=s.body();b['detail']['days']=3
+ s=requests_sample;b=s.body();b['detail']['days']=3;b['detail']['end_date']='2026-11-04'
  r=await s.client.post('/api/v1/my/requests',json=b);assert r.status_code==201
  inst=await s.db.get(FlowInstance,r.json()['instance_id']);assert evaluate_condition('days > 2',inst.form_snapshot)

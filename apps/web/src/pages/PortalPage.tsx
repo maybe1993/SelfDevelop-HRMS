@@ -218,7 +218,7 @@ export default function PortalPage() {
       detail.leave_type = String(values.leave_type ?? 'personal')
       detail.start_date = values.leave_start ? String(values.leave_start) : undefined
       detail.end_date = values.leave_end ? String(values.leave_end) : undefined
-      detail.days = values.leave_days != null ? Number(values.leave_days) : undefined
+      // 请假天数由服务器按假别和排班计算，前端不再手工指定。
       if (values.leave_start_time) detail.start_time = String(values.leave_start_time)
       if (values.leave_end_time) detail.end_time = String(values.leave_end_time)
     } else if (t === 'overtime') {
@@ -439,6 +439,7 @@ export default function PortalPage() {
   }
 
   const requestColumns: ColumnsType<MyRequest> = [
+    { title: '请假天数', dataIndex: 'leave_days', width: 100, render: (v?: string | null) => v == null ? '-' : `${v} 天` },
     { title: '标题', dataIndex: 'title' },
     {
       title: '类型', dataIndex: 'business_type', width: 90,
@@ -961,9 +962,7 @@ export default function PortalPage() {
                       </Form.Item>
                       <Form.Item name="leave_start_time" label="开始时间（选填）"><Input type="time" /></Form.Item>
                       <Form.Item name="leave_end_time" label="结束时间（选填）"><Input type="time" /></Form.Item>
-                      <Form.Item name="leave_days" label="天数" rules={[{ required: true, message: '请填写请假天数' }]}>
-                        <InputNumber min={0.5} max={366} step={0.5} />
-                      </Form.Item>
+                      <Alert type="info" showIcon message="请假天数由系统按假别和排班计算。按工作日计算时，请先补齐起止日期及前一天的工作班或休息班；审批中也会预占额度。" />
                     </Space>
                   </>
                 )

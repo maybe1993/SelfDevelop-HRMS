@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text,
+    Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, JSON,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -267,7 +267,7 @@ class LeaveRecord(Base, TimestampMixin):
     # 当日时段（分钟，相对 00:00），支持半天假：上午 0-720 / 下午 720-1440
     start_minute: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     end_minute: Mapped[int] = mapped_column(Integer, nullable=False, default=1440, server_default="1440")
-    leave_days: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False, default=Decimal("1"), server_default="1")
+    leave_days: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False, default=Decimal("1"), server_default="1")
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     approval_instance_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(
@@ -634,18 +634,31 @@ class LeaveQuota(Base, TimestampMixin):
     leave_type: Mapped[str] = mapped_column(String(24), nullable=False)
     year: Mapped[int] = mapped_column(Integer, nullable=False)
     granted_days: Mapped[Decimal] = mapped_column(
-        Numeric(6, 2), nullable=False, default=Decimal("0"), server_default="0",
+        Numeric(12, 6), nullable=False, default=Decimal("0"), server_default="0",
         comment="发放额度（天）",
     )
     used_days: Mapped[Decimal] = mapped_column(
-        Numeric(6, 2), nullable=False, default=Decimal("0"), server_default="0",
+        Numeric(12, 6), nullable=False, default=Decimal("0"), server_default="0",
         comment="已使用（天）",
     )
+    reserved_days: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False, default=Decimal('0'), server_default='0')
     source: Mapped[str] = mapped_column(
         String(16), nullable=False, default="manual", server_default="manual",
         comment="manual手工/fixed固定/tenure司龄计算/overtime加班转入",
     )
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class LeaveUsage(Base, TimestampMixin):
+    """每张新申请的额度预占/使用凭据；历史资料不自动迁入。"""
+    __tablename__ = 'leave_usage'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    instance_id: Mapped[int | None] = mapped_column(ForeignKey('flow_instance.id', ondelete='RESTRICT'), unique=True)
+    leave_record_id: Mapped[int | None] = mapped_column(ForeignKey('leave_record.id', ondelete='RESTRICT'), unique=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey('employee.id', ondelete='RESTRICT'), nullable=False, index=True)
+    leave_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    calculation: Mapped[dict] = mapped_column(JSON, nullable=False)
 
 
 class WorkCalendar(Base, TimestampMixin):

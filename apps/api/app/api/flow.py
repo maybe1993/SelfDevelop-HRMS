@@ -434,6 +434,8 @@ async def terminate_instance(
     now = datetime.now(timezone.utc)
     inst.status = "terminated"
     inst.finished_at = now
+    from app.api.leave_actions import apply_leave_usage
+    await apply_leave_usage(db, "release_instance", inst)
     pend = (await db.execute(
         select(FlowNodeInstance).where(
             FlowNodeInstance.instance_id == inst.id,

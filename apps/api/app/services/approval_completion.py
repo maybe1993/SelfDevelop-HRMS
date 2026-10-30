@@ -13,17 +13,15 @@ class CompletionError(ValueError):
 
 def validate_leave_policy(detail, lt, has_quota, submitted_date):
     """纯函数核对已接入的假别规则，不访问数据库、不修改资料。"""
-    if has_quota or (lt and (lt.quota_mode != 'none' or lt.quota_calc_mode != 'none' or lt.annual_quota is not None or lt.special_kind != 'normal')):
-        raise CompletionError('该假别需要核对额度，自动生效功能尚未完成；本次审批未保存，请先不要批准')
     days = Decimal(detail['days'])
-    if days != days.quantize(Decimal('.01')):
-        raise CompletionError('请假天数最多保留两位小数，请修改申请后重提')
+    if days != days.quantize(Decimal('.000001')):
+        raise CompletionError('请假天数最多保留六位小数，请修改申请后重提')
     if lt:
         if lt.status != 'active' or lt.is_public_rest:
             raise CompletionError('该假别已停用或属于排班公休，不能生成请假记录')
-        if lt.require_proof or lt.gender_limit != 'none' or lt.min_minutes or lt.step_minutes:
+        if lt.require_proof or lt.gender_limit != 'none':
             raise CompletionError('该假别需要额外规则核对，自动生效功能尚未完成；本次审批未保存')
-        if (lt.min_unit == 'day' or not lt.allow_half_day) and (days != days.to_integral_value() or detail['start_time'] != '00:00' or detail['end_time'] != '24:00'):
+        if (lt.min_unit == 'day' or not lt.allow_half_day) and (days != days.to_integral_value()):
             raise CompletionError('该假别要求按整天请假，请修改起止时间和天数后重提')
         if lt.min_unit == 'half' and days * 2 != (days * 2).to_integral_value():
             raise CompletionError('该假别要求按半天请假，请修改天数后重提')
@@ -89,6 +87,8 @@ async def complete_leave(db, inst):
         leave_days=days, reason=detail.get('note'), approval_instance_id=inst.id, status='approved')
     db.add(row)
     await db.flush()
+    from app.services.leave_usage import consume
+    await consume(db, inst, row)
     db.add(ApprovalBusinessEffect(instance_id=inst.id, source_id=source, leave_record_id=row.id, payload_hash=digest))
     await db.flush()
     return row
@@ -106,3 +106,6 @@ async def finish_advance(db, inst, result):
             await complete_leave(db, inst)
     inst.status = result.finished_status or 'approved'
     inst.finished_at = datetime.now(timezone.utc)
+    if inst.status == 'terminated':
+        from app.services.leave_usage import release_instance
+        await release_instance(db, inst)

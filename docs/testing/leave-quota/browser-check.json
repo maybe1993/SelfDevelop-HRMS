@@ -1,0 +1,46 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "quota-c7175a3-20261030-r3",
+  "browser": "本地 Safari",
+  "screenshot_pixels": [
+    2880,
+    1600
+  ],
+  "zoom": "沿用原缩放，未独立测量",
+  "isolated": {
+    "employee_real_submit": true,
+    "manager_real_approve": true,
+    "admin_real_approve": true,
+    "computed_days": "1",
+    "report_employee_name": "演示申请员工",
+    "second_request_precondition": "隔离HTTP脚本；撤回及确认在Safari真实操作",
+    "withdraw_real_ui": true,
+    "readbacks": [
+      "browser-reserved.json",
+      "browser-used.json",
+      "browser-released.json"
+    ],
+    "r2_first_round": "r2完整操作后发现姓名显示编号，修正后r3完整重测；r2证据保留各-r2文件"
+  },
+  "formal": {
+    "admin_fresh_login": true,
+    "admin_operations": [
+      "工作台",
+      "刷新页面后额度报表新列"
+    ],
+    "employee_fresh_login": true,
+    "employee_operations": [
+      "我的申请",
+      "请假表单自动天数提示",
+      "取消未提交表单"
+    ],
+    "business_data_unchanged": true,
+    "old_loaded_frontend": "原标签页保留旧前端，重新加载后确认新列"
+  },
+  "cleanup": "cleanup.txt",
+  "limits": [
+    "未覆盖其他尺寸与缩放",
+    "并发/失败/驳回/终止/重提通过服务器测试，未逐项浏览器操作",
+    "未实施历史核对基线和考勤工资自动刷新"
+  ]
+}

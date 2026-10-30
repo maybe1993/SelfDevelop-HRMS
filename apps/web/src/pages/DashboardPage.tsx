@@ -171,6 +171,11 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
                           申请人：{typeof t.form?.applicant_name === "string" ? t.form.applicant_name : `#${t.applicant_id}`}
                         </Text>
                       </Space>
+                      {t.business_type === 'leave' && typeof t.form?.days === 'string' && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          起止：{String(t.form.start_date ?? '')} {String(t.form.start_time ?? '')} 至 {String(t.form.end_date ?? '')} {String(t.form.end_time ?? '')}；按规则计算 {t.form.days} 天
+                        </Text>
+                      )}
                       {typeof t.form?.note === 'string' && (
                         <Text type="secondary" style={{ fontSize: 12 }}>说明：{t.form.note}</Text>
                       )}

@@ -302,6 +302,7 @@ export interface LeaveQuotaRow {
   year: number
   granted_days: number
   used_days: number
+  reserved_days: number
   remaining_days: number
   source: string
   remark: string | null

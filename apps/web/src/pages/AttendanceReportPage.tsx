@@ -150,7 +150,8 @@ export default function AttendanceReportPage() {
     { title: '年度', dataIndex: 'year', width: 70 },
     { title: '已发放(天)', dataIndex: 'granted_days', width: 100, align: 'right' },
     { title: '已使用(天)', dataIndex: 'used_days', width: 100, align: 'right' },
-    { title: '剩余(天)', key: 'remain', width: 100, align: 'right',
+    { title: '审批中预占(天)', dataIndex: 'reserved_days', width: 120, align: 'right' },
+    { title: '可用(天)', key: 'remain', width: 100, align: 'right',
       render: (_, r) => (
         <Text type={r.remaining_days > 0 ? undefined : 'danger'}>{r.remaining_days}</Text>
       ) },

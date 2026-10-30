@@ -40,6 +40,8 @@ from app.models.training import (
     TrainingPlan,
 )
 from app.api.auth import ApiError
+from app.api.leave_actions import apply_leave_usage
+from app.services.leave_usage import LeaveUsageError
 from app.services.request_contract import RESERVED, normalize_detail, reject_reserved, payload_hash, retry_key, lock_key
 from app.services.approval_flow import can_transition, next_status
 
@@ -50,7 +52,7 @@ async def _finish_advance(db, inst, result):
     from app.services.approval_completion import finish_advance, CompletionError
     try:
         await finish_advance(db, inst, result)
-    except CompletionError as exc:
+    except (CompletionError, LeaveUsageError) as exc:
         await db.rollback()
         raise ApiError("APPROVAL_NOT_APPLIED", str(exc), status=409)
 
@@ -237,6 +239,14 @@ async def create_request(
     db.add(inst)
     await db.flush()
 
+    await apply_leave_usage(db, 'reserve', inst)
+    form = dict(inst.form_snapshot)
+    if business_type == 'leave':
+        metadata = dict(form['_request'])
+        business = {k: v for k, v in form.items() if k not in RESERVED and not k.startswith('_')}
+        metadata['last_payload_hash'] = payload_hash(business_type, title, business, emp.id)
+        form['_request'] = metadata
+        inst.form_snapshot = form
     # W16：统一路由引擎——从模板头推进（条件穿透/并行分支/抄送/自动通过/
     # 审批人为空处理全部在 approval_runtime.advance 内）
     from sqlalchemy import text as _text
@@ -292,6 +302,7 @@ async def my_requests(
     return [{
         "instance_id": r.id, "business_type": r.business_type,
         "title": (r.form_snapshot or {}).get("title", ""),
+        "leave_days": (r.form_snapshot or {}).get('days') if r.business_type == 'leave' and (r.form_snapshot or {}).get('_leave_charge') else None,
         "status": r.status, "submitted_at": r.created_at.isoformat()
         if r.created_at else None,
     } for r in rows]
@@ -457,6 +468,7 @@ async def act_on_todo(
         inst.action_count += 1
         inst.status = "rejected"
         inst.finished_at = now
+        await apply_leave_usage(db, 'release_instance', inst)
         await db.commit()
         return {
             "instance_id": inst.id, "status": inst.status,
@@ -486,6 +498,7 @@ async def act_on_todo(
         inst.action_count += 1
         inst.status = "rejected"
         inst.finished_at = now
+        await apply_leave_usage(db, 'release_instance', inst)
         await db.commit()
         return {
             "instance_id": inst.id, "status": inst.status,
@@ -548,6 +561,7 @@ async def withdraw_request(
     now = datetime.now(timezone.utc)
     inst.status = "withdrawn"
     inst.finished_at = now
+    await apply_leave_usage(db, 'release_instance', inst)
     # 撤回所有 pending 待办
     pend = (await db.execute(
         select(FlowNodeInstance).where(
@@ -666,6 +680,13 @@ async def resubmit_request(
     metadata['last_payload_hash'] = payload_hash(inst.business_type, title, normalized, emp.id)
     normalized.update(applicant_employee_id=emp.id, applicant_name=emp.name,
                       request_type=inst.business_type, title=title, _request=metadata)
+    inst.form_snapshot = normalized
+    await apply_leave_usage(db, 'reserve', inst)
+    normalized = dict(inst.form_snapshot)
+    metadata = dict(normalized['_request'])
+    business = {k: v for k, v in normalized.items() if k not in RESERVED and not k.startswith('_')}
+    metadata['last_payload_hash'] = payload_hash(inst.business_type, title, business, emp.id)
+    normalized['_request'] = metadata
     inst.form_snapshot = normalized
     variables = dict(inst.form_snapshot or {})
     variables["_definition"] = ver_def or {}

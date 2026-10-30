@@ -39,7 +39,7 @@ def minute(value,end=False):
 
 class LeaveDetail(DateRange):
     leave_type: Literal['sick','personal','annual','marriage','maternity','paternity','bereavement','injury']
-    days: Decimal=Field(gt=0,le=366)
+    days: Decimal=Field(default=Decimal('1'),gt=0,le=366)
     start_time: str='00:00'
     end_time: str='24:00'
     @model_validator(mode='after')

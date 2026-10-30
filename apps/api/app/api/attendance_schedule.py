@@ -342,41 +342,6 @@ async def list_leaves(
     }
 
 
-async def _check_leave_quota(
-    db, employee_id: int, leave_type: str, leave_days: float, *, exclude_leave_id: int | None = None
-) -> None:
-    """额度占用校验（W14 反馈④）：假类有额度账本且额度为 0 时拒绝请假。
-
-    - 额度账本无该员工该假类记录：不拦截（额度管理可选，不强制全员建档）
-    - granted_days <= 0：拒绝（有账本但没发额度，员工不能无额度请假）
-    - 剩余 = granted - used（used 由月报/重算统计），本次 leave_days 超剩余时拒绝
-    """
-    from decimal import Decimal as _D
-
-    year = date.today().year
-    quota = (await db.execute(
-        select(LeaveQuota).where(
-            LeaveQuota.employee_id == employee_id,
-            LeaveQuota.leave_type == leave_type,
-            LeaveQuota.year == year,
-        )
-    )).scalar_one_or_none()
-    if quota is None:
-        return
-    granted = float(quota.granted_days or 0)
-    used = float(quota.used_days or 0)
-    if granted <= 0:
-        raise NotFound(
-            f"该员工的「{leave_type}」{year} 年度额度为 0，无法请假。请先在假期额度中发放额度。"
-        )
-    remaining = granted - used
-    if leave_days > remaining + 1e-9:
-        raise NotFound(
-            f"「{leave_type}」额度不足：剩余 {remaining:g} 天，本次申请 {leave_days:g} 天。"
-            f"（年度额度 {granted:g} 天，已使用 {used:g} 天）"
-        )
-
-
 @router.post("/attendance/leaves", status_code=201)
 async def create_leave(
     payload: LeaveItem, db: DbSession, principal: CurrentPrincipal,
@@ -426,7 +391,7 @@ async def create_leave(
             )
 
     # W14 反馈④：额度占用校验（有额度账本时按剩余额度拦截）
-    await _check_leave_quota(db, payload.employee_id, payload.leave_type, payload.leave_days)
+    # 有额度的代录由统一凭据服务核对可用额及审批中预占。
 
     from decimal import Decimal
     row = LeaveRecord(
@@ -436,6 +401,8 @@ async def create_leave(
         leave_days=Decimal(str(payload.leave_days)),
         reason=payload.reason, status="approved",
     )
+    from app.api.leave_actions import apply_leave_usage
+    await apply_leave_usage(db, "record_manual", row)
     db.add(row)
     await db.commit()
     return {"id": row.id, "message": f"已录入 {emp.name} 的{LEAVE_TYPES.get(payload.leave_type)}记录"}
@@ -455,9 +422,18 @@ async def update_leave_status(
     status = payload.get("status")
     if status not in ("approved", "rejected", "cancelled"):
         raise NotFound("状态只允许 approved/rejected/cancelled")
+    from app.api.leave_actions import apply_leave_usage
+    await apply_leave_usage(db, 'lock_employee', row.employee_id)
+    await db.refresh(row)
+    if status == 'approved' and row.status != 'approved':
+        if row.approval_instance_id is not None:
+            raise NotFound('审批生成的请假撤销后，请重新发起申请，不能直接恢复')
+        await apply_leave_usage(db, 'record_manual', row)
+    elif status != 'approved':
+        await apply_leave_usage(db, 'release_record', row)
     row.status = status
     await db.commit()
-    return {"id": row.id, "status": row.status, "message": "请假状态已更新"}
+    return {"id": row.id, "status": row.status, "message": "请假状态已更新；如已计算考勤，请重新计算"}
 
 
 # ---------- W11：假期类型配置（用户反馈⑨ 假期灵活设置） ----------
@@ -700,7 +676,8 @@ def _leave_quota_row_out(r, name_map: dict[str, str]) -> dict:
         "year": r.year,
         "granted_days": float(r.granted_days),
         "used_days": float(r.used_days),
-        "remaining_days": float(r.granted_days - r.used_days),
+        "reserved_days": float(r.reserved_days),
+        "remaining_days": float(r.granted_days - r.used_days - r.reserved_days),
         "source": r.source,
         "remark": r.remark,
     }
@@ -727,7 +704,10 @@ async def list_leave_quotas(
     )).scalars().all()
     name_map = {r.key: r.name for r in (
         await db.execute(select(LeaveType))).scalars().all()}
-    return {"items": [_leave_quota_row_out(r, name_map) for r in rows]}
+    from app.models.system import Employee
+    employee_names = dict((await db.execute(select(Employee.id, Employee.name).where(
+        Employee.id.in_([r.employee_id for r in rows])))).all())
+    return {"items": [{**_leave_quota_row_out(r, name_map), "employee_name": employee_names.get(r.employee_id)} for r in rows]}
 
 
 @router.post("/attendance/leave-quotas/grant", response_model=dict)
@@ -743,17 +723,10 @@ async def grant_leave_quotas(
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
     count = 0
-    for it in payload.items:
-        stmt = pg_insert(LeaveQuota).values(
-            employee_id=it.employee_id, leave_type=it.leave_type,
-            year=payload.year, granted_days=Decimal(str(it.granted_days)),
-            source="manual", remark=it.remark,
-        ).on_conflict_do_update(
-            index_elements=["employee_id", "leave_type", "year"],
-            set_={"granted_days": pg_insert(LeaveQuota).excluded.granted_days,
-                  "remark": pg_insert(LeaveQuota).excluded.remark},
-        )
-        await db.execute(stmt)
+    for it in sorted(payload.items, key=lambda it: (it.employee_id, it.leave_type)):
+        from app.api.leave_actions import apply_leave_usage
+        await apply_leave_usage(db, 'set_grant', it.employee_id, it.leave_type, payload.year,
+                                it.granted_days, 'manual', it.remark)
         count += 1
     await db.commit()
     return {"count": count, "message": f"已发放/更新 {count} 条 {payload.year} 年度额度"}
@@ -789,24 +762,15 @@ async def calculate_annual_quota(
     access = await employee_access(db, principal)
     await access.require_ids(db, [e.id for e in employees])
     count = 0
-    for emp in employees:
+    for emp in sorted(employees, key=lambda e: e.id):
         hire = emp.hire_date.date() if isinstance(emp.hire_date, datetime) else emp.hire_date
         for lt in tenure_types:
             rules = parse_tenure_rules(lt.annual_tenure_rules)
             if not rules:
                 continue
             days = annual_quota_by_tenure(hire, rules, on_date=date(year, 1, 1))
-            stmt = pg_insert(LeaveQuota).values(
-                employee_id=emp.id, leave_type=lt.key, year=year,
-                granted_days=days, source="tenure",
-                remark=f"按司龄自动计算（入职 {hire}）",
-            ).on_conflict_do_update(
-                index_elements=["employee_id", "leave_type", "year"],
-                set_={"granted_days": pg_insert(LeaveQuota).excluded.granted_days,
-                      "source": "tenure",
-                      "remark": pg_insert(LeaveQuota).excluded.remark},
-            )
-            await db.execute(stmt)
+            from app.api.leave_actions import apply_leave_usage
+            await apply_leave_usage(db, 'set_grant', emp.id, lt.key, year, days, 'tenure', f'按司龄自动计算（入职 {hire}）')
             count += 1
     await db.commit()
     return {

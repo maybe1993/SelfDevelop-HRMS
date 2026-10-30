@@ -27,6 +27,7 @@ export interface MyAttendanceSummary {
 }
 
 export interface MyRequest {
+  leave_days?: string | null
   instance_id: number
   business_type: string
   title: string

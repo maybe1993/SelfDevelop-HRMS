@@ -1,5 +1,7 @@
 # 员工申请接口约定 v1
 
+> 2026-10-30更新：请假天数改为服务器按假别及排班计算。旧客户端可传days作为兼容输入，但不能用它指定扣减天数；不传时也可提交。申请快照保存实际days和系统生成的_leave_charge，重试仍核对原始输入内容。新占用、释放和历史旧账边界见[额度交付记录](leave-quota-2026-10-30.md)。下文其他类型沿用原约定。
+
 适用于员工申请创建和驳回重提。这里只说明输入和重复提交保护；审批完成后的业务记账未实现。
 
 创建请求继续使用原来的request_type、title、detail，可额外传request_id（UUID）。客户端每次打开新表单生成一个标识，失败重试沿用，成功后清除；关闭后重新打开产生新标识。标识不跨页面重载持久保存，不能据此承诺所有情况下绝无重复。
@@ -8,7 +10,7 @@
 
 | 类型 | detail必填字段 |
 |---|---|
-| leave | leave_type、start_date、end_date、days；start_time/end_time可选，默认00:00/24:00 |
+| leave | leave_type、start_date、end_date；start_time/end_time可选，默认00:00/24:00；days仅为旧客户端兼容输入 |
 | overtime | ot_date、start_time、end_time、hours、ot_kind |
 | business_trip | start_date、end_date、destination |
 | outing | date、start_time、end_time、destination；跨天请使用出差 |

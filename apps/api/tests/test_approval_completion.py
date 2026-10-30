@@ -20,12 +20,13 @@ async def completion(requests_sample):
     s = requests_sample
     user = User(username=s.prefix, employee_id=s.people[0].id, password_hash='unused', status='active')
     s.db.add(user); await s.db.flush()
-    s.actor = user.id
-    app.dependency_overrides[get_current_principal] = lambda: Principal(s.actor, 'isolated', s.people[0].id, frozenset({'portal:access'}), is_super=True, scopes=(('company', frozenset()),))
+    uid=user.id;eid=s.people[0].id
+    s.actor = uid
+    app.dependency_overrides[get_current_principal] = lambda: Principal(s.actor, 'isolated', eid, frozenset({'portal:access'}), is_super=True, scopes=(('company', frozenset()),))
     s.user = user
     async def create(nodes=None, detail=None):
         version = (await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate, FlowTemplate.id == FlowTemplateVersion.template_id).where(FlowTemplate.business_type == 'leave'))).scalar_one()
-        version.definition = {'nodes': nodes if nodes is not None else [{'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[user.id]}},{'id':'end','type':'end'}], 'config':{'auto_pass_same_person':False, 'auto_pass_approved':False}}
+        version.definition = {'nodes': nodes if nodes is not None else [{'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[uid]}},{'id':'end','type':'end'}], 'config':{'auto_pass_same_person':False, 'auto_pass_approved':False}}
         await s.db.flush()
         body=s.body()
         if detail: body['detail'].update(detail)
@@ -43,7 +44,7 @@ async def test_final_approval_and_repeat_service_write_once(completion):
     from app.services.approval_completion import complete_leave
     s=completion
     lt=(await s.db.execute(select(LeaveType).where(LeaveType.key=='personal'))).scalar_one();lt.min_unit='half';await s.db.flush()
-    r,b=await s.create(detail={'start_time':'13:00','end_time':'18:00','days':'0.50','note':'下午请假'})
+    r,b=await s.create(detail={'start_time':'13:00','end_time':'17:00','days':'0.50','note':'下午请假'})
     iid=r.json()['instance_id'];assert r.json()['status']=='pending'
     assert not (await s.db.execute(select(LeaveRecord))).scalars().all()
     done=await act(s,iid);assert done.status_code==200 and done.json()['status']=='approved',done.text
@@ -51,7 +52,7 @@ async def test_final_approval_and_repeat_service_write_once(completion):
     for _ in range(2): await complete_leave(s.db, inst)
     await s.db.flush()
     rows=(await s.db.execute(select(LeaveRecord))).scalars().all();assert len(rows)==1
-    row=rows[0];assert (row.employee_id,row.start_minute,row.end_minute,row.leave_days,row.reason,row.approval_instance_id)==(s.people[0].id,780,1080,Decimal('.50'),'下午请假',iid)
+    row=rows[0];assert (row.employee_id,row.start_minute,row.end_minute,row.leave_days,row.reason,row.approval_instance_id)==(s.people[0].id,780,1020,Decimal('.50'),'下午请假',iid)
     effect=await s.db.get(ApprovalBusinessEffect,iid);assert effect.leave_record_id==row.id and effect.source_id==inst.form_snapshot['_request']['source_id']
     node=(await s.db.execute(select(FlowNodeInstance).where(FlowNodeInstance.instance_id==iid))).scalars().first()
     again=await s.client.post(f'/api/v1/my/todo/{node.id}/act',json={'action':'approve'});assert again.status_code==404
@@ -84,9 +85,9 @@ async def test_rejection_resubmit_round_does_not_use_old_votes(completion,strate
     assert (await s.db.execute(select(func.count(LeaveRecord.id)))).scalar_one()==1
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('failure',['quota','config','identity','source','content','legacy','precision'])
+@pytest.mark.parametrize('failure',['quota','config','identity','source','content','legacy'])
 async def test_completion_failure_rolls_back_vote_status_and_business(completion,failure):
-    s=completion;r,b=await s.create(detail={'days':'0.001'} if failure=='precision' else None);iid=r.json()['instance_id'];inst=await s.db.get(FlowInstance,iid)
+    s=completion;r,b=await s.create(detail=None);iid=r.json()['instance_id'];inst=await s.db.get(FlowInstance,iid)
     if failure=='quota':s.db.add(LeaveQuota(employee_id=s.people[0].id,leave_type='personal',year=2026,granted_days=20,used_days=0))
     if failure=='config':
         lt=(await s.db.execute(select(LeaveType).where(LeaveType.key=='personal'))).scalar_one();lt.require_proof=True
@@ -172,7 +173,7 @@ async def test_unexpected_storage_error_rolls_back_with_real_session(concurrent_
 async def test_configured_restrictions_block_completion(completion,change):
     s=completion;r,b=await s.create();iid=r.json()['instance_id']
     lt=(await s.db.execute(select(LeaveType).where(LeaveType.key=='personal'))).scalar_one()
-    values={'inactive':('status','inactive'),'public':('is_public_rest',True),'quota_mode':('quota_mode','annual'),'min_minutes':('min_minutes',60),'step_minutes':('step_minutes',30),'gender':('gender_limit','male'),'limit':('max_continuous_days',Decimal('.5'))}
+    values={'inactive':('status','inactive'),'public':('is_public_rest',True),'quota_mode':('quota_mode','annual'),'min_minutes':('min_minutes',600),'step_minutes':('step_minutes',17),'gender':('gender_limit','male'),'limit':('max_continuous_days',Decimal('.5'))}
     key,value=values[change];setattr(lt,key,value);await s.db.commit()
     r=await act(s,iid);assert r.status_code==409,r.text
     assert not (await s.db.execute(select(LeaveRecord))).scalars().all()
