@@ -1,0 +1,10 @@
+{
+  "checked_at_utc": "2026-10-31T13:34:09.192392+00:00",
+  "status": "PASS / LIMITED-SCOPE",
+  "source_revision": "5cd8871eca371713cc60324302ce645608b8ac7a",
+  "runtime_source_matches_previous_release_manifest": true,
+  "models": 15,
+  "explicit_fields": 239,
+  "runtime_code_changed": false,
+  "deployment_performed": false
+}

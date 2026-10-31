@@ -1,0 +1,21 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "browser": "本地Safari",
+  "accounts": [
+    "admin",
+    "E002"
+  ],
+  "actions": [
+    "E002重新登录并查看本人员工中心",
+    "admin重新登录并查看考勤设置10类标签",
+    "只读查看考勤周期与综合工时分类"
+  ],
+  "configuration_writes": false,
+  "recalculation": false,
+  "browser_salary_lock": "NOT VERIFIED / 未重试",
+  "screenshot_pixels": [
+    2880,
+    1600
+  ],
+  "zoom": "沿用原设置，未独立测量"
+}

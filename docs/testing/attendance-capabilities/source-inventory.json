@@ -1,0 +1,1595 @@
+{
+  "revision": "5cd8871eca371713cc60324302ce645608b8ac7a",
+  "method": "AST直接引用；需结合实际调用链判断，不证明反射或动态消费者不存在",
+  "models": [
+    {
+      "model": "AttendanceShift",
+      "line": 160,
+      "fields": [
+        {
+          "field": "id",
+          "line": 165,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "code",
+          "line": 166,
+          "definition": "code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)"
+        },
+        {
+          "field": "name",
+          "line": 167,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "start_minute",
+          "line": 170,
+          "definition": "start_minute: Mapped[int] = mapped_column(Integer, nullable=False)"
+        },
+        {
+          "field": "end_minute",
+          "line": 171,
+          "definition": "end_minute: Mapped[int] = mapped_column(Integer, nullable=False)"
+        },
+        {
+          "field": "crosses_midnight",
+          "line": 173,
+          "definition": "crosses_midnight: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)"
+        },
+        {
+          "field": "break_start_minute",
+          "line": 176,
+          "definition": "break_start_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)"
+        },
+        {
+          "field": "break_end_minute",
+          "line": 177,
+          "definition": "break_end_minute: Mapped[int | None] = mapped_column(Integer, nullable=True)"
+        },
+        {
+          "field": "standard_minutes",
+          "line": 179,
+          "definition": "standard_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=480)"
+        },
+        {
+          "field": "late_tolerance_minutes",
+          "line": 182,
+          "definition": "late_tolerance_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)"
+        },
+        {
+          "field": "early_tolerance_minutes",
+          "line": 183,
+          "definition": "early_tolerance_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)"
+        },
+        {
+          "field": "shift_kind",
+          "line": 186,
+          "definition": "shift_kind: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"fixed\", server_default=\"fixed\",\n        comment=\"fixed固定/flexible弹性（宽放内到岗即算）/free不定时（不计迟到早退）/rest休\",\n    )"
+        },
+        {
+          "field": "flexible_minutes",
+          "line": 190,
+          "definition": "flexible_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"弹性宽放分钟数（flexible 班次专用）\",\n    )"
+        },
+        {
+          "field": "segments_json",
+          "line": 194,
+          "definition": "segments_json: Mapped[str | None] = mapped_column(\n        Text, nullable=True,\n        comment='多班段 [{\"start\":\"HH:MM\",\"end\":\"HH:MM\",\"kind\":\"work|rest\",'\n                '\"punch\":\"required|optional\"}]；空 = 沿用旧单段模型',\n    )"
+        },
+        {
+          "field": "start_day_offset",
+          "line": 200,
+          "definition": "start_day_offset: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"上班时间归属日：0当天/1后一天/-1前一天\",\n    )"
+        },
+        {
+          "field": "end_day_offset",
+          "line": 204,
+          "definition": "end_day_offset: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"下班时间归属日：0当天/1后一天/-1前一天\",\n    )"
+        },
+        {
+          "field": "status",
+          "line": 209,
+          "definition": "status: Mapped[str] = mapped_column(String(16), nullable=False, default=\"active\")"
+        },
+        {
+          "field": "remark",
+          "line": 210,
+          "definition": "remark: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_schedule.py",
+          "lines": [
+            97,
+            126,
+            176
+          ]
+        },
+        {
+          "file": "apps/api/app/api/scheduling.py",
+          "lines": [
+            135,
+            182,
+            204,
+            205,
+            206,
+            249,
+            253,
+            280,
+            320,
+            338,
+            398,
+            798
+          ]
+        },
+        {
+          "file": "apps/api/app/services/attendance_freshness.py",
+          "lines": [
+            33,
+            34,
+            39
+          ]
+        },
+        {
+          "file": "apps/api/app/services/attendance_inputs.py",
+          "lines": [
+            23
+          ]
+        },
+        {
+          "file": "apps/api/app/services/leave_usage.py",
+          "lines": [
+            35
+          ]
+        }
+      ]
+    },
+    {
+      "model": "HolidayCalendar",
+      "line": 242,
+      "fields": [
+        {
+          "field": "id",
+          "line": 253,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "holiday_date",
+          "line": 254,
+          "definition": "holiday_date: Mapped[date] = mapped_column(Date, nullable=False, unique=True)"
+        },
+        {
+          "field": "kind",
+          "line": 255,
+          "definition": "kind: Mapped[str] = mapped_column(String(16), nullable=False)"
+        },
+        {
+          "field": "name",
+          "line": 256,
+          "definition": "name: Mapped[str | None] = mapped_column(String(64), nullable=True)"
+        },
+        {
+          "field": "year",
+          "line": 257,
+          "definition": "year: Mapped[int] = mapped_column(Integer, nullable=False)"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_schedule.py",
+          "lines": [
+            251,
+            252,
+            271,
+            276,
+            277,
+            278,
+            644,
+            645,
+            646
+          ]
+        },
+        {
+          "file": "apps/api/app/services/attendance_inputs.py",
+          "lines": [
+            27,
+            28
+          ]
+        }
+      ]
+    },
+    {
+      "model": "LeaveType",
+      "line": 293,
+      "fields": [
+        {
+          "field": "id",
+          "line": 302,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "key",
+          "line": 303,
+          "definition": "key: Mapped[str] = mapped_column(String(24), nullable=False, unique=True)"
+        },
+        {
+          "field": "name",
+          "line": 304,
+          "definition": "name: Mapped[str] = mapped_column(String(32), nullable=False)"
+        },
+        {
+          "field": "paid",
+          "line": 305,
+          "definition": "paid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=\"false\")"
+        },
+        {
+          "field": "unit",
+          "line": 306,
+          "definition": "unit: Mapped[str] = mapped_column(String(8), nullable=False, default=\"day\", server_default=\"day\")"
+        },
+        {
+          "field": "annual_quota",
+          "line": 307,
+          "definition": "annual_quota: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)"
+        },
+        {
+          "field": "quota_mode",
+          "line": 308,
+          "definition": "quota_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"none\", server_default=\"none\",\n        comment=\"none不限额/annual按自然年发放/onboard入职发放\",\n    )"
+        },
+        {
+          "field": "allow_half_day",
+          "line": 312,
+          "definition": "allow_half_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=\"true\")"
+        },
+        {
+          "field": "gender_limit",
+          "line": 314,
+          "definition": "gender_limit: Mapped[str] = mapped_column(\n        String(8), nullable=False, default=\"none\", server_default=\"none\",\n        comment=\"none不限/male限男性/female限女性\",\n    )"
+        },
+        {
+          "field": "min_unit",
+          "line": 318,
+          "definition": "min_unit: Mapped[str] = mapped_column(\n        String(8), nullable=False, default=\"day\", server_default=\"day\",\n        comment=\"最小请假单位：day整天/half半天/hour小时\",\n    )"
+        },
+        {
+          "field": "max_continuous_days",
+          "line": 322,
+          "definition": "max_continuous_days: Mapped[Decimal] = mapped_column(\n        Numeric(6, 2), nullable=False, default=Decimal(\"0\"), server_default=\"0\",\n        comment=\"单次连续请假上限天数，0=不限\",\n    )"
+        },
+        {
+          "field": "advance_notice_days",
+          "line": 326,
+          "definition": "advance_notice_days: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"需提前申请的天数，0=不限制\",\n    )"
+        },
+        {
+          "field": "require_proof",
+          "line": 330,
+          "definition": "require_proof: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"是否需要证明材料\",\n    )"
+        },
+        {
+          "field": "count_mode",
+          "line": 335,
+          "definition": "count_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"workday\", server_default=\"workday\",\n        comment=\"请假时长计算 workday按工作日/natural_day按自然日\",\n    )"
+        },
+        {
+          "field": "min_minutes",
+          "line": 339,
+          "definition": "min_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"最小请假时长（分钟），0=不限\",\n    )"
+        },
+        {
+          "field": "step_minutes",
+          "line": 343,
+          "definition": "step_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"请假步长（分钟），0=不限\",\n    )"
+        },
+        {
+          "field": "quota_calc_mode",
+          "line": 348,
+          "definition": "quota_calc_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"none\", server_default=\"none\",\n        comment=\"none无额度/fixed固定额度/tenure按司龄计算\",\n    )"
+        },
+        {
+          "field": "annual_tenure_rules",
+          "line": 352,
+          "definition": "annual_tenure_rules: Mapped[str | None] = mapped_column(\n        Text, nullable=True,\n        comment='司龄分档 JSON [{\"years\":1,\"days\":5},...]，tenure 模式使用',\n    )"
+        },
+        {
+          "field": "special_kind",
+          "line": 356,
+          "definition": "special_kind: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"normal\", server_default=\"normal\",\n        comment=\"normal普通/compensatory调休（额度来自加班）\",\n    )"
+        },
+        {
+          "field": "ot_type_scope",
+          "line": 360,
+          "definition": "ot_type_scope: Mapped[str | None] = mapped_column(\n        String(16), nullable=True,\n        comment=\"调休可抵扣的加班类型：all/workday/restday/holiday\",\n    )"
+        },
+        {
+          "field": "ot_to_leave_ratio",
+          "line": 364,
+          "definition": "ot_to_leave_ratio: Mapped[Decimal] = mapped_column(\n        Numeric(6, 2), nullable=False, default=Decimal(\"1\"), server_default=\"1\",\n        comment=\"加班时长→调休时长比例\",\n    )"
+        },
+        {
+          "field": "expiry_months",
+          "line": 368,
+          "definition": "expiry_months: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"额度有效期（月），0=不过期\",\n    )"
+        },
+        {
+          "field": "is_public_rest",
+          "line": 372,
+          "definition": "is_public_rest: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"公休：额度随排班休息日，不参与请假扣薪\",\n    )"
+        },
+        {
+          "field": "remark",
+          "line": 376,
+          "definition": "remark: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        },
+        {
+          "field": "status",
+          "line": 377,
+          "definition": "status: Mapped[str] = mapped_column(String(16), nullable=False, default=\"active\", server_default=\"active\")"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_schedule.py",
+          "lines": [
+            370,
+            497,
+            532,
+            536,
+            568,
+            573,
+            613,
+            721,
+            806,
+            807
+          ]
+        },
+        {
+          "file": "apps/api/app/services/approval_completion.py",
+          "lines": [
+            81
+          ]
+        },
+        {
+          "file": "apps/api/app/services/leave_usage.py",
+          "lines": [
+            28,
+            154
+          ]
+        }
+      ]
+    },
+    {
+      "model": "AttendanceRule",
+      "line": 414,
+      "fields": [
+        {
+          "field": "id",
+          "line": 419,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "code",
+          "line": 420,
+          "definition": "code: Mapped[str] = mapped_column(String(32), nullable=False)"
+        },
+        {
+          "field": "version",
+          "line": 421,
+          "definition": "version: Mapped[str] = mapped_column(String(16), nullable=False)"
+        },
+        {
+          "field": "effective_from",
+          "line": 422,
+          "definition": "effective_from: Mapped[date] = mapped_column(Date, nullable=False)"
+        },
+        {
+          "field": "workday_ot_rate",
+          "line": 425,
+          "definition": "workday_ot_rate: Mapped[Decimal] = mapped_column(\n        Numeric(6, 3), nullable=False, default=Decimal(\"1.5\")\n    )"
+        },
+        {
+          "field": "restday_ot_rate",
+          "line": 428,
+          "definition": "restday_ot_rate: Mapped[Decimal] = mapped_column(\n        Numeric(6, 3), nullable=False, default=Decimal(\"2.0\")\n    )"
+        },
+        {
+          "field": "holiday_ot_rate",
+          "line": 431,
+          "definition": "holiday_ot_rate: Mapped[Decimal] = mapped_column(\n        Numeric(6, 3), nullable=False, default=Decimal(\"3.0\")\n    )"
+        },
+        {
+          "field": "standard_workdays",
+          "line": 436,
+          "definition": "standard_workdays: Mapped[Decimal] = mapped_column(\n        Numeric(6, 2), nullable=False, default=Decimal(\"21.75\")\n    )"
+        },
+        {
+          "field": "daily_work_hours",
+          "line": 439,
+          "definition": "daily_work_hours: Mapped[Decimal] = mapped_column(\n        Numeric(6, 2), nullable=False, default=Decimal(\"8.00\")\n    )"
+        },
+        {
+          "field": "status",
+          "line": 443,
+          "definition": "status: Mapped[str] = mapped_column(String(16), nullable=False, default=\"active\")"
+        }
+      ],
+      "direct_references": []
+    },
+    {
+      "model": "OvertimeRule",
+      "line": 446,
+      "fields": [
+        {
+          "field": "id",
+          "line": 455,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "code",
+          "line": 456,
+          "definition": "code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)"
+        },
+        {
+          "field": "name",
+          "line": 457,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "rule_type",
+          "line": 458,
+          "definition": "rule_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"workday\",\n        comment=\"workday工作日/restday休息日/holiday法定节假日\",\n    )"
+        },
+        {
+          "field": "min_minutes",
+          "line": 462,
+          "definition": "min_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=30, server_default=\"30\",\n        comment=\"加班起算分钟数\",\n    )"
+        },
+        {
+          "field": "round_minutes",
+          "line": 466,
+          "definition": "round_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=30, server_default=\"30\",\n        comment=\"取整粒度（分钟），向下取整\",\n    )"
+        },
+        {
+          "field": "pay_mode",
+          "line": 470,
+          "definition": "pay_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"ot_pay\", server_default=\"ot_pay\",\n        comment=\"ot_pay加班费/compensatory转调休/both两者\",\n    )"
+        },
+        {
+          "field": "max_minutes_per_month",
+          "line": 475,
+          "definition": "max_minutes_per_month: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"每人每月加班时长上限（分钟），0=不限\",\n    )"
+        },
+        {
+          "field": "ratio",
+          "line": 479,
+          "definition": "ratio: Mapped[Decimal] = mapped_column(\n        Numeric(6, 3), nullable=False, default=Decimal(\"1.5\"), server_default=\"1.5\",\n        comment=\"加班费倍率\",\n    )"
+        },
+        {
+          "field": "compensatory_ratio",
+          "line": 483,
+          "definition": "compensatory_ratio: Mapped[Decimal] = mapped_column(\n        Numeric(6, 2), nullable=False, default=Decimal(\"1\"), server_default=\"1\",\n        comment=\"转调休比例（时长换算）\",\n    )"
+        },
+        {
+          "field": "need_approval",
+          "line": 487,
+          "definition": "need_approval: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=True, server_default=\"true\",\n        comment=\"是否需审批\",\n    )"
+        },
+        {
+          "field": "scope_type",
+          "line": 492,
+          "definition": "scope_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"department\", server_default=\"department\",\n        comment=\"适用范围类型：employee/position/department（优先级 人员>职位>部门）\",\n    )"
+        },
+        {
+          "field": "scope_values",
+          "line": 496,
+          "definition": "scope_values: Mapped[str] = mapped_column(\n        Text, nullable=True,\n        comment=\"适用范围值 JSON 数组（部门/职位/员工 id 列表），空=全部\",\n    )"
+        },
+        {
+          "field": "judge_mode",
+          "line": 500,
+          "definition": "judge_mode: Mapped[str] = mapped_column(\n        String(32), nullable=False, default=\"approval_only\", server_default=\"approval_only\",\n        comment=\"时长判定：approval_only审批时长/approval_n_punch_intersection交集/\"\n                \"approval_n_punch_min最小值/punch_only实际打卡\",\n    )"
+        },
+        {
+          "field": "punch_window_start_min",
+          "line": 505,
+          "definition": "punch_window_start_min: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=60, server_default=\"60\",\n        comment=\"加班开始取卡范围（分钟）\",\n    )"
+        },
+        {
+          "field": "punch_window_end_min",
+          "line": 509,
+          "definition": "punch_window_end_min: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=60, server_default=\"60\",\n        comment=\"加班结束取卡范围（分钟）\",\n    )"
+        },
+        {
+          "field": "overlap_punch_required",
+          "line": 513,
+          "definition": "overlap_punch_required: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"重叠时段打卡：与班段取卡范围重叠时是否要求重复打卡\",\n    )"
+        },
+        {
+          "field": "step_minutes",
+          "line": 517,
+          "definition": "step_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=30, server_default=\"30\",\n        comment=\"加班步长（分钟），有效时长向下圆整到步长倍数\",\n    )"
+        },
+        {
+          "field": "max_minutes_per_day",
+          "line": 521,
+          "definition": "max_minutes_per_day: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"单日最大有效时长（分钟），0=不限\",\n    )"
+        },
+        {
+          "field": "belong_mode",
+          "line": 525,
+          "definition": "belong_mode: Mapped[str] = mapped_column(\n        String(24), nullable=False, default=\"natural_split\", server_default=\"natural_split\",\n        comment=\"加班时长归属日：start_day/end_day/natural_split/\"\n                \"nearest_shift/nearest_workday_shift/workday_first\",\n    )"
+        },
+        {
+          "field": "fixed_belong_mode",
+          "line": 530,
+          "definition": "fixed_belong_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"schedule_day\", server_default=\"schedule_day\",\n        comment=\"固定加班归属日：natural_split自然日拆分/schedule_day排班日\",\n    )"
+        },
+        {
+          "field": "type_judge",
+          "line": 534,
+          "definition": "type_judge: Mapped[str] = mapped_column(\n        String(20), nullable=False, default=\"self\", server_default=\"self\",\n        comment=\"加班类型判定：self员工自主/schedule_calendar排班日历/work_calendar工作日历\",\n    )"
+        },
+        {
+          "field": "carry_mode",
+          "line": 538,
+          "definition": "carry_mode: Mapped[str] = mapped_column(\n        String(20), nullable=False, default=\"belong_date\", server_default=\"belong_date\",\n        comment=\"结转时间：update_date/belong_date/effective_date/apply_start_date\",\n    )"
+        },
+        {
+          "field": "min_apply_hours",
+          "line": 542,
+          "definition": "min_apply_hours: Mapped[Decimal] = mapped_column(\n        Numeric(6, 2), nullable=False, default=Decimal(\"0\"), server_default=\"0\",\n        comment=\"限制申请时长 ≥ X 小时，0=不限\",\n    )"
+        },
+        {
+          "field": "apply_in_advance_days",
+          "line": 546,
+          "definition": "apply_in_advance_days: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"发起时间至少提前 N 天，0=不限\",\n    )"
+        },
+        {
+          "field": "apply_max_defer_days",
+          "line": 550,
+          "definition": "apply_max_defer_days: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"至多可补请 M 天前的加班，0=不限\",\n    )"
+        },
+        {
+          "field": "max_minutes_per_week",
+          "line": 554,
+          "definition": "max_minutes_per_week: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"每人每周加班时长上限（分钟），0=不限\",\n    )"
+        },
+        {
+          "field": "show_month_accumulate",
+          "line": 558,
+          "definition": "show_month_accumulate: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"加班申请单上显示当月加班时长\",\n    )"
+        },
+        {
+          "field": "rest_deduct_mode",
+          "line": 562,
+          "definition": "rest_deduct_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"none\", server_default=\"none\",\n        comment=\"休息扣除方式：self_decide员工自主/none不扣除/direct直接扣除\",\n    )"
+        },
+        {
+          "field": "rest_when",
+          "line": 566,
+          "definition": "rest_when: Mapped[str] = mapped_column(\n        String(12), nullable=False, default=\"on_calc\", server_default=\"on_calc\",\n        comment=\"何时扣除：on_submit申请时/on_calc系统计算有效时长时\",\n    )"
+        },
+        {
+          "field": "rest_deduct_scope",
+          "line": 570,
+          "definition": "rest_deduct_scope: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"shift_segment\", server_default=\"shift_segment\",\n        comment=\"扣除设置：shift_segment班段内/fixed_segment固定时间段/fixed_amount按固定时长\",\n    )"
+        },
+        {
+          "field": "rest_fixed_segments",
+          "line": 574,
+          "definition": "rest_fixed_segments: Mapped[str] = mapped_column(\n        Text, nullable=True,\n        comment='固定时间段 JSON [[\"HH:MM\",\"HH:MM\"],...]，fixed_segment 用',\n    )"
+        },
+        {
+          "field": "rest_reduce_full_minutes",
+          "line": 578,
+          "definition": "rest_reduce_full_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"满减：每次满 X 分钟（0=不用满减）\",\n    )"
+        },
+        {
+          "field": "rest_reduce_deduct_minutes",
+          "line": 582,
+          "definition": "rest_reduce_deduct_minutes: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"满减：扣除 Y 分钟（须 ≤ X）\",\n    )"
+        },
+        {
+          "field": "business_trip_punch_mode",
+          "line": 586,
+          "definition": "business_trip_punch_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"system_overlap\", server_default=\"system_overlap\",\n        comment=\"公出加班取卡：system_overlap/self_choose/rest_as_punch\",\n    )"
+        },
+        {
+          "field": "effective_date",
+          "line": 590,
+          "definition": "effective_date: Mapped[date | None] = mapped_column(\n        Date, nullable=True,\n        comment=\"规则生效日期（不可早于 3 个月前）\",\n    )"
+        },
+        {
+          "field": "status",
+          "line": 594,
+          "definition": "status: Mapped[str] = mapped_column(String(16), nullable=False, default=\"active\", server_default=\"active\")"
+        },
+        {
+          "field": "remark",
+          "line": 595,
+          "definition": "remark: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_schedule.py",
+          "lines": [
+            1032,
+            1081,
+            1179,
+            1191,
+            1195,
+            1215,
+            1220,
+            1246,
+            1261
+          ]
+        }
+      ]
+    },
+    {
+      "model": "WorkCalendar",
+      "line": 693,
+      "fields": [
+        {
+          "field": "id",
+          "line": 702,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 703,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)"
+        },
+        {
+          "field": "rest_kind",
+          "line": 704,
+          "definition": "rest_kind: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"weekly\", server_default=\"weekly\",\n        comment=\"weekly按周/monthly按月/none无固定休息\",\n    )"
+        },
+        {
+          "field": "rest_weekdays",
+          "line": 708,
+          "definition": "rest_weekdays: Mapped[str | None] = mapped_column(\n        String(16), nullable=True, comment=\"按周休息日 '5,6'（0=周一）\",\n    )"
+        },
+        {
+          "field": "rest_month_days",
+          "line": 711,
+          "definition": "rest_month_days: Mapped[str | None] = mapped_column(\n        String(64), nullable=True, comment=\"按月休息日 '1,8,15,22'\",\n    )"
+        },
+        {
+          "field": "sync_legal_holiday",
+          "line": 714,
+          "definition": "sync_legal_holiday: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=True, server_default=\"true\",\n        comment=\"遇法定节假日自动排休\",\n    )"
+        },
+        {
+          "field": "rest_shift_id",
+          "line": 718,
+          "definition": "rest_shift_id: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"休班次（排休自动排成该班次）\",\n    )"
+        },
+        {
+          "field": "holiday_region",
+          "line": 721,
+          "definition": "holiday_region: Mapped[str | None] = mapped_column(\n        String(32), nullable=True, comment=\"同步国家节假日地区，如 中国大陆\",\n    )"
+        },
+        {
+          "field": "special_dates",
+          "line": 724,
+          "definition": "special_dates: Mapped[str | None] = mapped_column(\n        Text, nullable=True,\n        comment='特殊日期 JSON [{\"date\":\"2026-05-01\",\"to_rest\":true}]',\n    )"
+        },
+        {
+          "field": "is_default",
+          "line": 728,
+          "definition": "is_default: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            77,
+            92,
+            100,
+            105,
+            107,
+            125,
+            137
+          ]
+        }
+      ]
+    },
+    {
+      "model": "AttendanceGroup",
+      "line": 733,
+      "fields": [
+        {
+          "field": "id",
+          "line": 742,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 743,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "calendar_id",
+          "line": 744,
+          "definition": "calendar_id: Mapped[int | None] = mapped_column(\n        ForeignKey(\"work_calendar.id\", ondelete=\"SET NULL\"), nullable=True,\n    )"
+        },
+        {
+          "field": "shift_ids",
+          "line": 747,
+          "definition": "shift_ids: Mapped[str | None] = mapped_column(\n        Text, nullable=True, comment=\"可用班次 JSON 数组，空=全部\",\n    )"
+        },
+        {
+          "field": "default_shift_id",
+          "line": 750,
+          "definition": "default_shift_id: Mapped[int | None] = mapped_column(Integer, nullable=True)"
+        },
+        {
+          "field": "auto_default_shift_id",
+          "line": 751,
+          "definition": "auto_default_shift_id: Mapped[int | None] = mapped_column(\n        Integer, nullable=True,\n        comment=\"默认自动排班班次（近30天排得最多，不满足则取默认班次）\",\n    )"
+        },
+        {
+          "field": "employee_can_choose_shift",
+          "line": 755,
+          "definition": "employee_can_choose_shift: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"员工是否可选择班次\",\n    )"
+        },
+        {
+          "field": "multi_shift_per_day",
+          "line": 759,
+          "definition": "multi_shift_per_day: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"一天可多班次\",\n    )"
+        },
+        {
+          "field": "photo_required",
+          "line": 763,
+          "definition": "photo_required: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"拍照打卡\",\n    )"
+        },
+        {
+          "field": "outside_policy",
+          "line": 767,
+          "definition": "outside_policy: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"outing\", server_default=\"outing\",\n        comment=\"地点半径外打卡：outing外勤打卡/forbid禁止打卡/approve需审批\",\n    )"
+        },
+        {
+          "field": "outside_photo",
+          "line": 771,
+          "definition": "outside_photo: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"半径外打卡需现场拍照\",\n    )"
+        },
+        {
+          "field": "outside_face",
+          "line": 775,
+          "definition": "outside_face: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"半径外打卡需人脸识别\",\n    )"
+        },
+        {
+          "field": "timezone",
+          "line": 779,
+          "definition": "timezone: Mapped[str] = mapped_column(\n        String(32), nullable=False, default=\"UTC+8\", server_default=\"UTC+8\",\n        comment=\"时区设置\",\n    )"
+        },
+        {
+          "field": "punch_method_ids",
+          "line": 783,
+          "definition": "punch_method_ids: Mapped[str | None] = mapped_column(\n        Text, nullable=True, comment=\"打卡方式 JSON 数组\",\n    )"
+        },
+        {
+          "field": "specialist_user_id",
+          "line": 786,
+          "definition": "specialist_user_id: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"排班专员（空=HR 排班）\",\n    )"
+        },
+        {
+          "field": "scope_type",
+          "line": 789,
+          "definition": "scope_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"department\", server_default=\"department\",\n    )"
+        },
+        {
+          "field": "scope_relation",
+          "line": 792,
+          "definition": "scope_relation: Mapped[str] = mapped_column(\n        String(4), nullable=False, default=\"or\", server_default=\"or\",\n        comment=\"适用范围关系 or或/and且\",\n    )"
+        },
+        {
+          "field": "position_ids",
+          "line": 796,
+          "definition": "position_ids: Mapped[str | None] = mapped_column(\n        Text, nullable=True, comment=\"适用职位 JSON 数组\",\n    )"
+        },
+        {
+          "field": "scope_values",
+          "line": 799,
+          "definition": "scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        },
+        {
+          "field": "status",
+          "line": 800,
+          "definition": "status: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"active\", server_default=\"active\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            246,
+            288,
+            317
+          ]
+        }
+      ]
+    },
+    {
+      "model": "PunchMethod",
+      "line": 805,
+      "fields": [
+        {
+          "field": "id",
+          "line": 813,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 814,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "kind",
+          "line": 815,
+          "definition": "kind: Mapped[str] = mapped_column(\n        String(16), nullable=False,\n        comment=\"location地点/wifi/机器考勤机/self自主签到\",\n    )"
+        },
+        {
+          "field": "latitude",
+          "line": 819,
+          "definition": "latitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)"
+        },
+        {
+          "field": "longitude",
+          "line": 820,
+          "definition": "longitude: Mapped[Decimal | None] = mapped_column(Numeric(10, 6), nullable=True)"
+        },
+        {
+          "field": "radius_meters",
+          "line": 821,
+          "definition": "radius_meters: Mapped[int | None] = mapped_column(Integer, nullable=True)"
+        },
+        {
+          "field": "wifi_name",
+          "line": 822,
+          "definition": "wifi_name: Mapped[str | None] = mapped_column(String(64), nullable=True)"
+        },
+        {
+          "field": "wifi_mac",
+          "line": 823,
+          "definition": "wifi_mac: Mapped[str | None] = mapped_column(String(32), nullable=True)"
+        },
+        {
+          "field": "wifi_entries",
+          "line": 824,
+          "definition": "wifi_entries: Mapped[str | None] = mapped_column(\n        Text, nullable=True,\n        comment='WiFi条目 JSON [{\"name\":\"办公WiFi\",\"mac\":\"AA:BB:CC:DD:EE:FF\"}]（一方案多 WiFi）',\n    )"
+        },
+        {
+          "field": "photo_required",
+          "line": 828,
+          "definition": "photo_required: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"拍照打卡\",\n    )"
+        },
+        {
+          "field": "is_default",
+          "line": 832,
+          "definition": "is_default: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n    )"
+        },
+        {
+          "field": "enabled",
+          "line": 835,
+          "definition": "enabled: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=True, server_default=\"true\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            165,
+            182,
+            201
+          ]
+        }
+      ]
+    },
+    {
+      "model": "MakeupRule",
+      "line": 840,
+      "fields": [
+        {
+          "field": "id",
+          "line": 849,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 850,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "is_default",
+          "line": 851,
+          "definition": "is_default: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"默认规则（兜底，不可删）\",\n    )"
+        },
+        {
+          "field": "allow_makeup",
+          "line": 855,
+          "definition": "allow_makeup: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=True, server_default=\"true\",\n    )"
+        },
+        {
+          "field": "require_reason",
+          "line": 858,
+          "definition": "require_reason: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n    )"
+        },
+        {
+          "field": "reasons",
+          "line": 861,
+          "definition": "reasons: Mapped[str | None] = mapped_column(\n        Text, nullable=True, comment='可选补卡原因 JSON [\"忘打卡\",...]',\n    )"
+        },
+        {
+          "field": "belong_mode",
+          "line": 864,
+          "definition": "belong_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"schedule_day\", server_default=\"schedule_day\",\n        comment=\"补卡归属 schedule_day排班日/natural_day自然日\",\n    )"
+        },
+        {
+          "field": "monthly_limit",
+          "line": 868,
+          "definition": "monthly_limit: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\", comment=\"每月次数上限，0=不限\",\n    )"
+        },
+        {
+          "field": "daily_limit",
+          "line": 871,
+          "definition": "daily_limit: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\", comment=\"每日次数上限，0=不限\",\n    )"
+        },
+        {
+          "field": "defer_days_limit",
+          "line": 874,
+          "definition": "defer_days_limit: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=0, server_default=\"0\",\n        comment=\"仅允许补 N 天内的卡，0=不限\",\n    )"
+        },
+        {
+          "field": "work_time_only",
+          "line": 878,
+          "definition": "work_time_only: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"仅允许补工作时间内的卡\",\n    )"
+        },
+        {
+          "field": "monthly_limit_start_day",
+          "line": 882,
+          "definition": "monthly_limit_start_day: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"每月次数从 N 号起算（空=1号）\",\n    )"
+        },
+        {
+          "field": "allowed_types",
+          "line": 885,
+          "definition": "allowed_types: Mapped[str | None] = mapped_column(\n        String(64), nullable=True, comment=\"允许补卡类型，逗号分隔：缺卡/迟到/早退；空=不限\",\n    )"
+        },
+        {
+          "field": "deadline_mode",
+          "line": 888,
+          "definition": "deadline_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"natural_days\", server_default=\"natural_days\",\n        comment=\"补卡时限：natural_days过去N自然日/current_month当前考勤月/next_month_n_day次月N日前\",\n    )"
+        },
+        {
+          "field": "next_month_deadline_day",
+          "line": 892,
+          "definition": "next_month_deadline_day: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"deadline_mode=next_month_n_day 时的 N 日\",\n    )"
+        },
+        {
+          "field": "hint_mode",
+          "line": 895,
+          "definition": "hint_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"none\", server_default=\"none\",\n        comment=\"补卡申请提示：none不展示/recent_days展示当天及以前N天/whole_month考勤月\",\n    )"
+        },
+        {
+          "field": "hint_recent_days",
+          "line": 899,
+          "definition": "hint_recent_days: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"hint_mode=recent_days 的 N 天\",\n    )"
+        },
+        {
+          "field": "scope_type",
+          "line": 902,
+          "definition": "scope_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"department\", server_default=\"department\",\n    )"
+        },
+        {
+          "field": "scope_values",
+          "line": 905,
+          "definition": "scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        },
+        {
+          "field": "status",
+          "line": 906,
+          "definition": "status: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"active\", server_default=\"active\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            373,
+            398,
+            422
+          ]
+        }
+      ]
+    },
+    {
+      "model": "AttendancePeriod",
+      "line": 911,
+      "fields": [
+        {
+          "field": "id",
+          "line": 920,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 921,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)"
+        },
+        {
+          "field": "start_day",
+          "line": 922,
+          "definition": "start_day: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=1, server_default=\"1\",\n        comment=\"周期开始日（1-31）\",\n    )"
+        },
+        {
+          "field": "end_day",
+          "line": 926,
+          "definition": "end_day: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=31, server_default=\"31\",\n        comment=\"周期结束日；跨月时 >31 表示次月 (end_day-31) 号\",\n    )"
+        },
+        {
+          "field": "cross_month",
+          "line": 930,
+          "definition": "cross_month: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n    )"
+        },
+        {
+          "field": "lock_mode",
+          "line": 933,
+          "definition": "lock_mode: Mapped[str] = mapped_column(\n        String(8), nullable=False, default=\"manual\", server_default=\"manual\",\n        comment=\"manual手动锁定/auto自动锁定\",\n    )"
+        },
+        {
+          "field": "auto_lock_days",
+          "line": 937,
+          "definition": "auto_lock_days: Mapped[int | None] = mapped_column(Integer, nullable=True)"
+        },
+        {
+          "field": "require_confirm",
+          "line": 938,
+          "definition": "require_confirm: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"月报需员工确认\",\n    )"
+        },
+        {
+          "field": "lock_restrict",
+          "line": 942,
+          "definition": "lock_restrict: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"锁定后限制申请单据\",\n    )"
+        },
+        {
+          "field": "locked_types",
+          "line": 946,
+          "definition": "locked_types: Mapped[str | None] = mapped_column(\n        String(128), nullable=True, comment=\"锁定后禁止申请的单据类型，逗号分隔\",\n    )"
+        },
+        {
+          "field": "scope_type",
+          "line": 949,
+          "definition": "scope_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"all\", server_default=\"all\",\n        comment=\"all全体/department/position/employee_type\",\n    )"
+        },
+        {
+          "field": "scope_values",
+          "line": 953,
+          "definition": "scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        },
+        {
+          "field": "exclude_employee_ids",
+          "line": 954,
+          "definition": "exclude_employee_ids: Mapped[str | None] = mapped_column(\n        Text, nullable=True, comment=\"排除员工 JSON 数组（适用范围之外再排除）\",\n    )"
+        },
+        {
+          "field": "pending_doc_action",
+          "line": 957,
+          "definition": "pending_doc_action: Mapped[str] = mapped_column(\n        String(8), nullable=False, default=\"keep\", server_default=\"keep\",\n        comment=\"锁定后进行中单据：void作废/keep不处理\",\n    )"
+        },
+        {
+          "field": "notify_employee",
+          "line": 961,
+          "definition": "notify_employee: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"锁定月报是否给员工发送通知\",\n    )"
+        },
+        {
+          "field": "locked",
+          "line": 965,
+          "definition": "locked: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"当前周期是否已锁定（运行态）\",\n    )"
+        },
+        {
+          "field": "is_default",
+          "line": 969,
+          "definition": "is_default: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"默认周期（仅一个）\",\n    )"
+        },
+        {
+          "field": "status",
+          "line": 973,
+          "definition": "status: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"active\", server_default=\"active\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            473,
+            493,
+            515,
+            545,
+            559
+          ]
+        }
+      ]
+    },
+    {
+      "model": "ExceptionAlertRule",
+      "line": 978,
+      "fields": [
+        {
+          "field": "id",
+          "line": 987,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "target",
+          "line": 988,
+          "definition": "target: Mapped[str] = mapped_column(\n        String(16), nullable=False,\n        comment=\"employee/mgr_leader/dept_leader/schedule_specialist\",\n    )"
+        },
+        {
+          "field": "alert_type",
+          "line": 992,
+          "definition": "alert_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"attendance\", server_default=\"attendance\",\n        comment=\"提醒类型：attendance出勤异常/missed_punch漏卡/schedule_forget排班遗忘\",\n    )"
+        },
+        {
+          "field": "alert_time",
+          "line": 996,
+          "definition": "alert_time: Mapped[str | None] = mapped_column(\n        String(8), nullable=True, comment=\"提醒时间点 HH:MM（空=当天考勤完成后）\",\n    )"
+        },
+        {
+          "field": "cycle",
+          "line": 999,
+          "definition": "cycle: Mapped[str] = mapped_column(\n        String(8), nullable=False, default=\"week\", server_default=\"week\",\n        comment=\"day/week/month\",\n    )"
+        },
+        {
+          "field": "weekdays",
+          "line": 1003,
+          "definition": "weekdays: Mapped[str | None] = mapped_column(\n        String(16), nullable=True, comment=\"按周提醒日 '1,3,5'\",\n    )"
+        },
+        {
+          "field": "month_day",
+          "line": 1006,
+          "definition": "month_day: Mapped[int | None] = mapped_column(Integer, nullable=True)"
+        },
+        {
+          "field": "scope",
+          "line": 1007,
+          "definition": "scope: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"this_week\", server_default=\"this_week\",\n        comment=\"this_week/last_week/last_workday/this_month/last_month\",\n    )"
+        },
+        {
+          "field": "channels",
+          "line": 1011,
+          "definition": "channels: Mapped[str] = mapped_column(\n        String(64), nullable=False, default=\"app\", server_default=\"app\",\n        comment=\"提醒方式 app/email\",\n    )"
+        },
+        {
+          "field": "enabled",
+          "line": 1015,
+          "definition": "enabled: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=True, server_default=\"true\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            591,
+            606,
+            623
+          ]
+        }
+      ]
+    },
+    {
+      "model": "ScheduleCompliance",
+      "line": 1020,
+      "fields": [
+        {
+          "field": "id",
+          "line": 1029,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 1030,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "edit_window",
+          "line": 1031,
+          "definition": "edit_window: Mapped[str] = mapped_column(\n        String(24), nullable=False, default=\"this_month\", server_default=\"this_month\",\n        comment=\"last_month/this_month/next_n_days/day_of_month\",\n    )"
+        },
+        {
+          "field": "edit_window_days",
+          "line": 1035,
+          "definition": "edit_window_days: Mapped[int | None] = mapped_column(Integer, nullable=True)"
+        },
+        {
+          "field": "weekly_warn_hours",
+          "line": 1036,
+          "definition": "weekly_warn_hours: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)"
+        },
+        {
+          "field": "period_warn_hours",
+          "line": 1037,
+          "definition": "period_warn_hours: Mapped[Decimal | None] = mapped_column(Numeric(6, 1), nullable=True)"
+        },
+        {
+          "field": "ot_block_hours",
+          "line": 1038,
+          "definition": "ot_block_hours: Mapped[Decimal | None] = mapped_column(\n        Numeric(6, 1), nullable=True,\n        comment=\"周期加班+加班申请超过 X 小时禁止排班\",\n    )"
+        },
+        {
+          "field": "notify_employee",
+          "line": 1042,
+          "definition": "notify_employee: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n    )"
+        },
+        {
+          "field": "notify_specialist",
+          "line": 1045,
+          "definition": "notify_specialist: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n    )"
+        },
+        {
+          "field": "no_overlap_consecutive_days",
+          "line": 1048,
+          "definition": "no_overlap_consecutive_days: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"连续两天班次时间不可重叠（至少大于1分钟）\",\n    )"
+        },
+        {
+          "field": "rest_day_no_rest_shift",
+          "line": 1052,
+          "definition": "rest_day_no_rest_shift: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"万年历休息日不可排休息班次\",\n    )"
+        },
+        {
+          "field": "holiday_no_rest_shift",
+          "line": 1056,
+          "definition": "holiday_no_rest_shift: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"万年历法定节假日不可排休息班次\",\n    )"
+        },
+        {
+          "field": "ot_day_rest_only",
+          "line": 1060,
+          "definition": "ot_day_rest_only: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"有归属时间在当天的加班申请的当天只能排休\",\n    )"
+        },
+        {
+          "field": "approval_enabled",
+          "line": 1064,
+          "definition": "approval_enabled: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"排班审批开启\",\n    )"
+        },
+        {
+          "field": "scope_type",
+          "line": 1068,
+          "definition": "scope_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"all\", server_default=\"all\",\n    )"
+        },
+        {
+          "field": "scope_values",
+          "line": 1071,
+          "definition": "scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        },
+        {
+          "field": "status",
+          "line": 1072,
+          "definition": "status: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"active\", server_default=\"active\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            666,
+            694,
+            721
+          ]
+        }
+      ]
+    },
+    {
+      "model": "AttendanceExempt",
+      "line": 1077,
+      "fields": [
+        {
+          "field": "id",
+          "line": 1088,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "target_type",
+          "line": 1089,
+          "definition": "target_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, comment=\"employee/department\",\n    )"
+        },
+        {
+          "field": "target_id",
+          "line": 1092,
+          "definition": "target_id: Mapped[int] = mapped_column(Integer, nullable=False)"
+        },
+        {
+          "field": "reason",
+          "line": 1093,
+          "definition": "reason: Mapped[str | None] = mapped_column(String(255), nullable=True)"
+        },
+        {
+          "field": "no_punch_display",
+          "line": 1094,
+          "definition": "no_punch_display: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=True, server_default=\"true\",\n        comment=\"考勤豁免人员不展示打卡记录\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            757,
+            777,
+            778,
+            779,
+            784,
+            795
+          ]
+        }
+      ]
+    },
+    {
+      "model": "ComprehensiveHoursRule",
+      "line": 1100,
+      "fields": [
+        {
+          "field": "id",
+          "line": 1110,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 1111,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "scope_type",
+          "line": 1112,
+          "definition": "scope_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"position\", server_default=\"position\",\n        comment=\"position职位/employee员工（仅综合工时制的对象）\",\n    )"
+        },
+        {
+          "field": "scope_values",
+          "line": 1116,
+          "definition": "scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        },
+        {
+          "field": "scope_relation",
+          "line": 1117,
+          "definition": "scope_relation: Mapped[str] = mapped_column(\n        String(4), nullable=False, default=\"or\", server_default=\"or\",\n        comment=\"适用范围关系 or/and\",\n    )"
+        },
+        {
+          "field": "status",
+          "line": 1121,
+          "definition": "status: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"active\", server_default=\"active\",\n    )"
+        },
+        {
+          "field": "cycle_months",
+          "line": 1124,
+          "definition": "cycle_months: Mapped[int] = mapped_column(\n        Integer, nullable=False, default=1, server_default=\"1\",\n        comment=\"综合工时周期（月）：1/2/3/6/12\",\n    )"
+        },
+        {
+          "field": "standard_hours_mode",
+          "line": 1128,
+          "definition": "standard_hours_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"fixed\", server_default=\"fixed\",\n        comment=\"周期标准工时：fixed固定/shift按排班\",\n    )"
+        },
+        {
+          "field": "standard_hours",
+          "line": 1132,
+          "definition": "standard_hours: Mapped[Decimal | None] = mapped_column(\n        Numeric(7, 1), nullable=True, comment=\"固定标准工时（小时）\",\n    )"
+        },
+        {
+          "field": "effective_month",
+          "line": 1135,
+          "definition": "effective_month: Mapped[str | None] = mapped_column(\n        String(7), nullable=True, comment=\"生效月 YYYY-MM\",\n    )"
+        },
+        {
+          "field": "prorate_mode",
+          "line": 1138,
+          "definition": "prorate_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"natural_day\", server_default=\"natural_day\",\n        comment=\"入离职/调转折算：natural_day按自然日\",\n    )"
+        },
+        {
+          "field": "settle_mode",
+          "line": 1142,
+          "definition": "settle_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"current\", server_default=\"current\",\n        comment=\"转薪资结算周期：current当前周期/previous上周期/before_n前N周期\",\n    )"
+        },
+        {
+          "field": "settle_n",
+          "line": 1146,
+          "definition": "settle_n: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"settle_mode=before_n 的 N\",\n    )"
+        },
+        {
+          "field": "overtime_out_mode",
+          "line": 1149,
+          "definition": "overtime_out_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"to_salary\", server_default=\"to_salary\",\n        comment=\"累计超时工时：to_salary全部转薪资/to_comp全部转调休/split限额拆分\",\n    )"
+        },
+        {
+          "field": "split_salary_hours",
+          "line": 1153,
+          "definition": "split_salary_hours: Mapped[Decimal | None] = mapped_column(\n        Numeric(6, 1), nullable=True, comment=\"split：限最多 N 小时优先转薪资\",\n    )"
+        },
+        {
+          "field": "split_comp_hours",
+          "line": 1156,
+          "definition": "split_comp_hours: Mapped[Decimal | None] = mapped_column(\n        Numeric(6, 1), nullable=True, comment=\"split：限最多 N 小时转调休，剩余结转下周期\",\n    )"
+        },
+        {
+          "field": "day_hours_ratio",
+          "line": 1159,
+          "definition": "day_hours_ratio: Mapped[Decimal | None] = mapped_column(\n        Numeric(4, 1), nullable=True, comment=\"折算比例：一天折算为 N 小时\",\n    )"
+        },
+        {
+          "field": "under_hours_mode",
+          "line": 1162,
+          "definition": "under_hours_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"ignore\", server_default=\"ignore\",\n        comment=\"不足工时：ignore不处理/defer挂账/comp_offset调休抵扣/comp_offset_overdraft透支\",\n    )"
+        },
+        {
+          "field": "defer_max_hours",
+          "line": 1166,
+          "definition": "defer_max_hours: Mapped[Decimal | None] = mapped_column(\n        Numeric(6, 1), nullable=True, comment=\"defer：最多可挂账小时\",\n    )"
+        },
+        {
+          "field": "holiday_hours_mode",
+          "line": 1169,
+          "definition": "holiday_hours_mode: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"natural_day\", server_default=\"natural_day\",\n        comment=\"节假日工时归属：natural_day按自然日拆分/schedule_day归属于排班日\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            807,
+            856,
+            870,
+            900,
+            932
+          ]
+        }
+      ]
+    },
+    {
+      "model": "OutingRule",
+      "line": 1175,
+      "fields": [
+        {
+          "field": "id",
+          "line": 1184,
+          "definition": "id: Mapped[int] = mapped_column(Integer, primary_key=True)"
+        },
+        {
+          "field": "name",
+          "line": 1185,
+          "definition": "name: Mapped[str] = mapped_column(String(64), nullable=False)"
+        },
+        {
+          "field": "kind",
+          "line": 1186,
+          "definition": "kind: Mapped[str] = mapped_column(\n        String(8), nullable=False, comment=\"trip出差/outing外出\",\n    )"
+        },
+        {
+          "field": "scope_type",
+          "line": 1189,
+          "definition": "scope_type: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"all\", server_default=\"all\",\n        comment=\"all全体/employee/position/department\",\n    )"
+        },
+        {
+          "field": "scope_values",
+          "line": 1193,
+          "definition": "scope_values: Mapped[str | None] = mapped_column(Text, nullable=True)"
+        },
+        {
+          "field": "status",
+          "line": 1194,
+          "definition": "status: Mapped[str] = mapped_column(\n        String(16), nullable=False, default=\"active\", server_default=\"active\",\n    )"
+        },
+        {
+          "field": "min_minutes",
+          "line": 1197,
+          "definition": "min_minutes: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"最小时长（分钟）\",\n    )"
+        },
+        {
+          "field": "step_minutes",
+          "line": 1200,
+          "definition": "step_minutes: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"步长（分钟）\",\n    )"
+        },
+        {
+          "field": "max_minutes",
+          "line": 1203,
+          "definition": "max_minutes: Mapped[int | None] = mapped_column(\n        Integer, nullable=True, comment=\"最大时长（分钟）\",\n    )"
+        },
+        {
+          "field": "punch_required",
+          "line": 1206,
+          "definition": "punch_required: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"申请区间包含上班/下班时需打卡\",\n    )"
+        },
+        {
+          "field": "count_rest_days",
+          "line": 1210,
+          "definition": "count_rest_days: Mapped[bool] = mapped_column(\n        Boolean, nullable=False, default=False, server_default=\"false\",\n        comment=\"时长计算包含休息日\",\n    )"
+        }
+      ],
+      "direct_references": [
+        {
+          "file": "apps/api/app/api/attendance_settings.py",
+          "lines": [
+            944,
+            971,
+            982,
+            1000
+          ]
+        }
+      ]
+    }
+  ],
+  "source_hashes": {
+    "apps/api/app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "apps/api/app/api/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "apps/api/app/api/attendance.py": "64cca78b37f023ac351ad3cc4210501e0218f4439280469a5ca584c488c0916a",
+    "apps/api/app/api/attendance_schedule.py": "597860174d9a8661606b0338d00a05b904e886578210abac69335a2f6a47d366",
+    "apps/api/app/api/attendance_settings.py": "df041504bb00d7044e2c5f30a0a3f2df29a26a2eb910d8c080bdee40c480ca5a",
+    "apps/api/app/api/auth.py": "fd9e1a451acfbcb24adfaa230616ecf3eb6c66fa6a0241b4271fb6b3c53d1626",
+    "apps/api/app/api/deps.py": "53baf860552f45309cdb0e2d730dcff444d1ee74247a35e667da18609c4d178c",
+    "apps/api/app/api/employee.py": "bd94737952726f71420f05b5242deb74da4a1076e56391aabb56db27876edcbb",
+    "apps/api/app/api/flow.py": "13e20e2d78150bf19d006c30effc9fbbed8afe59f4798b0c22dd6494f32f2014",
+    "apps/api/app/api/hr.py": "de9b51c2eba48ff14f889fffcc85e48ba43910a8e627031aaa61b6d0f21b083d",
+    "apps/api/app/api/insurance.py": "0ac145f87a7443adcb60e9e6c23f0242496b6af58afe04cf110e630ca5c2d7ba",
+    "apps/api/app/api/leave_actions.py": "2ea67260c37686b63543f9b05846c8d2aaa2e56b27899f584d378aebfa11e876",
+    "apps/api/app/api/org.py": "6936b20dafce59b548ed1a379a21f80198abea34537219d38b3d0faa8c67ce24",
+    "apps/api/app/api/payroll.py": "a7734a014b16498d54a7d0dcaa5feea9d614fdb35e50df57855ac0c0efbe7829",
+    "apps/api/app/api/rbac.py": "5f165f286ca92e20cc9cfd5fcc0ea47709b29488f960eb216dfe05921e117943",
+    "apps/api/app/api/scheduling.py": "14db4b7231713af1b51dee532c31baa1cf5abb27a71bb748846520731abc9f94",
+    "apps/api/app/api/training.py": "885825059fbb795d2dae6964ad3f79191fafdfbd89fa923786027e17d8c9cd48",
+    "apps/api/app/core/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "apps/api/app/core/cache.py": "178ccb35091811656434e5c6398bf9c564377714ece8b15f369bf349179a93bb",
+    "apps/api/app/core/config.py": "c9c7a12bbfa1d138c25c9039c37f693a22c78dad973f05243bfebc6c8bd3893d",
+    "apps/api/app/core/db.py": "3b8ba9128b3acd2caac2c9c248b7d0f15150b4beb1cb87aeb253ae42969ca61d",
+    "apps/api/app/core/logging.py": "9f4dd2eee4d0e30b6c32b9123a60c4f743fc215acf14286f6a2c787b16acc5a1",
+    "apps/api/app/core/login_access.py": "9c566d1ae4efaee4dae8f060a4ba1f7dc897fc647ac36276f9b175c6ea86c3e8",
+    "apps/api/app/core/security.py": "2e9d2996501192f55a0f51fc5814205d45108c7dd79b47dc491070e8f2c913c8",
+    "apps/api/app/core/session.py": "3459fcd3eaff34aa79cd50f8ce36a71cd18d71bfc2ffa67e7b4e5b6af91f897b",
+    "apps/api/app/main.py": "21d76c8f8e307e9ca8a647ea4c1e32a79c07db77ece0a12771a45df70370a19d",
+    "apps/api/app/models/__init__.py": "14cd73c20aee9bb57089fe46f34c0a4aeca53ec5812137ce4b76cebd8a8e17d4",
+    "apps/api/app/models/approval.py": "cb60da5d9881482ff91a792756cf11e73a532226bbf8606b818d99b6adbddcea",
+    "apps/api/app/models/attendance.py": "0fcaa99a3c922723e0b48fdc39ae3966f563b8e286e9044d38f605eea021eb6b",
+    "apps/api/app/models/base.py": "c200e5f2068c8d3d6a1b8776712ef6da209f94b73c06dade2a25cd5629ff1582",
+    "apps/api/app/models/hr.py": "195d8cf97dfee571c9c99dc1424f79afd2ed86c6c96e27de8f400490a70f4a79",
+    "apps/api/app/models/insurance.py": "9a6ebb723e51ee27e4875315132db7f185db3f5830520ea18af48e9d124cf044",
+    "apps/api/app/models/payroll.py": "c23fb73d10c515c1dfcbfd10884eeb178ce61444e79de78037e709d1ea369a60",
+    "apps/api/app/models/system.py": "9bfd797a2176ca9b606bb76906f0601141773ea2041fabba9bc90de55fb60cd0",
+    "apps/api/app/models/training.py": "c1096140a2cb552e56d449d74d26df046d3a2642466fc71e5d40e623be074769",
+    "apps/api/app/schemas/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "apps/api/app/services/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "apps/api/app/services/approval_completion.py": "0c9db51e2c9a9932c86cef64af1e73c81999af7604509b8adcfb71de87e37a5e",
+    "apps/api/app/services/approval_flow.py": "ec2d2460a996aa2a1996361b053121246c3b57cd33c97043627a9e58d0dbd2b7",
+    "apps/api/app/services/approval_quorum.py": "6530acc5879c1536127e6dbd9a8afab29cb4274a9dd72d3f0b0b255f087f37e7",
+    "apps/api/app/services/approval_routing.py": "6d2465acafd0f382e633c5e46e4ab8b21ab7dd78737c63217b3ad7c459ef8bff",
+    "apps/api/app/services/approval_runtime.py": "f4e58f786305504ee6a1bfacdc414a784c2396235558a223d93cb9d1d5e78961",
+    "apps/api/app/services/approval_template.py": "d26a8a3add349b0454fcad0f8913fa45b58b52f05a77f9ca64116546bc995bdb",
+    "apps/api/app/services/attendance_calc.py": "17beb4a57088020361ad8193519c3f0e65f160a7ab4afe7c5f8f1f2b9144c9ba",
+    "apps/api/app/services/attendance_freshness.py": "a09e686ad1a6d49add2e4239cc4d9d1ef23a29bf48de26b3d3246063ff472d07",
+    "apps/api/app/services/attendance_import.py": "ba00d3226eb16060d09135146e74216db9a75488ce84a7b866219a9ef4626b83",
+    "apps/api/app/services/attendance_inputs.py": "72dccdfd057020fa5d3ca7713a6a887880c0cbe95b550ffcf58ee3b5c56b19e8",
+    "apps/api/app/services/attendance_rules.py": "3ac047a93d122c872156621ffe9f6a89061182cea91e9c8a54ac9c86a70d14b9",
+    "apps/api/app/services/employee_access.py": "089e3ff4dacfe475caf1e4823951c964da355112bf6c56c7f26a5a27f50a1366",
+    "apps/api/app/services/exam_generator.py": "12ec16992a2c09acb4d692a242f18bfd7c7c1eda4bd2ddf12d131e6b7937d7db",
+    "apps/api/app/services/expr.py": "72c632cb46f4e742bf0a0a0198f6bae0a404fabcb5e08755aa79c223d320af50",
+    "apps/api/app/services/external_import_auth.py": "9b7cd81f98ec9784fc818e3a6e9f32034d609a1678b466c4d37392b701e0612d",
+    "apps/api/app/services/hr_lifecycle.py": "dc8263a90089dfecca643b9eeb20f0a91bbbfde5ed647c3f081827bfb4ff8d57",
+    "apps/api/app/services/insurance.py": "de4e2f0c47b29fe219577a23954eaad65bdd8ac4d8fe10271fbeea216b242a75",
+    "apps/api/app/services/leave_charge.py": "d8f7e0f5d331868cb7ce523e11d676f4f7e7b03432fa4cacfb36cb020c774108",
+    "apps/api/app/services/leave_quota.py": "3aa6c5d25085de223f28acee35465a4ecd7c20c25ec02665b9d9aef71e512d5e",
+    "apps/api/app/services/leave_reconciliation.py": "7298941dbbe0299d9347273d150735a106776d292b5aa660812a55647aa2a0de",
+    "apps/api/app/services/leave_usage.py": "b9884eea8636bcba324c4d839179b31bd6abecb19d5e35f004db5d6ae9c409e4",
+    "apps/api/app/services/leave_work_minutes.py": "64611f380b47660cb1dc0530c4cbb8dc71e1161f5d2aeef2de5aff0b4d0ebcae",
+    "apps/api/app/services/org_tree.py": "e7278afd85cac3cb3fb3c71c1846a1f22888968c3171d0b9a23316441d9abfc9",
+    "apps/api/app/services/overtime_engine.py": "b4c7bc38aebe3a4c37aec60f3a12fea0d4d4b477d3aa734db18667e3db275554",
+    "apps/api/app/services/payroll_basis.py": "4e5cd6a27ab590bf55020ccd683fddffbd574662201efcb3787891ea0ca54fd5",
+    "apps/api/app/services/payroll_calc.py": "e7d0d885448991ddbcfe52330603cd43310c8b67f37000f5c387d944e808397f",
+    "apps/api/app/services/payroll_inputs.py": "24856d86347af140136f8a48d1e1472d0e05bc1063cb1a5067f7e0f54a5128fc",
+    "apps/api/app/services/payroll_insurance.py": "6fd06db636456ff614bf0c94d0d3d7cf8f1da2123343942e4251fa1efac04041",
+    "apps/api/app/services/payroll_payslip.py": "c352540d9b247c1f1f86a3a4020bec79b5ff140a430da8b583856f42273cd3df",
+    "apps/api/app/services/payroll_state.py": "e8a67a131a5a539bb65237ff446f654fb78bdbe2e8d744d92546521d6956aeeb",
+    "apps/api/app/services/payroll_tax.py": "dd244c473bbf0fcbf1b3f2214bce7e288d19dcb13dc3c54f3e19902d829d798a",
+    "apps/api/app/services/permissions.py": "6c7550c6c9672a541f18284eee1280cb6fb5b010c170ee260f119c55efc950cf",
+    "apps/api/app/services/punch_import.py": "8527a3ee370cc9af1c361344e7dc7b79f4f6f7f9a36a5275b28178a3eb1411b4",
+    "apps/api/app/services/request_contract.py": "7c33a154d8912559975a92183b33a8168459befa78fe54c6bd4ca1c424f99494",
+    "apps/api/app/services/scheduling.py": "e7b0ebd79c53da1cfa32eca3a4e40689801d51c727d19f8951eda9337ef5a3af",
+    "apps/api/app/services/settings_access.py": "6960eb862e8cac06857bb2585fc382f53e0b7fe9f88c182536c36057ede2f5af"
+  }
+}

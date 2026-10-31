@@ -1,0 +1,85 @@
+{
+  "mode": "READ ONLY",
+  "configuration_counts": {
+    "AttendanceShift": {
+      "total": 2,
+      "status_counts": {
+        "active": 2
+      }
+    },
+    "HolidayCalendar": {
+      "total": 4
+    },
+    "AttendanceRule": {
+      "total": 0,
+      "status_counts": {}
+    },
+    "OvertimeRule": {
+      "total": 3,
+      "status_counts": {
+        "active": 1,
+        "disabled": 2
+      }
+    },
+    "WorkCalendar": {
+      "total": 4
+    },
+    "AttendanceGroup": {
+      "total": 1,
+      "status_counts": {
+        "active": 1
+      }
+    },
+    "PunchMethod": {
+      "total": 2
+    },
+    "MakeupRule": {
+      "total": 1,
+      "status_counts": {
+        "active": 1
+      }
+    },
+    "AttendancePeriod": {
+      "total": 1,
+      "status_counts": {
+        "active": 1
+      },
+      "locked_count": 0
+    },
+    "ExceptionAlertRule": {
+      "total": 1
+    },
+    "ScheduleCompliance": {
+      "total": 1,
+      "status_counts": {
+        "active": 1
+      }
+    },
+    "AttendanceExempt": {
+      "total": 1
+    },
+    "ComprehensiveHoursRule": {
+      "total": 1,
+      "status_counts": {
+        "active": 1
+      }
+    },
+    "OutingRule": {
+      "total": 1,
+      "status_counts": {
+        "active": 1
+      }
+    },
+    "LeaveType": {
+      "total": 10,
+      "status_counts": {
+        "active": 10
+      }
+    }
+  },
+  "migration": "0023_attendance_inputs",
+  "shift_offset_nonzero": 1,
+  "daily_rule_versions": {
+    "null": 213
+  }
+}

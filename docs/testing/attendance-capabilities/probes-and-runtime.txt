@@ -1,0 +1,44 @@
+{
+  "mode": "PURE FUNCTIONS / NO DATABASE",
+  "probes": [
+    {
+      "name": "同一班次日期偏移转换",
+      "result": "DIFFERENT",
+      "daily_work_intervals": [
+        [
+          540,
+          720
+        ],
+        [
+          780,
+          1080
+        ]
+      ],
+      "quota_work_intervals": [
+        [
+          1980,
+          2160
+        ],
+        [
+          2220,
+          2520
+        ]
+      ],
+      "meaning": "日报转换未使用日期偏移，额度转换使用；不推定用户允许的班次口径"
+    },
+    {
+      "name": "加班规则空范围",
+      "result": "NO MATCH",
+      "meaning": "数据库注释写空=全部，纯函数空范围不命中；尚未接入重算"
+    },
+    {
+      "name": "加班规则同级冲突",
+      "result": "LOWEST ID",
+      "meaning": "取最早ID而非拒绝冲突；尚未接入重算"
+    }
+  ]
+}
+/hrms-api-1 sha256:82ee3d4472199db00931b6a27c61a72ea1893c9cc28aebf994bdbd6dad68bacf healthy
+/hrms-web-1 sha256:4306bed4d701cc5b4a2ad884fc5f8e80ed9af09a13154f3baa8502469c0d1bf8 healthy
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}active
+b93227c2bdddd65be971f21fe53d8a3ec487550e3b51d7815ec536c06512daeb running
