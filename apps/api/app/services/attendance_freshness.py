@@ -11,6 +11,11 @@ class AttendanceInputError(ValueError):
     pass
 
 
+async def lock_sources(db):
+    # 计算/算薪与排班、班次、节假日、导入共用闸门，先于员工锁。
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('hrms-attendance-inputs'))"))
+
+
 async def lock_employees(db, ids):
     return (await db.execute(select(Employee).where(Employee.id.in_(set(ids))).order_by(
         Employee.id).with_for_update().execution_options(populate_existing=True))).scalars().all()
@@ -59,11 +64,15 @@ def revision(changes, employee_id, day):
     return max((c.id for c in changes if c.employee_id == employee_id and c.start_date <= day <= c.end_date), default=0)
 
 
-def row_status(row, changes):
+def row_status(row, changes, inputs=None):
     if row.basis_event_id is None:
         return '旧考勤尚未核对计算依据，请重新计算'
     if row.basis_event_id != revision(changes, row.employee_id, row.work_date):
         return '请假已变化，请重新计算考勤'
+    if row.input_signature is None:
+        return '旧考勤尚未核对输入资料，请重新计算'
+    if inputs is not None and row.input_signature != inputs.get((row.employee_id,row.work_date)):
+        return '排班、班次、节假日或打卡已变化，请重新计算考勤'
     return None
 
 
@@ -72,8 +81,12 @@ async def status(db, ids, start, end):
         DailyAttendance.employee_id.in_(ids), DailyAttendance.work_date >= start,
         DailyAttendance.work_date <= end).execution_options(populate_existing=True))).scalars().all()
     changes = await events(db, ids, start, end)
-    pending = {(r.employee_id,r.work_date): row_status(r,changes) for r in rows if row_status(r,changes)}
+    from app.services.attendance_inputs import signatures
+    inputs,active=await signatures(db,ids,start,end)
+    pending = {(r.employee_id,r.work_date): row_status(r,changes,inputs) for r in rows if row_status(r,changes,inputs)}
     present = {(r.employee_id,r.work_date) for r in rows}
+    for key in active-present:
+        pending[key]='已有排班或打卡，该日期尚无考勤结果，请重新计算'
     for c in changes:
         day = max(start,c.start_date)
         while day <= min(end,c.end_date):
@@ -83,7 +96,7 @@ async def status(db, ids, start, end):
     return rows, pending
 
 
-FIELDS = ('id','work_date','basis_event_id','shift_id','standard_minutes','actual_minutes',
+FIELDS = ('id','work_date','basis_event_id','input_signature','shift_id','standard_minutes','actual_minutes',
           'workday_ot_minutes','restday_ot_minutes','holiday_ot_minutes','late_minutes',
           'early_leave_minutes','is_absent','is_missing_punch','exceptions','leave_minutes','rule_version')
 
@@ -108,7 +121,7 @@ async def snapshot(db, employee_id, start, end):
             raise AttendanceInputError(f'{day}缺少考勤结果，请先补齐在职期间每天的工作班或休息班并重算，再试算工资')
         day += timedelta(days=1)
     values = [[str(getattr(r,k)) for k in FIELDS] for r in sorted(rows,key=lambda r:r.work_date)]
-    return {'version':1,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
+    return {'version':2,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
 
 
 async def detail_status(db, detail, start, end):

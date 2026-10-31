@@ -115,6 +115,7 @@ class DailyAttendance(Base, TimestampMixin):
     work_date: Mapped[date] = mapped_column(Date, nullable=False)
 
     basis_event_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    input_signature: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     shift_id: Mapped[int | None] = mapped_column(
         ForeignKey("attendance_shift.id", ondelete="SET NULL"), nullable=True
@@ -629,6 +630,7 @@ class AttendanceMonthSummary(Base, TimestampMixin):
     leave_days_by_type: Mapped[str | None] = mapped_column(
         Text, nullable=True, comment='按假别请假天数字典 JSON {"annual":1.5,...}'
     )
+    input_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     calculated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

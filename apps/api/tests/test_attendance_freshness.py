@@ -116,6 +116,7 @@ async def test_night_tail_also_marks_previous_work_date(basis):
     shift=await s.db.get(AttendanceShift,s.shiftid)
     shift.start_minute=1320;shift.end_minute=420;shift.break_start_minute=120;shift.break_end_minute=180
     await s.db.commit()
+    assert (await s.recalc()).status_code==200
     r=await s.client.post('/api/v1/attendance/leaves',json={'employee_id':s.eid,'leave_type':'personal','start_date':'2026-10-21','end_date':'2026-10-21','start_minute':180,'end_minute':300,'leave_days':1})
     assert r.status_code==201,r.text
     r=await s.client.get('/api/v1/attendance/recalculation-status',params={'start_date':'2026-10-19','end_date':'2026-10-22','employee_id':s.eid})

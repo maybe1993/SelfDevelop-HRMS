@@ -683,6 +683,8 @@ async def calculate(
     # 幂等：同 (方案, 期间, 版本) 返回既有任务
     key = idempotency_key(scheme.id, payload.period, "v1")
     from app.services.attendance_freshness import lock_payroll_key, lock_employees, checked_snapshot
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     await lock_payroll_key(db, key)
     employees = await lock_employees(db, [e.id for e in employees])
     task = (
@@ -1002,6 +1004,8 @@ async def lock_task(
     task = await _accessible_task(db, principal, access, task_id)
 
     from app.services.attendance_freshness import lock_payroll_key, lock_employees, detail_status
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     await lock_payroll_key(db, task.idempotency_key)
     ids = list((await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id==task.id))).scalars())
     await lock_employees(db, ids)

@@ -1,0 +1,64 @@
+"""核对当前日报实际使用的输入；名称、备注和导入回执不参与计算摘要。"""
+import hashlib
+import json
+from datetime import timedelta
+from decimal import Decimal
+from sqlalchemy import select
+from app.models.attendance import AttendanceShift, ShiftSchedule, HolidayCalendar, PunchRecord, LeaveRecord
+
+SHIFT_FIELDS = ('id','status','shift_kind','start_minute','end_minute','start_day_offset',
+                'end_day_offset','break_start_minute','break_end_minute','segments_json',
+                'late_tolerance_minutes','early_tolerance_minutes','flexible_minutes')
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
+
+
+async def signatures(db, ids, start, end):
+    ids=sorted(set(ids))
+    schedules=(await db.execute(select(ShiftSchedule).where(
+        ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=start,ShiftSchedule.work_date<=end
+    ).execution_options(populate_existing=True))).scalars().all()
+    shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_(
+        {s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
+    shift_map={s.id:{f:getattr(s,f) for f in SHIFT_FIELDS} for s in shifts}
+    schedule_map={(s.employee_id,s.work_date):s.shift_id for s in schedules}
+    holidays=dict((await db.execute(select(HolidayCalendar.holiday_date,HolidayCalendar.kind).where(
+        HolidayCalendar.holiday_date>=start,HolidayCalendar.holiday_date<=end))).all())
+    punches=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),
+        PunchRecord.work_date>=start,PunchRecord.work_date<=end).execution_options(populate_existing=True))).scalars().all()
+    punch_map={}
+    for p in punches:
+        punch_map.setdefault((p.employee_id,p.work_date),[]).append(
+            [p.source_system,p.external_id,p.punch_type,p.punch_minute])
+    active=set(schedule_map)|set(punch_map)
+    out={}
+    day=start
+    while day<=end:
+        for eid in ids:
+            key=(eid,day);sid=schedule_map.get(key)
+            out[key]=digest([sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))])
+        day+=timedelta(days=1)
+    return out,active
+
+
+async def month_snapshot(db, employee_id, start, end):
+    from app.services.attendance_freshness import snapshot
+    attendance=await snapshot(db,employee_id,start,end)
+    leaves=(await db.execute(select(LeaveRecord).where(LeaveRecord.employee_id==employee_id,
+        LeaveRecord.status=='approved',LeaveRecord.start_date<=end,LeaveRecord.end_date>=start
+    ).order_by(LeaveRecord.id).execution_options(populate_existing=True))).scalars().all()
+    return {'version':1,'attendance':attendance,'leaves':digest([
+        [r.id,r.leave_type,r.start_date,r.end_date,r.start_minute,r.end_minute,str(Decimal(str(r.leave_days)).normalize())] for r in leaves])}
+
+
+async def month_status(db,row,start,end):
+    from app.services.attendance_freshness import AttendanceInputError
+    if row.input_snapshot is None:
+        return '旧月报未保存计算依据，请先重算考勤，再刷新月报'
+    try:current=await month_snapshot(db,row.employee_id,start,end)
+    except AttendanceInputError as exc:return str(exc)
+    if current!=row.input_snapshot:
+        return '考勤或请假资料已变化，请刷新月报'
+    return None

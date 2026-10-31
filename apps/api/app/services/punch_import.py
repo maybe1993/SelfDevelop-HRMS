@@ -16,7 +16,9 @@ async def persist_import(db,payload,mapping,*,access=None,submitted_by=None):
     if payload.mapping_version!='v1':raise ApiError('IMPORT_MAPPING_INVALID','暂不支持这个字段对应版本，请使用v1',422)
     if not payload.source_system.strip() or not payload.client_batch_no.strip():
         raise ApiError('IMPORT_INPUT_INVALID','来源和批次号不能为空',422)
-    # 同来源串行处理，避免并发批次同时检查同一记录后竞争写入；不同来源互不阻塞。
+    # 导入与计算先共用输入闸门，再按来源核对批次，避免检查和保存之间资料变化。
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     lock=int.from_bytes(hashlib.sha256(('hrms-punch-import:'+payload.source_system).encode()).digest()[:8], 'big',signed=True)
     await db.execute(text('SELECT pg_advisory_xact_lock(:key)'),{'key':lock})
     stmt=select(Employee).where(Employee.status!='left')

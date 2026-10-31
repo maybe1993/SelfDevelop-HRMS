@@ -1,0 +1,14 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "browser": "本地 Safari",
+  "screenshot_pixels": [2880, 1600],
+  "zoom": "沿用原设置，未独立测量百分比",
+  "demo_accounts": ["admin", "E002"],
+  "formal_accounts": ["admin", "E002"],
+  "demo_actions": ["CSV上传及导入", "月报过期拦截", "员工待更新提示", "工资试算过期拦截", "整月考勤重算", "月报刷新", "工资重新试算", "员工更新后回读"],
+  "formal_read_only": true,
+  "browser_lock_test": "NOT VERIFIED",
+  "browser_lock_reason": "自动审批拒绝点击锁定，要求用户接管；未绕过",
+  "emp01_approval": "本轮无审批修改，未操作",
+  "other_sizes": "NOT VERIFIED"
+}

@@ -1,0 +1,15 @@
+request-contract-demo-proxy
+request-contract-demo-web
+request-contract-demo-api
+request-contract-demo-pg
+request-contract-demo-redis
+request-contract-demo-net
+request-contract-demo-entry
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}hrms-api-1 Up 2 minutes (healthy)
+hrms-web-1 Up 2 minutes (healthy)
+hrms-postgres-1 Up 3 days (healthy)
+hrms-redis-1 Up 3 days (healthy)
+hrms-nginx-1 Up 3 weeks (healthy)
+new-api-for-dev Up 3 weeks
+
+本地说明：自有Safari隔离标签页已关闭；本地临时口令及CSV已删除，自建SSH转发进程已关闭。

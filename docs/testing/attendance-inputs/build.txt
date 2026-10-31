@@ -1,0 +1,171 @@
+源码清单核对通过
+time="2026-10-31T21:08:39+08:00" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [api internal] load build definition from api.Dockerfile
+#1 transferring dockerfile: 3.20kB done
+#1 DONE 0.0s
+
+#2 [web internal] load build definition from web.Dockerfile
+#2 transferring dockerfile: 1.30kB done
+#2 DONE 0.0s
+
+#3 [web internal] load metadata for docker.io/library/nginx:1.27-alpine
+#3 DONE 0.1s
+
+#4 [api internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 0.1s
+
+#5 [web internal] load metadata for docker.io/library/node:22-alpine
+#5 DONE 0.1s
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 833B done
+#6 DONE 0.0s
+
+#7 [web internal] load .dockerignore
+#7 transferring context: 833B done
+#7 DONE 0.0s
+
+#8 [api internal] load build context
+#8 transferring context: 984.27kB 0.0s done
+#8 DONE 0.0s
+
+#9 [api builder 1/6] FROM docker.io/library/python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d
+#9 resolve docker.io/library/python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d 0.0s done
+#9 DONE 0.0s
+
+#10 [web builder 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#10 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#10 DONE 0.0s
+
+#11 [web runtime 1/5] FROM docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+#11 resolve docker.io/library/nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 0.0s done
+#11 DONE 0.0s
+
+#12 [web internal] load build context
+#12 transferring context: 42.89kB done
+#12 DONE 0.0s
+
+#13 [api runtime 3/9] RUN apt-get update && apt-get install -y --no-install-recommends         curl tzdata     && rm -rf /var/lib/apt/lists/*
+#13 CACHED
+
+#14 [api builder 6/6] RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+#14 CACHED
+
+#15 [api builder 3/6] WORKDIR /build
+#15 CACHED
+
+#16 [api builder 2/6] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g;             s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null ||     sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g' /etc/apt/sources.list
+#16 CACHED
+
+#17 [api runtime 2/9] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g;             s|security.debian.org/debian-security|mirrors.aliyun.com/debian-security|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+#17 CACHED
+
+#18 [api runtime 5/9] WORKDIR /app
+#18 CACHED
+
+#19 [api runtime 4/9] RUN groupadd --system app && useradd --system --gid app --home /app app
+#19 CACHED
+
+#20 [api builder 5/6] COPY apps/api/requirements.txt ./requirements.txt
+#20 CACHED
+
+#21 [api builder 4/6] RUN apt-get update && apt-get install -y --no-install-recommends         build-essential libpq-dev     && rm -rf /var/lib/apt/lists/*
+#21 CACHED
+
+#22 [api runtime 6/9] COPY --from=builder /install /usr/local
+#22 CACHED
+
+#23 [web builder 2/6] WORKDIR /build
+#23 CACHED
+
+#24 [web builder 3/6] COPY apps/web/package.json ./
+#24 CACHED
+
+#25 [web builder 4/6] RUN npm install --no-audit --no-fund
+#25 CACHED
+
+#26 [web builder 5/6] COPY apps/web/ .
+#26 DONE 0.1s
+
+#27 [api runtime 7/9] COPY apps/api/app ./app
+#27 DONE 0.1s
+
+#28 [api runtime 8/9] COPY apps/api/alembic.ini ./alembic.ini
+#28 DONE 0.0s
+
+#29 [api runtime 9/9] COPY apps/api/alembic ./alembic
+#29 DONE 0.0s
+
+#30 [api] exporting to image
+#30 exporting layers 0.1s done
+#30 exporting manifest sha256:af658d15bba34c94dfe2777a53c6f964cd9aef9673afb3ab39c2283f8767f798 done
+#30 exporting config sha256:b69b1e81b18d4167de65f9ac779c4315fa7dcb54fa367fecd5323687faba7552 done
+#30 exporting attestation manifest sha256:357726fd012778a232aa13d10050f855db5c26ed51ff069d51f521f3d6e7334a 0.0s done
+#30 exporting manifest list sha256:82ee3d4472199db00931b6a27c61a72ea1893c9cc28aebf994bdbd6dad68bacf done
+#30 naming to docker.io/library/hrms-api:inputs-7e39b9d-20261031-r1 done
+#30 unpacking to docker.io/library/hrms-api:inputs-7e39b9d-20261031-r1 0.1s done
+#30 DONE 0.2s
+
+#31 [api] resolving provenance for metadata file
+#31 DONE 0.0s
+
+#32 [web builder 6/6] RUN npm run build
+#32 0.592 
+#32 0.592 > hrms-web@0.1.0 build
+#32 0.592 > tsc -b && vite build
+#32 0.592 
+#32 9.335 vite v6.4.3 building for production...
+#32 9.424 transforming...
+#32 28.04 ✓ 3066 modules transformed.
+#32 28.75 rendering chunks...
+#32 28.82 [plugin vite:reporter] 
+#32 28.82 (!) /build/src/api/client.ts is dynamically imported by /build/src/components/AppShell.tsx but also statically imported by /build/src/App.tsx, /build/src/api/attendance.ts, /build/src/api/hr.ts, /build/src/api/insurance.ts, /build/src/api/payroll.ts, /build/src/api/portal.ts, /build/src/api/schedule.ts, /build/src/api/scheduling.ts, /build/src/api/training.ts, /build/src/components/States.tsx, /build/src/pages/AttendanceSettingsPage.tsx, /build/src/pages/ChangePasswordPage.tsx, /build/src/pages/ContractManagePage.tsx, /build/src/pages/DashboardPage.tsx, /build/src/pages/DepartmentsPage.tsx, /build/src/pages/EmployeesPage.tsx, /build/src/pages/FlowConfigPage.tsx, /build/src/pages/HrRosterPage.tsx, /build/src/pages/InsurancePage.tsx, /build/src/pages/LoginPage.tsx, /build/src/pages/OvertimeRulePage.tsx, /build/src/pages/RbacPage.tsx, /build/src/pages/TrainingPage.tsx, dynamic import will not move module into another chunk.
+#32 28.82 
+#32 29.15 computing gzip size...
+#32 29.19 dist/index.html                     0.56 kB │ gzip:   0.34 kB
+#32 29.19 dist/assets/index-D9ov42ta.css      0.31 kB │ gzip:   0.23 kB
+#32 29.19 dist/assets/react-CUbahAl8.js     163.86 kB │ gzip:  53.64 kB
+#32 29.19 dist/assets/index-B9h8B722.js     330.37 kB │ gzip:  91.75 kB
+#32 29.19 dist/assets/antd-DIdkk-LS.js    1,192.09 kB │ gzip: 371.75 kB
+#32 29.19 
+#32 29.19 (!) Some chunks are larger than 900 kB after minification. Consider:
+#32 29.19 - Using dynamic import() to code-split the application
+#32 29.19 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+#32 29.19 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+#32 29.19 ✓ built in 19.82s
+#32 29.33 npm notice
+#32 29.33 npm notice New major version of npm available! 10.9.9 -> 12.2.1
+#32 29.33 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.1
+#32 29.33 npm notice To update run: npm install -g npm@12.2.1
+#32 29.33 npm notice
+#32 DONE 29.4s
+
+#33 [web runtime 2/5] RUN sed -i 's|deb.debian.org/debian|mirrors.aliyun.com/debian|g'         /etc/apt/sources.list.d/debian.sources 2>/dev/null || true
+#33 CACHED
+
+#34 [web runtime 3/5] RUN test -f /usr/share/zoneinfo/Asia/Shanghai || apk add --no-cache tzdata
+#34 CACHED
+
+#35 [web runtime 4/5] COPY infra/nginx/web.conf /etc/nginx/conf.d/default.conf
+#35 CACHED
+
+#36 [web runtime 5/5] COPY --from=builder /build/dist /usr/share/nginx/html
+#36 DONE 0.0s
+
+#37 [web] exporting to image
+#37 exporting layers 0.1s done
+#37 exporting manifest sha256:6475a774a5e0b468b9e87fee928ac62d47a796c3a87303574a39408dc7fc20b7 done
+#37 exporting config sha256:af03892d8d672a4aaee2d371782509cb07c23cb249a5e7c0483d48907a879b6b done
+#37 exporting attestation manifest sha256:445b7f39758ca06c1b6f053b6e83a31792bdb38fc06a6cf6651bebc809669c7c 0.0s done
+#37 exporting manifest list sha256:4306bed4d701cc5b4a2ad884fc5f8e80ed9af09a13154f3baa8502469c0d1bf8 done
+#37 naming to docker.io/library/hrms-web:inputs-7e39b9d-20261031-r1 done
+#37 unpacking to docker.io/library/hrms-web:inputs-7e39b9d-20261031-r1 0.0s done
+#37 DONE 0.3s
+
+#38 [web] resolving provenance for metadata file
+#38 DONE 0.0s
+ api  Built
+ web  Built
+镜像构建与内容检查通过；尚未切换服务。

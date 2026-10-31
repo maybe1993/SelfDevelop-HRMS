@@ -119,6 +119,8 @@ async def assign_schedule(
     access = await employee_access(db, principal)
     await access.require_ids(db, [i.employee_id for i in payload.items])
 
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     shift_ids = {i.shift_id for i in payload.items}
     shifts = (await db.execute(
         select(AttendanceShift).where(AttendanceShift.id.in_(shift_ids))
@@ -167,6 +169,8 @@ async def cycle_schedule(
     if (payload.end_date - payload.anchor_date).days > 370:
         raise NotFound("单次循环排班最长 370 天，请分段排")
 
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     shift_ids = {s for s in payload.pattern if s is not None}
     shifts = (await db.execute(
         select(AttendanceShift).where(AttendanceShift.id.in_(shift_ids or {-1}))
@@ -209,6 +213,8 @@ async def clear_schedule(
     """清空区间排班（重排前清理）。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     conds = [ShiftSchedule.work_date >= start_date, ShiftSchedule.work_date <= end_date]
     if employee_id is not None:
         conds.append(ShiftSchedule.employee_id == employee_id)
@@ -258,6 +264,8 @@ async def upsert_holidays(
     """批量维护节假日/调休（覆盖写）。kind=holiday 假日 / workday 调休补班。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     for item in payload.items:
         year = item.year or item.holiday_date.year
         stmt = pg_insert(HolidayCalendar).values(
@@ -848,9 +856,14 @@ async def monthly_report(
         .where(*conds)
         .order_by(Employee.employee_no)
     )).all()
+    from app.services.attendance_inputs import month_status
+    from app.services.leave_quota import period_bounds
+    start,end=period_bounds(period)
     items = []
     for s, e, d in rows:
+        needs_refresh=await month_status(db,s,start,end)
         items.append({
+            "needs_refresh": bool(needs_refresh), "refresh_message": needs_refresh,
             "employee_id": s.employee_id,
             "employee_name": e.name,
             "employee_no": e.employee_no,
@@ -888,6 +901,10 @@ async def generate_monthly_report(
 
     from app.services.leave_quota import period_bounds
 
+    from app.services.attendance_freshness import lock_sources, lock_employees
+    from app.models.system import Employee
+    await lock_sources(db)
+    await lock_employees(db, list((await db.execute(select(Employee.id))).scalars()))
     start, end = period_bounds(period)
     day_rows = (await db.execute(
         select(DailyAttendance).where(
@@ -903,9 +920,24 @@ async def generate_monthly_report(
         )
     )).scalars().all()
 
+    # 已有排班或打卡但整月尚无日报的员工，也必须先补齐计算，不能被月报静默漏掉。
+    input_ids = set((await db.execute(select(ShiftSchedule.employee_id).where(
+        ShiftSchedule.work_date >= start, ShiftSchedule.work_date <= end))).scalars())
+    input_ids.update((await db.execute(select(PunchRecord.employee_id).where(
+        PunchRecord.work_date >= start, PunchRecord.work_date <= end))).scalars())
+    target_ids = input_ids | {r.employee_id for r in day_rows} | {r.employee_id for r in leave_rows}
     access = await employee_access(db, principal)
-    await access.require_ids(db, {r.employee_id for r in day_rows} | {r.employee_id for r in leave_rows})
+    await access.require_ids(db, target_ids)
 
+    from app.services.attendance_inputs import month_snapshot
+    from app.services.attendance_freshness import AttendanceInputError
+    from app.api.auth import ApiError
+    try:
+        report_snapshots={eid:await month_snapshot(db,eid,start,end)
+                          for eid in sorted(target_ids)}
+    except AttendanceInputError as exc:
+        await db.rollback()
+        raise ApiError('MONTHLY_ATTENDANCE_NOT_CURRENT',str(exc),status=409)
     # 聚合日表
     agg: dict[int, dict] = {}
     for r in day_rows:
@@ -958,6 +990,7 @@ async def generate_monthly_report(
         a = agg.get(emp_id, {})
         ld = json.dumps(leave_days.get(emp_id, {}), ensure_ascii=False)
         stmt = pg_insert(AttendanceMonthSummary).values(
+            input_snapshot=report_snapshots[emp_id],
             employee_id=emp_id, period=period,
             should_come_days=Decimal(str(a.get("should", 0))),
             actual_days=Decimal(str(a.get("actual_days", 0))),
@@ -969,10 +1002,12 @@ async def generate_monthly_report(
             absent_days=Decimal(str(a.get("absent", 0))),
             missing_punch_days=a.get("missing", 0),
             leave_days_by_type=ld,
-            calculated_at=None,
+            calculated_at=datetime.now().astimezone(),
         ).on_conflict_do_update(
             index_elements=["employee_id", "period"],
             set_={
+                "input_snapshot": pg_insert(AttendanceMonthSummary).excluded.input_snapshot,
+                "calculated_at": pg_insert(AttendanceMonthSummary).excluded.calculated_at,
                 "should_come_days": pg_insert(AttendanceMonthSummary).excluded.should_come_days,
                 "actual_days": pg_insert(AttendanceMonthSummary).excluded.actual_days,
                 "workday_ot_minutes": pg_insert(AttendanceMonthSummary).excluded.workday_ot_minutes,

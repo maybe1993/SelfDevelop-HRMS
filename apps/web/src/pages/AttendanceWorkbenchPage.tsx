@@ -157,7 +157,7 @@ export default function AttendanceWorkbenchPage() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <PageHeader
         title="考勤工作台"
-        description="考勤数据由外部系统导入。请假变化后先重算，再用于工资；工作日和休息日都要先排班。"
+        description="考勤数据由外部系统导入。排班、班次、节假日、打卡或请假变化后先重算，再刷新月报或试算工资；工作日和休息日都要先排班。"
       />
 
       {error !== null && <ErrorState error={error} onRetry={load} />}

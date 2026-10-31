@@ -281,6 +281,8 @@ export interface OvertimeRuleWriteBody {
 }
 
 export interface MonthlyReportRow {
+  needs_refresh?: boolean
+  refresh_message?: string | null
   employee_id: number
   employee_name: string
   employee_no: string

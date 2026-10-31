@@ -197,6 +197,8 @@ async def _create_or_replace_shift(
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
 
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     exists = (
         await db.execute(
             select(AttendanceShift).where(
@@ -313,6 +315,8 @@ async def delete_shift(
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
 
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(AttendanceShift, shift_id)
     if row is None:
         raise NotFound("班次不存在")
@@ -329,6 +333,8 @@ async def enable_shift(
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
 
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(AttendanceShift, shift_id)
     if row is None:
         raise NotFound("班次不存在")
@@ -361,6 +367,8 @@ async def recalculate(
     if payload.end_date < payload.start_date:
         raise NotFound("结束日期不能早于开始日期")
 
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     from app.models.system import Employee
     access = await employee_access(db, principal)
     emp_stmt = select(Employee).where(Employee.status != "left")
@@ -375,6 +383,8 @@ async def recalculate(
     from app.services.attendance_freshness import lock_employees, events, revision
     employees = await lock_employees(db, [e.id for e in employees])
     basis_changes = await events(db, [e.id for e in employees], payload.start_date, payload.end_date)
+    from app.services.attendance_inputs import signatures
+    input_signatures,_=await signatures(db,[e.id for e in employees],payload.start_date,payload.end_date)
     from app.api.attendance_schedule import (
         load_approved_leave_intervals,
         load_day_type_map,
@@ -472,6 +482,7 @@ async def recalculate(
     for emp, day, shift_row, result in calculations:
         stmt = pg_insert(DailyAttendance).values(
             basis_event_id=revision(basis_changes, emp.id, day),
+            input_signature=input_signatures[(emp.id,day)],
             calculated_at=datetime.now(timezone.utc),
             employee_id=emp.id,
             work_date=day,
@@ -493,6 +504,7 @@ async def recalculate(
             index_elements=["employee_id", "work_date"],
             set_={
                 "basis_event_id": stmt.excluded.basis_event_id,
+                "input_signature": stmt.excluded.input_signature,
                 "calculated_at": stmt.excluded.calculated_at,
                 "standard_minutes": stmt.excluded.standard_minutes,
                 "actual_minutes": stmt.excluded.actual_minutes,
@@ -559,12 +571,14 @@ async def list_daily(
 
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id for r in rows], start_date, end_date)
+    from app.services.attendance_inputs import signatures
+    current_inputs,_=await signatures(db,[r.employee_id for r in rows],start_date,end_date)
     return {
         "total": total,
         "items": [
             {
-                "needs_recalculation": bool(row_status(r, changes)),
-                "recalculation_message": row_status(r, changes),
+                "needs_recalculation": bool(row_status(r, changes, current_inputs)),
+                "recalculation_message": row_status(r, changes, current_inputs),
                 "id": r.id,
                 "employee_id": r.employee_id,
                 "work_date": r.work_date.isoformat(),
@@ -645,11 +659,13 @@ async def list_all_records(
 
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id for r, _, _ in rows], start_date, end_date)
+    from app.services.attendance_inputs import signatures
+    current_inputs,_=await signatures(db,[r.employee_id for r, _, _ in rows],start_date,end_date)
     items = []
     for r, e, d in rows:
         items.append({
-            "needs_recalculation": bool(row_status(r, changes)),
-            "recalculation_message": row_status(r, changes),
+            "needs_recalculation": bool(row_status(r, changes, current_inputs)),
+            "recalculation_message": row_status(r, changes, current_inputs),
             "id": r.id,
             "employee_id": r.employee_id,
             "employee_name": e.name,
@@ -810,10 +826,12 @@ async def daily_record_detail(
 
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id], r.work_date, r.work_date)
+    from app.services.attendance_inputs import signatures
+    current_inputs,_=await signatures(db,[r.employee_id],r.work_date,r.work_date)
     return {
         "record": {
-            "needs_recalculation": bool(row_status(r, changes)),
-            "recalculation_message": row_status(r, changes),
+            "needs_recalculation": bool(row_status(r, changes, current_inputs)),
+            "recalculation_message": row_status(r, changes, current_inputs),
             "id": r.id,
             "employee_name": emp.name if emp else None,
             "employee_no": emp.employee_no if emp else None,

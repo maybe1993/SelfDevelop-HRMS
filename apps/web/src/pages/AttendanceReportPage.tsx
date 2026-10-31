@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App, Button, Card, DatePicker, Input, Segmented, Space, Table, Tag, Typography,
+  Alert, App, Button, Card, DatePicker, Input, Segmented, Space, Table, Tag, Typography,
 } from 'antd'
 import { ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -104,6 +104,7 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
   }
 
   const monthlyColumns: ColumnsType<MonthlyReportRow> = [
+    { title: '资料状态', key: 'freshness', width: 180, render: (_, r) => r.needs_refresh ? <Text type="danger">{r.refresh_message}</Text> : <Tag color="green">已按当前资料刷新</Tag> },
     { title: '员工', key: 'emp', width: 140,
       render: (_, r) => (
         <Space size={4}>
@@ -175,7 +176,7 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
       {review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
       <PageHeader
         title="考勤报表"
-        description="考勤月报（员工月度汇总）与假期额度（年度发放/使用/剩余）。月报先点「生成/刷新」从日考勤聚合，可反复执行（幂等）。"
+        description="考勤月报和年度假期额度。请先更新考勤，再生成月报；资料变化后会提示重新刷新。"
       />
       <Space style={{ marginBottom: 16 }} wrap>
         <Segmented
@@ -234,6 +235,8 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
         )}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
+      {view === 'monthly' && rows.some(r => r.needs_refresh) && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
+        message="部分月报需要更新，以下仍为上次保存的结果。" description="先完成对应日期的考勤重算，再点击生成/刷新月报；月报不会自动改变工资。" />}
       <Card>
         {loading ? (
           <LoadingSkeleton />
