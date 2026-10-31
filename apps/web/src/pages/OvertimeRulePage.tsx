@@ -9,6 +9,7 @@
  * - 休息扣除：员工自主/不扣除/直接扣除（班段内/固定时间段/按固定时长满减）
  * - 生效日期：不可早于 3 个月前（后端强校验）
  */
+import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState } from 'react'
 import dayjs from 'dayjs'
 import {
@@ -220,7 +221,7 @@ export default function OvertimeRulePage() {
   const disable = (r: OvertimeRuleRow) => {
     modal.confirm({
       title: `停用加班规则「${r.name}」？`,
-      content: '停用后不再生效（不物理删除）。其适用员工将按优先级回落到其他规则。',
+      content: '将保存为停用状态，保留原设置。目前加班规则尚未接入计算，不会自动按优先级切换其他规则。',
       okText: '停用', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
         try {
@@ -281,7 +282,7 @@ export default function OvertimeRulePage() {
       render: (_, r) => `${fmtMin(r.max_minutes_per_month)} / ${fmtMin(r.max_minutes_per_week)}` },
     { title: '休息扣除', dataIndex: 'rest_deduct_mode', width: 100,
       render: (m: string | undefined) => REST_DEDUCT[m ?? 'none'] ?? m },
-    { title: '生效日', dataIndex: 'effective_date', width: 105,
+    { title: '计划生效日', dataIndex: 'effective_date', width: 105,
       render: (v: string | null) => v ?? '当日' },
     { title: '状态', dataIndex: 'status', width: 75,
       render: (s: string) => (s === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
@@ -307,7 +308,7 @@ export default function OvertimeRulePage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="加班规则"
-        description="对标 i人事 加班规则：不同加班场景各自适用不同规则——时长判定（审批单×打卡交集等 4 种）、取卡范围、归属日（自然日拆分/就近班次等 6 种）、满减休息、适用范围（人员＞职位＞部门，停用自动回落）。"
+        description="保存各类加班规则的设置。当前是否参与计算及尚未支持的内容，见下方说明。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
@@ -317,6 +318,7 @@ export default function OvertimeRulePage() {
           </Space>
         }
       />
+      <AttendanceCapabilityNotice capabilityKey="overtime" />
       <Card>
         {loading ? (
           <LoadingSkeleton />
@@ -345,6 +347,7 @@ export default function OvertimeRulePage() {
         width={720}
         destroyOnClose
       >
+        <AttendanceCapabilityNotice capabilityKey="overtime" />
         <Form form={form} layout="vertical">
           <Tabs
             activeKey={activeTab}
@@ -438,14 +441,14 @@ export default function OvertimeRulePage() {
                         </Form.Item>
                       </Col>
                       <Col span={5}>
-                        <Form.Item name="effective_date" label="生效日期"
+                        <Form.Item name="effective_date" label="计划生效日期"
                           extra="不可早于3个月前">
                           <DatePicker style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                     </Row>
                     <Form.Item name="need_approval" label="需审批" valuePropName="checked">
-                      <Switch checkedChildren="需审批" unCheckedChildren="直接生效" />
+                      <Switch checkedChildren="需审批" unCheckedChildren="无需审批" />
                     </Form.Item>
                   </>
                 ),

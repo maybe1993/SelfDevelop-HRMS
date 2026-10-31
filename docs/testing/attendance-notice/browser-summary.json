@@ -1,0 +1,67 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "browser": "本地Safari",
+  "accounts": [
+    "admin",
+    "E002"
+  ],
+  "categories": [
+    {
+      "category": "工作日历",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "打卡方式",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "排班分组",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "补卡规则",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "考勤周期",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "异常提醒",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "排班合规",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "综合工时",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "公出规则",
+      "status": "PASS",
+      "label": "仅保存设置"
+    },
+    {
+      "category": "考勤豁免",
+      "status": "PASS",
+      "label": "仅保存设置"
+    }
+  ],
+  "period_create_dialog": "只打开并取消，能力说明已显示",
+  "shift_notice": "部分参与计算",
+  "overtime_notice": "仅保存设置",
+  "employee_notice": "补卡批准不会自动改正考勤，需HR核对和重算",
+  "formal_writes": false,
+  "network_failure_in_safari": "NOT VERIFIED / 由服务器前端自动测试覆盖",
+  "zoom": "沿用原设置，未独立测量"
+}

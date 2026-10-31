@@ -59,6 +59,15 @@ def _require_write(principal: CurrentPrincipal) -> None:
         raise Forbidden("attendance:write")
 
 
+@router.get("/capabilities")
+async def list_capabilities(principal: CurrentPrincipal) -> dict:
+    # 仅发布通用能力说明，不含人员、设置内容或权限扩大。
+    if not (principal.has_permission("attendance:read") or principal.has_permission("portal:access")):
+        raise Forbidden("attendance:read")
+    from app.services.attendance_capabilities import capabilities
+    return capabilities()
+
+
 # ---------- 工作日历 ----------
 
 
@@ -548,7 +557,8 @@ async def lock_period(
     await require_settings_access(db, principal, row)
     row.locked = True
     await db.commit()
-    return {"id": row.id, "message": f"考勤周期「{row.name}」已锁定。"}
+    from app.services.attendance_capabilities import notice
+    return {"id": row.id, "message": f"考勤周期「{row.name}」已保存锁定标记。" + notice('period')}
 
 
 @router.post("/periods/{period_id}/unlock", status_code=200)
@@ -562,7 +572,8 @@ async def unlock_period(
     await require_settings_access(db, principal, row)
     row.locked = False
     await db.commit()
-    return {"id": row.id, "message": f"考勤周期「{row.name}」已解锁。"}
+    from app.services.attendance_capabilities import notice
+    return {"id": row.id, "message": f"考勤周期「{row.name}」已清除锁定标记。" + notice('period')}
 
 
 # ---------- 异常提醒规则 ----------

@@ -9,6 +9,7 @@
  * - 表单分区：基础信息 / 上下班时间 / 休息时段 / 打卡容差
  * - 列表：已停用班次可一键启用
  */
+import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, Col, Divider, Form, Input, InputNumber, Modal,
@@ -168,7 +169,7 @@ export default function ShiftSettingsPage() {
   const disableShift = (s: Shift) => {
     modal.confirm({
       title: `停用班次「${s.name}」？`,
-      content: '停用后不能再排新班，已有排班与历史考勤不受影响（可随时重新启用）。',
+      content: '停用后不能再排新班。原排班和考勤结果保留，但计算依据需要重新核对；请先为原排班更换有效班次。',
       okText: '停用',
       okButtonProps: { danger: true },
       cancelText: '取消',
@@ -279,6 +280,7 @@ export default function ShiftSettingsPage() {
           </Space>
         }
       />
+      <AttendanceCapabilityNotice capabilityKey="shift" />
       <Card>
         {loading ? (
           <LoadingSkeleton />
@@ -306,6 +308,7 @@ export default function ShiftSettingsPage() {
         width={680}
         destroyOnClose
       >
+        <AttendanceCapabilityNotice capabilityKey="shift" />
         <Form form={form} layout="vertical" onFinish={submitShift}>
           <Divider orientation="left" plain style={{ fontSize: 13, margin: '8px 0 12px' }}>
             基础信息

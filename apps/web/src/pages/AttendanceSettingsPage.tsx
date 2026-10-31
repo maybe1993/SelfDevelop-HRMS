@@ -6,6 +6,7 @@
  *
  * 后端契约：/v1/attendance/settings/*（attendance_settings.py）。
  */
+import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState } from 'react'
 import {
   App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch,
@@ -167,6 +168,7 @@ const settingsApi = {
 
 export default function AttendanceSettingsPage() {
   const { message: toast } = App.useApp()
+  const [activeCapability, setActiveCapability] = useState('calendar')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
 
@@ -544,13 +546,13 @@ export default function AttendanceSettingsPage() {
     { title: '周期名称', dataIndex: 'name', width: 150 },
     { title: '起止', key: 'range', width: 160,
       render: (_, r) => `每月${r.start_day}号 至 ${r.end_day > 31 ? `次月${r.end_day - 31}号` : `${r.end_day}号`}` },
-    { title: '月报锁定', dataIndex: 'lock_mode', width: 110,
+    { title: '计划锁定方式', dataIndex: 'lock_mode', width: 110,
       render: (v: string, r) => (v === 'auto'
         ? <Tag color="orange">自动锁定{r.auto_lock_days ? `（${r.auto_lock_days}天）` : ''}</Tag>
         : <Tag>手动锁定</Tag>) },
     { title: '员工确认', dataIndex: 'require_confirm', width: 90,
       render: (v: boolean) => (v ? <Tag color="green">需要</Tag> : <Tag>不需要</Tag>) },
-    { title: '锁定限制', dataIndex: 'lock_restrict', width: 100,
+    { title: '计划限制', dataIndex: 'lock_restrict', width: 100,
       render: (v: boolean, r) => (v
         ? <Tag color="red">禁{r.locked_types ?? '全部'}</Tag> : '—') },
     { title: '默认', dataIndex: 'is_default', width: 80,
@@ -560,7 +562,7 @@ export default function AttendanceSettingsPage() {
         <Space size={0}>
           {editBtn('period', r as unknown as Record<string, unknown>)}
           <Button size="small" type="link" onClick={() => togglePeriodLock(r)}>
-            {r.locked ? '解锁' : '锁定'}
+            {r.locked ? '清除锁定标记' : '保存锁定标记'}
           </Button>
         </Space>
       ) },
@@ -623,7 +625,7 @@ export default function AttendanceSettingsPage() {
     { title: '标准工时', key: 'std', width: 120,
       render: (_, r) => (r.standard_hours_mode === 'fixed'
         ? `固定 ${r.standard_hours ?? '—'} 小时` : '按排班') },
-    { title: '生效月', dataIndex: 'effective_month', width: 100,
+    { title: '计划生效月', dataIndex: 'effective_month', width: 100,
       render: (v: string | null) => v ?? '—' },
     { title: '超时结转', key: 'ot', width: 180,
       render: (_, r) => {
@@ -743,11 +745,12 @@ export default function AttendanceSettingsPage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="考勤设置"
-        description="对标 i人事 考勤设置：工作日历决定哪天上班休息，排班分组统一排班，补卡/周期/合规/异常提醒按企业制度配置。所有配置支持新建与编辑。"
+        description="在这里保存企业考勤设置。是否已参与计算，请先查看各分类的说明；保存或设为启用不等于已经生效。"
         extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
       />
+      <AttendanceCapabilityNotice capabilityKey={activeCapability} />
       <Card>
-        <Tabs
+        <Tabs activeKey={activeCapability} onChange={setActiveCapability}
           items={[
             {
               key: 'calendar', label: '工作日历',
@@ -845,7 +848,7 @@ export default function AttendanceSettingsPage() {
                 <>
                   <Space style={{ marginBottom: 12 }}>{addBtn('exempt', '添加豁免')}</Space>
                   <Table rowKey="id" size="small" columns={exemptCols} dataSource={exempts} pagination={false}
-                    locale={{ emptyText: '暂无豁免——不参与考勤的员工/部门在此设置（无需打卡、不统计异常）' }} />
+                    locale={{ emptyText: '尚未保存豁免设置；目前不会据此免除打卡或考勤异常' }} />
                 </>
               ),
             },
@@ -863,6 +866,7 @@ export default function AttendanceSettingsPage() {
         destroyOnClose
         width={560}
       >
+        {modalType && <AttendanceCapabilityNotice capabilityKey={modalType} />}
         <Form form={form} layout="vertical">
           {modalType === 'calendar' && (
             <>
@@ -1374,8 +1378,8 @@ export default function AttendanceSettingsPage() {
                   </>
                 )}
               </Form.Item>
-              <Form.Item name="effective_month" label="生效月"
-                extra="格式 YYYY-MM，如 2026-07；留空立即生效">
+              <Form.Item name="effective_month" label="计划生效月"
+                extra="格式 YYYY-MM，如 2026-07；目前仅保存计划生效月，尚未参与结算">
                 <Input placeholder="2026-07" />
               </Form.Item>
               <Form.Item noStyle shouldUpdate={(p, c2) => p.settle_mode !== c2.settle_mode}>

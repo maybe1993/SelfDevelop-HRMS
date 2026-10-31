@@ -1,0 +1,21 @@
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+源码清单核对通过
+ Container hrms-api-1  Recreate
+ Container hrms-web-1  Recreate
+ Container hrms-web-1  Recreated
+ Container hrms-api-1  Recreated
+ Container hrms-web-1  Starting
+ Container hrms-api-1  Starting
+ Container hrms-api-1  Started
+ Container hrms-web-1  Started
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/10/31 14:08:34 [notice] 529014#529014: signal process started
+入口健康与资料连接检查通过。
+新镜像已启用；请继续 Safari 双账号检查。
+正式账号口令与配置未变 PASS
+{"external_import_enabled": false, "client_key_sources": 0}
+formal business and approval data unchanged PASS

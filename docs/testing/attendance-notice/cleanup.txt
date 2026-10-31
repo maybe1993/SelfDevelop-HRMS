@@ -1,0 +1,6 @@
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}hrms-api-1 Up 4 minutes (healthy)
+hrms-web-1 Up 4 minutes (healthy)
+hrms-postgres-1 Up 3 days (healthy)
+hrms-redis-1 Up 3 days (healthy)
+hrms-nginx-1 Up 3 weeks (healthy)
+new-api-for-dev Up 3 weeks

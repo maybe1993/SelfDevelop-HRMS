@@ -7,6 +7,7 @@
  * - 申请表单极简：类型+标题+说明，提交后状态一目了然
  * - 审批待办出现在首页顶部，员工同时可能是审批人
  */
+import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
@@ -631,7 +632,7 @@ export default function PortalPage() {
                           type="warning"
                           showIcon
                           message={`本月有 ${s.missing_punch_days} 天缺卡`}
-                          description="可在「申请」中提交补卡申请，经审批后计入正常出勤。"
+                          description={<AttendanceCapabilityNotice capabilityKey="makeup" />}
                         />
                       )}
                     </>
