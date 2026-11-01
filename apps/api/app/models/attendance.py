@@ -495,7 +495,7 @@ class OvertimeRule(Base, TimestampMixin):
     )
     scope_values: Mapped[str] = mapped_column(
         Text, nullable=True,
-        comment="适用范围值 JSON 数组（部门/职位/员工 id 列表），空=全部",
+        comment="适用范围值 JSON 数组（部门/职位/员工 id 列表）；旧空值需核对，不自动扩为全部",
     )
     judge_mode: Mapped[str] = mapped_column(
         String(32), nullable=False, default="approval_only", server_default="approval_only",

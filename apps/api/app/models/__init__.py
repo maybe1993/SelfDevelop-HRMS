@@ -51,3 +51,5 @@ from app.models.training import (  # noqa: F401
     TrainingPlan,
     TrainingPlanCourse,
 )
+
+from app.models.rule_version import AttendanceRuleVersion  # noqa: F401

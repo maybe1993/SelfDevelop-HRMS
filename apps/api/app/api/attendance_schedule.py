@@ -1123,10 +1123,10 @@ def _apply_ot_v2(row: OvertimeRule, payload: "OvertimeRuleIn") -> None:
     if payload.effective_date is not None:
         from app.services.overtime_engine import validate_effective_date
         err = validate_effective_date(
-            payload.effective_date, date.today())
+            payload.effective_date, today=date.today())
         if err:
             raise NotFound(err)
-        row.effective_date = payload.effective_date
+    row.effective_date = payload.effective_date
 
 
 class OvertimeRuleIn(BaseModel):

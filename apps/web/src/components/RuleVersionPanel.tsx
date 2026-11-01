@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Alert, App, Button, Card, Form, Input, Select, Space, Table } from 'antd'
+import dayjs from 'dayjs'
+import { api } from '../api/client'
+import { ErrorState } from './States'
+
+type Source = { id: number; name: string; status: string }
+type Version = { id: number; name: string; version: number; effective_from: string; effective_to: string; scope_type: string }
+type Result = { selected: Version | null; message: string; basis: string; reason: string }
+const base = '/v1/attendance/rule-versions'
+const scopeNames: Record<string, string> = { employee: '人员', position: '职位', department: '直属部门' }
+
+export function RuleVersionPanel({ sources, employees }: { sources: Source[]; employees: { id: number; name: string }[] }) {
+  const [rows, setRows] = useState<Version[]>([])
+  const [error, setError] = useState<unknown>(null)
+  const [result, setResult] = useState<Result | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [source, setSource] = useState<{ id: number; digest: string } | null>(null)
+  const [form] = Form.useForm()
+  const [previewForm] = Form.useForm()
+  const { message } = App.useApp()
+  const load = useCallback(async () => {
+    try { setRows(await api.get<Version[]>(base)); setError(null) }
+    catch (e) { setError(e) }
+  }, [])
+  useEffect(() => { void load() }, [load])
+  const selectSource = async (id: number) => {
+    setSource(null)
+    try {
+      const r = await api.get<{ digest: string }>(`${base}/sources/${id}`)
+      // 快速切换选择时也不让旧请求覆盖当前选项。
+      if (form.getFieldValue('source_id') === id) setSource({ id, digest: r.digest })
+    } catch (e) { message.error(e instanceof Error ? e.message : '读取规则失败，请重选') }
+  }
+  const save = async () => {
+    try {
+      const v = await form.validateFields()
+      if (!source || source.id !== v.source_id) throw new Error('请重新选择规则并等待读取完成')
+      setBusy(true)
+      await api.post(base, { ...v, expected_digest: source.digest })
+      message.success('核对版本已保存；尚未参与实际计算')
+      setResult(null)
+      await load()
+    } catch (e) { if (e instanceof Error) message.error(e.message) }
+    finally { setBusy(false) }
+  }
+  const preview = async () => {
+    setResult(null)
+    try {
+      const v = await previewForm.validateFields()
+      setResult(await api.post<Result>(`${base}/preview`, v))
+    } catch (e) { if (e instanceof Error) message.error(e.message) }
+  }
+  const dateRules = [{ required: true, message: '请填写日期' }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]
+  return <Card title="规则版本核对" style={{ marginTop: 20 }}>
+    <Alert type="info" showIcon message="先保存明确的版本，再核对某位员工会选用哪一条。"
+      description="目前仅核对加班规则；不会改变考勤、工资或调休。空范围不当作全公司；同级范围和日期重叠时拒绝保存。版本保存后不随原设置的编辑或停用改变；日期包含起止当天。" />
+    {error ? <ErrorState error={error} onRetry={load} /> : <>
+      <Form form={form} layout="inline" initialValues={{ effective_from: dayjs().format('YYYY-MM-DD'), effective_to: dayjs().endOf('year').format('YYYY-MM-DD') }} style={{ marginTop: 16 }}>
+        <Form.Item name="source_id" label="原规则" rules={[{ required: true, message: '请选择原规则' }]}>
+          <Select aria-label="原规则" style={{ width: 220 }} options={sources.filter(x => x.status === 'active').map(x => ({ value: x.id, label: x.name }))} onChange={id => void selectSource(id)} />
+        </Form.Item>
+        <Form.Item name="effective_from" label="开始日期" rules={dateRules}><Input aria-label="版本开始日期" style={{ width: 140 }} /></Form.Item>
+        <Form.Item name="effective_to" label="结束日期" rules={dateRules}><Input aria-label="版本结束日期" style={{ width: 140 }} /></Form.Item>
+        <Button disabled={!source} loading={busy} onClick={() => void save()}>保存核对版本</Button>
+      </Form>
+      <Table rowKey="id" size="small" style={{ marginTop: 16 }} dataSource={rows} pagination={{ pageSize: 10 }}
+        columns={[{ title: '名称', dataIndex: 'name' }, { title: '版本', dataIndex: 'version' },
+          { title: '范围层级', dataIndex: 'scope_type', render: (v: string) => scopeNames[v] ?? '待核对' },
+          { title: '开始日期', dataIndex: 'effective_from' }, { title: '结束日期', dataIndex: 'effective_to' }]} />
+      <Form form={previewForm} layout="inline" initialValues={{ work_date: dayjs().format('YYYY-MM-DD'), rule_type: 'workday' }}>
+        <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
+          <Select aria-label="核对员工" showSearch optionFilterProp="label" style={{ width: 220 }} options={employees.map(x => ({ value: x.id, label: x.name }))} />
+        </Form.Item>
+        <Form.Item name="work_date" label="考勤日期" rules={dateRules}><Input aria-label="核对考勤日期" style={{ width: 140 }} /></Form.Item>
+        <Form.Item name="rule_type" label="场景"><Select aria-label="核对场景" style={{ width: 140 }} options={[{ value: 'workday', label: '工作日' }, { value: 'restday', label: '休息日' }, { value: 'holiday', label: '法定节假日' }]} /></Form.Item>
+        <Space><Button onClick={() => void preview()}>核对选用依据</Button><Button onClick={() => { setResult(null); void load() }}>刷新版本</Button></Space>
+      </Form>
+      {result && <Alert style={{ marginTop: 16 }} type={result.selected ? 'success' : 'warning'} showIcon
+        message={result.selected ? `${result.selected.name}，版本${result.selected.version}，${result.selected.effective_from}至${result.selected.effective_to}` : result.reason}
+        description={`${result.basis} ${result.message}`} />}
+    </>}
+  </Card>
+}

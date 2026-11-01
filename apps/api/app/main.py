@@ -220,6 +220,8 @@ async def validation_handler(request: Request, exc: RequestValidationError):
 app.include_router(auth_router)
 app.include_router(org_router)
 app.include_router(attendance_router)
+from app.api.rule_versions import router as rule_versions_router
+app.include_router(rule_versions_router)
 app.include_router(attendance_schedule_router)
 app.include_router(attendance_settings_router)
 app.include_router(scheduling_router)

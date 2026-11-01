@@ -9,6 +9,7 @@
  * - 休息扣除：员工自主/不扣除/直接扣除（班段内/固定时间段/按固定时长满减）
  * - 生效日期：不可早于 3 个月前（后端强校验）
  */
+import { RuleVersionPanel } from '../components/RuleVersionPanel'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState } from 'react'
 import dayjs from 'dayjs'
@@ -255,7 +256,7 @@ export default function OvertimeRulePage() {
     }
     return (r.scope_values ?? []).length > 0
       ? `指定部门：${names(r.scope_values, departments)}`
-      : '全体员工'
+      : '范围未选择（不能作为核对版本）'
   }
 
   const columns: ColumnsType<OvertimeRuleRow> = [
@@ -337,6 +338,8 @@ export default function OvertimeRulePage() {
         )}
       </Card>
 
+      <RuleVersionPanel sources={rows} employees={employees} />
+
       <Modal
         title={editing ? `修改规则：${editing.name}` : '新增加班规则'}
         open={modalOpen}
@@ -396,10 +399,10 @@ export default function OvertimeRulePage() {
                             const opts = st === 'employee' ? employees
                               : st === 'position' ? positions : departments
                             return (
-                              <Form.Item name="scope_values" label="范围对象（不选 = 全体员工）">
+                              <Form.Item name="scope_values" label="范围对象（核对版本必须明确选择）">
                                 <Select
                                   mode="multiple" allowClear showSearch optionFilterProp="label"
-                                  placeholder={st === 'employee' ? '选择员工' : st === 'position' ? '选择职位' : '选择部门（不选=全体）'}
+                                  placeholder={st === 'employee' ? '选择员工' : st === 'position' ? '选择职位' : '选择直属部门（不含下级）'}
                                   options={opts.map((x) => ({ value: x.id, label: x.name }))}
                                 />
                               </Form.Item>
