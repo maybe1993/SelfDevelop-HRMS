@@ -72,7 +72,7 @@ def row_status(row, changes, inputs=None):
     if row.input_signature is None:
         return '旧考勤尚未核对输入资料，请重新计算'
     if inputs is not None and row.input_signature != inputs.get((row.employee_id,row.work_date)):
-        return '排班、班次、节假日或打卡已变化，请重新计算考勤'
+        return '排班、班次、节假日、打卡或加班规则已变化，请重新计算考勤'
     return None
 
 

@@ -33,13 +33,17 @@ async def signatures(db, ids, start, end):
     for p in punches:
         punch_map.setdefault((p.employee_id,p.work_date),[]).append(
             [p.source_system,p.external_id,p.punch_type,p.punch_minute])
+    from app.services.overtime_execution import tokens
+    overtime_tokens=await tokens(db,ids,start,end)
     active=set(schedule_map)|set(punch_map)
     out={}
     day=start
     while day<=end:
         for eid in ids:
             key=(eid,day);sid=schedule_map.get(key)
-            out[key]=digest([VERSION,sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))])
+            parts=[VERSION,sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))]
+            if key in overtime_tokens:parts.append(overtime_tokens[key])
+            out[key]=digest(parts)
         day+=timedelta(days=1)
     return out,active
 

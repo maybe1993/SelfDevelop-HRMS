@@ -378,6 +378,12 @@ async def recalculate(
     # 已批准请假连续区间；先算完并核对全批，再写入。
     leave_map = await load_approved_leave_intervals(db, payload.start_date, payload.end_date)
 
+    from app.services import overtime_execution
+    try:
+        execution_states = await overtime_execution.states(db)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise NotFound(f"加班规则无法核对：{exc}。本次未重算")
+    execution_blockers = await overtime_execution.blockers(db,[e.id for e in employees],payload.start_date,payload.end_date) if execution_states else {}
     computed = 0
     calculations = []
     for emp in employees:
@@ -408,13 +414,19 @@ async def recalculate(
                 leave_minutes=leave_minutes,
             )
 
-            calculations.append((emp, day, shift_row, result))
+            try:
+                ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day)
+            except (ValueError, TypeError, KeyError) as exc:
+                raise NotFound(f"{emp.employee_no} {day}加班无法计算：{exc}。本次整批未重算")
+            calculations.append((emp, day, shift_row, result, ot_basis))
 
-    for emp, day, shift_row, result in calculations:
+    for emp, day, shift_row, result, ot_basis in calculations:
         stmt = pg_insert(DailyAttendance).values(
             basis_event_id=revision(basis_changes, emp.id, day),
             input_signature=input_signatures[(emp.id,day)],
             calculated_at=datetime.now(timezone.utc),
+            overtime_basis=ot_basis,
+            rule_version=f"ot{ot_basis['version_id']}.e{ot_basis['event_id']}" if ot_basis else None,
             employee_id=emp.id,
             work_date=day,
             shift_id=shift_row.id if shift_row else None,
@@ -434,6 +446,8 @@ async def recalculate(
         stmt = stmt.on_conflict_do_update(
             index_elements=["employee_id", "work_date"],
             set_={
+                "overtime_basis": stmt.excluded.overtime_basis,
+                "rule_version": stmt.excluded.rule_version,
                 "basis_event_id": stmt.excluded.basis_event_id,
                 "input_signature": stmt.excluded.input_signature,
                 "calculated_at": stmt.excluded.calculated_at,
@@ -785,6 +799,8 @@ async def daily_record_detail(
             "is_absent": r.is_absent,
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
+            "overtime_basis": r.overtime_basis,
+            "rule_version": r.rule_version,
         },
         "punches": [{
             "id": p.id,

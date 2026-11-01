@@ -1,0 +1,115 @@
+"""首批加班分钟消费者：在现有出勤候选时长上应用门槛/取整/单日上限。
+
+不是审批区间或跨日加班引擎；仅明确启用的指定人员快照进入本路径。
+"""
+from datetime import timedelta
+from decimal import Decimal
+from sqlalchemy import select
+from app.models.attendance import AttendanceSpecial, LeaveRecord
+from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
+from app.services.rule_versions import scope, validate_version, validate_references, digest
+from app.services.payroll_basis import OVERTIME_MULTIPLIERS
+
+POLICY='attendance-ot-minutes-v1'
+# 不支持的字段不能被悄悄忽略。仅这些固定组合可启用。
+FIXED={'scope_type':'employee','judge_mode':'punch_only','need_approval':False,
+       'pay_mode':'ot_pay','belong_mode':'start_day','fixed_belong_mode':'schedule_day',
+       'type_judge':'schedule_calendar','carry_mode':'belong_date','overlap_punch_required':False,
+       'max_minutes_per_month':0,'max_minutes_per_week':0,'apply_in_advance_days':0,
+       'apply_max_defer_days':0,'show_month_accumulate':False,'rest_deduct_mode':'none',
+       'rest_when':'on_calc','rest_deduct_scope':'shift_segment','rest_reduce_full_minutes':0,
+       'rest_reduce_deduct_minutes':0,'business_trip_punch_mode':'system_overlap',
+       'punch_window_start_min':0,'punch_window_end_min':0}
+
+
+def supported(row):
+    validate_version(row)
+    value=row.snapshot
+    if any(value.get(k)!=v for k,v in FIXED.items()):
+        raise ValueError('首批只支持指定人员、实际出勤、不需审批、当天归属的加班费模式；其他组合请先保持仅核对')
+    if Decimal(str(value.get('min_apply_hours',0)))!=0 or Decimal(str(value.get('compensatory_ratio',1)))!=1 or value.get('rest_fixed_segments') not in (None,'[]',[]):
+        raise ValueError('申请限制、调休或额外休息设置尚未接入，不能启用此版本')
+    if Decimal(str(value.get('ratio'))) != OVERTIME_MULTIPLIERS[value['rule_type']]:
+        raise ValueError('首批倍率须与现行工作日1.5、休息日2、节假日3一致；自定义倍率待工资规则接入')
+    for key,lo,hi in [('min_minutes',0,480),('step_minutes',1,480),('max_minutes_per_day',0,1440)]:
+        if type(value.get(key)) is not int or not lo<=value[key]<=hi:
+            raise ValueError('起算、步长或单日上限无法确认，请先核对规则')
+    if value.get('round_minutes')!=value['step_minutes']:
+        raise ValueError('两处取整步长不一致，请先核对原规则')
+
+
+def effective_minutes(raw, value):
+    limited=min(raw,value['max_minutes_per_day']) if value['max_minutes_per_day'] else raw
+    return 0 if limited<value['min_minutes'] else limited//value['step_minutes']*value['step_minutes']
+
+
+async def states(db):
+    rows=(await db.execute(select(AttendanceRuleVersion).execution_options(populate_existing=True))).scalars().all()
+    events=(await db.execute(select(OvertimeExecutionEvent).order_by(OvertimeExecutionEvent.id))).scalars().all()
+    latest={e.version_id:e for e in events}
+    result=[]
+    for row in rows:
+        event=latest.get(row.id)
+        if event:
+            supported(row)
+            await validate_references(db,row.snapshot)
+            if event.action not in ('enabled','stopped'):raise ValueError('加班启用记录无法确认，请联系管理员')
+            result.append((row,event))
+    if set(latest)-{r.id for r in rows}:raise ValueError('加班版本引用缺失，请联系管理员')
+    return result
+
+
+def matches(row,eid,day):
+    return row.effective_from<=day<=row.effective_to and eid in scope(row.snapshot)[1]
+
+
+async def blockers(db,ids,start,end):
+    result={}
+    for model in (LeaveRecord,AttendanceSpecial):
+        rows=(await db.execute(select(model).where(model.employee_id.in_(ids),model.status=='approved',model.start_date<=end,model.end_date>=start))).scalars().all()
+        for row in rows:
+            day=max(start,row.start_date)
+            while day<=min(end,row.end_date):
+                result.setdefault((row.employee_id,day),[]).append([model.__tablename__,row.id,row.status,str(row.start_date),str(row.end_date)])
+                day+=timedelta(days=1)
+    return result
+
+
+async def tokens(db,ids,start,end):
+    # 读取过期状态时，坏规则也必须得到“需更新”，不能变成500或默认有效。
+    try: current=await states(db);bad=None
+    except (ValueError,TypeError,KeyError):current=[];bad='规则资料无法核对'
+    blocked=await blockers(db,ids,start,end) if current else {}
+    out={};day=start
+    while day<=end:
+        for eid in ids:
+            chosen=[(r,e) for r,e in current if matches(r,eid,day)]
+            if chosen:
+                out[(eid,day)]=[POLICY,[[r.id,r.version,r.digest,str(r.effective_from),str(r.effective_to),e.id,e.action] for r,e in chosen],sorted(blocked.get((eid,day),[]))]
+            elif bad:out[(eid,day)]=[POLICY,bad]
+        day+=timedelta(days=1)
+    return out
+
+
+def apply(result,rows,shift,current,blocked,eid,day):
+    scene={'work':'workday','rest':'restday','holiday':'holiday'}.get(result.day_type)
+    chosen=[(r,e) for r,e in current if matches(r,eid,day) and r.snapshot['rule_type']==scene]
+    if not chosen:return None
+    if len(chosen)!=1:raise ValueError('命中多个已启用加班版本，不能自动选择')
+    row,event=chosen[0]
+    if event.action=='stopped':raise ValueError('该日加班版本已暂停，请先核对处理；不能自动改用旧规则')
+    from app.services.attendance_calc import pair_punches
+    a,b=pair_punches(rows)
+    if shift.is_cross_day or any(not 0<=p.punch_minute<1440 for p in rows) or (a is not None and b is not None and b<a):
+        raise ValueError('首批加班规则只支持当天班次和当天打卡，跨夜请先保持仅核对')
+    if blocked.get((eid,day)):
+        raise ValueError('当天有已批准请假或专项记录，首批加班规则暂不能合并处理，请先核对')
+    field={'workday':'workday_ot_minutes','restday':'restday_ot_minutes','holiday':'holiday_ot_minutes'}[scene]
+    raw=getattr(result,field)
+    final=effective_minutes(raw,row.snapshot)
+    setattr(result,field,final)
+    return {'policy':POLICY,'version_id':row.id,'version':row.version,'name':row.snapshot['name'],
+        'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,
+        'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],
+        'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],
+        'basis':'沿用现有出勤扣休后的候选加班时长，再按本版本起算、取整和限制单日上限；不生成调休'}

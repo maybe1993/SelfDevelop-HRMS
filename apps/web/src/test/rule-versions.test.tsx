@@ -25,3 +25,13 @@ it('下一次核对失败时清除上次命中，不能保留成功假象', asyn
   await waitFor(() => expect(screen.queryByText(/人员规则，版本1/)).not.toBeInTheDocument())
   expect(await screen.findByText('规则引用损坏')).toBeInTheDocument()
 }, 15000)
+it('核对版本只有明确确认后才会用于重算', async () => {
+  const row = { id: 8, name: '首批分钟规则', version: 1, scope_type: 'employee', effective_from: '2026-11-01', effective_to: '2026-11-30', digest: 'a'.repeat(64), consumer_state: 'preview_only', execution_event_id: 0 }
+  vi.mocked(api.get).mockResolvedValue([row])
+  vi.mocked(api.post).mockResolvedValue({ ...row, consumer_state: 'enabled', execution_event_id: 1 })
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: '用于重算' }))
+  expect(api.post).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('button', { name: '确认用于重算' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/rule-versions/8/execution/enabled', { expected_digest: 'a'.repeat(64), expected_event_id: 0 }))
+}, 20000)

@@ -1,0 +1,1 @@
+{"status": "PASS", "tables_compared": 33, "all_existing_fields_equal": true, "new_basis_column_expected_null": true, "comparison_note": "Before digest explicitly supplies NULL for the newly added overtime_basis column; no existing field excluded."}

@@ -291,6 +291,7 @@ export default function AttendanceRecordsPage() {
                     + detail.record.restday_ot_minutes
                     + detail.record.holiday_ot_minutes) },
                 { key: 'leave', label: '请假时长', children: fmtMin(detail.record.leave_minutes) },
+                { key: 'ot-basis', label: '加班依据', children: detail.record.overtime_basis ? `${detail.record.overtime_basis.name}，版本${detail.record.overtime_basis.version}；候选${detail.record.overtime_basis.raw_minutes}分钟 → 有效${detail.record.overtime_basis.effective_minutes}分钟。${detail.record.overtime_basis.basis}` : '沿用原出勤口径，未使用新加班版本' },
               ]}
             />
             <Text strong>打卡记录</Text>

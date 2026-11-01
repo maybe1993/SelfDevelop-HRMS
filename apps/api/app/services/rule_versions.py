@@ -9,7 +9,7 @@ from app.models.rule_version import AttendanceRuleVersion
 from app.models.system import Department, Employee, Position
 
 RANK = {'employee': 3, 'position': 2, 'department': 1}
-MESSAGE = '仅核对选用依据，尚未用于考勤、工资或调休计算。'
+MESSAGE = '核对本次选用依据；只有另行确认为用于重算的首批版本才参与之后的主动重算，其他版本仍仅核对。'
 
 
 def digest(value):
