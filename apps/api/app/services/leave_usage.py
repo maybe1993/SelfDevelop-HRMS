@@ -35,9 +35,8 @@ async def calculate(db,employee_id,detail):
         rows=(await db.execute(select(ShiftSchedule,AttendanceShift).join(AttendanceShift,AttendanceShift.id==ShiftSchedule.shift_id).where(ShiftSchedule.employee_id==employee_id,ShiftSchedule.work_date>=first,ShiftSchedule.work_date<=last).order_by(ShiftSchedule.work_date).with_for_update())).all()
         for schedule,shift in rows:
             if shift.status!='active':raise LeaveUsageError(f'{schedule.work_date}引用了停用班次，请先更换排班')
-            if shift.start_day_offset or shift.end_day_offset not in (0,1):raise LeaveUsageError('该班次包含尚未接入的日期偏移，请先核对班次配置')
             try:shifts[schedule.work_date]=shift_from_row(shift)
-            except (ValueError,KeyError,TypeError):raise LeaveUsageError('班次时段配置无效，请联系管理员核对')
+            except (ValueError,KeyError,TypeError) as exc:raise LeaveUsageError(f'班次无法计算：{exc}')
         if first not in shifts:raise LeaveUsageError(f'{first}没有有效排班，请补齐前一天排班，以核对跨夜请假')
     try:calc=calculate_charge(detail,lt.count_mode,shifts)
     except ValueError as exc:raise LeaveUsageError(str(exc))

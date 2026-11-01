@@ -111,56 +111,7 @@ class RecalcRequest(BaseModel):
 
 
 # ---------- 工具 ----------
-def _segments_from_json(segments_json: str | None) -> list[ShiftSegment]:
-    """解析多班段 JSON → 引擎 ShiftSegment 列表。
-
-    多班段（如两段式 08:00-12:00 + 13:00-17:00）直接映射；
-    end <= start 视为跨日段（引擎 +1440 处理）。
-    """
-    import json as _json
-
-    if not segments_json:
-        return []
-    out: list[ShiftSegment] = []
-    for seg in _json.loads(segments_json):
-        start = minutes_of(seg.get("start", "00:00"))
-        end = minutes_of(seg.get("end", "00:00"))
-        kind = seg.get("kind", "work")
-        if kind not in ("work", "rest"):
-            kind = "work"
-        out.append(ShiftSegment(start, end, kind))
-    return out
-
-
-def _to_shift(row: AttendanceShift) -> Shift:
-    """DB 行 → 纯逻辑引擎的 Shift。
-
-    优先用多班段 segments_json；没有则按旧单段+休息模型拆。
-    跨日班次（end <= start）用同一分钟数的单段表示，引擎内部会 +1440。
-    休息时段作为 kind="rest" 段，**不计入** work_minutes（避免重复扣减）。
-    """
-    if row.shift_kind == "rest":
-        return Shift(code=row.code, name=row.name, segments=(), day_type="rest")
-    if row.segments_json:
-        segs = _segments_from_json(row.segments_json)
-        if segs:
-            return Shift(code=row.code, name=row.name, segments=tuple(segs), day_type="workday")
-
-    return Shift(
-        code=row.code,
-        name=row.name,
-        segments=tuple(
-            _split_by_break(
-                ShiftCreate(
-                    code=row.code, name=row.name,
-                    start_minute=row.start_minute, end_minute=row.end_minute,
-                    break_start_minute=row.break_start_minute,
-                    break_end_minute=row.break_end_minute,
-                )
-            )
-        ),
-        day_type="workday",
-    )
+from app.services.shift_definition import shift_from_row as _to_shift
 
 
 def _split_by_break(payload: ShiftCreate) -> list[ShiftSegment]:
@@ -210,40 +161,13 @@ async def _create_or_replace_shift(
     if exists is not None:
         raise NotFound(f"班次编码「{payload.code}」已存在，请换一个")
 
-    # 跨日：结束 < 开始
-    crosses = payload.end_minute <= payload.start_minute
-
+    try:
+        normalized = _to_shift(payload)
+    except ValueError as exc:
+        raise NotFound(str(exc))
     import json as _json
-
-    # 多班段模型：segments 非空时存 JSON；单段时存旧字段（双轨兼容旧数据）
-    segments_json: str | None = None
-    if payload.segments:
-        segs = []
-        total_work = 0
-        for seg in payload.segments:
-            s = minutes_of(str(seg.get("start", "00:00")))
-            e = minutes_of(str(seg.get("end", "00:00")))
-            kind = seg.get("kind", "work")
-            if kind not in ("work", "rest"):
-                kind = "work"
-            segs.append({
-                "start": seg.get("start"), "end": seg.get("end"), "kind": kind,
-                "punch": seg.get("punch", "required"),
-            })
-            if kind == "work":
-                total_work += (e - s) if e > s else (1440 - s + e)
-        segments_json = _json.dumps(segs, ensure_ascii=False)
-        standard = total_work
-    else:
-        # 引擎语义：标准工时 = kind=="work" 段之和，rest 段不参与。
-        # 因此午休必须体现为"把工作段切开"，而不是附加一个 rest 段
-        # ——附加 rest 段不会减少 work 之和，09:00-18:00 仍会被算成 540。
-        shift = Shift(
-            code=payload.code, name=payload.name,
-            segments=tuple(_split_by_break(payload)),
-            day_type="workday",
-        )
-        standard = shift.work_minutes
+    segments_json = _json.dumps(payload.segments, ensure_ascii=False) if payload.segments else None
+    standard = normalized.work_minutes
 
     if replace_id is not None:
         row = await db.get(AttendanceShift, replace_id)
@@ -257,9 +181,7 @@ async def _create_or_replace_shift(
     row.end_minute = payload.end_minute
     row.start_day_offset = payload.start_day_offset
     row.end_day_offset = payload.end_day_offset
-    # 跨日：结束 < 开始，或显式声明归属后一天
-    crosses = payload.end_minute <= payload.start_minute or payload.end_day_offset != payload.start_day_offset
-    row.crosses_midnight = crosses
+    row.crosses_midnight = normalized.is_cross_day
     row.break_start_minute = payload.break_start_minute
     row.break_end_minute = payload.break_end_minute
     row.standard_minutes = 0 if payload.shift_kind == "rest" else standard
@@ -338,6 +260,10 @@ async def enable_shift(
     row = await db.get(AttendanceShift, shift_id)
     if row is None:
         raise NotFound("班次不存在")
+    try:
+        _to_shift(row)
+    except ValueError as exc:
+        raise NotFound(str(exc))
     if row.status == "active":
         return {"id": row.id, "message": f"班次「{row.name}」已是启用状态（幂等）。", "idempotent": True}
     row.status = "active"
@@ -418,6 +344,11 @@ async def recalculate(
         raise NotFound(f"有 {len(missing)} 个员工日期缺少有效排班（如 {emp.employee_no} {day.isoformat()}）。"
                        "本次未重算，请先补齐排班；停用班次需更换，休息日也要安排休息班。")
 
+    try:
+        normalized_shifts = {row.id: _to_shift(row) for row in schedule_map.values()}
+    except ValueError as exc:
+        raise NotFound(f"班次无法计算：{exc}。本次未重算，请先核对班次")
+
     # 节假日/调休 → 日期性质
     day_types = await load_day_type_map(db, payload.start_date, payload.end_date)
 
@@ -453,7 +384,7 @@ async def recalculate(
         for day in days_in_range(payload.start_date, payload.end_date):
             rows = punch_groups.get((emp.id, day), [])
             shift_row = schedule_map[(emp.id, day)]
-            shift_obj = _to_shift(shift_row) if shift_row else None
+            shift_obj = normalized_shifts[shift_row.id]
             rule = PunchRule(
                 late_tolerance=shift_row.late_tolerance_minutes if shift_row else 0,
                 early_tolerance=shift_row.early_tolerance_minutes if shift_row else 0,
@@ -805,7 +736,12 @@ async def daily_record_detail(
     )).scalars().all()
 
     # 夜班详情也要列出次日上半段的请假，日期和时间保留原单据起止。
-    detail_end = max([1440] + [end for _, end in work_intervals(_to_shift(shift))]) if shift else 1440
+    shift_warning = None
+    try:
+        detail_end = max([1440] + [end for _, end in work_intervals(_to_shift(shift))]) if shift else 1440
+    except ValueError as exc:
+        shift_warning = str(exc)
+        detail_end = 2880  # 仅展示历史关联资料，不重新计算或改写旧结果。
     leaves = (await db.execute(select(LeaveRecord).where(
         LeaveRecord.employee_id == r.employee_id,
         LeaveRecord.start_date <= r.work_date + timedelta(days=detail_end // 1440),
@@ -830,8 +766,8 @@ async def daily_record_detail(
     current_inputs,_=await signatures(db,[r.employee_id],r.work_date,r.work_date)
     return {
         "record": {
-            "needs_recalculation": bool(row_status(r, changes, current_inputs)),
-            "recalculation_message": row_status(r, changes, current_inputs),
+            "needs_recalculation": bool(shift_warning or row_status(r, changes, current_inputs)),
+            "recalculation_message": shift_warning or row_status(r, changes, current_inputs),
             "id": r.id,
             "employee_name": emp.name if emp else None,
             "employee_no": emp.employee_no if emp else None,

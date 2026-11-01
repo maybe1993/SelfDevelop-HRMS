@@ -8,23 +8,7 @@ from app.services.request_contract import minute
 
 PRECISION=Decimal('.000001')
 
-def shift_from_row(row):
-    if row.shift_kind=='rest':return Shift(code=row.code,name=row.name,segments=(),day_type='rest')
-    if row.segments_json:
-        raw=json.loads(row.segments_json)
-        segments=[]
-        for s in raw:
-            if s.get('kind','work') not in ('work','rest'):raise ValueError('班段类型无效')
-            segments.append(ShiftSegment(minute(s['start']),minute(s['end'],True),s.get('kind','work')))
-    else:
-        start=row.start_minute+1440*(row.start_day_offset or 0)
-        end=row.end_minute+1440*(row.end_day_offset or 0)
-        bs,be=row.break_start_minute,row.break_end_minute
-        if bs is not None and be is not None:
-            if be==bs:raise ValueError('休息起止时间不能相同')
-            if be<bs:be+=1440
-        segments=split_work_break(start,end,bs,be)
-    return Shift(code=row.code,name=row.name,segments=tuple(segments),day_type='workday')
+from app.services.shift_definition import shift_from_row
 
 def bounds(detail):
     return (date.fromisoformat(detail['start_date']).toordinal()*1440+minute(detail.get('start_time','00:00')),

@@ -1,0 +1,1 @@
+{"mode": "READ ONLY", "definitions_checked": 2, "supported": 2, "unsupported": 0, "stored_standard_diff_count": 0}

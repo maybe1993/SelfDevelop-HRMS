@@ -112,8 +112,8 @@ export default function ShiftSettingsPage() {
     form.setFieldsValue({
       code: s.code, name: s.name, shift_kind: s.shift_kind ?? 'fixed',
       flexible_minutes: s.flexible_minutes ?? 0,
-      start_time: st.time, start_offset: st.offset,
-      end_time: et.time, end_offset: et.offset,
+      start_time: st.time, start_offset: s.start_day_offset ?? st.offset,
+      end_time: et.time, end_offset: Math.max(s.end_day_offset ?? 0, et.offset),
       has_break: hasBreak,
       break_start_time: hasBreak ? fmtHM(s.break_start_minute ?? 0) : '12:00',
       break_end_time: hasBreak ? fmtHM(s.break_end_minute ?? 0) : '13:00',
@@ -149,7 +149,7 @@ export default function ShiftSettingsPage() {
         early_tolerance_minutes: Number(values.early_tolerance_minutes ?? 0),
         shift_kind: kind,
         flexible_minutes: kind === 'flexible' ? Number(values.flexible_minutes ?? 0) : 0,
-        segments: null,
+        segments: editing?.segments ?? null,
       }
       const res = editing
         ? await schedulingApi.updateShift(editing.id, body)
@@ -309,6 +309,8 @@ export default function ShiftSettingsPage() {
         destroyOnClose
       >
         <AttendanceCapabilityNotice capabilityKey="shift" />
+        {!!editing?.segments?.length && <Alert type="info" showIcon style={{ marginBottom: 16 }}
+          message="该班次使用多班段，原班段会保留。" description="本窗口可改名称和容忍时间；上下班及休息时间不能在这里替换多班段，请联系管理员核对。" />}
         <Form form={form} layout="vertical" onFinish={submitShift}>
           <Divider orientation="left" plain style={{ fontSize: 13, margin: '8px 0 12px' }}>
             基础信息
@@ -335,12 +337,12 @@ export default function ShiftSettingsPage() {
             </Col>
             <Col span={8}>
               <Form.Item name="shift_kind" label="班次类型"
-                extra="弹性=宽放内到岗不算迟到；不定时=不记迟到早退">
+                extra="目前可保存固定班和休息班；旧弹性、不定时班请先核对后调整">
                 <Select
                   options={[
                     { value: 'fixed', label: '固定班次' },
-                    { value: 'flexible', label: '弹性班次' },
-                    { value: 'free', label: '不定时班次' },
+                    { value: 'flexible', label: '弹性班次（暂不支持）', disabled: true },
+                    { value: 'free', label: '不定时班次（暂不支持）', disabled: true },
                     { value: 'rest', label: '休班次' },
                   ]}
                 />
@@ -371,14 +373,14 @@ export default function ShiftSettingsPage() {
                   { pattern: /^([01]\d|2[0-3]):[0-5]\d$/, message: '格式 HH:MM' },
                 ]}
               >
-                <Input type="time" step={60} style={{ width: '100%' }} />
+                <Input disabled={!!editing?.segments?.length} type="time" step={60} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={5}>
               <Form.Item name="start_offset" label="上班属于"
                 initialValue={0}
                 tooltip="上班打卡按哪一天计算。一般选「当天」；只有跨天班次且上班在前一天时才需要改。">
-                <Select options={DAY_OFFSET_OPTIONS} />
+                <Select disabled={!!editing?.segments?.length} options={DAY_OFFSET_OPTIONS} />
               </Form.Item>
             </Col>
             <Col span={7}>
@@ -390,14 +392,14 @@ export default function ShiftSettingsPage() {
                   { pattern: /^([01]\d|2[0-3]):[0-5]\d$/, message: '格式 HH:MM' },
                 ]}
               >
-                <Input type="time" step={60} style={{ width: '100%' }} />
+                <Input disabled={!!editing?.segments?.length} type="time" step={60} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={5}>
               <Form.Item name="end_offset" label="下班属于"
                 initialValue={0}
                 tooltip="下班打卡按哪一天计算。夜班等跨天班次（如 22:00–06:00）请选「后一天」。">
-                <Select options={DAY_OFFSET_OPTIONS} />
+                <Select disabled={!!editing?.segments?.length} options={DAY_OFFSET_OPTIONS} />
               </Form.Item>
             </Col>
           </Row>
@@ -408,7 +410,7 @@ export default function ShiftSettingsPage() {
           <Form.Item name="has_break" label="班次中有休息时段（如午休）" valuePropName="checked"
             initialValue={true}
             extra="休息时段不计入标准工时，也不会算作出勤">
-            <Switch checkedChildren="有休息" unCheckedChildren="无休息" />
+            <Switch disabled={!!editing?.segments?.length} checkedChildren="有休息" unCheckedChildren="无休息" />
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(p, c) => p.has_break !== c.has_break}>
             {({ getFieldValue }) =>
@@ -417,13 +419,13 @@ export default function ShiftSettingsPage() {
                   <Col span={8}>
                     <Form.Item name="break_start_time" label="休息开始"
                       rules={[{ required: true, message: '请选择休息开始时间' }]}>
-                      <Input type="time" step={60} style={{ width: '100%' }} />
+                      <Input disabled={!!editing?.segments?.length} type="time" step={60} style={{ width: '100%' }} />
                     </Form.Item>
                   </Col>
                   <Col span={8}>
                     <Form.Item name="break_end_time" label="休息结束"
                       rules={[{ required: true, message: '请选择休息结束时间' }]}>
-                      <Input type="time" step={60} style={{ width: '100%' }} />
+                      <Input disabled={!!editing?.segments?.length} type="time" step={60} style={{ width: '100%' }} />
                     </Form.Item>
                   </Col>
                   <Col span={8}>

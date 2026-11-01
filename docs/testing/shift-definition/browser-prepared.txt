@@ -1,0 +1,2 @@
+PASS：隔离HTTP指定E002当日班次并准备两条跨夜打卡，等待Safari重算。
+{"status": "PASS", "stage": "prepared", "night_standard_minutes": 480, "daily_standard_minutes": 480, "daily_actual_minutes": 0, "pending_count": 1, "quota_checked_without_creating_leave": true}

@@ -1,0 +1,68 @@
+检查镜像：sha256:a0b453c00960d790426f32ce67dadfa533ebd735ff80d5c36a0507d58b1a115b
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+INFO  [alembic.runtime.migration] Running upgrade 0018_import_request_hash -> 0019_approval_effect, 审批生效凭据；不补写历史已通过申请。
+INFO  [alembic.runtime.migration] Running upgrade 0019_approval_effect -> 0020_leave_usage, 请假预占与使用凭据；不补扣历史额度。
+INFO  [alembic.runtime.migration] Running upgrade 0020_leave_usage -> 0021_quota_review, 历史额度人工核对记录；不自动变动旧账。
+INFO  [alembic.runtime.migration] Running upgrade 0021_quota_review -> 0022_attendance_basis, 请假影响范围、考勤依据与工资引用；历史不补写。
+INFO  [alembic.runtime.migration] Running upgrade 0022_attendance_basis -> 0023_attendance_inputs, 日报输入核对及月报引用；不为历史结果补有效标记。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.....................F.....................................              [100%]
+=================================== FAILURES ===================================
+_ test_legacy_unsupported_blocks_assign_cycle_and_whole_recalc_preserves_daily _
+tests/test_shift_definition.py:79: in test_legacy_unsupported_blocks_assign_cycle_and_whole_recalc_preserves_daily
+    assert before==after
+E   AssertionError: assert [(6, 480, dat...20e716'), ...] == [(6, 0, datet...20e716'), ...]
+E     
+E     At index 0 diff: (6, 480, datetime.datetime(2026, 10, 31, 14, 25, 7, 488811, tzinfo=datetime.timezone.utc), '83580a6ac32c7de48a714ee35d5cc0aec49fdacc92f1a805c6b4e9d570071959') != (6, 0, datetime.datetime(2026, 10, 31, 14, 25, 7, 488811, tzinfo=datetime.timezone.utc), '83580a6ac32c7de48a714ee35d5cc0aec49fdacc92f1a805c6b4e9d570071959')
+E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "9357f1b2bc8144aca05b802ea2a07f50", "path": "/api/v1/attendance/leaves/6", "method": "PATCH", "status_code": 200, "duration_ms": 66.07}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/6 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/6 "HTTP/1.1 200 OK"
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "e3ade503dbd5432ea19d1b0e982a3518", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 128.2}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "32c0b3693ba943fa93cf7ce0e5de66d6", "path": "/api/v1/attendance/schedule/assign", "method": "POST", "status_code": 404, "duration_ms": 6.35}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/schedule/assign \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "be3ae80c56834781a6964578aacb3182", "path": "/api/v1/attendance/schedule/cycle", "method": "POST", "status_code": 404, "duration_ms": 7.12}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/schedule/cycle \"HTTP/1.1 404 Not Found\""}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "f70337945a6c4027be32fd0c47831d85", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 404, "duration_ms": 33.02}
+{"ts": "2026-10-31T14:25:07+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 404 Not Found\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/schedule/assign "HTTP/1.1 404 Not Found"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/schedule/cycle "HTTP/1.1 404 Not Found"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 404 Not Found"
+=========================== short test summary info ============================
+FAILED tests/test_shift_definition.py::test_legacy_unsupported_blocks_assign_cycle_and_whole_recalc_preserves_daily
+1 failed, 58 passed in 54.62s

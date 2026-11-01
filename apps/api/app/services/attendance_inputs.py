@@ -16,6 +16,7 @@ def digest(value):
 
 
 async def signatures(db, ids, start, end):
+    from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
     schedules=(await db.execute(select(ShiftSchedule).where(
         ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=start,ShiftSchedule.work_date<=end
@@ -38,7 +39,7 @@ async def signatures(db, ids, start, end):
     while day<=end:
         for eid in ids:
             key=(eid,day);sid=schedule_map.get(key)
-            out[key]=digest([sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))])
+            out[key]=digest([VERSION,sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))])
         day+=timedelta(days=1)
     return out,active
 

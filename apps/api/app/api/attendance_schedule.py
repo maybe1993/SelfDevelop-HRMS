@@ -130,6 +130,12 @@ async def assign_schedule(
     if bad:
         raise NotFound(f"存在无效的班次 id：{sorted(set(bad))}")
 
+    from app.services.shift_definition import require_assignable
+    try:
+        require_assignable(shifts)
+    except ValueError as exc:
+        raise NotFound(str(exc))
+
     # 同请求内同员工同日期多个班次 = 冲突
     seen: dict[tuple[int, date], int] = {}
     for it in payload.items:
@@ -177,6 +183,12 @@ async def cycle_schedule(
     )).scalars().all()
     if len(shifts) != len(shift_ids):
         raise NotFound("pattern 里存在无效的班次 id")
+
+    from app.services.shift_definition import require_assignable
+    try:
+        require_assignable(shifts)
+    except ValueError as exc:
+        raise NotFound(str(exc))
 
     pattern_len = len(payload.pattern)
     count = 0

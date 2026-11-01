@@ -39,7 +39,7 @@ async def leave_changed(db, row):
         shift = await db.get(AttendanceShift, old.shift_id)
     affects_previous = old is not None and shift is None
     if shift:
-        from app.api.scheduling import _to_shift
+        from app.services.shift_definition import shift_from_row as _to_shift
         from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift
         try:
             affects_previous = leave_minutes_for_shift(previous, _to_shift(shift), [LeaveInterval(
