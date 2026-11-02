@@ -1,0 +1,8 @@
+{
+ "status": "PASS",
+ "image": "sha256:949a736ec00442cecd86433fa0ae4b674ee9e8ba498f95a49411e6171c2e6dfa",
+ "kind": "api",
+ "source_manifest_sha256": "9c896a8ddd3d3d3ca07800841d592357e2d7f64d22580a52fc9a65f784ffb6d9",
+ "source_files_checked": 110,
+ "application_secret_names": []
+}

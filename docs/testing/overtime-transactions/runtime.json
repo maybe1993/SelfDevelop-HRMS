@@ -1,0 +1,30 @@
+{
+  "runtime": {
+    "api": {
+      "image": "sha256:949a736ec00442cecd86433fa0ae4b674ee9e8ba498f95a49411e6171c2e6dfa",
+      "formal_running": true,
+      "demo_running": true,
+      "same_image": true
+    },
+    "web": {
+      "image": "sha256:f58ebe613ac44d8f214b01cc4fe76f359cb24d4a476352ebf8bb57062abf7705",
+      "formal_running": true,
+      "demo_running": true,
+      "same_image": true
+    }
+  },
+  "source_files_matched": 228,
+  "test_files_matched": 50,
+  "host_nginx": "active",
+  "new_api_id": "b93227c2bdddd65be971f21fe53d8a3ec487550e3b51d7815ec536c06512daeb",
+  "migration": "0026_overtime_source (head)",
+  "readyz": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "status": "PASS",
+  "activation_performed": false
+}

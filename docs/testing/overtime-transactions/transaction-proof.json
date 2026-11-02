@@ -1,0 +1,188 @@
+{
+  "status": "PASS",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "cases_per_mode": 5,
+  "observations": [
+    {
+      "proof": "POSTGRES_LOCK_WAIT",
+      "holder_pid": 90,
+      "waiter_pid": 92,
+      "wait_event": "transactionid"
+    },
+    {
+      "proof": "PARALLEL_APPROVAL_SINGLE_EFFECT",
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 1,
+        "record_status": "approved",
+        "receipt": true,
+        "changes": 1,
+        "cancel_reason": null,
+        "cancelled": false
+      }
+    },
+    {
+      "proof": "POSTGRES_LOCK_WAIT",
+      "holder_pid": 108,
+      "waiter_pid": 110,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "PARALLEL_CANCEL_SINGLE_CHANGE",
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 2,
+        "record_status": "cancelled",
+        "receipt": true,
+        "changes": 2,
+        "cancel_reason": "第一次并发取消",
+        "cancelled": true
+      }
+    },
+    {
+      "proof": "APPROVAL_FAILURE_RETRY",
+      "after_all_flush": false,
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 4,
+        "record_status": "approved",
+        "receipt": true,
+        "changes": 1,
+        "cancel_reason": null,
+        "cancelled": false
+      }
+    },
+    {
+      "proof": "APPROVAL_FAILURE_RETRY",
+      "after_all_flush": true,
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 6,
+        "record_status": "approved",
+        "receipt": true,
+        "changes": 1,
+        "cancel_reason": null,
+        "cancelled": false
+      }
+    },
+    {
+      "proof": "CANCELLATION_FAILURE_RETRY",
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 7,
+        "record_status": "cancelled",
+        "receipt": true,
+        "changes": 2,
+        "cancel_reason": "重试成功原因",
+        "cancelled": true
+      }
+    },
+    {
+      "proof": "POSTGRES_LOCK_WAIT",
+      "holder_pid": 173,
+      "waiter_pid": 175,
+      "wait_event": "transactionid"
+    },
+    {
+      "proof": "PARALLEL_APPROVAL_SINGLE_EFFECT",
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 8,
+        "record_status": "approved",
+        "receipt": true,
+        "changes": 1,
+        "cancel_reason": null,
+        "cancelled": false
+      }
+    },
+    {
+      "proof": "POSTGRES_LOCK_WAIT",
+      "holder_pid": 191,
+      "waiter_pid": 193,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "PARALLEL_CANCEL_SINGLE_CHANGE",
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 9,
+        "record_status": "cancelled",
+        "receipt": true,
+        "changes": 2,
+        "cancel_reason": "第一次并发取消",
+        "cancelled": true
+      }
+    },
+    {
+      "proof": "APPROVAL_FAILURE_RETRY",
+      "after_all_flush": false,
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 11,
+        "record_status": "approved",
+        "receipt": true,
+        "changes": 1,
+        "cancel_reason": null,
+        "cancelled": false
+      }
+    },
+    {
+      "proof": "APPROVAL_FAILURE_RETRY",
+      "after_all_flush": true,
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 13,
+        "record_status": "approved",
+        "receipt": true,
+        "changes": 1,
+        "cancel_reason": null,
+        "cancelled": false
+      }
+    },
+    {
+      "proof": "CANCELLATION_FAILURE_RETRY",
+      "result": {
+        "instance": "approved",
+        "node": "approved",
+        "actions": 1,
+        "approve_logs": 1,
+        "record_id": 14,
+        "record_status": "cancelled",
+        "receipt": true,
+        "changes": 2,
+        "cancel_reason": "重试成功原因",
+        "cancelled": true
+      }
+    }
+  ]
+}

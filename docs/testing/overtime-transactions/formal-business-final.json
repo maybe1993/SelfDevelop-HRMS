@@ -1,0 +1,152 @@
+{
+  "status": "PASS",
+  "table_count": 36,
+  "all_fields_compared": true,
+  "normalization_applied": false,
+  "unchanged": {
+    "attendance_rule": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "overtime_rule": {
+      "count": 3,
+      "digest": "4bb4298cd4f8f2d76e67fcbd7dece7ccd16f6d136e9028f40458788e979c16c1"
+    },
+    "work_calendar": {
+      "count": 4,
+      "digest": "cf0bb3c2ec6a1326456f85e6724f8e4cdf953b28806d95874e0690aa081c895a"
+    },
+    "attendance_group": {
+      "count": 1,
+      "digest": "93e3607e117ee63d623bc2e1f203408e6db67ecf624525df30f2e3e7b9a356c1"
+    },
+    "punch_method": {
+      "count": 2,
+      "digest": "9b10e7869a08810c0e6fa4a32bfe2915dd1b529da60a800f2421726f57a2b409"
+    },
+    "makeup_rule": {
+      "count": 1,
+      "digest": "92e1ca76503a23c87ba0d405e0dcdef59dbb53dee6e6c90f0778bc249ba6db4a"
+    },
+    "attendance_period": {
+      "count": 1,
+      "digest": "ffd883d0ff0d7bf2cb528a8c9de3330c1f506b30842970d67d6867f69e1a5034"
+    },
+    "exception_alert_rule": {
+      "count": 1,
+      "digest": "5f35e0493ae70df1bb5897a754cea1182a89403058c9103a0313c71632d2ad5f"
+    },
+    "schedule_compliance": {
+      "count": 1,
+      "digest": "fd196f0f9ff689bd906bdd2f849c9445e5c6be2354e70448085db7b0ac47133d"
+    },
+    "attendance_exempt": {
+      "count": 1,
+      "digest": "2725bd98f3edca88e499fa38ace00e5410aa4d973743c5757c6af56dda10fabb"
+    },
+    "comprehensive_hours_rule": {
+      "count": 1,
+      "digest": "07b50b66c566ce6be509c4ebfd75f8d3f8adfc5f2fdbf4fa7b961e48c15d7feb"
+    },
+    "outing_rule": {
+      "count": 1,
+      "digest": "ce80bb99bc6444bcbb0be3f7c6b35606e514f8ca72664a5ebe276bfd4f6a1a14"
+    },
+    "leave_type": {
+      "count": 10,
+      "digest": "0c072db02beb3e0fb8657c20e35c846976a87fe3162cc285786f6f5a85b2ba91"
+    },
+    "attendance_month_summary": {
+      "count": 3,
+      "digest": "09aa1d642d02eb12d27bb33ea80ed127c2d7636206b7afa6206ec779cb630042"
+    },
+    "attendance_change": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "attendance_shift": {
+      "count": 2,
+      "digest": "ee6dbe26d97ead8b29403d0ff449650942a3158d80fb581959f4eb4242c5897b"
+    },
+    "holiday_calendar": {
+      "count": 4,
+      "digest": "03873251b60a1c7a1b3f3704d8fba75fd5a1cdaa995497dde78fff4f5a1ed412"
+    },
+    "punch_record": {
+      "count": 89,
+      "digest": "e997f47a63a2bdb16d50e380ee7ff3836edb716f17911d184ef3a8d5d836c2d2"
+    },
+    "attendance_import_batch": {
+      "count": 7,
+      "digest": "ceb1c3740302760056d19a52a18e861a65c86c563be91b7bb0f32f022cc1ed9c"
+    },
+    "daily_attendance": {
+      "count": 213,
+      "digest": "e86c8d9206716d417f1c99533de603c6965beaadb6c55c471ee2d04aea5ae560"
+    },
+    "payroll_detail": {
+      "count": 6,
+      "digest": "29ce7014b2e80e4da20ef1acad012f0cac2a06c5268e6d47f9f7c3f4a1f4952c"
+    },
+    "leave_quota": {
+      "count": 3,
+      "digest": "50259289a3866815b1303e2ef04ec76374fbdce1add200f51f2652817500e20b"
+    },
+    "leave_record": {
+      "count": 3,
+      "digest": "6c3bf5da0c40d8fdc24088fd616bd4793957e7e475a2e96309b481ab72893c16"
+    },
+    "shift_schedule": {
+      "count": 26,
+      "digest": "fdf6bdd1fd18a74153622323681b5fb1889eb79f07de4b8d6f64d2527a97e73d"
+    },
+    "flow_instance": {
+      "count": 20,
+      "digest": "a76442661ec55d13d8ea0a9f93ce89244888b46f212d1b4e9fe21c4d21101d41"
+    },
+    "flow_node_instance": {
+      "count": 30,
+      "digest": "3e5ed9735ed5c6049928f010026bab096ebe486e2c9342f34e25f45b12551cea"
+    },
+    "flow_action_log": {
+      "count": 25,
+      "digest": "c4b83f231796cdfff49cc8c418eaafce37705ceb6e9dbef26efcdd000e52f7dd"
+    },
+    "approval_business_effect": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "payroll_task": {
+      "count": 2,
+      "digest": "499936147c1bfa15f03c4dfc498b5c2c8ad642f72640fa9bb8360f2274be1fef"
+    },
+    "payroll_detail_item": {
+      "count": 15,
+      "digest": "7b5633bed94aa9ac53966568d3cb29d710e5cd26ad9cdf13e2b3c189a2bf8320"
+    },
+    "tax_ledger": {
+      "count": 3,
+      "digest": "6265790fc0ac0a116370b054d8444c3b97743d4edde081308655136191efd651"
+    },
+    "leave_usage": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "leave_quota_review": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "attendance_rule_version": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "overtime_execution_event": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "overtime_approval_effect": {
+      "count": 0,
+      "digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  }
+}

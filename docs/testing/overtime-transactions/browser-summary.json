@@ -1,0 +1,19 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "browser": "本地Safari",
+  "screenshot_pixels": [
+    2880,
+    1600
+  ],
+  "screenshot_format": "工具返回JPEG原始数据，沿用本地已忽略的.png文件名保存",
+  "zoom": "沿用现有窗口，未独立测量缩放比例",
+  "isolated_flow": "E002提交2026-11-03 18:00至20:00/2小时；指定admin批准、查看来源、填写原因取消；E002重新登录只读查看取消结果",
+  "formal_readonly": "E002和admin均重新登录，进入加班列表；无正式业务提交、批准、取消或重算",
+  "database_readbacks": [
+    "browser-submitted.json",
+    "browser-approved.json",
+    "browser-cancelled.json"
+  ],
+  "parallel_and_fault_injection": "由服务器独立真实事务测试覆盖，不称Safari并发或故障注入",
+  "raw_evidence": "本地已忽略的docs/testing/request-contract/safari-otp-*，不提交正式人员画面或其他标签页"
+}
