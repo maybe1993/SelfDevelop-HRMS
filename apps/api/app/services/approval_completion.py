@@ -106,6 +106,9 @@ async def finish_advance(db, inst, result):
             return
         if inst.business_type == 'leave':
             await complete_leave(db, inst)
+        elif inst.business_type == 'overtime':
+            from app.services.overtime_completion import complete_overtime
+            await complete_overtime(db, inst)
     inst.status = result.finished_status or 'approved'
     inst.finished_at = datetime.now(timezone.utc)
     if inst.status == 'terminated':

@@ -883,3 +883,45 @@ async def recalculation_status(db: DbSession, principal: CurrentPrincipal,
     return {'pending_count':len(pending), 'items':[
         {'employee_id':eid,'employee_name':names[eid],'work_date':str(day),'message':msg}
         for (eid,day),msg in sorted(pending.items())[:100]]}
+
+
+@router.get('/attendance/overtime-records/{record_id}/source')
+async def overtime_source(record_id: int, db: DbSession, principal: CurrentPrincipal):
+    if not principal.has_permission('attendance:read'):raise Forbidden('attendance:read')
+    access=await employee_access(db,principal)
+    row=await access.record(db,AttendanceSpecial,record_id,'加班记录不存在或无权访问')
+    if row.special_type!='overtime':raise NotFound()
+    from app.models.approval import OvertimeApprovalEffect,FlowInstance
+    effect=(await db.execute(select(OvertimeApprovalEffect).where(OvertimeApprovalEffect.special_record_id==row.id))).scalar_one_or_none()
+    if effect is None:return {'verified':False,'can_cancel':False,'message':'历史记录尚未核对审批来源，不自动补凭据或覆盖。'}
+    inst=await db.get(FlowInstance,effect.instance_id)
+    from app.services.overtime_completion import verify,CompletionError
+    try:
+        if inst is None or inst.status!='approved':raise CompletionError('原审批状态无法核对')
+        verify(effect,row,inst)
+    except CompletionError as exc:raise NotFound(str(exc)) from None
+    return {'verified':True,'can_cancel':principal.has_permission('attendance:write') and row.status=='approved',
+        'instance_id':inst.id,'source_id':effect.source_id,'detail':effect.detail,'end_date':row.end_date.isoformat(),'status':row.status,
+        'cancel_reason':effect.cancel_reason,'cancelled_at':effect.cancelled_at.isoformat() if effect.cancelled_at else None,
+        'message':'已保存审批来源；有效加班分钟、加班费和调休仍需对应规则计算，不由审批通过直接产生。'}
+
+
+class CancelOvertimeIn(BaseModel):
+    reason: str = Field(min_length=1,max_length=300)
+
+
+@router.post('/attendance/overtime-records/{record_id}/cancel')
+async def cancel_overtime(record_id: int, payload: CancelOvertimeIn, db: DbSession, principal: CurrentPrincipal):
+    if not principal.has_permission('attendance:write'):raise Forbidden('attendance:write')
+    if not payload.reason.strip():raise NotFound('请填写取消原因')
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
+    access=await employee_access(db,principal)
+    await access.record(db,AttendanceSpecial,record_id,'加班记录不存在或无权访问')
+    row=(await db.execute(select(AttendanceSpecial).where(AttendanceSpecial.id==record_id).with_for_update().execution_options(populate_existing=True))).scalar_one()
+    if row.special_type!='overtime':raise NotFound()
+    from app.services.overtime_completion import cancel,CompletionError
+    try:repeated=await cancel(db,row,principal.user_id,payload.reason.strip())
+    except CompletionError as exc:raise NotFound(str(exc)) from None
+    await db.commit()
+    return {'id':row.id,'idempotent':repeated,'message':'加班记录已取消，原审批和取消原因保留；请核对受影响考勤。'}

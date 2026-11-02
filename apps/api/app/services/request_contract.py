@@ -1,6 +1,6 @@
 """员工申请的输入契约、可信字段与重试标识；不执行审批后业务回写。"""
 from datetime import date,time
-from decimal import Decimal
+from decimal import Decimal,ROUND_HALF_UP
 import hashlib,json
 from typing import Literal
 from uuid import UUID
@@ -58,7 +58,10 @@ class OvertimeDetail(Detail):
     def exact_date(cls,v):return DateRange.exact_date(v)
     @model_validator(mode='after')
     def valid_times(self):
-        if minute(self.start_time)==minute(self.end_time,True):raise ValueError('加班开始与结束时间不能相同')
+        a,b=minute(self.start_time),minute(self.end_time,True)
+        if a==b:raise ValueError('加班开始与结束时间不能相同')
+        span=b-a if b>a else b+1440-a
+        if self.hours!=(Decimal(span)/60).quantize(Decimal('.01'),rounding=ROUND_HALF_UP):raise ValueError('小时数需与起止时间一致，按两位小数填写；跨午夜按连续时段计算')
         return self
 class TripDetail(DateRange):
     destination: str=Field(min_length=1,max_length=128)

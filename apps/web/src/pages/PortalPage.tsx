@@ -974,6 +974,7 @@ export default function PortalPage() {
               if (t === 'overtime') {
                 return (
                   <>
+                      <Alert type="info" showIcon message="审批通过后保存加班申请来源；不会直接生成有效加班分钟、加班费或调休，仍需按已接入规则核对。小时数需与起止时段一致，最多两位小数。" style={{ marginBottom: 12 }} />
                     <Space size={12}>
                       <Form.Item name="ot_date" label="加班日期" rules={[{ required: true, message: '请填写加班日期' }]}>
                         <Input type="date" />

@@ -5,6 +5,7 @@
  * - 日报每一行可点开详情抽屉：当天打卡明细、请假明细、加班/出差/外出专项
  * - 打卡 Tab 说明：打卡明细在日报行详情中查看（与日报一一对应）
  */
+import { OvertimeSourceModal } from '../components/OvertimeSourceModal'
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, Button, DatePicker, Descriptions, Drawer, Input, Segmented, Space, Table, Tag, Typography,
@@ -58,6 +59,7 @@ export default function AttendanceRecordsPage() {
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
     dayjs().startOf('month'), dayjs().endOf('month'),
   ])
+  const [sourceId, setSourceId] = useState<number | null>(null)
   const [detail, setDetail] = useState<RecordDetail | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
 
@@ -154,6 +156,7 @@ export default function AttendanceRecordsPage() {
   ]
 
   const specialColumns: ColumnsType<SpecialRecordRow> = [
+    { title: '审批来源', key: 'approval_source', width: 100, render: (_, r) => r.special_type === 'overtime' ? <Button type="link" onClick={() => setSourceId(r.id)}>查看来源</Button> : '-' },
     { title: '开始', dataIndex: 'start_date', width: 100 },
     { title: '结束', dataIndex: 'end_date', width: 100 },
     { title: '员工', key: 'emp', width: 140,
@@ -201,6 +204,7 @@ export default function AttendanceRecordsPage() {
 
   return (
     <div style={{ padding: 24 }}>
+      {sourceId != null && <OvertimeSourceModal id={sourceId} onClose={() => setSourceId(null)} onChanged={() => void load()} />}
       <PageHeader
         title="考勤日报"
         description="日报为每人每天的考勤统计；点「详情」查看当天打卡/请假/加班/出差明细。加班/出差/外出等专项记录按类型分开查看。"

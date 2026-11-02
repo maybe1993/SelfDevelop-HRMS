@@ -1,0 +1,496 @@
+检查镜像：sha256:0533feb17bf7b3f8f64656dcc6db64aaae040c9370ff21c1577ca758a61be838
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+INFO  [alembic.runtime.migration] Running upgrade 0018_import_request_hash -> 0019_approval_effect, 审批生效凭据；不补写历史已通过申请。
+INFO  [alembic.runtime.migration] Running upgrade 0019_approval_effect -> 0020_leave_usage, 请假预占与使用凭据；不补扣历史额度。
+INFO  [alembic.runtime.migration] Running upgrade 0020_leave_usage -> 0021_quota_review, 历史额度人工核对记录；不自动变动旧账。
+INFO  [alembic.runtime.migration] Running upgrade 0021_quota_review -> 0022_attendance_basis, 请假影响范围、考勤依据与工资引用；历史不补写。
+INFO  [alembic.runtime.migration] Running upgrade 0022_attendance_basis -> 0023_attendance_inputs, 日报输入核对及月报引用；不为历史结果补有效标记。
+INFO  [alembic.runtime.migration] Running upgrade 0023_attendance_inputs -> 0024_rule_versions, 规则核对版本：不转换或自动发布旧配置。
+INFO  [alembic.runtime.migration] Running upgrade 0024_rule_versions -> 0025_overtime_execution, 显式启用的加班分钟规则与日报依据；历史不补写。
+INFO  [alembic.runtime.migration] Running upgrade 0025_overtime_execution -> 0026_overtime_source, 可信加班审批来源；历史不补凭据或回填。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.......FFFFFFFF......................................................... [ 97%]
+..                                                                       [100%]
+=================================== FAILURES ===================================
+______________ test_final_source_repeat_and_cancel_keeps_history _______________
+tests/test_overtime_completion.py:36: in test_final_source_repeat_and_cancel_keeps_history
+    s=overtime;r,b=await s.create_ot();assert r.status_code==201,r.text;iid=r.json()['instance_id']
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+______________________ test_immediate_completion[nodes0] _______________________
+tests/test_overtime_completion.py:57: in test_immediate_completion
+    s=overtime;r,b=await s.create_ot(nodes);assert r.status_code==201 and r.json()['status']=='approved',r.text
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+______________________ test_immediate_completion[nodes1] _______________________
+tests/test_overtime_completion.py:57: in test_immediate_completion
+    s=overtime;r,b=await s.create_ot(nodes);assert r.status_code==201 and r.json()['status']=='approved',r.text
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+___________ test_failure_rolls_back_approval_and_no_business[source] ___________
+tests/test_overtime_completion.py:64: in test_failure_rolls_back_approval_and_no_business
+    s=overtime;r,b=await s.create_ot();iid=r.json()['instance_id'];inst=await s.db.get(FlowInstance,iid)
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+__________ test_failure_rolls_back_approval_and_no_business[identity] __________
+tests/test_overtime_completion.py:64: in test_failure_rolls_back_approval_and_no_business
+    s=overtime;r,b=await s.create_ot();iid=r.json()['instance_id'];inst=await s.db.get(FlowInstance,iid)
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+__________ test_failure_rolls_back_approval_and_no_business[content] ___________
+tests/test_overtime_completion.py:64: in test_failure_rolls_back_approval_and_no_business
+    s=overtime;r,b=await s.create_ot();iid=r.json()['instance_id'];inst=await s.db.get(FlowInstance,iid)
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+___________ test_failure_rolls_back_approval_and_no_business[legacy] ___________
+tests/test_overtime_completion.py:64: in test_failure_rolls_back_approval_and_no_business
+    s=overtime;r,b=await s.create_ot();iid=r.json()['instance_id'];inst=await s.db.get(FlowInstance,iid)
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+_____________ test_reject_resubmit_and_withdraw_never_create_early _____________
+tests/test_overtime_completion.py:79: in test_reject_resubmit_and_withdraw_never_create_early
+    s=overtime;r,b=await s.create_ot();iid=r.json()['instance_id'];assert (await act(s,iid,'reject')).status_code==200
+tests/test_overtime_completion.py:18: in create
+    v=(await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate).where(FlowTemplate.business_type=='overtime'))).scalar_one()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:461: in execute
+    result = await greenlet_spawn(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:190: in greenlet_spawn
+    result = context.switch(*args, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2362: in execute
+    return self._execute_internal(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2247: in _execute_internal
+    result: Result[Any] = compile_state_cls.orm_execute_statement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:305: in orm_execute_statement
+    result = conn.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1632: in _execute_clauseelement
+    compiled_sql, extracted_params, cache_hit = elem._compile_w_cache(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:703: in _compile_w_cache
+    compiled_sql = self._compiler(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:316: in _compiler
+    return dialect.statement_compiler(dialect, self, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:1429: in __init__
+    Compiled.__init__(self, dialect, statement, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:870: in __init__
+    self.string = self.process(self.statement, **compile_kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:915: in process
+    return obj._compiler_dispatch(self, **kwargs)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/visitors.py:141: in _compiler_dispatch
+    return meth(self, **kw)  # type: ignore  # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/compiler.py:4679: in visit_select
+    compile_state = select_stmt._compile_state_factory(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/base.py:683: in create_for_statement
+    return klass.create_for_statement(statement, compiler, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1181: in create_for_statement
+    self._setup_for_generate()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1216: in _setup_for_generate
+    self._join(query._setup_joins, self._entities)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1859: in _join
+    self._join_left_to_right(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/context.py:1958: in _join_left_to_right
+    _ORMJoin(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/util.py:1908: in __init__
+    expression.Join.__init__(self, left, right, onclause, isouter, full)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1239: in __init__
+    self.onclause = self._match_primaries(self.left, self.right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1345: in _match_primaries
+    return self._join_condition(left, right, a_subset=left_right)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1368: in _join_condition
+    cls._joincond_trim_constraints(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/selectable.py:1513: in _joincond_trim_constraints
+    raise exc.AmbiguousForeignKeysError(
+E   sqlalchemy.exc.AmbiguousForeignKeysError: Can't determine join between 'flow_template_version' and 'flow_template'; tables have more than one foreign key constraint relationship between them. Please specify the 'onclause' of this join explicitly.
+=========================== short test summary info ============================
+FAILED tests/test_overtime_completion.py::test_final_source_repeat_and_cancel_keeps_history
+FAILED tests/test_overtime_completion.py::test_immediate_completion[nodes0]
+FAILED tests/test_overtime_completion.py::test_immediate_completion[nodes1]
+FAILED tests/test_overtime_completion.py::test_failure_rolls_back_approval_and_no_business[source]
+FAILED tests/test_overtime_completion.py::test_failure_rolls_back_approval_and_no_business[identity]
+FAILED tests/test_overtime_completion.py::test_failure_rolls_back_approval_and_no_business[content]
+FAILED tests/test_overtime_completion.py::test_failure_rolls_back_approval_and_no_business[legacy]
+FAILED tests/test_overtime_completion.py::test_reject_resubmit_and_withdraw_never_create_early
+8 failed, 66 passed in 33.68s

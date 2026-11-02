@@ -239,3 +239,16 @@ class FlowCC(Base):
     node_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class OvertimeApprovalEffect(Base, TimestampMixin):
+    """加班审批来源凭据；原申请快照不覆盖，取消信息单独保留。"""
+    __tablename__ = 'overtime_approval_effect'
+    instance_id: Mapped[int] = mapped_column(ForeignKey('flow_instance.id', ondelete='RESTRICT'), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    special_record_id: Mapped[int] = mapped_column(ForeignKey('attendance_special.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    detail: Mapped[dict] = mapped_column(JSON, nullable=False)
+    cancelled_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancel_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)

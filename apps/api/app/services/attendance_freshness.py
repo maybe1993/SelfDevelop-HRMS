@@ -68,7 +68,7 @@ def row_status(row, changes, inputs=None):
     if row.basis_event_id is None:
         return '旧考勤尚未核对计算依据，请重新计算'
     if row.basis_event_id != revision(changes, row.employee_id, row.work_date):
-        return '请假已变化，请重新计算考勤'
+        return '请假或加班已变化，请重新计算考勤'
     if row.input_signature is None:
         return '旧考勤尚未核对输入资料，请重新计算'
     if inputs is not None and row.input_signature != inputs.get((row.employee_id,row.work_date)):
@@ -91,7 +91,7 @@ async def status(db, ids, start, end):
         day = max(start,c.start_date)
         while day <= min(end,c.end_date):
             if (c.employee_id,day) not in present:
-                pending[(c.employee_id,day)] = '请假已变化，该日期尚无考勤结果，请重新计算'
+                pending[(c.employee_id,day)] = '请假或加班已变化，该日期尚无考勤结果，请重新计算'
             day += timedelta(days=1)
     return rows, pending
 

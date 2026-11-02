@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, JSON,
-    UniqueConstraint,
+    UniqueConstraint, CheckConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -148,13 +148,15 @@ class DailyAttendance(Base, TimestampMixin):
 
 
 class AttendanceChange(Base, TimestampMixin):
-    """每次已生效请假变化的影响范围；同员工与重算共用锁。"""
+    """每次已生效请假或加班变化的影响范围；同员工与重算共用锁。"""
     __tablename__ = 'attendance_change'
+    __table_args__ = (CheckConstraint('(leave_record_id IS NOT NULL AND special_record_id IS NULL) OR (leave_record_id IS NULL AND special_record_id IS NOT NULL)', name='source_exactly_one'),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     employee_id: Mapped[int] = mapped_column(ForeignKey('employee.id', ondelete='CASCADE'), nullable=False, index=True)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
-    leave_record_id: Mapped[int] = mapped_column(ForeignKey('leave_record.id', ondelete='RESTRICT'), nullable=False)
+    leave_record_id: Mapped[int | None] = mapped_column(ForeignKey('leave_record.id', ondelete='RESTRICT'), nullable=True)
+    special_record_id: Mapped[int | None] = mapped_column(ForeignKey('attendance_special.id', ondelete='RESTRICT'), nullable=True)
     reason: Mapped[str] = mapped_column(String(200), nullable=False)
 
 
