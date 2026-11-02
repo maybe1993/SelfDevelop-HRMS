@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "table_count": 36,
+  "all_fields_compared": true,
+  "normalization_applied": false,
+  "all_tables_unchanged": true,
+  "original_evidence": "逐表行数及摘要原件保留在本地已忽略目录及服务器发布备份；此文件只导出核对结论，不含正式行数、字段值或逐表摘要"
+}

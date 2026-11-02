@@ -384,6 +384,8 @@ async def recalculate(
     except (ValueError, TypeError, KeyError) as exc:
         raise NotFound(f"加班规则无法核对：{exc}。本次未重算")
     execution_blockers = await overtime_execution.blockers(db,[e.id for e in employees],payload.start_date,payload.end_date) if execution_states else {}
+    from app.services.overtime_approved_inputs import load as load_overtime_approved_inputs
+    approved_inputs=await load_overtime_approved_inputs(db,[e.id for e in employees],payload.start_date,payload.end_date) if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in execution_states) else {}
     computed = 0
     calculations = []
     for emp in employees:
@@ -415,7 +417,7 @@ async def recalculate(
             )
 
             try:
-                ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day)
+                ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day,approved_inputs)
             except (ValueError, TypeError, KeyError) as exc:
                 raise NotFound(f"{emp.employee_no} {day}加班无法计算：{exc}。本次整批未重算")
             calculations.append((emp, day, shift_row, result, ot_basis))

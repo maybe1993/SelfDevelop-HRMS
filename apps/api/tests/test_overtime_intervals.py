@@ -1,0 +1,152 @@
+"""用户确认的当天审批交集：区间计算、可信来源、重算和工资引用。"""
+from datetime import date
+from types import SimpleNamespace as N
+from decimal import Decimal
+from uuid import uuid4
+import json,pytest,pytest_asyncio
+from sqlalchemy import select
+from app.services.overtime_intervals import calculate
+from app.services.attendance_rules import Shift,ShiftSegment
+from app.services.attendance_calc import PunchRow
+from app.services.overtime_execution import supported
+from tests.test_overtime_execution import values,version,action,day
+from tests.test_attendance_freshness import basis
+from tests.test_hs01_scope import sample
+from tests.test_hs01_extension import expanded
+from app.models.attendance import OvertimeRule,PunchRecord,AttendanceSpecial,DailyAttendance
+from app.models.approval import FlowTemplate,FlowTemplateVersion,FlowNodeInstance,FlowInstance,OvertimeApprovalEffect
+from app.models.system import User
+from app.services.rule_versions import snapshot,digest
+
+SHIFT=Shift('DAY','日班',(ShiftSegment(540,720),ShiftSegment(720,780,'rest'),ShiftSegment(780,1080)))
+def cards(a=540,b=1157):return [PunchRow(date(2026,10,20),kind,m) for kind,m in [('punch_in',a),('punch_out',b)]] if a is not None and b is not None else [PunchRow(date(2026,10,20),'punch_in',540)]
+
+@pytest.mark.parametrize('spans,kind,expected',[
+ ([(1080,1200)],'work',77), ([(1080,1200),(1110,1230)],'work',77),
+ ([(540,720),(720,780),(780,1080)],'work',0),
+ ([(480,540),(1080,1200)],'work',77), ([(540,1200)],'rest',617),
+ ([(540,1200)],'holiday',617),([], 'work',0),
+ ([(1080,1110),(1140,1200)],'work',47),
+])
+def test_union_punch_intersection_and_workday_exclusion(spans,kind,expected):
+ raw,accepted,note=calculate(spans,cards(),SHIFT,kind);assert raw==expected and raw==sum(b-a for a,b in accepted)
+
+def test_missing_side_zero_and_night_refused():
+ assert calculate([(1080,1200)],cards(None,1157),SHIFT,'work')[0]==0
+ with pytest.raises(ValueError):calculate([(1080,1500)],cards(),SHIFT,'work')
+ with pytest.raises(ValueError):calculate([(1080,1200)],cards(540,1500),SHIFT,'work')
+ with pytest.raises(ValueError):calculate([],cards(),Shift('N','夜班',(ShiftSegment(1380,1800),)),'work')
+
+def test_only_intersection_with_required_approval_is_newly_supported():
+ supported(version(judge_mode='approval_n_punch_intersection',need_approval=True))
+ for patch in ({'judge_mode':'approval_n_punch_intersection'},{'need_approval':True},{'judge_mode':'approval_only','need_approval':True},{'judge_mode':'approval_n_punch_min','need_approval':True}):
+  with pytest.raises(ValueError):supported(version(**patch))
+
+@pytest_asyncio.fixture
+async def approved(basis):
+ s=basis
+ # 真实申请仍由接口和完成服务生成来源；仅测试登录主体由隔离fixture提供。
+ from app.main import app
+ from app.api.deps import get_current_principal
+ from app.services.permissions import Principal
+ user=User(username='interval-'+str(uuid4()),employee_id=s.eid,password_hash='unused',status='active');s.db.add(user);await s.db.flush();uid=user.id
+ app.dependency_overrides[get_current_principal]=lambda:Principal(uid,'isolated',s.eid,frozenset({'portal:access'}),is_super=True,scopes=(('company',frozenset()),))
+ t=FlowTemplate(business_type='overtime',name='审批交集隔离',status='published');s.db.add(t);await s.db.flush()
+ v=FlowTemplateVersion(template_id=t.id,version=1,definition={'nodes':[{'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[uid]}},{'id':'end','type':'end'}],'config':{'auto_pass_same_person':False}},variables=[]);s.db.add(v);await s.db.flush();t.current_version_id=v.id
+ for r in (await s.db.execute(select(AttendanceSpecial).where(AttendanceSpecial.employee_id==s.eid))).scalars():r.status='cancelled'
+ punches=(await s.db.execute(select(PunchRecord).where(PunchRecord.employee_id==s.eid,PunchRecord.work_date==date(2026,10,20)))).scalars().all()
+ for r in punches:
+  if r.punch_type=='punch_out':r.punch_minute=1157
+ if not any(r.punch_type=='punch_out' for r in punches):s.db.add(PunchRecord(employee_id=s.eid,work_date=date(2026,10,20),punch_type='punch_out',punch_minute=1157,source_system='isolated',external_id=uuid4().hex,content_hash='b'*64))
+ val=values(scope_values=json.dumps([s.eid]),judge_mode='approval_n_punch_intersection',need_approval=True)
+ row=OvertimeRule(code='interval-'+uuid4().hex[:16],name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
+ r=await s.client.post('/api/v1/attendance/rule-versions',json={'source_id':row.id,'expected_digest':digest(snapshot(row)),'effective_from':'2026-10-20','effective_to':'2026-10-21'});assert r.status_code==201,r.text
+ s.version=r.json();r=await action(s,s.version,'enabled');assert r.status_code==200,r.text;s.version=r.json()
+ async def create(start='18:00',end='20:00',hours='2',approve=True):
+  r=await s.client.post('/api/v1/my/requests',json={'request_type':'overtime','title':'隔离审批交集','request_id':str(uuid4()),'detail':{'ot_date':'2026-10-20','start_time':start,'end_time':end,'hours':hours,'ot_kind':'workday'}});assert r.status_code==201,r.text;iid=r.json()['instance_id']
+  if approve:
+   n=(await s.db.execute(select(FlowNodeInstance).where(FlowNodeInstance.instance_id==iid,FlowNodeInstance.status=='pending'))).scalar_one()
+   r=await s.client.post(f'/api/v1/my/todo/{n.id}/act',json={'action':'approve'});assert r.status_code==200,r.text
+  return iid
+ s.create=create
+ yield s
+
+@pytest.mark.asyncio
+async def test_approval_overlap_cancel_and_stale_salary(approved):
+ s=approved
+ assert (await s.recalc()).status_code==200 and (await day(s)).workday_ot_minutes==0
+ iid=await s.create(approve=False)
+ assert (await s.recalc()).status_code==200 and (await day(s)).workday_ot_minutes==0
+ n=(await s.db.execute(select(FlowNodeInstance).where(FlowNodeInstance.instance_id==iid,FlowNodeInstance.status=='pending'))).scalar_one()
+ assert (await s.client.post(f'/api/v1/my/todo/{n.id}/act',json={'action':'approve'})).status_code==200
+ assert (await s.recalc()).status_code==200
+ d=await day(s);assert d.workday_ot_minutes==60 and d.overtime_basis['raw_minutes']==77 and d.overtime_basis['source_records'][0]['instance_id']==iid
+ before=d.input_signature
+ await s.create('18:30','20:30')
+ assert (await s.calc()).status_code==409
+ assert (await s.recalc()).status_code==200
+ d=await day(s);assert d.workday_ot_minutes==60 and len(d.overtime_basis['source_records'])==2 and d.input_signature!=before
+ for r in (await s.db.execute(select(AttendanceSpecial).where(AttendanceSpecial.employee_id==s.eid,AttendanceSpecial.status=='approved'))).scalars().all():
+  res=await s.client.post(f'/api/v1/attendance/overtime-records/{r.id}/cancel',json={'reason':'隔离核对取消'});assert res.status_code==200,res.text
+ assert (await s.calc()).status_code==409
+ assert (await s.recalc()).status_code==200 and (await day(s)).workday_ot_minutes==0
+ assert (await s.calc()).status_code==200
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('damage',['legacy','hours','receipt','cross_day','business_id','form','business_type','applicant','metadata'])
+async def test_untrusted_or_crossday_keeps_whole_batch(approved,damage):
+ s=approved;assert (await s.recalc()).status_code==200
+ iid=await s.create('22:00','02:00','4') if damage=='cross_day' else await s.create()
+ if damage!='cross_day':
+  row=(await s.db.execute(select(AttendanceSpecial).where(AttendanceSpecial.approval_instance_id==iid))).scalar_one()
+  if damage=='hours':row.hours=Decimal('3')
+  elif damage=='legacy':
+   effect=await s.db.get(OvertimeApprovalEffect,iid);await s.db.delete(effect)
+  elif damage=='receipt':
+   effect=await s.db.get(OvertimeApprovalEffect,iid);effect.payload_hash='0'*64
+  else:
+   inst=await s.db.get(FlowInstance,iid)
+   if damage=='form':inst.form_snapshot=['broken']
+   elif damage=='business_type':inst.business_type='leave'
+   elif damage in ('applicant','metadata'):
+    from copy import deepcopy
+    form=deepcopy(inst.form_snapshot)
+    if damage=='applicant':form['applicant_employee_id']=s.other
+    else:form['_request']['last_payload_hash']='0'*64
+    inst.form_snapshot=form
+   else:inst.business_id='legacy-other'
+  await s.db.commit()
+ before=[(r.id,r.workday_ot_minutes,r.input_signature,str(r.calculated_at)) for r in (await s.db.execute(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid).order_by(DailyAttendance.id).execution_options(populate_existing=True))).scalars()]
+ res=await s.recalc();assert res.status_code==404,res.text
+ if damage=='form':assert '审批来源无法核对' in res.text and 'AttributeError' not in res.text
+ after=[(r.id,r.workday_ot_minutes,r.input_signature,str(r.calculated_at)) for r in (await s.db.execute(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid).order_by(DailyAttendance.id).execution_options(populate_existing=True))).scalars()]
+ assert before==after
+
+
+def test_round_once_after_daily_union():
+ from app.services.overtime_execution import apply
+ from app.services.attendance_rules import AttendanceResult
+ row=version(judge_mode='approval_n_punch_intersection',need_approval=True);row.id=8;row.version=1
+ day=date(2026,10,20);result=AttendanceResult(day,'DAY','work')
+ records=[{'record_id':1,'instance_id':1,'status':'approved','start_minute':1080,'end_minute':1100},{'record_id':2,'instance_id':2,'status':'approved','start_minute':1140,'end_minute':1160}]
+ data={(1,day):{'records':records,'errors':[]}}
+ proof=apply(result,cards(),SHIFT,[(row,N(id=1,action='enabled'))],{},1,day,data)
+ assert proof['raw_minutes']==37 and result.workday_ot_minutes==30
+
+
+@pytest.mark.asyncio
+async def test_cancel_crossday_then_missing_punch_and_stop(approved):
+ s=approved;iid=await s.create('22:00','02:00','4')
+ assert (await s.recalc()).status_code==404
+ row=(await s.db.execute(select(AttendanceSpecial).where(AttendanceSpecial.approval_instance_id==iid))).scalar_one()
+ assert (await s.client.post(f'/api/v1/attendance/overtime-records/{row.id}/cancel',json={'reason':'不再安排跨日加班'})).status_code==200
+ assert (await s.recalc()).status_code==200
+ await s.create()
+ from sqlalchemy import delete
+ await s.db.execute(delete(PunchRecord).where(PunchRecord.employee_id==s.eid,PunchRecord.work_date==date(2026,10,20),PunchRecord.punch_type=='punch_out'));await s.db.commit()
+ assert (await s.recalc()).status_code==200
+ d=await day(s);assert d.workday_ot_minutes==0 and '缺少完整' in d.overtime_basis['basis']
+ res=await action(s,s.version,'stopped');assert res.status_code==200,res.text
+ before=(d.input_signature,str(d.calculated_at))
+ assert (await s.recalc()).status_code==404
+ d=await day(s);assert (d.input_signature,str(d.calculated_at))==before

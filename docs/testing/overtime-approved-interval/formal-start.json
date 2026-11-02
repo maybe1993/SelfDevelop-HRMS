@@ -1,0 +1,17 @@
+{
+  "attendance_rule_version": 0,
+  "overtime_execution_event": 0,
+  "overtime_approval_effect": 0,
+  "migration": "0026_overtime_source",
+  "api_image": "sha256:949a736ec00442cecd86433fa0ae4b674ee9e8ba498f95a49411e6171c2e6dfa",
+  "web_image": "sha256:f58ebe613ac44d8f214b01cc4fe76f359cb24d4a476352ebf8bb57062abf7705",
+  "readyz": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "host_nginx": "active",
+  "new_api_running": true
+}

@@ -1,0 +1,687 @@
+检查镜像：sha256:949a736ec00442cecd86433fa0ae4b674ee9e8ba498f95a49411e6171c2e6dfa
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+INFO  [alembic.runtime.migration] Running upgrade 0018_import_request_hash -> 0019_approval_effect, 审批生效凭据；不补写历史已通过申请。
+INFO  [alembic.runtime.migration] Running upgrade 0019_approval_effect -> 0020_leave_usage, 请假预占与使用凭据；不补扣历史额度。
+INFO  [alembic.runtime.migration] Running upgrade 0020_leave_usage -> 0021_quota_review, 历史额度人工核对记录；不自动变动旧账。
+INFO  [alembic.runtime.migration] Running upgrade 0021_quota_review -> 0022_attendance_basis, 请假影响范围、考勤依据与工资引用；历史不补写。
+INFO  [alembic.runtime.migration] Running upgrade 0022_attendance_basis -> 0023_attendance_inputs, 日报输入核对及月报引用；不为历史结果补有效标记。
+INFO  [alembic.runtime.migration] Running upgrade 0023_attendance_inputs -> 0024_rule_versions, 规则核对版本：不转换或自动发布旧配置。
+INFO  [alembic.runtime.migration] Running upgrade 0024_rule_versions -> 0025_overtime_execution, 显式启用的加班分钟规则与日报依据；历史不补写。
+INFO  [alembic.runtime.migration] Running upgrade 0025_overtime_execution -> 0026_overtime_source, 可信加班审批来源；历史不补凭据或回填。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+..........EEEEEE............................................             [100%]
+==================================== ERRORS ====================================
+_______ ERROR at setup of test_approval_overlap_cancel_and_stale_salary ________
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:534: in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:176: in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:267: in __bind_execute
+    data, status, _ = await self.__do_execute(
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:256: in __do_execute
+    return await executor(protocol)
+asyncpg/protocol/protocol.pyx:206: in bind_execute
+    ???
+E   asyncpg.exceptions.StringDataRightTruncationError: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.Error: <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+tests/test_overtime_intervals.py:60: in approved
+    row=OvertimeRule(code='interval-'+str(uuid4()),name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:1009: in commit
+    await greenlet_spawn(self.sync_session.commit)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:203: in greenlet_spawn
+    result = context.switch(value)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2028: in commit
+    trans.commit(_to_root=True)
+<string>:2: in commit
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1313: in commit
+    self._prepare_impl()
+<string>:2: in _prepare_impl
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1288: in _prepare_impl
+    self.session.flush()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4352: in flush
+    self._flush(objects)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4487: in _flush
+    with util.safe_reraise():
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py:146: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4448: in _flush
+    flush_context.execute()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:466: in execute
+    rec.execute(self)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:642: in execute
+    util.preloaded.orm_persistence.save_obj(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:93: in save_obj
+    _emit_insert_statements(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:1233: in _emit_insert_statements
+    result = connection.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1640: in _execute_clauseelement
+    ret = self._execute_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1846: in _execute_context
+    return self._exec_single_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1986: in _exec_single_context
+    self._handle_dbapi_exception(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2355: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+E   [SQL: INSERT INTO overtime_rule (code, name, rule_type, min_minutes, round_minutes, pay_mode, max_minutes_per_month, ratio, compensatory_ratio, need_approval, scope_type, scope_values, judge_mode, punch_window_start_min, punch_window_end_min, overlap_punch_required, step_minutes, max_minutes_per_day, belong_mode, fixed_belong_mode, type_judge, carry_mode, min_apply_hours, apply_in_advance_days, apply_max_defer_days, max_minutes_per_week, show_month_accumulate, rest_deduct_mode, rest_when, rest_deduct_scope, rest_fixed_segments, rest_reduce_full_minutes, rest_reduce_deduct_minutes, business_trip_punch_mode, effective_date, status, remark) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::INTEGER, $5::INTEGER, $6::VARCHAR, $7::INTEGER, $8::NUMERIC(6, 3), $9::NUMERIC(6, 2), $10::BOOLEAN, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::INTEGER, $15::INTEGER, $16::BOOLEAN, $17::INTEGER, $18::INTEGER, $19::VARCHAR, $20::VARCHAR, $21::VARCHAR, $22::VARCHAR, $23::NUMERIC(6, 2), $24::INTEGER, $25::INTEGER, $26::INTEGER, $27::BOOLEAN, $28::VARCHAR, $29::VARCHAR, $30::VARCHAR, $31::VARCHAR, $32::INTEGER, $33::INTEGER, $34::VARCHAR, $35::DATE, $36::VARCHAR, $37::VARCHAR) RETURNING overtime_rule.id, overtime_rule.created_at, overtime_rule.updated_at]
+E   [parameters: ('interval-bc6f1e7b-4d4d-46d0-bf7e-7fb852cad3f5', '审批交集规则', 'workday', 30, 30, 'ot_pay', 0, Decimal('1.5'), Decimal('1'), True, 'employee', '[1]', 'approval_n_punch_intersection', 0, 0, False, 30, 0, 'start_day', 'schedule_day', 'schedule_calendar', 'belong_date', Decimal('0'), 0, 0, 0, False, 'none', 'on_calc', 'shift_segment', None, 0, 0, 'system_overlap', None, 'active', None)]
+E   (Background on this error at: https://sqlalche.me/e/20/dbapi)
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-11-02T12:03:01+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "7d033f6250024ce4a1223bce12aad380", "path": "/api/v1/attendance/leaves/1", "method": "PATCH", "status_code": 200, "duration_ms": 33.97}
+{"ts": "2026-11-02T12:03:01+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/1 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/1 "HTTP/1.1 200 OK"
+____ ERROR at setup of test_untrusted_or_crossday_keeps_whole_batch[legacy] ____
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:534: in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:176: in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:267: in __bind_execute
+    data, status, _ = await self.__do_execute(
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:256: in __do_execute
+    return await executor(protocol)
+asyncpg/protocol/protocol.pyx:206: in bind_execute
+    ???
+E   asyncpg.exceptions.StringDataRightTruncationError: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.Error: <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+tests/test_overtime_intervals.py:60: in approved
+    row=OvertimeRule(code='interval-'+str(uuid4()),name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:1009: in commit
+    await greenlet_spawn(self.sync_session.commit)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:203: in greenlet_spawn
+    result = context.switch(value)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2028: in commit
+    trans.commit(_to_root=True)
+<string>:2: in commit
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1313: in commit
+    self._prepare_impl()
+<string>:2: in _prepare_impl
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1288: in _prepare_impl
+    self.session.flush()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4352: in flush
+    self._flush(objects)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4487: in _flush
+    with util.safe_reraise():
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py:146: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4448: in _flush
+    flush_context.execute()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:466: in execute
+    rec.execute(self)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:642: in execute
+    util.preloaded.orm_persistence.save_obj(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:93: in save_obj
+    _emit_insert_statements(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:1233: in _emit_insert_statements
+    result = connection.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1640: in _execute_clauseelement
+    ret = self._execute_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1846: in _execute_context
+    return self._exec_single_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1986: in _exec_single_context
+    self._handle_dbapi_exception(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2355: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+E   [SQL: INSERT INTO overtime_rule (code, name, rule_type, min_minutes, round_minutes, pay_mode, max_minutes_per_month, ratio, compensatory_ratio, need_approval, scope_type, scope_values, judge_mode, punch_window_start_min, punch_window_end_min, overlap_punch_required, step_minutes, max_minutes_per_day, belong_mode, fixed_belong_mode, type_judge, carry_mode, min_apply_hours, apply_in_advance_days, apply_max_defer_days, max_minutes_per_week, show_month_accumulate, rest_deduct_mode, rest_when, rest_deduct_scope, rest_fixed_segments, rest_reduce_full_minutes, rest_reduce_deduct_minutes, business_trip_punch_mode, effective_date, status, remark) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::INTEGER, $5::INTEGER, $6::VARCHAR, $7::INTEGER, $8::NUMERIC(6, 3), $9::NUMERIC(6, 2), $10::BOOLEAN, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::INTEGER, $15::INTEGER, $16::BOOLEAN, $17::INTEGER, $18::INTEGER, $19::VARCHAR, $20::VARCHAR, $21::VARCHAR, $22::VARCHAR, $23::NUMERIC(6, 2), $24::INTEGER, $25::INTEGER, $26::INTEGER, $27::BOOLEAN, $28::VARCHAR, $29::VARCHAR, $30::VARCHAR, $31::VARCHAR, $32::INTEGER, $33::INTEGER, $34::VARCHAR, $35::DATE, $36::VARCHAR, $37::VARCHAR) RETURNING overtime_rule.id, overtime_rule.created_at, overtime_rule.updated_at]
+E   [parameters: ('interval-aa7c7fdf-5666-4157-9a0d-ac1f1f505245', '审批交集规则', 'workday', 30, 30, 'ot_pay', 0, Decimal('1.5'), Decimal('1'), True, 'employee', '[6]', 'approval_n_punch_intersection', 0, 0, False, 30, 0, 'start_day', 'schedule_day', 'schedule_calendar', 'belong_date', Decimal('0'), 0, 0, 0, False, 'none', 'on_calc', 'shift_segment', None, 0, 0, 'system_overlap', None, 'active', None)]
+E   (Background on this error at: https://sqlalche.me/e/20/dbapi)
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-11-02T12:03:04+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "24e4af3cf24b434d8076dd1ea3e052ce", "path": "/api/v1/attendance/leaves/6", "method": "PATCH", "status_code": 200, "duration_ms": 24.42}
+{"ts": "2026-11-02T12:03:04+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/6 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/6 "HTTP/1.1 200 OK"
+____ ERROR at setup of test_untrusted_or_crossday_keeps_whole_batch[hours] _____
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:534: in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:176: in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:267: in __bind_execute
+    data, status, _ = await self.__do_execute(
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:256: in __do_execute
+    return await executor(protocol)
+asyncpg/protocol/protocol.pyx:206: in bind_execute
+    ???
+E   asyncpg.exceptions.StringDataRightTruncationError: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.Error: <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+tests/test_overtime_intervals.py:60: in approved
+    row=OvertimeRule(code='interval-'+str(uuid4()),name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:1009: in commit
+    await greenlet_spawn(self.sync_session.commit)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:203: in greenlet_spawn
+    result = context.switch(value)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2028: in commit
+    trans.commit(_to_root=True)
+<string>:2: in commit
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1313: in commit
+    self._prepare_impl()
+<string>:2: in _prepare_impl
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1288: in _prepare_impl
+    self.session.flush()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4352: in flush
+    self._flush(objects)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4487: in _flush
+    with util.safe_reraise():
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py:146: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4448: in _flush
+    flush_context.execute()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:466: in execute
+    rec.execute(self)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:642: in execute
+    util.preloaded.orm_persistence.save_obj(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:93: in save_obj
+    _emit_insert_statements(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:1233: in _emit_insert_statements
+    result = connection.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1640: in _execute_clauseelement
+    ret = self._execute_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1846: in _execute_context
+    return self._exec_single_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1986: in _exec_single_context
+    self._handle_dbapi_exception(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2355: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+E   [SQL: INSERT INTO overtime_rule (code, name, rule_type, min_minutes, round_minutes, pay_mode, max_minutes_per_month, ratio, compensatory_ratio, need_approval, scope_type, scope_values, judge_mode, punch_window_start_min, punch_window_end_min, overlap_punch_required, step_minutes, max_minutes_per_day, belong_mode, fixed_belong_mode, type_judge, carry_mode, min_apply_hours, apply_in_advance_days, apply_max_defer_days, max_minutes_per_week, show_month_accumulate, rest_deduct_mode, rest_when, rest_deduct_scope, rest_fixed_segments, rest_reduce_full_minutes, rest_reduce_deduct_minutes, business_trip_punch_mode, effective_date, status, remark) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::INTEGER, $5::INTEGER, $6::VARCHAR, $7::INTEGER, $8::NUMERIC(6, 3), $9::NUMERIC(6, 2), $10::BOOLEAN, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::INTEGER, $15::INTEGER, $16::BOOLEAN, $17::INTEGER, $18::INTEGER, $19::VARCHAR, $20::VARCHAR, $21::VARCHAR, $22::VARCHAR, $23::NUMERIC(6, 2), $24::INTEGER, $25::INTEGER, $26::INTEGER, $27::BOOLEAN, $28::VARCHAR, $29::VARCHAR, $30::VARCHAR, $31::VARCHAR, $32::INTEGER, $33::INTEGER, $34::VARCHAR, $35::DATE, $36::VARCHAR, $37::VARCHAR) RETURNING overtime_rule.id, overtime_rule.created_at, overtime_rule.updated_at]
+E   [parameters: ('interval-84d9426c-07fe-40ad-b5d1-0f2c84f5a89f', '审批交集规则', 'workday', 30, 30, 'ot_pay', 0, Decimal('1.5'), Decimal('1'), True, 'employee', '[11]', 'approval_n_punch_intersection', 0, 0, False, 30, 0, 'start_day', 'schedule_day', 'schedule_calendar', 'belong_date', Decimal('0'), 0, 0, 0, False, 'none', 'on_calc', 'shift_segment', None, 0, 0, 'system_overlap', None, 'active', None)]
+E   (Background on this error at: https://sqlalche.me/e/20/dbapi)
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-11-02T12:03:06+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "79af738152df4a0d9acb5fcc48311b40", "path": "/api/v1/attendance/leaves/11", "method": "PATCH", "status_code": 200, "duration_ms": 24.37}
+{"ts": "2026-11-02T12:03:06+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/11 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/11 "HTTP/1.1 200 OK"
+___ ERROR at setup of test_untrusted_or_crossday_keeps_whole_batch[receipt] ____
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:534: in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:176: in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:267: in __bind_execute
+    data, status, _ = await self.__do_execute(
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:256: in __do_execute
+    return await executor(protocol)
+asyncpg/protocol/protocol.pyx:206: in bind_execute
+    ???
+E   asyncpg.exceptions.StringDataRightTruncationError: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.Error: <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+tests/test_overtime_intervals.py:60: in approved
+    row=OvertimeRule(code='interval-'+str(uuid4()),name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:1009: in commit
+    await greenlet_spawn(self.sync_session.commit)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:203: in greenlet_spawn
+    result = context.switch(value)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2028: in commit
+    trans.commit(_to_root=True)
+<string>:2: in commit
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1313: in commit
+    self._prepare_impl()
+<string>:2: in _prepare_impl
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1288: in _prepare_impl
+    self.session.flush()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4352: in flush
+    self._flush(objects)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4487: in _flush
+    with util.safe_reraise():
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py:146: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4448: in _flush
+    flush_context.execute()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:466: in execute
+    rec.execute(self)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:642: in execute
+    util.preloaded.orm_persistence.save_obj(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:93: in save_obj
+    _emit_insert_statements(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:1233: in _emit_insert_statements
+    result = connection.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1640: in _execute_clauseelement
+    ret = self._execute_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1846: in _execute_context
+    return self._exec_single_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1986: in _exec_single_context
+    self._handle_dbapi_exception(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2355: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+E   [SQL: INSERT INTO overtime_rule (code, name, rule_type, min_minutes, round_minutes, pay_mode, max_minutes_per_month, ratio, compensatory_ratio, need_approval, scope_type, scope_values, judge_mode, punch_window_start_min, punch_window_end_min, overlap_punch_required, step_minutes, max_minutes_per_day, belong_mode, fixed_belong_mode, type_judge, carry_mode, min_apply_hours, apply_in_advance_days, apply_max_defer_days, max_minutes_per_week, show_month_accumulate, rest_deduct_mode, rest_when, rest_deduct_scope, rest_fixed_segments, rest_reduce_full_minutes, rest_reduce_deduct_minutes, business_trip_punch_mode, effective_date, status, remark) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::INTEGER, $5::INTEGER, $6::VARCHAR, $7::INTEGER, $8::NUMERIC(6, 3), $9::NUMERIC(6, 2), $10::BOOLEAN, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::INTEGER, $15::INTEGER, $16::BOOLEAN, $17::INTEGER, $18::INTEGER, $19::VARCHAR, $20::VARCHAR, $21::VARCHAR, $22::VARCHAR, $23::NUMERIC(6, 2), $24::INTEGER, $25::INTEGER, $26::INTEGER, $27::BOOLEAN, $28::VARCHAR, $29::VARCHAR, $30::VARCHAR, $31::VARCHAR, $32::INTEGER, $33::INTEGER, $34::VARCHAR, $35::DATE, $36::VARCHAR, $37::VARCHAR) RETURNING overtime_rule.id, overtime_rule.created_at, overtime_rule.updated_at]
+E   [parameters: ('interval-a82f3b01-5ab5-49ac-ac12-2a465470ef70', '审批交集规则', 'workday', 30, 30, 'ot_pay', 0, Decimal('1.5'), Decimal('1'), True, 'employee', '[16]', 'approval_n_punch_intersection', 0, 0, False, 30, 0, 'start_day', 'schedule_day', 'schedule_calendar', 'belong_date', Decimal('0'), 0, 0, 0, False, 'none', 'on_calc', 'shift_segment', None, 0, 0, 'system_overlap', None, 'active', None)]
+E   (Background on this error at: https://sqlalche.me/e/20/dbapi)
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-11-02T12:03:09+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "bff4875d2dd24c34997a79b1f1053f40", "path": "/api/v1/attendance/leaves/16", "method": "PATCH", "status_code": 200, "duration_ms": 21.64}
+{"ts": "2026-11-02T12:03:09+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/16 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/16 "HTTP/1.1 200 OK"
+__ ERROR at setup of test_untrusted_or_crossday_keeps_whole_batch[cross_day] ___
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:534: in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:176: in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:267: in __bind_execute
+    data, status, _ = await self.__do_execute(
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:256: in __do_execute
+    return await executor(protocol)
+asyncpg/protocol/protocol.pyx:206: in bind_execute
+    ???
+E   asyncpg.exceptions.StringDataRightTruncationError: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.Error: <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+tests/test_overtime_intervals.py:60: in approved
+    row=OvertimeRule(code='interval-'+str(uuid4()),name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:1009: in commit
+    await greenlet_spawn(self.sync_session.commit)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:203: in greenlet_spawn
+    result = context.switch(value)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2028: in commit
+    trans.commit(_to_root=True)
+<string>:2: in commit
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1313: in commit
+    self._prepare_impl()
+<string>:2: in _prepare_impl
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1288: in _prepare_impl
+    self.session.flush()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4352: in flush
+    self._flush(objects)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4487: in _flush
+    with util.safe_reraise():
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py:146: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4448: in _flush
+    flush_context.execute()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:466: in execute
+    rec.execute(self)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:642: in execute
+    util.preloaded.orm_persistence.save_obj(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:93: in save_obj
+    _emit_insert_statements(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:1233: in _emit_insert_statements
+    result = connection.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1640: in _execute_clauseelement
+    ret = self._execute_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1846: in _execute_context
+    return self._exec_single_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1986: in _exec_single_context
+    self._handle_dbapi_exception(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2355: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+E   [SQL: INSERT INTO overtime_rule (code, name, rule_type, min_minutes, round_minutes, pay_mode, max_minutes_per_month, ratio, compensatory_ratio, need_approval, scope_type, scope_values, judge_mode, punch_window_start_min, punch_window_end_min, overlap_punch_required, step_minutes, max_minutes_per_day, belong_mode, fixed_belong_mode, type_judge, carry_mode, min_apply_hours, apply_in_advance_days, apply_max_defer_days, max_minutes_per_week, show_month_accumulate, rest_deduct_mode, rest_when, rest_deduct_scope, rest_fixed_segments, rest_reduce_full_minutes, rest_reduce_deduct_minutes, business_trip_punch_mode, effective_date, status, remark) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::INTEGER, $5::INTEGER, $6::VARCHAR, $7::INTEGER, $8::NUMERIC(6, 3), $9::NUMERIC(6, 2), $10::BOOLEAN, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::INTEGER, $15::INTEGER, $16::BOOLEAN, $17::INTEGER, $18::INTEGER, $19::VARCHAR, $20::VARCHAR, $21::VARCHAR, $22::VARCHAR, $23::NUMERIC(6, 2), $24::INTEGER, $25::INTEGER, $26::INTEGER, $27::BOOLEAN, $28::VARCHAR, $29::VARCHAR, $30::VARCHAR, $31::VARCHAR, $32::INTEGER, $33::INTEGER, $34::VARCHAR, $35::DATE, $36::VARCHAR, $37::VARCHAR) RETURNING overtime_rule.id, overtime_rule.created_at, overtime_rule.updated_at]
+E   [parameters: ('interval-048b1b28-dd83-4dcc-86eb-f365107d05f3', '审批交集规则', 'workday', 30, 30, 'ot_pay', 0, Decimal('1.5'), Decimal('1'), True, 'employee', '[21]', 'approval_n_punch_intersection', 0, 0, False, 30, 0, 'start_day', 'schedule_day', 'schedule_calendar', 'belong_date', Decimal('0'), 0, 0, 0, False, 'none', 'on_calc', 'shift_segment', None, 0, 0, 'system_overlap', None, 'active', None)]
+E   (Background on this error at: https://sqlalche.me/e/20/dbapi)
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-11-02T12:03:11+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "ca229a72acc64d5db60262bf92181372", "path": "/api/v1/attendance/leaves/21", "method": "PATCH", "status_code": 200, "duration_ms": 25.31}
+{"ts": "2026-11-02T12:03:11+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/21 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/21 "HTTP/1.1 200 OK"
+_ ERROR at setup of test_untrusted_or_crossday_keeps_whole_batch[business_id] __
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:534: in _prepare_and_execute
+    self._rows = deque(await prepared_stmt.fetch(*parameters))
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:176: in fetch
+    data = await self.__bind_execute(args, 0, timeout)
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:267: in __bind_execute
+    data, status, _ = await self.__do_execute(
+/usr/local/lib/python3.12/site-packages/asyncpg/prepared_stmt.py:256: in __do_execute
+    return await executor(protocol)
+asyncpg/protocol/protocol.pyx:206: in bind_execute
+    ???
+E   asyncpg.exceptions.StringDataRightTruncationError: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.Error: <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+
+The above exception was the direct cause of the following exception:
+tests/test_overtime_intervals.py:60: in approved
+    row=OvertimeRule(code='interval-'+str(uuid4()),name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py:1009: in commit
+    await greenlet_spawn(self.sync_session.commit)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:203: in greenlet_spawn
+    result = context.switch(value)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:2028: in commit
+    trans.commit(_to_root=True)
+<string>:2: in commit
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1313: in commit
+    self._prepare_impl()
+<string>:2: in _prepare_impl
+    ???
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/state_changes.py:139: in _go
+    ret_value = fn(self, *arg, **kw)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:1288: in _prepare_impl
+    self.session.flush()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4352: in flush
+    self._flush(objects)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4487: in _flush
+    with util.safe_reraise():
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/langhelpers.py:146: in __exit__
+    raise exc_value.with_traceback(exc_tb)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/session.py:4448: in _flush
+    flush_context.execute()
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:466: in execute
+    rec.execute(self)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/unitofwork.py:642: in execute
+    util.preloaded.orm_persistence.save_obj(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:93: in save_obj
+    _emit_insert_statements(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/orm/persistence.py:1233: in _emit_insert_statements
+    result = connection.execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1418: in execute
+    return meth(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/sql/elements.py:515: in _execute_on_connection
+    return connection._execute_clauseelement(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1640: in _execute_clauseelement
+    ret = self._execute_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1846: in _execute_context
+    return self._exec_single_context(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1986: in _exec_single_context
+    self._handle_dbapi_exception(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:2355: in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/base.py:1967: in _exec_single_context
+    self.dialect.do_execute(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/engine/default.py:941: in do_execute
+    cursor.execute(statement, parameters)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:568: in execute
+    self._adapt_connection.await_(
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:132: in await_only
+    return current.parent.switch(awaitable)  # type: ignore[no-any-return,attr-defined] # noqa: E501
+/usr/local/lib/python3.12/site-packages/sqlalchemy/util/_concurrency_py3k.py:196: in greenlet_spawn
+    value = await result
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:546: in _prepare_and_execute
+    self._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:497: in _handle_exception
+    self._adapt_connection._handle_exception(error)
+/usr/local/lib/python3.12/site-packages/sqlalchemy/dialects/postgresql/asyncpg.py:780: in _handle_exception
+    raise translated_error from error
+E   sqlalchemy.exc.DBAPIError: (sqlalchemy.dialects.postgresql.asyncpg.Error) <class 'asyncpg.exceptions.StringDataRightTruncationError'>: value too long for type character varying(32)
+E   [SQL: INSERT INTO overtime_rule (code, name, rule_type, min_minutes, round_minutes, pay_mode, max_minutes_per_month, ratio, compensatory_ratio, need_approval, scope_type, scope_values, judge_mode, punch_window_start_min, punch_window_end_min, overlap_punch_required, step_minutes, max_minutes_per_day, belong_mode, fixed_belong_mode, type_judge, carry_mode, min_apply_hours, apply_in_advance_days, apply_max_defer_days, max_minutes_per_week, show_month_accumulate, rest_deduct_mode, rest_when, rest_deduct_scope, rest_fixed_segments, rest_reduce_full_minutes, rest_reduce_deduct_minutes, business_trip_punch_mode, effective_date, status, remark) VALUES ($1::VARCHAR, $2::VARCHAR, $3::VARCHAR, $4::INTEGER, $5::INTEGER, $6::VARCHAR, $7::INTEGER, $8::NUMERIC(6, 3), $9::NUMERIC(6, 2), $10::BOOLEAN, $11::VARCHAR, $12::VARCHAR, $13::VARCHAR, $14::INTEGER, $15::INTEGER, $16::BOOLEAN, $17::INTEGER, $18::INTEGER, $19::VARCHAR, $20::VARCHAR, $21::VARCHAR, $22::VARCHAR, $23::NUMERIC(6, 2), $24::INTEGER, $25::INTEGER, $26::INTEGER, $27::BOOLEAN, $28::VARCHAR, $29::VARCHAR, $30::VARCHAR, $31::VARCHAR, $32::INTEGER, $33::INTEGER, $34::VARCHAR, $35::DATE, $36::VARCHAR, $37::VARCHAR) RETURNING overtime_rule.id, overtime_rule.created_at, overtime_rule.updated_at]
+E   [parameters: ('interval-a1cadbaf-ecd6-4200-870d-08dd6f473655', '审批交集规则', 'workday', 30, 30, 'ot_pay', 0, Decimal('1.5'), Decimal('1'), True, 'employee', '[26]', 'approval_n_punch_intersection', 0, 0, False, 30, 0, 'start_day', 'schedule_day', 'schedule_calendar', 'belong_date', Decimal('0'), 0, 0, 0, False, 'none', 'on_calc', 'shift_segment', None, 0, 0, 'system_overlap', None, 'active', None)]
+E   (Background on this error at: https://sqlalche.me/e/20/dbapi)
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-11-02T12:03:14+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c35ac1ece0cf42188289673ba9647b89", "path": "/api/v1/attendance/leaves/26", "method": "PATCH", "status_code": 200, "duration_ms": 22.76}
+{"ts": "2026-11-02T12:03:14+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/26 \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/26 "HTTP/1.1 200 OK"
+=========================== short test summary info ============================
+ERROR tests/test_overtime_intervals.py::test_approval_overlap_cancel_and_stale_salary
+ERROR tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[legacy]
+ERROR tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[hours]
+ERROR tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[receipt]
+ERROR tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[cross_day]
+ERROR tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[business_id]
+54 passed, 6 errors in 30.80s

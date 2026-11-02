@@ -1,0 +1,81 @@
+检查镜像：sha256:949a736ec00442cecd86433fa0ae4b674ee9e8ba498f95a49411e6171c2e6dfa
+独立空库迁移
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_baseline, W0 基座：系统基座核心表
+INFO  [alembic.runtime.migration] Running upgrade 0001_baseline -> 0002_system_baseline, W1 系统基座：认证、组织、角色权限表。
+INFO  [alembic.runtime.migration] Running upgrade 0002_system_baseline -> 0003_approval_engine, W2 审批流：模板、版本、节点、实例、待办、动作日志、抄送。
+INFO  [alembic.runtime.migration] Running upgrade 0003_approval_engine -> 0004_attendance, W4 考勤：打卡记录、导入批次、日考勤汇总、班次、考勤规则。
+INFO  [alembic.runtime.migration] Running upgrade 0004_attendance -> 0005_hr, W3 人事管理：岗位、人事档案、合同、生命周期事件、薪资档案。
+INFO  [alembic.runtime.migration] Running upgrade 0005_hr -> 0006_payroll, W5 薪资管理：方案、薪资项、算薪任务、工资单、个税台账、调整单、工资条发放。
+INFO  [alembic.runtime.migration] Running upgrade 0006_payroll -> 0007_insurance, W6 社保福利：参保地政策、员工参保方案、社保缴纳年度基數。
+INFO  [alembic.runtime.migration] Running upgrade 0007_insurance -> 0008_training, W7 培训管理：课程、培训计划、报名记录、题库、试卷。
+INFO  [alembic.runtime.migration] Running upgrade 0008_training -> 0009_flow_timestamps, W8 修复：flow_node_instance 补 created_at/updated_at。
+INFO  [alembic.runtime.migration] Running upgrade 0009_flow_timestamps -> 0010_admin_completion, W10 管理后台补全：用户管理 / 角色管理 / 排班计划 / 节假日 / 请假记录。
+INFO  [alembic.runtime.migration] Running upgrade 0010_admin_completion -> 0011_w11_feedback, W11 用户反馈 11 项：合同管理 / 薪资项维护 / 班次升级 / 假期配置。
+INFO  [alembic.runtime.migration] Running upgrade 0011_w11_feedback -> 0012_w12_feedback, W12 用户反馈整改：假期规则字段 + 考勤专项记录表。
+INFO  [alembic.runtime.migration] Running upgrade 0012_w12_feedback -> 0013_w13_feedback, W13 用户反馈 13 项整改（一）：班次时间/额度规则/调休公休/加班规则/月报。
+INFO  [alembic.runtime.migration] Running upgrade 0013_w13_feedback -> 0014_w14_feedback, W14 用户反馈 11 项整改：考勤班次/审批/权限/培训考试。
+INFO  [alembic.runtime.migration] Running upgrade 0014_w14_feedback -> 0015_w15_attendance_benchmark, W15 考勤体系复刻（iHR360 考勤设置全套文档）：
+INFO  [alembic.runtime.migration] Running upgrade 0015_w15_attendance_benchmark -> 0016_w18_att_settings, W18 考勤设置对标 iHR360 测试环境实测：8 组配置补列 + 综合工时/公出规则新表。
+INFO  [alembic.runtime.migration] Running upgrade 0016_w18_att_settings -> 0017_session_version, 登录版本：改密、停用及权限变更后旧登录立即失效。
+INFO  [alembic.runtime.migration] Running upgrade 0017_session_version -> 0018_import_request_hash, 导入批次内容指纹；历史批次保留NULL，不猜算原请求。
+INFO  [alembic.runtime.migration] Running upgrade 0018_import_request_hash -> 0019_approval_effect, 审批生效凭据；不补写历史已通过申请。
+INFO  [alembic.runtime.migration] Running upgrade 0019_approval_effect -> 0020_leave_usage, 请假预占与使用凭据；不补扣历史额度。
+INFO  [alembic.runtime.migration] Running upgrade 0020_leave_usage -> 0021_quota_review, 历史额度人工核对记录；不自动变动旧账。
+INFO  [alembic.runtime.migration] Running upgrade 0021_quota_review -> 0022_attendance_basis, 请假影响范围、考勤依据与工资引用；历史不补写。
+INFO  [alembic.runtime.migration] Running upgrade 0022_attendance_basis -> 0023_attendance_inputs, 日报输入核对及月报引用；不为历史结果补有效标记。
+INFO  [alembic.runtime.migration] Running upgrade 0023_attendance_inputs -> 0024_rule_versions, 规则核对版本：不转换或自动发布旧配置。
+INFO  [alembic.runtime.migration] Running upgrade 0024_rule_versions -> 0025_overtime_execution, 显式启用的加班分钟规则与日报依据；历史不补写。
+INFO  [alembic.runtime.migration] Running upgrade 0025_overtime_execution -> 0026_overtime_source, 可信加班审批来源；历史不补凭据或回填。
+运行模式：development
+/usr/local/lib/python3.12/site-packages/pytest_asyncio/plugin.py:207: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to function scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+..........F..................................................            [100%]
+=================================== FAILURES ===================================
+________________ test_approval_overlap_cancel_and_stale_salary _________________
+tests/test_overtime_intervals.py:81: in test_approval_overlap_cancel_and_stale_salary
+    d=await day(s);assert d.workday_ot_minutes==60 and d.overtime_basis['raw_minutes']==77 and d.overtime_basis['source_records'][0]['instance_id']==iid
+E   assert (0 == 60)
+E    +  where 0 = <app.models.attendance.DailyAttendance object at 0x721d5fe2aae0>.workday_ot_minutes
+---------------------------- Captured stdout setup -----------------------------
+{"ts": "2026-11-02T12:04:26+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "fae3764671454289a96b1be27e0bb21d", "path": "/api/v1/attendance/leaves/1", "method": "PATCH", "status_code": 200, "duration_ms": 38.45}
+{"ts": "2026-11-02T12:04:26+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/1 \"HTTP/1.1 200 OK\""}
+{"ts": "2026-11-02T12:04:26+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "d75020e731a34dcdbd6c19911db5f9c6", "path": "/api/v1/attendance/rule-versions", "method": "POST", "status_code": 201, "duration_ms": 24.73}
+{"ts": "2026-11-02T12:04:26+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/rule-versions \"HTTP/1.1 201 Created\""}
+{"ts": "2026-11-02T12:04:26+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "6d84cb80f32d434a8f7a69afae02b63d", "path": "/api/v1/attendance/rule-versions/1/execution/enabled", "method": "POST", "status_code": 200, "duration_ms": 15.12}
+{"ts": "2026-11-02T12:04:26+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/rule-versions/1/execution/enabled \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log setup ------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: PATCH https://scope.test/api/v1/attendance/leaves/1 "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/rule-versions "HTTP/1.1 201 Created"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/rule-versions/1/execution/enabled "HTTP/1.1 200 OK"
+----------------------------- Captured stdout call -----------------------------
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "801fa8973d2d4d81b4bd5527207dc51d", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 347.0}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "4a0b72b27e5545108af31dedfe7c45fc", "path": "/api/v1/my/requests", "method": "POST", "status_code": 201, "duration_ms": 50.59}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/my/requests \"HTTP/1.1 201 Created\""}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "184780f2948f41a4a4549d8bad5b264c", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 177.91}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "c08fb8e155d64ed59d47fa2742feba5e", "path": "/api/v1/my/todo/2/act", "method": "POST", "status_code": 200, "duration_ms": 37.02}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/my/todo/2/act \"HTTP/1.1 200 OK\""}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "hrms.api", "msg": "请求完成", "request_id": "2fbebd4e65e54207b989197b1591b130", "path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200, "duration_ms": 124.87}
+{"ts": "2026-11-02T12:04:27+0000", "level": "INFO", "logger": "httpx", "msg": "HTTP Request: POST https://scope.test/api/v1/attendance/calculate \"HTTP/1.1 200 OK\""}
+------------------------------ Captured log call -------------------------------
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/my/requests "HTTP/1.1 201 Created"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/my/todo/2/act "HTTP/1.1 200 OK"
+INFO     hrms.api:main.py:79 请求完成
+INFO     httpx:_client.py:1740 HTTP Request: POST https://scope.test/api/v1/attendance/calculate "HTTP/1.1 200 OK"
+=========================== short test summary info ============================
+FAILED tests/test_overtime_intervals.py::test_approval_overlap_cancel_and_stale_salary
+1 failed, 60 passed in 28.80s

@@ -1,0 +1,25 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "browser": "本地Safari",
+  "screenshot_pixels": [
+    2880,
+    1600
+  ],
+  "zoom": "沿用原窗口，缩放与内容区域尺寸未独立测量",
+  "raw_format": "JPEG原始数据沿用已忽略.png文件名保存",
+  "isolated_preparation": "合成员工1位、admin/E002、30天明确排班、2条合成打卡、指定管理员审批模板、1条未启用原规则；HTTP预备旧口径30条日报，无工资资料",
+  "actual_operations": [
+    "E002提交11月3日18:00至20:00/2小时",
+    "admin确认批准",
+    "admin保存当天核对版本，确认用于重算",
+    "admin主动重算，77→60分钟",
+    "admin打开11月3日详情，读取版本/候选/有效分钟/审批编号",
+    "E002重新登录，本人摘要显示1小时",
+    "admin填写原因并再次确认取消，旧60分钟提示待更新",
+    "admin主动重算为0",
+    "E002重新登录，本人摘要显示0小时"
+  ],
+  "formal_readonly": "admin重新登录并读取新规则能力说明与空版本；E002重新登录并打开员工中心、加班空列表；无业务提交/审批/取消/重算",
+  "not_browser_cases": "重叠、缺卡、休息/节假日、跨日与坏来源反例由服务器测试覆盖，不称Safari逐项已做；工资锁定NOT VERIFIED保持",
+  "raw_evidence": "本地已忽略docs/testing/request-contract/safari-oti-*；不提交正式人员画面和其他标签页"
+}

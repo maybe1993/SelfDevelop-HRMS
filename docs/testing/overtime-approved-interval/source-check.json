@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "source_files_matched": 181,
+  "test_files_matched": 51,
+  "source_manifest_sha256": "7addd281d8e7b5492e2cb2757c43f7391160e982817e688a6fc3141e2af1649d",
+  "runtime_uses_image_code": true,
+  "tests_only_bind_mount": true
+}
