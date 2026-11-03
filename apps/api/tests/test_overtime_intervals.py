@@ -1,5 +1,5 @@
 """用户确认的当天审批交集：区间计算、可信来源、重算和工资引用。"""
-from datetime import date
+from datetime import date,timedelta
 from types import SimpleNamespace as N
 from decimal import Decimal
 from uuid import uuid4
@@ -13,7 +13,7 @@ from tests.test_overtime_execution import values,version,action,day
 from tests.test_attendance_freshness import basis
 from tests.test_hs01_scope import sample
 from tests.test_hs01_extension import expanded
-from app.models.attendance import OvertimeRule,PunchRecord,AttendanceSpecial,DailyAttendance
+from app.models.attendance import OvertimeRule,PunchRecord,AttendanceSpecial,DailyAttendance,ShiftSchedule
 from app.models.approval import FlowTemplate,FlowTemplateVersion,FlowNodeInstance,FlowInstance,OvertimeApprovalEffect
 from app.models.system import User
 from app.services.rule_versions import snapshot,digest
@@ -43,8 +43,14 @@ def test_only_intersection_with_required_approval_is_newly_supported():
   with pytest.raises(ValueError):supported(version(**patch))
 
 @pytest_asyncio.fixture
-async def approved(basis):
+async def approved(basis,request):
  s=basis
+ anchor=getattr(request,'param',date(2026,10,20))
+ for offset in (-1,0,1,2):
+  target=anchor+timedelta(days=offset)
+  exists=(await s.db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==target))).scalar_one_or_none()
+  if not exists:
+   s.db.add(ShiftSchedule(employee_id=s.eid,work_date=target,shift_id=s.shiftid))
  # 真实申请仍由接口和完成服务生成来源；仅测试登录主体由隔离fixture提供。
  from app.main import app
  from app.api.deps import get_current_principal
@@ -54,16 +60,17 @@ async def approved(basis):
  t=FlowTemplate(business_type='overtime',name='审批交集隔离',status='published');s.db.add(t);await s.db.flush()
  v=FlowTemplateVersion(template_id=t.id,version=1,definition={'nodes':[{'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[uid]}},{'id':'end','type':'end'}],'config':{'auto_pass_same_person':False}},variables=[]);s.db.add(v);await s.db.flush();t.current_version_id=v.id
  for r in (await s.db.execute(select(AttendanceSpecial).where(AttendanceSpecial.employee_id==s.eid))).scalars():r.status='cancelled'
- punches=(await s.db.execute(select(PunchRecord).where(PunchRecord.employee_id==s.eid,PunchRecord.work_date==date(2026,10,20)))).scalars().all()
+ punches=(await s.db.execute(select(PunchRecord).where(PunchRecord.employee_id==s.eid,PunchRecord.work_date==anchor))).scalars().all()
  for r in punches:
   if r.punch_type=='punch_out':r.punch_minute=1157
- if not any(r.punch_type=='punch_out' for r in punches):s.db.add(PunchRecord(employee_id=s.eid,work_date=date(2026,10,20),punch_type='punch_out',punch_minute=1157,source_system='isolated',external_id=uuid4().hex,content_hash='b'*64))
+ if not any(r.punch_type=='punch_in' for r in punches):s.db.add(PunchRecord(employee_id=s.eid,work_date=anchor,punch_type='punch_in',punch_minute=540,source_system='isolated',external_id=uuid4().hex,content_hash='a'*64))
+ if not any(r.punch_type=='punch_out' for r in punches):s.db.add(PunchRecord(employee_id=s.eid,work_date=anchor,punch_type='punch_out',punch_minute=1157,source_system='isolated',external_id=uuid4().hex,content_hash='b'*64))
  val=values(scope_values=json.dumps([s.eid]),judge_mode='approval_n_punch_intersection',need_approval=True)
  row=OvertimeRule(code='interval-'+uuid4().hex[:16],name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
- r=await s.client.post('/api/v1/attendance/rule-versions',json={'source_id':row.id,'expected_digest':digest(snapshot(row)),'effective_from':'2026-10-20','effective_to':'2026-10-21'});assert r.status_code==201,r.text
+ r=await s.client.post('/api/v1/attendance/rule-versions',json={'source_id':row.id,'expected_digest':digest(snapshot(row)),'effective_from':str(anchor),'effective_to':str(anchor+timedelta(days=1))});assert r.status_code==201,r.text
  s.version=r.json();r=await action(s,s.version,'enabled');assert r.status_code==200,r.text;s.version=r.json()
  async def create(start='18:00',end='20:00',hours='2',approve=True):
-  r=await s.client.post('/api/v1/my/requests',json={'request_type':'overtime','title':'隔离审批交集','request_id':str(uuid4()),'detail':{'ot_date':'2026-10-20','start_time':start,'end_time':end,'hours':hours,'ot_kind':'workday'}});assert r.status_code==201,r.text;iid=r.json()['instance_id']
+  r=await s.client.post('/api/v1/my/requests',json={'request_type':'overtime','title':'隔离审批交集','request_id':str(uuid4()),'detail':{'ot_date':str(anchor),'start_time':start,'end_time':end,'hours':hours,'ot_kind':'workday'}});assert r.status_code==201,r.text;iid=r.json()['instance_id']
   if approve:
    n=(await s.db.execute(select(FlowNodeInstance).where(FlowNodeInstance.instance_id==iid,FlowNodeInstance.status=='pending'))).scalar_one()
    r=await s.client.post(f'/api/v1/my/todo/{n.id}/act',json={'action':'approve'});assert r.status_code==200,r.text

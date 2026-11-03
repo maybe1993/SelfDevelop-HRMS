@@ -53,3 +53,5 @@ from app.models.training import (  # noqa: F401
 )
 
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent  # noqa: F401
+
+from app.models.day_policy import AttendanceDayPlan,AttendanceDayVersion,AttendanceDayEvent

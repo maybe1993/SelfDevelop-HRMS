@@ -1,3 +1,4 @@
+import { DayOwnershipPanel } from '../components/DayOwnershipPanel'
 /**
  * 考勤设置页（W16 完整版：复刻 iHR360「考勤设置」——8 组配置全部可新建/编辑/启停）。
  *
@@ -752,6 +753,7 @@ export default function AttendanceSettingsPage() {
       <Card>
         <Tabs activeKey={activeCapability} onChange={setActiveCapability}
           items={[
+            { key: 'dayOwnership', label: '跨天归属', children: <DayOwnershipPanel employees={employees} positions={positions} departments={departments} /> },
             {
               key: 'calendar', label: '工作日历',
               children: (

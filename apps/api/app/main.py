@@ -269,3 +269,5 @@ async def readyz() -> JSONResponse:
 @app.get(f"{settings.API_PREFIX}/version", tags=["system"])
 async def version() -> dict[str, str]:
     return {"name": settings.APP_NAME, "version": app.version, "env": settings.APP_ENV}
+from app.api.day_policies import router as day_policies_router
+app.include_router(day_policies_router)

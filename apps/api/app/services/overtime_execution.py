@@ -82,6 +82,9 @@ async def tokens(db,ids,start,end):
     blocked=await blockers(db,ids,start,end) if current else {}
     from app.services.overtime_approved_inputs import load
     approval=await load(db,ids,start,end) if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in current) else {}
+    from app.services.day_policy_context import load as ownership_load
+    try: ownership=await ownership_load(db,ids,start,end,current) if current else {};ownership_bad=False
+    except (ValueError,TypeError,KeyError):ownership={};ownership_bad=True
     out={};day=start
     while day<=end:
         for eid in ids:
@@ -90,17 +93,29 @@ async def tokens(db,ids,start,end):
                 out[(eid,day)]=[POLICY,[[r.id,r.version,r.digest,str(r.effective_from),str(r.effective_to),e.id,e.action] for r,e in chosen],sorted(blocked.get((eid,day),[]))]
             if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in chosen):out[(eid,day)].append(['approved-interval-v1',approval.get((eid,day))])
             elif bad:out[(eid,day)]=[POLICY,bad]
+            if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in chosen):
+                if (eid,day) in ownership:out[(eid,day)].append(['day-ownership-v1',ownership[(eid,day)]['token']])
+                elif ownership_bad:out[(eid,day)].append(['day-ownership-v1','归属方案无法核对'])
         day+=timedelta(days=1)
     return out
 
 
-def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None):
+def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownership=None):
     scene={'work':'workday','rest':'restday','holiday':'holiday'}.get(result.day_type)
     chosen=[(r,e) for r,e in current if matches(r,eid,day) and r.snapshot['rule_type']==scene]
     if not chosen:return None
     if len(chosen)!=1:raise ValueError('命中多个已启用加班版本，不能自动选择')
     row,event=chosen[0]
     if event.action=='stopped':raise ValueError('该日加班版本已暂停，请先核对处理；不能自动改用旧规则')
+    context=(ownership or {}).get((eid,day)) if row.snapshot['judge_mode']=='approval_n_punch_intersection' else None
+    if context:
+        from app.services.day_policy_context import calculate
+        raw,intervals,explanation=calculate(context,day,result.day_type)
+        field={'workday':'workday_ot_minutes','restday':'restday_ot_minutes','holiday':'holiday_ot_minutes'}[scene]
+        final=effective_minutes(raw,row.snapshot);setattr(result,field,final)
+        if any(b[0]!='attendance_special' or b[1] not in {r['record_id'] for r in context['records']} for b in blocked.get((eid,day),[])):
+            raise ValueError('当天有已批准请假或其他专项，当前归属方案尚不能合并处理')
+        return {'policy':'approved-crossday-v1','version_id':row.id,'version':row.version,'name':row.snapshot['name'],'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],'ownership':context['token'],'accepted_intervals':intervals,'source_records':context['records'],'basis':explanation+'；归属方案：'+context['name']+'，版本'+str(context['token']['version'])+'；审批编号：'+(', '.join(str(r['instance_id']) for r in context['records'] if r['status']=='approved' and not r.get('tail')) or '无有效审批')}
     from app.services.attendance_calc import pair_punches
     a,b=pair_punches(rows)
     if shift.is_cross_day or any(not 0<=p.punch_minute<1440 for p in rows) or (a is not None and b is not None and b<a):
@@ -125,3 +140,10 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None):
         'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],
         'source_records':source['records'] if approval_mode else [],'accepted_intervals':intervals,
         'basis':(explanation+'；审批编号：'+(', '.join(str(r['instance_id']) for r in source['records'] if r['status']=='approved') or '无有效审批')) if approval_mode else '沿用现有出勤扣休后的候选加班时长，再按本版本起算、取整和限制单日上限；不生成调休'}
+
+
+def reference(basis):
+    if not basis:return None
+    if basis.get('ownership'):
+        return 'otx:'+digest([basis['version_id'],basis['event_id'],basis['ownership']['version_id'],basis['ownership']['event_id']])[:24]
+    return f"ot{basis['version_id']}.e{basis['event_id']}"

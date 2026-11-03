@@ -11,10 +11,10 @@ async def test_read_only_metadata_does_not_grant_settings_write(sample, permissi
     s=sample;s.set_scope('self',permissions=frozenset({permission}))
     r=await s.client.get('/api/v1/attendance/settings/capabilities')
     assert r.status_code==200,r.text
-    data=r.json();assert data['version']==1 and len(data['items'])==15
+    data=r.json();assert data['version']==1 and len(data['items'])==16
     assert {x['status'] for x in data['items']}=={'partial','storage_only'}
     assert all(set(x)=={'key','name','status','label','detail'} for x in data['items'])
-    assert len({x['key'] for x in data['items']})==15
+    assert len({x['key'] for x in data['items']})==16
     r=await s.client.post('/api/v1/attendance/settings/calendars',json={'name':s.prefix+'不允许创建'})
     assert r.status_code==403
 

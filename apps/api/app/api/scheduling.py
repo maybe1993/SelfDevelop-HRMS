@@ -386,6 +386,9 @@ async def recalculate(
     execution_blockers = await overtime_execution.blockers(db,[e.id for e in employees],payload.start_date,payload.end_date) if execution_states else {}
     from app.services.overtime_approved_inputs import load as load_overtime_approved_inputs
     approved_inputs=await load_overtime_approved_inputs(db,[e.id for e in employees],payload.start_date,payload.end_date) if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in execution_states) else {}
+    from app.services.day_policy_context import load as load_ownership
+    try:ownership=await load_ownership(db,[e.id for e in employees],payload.start_date,payload.end_date,execution_states) if execution_states else {}
+    except (ValueError,TypeError,KeyError):raise NotFound('跨天归属方案无法核对，本次整批未重算，请联系管理员') from None
     computed = 0
     calculations = []
     for emp in employees:
@@ -417,7 +420,7 @@ async def recalculate(
             )
 
             try:
-                ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day,approved_inputs)
+                ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day,approved_inputs,ownership)
             except (ValueError, TypeError, KeyError) as exc:
                 raise NotFound(f"{emp.employee_no} {day}加班无法计算：{exc}。本次整批未重算")
             calculations.append((emp, day, shift_row, result, ot_basis))
@@ -428,7 +431,7 @@ async def recalculate(
             input_signature=input_signatures[(emp.id,day)],
             calculated_at=datetime.now(timezone.utc),
             overtime_basis=ot_basis,
-            rule_version=f"ot{ot_basis['version_id']}.e{ot_basis['event_id']}" if ot_basis else None,
+            rule_version=overtime_execution.reference(ot_basis),
             employee_id=emp.id,
             work_date=day,
             shift_id=shift_row.id if shift_row else None,
@@ -670,6 +673,13 @@ def _fmt_minute(m: int | None) -> str:
     m = max(0, min(1439, m))
     return f"{m // 60:02d}:{m % 60:02d}"
 
+def _fmt_relative_minute(m: int | None) -> str:
+    if m is None:return '-'
+    offset,clock=divmod(m,1440)
+    prefix='' if offset==0 else '次日 ' if offset==1 else '前一日 ' if offset==-1 else f'{offset}天后 '
+    return prefix+f'{clock//60:02d}:{clock%60:02d}'
+
+
 
 @router.get("/attendance/special-records", response_model=list[dict])
 async def list_special_records(
@@ -807,7 +817,7 @@ async def daily_record_detail(
         "punches": [{
             "id": p.id,
             "punch_type": "上班" if p.punch_type == "punch_in" else "下班",
-            "time": _fmt_minute(p.punch_minute),
+            "time": (_fmt_relative_minute(p.punch_minute) if r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(p.punch_minute)),
             "source_system": p.source_system,
             "manually_corrected": p.manually_corrected,
             "remark": p.remark,
@@ -826,8 +836,8 @@ async def daily_record_detail(
         "specials_by_type": {
             "overtime": [{
                 "id": sp.id,
-                "start_time": _fmt_minute(sp.start_minute if sp.start_date == r.work_date else 0),
-                "end_time": _fmt_minute(sp.end_minute if sp.end_date == r.work_date else 1440),
+                "start_time": (_fmt_relative_minute((sp.start_date-r.work_date).days*1440+sp.start_minute) if r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(sp.start_minute if sp.start_date == r.work_date else 0)),
+                "end_time": (_fmt_relative_minute((sp.end_date-r.work_date).days*1440+sp.end_minute) if r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(sp.end_minute if sp.end_date == r.work_date else 1440)),
                 "hours": float(sp.hours) if sp.hours is not None else None,
                 "reason": sp.reason,
             } for sp in specials if sp.special_type == "overtime"],
@@ -840,8 +850,8 @@ async def daily_record_detail(
             } for sp in specials if sp.special_type == "business_trip"],
             "outing": [{
                 "id": sp.id,
-                "start_time": _fmt_minute(sp.start_minute if sp.start_date == r.work_date else 0),
-                "end_time": _fmt_minute(sp.end_minute if sp.end_date == r.work_date else 1440),
+                "start_time": (_fmt_relative_minute((sp.start_date-r.work_date).days*1440+sp.start_minute) if r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(sp.start_minute if sp.start_date == r.work_date else 0)),
+                "end_time": (_fmt_relative_minute((sp.end_date-r.work_date).days*1440+sp.end_minute) if r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(sp.end_minute if sp.end_date == r.work_date else 1440)),
                 "destination": sp.destination,
                 "reason": sp.reason,
             } for sp in specials if sp.special_type == "outing"],

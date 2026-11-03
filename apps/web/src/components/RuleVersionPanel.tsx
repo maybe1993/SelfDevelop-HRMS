@@ -66,8 +66,8 @@ export function RuleVersionPanel({ sources, employees }: { sources: Source[]; em
   const dateRules = [{ required: true, message: '请填写日期' }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]
   return <Card title="规则版本核对" style={{ marginTop: 20 }}>
     <Alert type="info" showIcon message="先保存明确的版本，再核对某位员工会选用哪一条。"
-      description="保存仅生成核对版本。另行确认“用于重算”后，指定人员的当天实际出勤或可信审批与完整上下班打卡的交集，可按起算、步长及单日上限调整加班分钟；仅审批、取小值、跨夜、调休和自定义倍率尚未接入。空范围不当作全公司；同级范围和日期重叠时拒绝保存。版本保存后不随原设置的编辑或停用改变；日期包含起止当天。" />
-    <Alert style={{ marginTop: 12 }} type="info" message="首批设置要求" description="按员工选择范围；选实际打卡且不需审批，或加班单与打卡交集且需审批；开始日归属、按排班日历判断类型、按归属日结转。取卡范围和周月上限设0，不用申请限制和额外休息。工作日/休息日/节假日倍率分别为1.5/2/3。仅打卡模式沿用原出勤扣休口径。审批交集取当天最早上班到最晚下班卡，与可信已批准区间求交；工作日剔除排班工作和休息段，重叠合并后按日取整。缺一侧卡计0；跨日或来源不可靠时整批暂停。休息日、节假日按审批与打卡交集，不扣工作日排班段。" />
+      description="保存仅生成核对版本。另行确认“用于重算”后，指定人员的当天实际出勤或可信审批与完整上下班打卡的交集，可按起算、步长及单日上限调整加班分钟；跨日审批还须在考勤设置另行启用匹配的开始日归属方案；其他跨日归属、仅审批、取小值、调休和自定义倍率尚未接入。空范围不当作全公司；同级范围和日期重叠时拒绝保存。版本保存后不随原设置的编辑或停用改变；日期包含起止当天。" />
+    <Alert style={{ marginTop: 12 }} type="info" message="首批设置要求" description="按员工选择范围；选实际打卡且不需审批，或加班单与打卡交集且需审批；开始日归属、按排班日历判断类型、按归属日结转。取卡范围和周月上限设0，不用申请限制和额外休息。工作日/休息日/节假日倍率分别为1.5/2/3。仅打卡模式沿用原出勤扣休口径。审批交集取当天最早上班到最晚下班卡，与可信已批准区间求交；工作日剔除排班工作和休息段，重叠合并后按日取整。缺一侧卡计0；跨日需在考勤设置另行明确启用匹配的开始日归属方案，并提供明确归属的跨日卡及相邻排班；未匹配或来源不可靠时整批暂停。休息日、节假日按审批与打卡交集，不扣工作日排班段。" />
     {error ? <ErrorState error={error} onRetry={load} /> : <>
       <Form form={form} layout="inline" initialValues={{ effective_from: dayjs().format('YYYY-MM-DD'), effective_to: dayjs().endOf('year').format('YYYY-MM-DD') }} style={{ marginTop: 16 }}>
         <Form.Item name="source_id" label="原规则" rules={[{ required: true, message: '请选择原规则' }]}>

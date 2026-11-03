@@ -1,0 +1,22 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "new_backend_cases": 21,
+  "new_frontend_cases": 3,
+  "source_policy": "最终镜像完整验证，专项预验不是发布验收替代",
+  "concurrency": "两个真实独立数据库连接，观察advisory锁等待，冲突启用仅一份事件",
+  "not_browser_cases": [
+    "跨月跨年",
+    "坏来源",
+    "缺少相邻排班",
+    "相邻班次与打卡冲突"
+  ],
+  "formal_evidence_policy": "原逐表数量和摘要、正式浏览器原图只保留本地与服务器；仓库仅记录一致性结论",
+  "final_backend_per_mode": 1163,
+  "final_frontend": 113,
+  "modes": [
+    "development",
+    "production"
+  ],
+  "migration": "0027_day_ownership",
+  "overall_h2_02": "PARTIAL"
+}

@@ -1,0 +1,20 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "scope": "当前纯函数守卫与分组核对，非跨日功能验收",
+  "grouped_start_day": [
+    1320,
+    1560
+  ],
+  "grouped_next_day": [
+    540,
+    1080
+  ],
+  "unsafe_combined_pair": [
+    540,
+    1560
+  ],
+  "crossday_guards_observed": [
+    "审批计时首批只支持当天班次与当天打卡，跨日请先核对",
+    "审批计时首批只支持当天班次与当天打卡，跨日请先核对"
+  ]
+}

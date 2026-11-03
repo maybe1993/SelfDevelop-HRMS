@@ -8,7 +8,7 @@ from app.services.approval_completion import CompletionError
 from app.services.rule_versions import digest
 
 
-async def load(db,ids,start,end):
+async def load(db,ids,start,end,expanded=False):
     rows=(await db.execute(select(AttendanceSpecial).where(AttendanceSpecial.employee_id.in_(ids),
         AttendanceSpecial.special_type=='overtime',AttendanceSpecial.start_date<=end,AttendanceSpecial.end_date>=start)
         .execution_options(populate_existing=True))).scalars().all()
@@ -30,7 +30,7 @@ async def load(db,ids,start,end):
                 raise CompletionError('原申请类型、人员或来源摘要不一致，请先核对')
             if meta.get('version')!=1 or inst.business_id!='myreq-'+e.source_id or not inst.idempotency_key.startswith(('myreq:v1:','myreq:legacy:')):
                 raise CompletionError('原申请来源标记无法核对，请先核对')
-            if r.status=='approved' and r.start_date!=r.end_date:raise CompletionError('审批计时首批不支持跨日加班，请先核对')
+            if not expanded and r.status=='approved' and r.start_date!=r.end_date:raise CompletionError('审批计时首批不支持跨日加班，请先核对')
         except CompletionError as exc:error=str(exc)
         except (ValueError,TypeError,KeyError,AttributeError):error='加班审批来源无法核对，请联系管理员；本次未重算'
         fingerprint=digest({'row':{c.name:getattr(r,c.name).isoformat() if hasattr(getattr(r,c.name),'isoformat') else str(getattr(r,c.name)) for c in r.__table__.columns},
@@ -40,7 +40,7 @@ async def load(db,ids,start,end):
         while day<=min(end,r.end_date):
             item=result.setdefault((r.employee_id,day),{'records':[],'errors':[]})
             item['records'].append({'record_id':r.id,'instance_id':r.approval_instance_id,'source_id':e.source_id if e else None,
-                'status':r.status,'start_minute':r.start_minute,'end_minute':r.end_minute,'fingerprint':fingerprint})
+                'status':r.status,'start_minute':r.start_minute,'end_minute':r.end_minute,'fingerprint':fingerprint,**({'start_date':str(r.start_date),'end_date':str(r.end_date)} if expanded else {})})
             if error:item['errors'].append(error)
             day+=timedelta(days=1)
     for item in result.values():item['records'].sort(key=lambda r:r['record_id'])
