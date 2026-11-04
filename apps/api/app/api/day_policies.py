@@ -85,6 +85,9 @@ async def preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
  from app.models.system import Employee
  employee=await db.get(Employee,payload.employee_id)
  if employee is None:raise NotFound('员工不存在或无权处理')
- try:chosen=rules.choose(await service.active(db),employee,payload.work_date,payload.scenario)
+ try:
+  chosen=rules.choose(await service.active(db),employee,payload.work_date,payload.scenario)
+  if chosen:await service.references(db,chosen[0].snapshot)
  except (ValueError,TypeError,KeyError):raise NotFound('归属方案无法核对，请先处理范围或版本冲突') from None
- return {'selected':out(*chosen) if chosen else None,'reason':'仅核对归属方案；实际加班还需匹配已启用的交集规则。按当前档案匹配，不包含下级部门，不还原历史任职；停止的高优先级方案不回落' if chosen else '没有匹配的已接入方案，不自动启用或覆盖旧规则'}
+ explanation='实际加班还需匹配已启用的交集规则' if payload.scenario=='overtime_approval' else '主动重算时还会核对相邻有效排班；打卡方案另核对明确归属的卡片，不自动挪卡'
+ return {'selected':out(*chosen) if chosen else None,'reason':'仅核对归属方案；'+explanation+'。按当前档案匹配，不包含下级部门，不还原历史任职；停止的高优先级方案不回落' if chosen else '没有匹配的已接入方案，不自动启用或覆盖旧规则'}

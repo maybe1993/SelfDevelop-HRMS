@@ -389,10 +389,16 @@ async def recalculate(
     from app.services.day_policy_context import load as load_ownership
     try:ownership=await load_ownership(db,[e.id for e in employees],payload.start_date,payload.end_date,execution_states) if execution_states else {}
     except (ValueError,TypeError,KeyError):raise NotFound('跨天归属方案无法核对，本次整批未重算，请联系管理员') from None
+    from app.services import day_assignment_context
+    try:assignments=await day_assignment_context.load(db,[e.id for e in employees],payload.start_date,payload.end_date)
+    except (ValueError,TypeError,KeyError):raise NotFound('排班或打卡归属方案无法核对，本次整批未重算，请联系管理员') from None
     computed = 0
     calculations = []
     for emp in employees:
         for day in days_in_range(payload.start_date, payload.end_date):
+            try:assignment_basis=day_assignment_context.basis(assignments.get((emp.id,day)))
+            except (ValueError,TypeError,KeyError) as exc:
+                raise NotFound(f'{emp.employee_no} {day}归属无法核对：{exc}。本次整批未重算') from None
             rows = punch_groups.get((emp.id, day), [])
             shift_row = schedule_map[(emp.id, day)]
             shift_obj = normalized_shifts[shift_row.id]
@@ -423,14 +429,15 @@ async def recalculate(
                 ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day,approved_inputs,ownership)
             except (ValueError, TypeError, KeyError) as exc:
                 raise NotFound(f"{emp.employee_no} {day}加班无法计算：{exc}。本次整批未重算")
-            calculations.append((emp, day, shift_row, result, ot_basis))
+            calculations.append((emp, day, shift_row, result, ot_basis, assignment_basis))
 
-    for emp, day, shift_row, result, ot_basis in calculations:
+    for emp, day, shift_row, result, ot_basis, assignment_basis in calculations:
         stmt = pg_insert(DailyAttendance).values(
             basis_event_id=revision(basis_changes, emp.id, day),
             input_signature=input_signatures[(emp.id,day)],
             calculated_at=datetime.now(timezone.utc),
             overtime_basis=ot_basis,
+            day_ownership_basis=assignment_basis,
             rule_version=overtime_execution.reference(ot_basis),
             employee_id=emp.id,
             work_date=day,
@@ -452,6 +459,7 @@ async def recalculate(
             index_elements=["employee_id", "work_date"],
             set_={
                 "overtime_basis": stmt.excluded.overtime_basis,
+                "day_ownership_basis": stmt.excluded.day_ownership_basis,
                 "rule_version": stmt.excluded.rule_version,
                 "basis_event_id": stmt.excluded.basis_event_id,
                 "input_signature": stmt.excluded.input_signature,
@@ -522,13 +530,13 @@ async def list_daily(
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id for r in rows], start_date, end_date)
     from app.services.attendance_inputs import signatures
-    current_inputs,_=await signatures(db,[r.employee_id for r in rows],start_date,end_date)
+    current_inputs,_,current_assignments=await signatures(db,[r.employee_id for r in rows],start_date,end_date,with_assignments=True)
     return {
         "total": total,
         "items": [
             {
-                "needs_recalculation": bool(row_status(r, changes, current_inputs)),
-                "recalculation_message": row_status(r, changes, current_inputs),
+                "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments)),
+                "recalculation_message": row_status(r, changes, current_inputs, current_assignments),
                 "id": r.id,
                 "employee_id": r.employee_id,
                 "work_date": r.work_date.isoformat(),
@@ -610,12 +618,12 @@ async def list_all_records(
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id for r, _, _ in rows], start_date, end_date)
     from app.services.attendance_inputs import signatures
-    current_inputs,_=await signatures(db,[r.employee_id for r, _, _ in rows],start_date,end_date)
+    current_inputs,_,current_assignments=await signatures(db,[r.employee_id for r, _, _ in rows],start_date,end_date,with_assignments=True)
     items = []
     for r, e, d in rows:
         items.append({
-            "needs_recalculation": bool(row_status(r, changes, current_inputs)),
-            "recalculation_message": row_status(r, changes, current_inputs),
+            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments)),
+            "recalculation_message": row_status(r, changes, current_inputs, current_assignments),
             "id": r.id,
             "employee_id": r.employee_id,
             "employee_name": e.name,
@@ -789,11 +797,11 @@ async def daily_record_detail(
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id], r.work_date, r.work_date)
     from app.services.attendance_inputs import signatures
-    current_inputs,_=await signatures(db,[r.employee_id],r.work_date,r.work_date)
+    current_inputs,_,current_assignments=await signatures(db,[r.employee_id],r.work_date,r.work_date,with_assignments=True)
     return {
         "record": {
-            "needs_recalculation": bool(shift_warning or row_status(r, changes, current_inputs)),
-            "recalculation_message": shift_warning or row_status(r, changes, current_inputs),
+            "needs_recalculation": bool(shift_warning or row_status(r, changes, current_inputs, current_assignments)),
+            "recalculation_message": shift_warning or row_status(r, changes, current_inputs, current_assignments),
             "id": r.id,
             "employee_name": emp.name if emp else None,
             "employee_no": emp.employee_no if emp else None,
@@ -812,12 +820,13 @@ async def daily_record_detail(
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
             "overtime_basis": r.overtime_basis,
+            "day_ownership_basis": r.day_ownership_basis,
             "rule_version": r.rule_version,
         },
         "punches": [{
             "id": p.id,
             "punch_type": "上班" if p.punch_type == "punch_in" else "下班",
-            "time": (_fmt_relative_minute(p.punch_minute) if r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(p.punch_minute)),
+            "time": (_fmt_relative_minute(p.punch_minute) if r.day_ownership_basis or r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(p.punch_minute)),
             "source_system": p.source_system,
             "manually_corrected": p.manually_corrected,
             "remark": p.remark,

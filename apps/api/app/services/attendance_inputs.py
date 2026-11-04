@@ -15,7 +15,7 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
 
 
-async def signatures(db, ids, start, end):
+async def signatures(db, ids, start, end, *, with_assignments=False):
     from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
     schedules=(await db.execute(select(ShiftSchedule).where(
@@ -35,6 +35,8 @@ async def signatures(db, ids, start, end):
             [p.source_system,p.external_id,p.punch_type,p.punch_minute])
     from app.services.overtime_execution import tokens
     overtime_tokens=await tokens(db,ids,start,end)
+    from app.services.day_assignment_context import tokens as assignment_tokens
+    assignments=await assignment_tokens(db,ids,start,end)
     active=set(schedule_map)|set(punch_map)
     out={}
     day=start
@@ -43,9 +45,10 @@ async def signatures(db, ids, start, end):
             key=(eid,day);sid=schedule_map.get(key)
             parts=[VERSION,sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))]
             if key in overtime_tokens:parts.append(overtime_tokens[key])
+            if key in assignments:parts.append(assignments[key])
             out[key]=digest(parts)
         day+=timedelta(days=1)
-    return out,active
+    return (out,active,assignments) if with_assignments else (out,active)
 
 
 async def month_snapshot(db, employee_id, start, end):

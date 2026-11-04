@@ -24,8 +24,9 @@ async def load(db,ids,start,end,ot_states):
  from app.services.overtime_execution import matches
  def selection(emp,day):
   return day_policy_rules.choose(active,emp,day)
- def capable(emp,day):
+ async def capable(emp,day):
   chosen=selection(emp,day);shift=mapping.get((emp.id,day))
+  if chosen:await day_policies.references(db,chosen[0].snapshot)
   scene='holiday' if holidays.get(day)=='holiday' else 'work' if day in holidays else 'rest' if day.weekday()>=5 else 'work'
   if shift and shift.shift_kind=='rest' and scene!='holiday':scene='rest'
   kind={'work':'workday','rest':'restday','holiday':'holiday'}[scene]
@@ -42,6 +43,7 @@ async def load(db,ids,start,end,ot_states):
     if tails:
      chosen=selection(emp,date.fromisoformat(tails[0]['start_date']));tail_only=bool(chosen)
    if not chosen:day+=timedelta(days=1);continue
+   await day_policies.references(db,chosen[0].snapshot)
    row,event=chosen;errors=[];neighbor=[];normalized={};used_punches={}
    for delta in (-1,0,1):
     d=day+timedelta(days=delta);shift=mapping.get((emp.id,d));cards=groups.get((emp.id,d),[]);used_punches[delta]=cards
@@ -59,7 +61,7 @@ async def load(db,ids,start,end,ot_states):
    for r in sources['records']:
     if r['start_date']!=str(day):
      from datetime import date
-     if r['status']=='approved' and not capable(emp,date.fromisoformat(r['start_date'])):source_errors.append('相邻加班缺少可确认的开始日方案与加班版本，请先核对')
+     if r['status']=='approved' and not await capable(emp,date.fromisoformat(r['start_date'])):source_errors.append('相邻加班缺少可确认的开始日方案与加班版本，请先核对')
      records.append(dict(r,tail=True));continue
     if tail_only and r['status']=='approved' and r['start_date']!=r['end_date']:source_errors.append('该加班开始日尚未启用归属方案，不能借用前一天方案')
     records.append(dict(r,tail=False))

@@ -1,0 +1,16 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "new_backend_cases": 27,
+  "new_frontend_cases": 1,
+  "targeted_per_mode": 78,
+  "full_backend_per_mode": 1190,
+  "full_frontend": 114,
+  "modes": ["development", "production"],
+  "migration": "0028_assignment_basis",
+  "h2_01": "PARTIAL",
+  "h2_02": "PARTIAL",
+  "consumer_scope": ["schedule:schedule_day", "punch:provided_work_date"],
+  "existing_overtime": "开始日审批交集路径保留，既有服务器测试通过；本轮Safari实际操作普通日报，不冒充重跑全部旧审批流程",
+  "formal_preservation": "原39表原字段一致，新增日报依据为空；正式方案和加班版本/事件/凭据仍0",
+  "source_policy": "完整镜像与测试、隔离演示、正式运行ID一致；原始正式摘要及画面仅本地和服务器保留"
+}

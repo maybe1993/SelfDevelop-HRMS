@@ -110,7 +110,7 @@ async def my_attendance_summary(
     _,pending = await status(db, [emp.id], start, end)
     changes = await events(db, [emp.id], start, end)
     from app.services.attendance_inputs import signatures
-    current_inputs,_=await signatures(db,[emp.id],start,end)
+    current_inputs,_,current_assignments=await signatures(db,[emp.id],start,end,with_assignments=True)
     late_minutes = sum(r.late_minutes or 0 for r in rows)
     early_minutes = sum(r.early_leave_minutes or 0 for r in rows)
     ot_minutes = (
@@ -134,7 +134,7 @@ async def my_attendance_summary(
             "ot_hours": round(ot_minutes / 60, 1),
         },
         "days": [{
-            "needs_recalculation": bool(row_status(r, changes, current_inputs)),
+            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments)),
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,

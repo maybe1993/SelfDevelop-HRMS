@@ -64,7 +64,7 @@ def revision(changes, employee_id, day):
     return max((c.id for c in changes if c.employee_id == employee_id and c.start_date <= day <= c.end_date), default=0)
 
 
-def row_status(row, changes, inputs=None):
+def row_status(row, changes, inputs=None, assignments=None):
     if row.basis_event_id is None:
         return '旧考勤尚未核对计算依据，请重新计算'
     if row.basis_event_id != revision(changes, row.employee_id, row.work_date):
@@ -72,7 +72,15 @@ def row_status(row, changes, inputs=None):
     if row.input_signature is None:
         return '旧考勤尚未核对输入资料，请重新计算'
     if inputs is not None and row.input_signature != inputs.get((row.employee_id,row.work_date)):
-        return '排班、班次、节假日、打卡或加班规则已变化，请重新计算考勤'
+        return '排班、班次、节假日、打卡或计算规则已变化，请重新计算考勤'
+    if assignments is not None:
+        expected=assignments.get((row.employee_id,row.work_date))
+        actual=getattr(row,'day_ownership_basis',None)
+        if expected:
+            if expected.get('error') or expected.get('errors') or not isinstance(actual,dict) or any(actual.get(k)!=v for k,v in expected.items()):
+                return '排班或打卡归属依据无法核对，请重新计算考勤'
+        elif actual is not None:
+            return '排班或打卡归属依据已变化，请重新计算考勤'
     return None
 
 
@@ -82,8 +90,8 @@ async def status(db, ids, start, end):
         DailyAttendance.work_date <= end).execution_options(populate_existing=True))).scalars().all()
     changes = await events(db, ids, start, end)
     from app.services.attendance_inputs import signatures
-    inputs,active=await signatures(db,ids,start,end)
-    pending = {(r.employee_id,r.work_date): row_status(r,changes,inputs) for r in rows if row_status(r,changes,inputs)}
+    inputs,active,assignments=await signatures(db,ids,start,end,with_assignments=True)
+    pending = {(r.employee_id,r.work_date): row_status(r,changes,inputs,assignments) for r in rows if row_status(r,changes,inputs,assignments)}
     present = {(r.employee_id,r.work_date) for r in rows}
     for key in active-present:
         pending[key]='已有排班或打卡，该日期尚无考勤结果，请重新计算'
@@ -121,6 +129,10 @@ async def snapshot(db, employee_id, start, end):
             raise AttendanceInputError(f'{day}缺少考勤结果，请先补齐在职期间每天的工作班或休息班并重算，再试算工资')
         day += timedelta(days=1)
     values = [[str(getattr(r,k)) for k in FIELDS] for r in sorted(rows,key=lambda r:r.work_date)]
+    # 未使用新方案的旧结果保持原摘要；新依据亦参与工资与月报引用核对。
+    for value,row in zip(values,sorted(rows,key=lambda r:r.work_date)):
+        if row.day_ownership_basis is not None:
+            value.append(json.dumps(row.day_ownership_basis,sort_keys=True,ensure_ascii=False))
     return {'version':2,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
 
 

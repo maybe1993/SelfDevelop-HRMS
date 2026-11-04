@@ -42,3 +42,15 @@ it('后一次核对失败时清除前次命中结果', async () => {
   await waitFor(() => expect(screen.queryByText(/合成跨日方案，版本1/)).not.toBeInTheDocument())
   expect(await screen.findByText('范围冲突')).toBeInTheDocument()
 }, 30000)
+
+it('打卡归属确认说明实际核对内容，保存状态不直接改日报', async () => {
+  const punchScene = { key: 'punch', name: '打卡与配班', methods: ['provided_work_date', 'by_schedule'], detail: '按明确考勤日核对', consumer_supported: true, supported_methods: ['provided_work_date'] }
+  vi.mocked(api.get).mockImplementation(async url => url.endsWith('/catalog') ? { scenes: [...scenes, punchScene], can_manage: true, can_publish: true } : [{ ...row, snapshot: { ...snapshot, scenario: 'punch', method: 'provided_work_date' } }])
+  vi.mocked(api.post).mockResolvedValue({})
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: '用于重算' }))
+  expect(screen.getByText(/打卡方案另查跨日卡片冲突，原始卡保留/)).toBeInTheDocument()
+  expect(api.post).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('button', { name: '确认用于重算' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/settings/day-policies/3/enabled', { expected_digest: row.digest, expected_event_id: 0 }))
+}, 30000)

@@ -1,0 +1,17 @@
+{
+  "repository": "maybe1993/SelfDevelop-HRMS",
+  "private": true,
+  "authenticated_login": "maybe1993",
+  "owner_login": "maybe1993",
+  "viewer_permission": "ADMIN",
+  "verified_by": "GitHub connector get_repo and get_profile; owner login matches authenticated nickname",
+  "raw_formal_rows_in_payload": false,
+  "credentials_in_payload": false,
+  "raw_browser_screenshots_in_payload": false,
+  "browser_readbacks": "独立合成人员测试资料",
+  "server_logs": "独立临时测试库；构建和发布去敏输出",
+  "formal_evidence": "仅状态、比较表数和一致性结论；原件保留本地及服务器",
+  "formal_existing_business_row_counts_or_digests_in_payload": false,
+  "formal_feature_metadata": "仅新功能表为空、迁移版本及发布状态，不含正式员工或业务记录",
+  "verified_date": "2026-11-04"
+}

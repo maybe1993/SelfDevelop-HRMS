@@ -119,7 +119,7 @@ export interface SpecialRecordRow {
 
 /** W12 用户反馈⑬：日报行详情 */
 export interface RecordDetail {
-  record: RecordRow & { shift_name: string | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string } | null }
+  record: RecordRow & { shift_name: string | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string } | null; day_ownership_basis?: { basis: string } | null }
   punches: {
     id: number
     punch_type: string

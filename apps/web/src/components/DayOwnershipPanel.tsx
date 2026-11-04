@@ -49,7 +49,8 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
   }
   const change = (r: Version) => {
     const kind = r.state === 'enabled' ? 'stopped' : 'enabled'
-    modal.confirm({ title: kind === 'enabled' ? '将此归属方案用于主动重算？' : '暂停此归属版本？', content: `${r.snapshot.name}，版本${r.version}，${r.effective_from}至${r.effective_to}，${scopeLabel(r.snapshot)}。首批仅接入开始日审批加班，须与另行启用的加班交集规则一致。新版本从明确开始日接替旧版，旧版不自动复活；暂停后不回落低优先级。旧结果需主动重算，工资不自动改写。`, okText: kind === 'enabled' ? '确认用于重算' : '确认暂停', cancelText: '返回', onOk: async () => {
+    const effect = r.snapshot.scenario === 'overtime_approval' ? '开始日审批加班须与另行启用的加班交集规则一致。' : '按明确排班日或报送考勤日核对，须有前后相邻有效排班；打卡方案另查跨日卡片冲突，原始卡保留。'
+    modal.confirm({ title: kind === 'enabled' ? '将此归属方案用于主动重算？' : '暂停此归属版本？', content: `${r.snapshot.name}，版本${r.version}，${r.effective_from}至${r.effective_to}，${scopeLabel(r.snapshot)}。${effect}新版本从明确开始日接替旧版，旧版不自动复活；暂停后不回落低优先级。旧结果需主动重算，工资不自动改写。`, okText: kind === 'enabled' ? '确认用于重算' : '确认暂停', cancelText: '返回', onOk: async () => {
       try { await api.post(`${base}/${r.id}/${kind}`, { expected_digest: r.digest, expected_event_id: r.event_id }); await load() }
       catch (e) { message.error(e instanceof Error ? e.message : '状态未保存，请核对'); throw e }
     } })
@@ -61,7 +62,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
   return <>
     <Alert type="info" showIcon message="按场景分别配置跨天归属" description="工时所属日、工作日或节假日类型、请假额度年度、统计周期与工资结转不是同一件事。这里统一管理方案；尚未接入的场景只保存方案，不能启用，也不会覆盖旧入口当前的计算规则。" />
     <Table style={{ marginTop: 12 }} rowKey="key" size="small" pagination={false} dataSource={scenes} columns={[
-      { title: '场景', dataIndex: 'name' }, { title: '需分别核对的内容', dataIndex: 'detail' }, { title: '当前能力', render: (_, r) => <Tag color={r.consumer_supported ? 'blue' : 'default'}>{r.consumer_supported ? '首批开始日方案可接入' : '仅保存方案，未接入计算'}</Tag> },
+      { title: '场景', dataIndex: 'name' }, { title: '需分别核对的内容', dataIndex: 'detail' }, { title: '当前能力', render: (_, r) => <Tag color={r.consumer_supported ? 'blue' : 'default'}>{r.consumer_supported ? '已支持的方式可用于核对重算' : '仅保存方案，未接入计算'}</Tag> },
     ]} />
     <Card title="多方案与版本" style={{ marginTop: 16 }} extra={<Space><Button onClick={() => void load()}>刷新方案</Button>{canManage && <Button onClick={() => edit()}>新增归属方案</Button>}</Space>}>
       <Alert type="info" message="人员优先于职位，职位优先于直属部门，再到明确的公司默认。同级冲突暂停，空范围不代表全公司。范围依据当前档案，尚未还原历史任职。版本只追加，不覆盖已用记录。" />
@@ -94,7 +95,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
         {sceneKey === 'business_day' && <Form.Item name="boundary_time" label="业务日切时间（其他场景首批保持00:00）"><Input /></Form.Item>}
         <Form.Item name="conflict_action" label="归属不明或相邻班次冲突时"><Select options={[{ value: 'block', label: '暂停处理，保留旧结果' }]} /></Form.Item>
       </Form>
-      <Alert type="warning" message="保存仅形成新版本，不会自动启用。只有明确支持的组合可另行用于主动重算；跨日审批首批仍须明确归属的上下班卡及前后相邻有效排班。" />
+      <Alert type="warning" message="保存仅形成新版本，不会自动启用。当前只接入排班日、明确报送考勤日和开始日审批加班；须有前后相邻有效排班，跨日卡片需明确展开。其他方式只能保存方案。" />
     </Modal>
   </>
 }

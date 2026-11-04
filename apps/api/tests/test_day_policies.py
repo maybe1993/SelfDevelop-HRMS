@@ -34,7 +34,7 @@ def test_scenes_and_axes_are_independent():
  assert rules.SCENES['leave_quota'][1]!=rules.SCENES['leave_attendance'][1]
  for scene,(_,methods,_) in rules.SCENES.items():
   v=value();v.update(scenario=scene,method=methods[0]);rules.validate(v)
-  if scene!='overtime_approval':
+  if scene not in rules.SUPPORTED:
    with pytest.raises(ValueError):rules.supported(v)
 
 @pytest.mark.parametrize('patch',[{'scope_values':[]},{'scope_values':[True]},{'scope_values':[7,7]},{'scope_type':'company','scope_values':[7]},{'conflict_action':'ignore'},{'timezone':'invalid/zone'}])

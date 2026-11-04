@@ -1,0 +1,368 @@
+time="2026-11-04T18:55:01+08:00" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+#0 building with "default" instance using docker driver
+
+#1 [web internal] load build definition from web.Dockerfile
+#1 transferring dockerfile: 1.30kB done
+#1 DONE 0.0s
+
+#2 [web internal] load metadata for docker.io/library/node:22-alpine
+#2 DONE 0.0s
+
+#3 [web internal] load .dockerignore
+#3 transferring context: 833B done
+#3 DONE 0.0s
+
+#4 [web builder 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#4 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#4 DONE 0.0s
+
+#5 [web internal] load build context
+#5 transferring context: 850.30kB 0.0s done
+#5 DONE 0.0s
+
+#6 [web builder 4/6] RUN npm install --no-audit --no-fund
+#6 CACHED
+
+#7 [web builder 3/6] COPY apps/web/package.json ./
+#7 CACHED
+
+#8 [web builder 5/6] COPY apps/web/ .
+#8 CACHED
+
+#9 [web builder 2/6] WORKDIR /build
+#9 CACHED
+
+#10 [web builder 6/6] RUN npm run build
+#10 CACHED
+
+#11 [web] exporting to image
+#11 exporting layers
+#11 exporting layers 0.3s done
+#11 exporting manifest sha256:c4d336c679a9ef753f59f69493620f619c60c5c818c504a1ec4415ed9d4048b8 done
+#11 exporting config sha256:8bc971ce6240b30ecf835d2699895a6e9d309e29797e58cca8f5568d8b93d8df done
+#11 exporting attestation manifest sha256:89d7f9e192823ab3b23796c8f23453d6cb32f346af94a4b48e1557429091c50f 0.0s done
+#11 exporting manifest list sha256:e2824a0194ea99390cfd47e7f88684f4e03b0ac9a63b64d26b077f53acf293db done
+#11 naming to docker.io/library/hrms-web-test:assign-dc48420-20261104-r1 done
+#11 unpacking to docker.io/library/hrms-web-test:assign-dc48420-20261104-r1 0.1s done
+#11 DONE 0.5s
+
+#12 [web] resolving provenance for metadata file
+#12 DONE 0.0s
+ web  Built
+
+> hrms-web@0.1.0 test
+> vitest run --maxWorkers=1 --minWorkers=1 --testTimeout=15000
+
+
+ RUN  v3.2.7 /build
+
+ ✓ src/test/attendance.test.ts (35 tests) 19ms
+stderr | src/test/day-ownership.test.tsx > 只读目录不请求管理资料，不把尚未接入场景显示为生效
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 未支持的版本无法启用；已支持版本必须明确确认
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 未支持的版本无法启用；已支持版本必须明确确认
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 未支持的版本无法启用；已支持版本必须明确确认
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 后一次核对失败时清除前次命中结果
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 后一次核对失败时清除前次命中结果
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 打卡归属确认说明实际核对内容，保存状态不直接改日报
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 打卡归属确认说明实际核对内容，保存状态不直接改日报
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/day-ownership.test.tsx > 打卡归属确认说明实际核对内容，保存状态不直接改日报
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+ ✓ src/test/day-ownership.test.tsx (4 tests) 54388ms
+   ✓ 只读目录不请求管理资料，不把尚未接入场景显示为生效  3325ms
+   ✓ 未支持的版本无法启用；已支持版本必须明确确认  18166ms
+   ✓ 后一次核对失败时清除前次命中结果  14007ms
+   ✓ 打卡归属确认说明实际核对内容，保存状态不直接改日报  18887ms
+ ✓ src/test/csv.test.ts (28 tests) 10ms
+ ✓ src/test/components.test.tsx (12 tests) 1889ms
+   ✓ 空状态四态必须区分 > 首次无数据显示引导行动按钮  1012ms
+ ✓ src/test/hr.test.ts (19 tests) 63ms
+stderr | src/test/rule-versions.test.tsx > 没有管理权限或读取失败时不开放保存、核对入口
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/rule-versions.test.tsx > 下一次核对失败时清除上次命中，不能保留成功假象
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/rule-versions.test.tsx > 核对版本只有明确确认后才会用于重算
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/rule-versions.test.tsx > 核对版本只有明确确认后才会用于重算
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+ ✓ src/test/rule-versions.test.tsx (3 tests) 31602ms
+   ✓ 没有管理权限或读取失败时不开放保存、核对入口  5981ms
+   ✓ 下一次核对失败时清除上次命中，不能保留成功假象  12008ms
+   ✓ 核对版本只有明确确认后才会用于重算  13610ms
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/rc-table/lib/Table.js:427:71
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/quota-review.test.tsx > 历史额度明确确认 > 读取失败时不能进入保存确认
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+ ✓ src/test/quota-review.test.tsx (2 tests) 13705ms
+   ✓ 历史额度明确确认 > 不默认猜测金额，填写依据并确认后才允许提交  12086ms
+   ✓ 历史额度明确确认 > 读取失败时不能进入保存确认  1616ms
+ ✓ src/test/attendance-capabilities.test.tsx (5 tests) 1584ms
+   ✓ 考勤实际能力提示 > 采用服务器说明，切换分类不会继续显示前一项能力  416ms
+   ✓ 考勤实际能力提示 > 读取失败后可重新读取，不保留成功假象  510ms
+stderr | src/test/login-security.test.tsx > 必须改密的页面约束 > 直接打开业务地址也会回到改密页
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ ✓ src/test/login-security.test.tsx (3 tests) 9090ms
+   ✓ 必须改密的页面约束 > 直接打开业务地址也会回到改密页  4913ms
+   ✓ 必须改密的页面约束 > 刷新改密页后仍保留约束  1887ms
+   ✓ 必须改密的页面约束 > 主动改密成功后清除旧登录并显示登录页  2286ms
+stderr | src/test/overtime-source.test.tsx > 取消必须填写原因并再次确认
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/overtime-source.test.tsx > 取消必须填写原因并再次确认
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+stderr | src/test/overtime-source.test.tsx > 历史来源未核对时不提供取消入口
+Error: Not implemented: window.getComputedStyle(elt, pseudoElt)
+    at module.exports (/build/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at window.getComputedStyle (/build/node_modules/jsdom/lib/jsdom/browser/Window.js:895:7)
+    at measureScrollbarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:35:32)
+    at getTargetScrollBarSize (/build/node_modules/rc-util/lib/getScrollBarSize.js:83:10)
+    at /build/node_modules/@rc-component/portal/lib/useScrollLocker.js:27:72
+    at /build/node_modules/rc-util/lib/hooks/useLayoutEffect.js:18:12
+    at commitHookEffectListMount (/build/node_modules/react-dom/cjs/react-dom.development.js:23189:26)
+    at commitPassiveMountOnFiber (/build/node_modules/react-dom/cjs/react-dom.development.js:24970:11)
+    at commitPassiveMountEffects_complete (/build/node_modules/react-dom/cjs/react-dom.development.js:24930:9)
+    at commitPassiveMountEffects_begin (/build/node_modules/react-dom/cjs/react-dom.development.js:24917:7) [90mundefined[39m
+
+ ✓ src/test/overtime-source.test.tsx (2 tests) 3062ms
+   ✓ 取消必须填写原因并再次确认  2485ms
+   ✓ 历史来源未核对时不提供取消入口  574ms
+ ✓ src/test/request-id.test.ts (1 test) 6ms
+
+ Test Files  11 passed (11)
+      Tests  114 passed (114)
+   Start at  10:55:04
+   Duration  169.73s (transform 3.56s, setup 3.36s, collect 32.59s, tests 115.42s, environment 11.65s, prepare 2.52s)
+
+前端测试及发布文件逐份比对 PASS 5

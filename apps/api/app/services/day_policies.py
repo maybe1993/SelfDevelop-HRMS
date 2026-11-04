@@ -21,7 +21,7 @@ async def active(db):
  versions,events=await load(db)
  current=rules.windows(versions,events)
  for row,event,a,b in current:
-  rules.supported(row.snapshot);await references(db,row.snapshot)
+  rules.supported(row.snapshot)
  return current
 
 async def save(db,*,plan_id,value,start,end,actor):
@@ -44,7 +44,8 @@ async def action(db,*,version_id,kind,checksum,expected,actor):
  await lock_sources(db)
  row=(await db.execute(select(AttendanceDayVersion).where(AttendanceDayVersion.id==version_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
  if row is None or row.digest!=checksum:raise ValueError('版本已变化或不存在，请刷新')
- rules.verify(row);rules.supported(row.snapshot);await references(db,row.snapshot)
+ rules.verify(row);rules.supported(row.snapshot)
+ if kind!='stopped':await references(db,row.snapshot)
  versions,events=await load(db);previous=[e for e in events if e.version_id==row.id];last=previous[-1] if previous else None
  if kind not in ('enabled','stopped'):raise ValueError('请选择用于重算或暂停')
  if last and last.action==kind:return row,last,True

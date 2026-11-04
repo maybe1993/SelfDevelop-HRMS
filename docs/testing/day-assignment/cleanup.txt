@@ -1,0 +1,14 @@
+request-contract-demo-proxy
+request-contract-demo-web
+request-contract-demo-api
+request-contract-demo-pg
+request-contract-demo-redis
+request-contract-demo-net
+request-contract-demo-entry
+{"status":"ok","checks":{"database":"ok","redis":"ok"}}hrms-api-1: running
+hrms-web-1: running
+hrms-postgres-1: running
+hrms-redis-1: running
+hrms-nginx-1: running
+new-api-for-dev: running
+Cleanup and existing services PASS

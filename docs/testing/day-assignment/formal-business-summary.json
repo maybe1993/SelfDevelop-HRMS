@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "table_count": 39,
+  "all_original_fields_compared": true,
+  "all_original_fields_unchanged": true,
+  "normalization_applied": true,
+  "normalization_detail": "Decimal转为规范字符串用于准确序列化，原业务字段含时间字段均参与；新增列另行检查，不声称原始JSON字节格式完全相同。",
+  "added_columns_checked_separately": [
+    "daily_attendance.day_ownership_basis"
+  ],
+  "added_basis_populated_rows": 0,
+  "formal_accounts_unchanged": true,
+  "raw_formal_evidence_in_repository": false,
+  "original_evidence": "逐表字段清单、数量及摘要原件保留本地已忽略目录和服务器发布备份；仓库仅导出核对结论与新增列为空的状态。"
+}

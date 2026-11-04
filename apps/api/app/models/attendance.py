@@ -142,6 +142,7 @@ class DailyAttendance(Base, TimestampMixin):
     leave_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     rule_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     overtime_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    day_ownership_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     calculated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

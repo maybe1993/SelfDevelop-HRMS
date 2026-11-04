@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "checked_at_utc": "2026-11-04T11:11:12.032369+00:00",
+  "images": {
+    "api": "sha256:82f923af8c4026790d7d331464d0c3c591afeb0e38076f7d7228e405d9f03b04",
+    "web": "sha256:d7b5422caff494007a24fb5eb4c97accfcf59679789cf3ebd4dc2385dc9d92ef"
+  }
+}
