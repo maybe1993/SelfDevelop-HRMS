@@ -2,11 +2,12 @@
 from datetime import timedelta
 from sqlalchemy import select
 from app.models.system import Employee
-from app.models.attendance import ShiftSchedule,AttendanceShift,PunchRecord,HolidayCalendar
+from app.models.attendance import ShiftSchedule,AttendanceShift,PunchRecord,HolidayCalendar,AttendanceImportBatch
 from app.services import day_policies,day_policy_rules
 from app.services.rule_versions import digest
 from app.services.shift_definition import shift_from_row
-from app.services.attendance_calc import PunchRow,pair_punches,build_punches_by_employee
+from app.services.attendance_calc import pair_punches,build_punches_by_employee
+from app.services.punch_selection import from_record, conflicting_sides, overtime_boundaries, select_cards
 from app.services.overtime_approved_inputs import load as approved_load
 
 async def load(db,ids,start,end,ot_states):
@@ -17,9 +18,10 @@ async def load(db,ids,start,end,ot_states):
  schedules=(await db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=a,ShiftSchedule.work_date<=b).execution_options(populate_existing=True))).scalars().all()
  shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_({s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
  sm={s.id:s for s in shifts};mapping={(s.employee_id,s.work_date):sm.get(s.shift_id) for s in schedules}
- punches=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
-     PunchRecord.effective()).execution_options(populate_existing=True))).scalars().all()
- groups=build_punches_by_employee([PunchRow(p.work_date,p.punch_type,p.punch_minute,p.external_id,p.employee_id) for p in punches])
+ punches=(await db.execute(select(PunchRecord, AttendanceImportBatch.authenticated_device)
+     .outerjoin(AttendanceImportBatch, PunchRecord.import_batch_id == AttendanceImportBatch.id).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
+     PunchRecord.effective()).execution_options(populate_existing=True))).all()
+ groups=build_punches_by_employee([from_record(p, device) for p, device in punches])
  holidays={r.holiday_date:r.kind for r in (await db.execute(select(HolidayCalendar).where(HolidayCalendar.holiday_date>=a,HolidayCalendar.holiday_date<=b))).scalars()}
  approval=await approved_load(db,ids,a,b,expanded=True)
  from app.services.overtime_execution import matches
@@ -53,6 +55,7 @@ async def load(db,ids,start,end,ot_states):
      from app.services.attendance_inputs import SHIFT_FIELDS
      raw={f:getattr(shift,f) for f in SHIFT_FIELDS}
     neighbor.append([str(d),raw,holidays.get(d),sorted([[p.punch_type,p.punch_minute,p.external_id] for p in cards])])
+    if conflicting_sides(cards):neighbor[-1].append(sorted([p.record_id,p.source_system,p.authenticated_device] for p in cards))
     try:
      if shift is None or shift.status!='active':raise ValueError('缺少相邻日期的有效排班；休息日也要明确排休息班')
      normalized[delta]=shift_from_row(shift)
@@ -73,7 +76,31 @@ async def load(db,ids,start,end,ot_states):
  return result
 
 
-def calculate(context,day,day_type):
+def calculate(context, day, day_type, selection=None):
+ from datetime import date
+ from app.services.overtime_intervals import merge
+ if context['errors']:raise ValueError(context['errors'][0])
+ punches = context['punches']
+ records = [r for r in context['records'] if r['status'] == 'approved' and not r.get('tail')]
+ if records and conflicting_sides(punches[0]):
+  accepted = []
+  for record in records:
+   start = record['start_minute']
+   end = (date.fromisoformat(record['end_date']) - day).days * 1440 + record['end_minute']
+   if not 0 <= start < 1440 or not start < end <= start + 1440:
+    raise ValueError('审批区间超过开始日后24小时或起止异常，请先核对')
+   span = (start, end)
+   selected, evidence = select_cards(punches[0], overtime_boundaries(span, context['shifts'][0], day_type))
+   _, intervals, _ = _calculate(dict(context, punches=dict(punches) | {0: selected}, records=[record]), day, day_type)
+   accepted.extend(intervals)
+   if selection is not None:
+    selection.append({'interval': list(span), 'cards': evidence})
+  accepted = merge(accepted)
+  return sum(y-x for x,y in accepted), accepted, '按各批准时段选择应打时刻最近的卡，保留跨夜归属核对'
+ return _calculate(context, day, day_type)
+
+
+def _calculate(context,day,day_type):
  from datetime import date
  from app.services.overtime_intervals import merge,subtract
  if context['errors']:raise ValueError(context['errors'][0])

@@ -22,6 +22,15 @@ import {
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 import { formatDuration } from '../utils/attendance'
 
+function selectionClock(minute: number) {
+  return `${minute >= 1440 ? '次日 ' : ''}${String(Math.floor((minute % 1440) / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+}
+
+function formatPunchSelection(card: import('../api/scheduling').PunchSelection) {
+  const source = card.source === 'makeup_approval' ? '审批补卡' : card.source
+  return `${card.side === 'punch_in' ? '上班' : '下班'}应打 ${selectionClock(card.expected_minute)}，采用 ${selectionClock(card.selected_minute)}（${source}）`
+}
+
 const { Text } = Typography
 
 const { RangePicker } = DatePicker
@@ -325,6 +334,16 @@ export default function AttendanceRecordsPage() {
                     + detail.record.restday_ot_minutes
                     + detail.record.holiday_ot_minutes) },
                 { key: 'leave', label: '请假时长', children: fmtMin(detail.record.leave_minutes) },
+                ...(detail.record.punch_selection_basis ?? []).map(card => ({
+                  key: `normal-selection-${card.side}`, label: '普通出勤选卡',
+                  children: formatPunchSelection(card),
+                })),
+                ...(detail.record.overtime_basis?.punch_selection ?? []).flatMap((item, index) =>
+                  item.cards.map(card => ({
+                    key: `overtime-selection-${index}-${card.side}`,
+                    label: `加班选卡 ${selectionClock(item.interval[0])} 至 ${selectionClock(item.interval[1])}`,
+                    children: formatPunchSelection(card),
+                  }))),
                 { key: 'day-basis', label: '考勤归属依据', children: detail.record.day_ownership_basis?.basis ?? '沿用原考勤口径' },
                 { key: 'ot-basis', label: '加班依据', children: detail.record.overtime_basis ? `${detail.record.overtime_basis.name}，版本${detail.record.overtime_basis.version}；候选${detail.record.overtime_basis.raw_minutes}分钟 → 有效${detail.record.overtime_basis.effective_minutes}分钟。${detail.record.overtime_basis.basis}` : '沿用原出勤口径，未使用新加班版本' },
               ]}

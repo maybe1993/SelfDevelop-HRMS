@@ -135,6 +135,7 @@ def compute_attendance(
     rule: PunchRule,
     is_holiday: bool = False,
     leave_minutes: int = 0,
+    expected_bounds: tuple[int, int] | None = None,
 ) -> AttendanceResult:
     """计算单日考勤结果。
 
@@ -186,13 +187,16 @@ def compute_attendance(
         )
         if first_work and ins:
             # 迟到 = 实际打卡 − 班次开始 − 容忍
-            result.late_minutes = max(0, min(ins) - first_work.start_minute - rule.late_tolerance)
+            start_ref = expected_bounds[0] if expected_bounds else first_work.start_minute
+            result.late_minutes = max(0, min(ins) - start_ref - rule.late_tolerance)
             if result.late_minutes > 0:
                 result.exception_flags.append("late")
         if last_work and outs:
             end_ref = last_work.end_minute
             if last_work.end_minute <= last_work.start_minute:
                 end_ref += 24 * 60  # 跨日
+            if expected_bounds:
+                end_ref = expected_bounds[1]
             result.early_minutes = max(0, end_ref - max(outs) - rule.early_tolerance)
             if result.early_minutes > 0:
                 result.exception_flags.append("early")

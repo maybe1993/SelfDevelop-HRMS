@@ -118,8 +118,16 @@ export interface SpecialRecordRow {
 }
 
 /** W12 用户反馈⑬：日报行详情 */
+export interface PunchSelection {
+  side: string
+  expected_minute: number
+  selected_minute: number
+  source: string
+  record_id: number
+}
+
 export interface RecordDetail {
-  record: RecordRow & { shift_name: string | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string } | null; day_ownership_basis?: { basis: string } | null }
+  record: RecordRow & { shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
   punches: {
     id: number
     punch_type: string

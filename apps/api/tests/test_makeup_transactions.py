@@ -304,3 +304,34 @@ async def test_concurrent_revoke_from_each_side_keeps_first_reason(makeup_transa
         assert first_card.makeup_revocation['reason'] == '第一次撤销'
         assert await db.scalar(select(PunchRecord.id).where(
             PunchRecord.employee_id == s.eid, PunchRecord.effective())) is None
+
+
+@pytest.mark.asyncio
+async def test_late_device_conflict_uses_shift_boundary_in_daily_report(stream, makeup_transaction):
+    from app.models.system import Employee
+
+    s = makeup_transaction
+    _, nid = await s.submit_makeup(both_punches())
+    approved = await approve(s.makeup_admin, nid)
+    assert approved.status_code == 200, approved.text
+    async with s.factory() as db:
+        employee_no = (await db.get(Employee, s.eid)).employee_no
+    batch = stream.payload(batch='late-after-approval', record='device-out', minute=1820)
+    batch['records'][0].update(employee_no=employee_no, work_date=str(DAY), punch_type='punch_out')
+    imported = await stream.send(batch)
+    assert imported.status_code == 200 and imported.json()['success_rows'] == 1, imported.text
+
+    from app.models.attendance import DailyAttendance
+    calculated = await s.makeup_admin.post('/api/v1/attendance/calculate', json={
+        'employee_ids': [s.eid], 'start_date': str(DAY), 'end_date': str(DAY)})
+    assert calculated.status_code == 200, calculated.text
+    async with s.factory() as db:
+        daily = await db.scalar(select(DailyAttendance).where(
+            DailyAttendance.employee_id == s.eid, DailyAttendance.work_date == DAY))
+        assert daily.actual_minutes == 450 and daily.early_leave_minutes == 0
+        choice, = daily.punch_selection_basis
+        assert (choice['expected_minute'], choice['selected_minute'], choice['source']) == (1800, 1800, 'makeup_approval')
+        rid = daily.id
+    detail = await s.makeup_admin.get(f'/api/v1/attendance/records/{rid}/detail')
+    assert detail.status_code == 200, detail.text
+    assert len(detail.json()['punches']) == 3

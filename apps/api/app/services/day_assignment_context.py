@@ -2,9 +2,10 @@
 from datetime import timedelta
 from sqlalchemy import select
 from app.models.system import Employee
-from app.models.attendance import AttendanceShift,ShiftSchedule,PunchRecord
+from app.models.attendance import AttendanceShift,ShiftSchedule,PunchRecord,AttendanceImportBatch
 from app.services import day_policies,day_policy_rules,day_assignment
-from app.services.attendance_calc import PunchRow,build_punches_by_employee
+from app.services.attendance_calc import build_punches_by_employee
+from app.services.punch_selection import from_record, conflicting_sides, regular_boundaries, select_cards
 from app.services.shift_definition import shift_from_row
 from app.services.rule_versions import digest
 from app.services.leave_work_minutes import intersecting_leave_intervals
@@ -24,11 +25,19 @@ async def load(db,ids,start,end,*,leave_map=None):
     schedules=(await db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=a,ShiftSchedule.work_date<=b).execution_options(populate_existing=True))).scalars().all()
     shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_({s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
     sm={s.id:s for s in shifts};mapping={(s.employee_id,s.work_date):s for s in schedules}
-    records=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
-        PunchRecord.effective()).execution_options(populate_existing=True))).scalars().all()
-    groups=build_punches_by_employee([PunchRow(p.work_date,p.punch_type,p.punch_minute,p.external_id,p.employee_id) for p in records])
+    records=(await db.execute(select(PunchRecord, AttendanceImportBatch.authenticated_device)
+        .outerjoin(AttendanceImportBatch, PunchRecord.import_batch_id == AttendanceImportBatch.id).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
+        PunchRecord.effective()).execution_options(populate_existing=True))).all()
+    groups=build_punches_by_employee([from_record(p, device) for p, device in records])
     raw_cards={}
-    for p in records:raw_cards.setdefault((p.employee_id,p.work_date),[]).append([p.id,p.source_system,p.external_id,p.punch_type,p.punch_minute])
+    for p, device in records:
+        raw_cards.setdefault((p.employee_id,p.work_date),[]).append(
+            [p.id,p.source_system,p.external_id,p.punch_type,p.punch_minute])
+    conflicts = {key for key, cards in groups.items() if conflicting_sides(cards)}
+    if conflicts:
+        from app.api.attendance_schedule import load_approved_leave_intervals
+        leave_map = await load_approved_leave_intervals(db, a, b, ids)
+
     from app.services.attendance_inputs import SHIFT_FIELDS
     result={}
     for emp in employees:
@@ -45,6 +54,8 @@ async def load(db,ids,start,end,*,leave_map=None):
                 neighbor.append([str(d),schedule.shift_id if schedule else None,
                                  {f:getattr(shift,f) for f in SHIFT_FIELDS} if shift else None,
                                  sorted(raw_cards.get((emp.id,d),[])) if 'punch' in chosen else []])
+                if 'punch' in chosen and (emp.id, d) in conflicts:
+                    neighbor[-1].append(sorted([p.record_id, p.authenticated_device] for p in punches[delta]))
                 try:
                     if shift is None or shift.status!='active':raise ValueError()
                     normalized[delta]=shift_from_row(shift)
@@ -58,7 +69,16 @@ async def load(db,ids,start,end,*,leave_map=None):
             try:
                 if not errors:
                     day_assignment.schedule_spans(normalized)
-                    if 'punch' in chosen:day_assignment.punch_frames(punches)
+                    if 'punch' in chosen:
+                        selected = {}
+                        for delta, cards in punches.items():
+                            if conflicting_sides(cards):
+                                target = regular_boundaries(day + timedelta(days=delta), normalized[delta],
+                                                            leave_map.get(emp.id, []))
+                                selected[delta] = select_cards(cards, target)[0] if target else []
+                            else:
+                                selected[delta] = cards
+                        day_assignment.punch_frames(selected)
                     if 'leave_attendance' in chosen:
                         leave_digest = digest(intersecting_leave_intervals(
                             day, normalized[0], leave_map.get(emp.id, [])))

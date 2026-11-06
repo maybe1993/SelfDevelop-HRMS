@@ -21,6 +21,7 @@ from app.services.scheduling import required_schedule_gaps
 from app.services.leave_work_minutes import leave_minutes_for_shift, split_work_break, work_intervals
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import (
+    AttendanceImportBatch,
     AttendanceShift,
     AttendanceSpecial,
     DailyAttendance,
@@ -29,7 +30,6 @@ from app.models.attendance import (
     ShiftSchedule,
 )
 from app.services.attendance_calc import (
-    PunchRow,
     build_punches_by_employee,
     days_in_range,
     summarize_day,
@@ -352,29 +352,21 @@ async def recalculate(
     # 节假日/调休 → 日期性质
     day_types = await load_day_type_map(db, payload.start_date, payload.end_date)
 
+    from app.services.punch_selection import from_record, conflicting_sides, regular_boundaries, select_cards
+
     # 打卡
     punch_rows = (
         await db.execute(
-            select(PunchRecord).where(
-                PunchRecord.work_date >= payload.start_date,
-                PunchRecord.work_date <= payload.end_date,
+            select(PunchRecord, AttendanceImportBatch.authenticated_device)
+            .outerjoin(AttendanceImportBatch, PunchRecord.import_batch_id == AttendanceImportBatch.id)
+            .where(
+                PunchRecord.employee_id.in_([e.id for e in employees]),
+                PunchRecord.work_date.between(payload.start_date, payload.end_date),
                 PunchRecord.effective(),
             )
         )
-    ).scalars().all()
-
-    punch_groups = build_punches_by_employee(
-        [
-            PunchRow(
-                work_date=p.work_date,
-                punch_type=p.punch_type,
-                punch_minute=p.punch_minute,
-                external_id=p.external_id,
-                employee_id=p.employee_id,
-            )
-            for p in punch_rows
-        ]
-    )
+    ).all()
+    punch_groups = build_punches_by_employee([from_record(p, device) for p, device in punch_rows])
 
     # 已批准请假连续区间；先算完并核对全批，再写入。
     employee_ids = [e.id for e in employees]
@@ -424,25 +416,39 @@ async def recalculate(
                 leave_minutes = leave_minutes_for_shift(day, shift_obj, leave_map.get(emp.id, []))
             except ValueError as exc:
                 raise NotFound(str(exc))
+            normal_rows, expected, selection = rows, None, []
+            try:
+                if conflicting_sides(rows):
+                    expected = regular_boundaries(day, shift_obj, leave_map.get(emp.id, []))
+                    if expected is None and leave_minutes >= shift_obj.work_minutes:
+                        normal_rows = []
+                    else:
+                        normal_rows, selection = select_cards(rows, expected)
+            except ValueError as exc:
+                raise NotFound(f"{emp.employee_no} {day} 选卡无法完成：{exc}。本次整批未重算") from None
             result = summarize_day(
-                work_date=day, rows=rows, shift=shift_obj, rule=rule,
+                work_date=day, rows=normal_rows, shift=shift_obj, rule=rule,
                 is_holiday=(day_type == DAY_TYPE_HOLIDAY),
                 leave_minutes=leave_minutes,
+                expected_bounds=expected,
             )
+            if rows and not normal_rows:
+                result.missing_punch = False
 
             try:
                 ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day,approved_inputs,ownership)
             except (ValueError, TypeError, KeyError) as exc:
                 raise NotFound(f"{emp.employee_no} {day}加班无法计算：{exc}。本次整批未重算")
-            calculations.append((emp, day, shift_row, result, ot_basis, assignment_basis))
+            calculations.append((emp, day, shift_row, result, ot_basis, assignment_basis, selection))
 
-    for emp, day, shift_row, result, ot_basis, assignment_basis in calculations:
+    for emp, day, shift_row, result, ot_basis, assignment_basis, selection in calculations:
         stmt = pg_insert(DailyAttendance).values(
             basis_event_id=revision(basis_changes, emp.id, day),
             input_signature=input_signatures[(emp.id,day)],
             calculated_at=datetime.now(timezone.utc),
             overtime_basis=ot_basis,
             day_ownership_basis=assignment_basis,
+            punch_selection_basis=selection or None,
             rule_version=overtime_execution.reference(ot_basis),
             employee_id=emp.id,
             work_date=day,
@@ -465,6 +471,7 @@ async def recalculate(
             set_={
                 "overtime_basis": stmt.excluded.overtime_basis,
                 "day_ownership_basis": stmt.excluded.day_ownership_basis,
+                "punch_selection_basis": stmt.excluded.punch_selection_basis,
                 "rule_version": stmt.excluded.rule_version,
                 "basis_event_id": stmt.excluded.basis_event_id,
                 "input_signature": stmt.excluded.input_signature,
@@ -827,6 +834,7 @@ async def daily_record_detail(
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
             "overtime_basis": r.overtime_basis,
+            "punch_selection_basis": r.punch_selection_basis,
             "day_ownership_basis": r.day_ownership_basis,
             "rule_version": r.rule_version,
         },

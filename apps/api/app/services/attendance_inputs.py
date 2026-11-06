@@ -4,7 +4,7 @@ import json
 from datetime import timedelta
 from decimal import Decimal
 from sqlalchemy import select
-from app.models.attendance import AttendanceShift, ShiftSchedule, HolidayCalendar, PunchRecord, LeaveRecord
+from app.models.attendance import AttendanceShift, ShiftSchedule, HolidayCalendar, PunchRecord, LeaveRecord, AttendanceImportBatch
 
 SHIFT_FIELDS = ('id','status','shift_kind','start_minute','end_minute','start_day_offset',
                 'end_day_offset','break_start_minute','break_end_minute','segments_json',
@@ -27,13 +27,23 @@ async def signatures(db, ids, start, end, *, with_assignments=False):
     schedule_map={(s.employee_id,s.work_date):s.shift_id for s in schedules}
     holidays=dict((await db.execute(select(HolidayCalendar.holiday_date,HolidayCalendar.kind).where(
         HolidayCalendar.holiday_date>=start,HolidayCalendar.holiday_date<=end))).all())
-    punches=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),
+    punches=(await db.execute(select(PunchRecord, AttendanceImportBatch.authenticated_device)
+        .outerjoin(AttendanceImportBatch, PunchRecord.import_batch_id == AttendanceImportBatch.id).where(PunchRecord.employee_id.in_(ids),
         PunchRecord.work_date>=start,PunchRecord.work_date<=end,
-        PunchRecord.effective()).execution_options(populate_existing=True))).scalars().all()
+        PunchRecord.effective()).execution_options(populate_existing=True))).all()
     punch_map={}
-    for p in punches:
+    device_keys, makeup_keys = set(), set()
+    provenance = {}
+    for p, device in punches:
+        side = (p.employee_id, p.work_date, p.punch_type)
+        provenance.setdefault(side[:2], []).append([p.id, bool(device)])
+        if device:
+            device_keys.add(side)
+        if p.source_system == "makeup_approval":
+            makeup_keys.add(side)
         punch_map.setdefault((p.employee_id,p.work_date),[]).append(
             [p.source_system,p.external_id,p.punch_type,p.punch_minute])
+    conflicts = {(eid, day) for eid, day, _ in device_keys & makeup_keys}
     from app.services.overtime_execution import tokens
     overtime_tokens=await tokens(db,ids,start,end)
     from app.services.day_assignment_context import tokens as assignment_tokens
@@ -45,6 +55,8 @@ async def signatures(db, ids, start, end, *, with_assignments=False):
         for eid in ids:
             key=(eid,day);sid=schedule_map.get(key)
             parts=[VERSION,sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))]
+            if key in conflicts:
+                parts.append(['punch-selection-v1', sorted(provenance[key])])
             if key in overtime_tokens:parts.append(overtime_tokens[key])
             if key in assignments:parts.append(assignments[key])
             out[key]=digest(parts)

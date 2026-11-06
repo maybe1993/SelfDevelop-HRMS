@@ -108,14 +108,15 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
     row,event=chosen[0]
     if event.action=='stopped':raise ValueError('该日加班版本已暂停，请先核对处理；不能自动改用旧规则')
     context=(ownership or {}).get((eid,day)) if row.snapshot['judge_mode']=='approval_n_punch_intersection' else None
+    selection = []
     if context:
         from app.services.day_policy_context import calculate
-        raw,intervals,explanation=calculate(context,day,result.day_type)
+        raw,intervals,explanation=calculate(context,day,result.day_type,selection)
         field={'workday':'workday_ot_minutes','restday':'restday_ot_minutes','holiday':'holiday_ot_minutes'}[scene]
         final=effective_minutes(raw,row.snapshot);setattr(result,field,final)
         if any(b[0]!='attendance_special' or b[1] not in {r['record_id'] for r in context['records']} for b in blocked.get((eid,day),[])):
             raise ValueError('当天有已批准请假或其他专项，当前归属方案尚不能合并处理')
-        return {'policy':'approved-crossday-v1','version_id':row.id,'version':row.version,'name':row.snapshot['name'],'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],'ownership':context['token'],'accepted_intervals':intervals,'source_records':context['records'],'basis':explanation+'；归属方案：'+context['name']+'，版本'+str(context['token']['version'])+'；审批编号：'+(', '.join(str(r['instance_id']) for r in context['records'] if r['status']=='approved' and not r.get('tail')) or '无有效审批')}
+        return {'policy':'approved-crossday-v1','version_id':row.id,'version':row.version,'name':row.snapshot['name'],'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],'ownership':context['token'],'accepted_intervals':intervals,**({'punch_selection': selection} if selection else {}),'source_records':context['records'],'basis':explanation+'；归属方案：'+context['name']+'，版本'+str(context['token']['version'])+'；审批编号：'+(', '.join(str(r['instance_id']) for r in context['records'] if r['status']=='approved' and not r.get('tail')) or '无有效审批')}
     from app.services.attendance_calc import pair_punches
     a,b=pair_punches(rows)
     if shift.is_cross_day or any(not 0<=p.punch_minute<1440 for p in rows) or (a is not None and b is not None and b<a):
@@ -131,14 +132,14 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
     intervals=None; explanation=None
     if approval_mode:
         from app.services.overtime_intervals import calculate
-        raw,intervals,explanation=calculate([(r['start_minute'],r['end_minute']) for r in source['records'] if r['status']=='approved'],rows,shift,result.day_type)
+        raw,intervals,explanation=calculate([(r['start_minute'],r['end_minute']) for r in source['records'] if r['status']=='approved'],rows,shift,result.day_type,selection)
     final=effective_minutes(raw,row.snapshot)
     setattr(result,field,final)
     return {'policy':'approved-interval-v1' if approval_mode else POLICY,'version_id':row.id,'version':row.version,'name':row.snapshot['name'],
         'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,
         'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],
         'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],
-        'source_records':source['records'] if approval_mode else [],'accepted_intervals':intervals,
+        'source_records':source['records'] if approval_mode else [],'accepted_intervals':intervals,**({'punch_selection': selection} if selection else {}),
         'basis':(explanation+'；审批编号：'+(', '.join(str(r['instance_id']) for r in source['records'] if r['status']=='approved') or '无有效审批')) if approval_mode else '沿用现有出勤扣休后的候选加班时长，再按本版本起算、取整和限制单日上限；不生成调休'}
 
 

@@ -30,6 +30,9 @@ class PunchRow:
     punch_minute: int
     external_id: str = ""
     employee_id: int = 0
+    source_system: str = ""
+    authenticated_device: bool = False
+    record_id: int = 0
 
 
 def is_overnight(punch_minute: int) -> bool:
@@ -92,6 +95,7 @@ def summarize_day(
     rule: PunchRule,
     is_holiday: bool = False,
     leave_minutes: int = 0,
+    expected_bounds: tuple[int, int] | None = None,
 ):
     """计算单日汇总并返回 AttendanceResult。
 
@@ -117,6 +121,7 @@ def summarize_day(
         rule=rule,
         is_holiday=is_holiday,
         leave_minutes=leave_minutes,
+        expected_bounds=expected_bounds,
     )
 
 

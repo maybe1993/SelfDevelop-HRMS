@@ -2,6 +2,8 @@
 
 ## 2026-10-28 追加要求
 
+- 2026-11-07 设备后报与审批补卡选卡已部署。运行 `mk-select-35dc1bb-20261106-r2`，迁移 `0032_punch_selection`。按用途分别选卡，等距且时刻不同提示 HR 核对。隔离 Safari 复测采用次日 06:00、实际 450 分钟、保留 06:20 设备卡。后端两模式各 1215 项、前端 114 项通过，正式双账号只读，正式原 39 表原字段一致。PASS / LIMITED-SCOPE，H2-03 仍 PARTIAL。见 docs/design/makeup-late-device-conflict.md。
+
 - 2026-11-06 设备原卡更正已部署。运行 mk-correct-b1b8b1b-20261106-r2，迁移 0031。HR 按规则开启，员工填原因、由他人批准，保留原卡并计一次，撤销恢复原卡。隔离 Safari 通过，重算 450 分钟、撤销后 420 分钟；最终后端两种模式各 1206 项、前端 114 项。正式双账号只读，旧规则默认关闭、旧批次未补写认证标记，39 张表原字段一致。PASS / LIMITED-SCOPE，H2-03 仍 PARTIAL。见 docs/design/makeup-existing-punch-correction.md。
 
 - 2026-11-06 双侧补卡已部署。运行 mk-both-a1b118c-20261106-r1，迁移 0030。HR 按规则开启，同单计两次，人工批准后两张卡一起生效和撤销。后端两种模式各 1205 项、前端 114 项通过，Safari 隔离跨夜申请、批准与撤销及正式双账号只读通过。39 张相关表原有字段一致，正式开关默认关闭。PASS / LIMITED-SCOPE，H2-03 仍 PARTIAL。见 docs/design/makeup-both-punches.md。
