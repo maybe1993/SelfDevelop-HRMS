@@ -118,7 +118,16 @@ export interface MyPayslip {
   final_net_pay: string
 }
 
+export interface MakeupHints {
+  visible: boolean
+  start?: string
+  end?: string
+  pending?: boolean
+  days: { work_date: string; missing_punch: boolean; late_minutes: number; early_leave_minutes: number }[]
+}
+
 export const portalApi = {
+  makeupHints: () => api.get<MakeupHints>('/v1/my/makeup-hints'),
   attendanceSummary: (period: string) =>
     api.get<MyAttendanceSummary>(`/v1/my/attendance/summary?period=${period}`),
 

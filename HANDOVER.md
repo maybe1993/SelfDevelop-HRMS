@@ -1,5 +1,7 @@
 # 自研人事系统（SelfDevelop-HRMS）交接文档
 
+> **2026-11-06 补卡异常提示已部署。** 运行 `mk-hint-1cc9527-20261106-r1`，迁移沿用 `0029_makeup_revocation`。Safari 隔离验证当前周期异常，正式双账号只读验证关闭提示。后端两种模式各 1204 项、前端 114 项通过。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[交付记录](docs/operations/makeup-hints-2026-11-06.md)。
+
 > **2026-11-06 当前考勤周期补卡时限已部署。** 运行 `mk-period-7eb1092-20261106-r1`，迁移沿用 `0029_makeup_revocation`。Safari 隔离验证上期拒绝、本期跨夜补卡批准和入账，正式双账号只读通过。后端两种模式各 1203 项、前端 114 项通过。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[交付记录](docs/operations/makeup-current-period-2026-11-06.md)。
 
 > **2026-11-06 补卡计次窗口与次月截止已部署。** 运行 `mk-window-031fe91-20261106-r1`，迁移仍为 `0029_makeup_revocation`。后端两种模式各 1200 项、前端 114 项通过，Safari 隔离月度上限和正式双账号只读验证完成。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[交付记录](docs/operations/makeup-rule-windows-2026-11-06.md)。

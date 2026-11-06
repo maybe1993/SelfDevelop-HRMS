@@ -1,5 +1,5 @@
 """双日期补卡只在可信审批最终通过后生成打卡。"""
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -185,3 +185,43 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
                              'time': '06:00', 'punch_type': 'punch_out'}
     denied = await s.client.post('/api/v1/my/requests', json=repeat_body)
     assert denied.status_code == 409 and '计次周期已达到补卡次数上限' in denied.text
+
+
+@pytest.mark.asyncio
+async def test_makeup_hints_only_show_fresh_own_rows_in_window(completion, monkeypatch):
+    from app.services import attendance_inputs
+
+    s = completion
+    today = datetime.now(makeup_completion.SHANGHAI).date()
+    yesterday = today - timedelta(days=1)
+    employee, other = s.people[0].id, s.people[3].id
+    rule = MakeupRule(name='补卡提示', is_default=True, hint_mode='recent_days', hint_recent_days=1)
+    s.db.add(rule)
+    s.db.add_all([
+        DailyAttendance(employee_id=employee, work_date=yesterday, basis_event_id=0,
+                        input_signature='fresh', late_minutes=7),
+        DailyAttendance(employee_id=employee, work_date=today, is_missing_punch=True),
+        DailyAttendance(employee_id=other, work_date=yesterday, basis_event_id=0,
+                        input_signature='fresh', late_minutes=99),
+        DailyAttendance(employee_id=employee, work_date=today - timedelta(days=2), basis_event_id=0,
+                        input_signature='fresh', late_minutes=88),
+    ])
+    await s.db.commit()
+
+    async def current_inputs(db, ids, start, end, *, with_assignments=False):
+        assert ids == [employee] and (start, end) == (yesterday, today)
+        assert with_assignments
+        return {(employee, yesterday): 'fresh'}, {}, {}
+
+    monkeypatch.setattr(attendance_inputs, 'signatures', current_inputs)
+    result = await s.client.get(f'/api/v1/my/makeup-hints?employee_id={other}')
+    assert result.status_code == 200, result.text
+    assert result.json() == {
+        'visible': True, 'start': str(yesterday), 'end': str(today), 'pending': True,
+        'days': [{'work_date': str(yesterday), 'missing_punch': False,
+                  'late_minutes': 7, 'early_leave_minutes': 0}],
+    }
+    await s.db.refresh(rule)
+    rule.hint_mode = 'none'
+    await s.db.commit()
+    assert (await s.client.get('/api/v1/my/makeup-hints')).json() == {'visible': False, 'days': []}

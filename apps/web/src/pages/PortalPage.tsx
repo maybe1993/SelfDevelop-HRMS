@@ -19,6 +19,7 @@ import dayjs from 'dayjs'
 import { newRequestId } from '../utils/request-id'
 import {
   portalApi, makeupTargetText,
+  type MakeupHints,
   type MyAttendanceSummary,
   type MyContract,
   type MyPayslip,
@@ -34,6 +35,50 @@ import { insuranceApi } from '../api/insurance'
 import { ErrorState, PageHeader } from '../components/States'
 
 const { Text, Title } = Typography
+
+function MakeupAttendanceHints() {
+  const [hints, setHints] = useState<MakeupHints>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true
+    portalApi.makeupHints().then(
+      (result) => { if (active) setHints(result) },
+      () => { if (active) setFailed(true) },
+    )
+    return () => { active = false }
+  }, [])
+
+  if (failed) return <Alert type="warning" message="暂时无法读取考勤提示，仍可填写补卡申请。" />
+  if (!hints?.visible) return null
+  return (
+    <Alert
+      style={{ marginBottom: 12 }}
+      type="info"
+      showIcon
+      message="我的考勤异常"
+      description={
+        <>
+          <p>{hints.start} 至 {hints.end}。请按实际打卡情况填写，能否补卡以提交时核对为准。</p>
+          {hints.pending && <p>部分日报需要重新计算，暂不显示其异常。</p>}
+          {hints.days.length ? (
+            <ul style={{ maxHeight: 160, overflowY: 'auto', marginBottom: 0 }}>
+              {hints.days.map((day) => (
+                <li key={day.work_date}>
+                  {day.work_date}{' '}
+                  {[
+                    day.missing_punch && '缺卡',
+                    day.late_minutes > 0 && `迟到 ${day.late_minutes} 分钟`,
+                    day.early_leave_minutes > 0 && `早退 ${day.early_leave_minutes} 分钟`,
+                  ].filter(Boolean).join('、')}
+                </li>
+              ))}
+            </ul>
+          ) : <p>这段时间没有可显示的异常。</p>}
+        </>
+      }
+    />
+  )
+}
 
 /** W15 反馈③：公式变量编码 → 中文名（员工端静态映射，与管理端 variable-catalog 对齐）。 */
 const VAR_LABELS: Record<string, string> = {
@@ -112,6 +157,7 @@ export default function PortalPage() {
   const openApply = () => { applyRequestId.current = newRequestId(); applyForm.resetFields(); setApplyModal(true) }
   const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
   const [applyForm] = Form.useForm()
+  const applyType = Form.useWatch('request_type', applyForm)
   const { message: toast, modal } = App.useApp()
 
   /* W14 反馈⑩：预取考试状态（在 catalog 加载后调用） */
@@ -945,6 +991,7 @@ export default function PortalPage() {
           >
             <Input placeholder="如：10月20日事假" />
           </Form.Item>
+          {applyModal && applyType === 'punch_correction' && <MakeupAttendanceHints />}
           {/* W13 反馈⑧：不同申请类型有不同的表单内容 */}
           <Form.Item noStyle shouldUpdate={(p, c) => p.request_type !== c.request_type}>
             {({ getFieldValue }) => {

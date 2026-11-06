@@ -1116,11 +1116,11 @@ export default function AttendanceSettingsPage() {
                 {({ getFieldValue }) => (
                   <>
                     <Form.Item name="hint_mode" label="补卡申请提示"
-                      extra="员工发起补卡时展示的异常信息窗口">
+                      extra="只显示员工本人已核对的考勤异常">
                       <Select options={[
                         { value: 'none', label: '不展示' },
-                        { value: 'recent_days', label: '展示当天及以前 N 天的缺卡/迟到/早退时间' },
-                        { value: 'whole_month', label: '展示考勤月的缺卡/迟到/早退时间' },
+                        { value: 'recent_days', label: '显示当天及此前 N 天的异常' },
+                        { value: 'whole_month', label: '显示当前考勤周期内截至当天的异常' },
                       ]} />
                     </Form.Item>
                     {getFieldValue('hint_mode') === 'recent_days' && (

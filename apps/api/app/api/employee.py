@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4, uuid5, NAMESPACE_URL
 
 from fastapi import APIRouter, Query
@@ -160,6 +160,50 @@ async def my_attendance_summary(
 
 
 # ---------- 我的申请（审批流） ----------
+
+@router.get("/makeup-hints")
+async def my_makeup_hints(db: DbSession, principal: CurrentPrincipal) -> dict:
+    employee = await _require_employee(db, principal)
+    from app.services.makeup_completion import SHANGHAI, current_employee_period, rule_for
+    from app.services.attendance_freshness import events, row_status
+    from app.services.attendance_inputs import signatures
+
+    hidden = {"visible": False, "days": []}
+    today = datetime.now(SHANGHAI).date()
+    try:
+        rule = await rule_for(db, employee)
+        if not rule.allow_makeup or rule.hint_mode == "none":
+            return hidden
+        if rule.hint_mode == "recent_days" and 1 <= (rule.hint_recent_days or 0) <= 92:
+            start = today - timedelta(days=rule.hint_recent_days)
+        elif rule.hint_mode == "whole_month":
+            _, start, _ = await current_employee_period(db, employee, today)
+        else:
+            return hidden
+    except (ValueError, TypeError):
+        return hidden
+
+    rows = (await db.execute(select(DailyAttendance).where(
+        DailyAttendance.employee_id == employee.id,
+        DailyAttendance.work_date.between(start, today),
+    ).order_by(DailyAttendance.work_date.desc()))).scalars().all()
+    days = []
+    pending = False
+    if rows:
+        changes = await events(db, [employee.id], start, today)
+        inputs, _, assignments = await signatures(db, [employee.id], start, today, with_assignments=True)
+        for row in rows:
+            if row_status(row, changes, inputs, assignments):
+                pending = True
+                continue
+            if row.is_missing_punch or row.late_minutes or row.early_leave_minutes:
+                days.append({"work_date": row.work_date.isoformat(),
+                             "missing_punch": row.is_missing_punch,
+                             "late_minutes": row.late_minutes,
+                             "early_leave_minutes": row.early_leave_minutes})
+    return {"visible": True, "start": start.isoformat(), "end": today.isoformat(),
+            "pending": pending, "days": days}
+
 
 class LeaveRequest(BaseModel):
     # W13 反馈⑧：扩展出差/外出/调休申请类型

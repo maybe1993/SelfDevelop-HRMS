@@ -122,11 +122,16 @@ def period_for_employee(periods, employee):
     return choices[0]
 
 
-async def current_period_basis(db, employee, work_date, submitted):
+async def current_employee_period(db, employee, submitted):
     periods = (await db.execute(select(AttendancePeriod).where(
         AttendancePeriod.status == 'active'))).scalars().all()
     period = period_for_employee(periods, employee)
     start, end = current_period_window(period, submitted)
+    return period, start, end
+
+
+async def current_period_basis(db, employee, work_date, submitted):
+    period, start, end = await current_employee_period(db, employee, submitted)
     if not start <= work_date <= end:
         raise ValueError(f'只能补当前考勤周期（{start} 至 {end}）内的排班')
     return {'id': period.id, 'start': str(start), 'end': str(end)}
