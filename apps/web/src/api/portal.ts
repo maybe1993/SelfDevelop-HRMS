@@ -68,6 +68,13 @@ export function makeupTargetText(form: TodoItem['form']): string {
     return `排班日期 ${form.work_date}，上班 ${String(form.date ?? '')} ${String(form.time ?? '')}，下班 ${form.out_date} ${String(form.out_time ?? '')}`
   }
   const kind = form.punch_type === 'punch_out' ? '下班卡' : '上班卡'
+  if (form.correct_existing) {
+    const basis = form._makeup_target as { original_minute?: number } | undefined
+    const original = basis?.original_minute
+    const previous = original === undefined ? '' :
+      `原卡 ${original >= 1440 ? '次日 ' : ''}${String(Math.floor(original % 1440 / 60)).padStart(2, '0')}:${String(original % 60).padStart(2, '0')}，`
+    return `排班日期 ${form.work_date}，更正${kind}，${previous}申请时刻 ${String(form.date ?? '')} ${String(form.time ?? '')}，原因 ${String(form.note ?? '')}`
+  }
   return `排班日期 ${form.work_date}，实际打卡 ${String(form.date ?? '')} ${String(form.time ?? '')}（${kind}）`
 }
 
@@ -123,6 +130,7 @@ export interface MyPayslip {
 
 export interface MakeupHints {
   allow_both?: boolean
+  allow_correction?: boolean
   visible: boolean
   start?: string
   end?: string

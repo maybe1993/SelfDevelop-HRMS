@@ -28,6 +28,12 @@ class PunchRecord(Base, TimestampMixin):
     __tablename__ = "punch_record"
 
     makeup_revocation: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    replacement_punch_id: Mapped[int | None] = mapped_column(ForeignKey('punch_record.id'), nullable=True)
+
+    @classmethod
+    def effective(cls):
+        return cls.makeup_revocation.is_(None) & cls.replacement_punch_id.is_(None)
+
     __table_args__ = (
         # 幂等的最后一道防线：同一外部系统的同一记录标识只能有一行
         UniqueConstraint("source_system", "external_id", name="uq_punch_record_source_external"),
@@ -72,6 +78,7 @@ class AttendanceImportBatch(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     batch_no: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
     source_system: Mapped[str] = mapped_column(String(32), nullable=False)
+    authenticated_device: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')
     request_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     client_batch_no: Mapped[str | None] = mapped_column(String(120), nullable=True)
     mapping_version: Mapped[str] = mapped_column(String(32), nullable=False, default="v1")
@@ -858,6 +865,7 @@ class MakeupRule(Base, TimestampMixin):
         Boolean, nullable=False, default=False, server_default="false",
         comment="默认规则（兜底，不可删）",
     )
+    allow_punch_correction: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')
     allow_both_punches: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false",
     )

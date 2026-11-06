@@ -25,7 +25,7 @@ async def load(db,ids,start,end,*,leave_map=None):
     shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_({s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
     sm={s.id:s for s in shifts};mapping={(s.employee_id,s.work_date):s for s in schedules}
     records=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
-        PunchRecord.makeup_revocation.is_(None)).execution_options(populate_existing=True))).scalars().all()
+        PunchRecord.effective()).execution_options(populate_existing=True))).scalars().all()
     groups=build_punches_by_employee([PunchRow(p.work_date,p.punch_type,p.punch_minute,p.external_id,p.employee_id) for p in records])
     raw_cards={}
     for p in records:raw_cards.setdefault((p.employee_id,p.work_date),[]).append([p.id,p.source_system,p.external_id,p.punch_type,p.punch_minute])

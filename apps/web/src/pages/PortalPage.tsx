@@ -166,6 +166,7 @@ export default function PortalPage() {
   const applyType = Form.useWatch('request_type', applyForm)
   const punchType = Form.useWatch('punch_type', applyForm)
   const makeupHints = useMakeupHints(applyModal && applyType === 'punch_correction')
+  const correctingPunch = applyType === 'punch_correction' && (punchType === 'correct_in' || punchType === 'correct_out')
   const bothPunches = punchType === 'both' && makeupHints.hints?.allow_both === true
   const { message: toast, modal } = App.useApp()
 
@@ -298,7 +299,12 @@ export default function PortalPage() {
     } else if (t === 'punch_correction') {
       detail.date = values.punch_date ? String(values.punch_date) : undefined
       detail.work_date = values.punch_work_date ? String(values.punch_work_date) : undefined
-      detail.punch_type = bothPunches ? 'punch_in' : String(values.punch_type ?? 'punch_in')
+      if (correctingPunch) {
+        detail.correct_existing = true
+        detail.punch_type = values.punch_type === 'correct_out' ? 'punch_out' : 'punch_in'
+      } else {
+        detail.punch_type = bothPunches ? 'punch_in' : String(values.punch_type ?? 'punch_in')
+      }
       if (bothPunches) {
         detail.out_date = String(values.punch_out_date)
         detail.out_time = String(values.punch_out_time)
@@ -1126,6 +1132,10 @@ export default function PortalPage() {
                     { value: 'punch_in', label: '上班卡' },
                     { value: 'punch_out', label: '下班卡' },
                     ...(makeupHints.hints?.allow_both ? [{ value: 'both', label: '同时补两张卡' }] : []),
+                    ...(makeupHints.hints?.allow_correction ? [
+                      { value: 'correct_in', label: '更正已有上班卡' },
+                      { value: 'correct_out', label: '更正已有下班卡' },
+                    ] : []),
                   ]} />
                 </Form.Item>
               </Space>
@@ -1150,7 +1160,8 @@ export default function PortalPage() {
               {bothPunches && <Alert type="info" message="两张卡一起审批，批准后计两次。" />}
             </>
           )}
-          <Form.Item name="detail" label="说明（可选）">
+          <Form.Item name="detail" label={correctingPunch ? '更正原因' : '说明（可选）'}
+            rules={correctingPunch ? [{ required: true, whitespace: true, message: '请填写更正原因' }] : []}>
             <Input.TextArea rows={3} placeholder="补充说明将随申请单提交给审批人" />
           </Form.Item>
         </Form>

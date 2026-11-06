@@ -345,6 +345,7 @@ export default function AttendanceRecordsPage() {
                     ? <Space direction="vertical" size={0}><Tag>已撤销</Tag><Text>{r.revoke_reason}</Text></Space>
                     : <Space direction="vertical" size={0}>
                       <Text>{v ?? '-'}</Text>
+                      {r.replaced && <Tag color="default">原卡，已由更正卡代替</Tag>}
                       {r.can_revoke && <Button type="link" size="small" onClick={() => revokeMakeup(detail.record.id, r)}>撤销补卡</Button>}
                     </Space> },
               ]}

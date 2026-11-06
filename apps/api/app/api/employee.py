@@ -174,6 +174,8 @@ async def my_makeup_hints(db: DbSession, principal: CurrentPrincipal) -> dict:
         rule = await rule_for(db, employee)
         if rule.allow_makeup and rule.allow_both_punches and rule.belong_mode == 'schedule_day':
             hidden["allow_both"] = True
+        if rule.allow_makeup and rule.allow_punch_correction and rule.belong_mode == 'schedule_day':
+            hidden["allow_correction"] = True
         if not rule.allow_makeup or rule.hint_mode == "none":
             return hidden
         if rule.hint_mode == "recent_days" and 1 <= (rule.hint_recent_days or 0) <= 92:

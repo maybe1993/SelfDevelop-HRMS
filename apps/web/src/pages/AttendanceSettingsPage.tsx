@@ -52,7 +52,7 @@ interface GroupRow {
   scope_values: number[] | null; status: string
 }
 interface MakeupRuleRow {
-  id: number; name: string; is_default: boolean; allow_makeup: boolean; allow_both_punches: boolean
+  id: number; name: string; is_default: boolean; allow_makeup: boolean; allow_both_punches: boolean; allow_punch_correction: boolean
   require_reason: boolean; reasons: string[] | null; belong_mode: string
   monthly_limit: number; monthly_limit_start_day: number | null
   daily_limit: number; defer_days_limit: number
@@ -323,6 +323,7 @@ export default function AttendanceSettingsPage() {
           name: v.name, is_default: !!v.is_default,
           allow_makeup: v.allow_makeup !== false,
           allow_both_punches: !!v.allow_both_punches,
+          allow_punch_correction: !!v.allow_punch_correction,
           require_reason: !!v.require_reason,
           reasons: v.reasons
             ? String(v.reasons).split(/[,，]/).map((s) => s.trim()).filter(Boolean) : null,
@@ -1060,6 +1061,10 @@ export default function AttendanceSettingsPage() {
               </Form.Item>
               <Form.Item name="allow_both_punches" label="允许两侧都缺卡时同时申请" valuePropName="checked"
                 extra="两张卡一起审批和撤销。批准后计两次，由有全公司考勤权限的 HR 设置。">
+                <Switch />
+              </Form.Item>
+              <Form.Item name="allow_punch_correction" label="允许更正已有设备卡" valuePropName="checked"
+                extra="只更正一张来源可核对的设备卡。须写明原因，由他人审批，批准后计一次。">
                 <Switch />
               </Form.Item>
               <Form.Item name="require_reason" label="补卡原因必填" valuePropName="checked">

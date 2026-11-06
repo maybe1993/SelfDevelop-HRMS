@@ -84,6 +84,7 @@ class MakeupDetail(DatedDetail):
     punch_type: Literal['punch_in','punch_out']
     time: str
     work_date: date | None = None
+    correct_existing: bool = False
     out_date: date | None = None
     out_time: str | None = None
     @field_validator('work_date', 'out_date', mode='before')
@@ -94,6 +95,8 @@ class MakeupDetail(DatedDetail):
     def valid_time(cls,v):minute(v);return v
     @model_validator(mode='after')
     def valid_target(self):
+        if self.correct_existing and (not self.work_date or self.out_date or self.out_time or not (self.note or '').strip()):
+            raise ValueError('更正已有打卡时，请填写排班日期、正确时刻和更正原因，每次只更正一张')
         if self.out_date is not None or self.out_time is not None:
             if not self.out_date or not self.out_time or not self.work_date or self.punch_type != 'punch_in':
                 raise ValueError('同时补两张卡时，请填写排班日期和实际上下班日期、时间')
@@ -137,6 +140,8 @@ def normalize_detail(kind,detail):
     for key,v in obj.model_dump().items():
         if isinstance(v,Decimal):out[key]=format(v.normalize(),'f')
     if out.get('note') is None:out.pop('note',None)
+    if kind == 'makeup' and not out.get('correct_existing'):
+        out.pop('correct_existing', None)
     if kind == 'makeup' and out.get('out_date') is None:
         out.pop('out_date', None)
         out.pop('out_time', None)

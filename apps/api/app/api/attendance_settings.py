@@ -358,6 +358,7 @@ class MakeupRuleIn(BaseModel):
     is_default: bool = False
     allow_makeup: bool = True
     allow_both_punches: bool = False
+    allow_punch_correction: bool = False
     require_reason: bool = False
     reasons: list[str] | None = None
     belong_mode: str = Field(default="schedule_day", pattern="^(schedule_day|natural_day)$")
@@ -384,7 +385,8 @@ async def list_makeup_rules(db: DbSession, principal: CurrentPrincipal) -> list[
     rows = await visible_settings(db, principal, rows)
     return [{
         "id": m.id, "name": m.name, "is_default": m.is_default,
-        "allow_makeup": m.allow_makeup, "allow_both_punches": m.allow_both_punches, "require_reason": m.require_reason,
+        "allow_makeup": m.allow_makeup, "allow_both_punches": m.allow_both_punches,
+        "allow_punch_correction": m.allow_punch_correction, "require_reason": m.require_reason,
         "reasons": json.loads(m.reasons) if m.reasons else [],
         "belong_mode": m.belong_mode, "monthly_limit": m.monthly_limit,
         "monthly_limit_start_day": m.monthly_limit_start_day,
@@ -407,11 +409,12 @@ async def create_makeup_rule(
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     await validate_settings_people(db, principal, payload)
-    if payload.allow_both_punches and not (await employee_access(db, principal)).unrestricted:
-        raise Forbidden('attendance:write', '请由有全公司考勤权限的 HR 开启同时补两张卡')
+    if (payload.allow_both_punches or payload.allow_punch_correction) and not (await employee_access(db, principal)).unrestricted:
+        raise Forbidden('attendance:write', '请由有全公司考勤权限的 HR 开启双侧补卡或已有打卡更正')
     row = MakeupRule(
         name=payload.name, is_default=payload.is_default,
-        allow_makeup=payload.allow_makeup, allow_both_punches=payload.allow_both_punches, require_reason=payload.require_reason,
+        allow_makeup=payload.allow_makeup, allow_both_punches=payload.allow_both_punches,
+        allow_punch_correction=payload.allow_punch_correction, require_reason=payload.require_reason,
         reasons=json.dumps(payload.reasons, ensure_ascii=False) if payload.reasons else None,
         belong_mode=payload.belong_mode, monthly_limit=payload.monthly_limit,
         monthly_limit_start_day=payload.monthly_limit_start_day,
@@ -448,6 +451,10 @@ async def update_makeup_rule(
             raise Forbidden('attendance:write', '请由有全公司考勤权限的 HR 修改双侧补卡设置')
         row.allow_both_punches = payload.allow_both_punches
     row.require_reason = payload.require_reason
+    if 'allow_punch_correction' in payload.model_fields_set and payload.allow_punch_correction != row.allow_punch_correction:
+        if not (await employee_access(db, principal)).unrestricted:
+            raise Forbidden('attendance:write', '请由有全公司考勤权限的 HR 修改已有打卡更正设置')
+        row.allow_punch_correction = payload.allow_punch_correction
     row.reasons = json.dumps(payload.reasons, ensure_ascii=False) if payload.reasons else None
     row.belong_mode = payload.belong_mode
     row.monthly_limit = payload.monthly_limit

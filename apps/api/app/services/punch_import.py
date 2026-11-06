@@ -12,7 +12,7 @@ from app.services.attendance_import import build_precheck_report,parse_date,pars
 def canonical_hash(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
-async def persist_import(db,payload,mapping,*,access=None,submitted_by=None):
+async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,authenticated_device=False):
     if payload.source_system.strip().casefold()=='makeup_approval':
         raise ApiError('IMPORT_SOURCE_RESERVED','补卡审批来源由系统生成，请使用实际导入来源',422)
     if payload.mapping_version!='v1':raise ApiError('IMPORT_MAPPING_INVALID','暂不支持这个字段对应版本，请使用v1',422)
@@ -81,7 +81,8 @@ async def persist_import(db,payload,mapping,*,access=None,submitted_by=None):
     batch=AttendanceImportBatch(batch_no='IMP-'+canonical_hash([payload.source_system,payload.client_batch_no]),
         source_system=payload.source_system,client_batch_no=payload.client_batch_no,mapping_version=payload.mapping_version,
         request_hash=fingerprint,status=status,total_rows=len(payload.records),success_rows=len(candidates),
-        duplicate_rows=duplicate,failed_rows=failed,errors=json.dumps(errors,ensure_ascii=False),submitted_by=submitted_by)
+        duplicate_rows=duplicate,failed_rows=failed,errors=json.dumps(errors,ensure_ascii=False),submitted_by=submitted_by,
+        authenticated_device=authenticated_device)
     db.add(batch)
     try:
         await db.flush()

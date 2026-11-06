@@ -253,7 +253,7 @@ async def external_import_punches(
     if 'source_system' in payload.model_fields_set and payload.source_system!=x_hrms_source:
         raise ApiError('EXTERNAL_AUTH_FAILED','正文来源与已验证的报送身份不一致',403)
     payload.source_system=x_hrms_source
-    return ImportOut(**await persist_import(db,payload,DEFAULT_MAPPING))
+    return ImportOut(**await persist_import(db,payload,DEFAULT_MAPPING,authenticated_device=True))
 
 
 @router.get("/attendance/reconciliation/{work_date}", response_model=dict)
@@ -271,7 +271,7 @@ async def reconciliation(
     local_rows = (
         await db.execute(
             select(PunchRecord).where(PunchRecord.work_date == work_date, PunchRecord.employee_id.in_(access.employee_ids()),
-                                      PunchRecord.makeup_revocation.is_(None))
+                                      PunchRecord.effective())
         )
     ).scalars().all()
 
