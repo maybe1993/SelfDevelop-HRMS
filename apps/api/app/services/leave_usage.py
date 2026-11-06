@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.models.attendance import LeaveUsage,LeaveQuota,LeaveRecord,LeaveType,ShiftSchedule,AttendanceShift
 from app.models.system import Employee,User
 from app.services.leave_charge import calculate_charge,shift_from_row,bounds
+from app.services import day_policies,day_policy_rules
 
 class LeaveUsageError(ValueError):
     pass
@@ -24,6 +25,36 @@ async def _owner(db,inst):
     if emp.status not in ('active','probation'):raise LeaveUsageError('员工当前不在职，不能提交请假')
     return owner
 
+async def quota_day_policy(db, employee_id, detail):
+    """按申请开始日选择整单分账方案，批准时核对同一版本和启用事件。"""
+    employee = await db.get(Employee, employee_id, populate_existing=True)
+    if employee is None:
+        raise LeaveUsageError('员工资料不存在，请联系管理员核对')
+    try:
+        await day_policies.lock_quota_policy(db)
+        chosen = day_policy_rules.choose(
+            await day_policies.active(db), employee,
+            date.fromisoformat(detail['start_date']), 'leave_quota')
+        if chosen is None:
+            return None
+        version, event = chosen
+        if event.action == 'stopped':
+            raise ValueError('请假额度分年方案已暂停，请联系HR核对')
+        await day_policies.references(db, version.snapshot)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise LeaveUsageError(f'请假额度归属无法核对：{exc}') from exc
+    return {
+        'version_id': version.id, 'version': version.version,
+        'event_id': event.id, 'digest': version.digest, 'name': version.snapshot['name'],
+        'method': version.snapshot['method'], 'selection_date': detail['start_date'],
+    }
+
+
+def manages_quota(leave_type):
+    return (leave_type.quota_mode != 'none' or leave_type.quota_calc_mode != 'none'
+            or leave_type.annual_quota is not None)
+
+
 async def calculate(db,employee_id,detail):
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==detail['leave_type']).with_for_update())).scalar_one_or_none()
     if lt is None or lt.status!='active' or lt.is_public_rest:raise LeaveUsageError('该假别不存在、已停用或属于排班公休，请核对')
@@ -38,7 +69,10 @@ async def calculate(db,employee_id,detail):
             try:shifts[schedule.work_date]=shift_from_row(shift)
             except (ValueError,KeyError,TypeError) as exc:raise LeaveUsageError(f'班次无法计算：{exc}')
         if first not in shifts:raise LeaveUsageError(f'{first}没有有效排班，请补齐前一天排班，以核对跨夜请假')
-    try:calc=calculate_charge(detail,lt.count_mode,shifts)
+    has_quota = manages_quota(lt) or (await db.execute(select(LeaveQuota.id).where(
+        LeaveQuota.employee_id == employee_id, LeaveQuota.leave_type == lt.key).limit(1))).first() is not None
+    quota_policy = await quota_day_policy(db, employee_id, detail) if has_quota else None
+    try:calc=calculate_charge(detail,lt.count_mode,shifts,actual_year_split=quota_policy is not None)
     except ValueError as exc:raise LeaveUsageError(str(exc))
     days=Decimal(calc['days'])
     if days>366:raise LeaveUsageError('一次请假不能超过366天，请分段申请')
@@ -50,6 +84,8 @@ async def calculate(db,employee_id,detail):
     if lt.step_minutes and calc['minutes']%lt.step_minutes:raise LeaveUsageError('请假时长不符合该假别规定的时间步长，请调整起止时间')
     policy={k:str(getattr(lt,k)) for k in ('count_mode','min_unit','allow_half_day','min_minutes','step_minutes','max_continuous_days','advance_notice_days','quota_mode','quota_calc_mode','annual_quota','special_kind')}
     calc['policy']=policy
+    if quota_policy is not None:
+        calc['quota_day_policy'] = quota_policy
     calc['fingerprint']=hashlib.sha256(json.dumps(calc,sort_keys=True).encode()).hexdigest()
     return calc,lt
 
@@ -70,7 +106,7 @@ async def _check_overlap(db,employee_id,calc,ignore=None,ignore_record_id=None):
         if a<y and x<b:raise LeaveUsageError('该时段已有请假记录，请先核对，不能重复申请')
 
 async def _managed(db,employee_id,kind,calc,lt,quotas):
-    required=bool(quotas) or lt.quota_mode!='none' or lt.quota_calc_mode!='none' or lt.annual_quota is not None
+    required=bool(quotas) or manages_quota(lt)
     if not required:return {}
     out={}
     for year,days in calc['allocations'].items():
@@ -122,6 +158,8 @@ async def consume(db,inst,row):
     u.leave_record_id=row.id
     await db.flush()
     calc,lt=await calculate(db,u.employee_id,inst.form_snapshot)
+    if calc.get('quota_day_policy') != u.calculation.get('quota_day_policy'):
+        raise LeaveUsageError('请假额度分年方案已变化，请驳回后重新提交核对；本次审批未保存')
     if calc['fingerprint']!=u.calculation['fingerprint']:raise LeaveUsageError('排班或假别规则已变化，请驳回后重新提交核对；本次审批未保存')
     quotas=await _quota_rows(db,u.employee_id,u.leave_type)
     managed=await _managed(db,u.employee_id,u.leave_type,calc,lt,quotas)
@@ -151,7 +189,7 @@ async def record_manual(db,row):
     await lock_employee(db,row.employee_id)
     quotas=await _quota_rows(db,row.employee_id,row.leave_type)
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==row.leave_type))).scalar_one_or_none()
-    managed=bool(quotas) or (lt and (lt.quota_mode!='none' or lt.quota_calc_mode!='none' or lt.annual_quota is not None))
+    managed=bool(quotas) or (lt and manages_quota(lt))
     if not managed:
         await _check_overlap(db,row.employee_id,{'interval':[row.start_date.toordinal()*1440+row.start_minute,row.end_date.toordinal()*1440+row.end_minute]},ignore_record_id=row.id)
         return

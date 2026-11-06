@@ -1,9 +1,14 @@
 """统一归属方案管理；只有声明支持的组合可以明确用于重算。"""
-from sqlalchemy import select
+from sqlalchemy import select, text
 from app.models.day_policy import AttendanceDayPlan,AttendanceDayVersion,AttendanceDayEvent
 from app.models.system import Employee,Position,Department
 from app.services import day_policy_rules as rules
 from app.services.rule_versions import digest
+
+async def lock_quota_policy(db, *, changing=False):
+ query = ("SELECT pg_advisory_xact_lock(hashtext('hrms-leave-quota-policy'))" if changing
+          else "SELECT pg_advisory_xact_lock_shared(hashtext('hrms-leave-quota-policy'))")
+ await db.execute(text(query))
 
 async def references(db,value):
  kind=value['scope_type'];ids=set(value['scope_values'])
@@ -45,6 +50,7 @@ async def action(db,*,version_id,kind,checksum,expected,actor):
  row=(await db.execute(select(AttendanceDayVersion).where(AttendanceDayVersion.id==version_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
  if row is None or row.digest!=checksum:raise ValueError('版本已变化或不存在，请刷新')
  rules.verify(row);rules.supported(row.snapshot)
+ if row.snapshot['scenario']=='leave_quota':await lock_quota_policy(db, changing=True)
  if kind!='stopped':await references(db,row.snapshot)
  versions,events=await load(db);previous=[e for e in events if e.version_id==row.id];last=previous[-1] if previous else None
  if kind not in ('enabled','stopped'):raise ValueError('请选择用于重算或暂停')

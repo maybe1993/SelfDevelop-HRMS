@@ -33,6 +33,11 @@ def test_night_quota_belongs_to_scheduled_work_date():
     rest=Shift(code='r',name='休息',segments=(),day_type='rest')
     c=calculate_charge(detail(start_time='22:00',end_time='07:00'),'workday',{date(2026,12,30):rest,date(2026,12,31):night,date(2027,1,1):rest})
     assert c['allocations']=={'2026':'1.000000'} and c['minutes']==480
+    split=calculate_charge(detail(start_time='22:00',end_time='07:00'),'workday',
+                           {date(2026,12,30):rest,date(2026,12,31):night,date(2027,1,1):rest},
+                           actual_year_split=True)
+    assert split['allocations']=={'2026':'0.250000','2027':'0.750000'}
+    assert split['minutes']==480 and split['days']==c['days']
 
 def test_old_night_break_crossing_midnight_is_subtracted():
     from types import SimpleNamespace
@@ -130,6 +135,39 @@ async def test_cross_year_reserves_both_years_atomically(completion):
     done=await act(s,r.json()['instance_id']);assert done.status_code==200,done.text
     for q in rows:await s.db.refresh(q)
     assert [r.used_days for r in rows]==[Decimal('.5'),Decimal('.25')] and all(r.reserved_days==0 for r in rows)
+
+
+@pytest.mark.asyncio
+async def test_quota_version_change_preserves_reservation_and_rejection_releases_it(completion):
+    from tests.test_day_policies import BASE,enable
+    from app.services.day_policy_rules import DEFAULTS
+    s=completion
+    q=await quota(s)
+    eid=s.people[0].id
+    payload=dict(DEFAULTS,name='合成额度分年',scenario='leave_quota',method='actual_year_split',
+                 scope_type='employee',scope_values=[eid],effective_from='2026-01-01',effective_to='2026-12-31')
+    saved=await s.client.post(BASE,json=payload)
+    assert saved.status_code==201,saved.text
+    enabled=await enable(s,saved.json())
+    assert enabled.status_code==200,enabled.text
+    r,_=await s.create()
+    assert r.status_code==201,r.text
+    iid=r.json()['instance_id']
+    usage=(await s.db.execute(select(LeaveUsage).where(LeaveUsage.instance_id==iid))).scalar_one()
+    assert usage.calculation['quota_day_policy']['event_id']==enabled.json()['event_id']
+    stopped=await enable(s,enabled.json(),'stopped')
+    assert stopped.status_code==200,stopped.text
+    resumed=await enable(s,stopped.json())
+    assert resumed.status_code==200,resumed.text
+    denied=await act(s,iid)
+    assert denied.status_code==409 and '分年方案已变化' in denied.text,denied.text
+    await s.db.refresh(q)
+    assert q.reserved_days==1 and q.used_days==0
+    assert not (await s.db.execute(select(LeaveRecord))).scalars().all()
+    rejected=await act(s,iid,'reject')
+    assert rejected.status_code==200,rejected.text
+    await s.db.refresh(q)
+    assert q.reserved_days==0 and q.used_days==0
 
 @pytest.mark.asyncio
 async def test_distinct_concurrent_requests_cannot_overbook(concurrent_requests):

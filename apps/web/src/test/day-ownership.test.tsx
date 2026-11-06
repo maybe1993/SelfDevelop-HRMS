@@ -6,7 +6,7 @@ import { api } from '../api/client'
 vi.mock('../api/client', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
 const scenes = [
   { key: 'overtime_approval', name: '审批加班', methods: ['start_day', 'natural_split'], detail: '首批开始日', consumer_supported: true, supported_methods: ['start_day'] },
-  { key: 'leave_quota', name: '请假额度与跨年', methods: ['actual_year_split'], detail: '额度年度单独核对', consumer_supported: false, supported_methods: [] },
+  { key: 'business_day', name: '业务日划分', methods: ['natural_day'], detail: '按自然日划分', consumer_supported: false, supported_methods: [] },
 ]
 const snapshot = { name: '合成跨日方案', scenario: 'overtime_approval', method: 'start_day', scope_type: 'employee', scope_values: [7] }
 const row = { id: 3, plan_id: 2, version: 1, snapshot, effective_from: '2026-11-03', effective_to: '2026-11-30', digest: 'a'.repeat(64), state: 'preview_only', event_id: 0, consumer_supported: true }
@@ -15,13 +15,13 @@ beforeEach(() => vi.clearAllMocks())
 it('只读目录不请求管理资料，不把尚未接入场景显示为生效', async () => {
   vi.mocked(api.get).mockResolvedValue({ scenes, can_manage: false, can_publish: false })
   open()
-  expect(await screen.findByText('请假额度与跨年')).toBeInTheDocument()
+  expect(await screen.findByText('业务日划分')).toBeInTheDocument()
   expect(screen.getByText('仅保存方案，未接入计算')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '新增归属方案' })).not.toBeInTheDocument()
   expect(api.get).toHaveBeenCalledTimes(1)
 })
 it('未支持的版本无法启用；已支持版本必须明确确认', async () => {
-  vi.mocked(api.get).mockImplementation(async url => url.endsWith('/catalog') ? { scenes, can_manage: true, can_publish: true } : [row, { ...row, id: 4, snapshot: { ...snapshot, name: '额度草案', scenario: 'leave_quota', method: 'actual_year_split' }, consumer_supported: false }])
+  vi.mocked(api.get).mockImplementation(async url => url.endsWith('/catalog') ? { scenes, can_manage: true, can_publish: true } : [row, { ...row, id: 4, snapshot: { ...snapshot, name: '日切草案', scenario: 'business_day', method: 'natural_day' }, consumer_supported: false }])
   vi.mocked(api.post).mockResolvedValue({})
   open()
   const buttons = await screen.findAllByRole('button', { name: '用于重算' })

@@ -71,7 +71,7 @@ async def test_catalog_self_only_no_management_and_strict_ids(sample):
 @pytest.mark.asyncio
 async def test_draft_support_dates_and_conflict(sample):
  s=sample;s.set_scope('company',permissions=frozenset({'attendance:write','attendance:calculate'}))
- r=await s.client.post(BASE,json=body(s,scenario='leave_quota',method='actual_year_split'));assert r.status_code==201
+ r=await s.client.post(BASE,json=body(s,scenario='leave_quota',method='application_year'));assert r.status_code==201
  v=r.json();assert not v['consumer_supported'] and (await enable(s,v)).status_code==404
  assert not (await s.db.execute(select(AttendanceDayEvent))).scalars().all()
  r=await s.client.post(BASE,json=body(s));assert r.status_code==201;v=r.json()

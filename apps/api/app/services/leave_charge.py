@@ -14,8 +14,8 @@ def bounds(detail):
     return (date.fromisoformat(detail['start_date']).toordinal()*1440+minute(detail.get('start_time','00:00')),
             date.fromisoformat(detail['end_date']).toordinal()*1440+minute(detail.get('end_time','24:00'),True))
 
-def calculate_charge(detail,mode,shifts):
-    """工作班按排班日分账（夜班同理），自然日按发生日期分账。"""
+def calculate_charge(detail,mode,shifts,*,actual_year_split=False):
+    """按班次净工时折算，可把夜班跨年的工时分到实际发生年度。"""
     a,b=bounds(detail)
     if b<=a:raise ValueError('请假结束时间必须晚于开始时间')
     first,last=date.fromisoformat(detail['start_date']),date.fromisoformat(detail['end_date'])
@@ -47,7 +47,17 @@ def calculate_charge(detail,mode,shifts):
                 if y>x:parts.append((x,y))
             occupied=sum(y-x for x,y in union_intervals(parts))
             if occupied:
-                years[d.year]=years.get(d.year,Decimal(0))+Decimal(occupied)/Decimal(total)
+                if actual_year_split:
+                    for x,y in union_intervals(parts):
+                        while x<y:
+                            year=date.fromordinal(x//1440).year
+                            stop = y
+                            if date.fromordinal((y-1)//1440).year != year:
+                                stop = date(year+1,1,1).toordinal()*1440
+                            years[year]=years.get(year,Decimal(0))+Decimal(stop-x)/Decimal(total)
+                            x=stop
+                else:
+                    years[d.year]=years.get(d.year,Decimal(0))+Decimal(occupied)/Decimal(total)
                 minutes+=occupied;segments+=parts
             d+=timedelta(days=1)
         # 重叠排班不能让同一段请假重复折算。

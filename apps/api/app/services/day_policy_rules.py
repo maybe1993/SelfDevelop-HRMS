@@ -10,7 +10,7 @@ SCENES={
  'overtime_approval':('审批加班',['start_day','end_day','natural_split','nearest_shift','nearest_workday_shift','workday_first'],'首批接入开始日方案，须与另行启用的审批交集规则一致。'),
  'overtime_fixed':('固定加班',['schedule_day','natural_split'],'固定加班与排班绑定，不等同于申请开始日。'),
  'leave_attendance':('请假考勤工时',['schedule_day','natural_split'],'连续请假与排班净工作段求交；不代表额度同日扣减。'),
- 'leave_quota':('请假额度与跨年',['actual_year_split','application_year'],'额度年度与考勤所属日独立，沿用现有额度台账保护。'),
+ 'leave_quota':('请假额度与跨年',['actual_year_split','application_year'],'按请假开始日期匹配方案，按实际发生年度分账。额度年度与考勤所属日独立。'),
  'makeup':('补卡目标日期',['schedule_day','natural_day'],'补到哪一班，不能用申请或批准当天代替。'),
  'business_trip':('出差',['schedule_day','natural_split','start_day'],'连续出差范围与考勤统计分别核对；不直接生成加班。'),
  'outing':('外出',['schedule_day','natural_split','start_day'],'当前外出申请仅支持当天；配置不自动放开申请契约。'),
@@ -22,7 +22,7 @@ RANK={'company':0,'department':1,'position':2,'employee':3}
 DEFAULTS={'timezone':'Asia/Shanghai','claim_mode':'provided_work_date','day_type_basis':'attribution_day',
           'round_basis':'per_day','period_basis':'attribution_day','conflict_action':'block','boundary_time':'00:00'}
 SUPPORTED={'overtime_approval':['start_day'],'schedule':['schedule_day'],'punch':['provided_work_date'],
-           'leave_attendance':['schedule_day']}
+           'leave_attendance':['schedule_day'],'leave_quota':['actual_year_split']}
 
 
 def catalog():
