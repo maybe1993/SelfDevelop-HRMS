@@ -15,6 +15,7 @@ from app.models.system import User
 from app.services import makeup_completion
 from app.services.day_policy_rules import DEFAULTS
 from tests.test_hs02_sessions import accounts
+from tests.test_hs03_external import stream
 from tests.test_overtime_transactions import observe_wait
 from tests.test_request_contract import concurrent_requests
 
@@ -196,3 +197,110 @@ async def test_second_punch_constraint_failure_rolls_back_and_retries(makeup_tra
         assert [(p.work_date, p.punch_minute) for p in cards] == [(DAY, 1320), (DAY, 1800)]
         result = (await db.get(FlowInstance, iid)).form_snapshot['_makeup_result']
         assert result == {'punch_id': cards[0].id, 'out_punch_id': cards[1].id}
+
+
+async def run_locked_race(s, monkeypatch, module, method, first, second):
+    original = getattr(module, method)
+    entered, release = asyncio.Event(), asyncio.Event()
+    holder = None
+
+    async def pause(db, *args, **kwargs):
+        nonlocal holder
+        result = await original(db, *args, **kwargs)
+        if not entered.is_set():
+            holder = await db.scalar(text('SELECT pg_backend_pid()'))
+            entered.set()
+            await release.wait()
+        return result
+
+    monkeypatch.setattr(module, method, pause)
+    first_task = asyncio.create_task(first())
+    second_task = None
+    try:
+        await asyncio.wait_for(entered.wait(), 10)
+        second_task = asyncio.create_task(second())
+        await observe_wait(s, holder)
+    finally:
+        release.set()
+        responses = await asyncio.wait_for(asyncio.gather(
+            *(task for task in (first_task, second_task) if task is not None),
+            return_exceptions=True), 15)
+        monkeypatch.setattr(module, method, original)
+    for response in responses:
+        if isinstance(response, BaseException):
+            raise response
+    return responses
+
+
+def both_punches():
+    return {'work_date': str(DAY), 'date': str(DAY), 'time': '22:00',
+            'punch_type': 'punch_in', 'out_date': '2026-11-03', 'out_time': '06:00'}
+
+
+@pytest.mark.asyncio
+async def test_device_import_wins_before_makeup_approval(stream, makeup_transaction, monkeypatch):
+    from app.models.system import Employee
+    from app.services import attendance_freshness
+
+    s = makeup_transaction
+    iid, nid = await s.submit_makeup(both_punches())
+    async with s.factory() as db:
+        employee_no = (await db.get(Employee, s.eid)).employee_no
+    batch = stream.payload(batch='makeup-race', record='device-punch', minute='22:00')
+    batch['records'][0].update(employee_no=employee_no, work_date=str(DAY))
+    imported, approval = await run_locked_race(
+        s, monkeypatch, attendance_freshness, 'lock_sources',
+        lambda: stream.send(batch), lambda: approve(s.makeup_admin, nid))
+    assert imported.status_code == 200 and imported.json()['success_rows'] == 1, imported.text
+    assert approval.status_code == 409 and '已有有效打卡' in approval.text, approval.text
+    async with s.factory() as db:
+        await assert_pending(db, iid, nid)
+        card = (await db.scalars(select(PunchRecord).where(PunchRecord.employee_id == s.eid))).one()
+        assert (card.source_system, card.punch_type, card.punch_minute) == (stream.a, 'punch_in', 1320)
+        assert (await db.get(AttendanceImportBatch, card.import_batch_id)).authenticated_device
+
+
+@pytest.mark.asyncio
+async def test_same_makeup_task_is_approved_once(makeup_transaction, monkeypatch):
+    s = makeup_transaction
+    iid, nid = await s.submit_makeup(both_punches())
+    first, second = await run_locked_race(
+        s, monkeypatch, makeup_completion, 'complete_makeup',
+        lambda: approve(s.makeup_admin, nid), lambda: approve(s.other_admin, nid))
+    assert (first.status_code, second.status_code) == (200, 404), [first.text, second.text]
+    async with s.factory() as db:
+        instance = await db.get(FlowInstance, iid)
+        node = await db.get(FlowNodeInstance, nid)
+        logs = (await db.scalars(select(FlowActionLog.id).where(
+            FlowActionLog.instance_id == iid, FlowActionLog.action == 'approve'))).all()
+        cards = (await db.scalars(select(PunchRecord).where(
+            PunchRecord.employee_id == s.eid).order_by(PunchRecord.punch_minute))).all()
+        assert instance.status == node.status == 'approved'
+        assert len(logs) == 1
+        assert [card.punch_minute for card in cards] == [1320, 1800]
+        assert instance.form_snapshot['_makeup_result'] == {'punch_id': cards[0].id, 'out_punch_id': cards[1].id}
+
+
+@pytest.mark.asyncio
+async def test_concurrent_revoke_from_each_side_keeps_first_reason(makeup_transaction, monkeypatch):
+    s = makeup_transaction
+    _, nid = await s.submit_makeup(both_punches())
+    approved = await approve(s.makeup_admin, nid)
+    assert approved.status_code == 200, approved.text
+    async with s.factory() as db:
+        first_id, second_id = (await db.scalars(select(PunchRecord.id).where(
+            PunchRecord.employee_id == s.eid).order_by(PunchRecord.punch_minute))).all()
+    path = '/api/v1/attendance/punch-records'
+    first, second = await run_locked_race(
+        s, monkeypatch, makeup_completion, 'revoke_makeup',
+        lambda: s.makeup_admin.post(f'{path}/{first_id}/revoke-makeup', json={'reason': '第一次撤销'}),
+        lambda: s.other_admin.post(f'{path}/{second_id}/revoke-makeup', json={'reason': '第二次撤销'}))
+    assert first.status_code == second.status_code == 200, [first.text, second.text]
+    assert first.json()['idempotent'] is False and second.json()['idempotent'] is True
+    async with s.factory() as db:
+        first_card = await db.get(PunchRecord, first_id)
+        second_card = await db.get(PunchRecord, second_id)
+        assert first_card.makeup_revocation == second_card.makeup_revocation
+        assert first_card.makeup_revocation['reason'] == '第一次撤销'
+        assert await db.scalar(select(PunchRecord.id).where(
+            PunchRecord.employee_id == s.eid, PunchRecord.effective())) is None
