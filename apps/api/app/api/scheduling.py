@@ -376,7 +376,8 @@ async def recalculate(
     )
 
     # 已批准请假连续区间；先算完并核对全批，再写入。
-    leave_map = await load_approved_leave_intervals(db, payload.start_date, payload.end_date)
+    employee_ids = [e.id for e in employees]
+    leave_map = await load_approved_leave_intervals(db, payload.start_date, payload.end_date, employee_ids)
 
     from app.services import overtime_execution
     try:
@@ -390,8 +391,11 @@ async def recalculate(
     try:ownership=await load_ownership(db,[e.id for e in employees],payload.start_date,payload.end_date,execution_states) if execution_states else {}
     except (ValueError,TypeError,KeyError):raise NotFound('跨天归属方案无法核对，本次整批未重算，请联系管理员') from None
     from app.services import day_assignment_context
-    try:assignments=await day_assignment_context.load(db,[e.id for e in employees],payload.start_date,payload.end_date)
-    except (ValueError,TypeError,KeyError):raise NotFound('排班或打卡归属方案无法核对，本次整批未重算，请联系管理员') from None
+    try:
+        assignments = await day_assignment_context.load(
+            db, employee_ids, payload.start_date, payload.end_date, leave_map=leave_map)
+    except (ValueError,TypeError,KeyError):
+        raise NotFound('考勤归属方案无法核对，本次整批未重算，请联系管理员') from None
     computed = 0
     calculations = []
     for emp in employees:

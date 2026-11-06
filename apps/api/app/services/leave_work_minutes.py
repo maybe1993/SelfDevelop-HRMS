@@ -55,11 +55,21 @@ def work_intervals(shift: Shift):
         out+=parts
     return out
 
-def leave_minutes_for_shift(work_date: date,shift: Shift,leaves: list[LeaveInterval]):
-    intervals=[]
+def leave_intervals_on_axis(work_date: date, leaves: list[LeaveInterval]):
     for r in leaves:
         a=(r.start_date-work_date).days*1440+r.start_minute
         b=(r.end_date-work_date).days*1440+r.end_minute
         if b<=a:raise ValueError('请假起止时间无效，请先核对原记录')
-        intervals.append((a,b))
-    return sum(max(0,min(b,y)-max(a,x)) for a,b in work_intervals(shift) for x,y in union_intervals(intervals))
+        yield a,b
+
+
+def leave_minutes_for_shift(work_date: date,shift: Shift,leaves: list[LeaveInterval]):
+    intervals = union_intervals(leave_intervals_on_axis(work_date, leaves))
+    return sum(max(0,min(b,y)-max(a,x)) for a,b in work_intervals(shift) for x,y in intervals)
+
+
+def intersecting_leave_intervals(work_date: date, shift: Shift, leaves: list[LeaveInterval]):
+    """保留实际参与该排班净工时计算的原始时间边界。"""
+    work = work_intervals(shift)
+    return sorted((start, end) for start, end in leave_intervals_on_axis(work_date, leaves)
+                  if any(start < work_end and end > work_start for work_start, work_end in work))

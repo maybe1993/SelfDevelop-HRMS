@@ -49,7 +49,13 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
   }
   const change = (r: Version) => {
     const kind = r.state === 'enabled' ? 'stopped' : 'enabled'
-    const effect = r.snapshot.scenario === 'overtime_approval' ? '开始日审批加班须与另行启用的加班交集规则一致。' : '按明确排班日或报送考勤日核对，须有前后相邻有效排班；打卡方案另查跨日卡片冲突，原始卡保留。'
+    const effects: Record<string, string> = {
+      overtime_approval: '开始日审批加班须与另行启用的加班交集规则一致。',
+      leave_attendance: '已批准请假与班次净工作时间重合的部分记在排班日。须有前后相邻有效排班，重叠请假只计一次，假期额度按额度规则另算。',
+      schedule: '按排班日期核对，须有前后相邻有效排班。',
+      punch: '须有前后相邻有效排班。打卡方案另查跨日卡片冲突，原始卡保留。',
+    }
+    const effect = effects[r.snapshot.scenario]
     modal.confirm({ title: kind === 'enabled' ? '将此归属方案用于主动重算？' : '暂停此归属版本？', content: `${r.snapshot.name}，版本${r.version}，${r.effective_from}至${r.effective_to}，${scopeLabel(r.snapshot)}。${effect}新版本从明确开始日接替旧版，旧版不自动复活；暂停后不回落低优先级。旧结果需主动重算，工资不自动改写。`, okText: kind === 'enabled' ? '确认用于重算' : '确认暂停', cancelText: '返回', onOk: async () => {
       try { await api.post(`${base}/${r.id}/${kind}`, { expected_digest: r.digest, expected_event_id: r.event_id }); await load() }
       catch (e) { message.error(e instanceof Error ? e.message : '状态未保存，请核对'); throw e }
@@ -95,7 +101,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
         {sceneKey === 'business_day' && <Form.Item name="boundary_time" label="业务日切时间（其他场景首批保持00:00）"><Input /></Form.Item>}
         <Form.Item name="conflict_action" label="归属不明或相邻班次冲突时"><Select options={[{ value: 'block', label: '暂停处理，保留旧结果' }]} /></Form.Item>
       </Form>
-      <Alert type="warning" message="保存仅形成新版本，不会自动启用。当前只接入排班日、明确报送考勤日和开始日审批加班；须有前后相邻有效排班，跨日卡片需明确展开。其他方式只能保存方案。" />
+      <Alert type="warning" message="保存后请核对版本，再确认是否用于重算。可启用的方式以各场景标注为准。重算须有前后相邻有效排班，跨日卡片需明确展开。" />
     </Modal>
   </>
 }

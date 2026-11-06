@@ -1,4 +1,4 @@
-"""普通日报使用的排班日与明确打卡归属方案；版本、邻日输入和结果一起核对。"""
+"""普通日报的排班、打卡与请假归属，核对方案版本及相邻日期资料。"""
 from datetime import timedelta
 from sqlalchemy import select
 from app.models.system import Employee
@@ -7,12 +7,18 @@ from app.services import day_policies,day_policy_rules,day_assignment
 from app.services.attendance_calc import PunchRow,build_punches_by_employee
 from app.services.shift_definition import shift_from_row
 from app.services.rule_versions import digest
+from app.services.leave_work_minutes import intersecting_leave_intervals
 
+SCENES = ('schedule', 'punch', 'leave_attendance')
 
-async def load(db,ids,start,end):
+async def load(db,ids,start,end,*,leave_map=None):
     active=await day_policies.active(db)
-    active=[item for item in active if item[0].snapshot['scenario'] in ('schedule','punch')]
+    active=[item for item in active if item[0].snapshot['scenario'] in SCENES]
     if not active:return {}
+    if leave_map is None and any(item[0].snapshot['scenario']=='leave_attendance' for item in active):
+        from app.api.attendance_schedule import load_approved_leave_intervals
+        leave_map = await load_approved_leave_intervals(db, start, end, ids)
+    leave_map = leave_map or {}
     a,b=start-timedelta(days=1),end+timedelta(days=1)
     employees=(await db.execute(select(Employee).where(Employee.id.in_(ids)).execution_options(populate_existing=True))).scalars().all()
     schedules=(await db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=a,ShiftSchedule.work_date<=b).execution_options(populate_existing=True))).scalars().all()
@@ -27,7 +33,7 @@ async def load(db,ids,start,end):
     for emp in employees:
         day=start
         while day<=end:
-            chosen={scene:day_policy_rules.choose(active,emp,day,scene) for scene in ('schedule','punch')}
+            chosen={scene:day_policy_rules.choose(active,emp,day,scene) for scene in SCENES}
             chosen={scene:pair for scene,pair in chosen.items() if pair}
             if not chosen:day+=timedelta(days=1);continue
             for row,event in chosen.values():await day_policies.references(db,row.snapshot)
@@ -46,14 +52,21 @@ async def load(db,ids,start,end):
             for scene,(row,event) in chosen.items():
                 refs.append({'scenario':scene,'policy_id':row.plan_id,'version_id':row.id,'version':row.version,
                              'digest':row.digest,'event_id':event.id,'action':event.action,'name':row.snapshot['name'],'method':row.snapshot['method']})
-                if event.action=='stopped':errors.insert(0,'该日排班或打卡归属方案已暂停，不能自动改用低优先级或旧方案')
+                if event.action=='stopped':errors.insert(0,f'该日{day_policy_rules.SCENES[scene][0]}归属方案已暂停，不能自动改用低优先级或旧方案')
+            leave_digest = None
             try:
                 if not errors:
                     day_assignment.schedule_spans(normalized)
                     if 'punch' in chosen:day_assignment.punch_frames(punches)
+                    if 'leave_attendance' in chosen:
+                        leave_digest = digest(intersecting_leave_intervals(
+                            day, normalized[0], leave_map.get(emp.id, [])))
             except (ValueError,TypeError,KeyError) as exc:errors.append(str(exc))
             token={'policy':'explicit-day-v1','work_date':str(day),'versions':refs,'neighbor_digest':digest(neighbor),'errors':errors}
             explanation='按报送考勤日归属，核对相邻班次和打卡，原始卡保留' if 'punch' in chosen else '按排班日期归属，核对相邻班次；打卡仍按原报送考勤日处理'
+            if 'leave_attendance' in chosen:
+                token['leave_digest'] = leave_digest
+                explanation += '；已批准请假与班次净工作时间重合的部分记在排班日，重叠只计一次'
             result[(emp.id,day)]={'token':token,'errors':errors,'basis':'；'.join(f"{day_policy_rules.SCENES[r['scenario']][0]}：{r['name']}，版本{r['version']}" for r in refs)+'；'+explanation+'，冲突暂停'}
             day+=timedelta(days=1)
     return result
@@ -70,6 +83,6 @@ async def tokens(db,ids,start,end):
     except (ValueError,TypeError,KeyError):
         result={};day=start
         while day<=end:
-            for eid in ids:result[(eid,day)]={'policy':'explicit-day-v1','error':'排班或打卡归属方案无法核对'}
+            for eid in ids:result[(eid,day)]={'policy':'explicit-day-v1','error':'考勤归属方案无法核对'}
             day+=timedelta(days=1)
         return result

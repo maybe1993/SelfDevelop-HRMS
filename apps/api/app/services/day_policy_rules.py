@@ -21,7 +21,8 @@ SCENES={
 RANK={'company':0,'department':1,'position':2,'employee':3}
 DEFAULTS={'timezone':'Asia/Shanghai','claim_mode':'provided_work_date','day_type_basis':'attribution_day',
           'round_basis':'per_day','period_basis':'attribution_day','conflict_action':'block','boundary_time':'00:00'}
-SUPPORTED={'overtime_approval':['start_day'],'schedule':['schedule_day'],'punch':['provided_work_date']}
+SUPPORTED={'overtime_approval':['start_day'],'schedule':['schedule_day'],'punch':['provided_work_date'],
+           'leave_attendance':['schedule_day']}
 
 
 def catalog():
@@ -56,7 +57,7 @@ def validate(value):
 def supported(value):
  validate(value)
  if value['method'] not in SUPPORTED.get(value['scenario'],[]) or any(value.get(k)!=v for k,v in DEFAULTS.items()):
-  raise ValueError('该组合目前仅保存方案，尚未接入计算；当前支持排班日、明确报送考勤日和开始日审批加班，使用上海时区及冲突暂停')
+  raise ValueError('该组合目前仅保存方案，尚未接入计算。请选择场景标明可启用的归属方式，使用上海时区及冲突暂停')
 
 
 def verify(row):

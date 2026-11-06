@@ -89,5 +89,11 @@ async def preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
   chosen=rules.choose(await service.active(db),employee,payload.work_date,payload.scenario)
   if chosen:await service.references(db,chosen[0].snapshot)
  except (ValueError,TypeError,KeyError):raise NotFound('归属方案无法核对，请先处理范围或版本冲突') from None
- explanation='实际加班还需匹配已启用的交集规则' if payload.scenario=='overtime_approval' else '主动重算时还会核对相邻有效排班；打卡方案另核对明确归属的卡片，不自动挪卡'
+ explanations = {
+  'overtime_approval': '实际加班还需匹配已启用的交集规则',
+  'schedule': '重算时核对相邻有效排班',
+  'punch': '重算时核对相邻有效排班及明确归属的打卡',
+  'leave_attendance': '重算时核对相邻有效排班，已批准请假与班次净工作时间重合的部分记在排班日，假期额度按额度规则另算',
+ }
+ explanation = explanations.get(payload.scenario, '重算时核对当前资料')
  return {'selected':out(*chosen) if chosen else None,'reason':'仅核对归属方案；'+explanation+'。按当前档案匹配，不包含下级部门，不还原历史任职；停止的高优先级方案不回落' if chosen else '没有匹配的已接入方案，不自动启用或覆盖旧规则'}

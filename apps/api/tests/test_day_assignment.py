@@ -4,7 +4,7 @@ from types import SimpleNamespace as N
 from uuid import uuid4
 import pytest,pytest_asyncio
 from sqlalchemy import select,delete
-from app.models.attendance import AttendanceShift,ShiftSchedule,PunchRecord,DailyAttendance
+from app.models.attendance import AttendanceShift,ShiftSchedule,PunchRecord,DailyAttendance,LeaveRecord
 from app.models.day_policy import AttendanceDayVersion,AttendanceDayEvent
 from app.services import day_assignment,day_policy_rules
 from app.services.attendance_calc import PunchRow
@@ -36,7 +36,7 @@ async def assigned(basis,request):
 
 
 async def plan(s,scene,method=None,scope_type='employee',scope_values=None):
-    method=method or {'schedule':'schedule_day','punch':'provided_work_date'}[scene]
+    method=method or {'schedule':'schedule_day','punch':'provided_work_date','leave_attendance':'schedule_day'}[scene]
     body=dict(day_policy_rules.DEFAULTS,name='合成'+scene,scenario=scene,method=method,
               scope_type=scope_type,scope_values=scope_values if scope_values is not None else [s.eid],
               effective_from=str(s.anchor),effective_to=str(s.anchor))
@@ -158,7 +158,7 @@ async def test_bad_policy_is_controlled_stale_and_blocks_writes(assigned):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('scene,method',[('schedule','end_day'),('schedule','start_day'),('punch','by_schedule'),('punch','natural_day')])
+@pytest.mark.parametrize('scene,method',[('schedule','end_day'),('schedule','start_day'),('punch','by_schedule'),('punch','natural_day'),('leave_attendance','natural_split')])
 async def test_unsupported_mapping_is_still_preview_only(assigned,scene,method):
     s=assigned;body=dict(day_policy_rules.DEFAULTS,name='合成未接入方案',scenario=scene,method=method,scope_type='employee',scope_values=[s.eid],effective_from=str(s.anchor),effective_to=str(s.anchor))
     r=await s.client.post(BASE,json=body);assert r.status_code==201 and not r.json()['consumer_supported']
@@ -209,3 +209,48 @@ async def test_inactive_scope_for_other_employee_does_not_block_unrelated_target
     other=await s.db.get(Employee,s.other);other.status='left';await s.db.commit()
     assert (await s.recalc()).status_code==200
     assert (await daily(s)).day_ownership_basis is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('assigned',[date(2026,10,31)],indirect=True)
+async def test_leave_plan_tracks_next_month_inputs_and_blocks_stale_consumers(assigned):
+    from tests.test_attendance_inputs import own_month_only,report
+    s = assigned
+    await own_month_only(s)
+    next_day = s.anchor + timedelta(days=1)
+    first = LeaveRecord(employee_id=s.eid, leave_type='personal', start_date=next_day,
+                        end_date=next_day, start_minute=150, end_minute=240, status='approved')
+    second = LeaveRecord(employee_id=s.eid, leave_type='personal', start_date=next_day,
+                         end_date=next_day, start_minute=225, end_minute=270, status='approved')
+    s.db.add_all([first, second])
+    await s.db.commit()
+    version = await plan(s, 'leave_attendance')
+    assert (await s.recalc()).status_code == 200
+    row = await daily(s)
+    assert row.leave_minutes == 90
+    assert row.day_ownership_basis['versions'][0]['version_id'] == version['id']
+    original_digest = row.day_ownership_basis['leave_digest']
+    result = await s.client.post('/api/v1/attendance/monthly-report/generate?period=2026-10',json={})
+    assert result.status_code == 200, result.text
+    assert not (await report(s))['needs_refresh']
+    assert (await s.calc()).status_code == 200
+
+    # 次月单据变化即使没有生成待更新事件，也能从日报依据发现。
+    second.status = 'rejected'
+    await s.db.commit()
+    assert (await report(s))['needs_refresh']
+    assert (await s.calc()).status_code == 409
+
+    stopped = await enable(s, version, 'stopped')
+    assert stopped.status_code == 200, stopped.text
+    before = await unchanged(s)
+    denied = await s.recalc()
+    assert denied.status_code == 404 and '请假考勤工时归属方案已暂停' in denied.text
+    assert await unchanged(s) == before
+    resumed = await enable(s, stopped.json())
+    assert resumed.status_code == 200, resumed.text
+    assert (await s.recalc()).status_code == 200
+    row = await daily(s)
+    assert row.leave_minutes == 60 and row.day_ownership_basis['leave_digest'] != original_digest
+    assert row.day_ownership_basis['versions'][0]['event_id'] == resumed.json()['event_id']
+    assert (await s.calc()).status_code == 200

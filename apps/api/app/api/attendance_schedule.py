@@ -666,14 +666,17 @@ async def load_day_type_map(
     return out
 
 
-async def load_approved_leave_intervals(db: DbSession, start: date, end: date):
+async def load_approved_leave_intervals(db: DbSession, start: date, end: date, employee_ids=None):
     """保留原请假连续区间；连同次日记录读取，供夜班跨日求交集。"""
     from app.services.leave_work_minutes import LeaveInterval
-    rows = (await db.execute(select(LeaveRecord).where(
+    query = select(LeaveRecord).where(
         LeaveRecord.status == "approved",
         LeaveRecord.start_date <= end + timedelta(days=2),
         LeaveRecord.end_date >= start,
-    ))).scalars().all()
+    )
+    if employee_ids is not None:
+        query = query.where(LeaveRecord.employee_id.in_(employee_ids))
+    rows = (await db.execute(query.execution_options(populate_existing=True))).scalars().all()
     out = {}
     for r in rows:
         out.setdefault(r.employee_id, []).append(LeaveInterval(

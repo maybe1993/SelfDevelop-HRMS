@@ -78,9 +78,9 @@ def row_status(row, changes, inputs=None, assignments=None):
         actual=getattr(row,'day_ownership_basis',None)
         if expected:
             if expected.get('error') or expected.get('errors') or not isinstance(actual,dict) or any(actual.get(k)!=v for k,v in expected.items()):
-                return '排班或打卡归属依据无法核对，请重新计算考勤'
+                return '考勤归属依据无法核对，请重新计算考勤'
         elif actual is not None:
-            return '排班或打卡归属依据已变化，请重新计算考勤'
+            return '考勤归属依据已变化，请重新计算考勤'
     return None
 
 
