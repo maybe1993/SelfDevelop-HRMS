@@ -109,13 +109,13 @@ FIELDS = ('id','work_date','basis_event_id','input_signature','shift_id','standa
           'early_leave_minutes','is_absent','is_missing_punch','exceptions','leave_minutes','rule_version')
 
 
-async def snapshot(db, employee_id, start, end):
+async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资"):
     rows,pending = await status(db,[employee_id],start,end)
     if pending:
         first = min(day for _,day in pending)
-        raise AttendanceInputError(f'{first}的考勤需要重新计算。请先在考勤工作台重算，再重新试算工资')
+        raise AttendanceInputError(f'{first}的考勤需要重新计算。请先在考勤工作台重算，再{next_step}')
     if not rows:
-        raise AttendanceInputError('本期间尚无考勤结果，请先完成考勤计算，再试算工资')
+        raise AttendanceInputError(f'本期间尚无考勤结果，请先完成考勤计算，再{next_step}')
     employee = await db.get(Employee, employee_id)
     first, last = start, end
     if employee.hire_date:
@@ -126,7 +126,7 @@ async def snapshot(db, employee_id, start, end):
     day = first
     while day <= last:
         if day not in present:
-            raise AttendanceInputError(f'{day}缺少考勤结果，请先补齐在职期间每天的工作班或休息班并重算，再试算工资')
+            raise AttendanceInputError(f'{day}缺少考勤结果，请先补齐在职期间每天的工作班或休息班并重算，再{next_step}')
         day += timedelta(days=1)
     values = [[str(getattr(r,k)) for k in FIELDS] for r in sorted(rows,key=lambda r:r.work_date)]
     # 未使用新方案的旧结果保持原摘要；新依据亦参与工资与月报引用核对。

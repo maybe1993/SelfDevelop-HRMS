@@ -66,7 +66,7 @@ async def signatures(db, ids, start, end, *, with_assignments=False):
 
 async def month_snapshot(db, employee_id, start, end):
     from app.services.attendance_freshness import snapshot
-    attendance=await snapshot(db,employee_id,start,end)
+    attendance=await snapshot(db,employee_id,start,end,next_step='刷新考勤月报')
     leaves=(await db.execute(select(LeaveRecord).where(LeaveRecord.employee_id==employee_id,
         LeaveRecord.status=='approved',LeaveRecord.start_date<=end,LeaveRecord.end_date>=start
     ).order_by(LeaveRecord.id).execution_options(populate_existing=True))).scalars().all()

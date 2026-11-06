@@ -1,5 +1,7 @@
 # 自研人事系统（SelfDevelop-HRMS）交接文档
 
+> **2026-11-07 月报重算提示已修正。** 运行 `month-copy-159d6da-20261107-r1`，迁移沿用 `0032_punch_selection`。隔离 Safari 验证月报过期提示和重算后刷新，正式双账号只读。后端两模式各 1215 项、前端 114 项通过，原 39 表原字段一致。见[验证记录](docs/design/makeup-late-device-conflict.md)。
+
 > **2026-11-07 设备后报与审批补卡选卡已部署。** 运行 `mk-select-35dc1bb-20261106-r2`，迁移 `0032_punch_selection`。普通出勤和审批加班按各自应打时刻选卡。隔离 Safari 复算夜班采用次日 06:00、实际 450 分钟并保留两张下班卡。后端两模式各 1215 项、前端 114 项通过。正式双账号只读，原 39 表原字段一致。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[设计和验证记录](docs/design/makeup-late-device-conflict.md)。
 
 > **2026-11-06 设备原卡更正已部署。** 运行 `mk-correct-b1b8b1b-20261106-r2`，迁移 `0031_punch_correction`。隔离 Safari 验证申请、人工批准和撤销，最终镜像验证原卡恢复及次日卡显示，正式双账号只读。后端两种模式各 1206 项、前端 114 项通过。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[设计和验证记录](docs/design/makeup-existing-punch-correction.md)。

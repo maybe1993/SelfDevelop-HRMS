@@ -104,8 +104,11 @@ async def test_month_report_refuses_stale_and_requires_refresh_after_recalc(basi
     initial=await report(s);assert not initial['needs_refresh'] and initial['actual_days']==0
     number=(await s.db.get(Employee,s.eid)).employee_no
     assert (await s.client.post('/api/v1/attendance/import/punches',json=punch_body(number))).status_code==200
-    assert (await report(s))['needs_refresh']
+    stale=await report(s)
+    assert stale['needs_refresh'] and stale['refresh_message'].endswith('再刷新考勤月报')
     r=await s.client.post('/api/v1/attendance/monthly-report/generate?period=2026-10',json={});assert r.status_code==409,r.text
+    assert r.json()['code']=='MONTHLY_ATTENDANCE_NOT_CURRENT'
+    assert r.json()['message']==stale['refresh_message']
     assert (await report(s))['actual_days']==0
     await s.recalc('2026-10-21','2026-10-21')
     assert (await report(s))['needs_refresh']
