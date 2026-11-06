@@ -1070,7 +1070,7 @@ export default function AttendanceSettingsPage() {
                 {({ getFieldValue }) => (
                   Number(getFieldValue('monthly_limit')) > 0 ? (
                     <Form.Item name="monthly_limit_start_day" label="每月次数从 N 号起算"
-                      extra="留空 = 自然月 1 号起算（对标 iHR360）">
+                      extra="按排班日期计次。留空从每月 1 号起算，短月没有该日时从月末起算。">
                       <InputNumber min={1} max={31} style={{ width: '100%' }} />
                     </Form.Item>
                   ) : null
@@ -1082,7 +1082,7 @@ export default function AttendanceSettingsPage() {
               <Form.Item name="deadline_mode" label="补卡时限">
                 <Select options={[
                   { value: 'natural_days', label: '可申请过去 N 自然日的补卡' },
-                  { value: 'current_month', label: '仅允许申请当前考勤月的卡' },
+                  { value: 'current_month', label: '仅允许申请当前考勤月的卡（尚未接入）' },
                   { value: 'next_month_n_day', label: '可在次月 N 日前申请补卡' },
                 ]} />
               </Form.Item>
@@ -1096,7 +1096,7 @@ export default function AttendanceSettingsPage() {
                     )}
                     {getFieldValue('deadline_mode') === 'next_month_n_day' && (
                       <Form.Item name="next_month_deadline_day" label="次月 N 日前"
-                        extra="若下月无该日期，则顺延至下月最后一天">
+                        extra="按排班日期所在月份的次月计算，截止日当天可提交。若次月没有该日，以月末为截止日。">
                         <InputNumber min={1} max={31} style={{ width: '100%' }} />
                       </Form.Item>
                     )}

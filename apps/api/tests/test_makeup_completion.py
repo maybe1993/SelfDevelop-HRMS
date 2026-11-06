@@ -1,5 +1,6 @@
 """双日期补卡只在可信审批最终通过后生成打卡。"""
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
@@ -7,11 +8,29 @@ from sqlalchemy import select
 from app.models.approval import FlowInstance, FlowTemplate, FlowTemplateVersion
 from app.models.attendance import AttendancePeriod, AttendanceShift, DailyAttendance, MakeupRule, PunchRecord, ShiftSchedule
 from app.services.day_policy_rules import DEFAULTS
-from app.services.makeup_completion import SOURCE, complete_makeup
+from app.services.makeup_completion import SOURCE, check_submission_deadline, complete_makeup, monthly_count_window
 from tests.test_approval_completion import act, completion
 from tests.test_day_policies import BASE, enable
 from tests.test_hs01_scope import sample
 from tests.test_request_contract import requests_sample
+
+
+def test_makeup_count_window_clamps_short_month_and_crosses_year():
+    assert monthly_count_window(date(2026, 1, 1), 15) == (date(2025, 12, 15), date(2026, 1, 15))
+    assert monthly_count_window(date(2026, 2, 27), 31) == (date(2026, 1, 31), date(2026, 2, 28))
+    assert monthly_count_window(date(2026, 2, 28), 31) == (date(2026, 2, 28), date(2026, 3, 31))
+    assert monthly_count_window(date(2028, 2, 29), 31) == (date(2028, 2, 29), date(2028, 3, 31))
+
+
+def test_makeup_next_month_deadline_includes_last_day():
+    rule = SimpleNamespace(deadline_mode='next_month_n_day', next_month_deadline_day=31)
+    check_submission_deadline(rule, date(2026, 1, 31), date(2026, 2, 28))
+    with pytest.raises(ValueError, match='2026-02-28'):
+        check_submission_deadline(rule, date(2026, 1, 31), date(2026, 3, 1))
+    check_submission_deadline(rule, date(2026, 12, 31), date(2027, 1, 31))
+    rule.next_month_deadline_day = None
+    with pytest.raises(ValueError, match='设置补卡截止日'):
+        check_submission_deadline(rule, date(2026, 12, 31), date(2027, 1, 1))
 
 
 @pytest.mark.asyncio
@@ -30,7 +49,9 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
         ShiftSchedule.employee_id == employee, ShiftSchedule.work_date == day))).scalar_one()
     shift.start_minute, shift.end_minute, shift.end_day_offset = 1320, 360, 1
     shift.break_start_minute, shift.break_end_minute = 180, 210
-    s.db.add(MakeupRule(name='合成缺卡规则', is_default=True, allowed_types='缺卡'))
+    s.db.add(MakeupRule(name='合成缺卡规则', is_default=True, allowed_types='缺卡',
+                        monthly_limit=1, monthly_limit_start_day=2,
+                        deadline_mode='next_month_n_day', next_month_deadline_day=15))
     s.db.add(PunchRecord(employee_id=employee, work_date=day, punch_type='punch_in', punch_minute=1320,
                          source_system='synthetic', external_id='start', content_hash='a'*64))
     await s.db.commit()
@@ -106,3 +127,9 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
     daily = await s.db.get(DailyAttendance, record_id, populate_existing=True)
     assert daily.is_missing_punch and daily.actual_minutes == 0
     assert (await s.db.get(PunchRecord, punch_id, populate_existing=True)).makeup_revocation['actor_id'] == s.actor
+    # 撤销保留原批准计次；同一周期无法以新申请绕过月上限。
+    repeat_body = s.body('makeup')
+    repeat_body['detail'] = {'work_date': str(day), 'date': '2026-11-03',
+                             'time': '06:00', 'punch_type': 'punch_out'}
+    denied = await s.client.post('/api/v1/my/requests', json=repeat_body)
+    assert denied.status_code == 409 and '计次周期已达到补卡次数上限' in denied.text

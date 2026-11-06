@@ -1,5 +1,6 @@
 """明确排班日的缺侧补卡，与最终审批共用事务。"""
 import json
+from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from uuid import UUID
@@ -50,6 +51,35 @@ async def rule_for(db, employee):
     raise ValueError('请先设置适用的补卡规则')
 
 
+def month_boundary(day, number, offset=0):
+    """以目标月的最后一天承接该月没有的日期。"""
+    year, month_index = divmod(day.year * 12 + day.month - 1 + offset, 12)
+    month = month_index + 1
+    return date(year, month, min(number, monthrange(year, month)[1]))
+
+
+def monthly_count_window(day, start_number):
+    start_number = start_number or 1
+    start = month_boundary(day, start_number)
+    if day < start:
+        return month_boundary(day, start_number, -1), start
+    return start, month_boundary(day, start_number, 1)
+
+
+def check_submission_deadline(rule, work_date, submitted):
+    if rule.deadline_mode == 'natural_days':
+        if rule.defer_days_limit and (submitted - work_date).days > rule.defer_days_limit:
+            raise ValueError('目标排班日已超过补卡期限')
+    elif rule.deadline_mode == 'next_month_n_day':
+        if not rule.next_month_deadline_day:
+            raise ValueError('请先设置补卡截止日')
+        deadline = month_boundary(work_date, rule.next_month_deadline_day, 1)
+        if submitted > deadline:
+            raise ValueError(f'目标排班日的补卡已于 {deadline} 截止')
+    else:
+        raise ValueError('当前考勤月时限尚未接入补卡，请联系HR核对')
+
+
 async def target(db, inst, detail, employee):
     day = date.fromisoformat(detail['work_date'])
     actual = date.fromisoformat(detail['date'])
@@ -73,17 +103,15 @@ async def target(db, inst, detail, employee):
     allowed = set((rule.allowed_types or '').replace('，', ',').split(',')) - {''}
     if allowed and '缺卡' not in {part.strip() for part in allowed}:
         raise ValueError('当前补卡规则不允许补缺卡')
-    if (rule.belong_mode != 'schedule_day' or rule.deadline_mode != 'natural_days'
-            or rule.monthly_limit_start_day not in (None, 1)):
-        raise ValueError('当前补卡规则含尚未支持的归属、时限或计次周期，请联系HR')
+    if rule.belong_mode != 'schedule_day':
+        raise ValueError('当前补卡规则须采用排班日归属，请联系HR核对')
     note = detail.get('note', '').strip()
     if rule.require_reason and not note:
         raise ValueError('请填写补卡原因')
     if rule.reasons and note not in json.loads(rule.reasons):
         raise ValueError('请填写补卡规则中允许的原因')
     submitted = inst.created_at.astimezone(SHANGHAI).date()
-    if rule.defer_days_limit and (submitted - day).days > rule.defer_days_limit:
-        raise ValueError('目标排班日已超过补卡期限')
+    check_submission_deadline(rule, day, submitted)
 
     await require_unlocked_period(db, employee)
 
@@ -115,13 +143,13 @@ async def target(db, inst, detail, employee):
         raise ValueError('同一实际时刻已有相邻日期的打卡，请联系HR核对')
     groups[0].append(SimpleNamespace(punch_type=detail['punch_type'], punch_minute=value))
     day_assignment.punch_frames(groups)
-    month = day.replace(day=1)
+    count_start, count_end = monthly_count_window(day, rule.monthly_limit_start_day)
     approved = (await db.execute(select(PunchRecord.work_date).where(
         PunchRecord.employee_id == employee.id, PunchRecord.source_system == SOURCE,
-        PunchRecord.work_date >= month, PunchRecord.work_date < (month + timedelta(days=32)).replace(day=1)))).scalars().all()
+        PunchRecord.work_date >= count_start, PunchRecord.work_date < count_end))).scalars().all()
     if (rule.daily_limit and approved.count(day) >= rule.daily_limit
             or rule.monthly_limit and len(approved) >= rule.monthly_limit):
-        raise ValueError('该排班日或月份已达到补卡次数上限')
+        raise ValueError('该排班日或计次周期已达到补卡次数上限')
     return {
         'work_date': str(day), 'actual_date': str(actual), 'minute': value,
         'version_id': version.id, 'version_digest': version.digest, 'event_id': event.id,
