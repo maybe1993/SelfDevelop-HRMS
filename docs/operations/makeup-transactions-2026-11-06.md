@@ -31,4 +31,4 @@
 
 读回有三张生效卡，其中两张为同侧上班卡。日报重算使用最早上班卡 22:00，得 450 分钟，迟到 0 分钟。系统没有提示两种来源存在冲突。复现证明锁能保证提交顺序，无法代替选卡规则。日志为 `/opt/hrms-release-backups/mk-correct-b1b8b1b-20261106-r2/makeup-late-device-repro.txt`。
 
-H2-03 仍为 PARTIAL，后报设备卡与已批准补卡的取舍待确认。
+H2-03 仍为 PARTIAL。用户已确认保留两张卡，按用途分别选取最接近应打时刻的卡，等距且时刻不同交由 HR 核对。见[实施设计](../design/makeup-late-device-conflict.md)。
