@@ -225,3 +225,80 @@ async def test_makeup_hints_only_show_fresh_own_rows_in_window(completion, monke
     rule.hint_mode = 'none'
     await s.db.commit()
     assert (await s.client.get('/api/v1/my/makeup-hints')).json() == {'visible': False, 'days': []}
+
+
+@pytest.mark.asyncio
+async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypatch):
+    from app.api.deps import get_current_principal
+    from app.main import app
+    from app.models.system import User
+    from app.services.permissions import Principal
+
+    s = completion
+    employee = s.people[0].id
+    day = date(2026, 11, 2)
+    reviewer = User(username=s.prefix + '-reviewer', password_hash='unused', status='active')
+    s.db.add(reviewer)
+    await s.db.flush()
+    reviewer_id = reviewer.id
+    template = (await s.db.execute(select(FlowTemplateVersion).join(
+        FlowTemplate, FlowTemplateVersion.template_id == FlowTemplate.id).where(
+        FlowTemplate.business_type == 'makeup'))).scalar_one()
+    template.definition = {'nodes': [
+        {'id': 'review', 'type': 'approval', 'approver_rule': {'type': 'specified_user', 'user_ids': [reviewer_id]}},
+        {'id': 'end', 'type': 'end'}], 'config': {'auto_pass_same_person': False}}
+    shift = (await s.db.execute(select(AttendanceShift).join(ShiftSchedule).where(
+        ShiftSchedule.employee_id == employee, ShiftSchedule.work_date == day))).scalar_one()
+    shift.start_minute, shift.end_minute, shift.end_day_offset = 1320, 360, 1
+    shift.break_start_minute, shift.break_end_minute = 180, 210
+    rule = MakeupRule(name='双侧补卡规则', is_default=True, daily_limit=1)
+    s.db.add(rule)
+    await s.db.commit()
+    saved = await s.client.post(BASE, json=dict(
+        DEFAULTS, name='双侧排班日补卡', scenario='makeup', method='schedule_day',
+        scope_type='employee', scope_values=[employee], effective_from=str(day), effective_to=str(day)))
+    assert saved.status_code == 201, saved.text
+    enabled = await enable(s, saved.json())
+    assert enabled.status_code == 200, enabled.text
+
+    body = s.body('makeup')
+    body['detail'] = {'work_date': str(day), 'date': str(day), 'time': '22:00', 'punch_type': 'punch_in',
+                      'out_date': '2026-11-03', 'out_time': '06:00'}
+    path = '/api/v1/my/requests'
+    denied = await s.client.post(path, json=body)
+    assert denied.status_code == 409 and '未开启' in denied.text
+    await s.db.refresh(rule)
+    rule.allow_both_punches = True
+    await s.db.commit()
+    denied = await s.client.post(path, json=body)
+    assert denied.status_code == 409 and '次数上限' in denied.text
+    await s.db.refresh(rule)
+    rule.daily_limit = 2
+    await s.db.commit()
+    submitted = await s.client.post(path, json=body)
+    assert submitted.status_code == 201 and submitted.json()['status'] == 'pending', submitted.text
+    iid = submitted.json()['instance_id']
+    inst = await s.db.get(FlowInstance, iid)
+    from app.services.approval_completion import CompletionError
+    with pytest.raises(CompletionError, match='申请人以外'):
+        await complete_makeup(s.db, inst)
+    assert not (await s.db.execute(select(PunchRecord).where(PunchRecord.source_system == SOURCE))).scalars().all()
+
+    monkeypatch.setitem(app.dependency_overrides, get_current_principal, lambda: Principal(
+        reviewer_id, 'isolated-reviewer', None, frozenset({'portal:access'}),
+        is_super=True, scopes=(('company', frozenset()),)))
+    result = await act(s, iid)
+    assert result.status_code == 200 and result.json()['status'] == 'approved', result.text
+    cards = (await s.db.execute(select(PunchRecord).where(
+        PunchRecord.source_system == SOURCE).order_by(PunchRecord.punch_minute))).scalars().all()
+    assert [(c.work_date, c.punch_minute) for c in cards] == [(day, 1320), (day, 1800)]
+    out_id, in_id = cards[1].id, cards[0].id
+    revoked = await s.client.post(f'/api/v1/attendance/punch-records/{out_id}/revoke-makeup',
+                                  json={'reason': '同单撤销'})
+    assert revoked.status_code == 200, revoked.text
+    repeated = await s.client.post(f'/api/v1/attendance/punch-records/{in_id}/revoke-makeup',
+                                    json={'reason': '不能覆盖首次原因'})
+    assert repeated.status_code == 200 and repeated.json()['idempotent'], repeated.text
+    for card in cards:
+        await s.db.refresh(card)
+        assert card.makeup_revocation['reason'] == '同单撤销'

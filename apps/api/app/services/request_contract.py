@@ -84,7 +84,9 @@ class MakeupDetail(DatedDetail):
     punch_type: Literal['punch_in','punch_out']
     time: str
     work_date: date | None = None
-    @field_validator('work_date',mode='before')
+    out_date: date | None = None
+    out_time: str | None = None
+    @field_validator('work_date', 'out_date', mode='before')
     @classmethod
     def exact_work_date(cls,v):return None if v is None else DateRange.exact_date(v)
     @field_validator('time')
@@ -92,6 +94,12 @@ class MakeupDetail(DatedDetail):
     def valid_time(cls,v):minute(v);return v
     @model_validator(mode='after')
     def valid_target(self):
+        if self.out_date is not None or self.out_time is not None:
+            if not self.out_date or not self.out_time or not self.work_date or self.punch_type != 'punch_in':
+                raise ValueError('同时补两张卡时，请填写排班日期和实际上下班日期、时间')
+            offset = (self.out_date - self.work_date).days
+            if offset not in (0, 1) or offset * 1440 + minute(self.out_time) <= minute(self.time):
+                raise ValueError('下班时间须晚于上班时间，实际下班日期可选排班当天或次日')
         if self.work_date is not None:
             offset=(self.date-self.work_date).days
             if offset not in (0,1) or (offset and self.punch_type!='punch_out'):
@@ -129,6 +137,9 @@ def normalize_detail(kind,detail):
     for key,v in obj.model_dump().items():
         if isinstance(v,Decimal):out[key]=format(v.normalize(),'f')
     if out.get('note') is None:out.pop('note',None)
+    if kind == 'makeup' and out.get('out_date') is None:
+        out.pop('out_date', None)
+        out.pop('out_time', None)
     if kind == 'makeup' and out.get('work_date') is None:
         out.pop('work_date',None)
     return out

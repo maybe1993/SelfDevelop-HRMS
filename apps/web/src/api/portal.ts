@@ -64,6 +64,9 @@ export interface TodoItem {
 
 export function makeupTargetText(form: TodoItem['form']): string {
   if (typeof form.work_date !== 'string') return '旧申请缺少排班日期，请由 HR 核对'
+  if (typeof form.out_date === 'string') {
+    return `排班日期 ${form.work_date}，上班 ${String(form.date ?? '')} ${String(form.time ?? '')}，下班 ${form.out_date} ${String(form.out_time ?? '')}`
+  }
   const kind = form.punch_type === 'punch_out' ? '下班卡' : '上班卡'
   return `排班日期 ${form.work_date}，实际打卡 ${String(form.date ?? '')} ${String(form.time ?? '')}（${kind}）`
 }
@@ -119,6 +122,7 @@ export interface MyPayslip {
 }
 
 export interface MakeupHints {
+  allow_both?: boolean
   visible: boolean
   start?: string
   end?: string

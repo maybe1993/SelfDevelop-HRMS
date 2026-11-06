@@ -172,6 +172,8 @@ async def my_makeup_hints(db: DbSession, principal: CurrentPrincipal) -> dict:
     today = datetime.now(SHANGHAI).date()
     try:
         rule = await rule_for(db, employee)
+        if rule.allow_makeup and rule.allow_both_punches and rule.belong_mode == 'schedule_day':
+            hidden["allow_both"] = True
         if not rule.allow_makeup or rule.hint_mode == "none":
             return hidden
         if rule.hint_mode == "recent_days" and 1 <= (rule.hint_recent_days or 0) <= 92:
@@ -201,7 +203,7 @@ async def my_makeup_hints(db: DbSession, principal: CurrentPrincipal) -> dict:
                              "missing_punch": row.is_missing_punch,
                              "late_minutes": row.late_minutes,
                              "early_leave_minutes": row.early_leave_minutes})
-    return {"visible": True, "start": start.isoformat(), "end": today.isoformat(),
+    return {**hidden, "visible": True, "start": start.isoformat(), "end": today.isoformat(),
             "pending": pending, "days": days}
 
 

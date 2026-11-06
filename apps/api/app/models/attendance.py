@@ -858,6 +858,9 @@ class MakeupRule(Base, TimestampMixin):
         Boolean, nullable=False, default=False, server_default="false",
         comment="默认规则（兜底，不可删）",
     )
+    allow_both_punches: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false",
+    )
     allow_makeup: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true",
     )

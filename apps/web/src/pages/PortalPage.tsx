@@ -36,18 +36,24 @@ import { ErrorState, PageHeader } from '../components/States'
 
 const { Text, Title } = Typography
 
-function MakeupAttendanceHints() {
+function useMakeupHints(open: boolean) {
   const [hints, setHints] = useState<MakeupHints>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
+    setHints(undefined)
+    setFailed(false)
+    if (!open) return
     let active = true
     portalApi.makeupHints().then(
       (result) => { if (active) setHints(result) },
       () => { if (active) setFailed(true) },
     )
     return () => { active = false }
-  }, [])
+  }, [open])
+  return { hints, failed }
+}
 
+function MakeupAttendanceHints({ hints, failed }: ReturnType<typeof useMakeupHints>) {
   if (failed) return <Alert type="warning" message="暂时无法读取考勤提示，仍可填写补卡申请。" />
   if (!hints?.visible) return null
   return (
@@ -158,6 +164,9 @@ export default function PortalPage() {
   const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
   const [applyForm] = Form.useForm()
   const applyType = Form.useWatch('request_type', applyForm)
+  const punchType = Form.useWatch('punch_type', applyForm)
+  const makeupHints = useMakeupHints(applyModal && applyType === 'punch_correction')
+  const bothPunches = punchType === 'both' && makeupHints.hints?.allow_both === true
   const { message: toast, modal } = App.useApp()
 
   /* W14 反馈⑩：预取考试状态（在 catalog 加载后调用） */
@@ -289,7 +298,11 @@ export default function PortalPage() {
     } else if (t === 'punch_correction') {
       detail.date = values.punch_date ? String(values.punch_date) : undefined
       detail.work_date = values.punch_work_date ? String(values.punch_work_date) : undefined
-      detail.punch_type = String(values.punch_type ?? 'punch_in')
+      detail.punch_type = bothPunches ? 'punch_in' : String(values.punch_type ?? 'punch_in')
+      if (bothPunches) {
+        detail.out_date = String(values.punch_out_date)
+        detail.out_time = String(values.punch_out_time)
+      }
       detail.time = values.punch_time ? String(values.punch_time) : undefined
     }
     return detail
@@ -991,7 +1004,7 @@ export default function PortalPage() {
           >
             <Input placeholder="如：10月20日事假" />
           </Form.Item>
-          {applyModal && applyType === 'punch_correction' && <MakeupAttendanceHints />}
+          {applyModal && applyType === 'punch_correction' && <MakeupAttendanceHints {...makeupHints} />}
           {/* W13 反馈⑧：不同申请类型有不同的表单内容 */}
           <Form.Item noStyle shouldUpdate={(p, c) => p.request_type !== c.request_type}>
             {({ getFieldValue }) => {
@@ -1099,30 +1112,44 @@ export default function PortalPage() {
                   </Space>
                 )
               }
-              if (t === 'punch_correction') {
-                return (
-                  <Space size={12}>
-                    <Form.Item name="punch_work_date" label="排班日期" rules={[{ required: true, message: '请填写要补的班次日期' }]}>
-                      <Input type="date" />
-                    </Form.Item>
-                    <Form.Item name="punch_date" label="实际打卡日期" rules={[{ required: true, message: '请填写实际打卡日期' }]}>
-                      <Input type="date" />
-                    </Form.Item>
-                    <Form.Item name="punch_type" label="补卡类型" initialValue="punch_in">
-                      <Select style={{ width: 120 }} options={[
-                        { value: 'punch_in', label: '上班卡' },
-                        { value: 'punch_out', label: '下班卡' },
-                      ]} />
-                    </Form.Item>
-                    <Form.Item name="punch_time" label="补卡时间" rules={[{ required: true, message: '请填写补卡时间' }]}>
-                      <Input type="time" />
-                    </Form.Item>
-                  </Space>
-                )
-              }
               return null
             }}
           </Form.Item>
+          {applyType === 'punch_correction' && (
+            <>
+              <Space size={12} wrap>
+                <Form.Item name="punch_work_date" label="排班日期" rules={[{ required: true, message: '请填写要补的班次日期' }]}>
+                  <Input type="date" />
+                </Form.Item>
+                <Form.Item name="punch_type" label="补卡类型" initialValue="punch_in">
+                  <Select style={{ minWidth: 150 }} options={[
+                    { value: 'punch_in', label: '上班卡' },
+                    { value: 'punch_out', label: '下班卡' },
+                    ...(makeupHints.hints?.allow_both ? [{ value: 'both', label: '同时补两张卡' }] : []),
+                  ]} />
+                </Form.Item>
+              </Space>
+              <Space size={12} wrap>
+                <Form.Item name="punch_date" label={bothPunches ? '实际上班日期' : '实际打卡日期'} rules={[{ required: true, message: '请填写实际打卡日期' }]}>
+                  <Input type="date" />
+                </Form.Item>
+                <Form.Item name="punch_time" label={bothPunches ? '实际上班时间' : '补卡时间'} rules={[{ required: true, message: '请填写实际打卡时间' }]}>
+                  <Input type="time" />
+                </Form.Item>
+                {bothPunches && (
+                  <>
+                    <Form.Item name="punch_out_date" label="实际下班日期" preserve={false} rules={[{ required: true, message: '请填写实际下班日期' }]}>
+                      <Input type="date" />
+                    </Form.Item>
+                    <Form.Item name="punch_out_time" label="实际下班时间" preserve={false} rules={[{ required: true, message: '请填写实际下班时间' }]}>
+                      <Input type="time" />
+                    </Form.Item>
+                  </>
+                )}
+              </Space>
+              {bothPunches && <Alert type="info" message="两张卡一起审批，批准后计两次。" />}
+            </>
+          )}
           <Form.Item name="detail" label="说明（可选）">
             <Input.TextArea rows={3} placeholder="补充说明将随申请单提交给审批人" />
           </Form.Item>

@@ -130,6 +130,7 @@ export interface RecordDetail {
     revoked_at?: string | null
     revoke_reason?: string | null
     can_revoke?: boolean
+    paired_makeup?: boolean
   }[]
   leaves: {
     id: number

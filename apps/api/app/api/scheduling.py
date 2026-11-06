@@ -803,6 +803,8 @@ async def daily_record_detail(
     changes = await events(db, [r.employee_id], r.work_date, r.work_date)
     from app.services.attendance_inputs import signatures
     current_inputs,_,current_assignments=await signatures(db,[r.employee_id],r.work_date,r.work_date,with_assignments=True)
+    paired_makeup_sources = {p.external_id.removesuffix(':out') for p in punches
+                             if p.source_system == 'makeup_approval' and p.external_id.endswith(':out')}
     return {
         "record": {
             "needs_recalculation": bool(shift_warning or row_status(r, changes, current_inputs, current_assignments)),
@@ -839,6 +841,8 @@ async def daily_record_detail(
             "remark": p.remark,
             "revoked_at": (p.makeup_revocation or {}).get('at'),
             "revoke_reason": (p.makeup_revocation or {}).get('reason'),
+            "paired_makeup": p.source_system == 'makeup_approval'
+                             and (p.external_id.removesuffix(':out') in paired_makeup_sources),
             "can_revoke": principal.has_permission('attendance:write')
                           and p.source_system == 'makeup_approval' and p.makeup_revocation is None,
         } for p in punches],

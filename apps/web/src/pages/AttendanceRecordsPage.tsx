@@ -118,7 +118,7 @@ export default function AttendanceRecordsPage() {
   const revokeMakeup = (recordId: number, punch: RecordDetail['punches'][number]) => {
     let reason = ''
     modal.confirm({
-      title: '撤销这张审批补卡？',
+      title: punch.paired_makeup ? '撤销同一申请的两张补卡？' : '撤销这张审批补卡？',
       content: <Space direction="vertical">
         <Text>{punch.punch_type}卡 {punch.time}。撤销后请重算该班次考勤。</Text>
         <Input.TextArea aria-label="撤销原因" placeholder="请填写撤销原因" maxLength={300}
