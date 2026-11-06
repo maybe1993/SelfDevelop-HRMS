@@ -270,7 +270,8 @@ async def reconciliation(
     access = await employee_access(db, principal)
     local_rows = (
         await db.execute(
-            select(PunchRecord).where(PunchRecord.work_date == work_date, PunchRecord.employee_id.in_(access.employee_ids()))
+            select(PunchRecord).where(PunchRecord.work_date == work_date, PunchRecord.employee_id.in_(access.employee_ids()),
+                                      PunchRecord.makeup_revocation.is_(None))
         )
     ).scalars().all()
 

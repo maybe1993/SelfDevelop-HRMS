@@ -453,6 +453,7 @@ export default function PortalPage() {
       title: '状态', dataIndex: 'status', width: 90,
       render: (s: string, r) => {
         if (s === 'approved' && r.business_type === 'makeup') {
+          if (r.makeup_revoked) return <Tag>补卡已撤销</Tag>
           return r.makeup_applied ? <Tag color="green">已补入打卡</Tag> : <Tag color="orange">已通过，待 HR 核对</Tag>
         }
         const m = FLOW_TAG[s] ?? { color: 'default', text: s }

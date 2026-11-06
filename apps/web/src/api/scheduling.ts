@@ -127,6 +127,9 @@ export interface RecordDetail {
     source_system: string
     manually_corrected: boolean
     remark: string | null
+    revoked_at?: string | null
+    revoke_reason?: string | null
+    can_revoke?: boolean
   }[]
   leaves: {
     id: number
@@ -369,6 +372,9 @@ export const schedulingApi = {
   /** 日报行详情（打卡/请假/专项明细聚合） */
   recordDetail: (recordId: number) =>
     api.get<RecordDetail>(`/v1/attendance/records/${recordId}/detail`),
+
+  revokeMakeup: (punchId: number, reason: string) =>
+    api.post<{ message: string }>(`/v1/attendance/punch-records/${punchId}/revoke-makeup`, { reason }),
 
   /* ---- W13 反馈④⑤⑨⑩ ---- */
 

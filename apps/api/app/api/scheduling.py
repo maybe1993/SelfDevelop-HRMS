@@ -358,6 +358,7 @@ async def recalculate(
             select(PunchRecord).where(
                 PunchRecord.work_date >= payload.start_date,
                 PunchRecord.work_date <= payload.end_date,
+                PunchRecord.makeup_revocation.is_(None),
             )
         )
     ).scalars().all()
@@ -836,6 +837,10 @@ async def daily_record_detail(
             "source_system": p.source_system,
             "manually_corrected": p.manually_corrected,
             "remark": p.remark,
+            "revoked_at": (p.makeup_revocation or {}).get('at'),
+            "revoke_reason": (p.makeup_revocation or {}).get('reason'),
+            "can_revoke": principal.has_permission('attendance:write')
+                          and p.source_system == 'makeup_approval' and p.makeup_revocation is None,
         } for p in punches],
         "leaves": [{
             "id": lv.id,
@@ -935,6 +940,28 @@ async def overtime_source(record_id: int, db: DbSession, principal: CurrentPrinc
 
 class CancelOvertimeIn(BaseModel):
     reason: str = Field(min_length=1,max_length=300)
+
+
+@router.post('/attendance/punch-records/{record_id}/revoke-makeup')
+async def revoke_makeup_punch(record_id: int, payload: CancelOvertimeIn, db: DbSession, principal: CurrentPrincipal):
+    if not principal.has_permission('attendance:write'):
+        raise Forbidden('attendance:write')
+    reason = payload.reason.strip()
+    if not reason:
+        raise NotFound('请填写撤销原因')
+    from app.services.attendance_freshness import lock_sources
+    from app.services.makeup_completion import revoke_makeup, CompletionError
+    await lock_sources(db)
+    access = await employee_access(db, principal)
+    await access.record(db, PunchRecord, record_id, '打卡记录不存在或无权访问')
+    row = (await db.execute(select(PunchRecord).where(PunchRecord.id == record_id)
+                           .with_for_update().execution_options(populate_existing=True))).scalar_one()
+    try:
+        repeated = await revoke_makeup(db, row, principal.user_id, reason)
+    except CompletionError as exc:
+        raise NotFound(str(exc)) from None
+    await db.commit()
+    return {'id': row.id, 'idempotent': repeated, 'message': '补卡已撤销，请重算受影响的考勤。'}
 
 
 @router.post('/attendance/overtime-records/{record_id}/cancel')

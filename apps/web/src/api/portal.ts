@@ -31,6 +31,7 @@ export interface MyAttendanceSummary {
 export interface MyRequest {
   leave_days?: string | null
   makeup_applied?: boolean
+  makeup_revoked?: boolean
   instance_id: number
   business_type: string
   title: string

@@ -28,7 +28,7 @@ from app.models.approval import (
     FlowNodeInstance,
     FlowTemplate,
 )
-from app.models.attendance import DailyAttendance
+from app.models.attendance import DailyAttendance, PunchRecord
 from app.models.hr import Contract
 from app.models.system import Employee
 from app.models.training import (
@@ -318,11 +318,24 @@ async def my_requests(
             FlowInstance.applicant_id == principal.user_id)
         .order_by(FlowInstance.id.desc()).limit(50)
     )).scalars().all()
+    makeup_cards = {}
+    for r in rows:
+        if r.business_type == 'makeup':
+            result = (r.form_snapshot or {}).get('_makeup_result')
+            if isinstance(result, dict) and type(result.get('punch_id')) is int:
+                makeup_cards[r.id] = result['punch_id']
+    revoked = set()
+    if makeup_cards:
+        revoked = set((await db.execute(select(PunchRecord.id).where(
+            PunchRecord.id.in_(makeup_cards.values()), PunchRecord.employee_id == emp.id,
+            PunchRecord.source_system == 'makeup_approval',
+            PunchRecord.makeup_revocation.is_not(None)))).scalars())
     return [{
         "instance_id": r.id, "business_type": r.business_type,
         "title": (r.form_snapshot or {}).get("title", ""),
         "leave_days": (r.form_snapshot or {}).get('days') if r.business_type == 'leave' and (r.form_snapshot or {}).get('_leave_charge') else None,
         **({"makeup_applied": bool((r.form_snapshot or {}).get('_makeup_result'))} if r.business_type == 'makeup' else {}),
+        **({"makeup_revoked": makeup_cards.get(r.id) in revoked} if r.business_type == 'makeup' else {}),
         "status": r.status, "submitted_at": r.created_at.isoformat()
         if r.created_at else None,
     } for r in rows]

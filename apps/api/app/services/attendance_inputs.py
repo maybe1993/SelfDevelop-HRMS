@@ -28,7 +28,8 @@ async def signatures(db, ids, start, end, *, with_assignments=False):
     holidays=dict((await db.execute(select(HolidayCalendar.holiday_date,HolidayCalendar.kind).where(
         HolidayCalendar.holiday_date>=start,HolidayCalendar.holiday_date<=end))).all())
     punches=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),
-        PunchRecord.work_date>=start,PunchRecord.work_date<=end).execution_options(populate_existing=True))).scalars().all()
+        PunchRecord.work_date>=start,PunchRecord.work_date<=end,
+        PunchRecord.makeup_revocation.is_(None)).execution_options(populate_existing=True))).scalars().all()
     punch_map={}
     for p in punches:
         punch_map.setdefault((p.employee_id,p.work_date),[]).append(

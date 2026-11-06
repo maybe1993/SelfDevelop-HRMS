@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models.approval import FlowInstance, FlowTemplate, FlowTemplateVersion
-from app.models.attendance import AttendancePeriod, AttendanceShift, MakeupRule, PunchRecord, ShiftSchedule
+from app.models.attendance import AttendancePeriod, AttendanceShift, DailyAttendance, MakeupRule, PunchRecord, ShiftSchedule
 from app.services.day_policy_rules import DEFAULTS
 from app.services.makeup_completion import SOURCE, complete_makeup
 from tests.test_approval_completion import act, completion
@@ -72,3 +72,37 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
     assert (cards[1].work_date, cards[1].punch_minute, cards[1].source_system, cards[1].manually_corrected) == (
         day, 1800, SOURCE, True)
     assert (await complete_makeup(s.db, inst)).id == cards[1].id
+    body = {'employee_ids': [employee], 'start_date': str(day), 'end_date': str(day)}
+    calculated = await s.client.post('/api/v1/attendance/calculate', json=body)
+    assert calculated.status_code == 200, calculated.text
+    daily = (await s.db.execute(select(DailyAttendance).where(
+        DailyAttendance.employee_id == employee, DailyAttendance.work_date == day))).scalar_one()
+    assert daily.actual_minutes == 450 and not daily.is_missing_punch
+    record_id, original_id, punch_id = daily.id, cards[0].id, cards[1].id
+    path = f'/api/v1/attendance/punch-records/{punch_id}/revoke-makeup'
+    original = await s.client.post(f'/api/v1/attendance/punch-records/{original_id}/revoke-makeup',
+                                   json={'reason': '普通卡不可撤销'})
+    assert original.status_code == 404
+    locked = AttendancePeriod(name='撤销锁定周期', locked=True, scope_type='all')
+    s.db.add(locked)
+    await s.db.commit()
+    denied = await s.client.post(path, json={'reason': '锁定期间不可撤销'})
+    assert denied.status_code == 404 and '锁定' in denied.text
+    await s.db.refresh(locked)
+    locked.locked = False
+    await s.db.commit()
+    revoked = await s.client.post(path, json={'reason': '复核实际打卡时间有误'})
+    assert revoked.status_code == 200 and not revoked.json()['idempotent'], revoked.text
+    repeat = await s.client.post(path, json={'reason': '重复请求不得覆盖原原因'})
+    assert repeat.status_code == 200 and repeat.json()['idempotent'], repeat.text
+    detail = (await s.client.get(f'/api/v1/attendance/records/{record_id}/detail')).json()
+    assert detail['record']['needs_recalculation']
+    assert detail['punches'][1]['revoke_reason'] == '复核实际打卡时间有误'
+    assert not detail['punches'][1]['can_revoke']
+    requests = (await s.client.get('/api/v1/my/requests')).json()
+    assert requests[0]['status'] == 'approved' and requests[0]['makeup_revoked']
+    refreshed = await s.client.post('/api/v1/attendance/calculate', json=body)
+    assert refreshed.status_code == 200, refreshed.text
+    daily = await s.db.get(DailyAttendance, record_id, populate_existing=True)
+    assert daily.is_missing_punch and daily.actual_minutes == 0
+    assert (await s.db.get(PunchRecord, punch_id, populate_existing=True)).makeup_revocation['actor_id'] == s.actor

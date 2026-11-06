@@ -939,7 +939,8 @@ async def generate_monthly_report(
     input_ids = set((await db.execute(select(ShiftSchedule.employee_id).where(
         ShiftSchedule.work_date >= start, ShiftSchedule.work_date <= end))).scalars())
     input_ids.update((await db.execute(select(PunchRecord.employee_id).where(
-        PunchRecord.work_date >= start, PunchRecord.work_date <= end))).scalars())
+        PunchRecord.work_date >= start, PunchRecord.work_date <= end,
+        PunchRecord.makeup_revocation.is_(None)))).scalars())
     target_ids = input_ids | {r.employee_id for r in day_rows} | {r.employee_id for r in leave_rows}
     access = await employee_access(db, principal)
     await access.require_ids(db, target_ids)

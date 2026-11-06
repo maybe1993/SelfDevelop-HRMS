@@ -17,7 +17,8 @@ async def load(db,ids,start,end,ot_states):
  schedules=(await db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=a,ShiftSchedule.work_date<=b).execution_options(populate_existing=True))).scalars().all()
  shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_({s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
  sm={s.id:s for s in shifts};mapping={(s.employee_id,s.work_date):sm.get(s.shift_id) for s in schedules}
- punches=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b).execution_options(populate_existing=True))).scalars().all()
+ punches=(await db.execute(select(PunchRecord).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
+     PunchRecord.makeup_revocation.is_(None)).execution_options(populate_existing=True))).scalars().all()
  groups=build_punches_by_employee([PunchRow(p.work_date,p.punch_type,p.punch_minute,p.external_id,p.employee_id) for p in punches])
  holidays={r.holiday_date:r.kind for r in (await db.execute(select(HolidayCalendar).where(HolidayCalendar.holiday_date>=a,HolidayCalendar.holiday_date<=b))).scalars()}
  approval=await approved_load(db,ids,a,b,expanded=True)

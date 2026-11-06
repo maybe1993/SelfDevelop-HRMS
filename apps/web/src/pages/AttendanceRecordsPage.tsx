@@ -8,7 +8,7 @@
 import { OvertimeSourceModal } from '../components/OvertimeSourceModal'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, Button, DatePicker, Descriptions, Drawer, Input, Segmented, Space, Table, Tag, Typography,
+  Alert, App, Button, DatePicker, Descriptions, Drawer, Input, Segmented, Space, Table, Tag, Typography,
 } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -48,6 +48,7 @@ const TAB_LABEL: Record<TabKey, string> = {
 }
 
 export default function AttendanceRecordsPage() {
+  const { modal, message } = App.useApp()
   const [pending, setPending] = useState<{ pending_count: number; items: { employee_name: string; work_date: string; message: string }[] }>({ pending_count: 0, items: [] })
   const [tab, setTab] = useState<TabKey>('daily')
   const [rows, setRows] = useState<RecordRow[]>([])
@@ -112,6 +113,35 @@ export default function AttendanceRecordsPage() {
     } catch (e) {
       setError(e)
     }
+  }
+
+  const revokeMakeup = (recordId: number, punch: RecordDetail['punches'][number]) => {
+    let reason = ''
+    modal.confirm({
+      title: '撤销这张审批补卡？',
+      content: <Space direction="vertical">
+        <Text>{punch.punch_type}卡 {punch.time}。撤销后请重算该班次考勤。</Text>
+        <Input.TextArea aria-label="撤销原因" placeholder="请填写撤销原因" maxLength={300}
+          onChange={e => { reason = e.target.value }} />
+      </Space>,
+      okText: '确认撤销',
+      cancelText: '返回',
+      onOk: async () => {
+        if (!reason.trim()) {
+          message.error('请填写撤销原因')
+          throw new Error('请填写撤销原因')
+        }
+        try {
+          const result = await schedulingApi.revokeMakeup(punch.id, reason.trim())
+          message.success(result.message)
+          await openDetail(recordId)
+          await load()
+        } catch (error) {
+          message.error(error instanceof Error ? error.message : '撤销失败，请核对')
+          throw error
+        }
+      },
+    })
   }
 
   const excTag = (r: RecordRow) => {
@@ -308,9 +338,15 @@ export default function AttendanceRecordsPage() {
               columns={[
                 { title: '类型', dataIndex: 'punch_type', width: 70 },
                 { title: '时间', dataIndex: 'time', width: 90 },
-                { title: '来源', dataIndex: 'source_system', width: 100 },
+                { title: '来源', dataIndex: 'source_system', width: 100,
+                  render: (v: string) => v === 'makeup_approval' ? '审批补卡' : v },
                 { title: '备注', dataIndex: 'remark',
-                  render: (v: string | null) => v ?? '-' },
+                  render: (v: string | null, r) => r.revoked_at
+                    ? <Space direction="vertical" size={0}><Tag>已撤销</Tag><Text>{r.revoke_reason}</Text></Space>
+                    : <Space direction="vertical" size={0}>
+                      <Text>{v ?? '-'}</Text>
+                      {r.can_revoke && <Button type="link" size="small" onClick={() => revokeMakeup(detail.record.id, r)}>撤销补卡</Button>}
+                    </Space> },
               ]}
             />
             <Text strong>请假记录</Text>

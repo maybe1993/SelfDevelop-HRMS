@@ -26,6 +26,8 @@ class PunchRecord(Base, TimestampMixin):
     """一条打卡记录（来自外部系统或手工补录）。"""
 
     __tablename__ = "punch_record"
+
+    makeup_revocation: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     __table_args__ = (
         # 幂等的最后一道防线：同一外部系统的同一记录标识只能有一行
         UniqueConstraint("source_system", "external_id", name="uq_punch_record_source_external"),

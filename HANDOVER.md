@@ -1,5 +1,7 @@
 # 自研人事系统（SelfDevelop-HRMS）交接文档
 
+> **2026-11-06 审批补卡撤销已部署。** 运行 `revoke-66cd96e-20261106-r1`，迁移 `0029_makeup_revocation`。隔离 Safari 验证有原因撤销、重算恢复缺卡和员工回读。正式双账号只读完成。后端两种模式各 1198 项、前端 114 项通过。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[交付记录](docs/operations/makeup-revocation-2026-11-06.md)。
+
 > **2026-11-06 双日期补卡首批已部署。** 运行 `makeup-6be3a8d-20261106-r2`，迁移 `0028_assignment_basis`。已验证跨夜下班卡、审批入账、目标日报重算及正式双账号只读。后端两种模式各 1198 项、前端 114 项通过。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[交付记录](docs/operations/makeup-approval-2026-11-06.md)。
 
 > **2026-11-06 请假额度按实际年度分账已部署。** 运行 `quota-year-98661c5-20261106-r2`，迁移 `0028_assignment_basis`。跨年夜班额度可按实际发生年度分账，批准复核预占方案。后端两种模式各 1193 项、前端 114 项通过，Safari 隔离双账号及正式双账号只读验证完成。本轮 PASS / LIMITED-SCOPE。见[交付记录](docs/operations/leave-quota-year-2026-11-06.md)。
