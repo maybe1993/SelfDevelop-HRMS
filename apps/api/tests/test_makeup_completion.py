@@ -1,5 +1,5 @@
 """双日期补卡只在可信审批最终通过后生成打卡。"""
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -7,8 +7,12 @@ from sqlalchemy import select
 
 from app.models.approval import FlowInstance, FlowTemplate, FlowTemplateVersion
 from app.models.attendance import AttendancePeriod, AttendanceShift, DailyAttendance, MakeupRule, PunchRecord, ShiftSchedule
+from app.services import makeup_completion
 from app.services.day_policy_rules import DEFAULTS
-from app.services.makeup_completion import SOURCE, check_submission_deadline, complete_makeup, monthly_count_window
+from app.services.makeup_completion import (
+    SOURCE, check_submission_deadline, complete_makeup, current_period_window, monthly_count_window,
+    period_for_employee,
+)
 from tests.test_approval_completion import act, completion
 from tests.test_day_policies import BASE, enable
 from tests.test_hs01_scope import sample
@@ -33,9 +37,44 @@ def test_makeup_next_month_deadline_includes_last_day():
         check_submission_deadline(rule, date(2026, 12, 31), date(2027, 1, 1))
 
 
+def test_current_period_window_follows_submission_date():
+    period = SimpleNamespace(start_day=11, end_day=41, cross_month=True)
+    assert current_period_window(period, date(2027, 1, 10)) == (date(2026, 12, 11), date(2027, 1, 10))
+    assert current_period_window(period, date(2027, 1, 11)) == (date(2027, 1, 11), date(2027, 2, 10))
+    period = SimpleNamespace(start_day=31, end_day=61, cross_month=True)
+    with pytest.raises(ValueError, match='重叠'):
+        current_period_window(period, date(2026, 2, 28))
+    period = SimpleNamespace(start_day=11, end_day=20, cross_month=False)
+    with pytest.raises(ValueError, match='提交日不在'):
+        current_period_window(period, date(2026, 2, 21))
+
+
+def test_current_period_prefers_unique_match_and_respects_exclusions():
+    employee = SimpleNamespace(id=3, department_id=1, position_id=2)
+    default = SimpleNamespace(scope_type='all', is_default=True, exclude_employee_ids=None)
+    department = SimpleNamespace(scope_type='department', scope_values='[1]', is_default=False,
+                                 exclude_employee_ids=None)
+    position = SimpleNamespace(scope_type='position', scope_values='[2]', is_default=False,
+                               exclude_employee_ids=None)
+    assert period_for_employee([default, department], employee) is department
+    with pytest.raises(ValueError, match='多个适用'):
+        period_for_employee([default, department, position], employee)
+    department.exclude_employee_ids = '[3]'
+    assert period_for_employee([default, department], employee) is default
+    with pytest.raises(ValueError, match='请先设置'):
+        period_for_employee([department], employee)
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize('change', [None, 'paused', 'existing_card', 'legacy', 'locked'])
-async def test_approval_uses_explicit_target_and_preserves_existing_cards(completion, change):
+@pytest.mark.parametrize('change', [None, 'paused', 'existing_card', 'legacy', 'locked', 'period_replaced'])
+async def test_approval_uses_explicit_target_and_preserves_existing_cards(completion, change, monkeypatch):
+    capture = makeup_completion.capture_target
+
+    async def capture_with_fixed_submission(db, inst):
+        inst.created_at = datetime(2026, 11, 6, 4, tzinfo=timezone.utc)
+        await capture(db, inst)
+
+    monkeypatch.setattr(makeup_completion, 'capture_target', capture_with_fixed_submission)
     s = completion
     employee = s.people[0].id
     day = date(2026, 11, 2)
@@ -49,9 +88,14 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
         ShiftSchedule.employee_id == employee, ShiftSchedule.work_date == day))).scalar_one()
     shift.start_minute, shift.end_minute, shift.end_day_offset = 1320, 360, 1
     shift.break_start_minute, shift.break_end_minute = 180, 210
+    use_period = change == 'period_replaced'
+    period = AttendancePeriod(name='合成补卡考勤周期', scope_type='all')
+    if use_period:
+        s.db.add(period)
     s.db.add(MakeupRule(name='合成缺卡规则', is_default=True, allowed_types='缺卡',
                         monthly_limit=1, monthly_limit_start_day=2,
-                        deadline_mode='next_month_n_day', next_month_deadline_day=15))
+                        deadline_mode='current_month' if use_period else 'next_month_n_day',
+                        next_month_deadline_day=15))
     s.db.add(PunchRecord(employee_id=employee, work_date=day, punch_type='punch_in', punch_minute=1320,
                          source_system='synthetic', external_id='start', content_hash='a'*64))
     await s.db.commit()
@@ -79,12 +123,20 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
     if change == 'locked':
         s.db.add(AttendancePeriod(name='合成锁定周期', locked=True, scope_type='all'))
         await s.db.commit()
+    if use_period:
+        inst = await s.db.get(FlowInstance, iid)
+        assert inst.form_snapshot['_makeup_target']['period']['id'] == period.id
+        period.status = 'inactive'
+        s.db.add(AttendancePeriod(name='同日期新考勤周期', scope_type='all'))
+        await s.db.commit()
     assert not (await s.db.execute(select(PunchRecord).where(PunchRecord.source_system == SOURCE))).scalars().all()
     result = await act(s, iid)
     inst = await s.db.get(FlowInstance, iid, populate_existing=True)
     cards = (await s.db.execute(select(PunchRecord).order_by(PunchRecord.id))).scalars().all()
     if change:
         assert result.status_code == 409 and inst.status == 'pending', result.text
+        if use_period:
+            assert '考勤周期' in result.text
         assert [(r.punch_type, r.punch_minute) for r in cards] == (
             [('punch_in', 1320), ('punch_out', 1790)] if change == 'existing_card' else [('punch_in', 1320)])
         return

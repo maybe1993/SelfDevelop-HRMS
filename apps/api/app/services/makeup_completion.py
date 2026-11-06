@@ -77,7 +77,59 @@ def check_submission_deadline(rule, work_date, submitted):
         if submitted > deadline:
             raise ValueError(f'目标排班日的补卡已于 {deadline} 截止')
     else:
-        raise ValueError('当前考勤月时限尚未接入补卡，请联系HR核对')
+        raise ValueError('补卡时限设置无法核对，请联系HR')
+
+
+def current_period_window(period, submitted):
+    end_offset, end_index = divmod(period.end_day - 1, 31)
+    if (not 1 <= period.start_day <= 31 or not 1 <= period.end_day <= 62
+            or period.cross_month != bool(end_offset)):
+        raise ValueError('考勤周期的起止日期设置有误，请联系HR核对')
+    windows = []
+    for offset in (-1, 0):
+        start = month_boundary(submitted, period.start_day, offset)
+        end = month_boundary(submitted, end_index + 1, offset + end_offset)
+        if end < start:
+            raise ValueError('考勤周期的结束日早于开始日，请联系HR核对')
+        if start <= submitted <= end:
+            windows.append((start, end))
+    if len(windows) > 1:
+        raise ValueError('考勤周期的日期重叠，请联系HR核对')
+    if not windows:
+        raise ValueError('提交日不在已设置的考勤周期内，请联系HR核对')
+    return windows[0]
+
+
+def period_for_employee(periods, employee):
+    matching, defaults = [], []
+    for period in periods:
+        excluded = json.loads(period.exclude_employee_ids or '[]')
+        if not isinstance(excluded, list) or any(type(i) is not int for i in excluded):
+            raise ValueError('考勤周期的排除人员设置有误，请联系HR核对')
+        if employee.id in excluded:
+            continue
+        if period.is_default:
+            defaults.append(period)
+        if period.scope_type == 'employee_type' and not json.loads(period.scope_values or '[]'):
+            continue
+        if scoped(period, employee) and not period.is_default:
+            matching.append(period)
+    choices = matching or defaults
+    if len(choices) > 1:
+        raise ValueError('有多个适用的考勤周期，请联系HR核对')
+    if not choices:
+        raise ValueError('请先设置员工适用的考勤周期')
+    return choices[0]
+
+
+async def current_period_basis(db, employee, work_date, submitted):
+    periods = (await db.execute(select(AttendancePeriod).where(
+        AttendancePeriod.status == 'active'))).scalars().all()
+    period = period_for_employee(periods, employee)
+    start, end = current_period_window(period, submitted)
+    if not start <= work_date <= end:
+        raise ValueError(f'只能补当前考勤周期（{start} 至 {end}）内的排班')
+    return {'id': period.id, 'start': str(start), 'end': str(end)}
 
 
 async def target(db, inst, detail, employee):
@@ -111,7 +163,11 @@ async def target(db, inst, detail, employee):
     if rule.reasons and note not in json.loads(rule.reasons):
         raise ValueError('请填写补卡规则中允许的原因')
     submitted = inst.created_at.astimezone(SHANGHAI).date()
-    check_submission_deadline(rule, day, submitted)
+    period_basis = None
+    if rule.deadline_mode == 'current_month':
+        period_basis = await current_period_basis(db, employee, day, submitted)
+    else:
+        check_submission_deadline(rule, day, submitted)
 
     await require_unlocked_period(db, employee)
 
@@ -154,6 +210,7 @@ async def target(db, inst, detail, employee):
         'work_date': str(day), 'actual_date': str(actual), 'minute': value,
         'version_id': version.id, 'version_digest': version.digest, 'event_id': event.id,
         'rule_id': rule.id, 'rule_revision': rule.updated_at.isoformat(),
+        **({'period': period_basis} if period_basis is not None else {}),
         'shift_digest': digest([spans, sorted((str(d), shift.id) for d, shift in rows),
                                [(seg.start_minute, seg.end_minute, seg.kind) for seg in shifts[0].segments]]),
         'cards_digest': digest(sorted([c.id, str(c.work_date), c.punch_type, c.punch_minute,
@@ -222,7 +279,7 @@ async def complete_makeup(db, inst):
     except (ValueError, TypeError, KeyError) as exc:
         raise CompletionError(str(exc)) from exc
     if current != basis:
-        raise CompletionError('补卡方案、排班或打卡资料已变化，请驳回后重新核对')
+        raise CompletionError('补卡方案、考勤周期、排班或打卡资料已变化，请驳回后重新核对')
     row = PunchRecord(employee_id=employee.id, work_date=date.fromisoformat(basis['work_date']),
                       punch_type=detail['punch_type'], punch_minute=basis['minute'],
                       source_system=SOURCE, external_id=source, content_hash=expected,

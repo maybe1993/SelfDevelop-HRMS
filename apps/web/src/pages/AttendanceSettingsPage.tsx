@@ -11,7 +11,7 @@ import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNo
 import { useCallback, useEffect, useState } from 'react'
 import {
   App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch,
-  Table, Tabs, Tag,
+  Table, Tabs, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -1082,7 +1082,7 @@ export default function AttendanceSettingsPage() {
               <Form.Item name="deadline_mode" label="补卡时限">
                 <Select options={[
                   { value: 'natural_days', label: '可申请过去 N 自然日的补卡' },
-                  { value: 'current_month', label: '仅允许申请当前考勤月的卡（尚未接入）' },
+                  { value: 'current_month', label: '仅允许补当前考勤周期内的卡' },
                   { value: 'next_month_n_day', label: '可在次月 N 日前申请补卡' },
                 ]} />
               </Form.Item>
@@ -1093,6 +1093,11 @@ export default function AttendanceSettingsPage() {
                       <Form.Item name="defer_days_limit" label="N（自然日）" extra="0 = 不限">
                         <InputNumber min={0} max={365} style={{ width: '100%' }} />
                       </Form.Item>
+                    )}
+                    {getFieldValue('deadline_mode') === 'current_month' && (
+                      <Typography.Text type="secondary">
+                        提交日和排班日期必须在员工同一个考勤周期内。请先设置员工适用的考勤周期。
+                      </Typography.Text>
                     )}
                     {getFieldValue('deadline_mode') === 'next_month_n_day' && (
                       <Form.Item name="next_month_deadline_day" label="次月 N 日前"
