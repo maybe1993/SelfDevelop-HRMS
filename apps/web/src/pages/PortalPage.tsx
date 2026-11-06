@@ -18,7 +18,7 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { newRequestId } from '../utils/request-id'
 import {
-  portalApi,
+  portalApi, makeupTargetText,
   type MyAttendanceSummary,
   type MyContract,
   type MyPayslip,
@@ -242,6 +242,7 @@ export default function PortalPage() {
       detail.hours = values.comp_hours != null ? Number(values.comp_hours) : undefined
     } else if (t === 'punch_correction') {
       detail.date = values.punch_date ? String(values.punch_date) : undefined
+      detail.work_date = values.punch_work_date ? String(values.punch_work_date) : undefined
       detail.punch_type = String(values.punch_type ?? 'punch_in')
       detail.time = values.punch_time ? String(values.punch_time) : undefined
     }
@@ -380,6 +381,7 @@ export default function PortalPage() {
               ? ` · ${((t as unknown as { need_all_or?: string }).need_all_or === 'all' ? '会签' : '多人')}${(t as unknown as { group_pending?: number }).group_pending} 人待审`
               : ''}
           </Text>
+          {t.business_type === 'makeup' && <Text type="secondary">{makeupTargetText(t.form)}</Text>}
         </Space>
       ),
     },
@@ -449,7 +451,10 @@ export default function PortalPage() {
     },
     {
       title: '状态', dataIndex: 'status', width: 90,
-      render: (s: string) => {
+      render: (s: string, r) => {
+        if (s === 'approved' && r.business_type === 'makeup') {
+          return r.makeup_applied ? <Tag color="green">已补入打卡</Tag> : <Tag color="orange">已通过，待 HR 核对</Tag>
+        }
         const m = FLOW_TAG[s] ?? { color: 'default', text: s }
         return <Tag color={m.color}>{m.text}</Tag>
       },
@@ -1049,7 +1054,10 @@ export default function PortalPage() {
               if (t === 'punch_correction') {
                 return (
                   <Space size={12}>
-                    <Form.Item name="punch_date" label="补卡日期" rules={[{ required: true, message: '请填写补卡日期' }]}>
+                    <Form.Item name="punch_work_date" label="排班日期" rules={[{ required: true, message: '请填写要补的班次日期' }]}>
+                      <Input type="date" />
+                    </Form.Item>
+                    <Form.Item name="punch_date" label="实际打卡日期" rules={[{ required: true, message: '请填写实际打卡日期' }]}>
                       <Input type="date" />
                     </Form.Item>
                     <Form.Item name="punch_type" label="补卡类型" initialValue="punch_in">

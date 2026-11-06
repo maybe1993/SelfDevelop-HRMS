@@ -403,6 +403,8 @@ async def create_makeup_rule(
     payload: MakeupRuleIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     await validate_settings_people(db, principal, payload)
     row = MakeupRule(
         name=payload.name, is_default=payload.is_default,
@@ -428,6 +430,8 @@ async def update_makeup_rule(
     rule_id: int, payload: MakeupRuleIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(MakeupRule, rule_id)
     if row is None:
         raise NotFound(MESSAGE)
@@ -498,6 +502,8 @@ async def list_periods(db: DbSession, principal: CurrentPrincipal) -> list[dict]
 @router.post("/periods", status_code=201)
 async def create_period(payload: PeriodIn, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     await validate_settings_people(db, principal, payload)
     row = AttendancePeriod(
         name=payload.name, start_day=payload.start_day, end_day=payload.end_day,
@@ -521,6 +527,8 @@ async def update_period(
     period_id: int, payload: PeriodIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(AttendancePeriod, period_id)
     if row is None:
         raise NotFound(MESSAGE)
@@ -551,6 +559,8 @@ async def lock_period(
 ) -> dict:
     """锁定周期（运行态）：锁定后按配置限制单据申请。幂等。"""
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(AttendancePeriod, period_id)
     if row is None:
         raise NotFound(MESSAGE)
@@ -566,6 +576,8 @@ async def unlock_period(
     period_id: int, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(AttendancePeriod, period_id)
     if row is None:
         raise NotFound(MESSAGE)

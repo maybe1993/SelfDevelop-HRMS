@@ -13,6 +13,8 @@ def canonical_hash(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
 async def persist_import(db,payload,mapping,*,access=None,submitted_by=None):
+    if payload.source_system.strip().casefold()=='makeup_approval':
+        raise ApiError('IMPORT_SOURCE_RESERVED','补卡审批来源由系统生成，请使用实际导入来源',422)
     if payload.mapping_version!='v1':raise ApiError('IMPORT_MAPPING_INVALID','暂不支持这个字段对应版本，请使用v1',422)
     if not payload.source_system.strip() or not payload.client_batch_no.strip():
         raise ApiError('IMPORT_INPUT_INVALID','来源和批次号不能为空',422)

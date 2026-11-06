@@ -22,7 +22,7 @@ RANK={'company':0,'department':1,'position':2,'employee':3}
 DEFAULTS={'timezone':'Asia/Shanghai','claim_mode':'provided_work_date','day_type_basis':'attribution_day',
           'round_basis':'per_day','period_basis':'attribution_day','conflict_action':'block','boundary_time':'00:00'}
 SUPPORTED={'overtime_approval':['start_day'],'schedule':['schedule_day'],'punch':['provided_work_date'],
-           'leave_attendance':['schedule_day'],'leave_quota':['actual_year_split']}
+           'leave_attendance':['schedule_day'],'leave_quota':['actual_year_split'],'makeup':['schedule_day']}
 
 
 def catalog():

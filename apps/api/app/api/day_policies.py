@@ -95,6 +95,7 @@ async def preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
   'punch': '重算时核对相邻有效排班及明确归属的打卡',
   'leave_attendance': '重算时核对相邻有效排班，已批准请假与班次净工作时间重合的部分记在排班日，假期额度按额度规则另算',
   'leave_quota': '按请假开始日期核对方案。匹配后，跨年时段按实际发生年度分账，审批时复核预占依据',
+  'makeup': '按目标排班日期匹配方案。批准时复核实际日期时间、已有卡片及补卡规则',
  }
  explanation = explanations.get(payload.scenario, '重算时核对当前资料')
  return {'selected':out(*chosen) if chosen else None,'reason':'仅核对归属方案；'+explanation+'。按当前档案匹配，不包含下级部门，不还原历史任职；停止的高优先级方案不回落' if chosen else '没有匹配的已接入方案，不自动启用或覆盖旧规则'}

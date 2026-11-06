@@ -1,0 +1,208 @@
+"""明确排班日的缺侧补卡，与最终审批共用事务。"""
+import json
+from datetime import date, datetime, timedelta
+from types import SimpleNamespace
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+
+from app.models.attendance import AttendancePeriod, AttendanceShift, MakeupRule, PunchRecord, ShiftSchedule
+from app.models.system import Employee, User
+from app.services import day_assignment, day_policies, day_policy_rules
+from app.services.approval_completion import CompletionError
+from app.services.attendance_freshness import lock_sources
+from app.services.request_contract import RESERVED, minute, normalize_detail, payload_hash
+from app.services.rule_versions import digest
+from app.services.shift_definition import shift_from_row
+
+SOURCE = 'makeup_approval'
+SHANGHAI = ZoneInfo('Asia/Shanghai')
+SCOPE_FIELDS = {'employee': 'id', 'position': 'position_id', 'department': 'department_id'}
+
+
+def scoped(row, employee):
+    if row.scope_type == 'all':
+        return True
+    field = SCOPE_FIELDS.get(row.scope_type)
+    if field is None:
+        raise ValueError('补卡规则或锁定周期的适用范围暂无法核对')
+    ids = json.loads(row.scope_values or '[]')
+    if not isinstance(ids, list) or any(type(i) is not int for i in ids):
+        raise ValueError('补卡适用范围资料格式有误')
+    return getattr(employee, field) in ids
+
+
+async def rule_for(db, employee):
+    rules = (await db.execute(select(MakeupRule).where(MakeupRule.status == 'active'))).scalars().all()
+    ranked = {rank: [] for rank in range(4)}
+    for row in rules:
+        if scoped(row, employee):
+            ranked[day_policy_rules.RANK.get(row.scope_type, 0)].append(row)
+        elif row.is_default:
+            ranked[0].append(row)
+    for rank in reversed(ranked):
+        if len(ranked[rank]) > 1:
+            raise ValueError('同级补卡规则有冲突，请先核对适用范围')
+        if ranked[rank]:
+            return ranked[rank][0]
+    raise ValueError('请先设置适用的补卡规则')
+
+
+async def target(db, inst, detail, employee):
+    day = date.fromisoformat(detail['work_date'])
+    actual = date.fromisoformat(detail['date'])
+    clock = minute(detail['time'])
+    value = (actual - day).days * 1440 + clock
+    now = datetime.now(SHANGHAI)
+    if day == date.min:
+        raise ValueError('排班日期无法核对，请检查年月日')
+    if (actual, clock) > (now.date(), now.hour * 60 + now.minute):
+        raise ValueError('不能补未来的打卡')
+    chosen = day_policy_rules.choose(await day_policies.active(db), employee, day, 'makeup')
+    if chosen is None:
+        raise ValueError('目标排班日没有启用补卡归属方案，请联系HR核对')
+    version, event = chosen
+    if event.action == 'stopped':
+        raise ValueError('目标排班日的补卡归属方案已暂停')
+    await day_policies.references(db, version.snapshot)
+    rule = await rule_for(db, employee)
+    if not rule.allow_makeup:
+        raise ValueError('当前补卡规则不允许补卡')
+    allowed = set((rule.allowed_types or '').replace('，', ',').split(',')) - {''}
+    if allowed and '缺卡' not in {part.strip() for part in allowed}:
+        raise ValueError('当前补卡规则不允许补缺卡')
+    if (rule.belong_mode != 'schedule_day' or rule.deadline_mode != 'natural_days'
+            or rule.monthly_limit_start_day not in (None, 1)):
+        raise ValueError('当前补卡规则含尚未支持的归属、时限或计次周期，请联系HR')
+    note = detail.get('note', '').strip()
+    if rule.require_reason and not note:
+        raise ValueError('请填写补卡原因')
+    if rule.reasons and note not in json.loads(rule.reasons):
+        raise ValueError('请填写补卡规则中允许的原因')
+    submitted = inst.created_at.astimezone(SHANGHAI).date()
+    if rule.defer_days_limit and (submitted - day).days > rule.defer_days_limit:
+        raise ValueError('目标排班日已超过补卡期限')
+
+    periods = (await db.execute(select(AttendancePeriod).where(
+        AttendancePeriod.status == 'active', AttendancePeriod.locked.is_(True)))).scalars().all()
+    for period in periods:
+        excluded = json.loads(period.exclude_employee_ids or '[]')
+        if employee.id not in excluded and (scoped(period, employee) or period.is_default):
+            raise ValueError('员工有适用的考勤周期处于锁定状态，请联系HR核对')
+
+    dates = [day + timedelta(days=offset) for offset in (-1, 0, 1)]
+    rows = (await db.execute(select(ShiftSchedule.work_date, AttendanceShift).join(
+        AttendanceShift, AttendanceShift.id == ShiftSchedule.shift_id).where(
+        ShiftSchedule.employee_id == employee.id, ShiftSchedule.work_date.in_(dates)))).all()
+    if len(rows) != 3 or any(shift.status != 'active' for _, shift in rows):
+        raise ValueError('请先补齐目标排班日及前后相邻日期的有效排班')
+    shifts = {(d - day).days: shift_from_row(shift) for d, shift in rows}
+    spans = day_assignment.schedule_spans(shifts)
+    if not spans[0] or not any(start <= value <= end for start, end in spans[0]):
+        raise ValueError('实际打卡时间不在指定排班的起止范围内')
+    if rule.work_time_only and not any(seg.kind == 'work' and seg.start_minute <= value <= seg.end_minute
+                                       for seg in shifts[0].segments):
+        raise ValueError('实际打卡时间不在指定排班的工作时段内')
+    if any(start <= value <= end for offset in (-1, 1) for start, end in spans[offset]):
+        raise ValueError('实际打卡时间也落入相邻班次，不能自动补卡')
+    cards = (await db.execute(select(PunchRecord).where(
+        PunchRecord.employee_id == employee.id, PunchRecord.work_date.in_(dates)))).scalars().all()
+    groups = {offset: [card for card in cards if card.work_date == day + timedelta(days=offset)]
+              for offset in (-1, 0, 1)}
+    if any(card.punch_type == detail['punch_type'] for card in groups[0]):
+        raise ValueError('目标排班已有同侧打卡，请联系HR核对原卡')
+    if len(groups[0]) != 1:
+        raise ValueError('首批只支持已有一侧打卡的缺卡情况，请联系HR核对')
+    if any(offset * 1440 + card.punch_minute == value for offset in (-1, 1) for card in groups[offset]):
+        raise ValueError('同一实际时刻已有相邻日期的打卡，请联系HR核对')
+    groups[0].append(SimpleNamespace(punch_type=detail['punch_type'], punch_minute=value))
+    day_assignment.punch_frames(groups)
+    month = day.replace(day=1)
+    approved = (await db.execute(select(PunchRecord.work_date).where(
+        PunchRecord.employee_id == employee.id, PunchRecord.source_system == SOURCE,
+        PunchRecord.work_date >= month, PunchRecord.work_date < (month + timedelta(days=32)).replace(day=1)))).scalars().all()
+    if (rule.daily_limit and approved.count(day) >= rule.daily_limit
+            or rule.monthly_limit and len(approved) >= rule.monthly_limit):
+        raise ValueError('该排班日或月份已达到补卡次数上限')
+    return {
+        'work_date': str(day), 'actual_date': str(actual), 'minute': value,
+        'version_id': version.id, 'version_digest': version.digest, 'event_id': event.id,
+        'rule_id': rule.id, 'rule_revision': rule.updated_at.isoformat(),
+        'shift_digest': digest([spans, sorted((str(d), shift.id) for d, shift in rows),
+                               [(seg.start_minute, seg.end_minute, seg.kind) for seg in shifts[0].segments]]),
+        'cards_digest': digest(sorted([c.id, str(c.work_date), c.punch_type, c.punch_minute,
+                                       c.content_hash, c.manually_corrected] for c in cards)),
+    }
+
+
+async def verified_request(db, inst):
+    await lock_sources(db)
+    form = inst.form_snapshot or {}
+    meta = form.get('_request') or {}
+    try:
+        source = str(UUID(meta['source_id']))
+        owner = meta['owner_employee_id']
+        detail = normalize_detail('makeup', {k: v for k, v in form.items()
+                                             if k not in RESERVED and not k.startswith('_')})
+        if (meta.get('version') != 1 or type(owner) is not int
+                or owner != form.get('applicant_employee_id')
+                or inst.business_id != f'myreq-{source}'
+                or not inst.idempotency_key.startswith(('myreq:v1:', 'myreq:legacy:'))
+                or payload_hash('makeup', form.get('title'), detail, owner)
+                != meta.get('last_payload_hash', meta.get('payload_hash'))):
+            raise ValueError('原补卡申请来源或内容无法核对')
+        user = (await db.execute(select(User).where(User.id == inst.applicant_id).with_for_update()
+                                 .execution_options(populate_existing=True))).scalar_one_or_none()
+        employee = (await db.execute(select(Employee).where(Employee.id == owner).with_for_update()
+                                     .execution_options(populate_existing=True))).scalar_one_or_none()
+        if (not user or user.status != 'active' or user.employee_id != owner
+                or not employee or employee.status not in ('active', 'probation')):
+            raise ValueError('员工或申请账号资料已变化，请联系HR核对')
+        return source, employee, detail
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise CompletionError(f'补卡申请无法核对：{exc}') from exc
+
+
+async def capture_target(db, inst):
+    if inst.business_type != 'makeup' or not (inst.form_snapshot or {}).get('work_date'):
+        return
+    _, employee, detail = await verified_request(db, inst)
+    try:
+        basis = await target(db, inst, detail, employee)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise CompletionError(str(exc)) from exc
+    inst.form_snapshot = dict(inst.form_snapshot, _makeup_target=basis)
+
+
+async def complete_makeup(db, inst):
+    form = inst.form_snapshot or {}
+    basis = form.get('_makeup_target')
+    if not basis or not form.get('work_date'):
+        raise CompletionError('原补卡申请缺少明确的排班日期或核对依据，请由HR核对后重新发起')
+    source, employee, detail = await verified_request(db, inst)
+    expected = digest([employee.id, detail, basis])
+    prior = (await db.execute(select(PunchRecord).where(
+        PunchRecord.source_system == SOURCE, PunchRecord.external_id == source))).scalar_one_or_none()
+    if prior is not None:
+        if (prior.manually_corrected and (form.get('_makeup_result') or {}).get('punch_id') == prior.id
+                and (prior.employee_id, str(prior.work_date), prior.punch_type, prior.punch_minute, prior.content_hash)
+                == (employee.id, basis['work_date'], detail['punch_type'], basis['minute'], expected)):
+            return prior
+        raise CompletionError('已有补卡记录与原申请不一致，不能覆盖')
+    if inst.status != 'pending' or form.get('_makeup_result'):
+        raise CompletionError('原补卡生效结果无法核对，不自动补写历史')
+    try:
+        current = await target(db, inst, detail, employee)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise CompletionError(str(exc)) from exc
+    if current != basis:
+        raise CompletionError('补卡方案、排班或打卡资料已变化，请驳回后重新核对')
+    row = PunchRecord(employee_id=employee.id, work_date=date.fromisoformat(basis['work_date']),
+                      punch_type=detail['punch_type'], punch_minute=basis['minute'],
+                      source_system=SOURCE, external_id=source, content_hash=expected,
+                      manually_corrected=True, remark='审批通过补卡')
+    db.add(row)
+    await db.flush()
+    inst.form_snapshot = dict(form, _makeup_result={'punch_id': row.id})
+    return row

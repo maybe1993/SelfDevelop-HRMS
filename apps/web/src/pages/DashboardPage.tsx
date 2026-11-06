@@ -13,7 +13,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { orgApi } from '../api/client'
-import { portalApi, type TodoItem } from '../api/portal'
+import { makeupTargetText, portalApi, type TodoItem } from '../api/portal'
 import { LoadingSkeleton, PageHeader } from '../components/States'
 import type { CurrentUser } from '../api/client'
 
@@ -175,6 +175,9 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           起止：{String(t.form.start_date ?? '')} {String(t.form.start_time ?? '')} 至 {String(t.form.end_date ?? '')} {String(t.form.end_time ?? '')}；按规则计算 {t.form.days} 天
                         </Text>
+                      )}
+                      {t.business_type === 'makeup' && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>{makeupTargetText(t.form)}</Text>
                       )}
                       {typeof t.form?.note === 'string' && (
                         <Text type="secondary" style={{ fontSize: 12 }}>说明：{t.form.note}</Text>

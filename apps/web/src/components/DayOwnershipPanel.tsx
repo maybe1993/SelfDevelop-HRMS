@@ -49,16 +49,17 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
   }
   const change = (r: Version) => {
     const kind = r.state === 'enabled' ? 'stopped' : 'enabled'
-    const quota = r.snapshot.scenario === 'leave_quota'
+    const approval = ['leave_quota', 'makeup'].includes(r.snapshot.scenario)
     const effects: Record<string, string> = {
       overtime_approval: '开始日审批加班须与另行启用的加班交集规则一致。',
       leave_attendance: '已批准请假与班次净工作时间重合的部分记在排班日。须有前后相邻有效排班，重叠请假只计一次，假期额度按额度规则另算。',
       leave_quota: '按请假开始日期匹配整单方案，按请假工时实际发生的年度扣额度。待审批申请会复核预占时的版本，已入账额度保留原凭据。',
+      makeup: '按目标排班日期匹配，批准时复核实际打卡时间、缺卡情况和补卡规则。补入打卡后须重算考勤。',
       schedule: '按排班日期核对，须有前后相邻有效排班。',
       punch: '须有前后相邻有效排班。打卡方案另查跨日卡片冲突，原始卡保留。',
     }
     const effect = effects[r.snapshot.scenario]
-    modal.confirm({ title: kind === 'enabled' ? (quota ? '启用此请假额度分年方案？' : '将此归属方案用于主动重算？') : '暂停此归属版本？', content: `${r.snapshot.name}，版本${r.version}，${r.effective_from}至${r.effective_to}，${scopeLabel(r.snapshot)}。${effect}新版本从明确开始日接替旧版，旧版不自动复活；暂停后不回落低优先级。${quota ? '' : '旧结果需主动重算，工资不自动改写。'}`, okText: kind === 'enabled' ? (quota ? '确认启用' : '确认用于重算') : '确认暂停', cancelText: '返回', onOk: async () => {
+    modal.confirm({ title: kind === 'enabled' ? (approval ? '启用此归属方案？' : '将此归属方案用于主动重算？') : '暂停此归属版本？', content: `${r.snapshot.name}，版本${r.version}，${r.effective_from}至${r.effective_to}，${scopeLabel(r.snapshot)}。${effect}新版本从明确开始日接替旧版，旧版不自动复活；暂停后不回落低优先级。${approval ? '' : '旧结果需主动重算，工资不自动改写。'}`, okText: kind === 'enabled' ? (approval ? '确认启用' : '确认用于重算') : '确认暂停', cancelText: '返回', onOk: async () => {
       try { await api.post(`${base}/${r.id}/${kind}`, { expected_digest: r.digest, expected_event_id: r.event_id }); await load() }
       catch (e) { message.error(e instanceof Error ? e.message : '状态未保存，请核对'); throw e }
     } })
@@ -76,8 +77,8 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
       <Alert type="info" message="人员优先于职位，职位优先于直属部门，再到明确的公司默认。同级冲突暂停，空范围不代表全公司。范围依据当前档案，尚未还原历史任职。版本只追加，不覆盖已用记录。" />
       {error ? <ErrorState error={error} onRetry={() => void load()} /> : !canManage ? <p>方案管理需要全公司考勤管理范围；此处仅展示通用说明。</p> : <Table rowKey="id" size="small" style={{ marginTop: 12 }} dataSource={rows} pagination={{ pageSize: 10 }} columns={[
         { title: '方案', render: (_, r) => `${r.snapshot.name}，版本${r.version}` }, { title: '场景', render: (_, r) => scenes.find(s => s.key === r.snapshot.scenario)?.name }, { title: '归属方式', render: (_, r) => label(r.snapshot.method) }, { title: '范围', render: (_, r) => scopeLabel(r.snapshot) }, { title: '日期', render: (_, r) => `${r.effective_from}至${r.effective_to}` },
-        { title: '状态', render: (_, r) => r.replacement_from ? `自${r.replacement_from}被新版接替，原日期之前仍按旧版核对` : r.state === 'enabled' ? (r.snapshot.scenario === 'leave_quota' ? '已启用，按申请开始日期匹配' : '已确认用于重算，仍需匹配业务规则') : r.state === 'stopped' ? '已暂停，不自动回落' : '仅保存，未用于计算' },
-        { title: '操作', render: (_, r) => <Space wrap><Button onClick={() => edit(r)}>复制为新版本</Button><Button disabled={!r.consumer_supported || !canPublish || !!r.replacement_from} onClick={() => change(r)}>{r.state === 'enabled' ? '暂停版本' : r.snapshot.scenario === 'leave_quota' ? '启用方案' : '用于重算'}</Button></Space> },
+        { title: '状态', render: (_, r) => r.replacement_from ? `自${r.replacement_from}被新版接替，原日期之前仍按旧版核对` : r.state === 'enabled' ? (r.snapshot.scenario === 'leave_quota' ? '已启用，按申请开始日期匹配' : r.snapshot.scenario === 'makeup' ? '已启用，按目标排班日期匹配' : '已确认用于重算，仍需匹配业务规则') : r.state === 'stopped' ? '已暂停，不自动回落' : '仅保存，未用于计算' },
+        { title: '操作', render: (_, r) => <Space wrap><Button onClick={() => edit(r)}>复制为新版本</Button><Button disabled={!r.consumer_supported || !canPublish || !!r.replacement_from} onClick={() => change(r)}>{r.state === 'enabled' ? '暂停版本' : ['leave_quota', 'makeup'].includes(r.snapshot.scenario) ? '启用方案' : '用于重算'}</Button></Space> },
       ]} />}
       {canManage && <Form form={previewForm} layout="inline" initialValues={{ work_date: dayjs().format('YYYY-MM-DD'), scenario: 'overtime_approval' }}>
         <Form.Item name="employee_id" label="核对员工" rules={[{ required: true }]}><Select aria-label="核对员工" style={{ width: 180 }} options={employees.map(p => ({ value: p.id, label: p.name }))} /></Form.Item>

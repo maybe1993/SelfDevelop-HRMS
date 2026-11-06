@@ -57,6 +57,16 @@ async def _finish_advance(db, inst, result):
         raise ApiError("APPROVAL_NOT_APPLIED", str(exc), status=409)
 
 
+async def _capture_makeup_target(db, inst):
+    from app.services.approval_completion import CompletionError
+    from app.services.makeup_completion import capture_target
+    try:
+        await capture_target(db, inst)
+    except CompletionError as exc:
+        await db.rollback()
+        raise ApiError("MAKEUP_TARGET_INVALID", str(exc), status=409) from exc
+
+
 async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Employee:
     """员工自助的统一前置：有 portal:access 权限 + 会话关联员工。
 
@@ -247,6 +257,7 @@ async def create_request(
     await db.flush()
 
     await apply_leave_usage(db, 'reserve', inst)
+    await _capture_makeup_target(db, inst)
     form = dict(inst.form_snapshot)
     if business_type == 'leave':
         metadata = dict(form['_request'])
@@ -291,6 +302,7 @@ async def create_request(
         "instance_id": inst.id, "status": inst.status,
         "message": "申请已提交，等待审批。" if inst.status == "pending"
         else ("申请已自动通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave"
+              else "申请已自动通过并补入打卡；考勤需重新计算。" if inst.business_type == "makeup"
               else "申请已提交（流程自动通过）。"),
         "idempotent": False,
     }
@@ -310,6 +322,7 @@ async def my_requests(
         "instance_id": r.id, "business_type": r.business_type,
         "title": (r.form_snapshot or {}).get("title", ""),
         "leave_days": (r.form_snapshot or {}).get('days') if r.business_type == 'leave' and (r.form_snapshot or {}).get('_leave_charge') else None,
+        **({"makeup_applied": bool((r.form_snapshot or {}).get('_makeup_result'))} if r.business_type == 'makeup' else {}),
         "status": r.status, "submitted_at": r.created_at.isoformat()
         if r.created_at else None,
     } for r in rows]
@@ -538,6 +551,8 @@ async def act_on_todo(
         msg = "已通过，流程结束。"
     if inst.status == "approved" and inst.business_type == "leave":
         msg = "已通过并生成请假记录；考勤需重新计算。"
+    elif inst.status == "approved" and inst.business_type == "makeup":
+        msg = "已通过并补入打卡；考勤需重新计算。"
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": msg,
@@ -689,6 +704,7 @@ async def resubmit_request(
                       request_type=inst.business_type, title=title, _request=metadata)
     inst.form_snapshot = normalized
     await apply_leave_usage(db, 'reserve', inst)
+    await _capture_makeup_target(db, inst)
     normalized = dict(inst.form_snapshot)
     metadata = dict(normalized['_request'])
     business = {k: v for k, v in normalized.items() if k not in RESERVED and not k.startswith('_')}
@@ -760,7 +776,9 @@ async def resubmit_request(
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": "申请已重新提交。" if inst.status != "approved" else (
-            "申请已通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave" else "申请已通过。"),
+            "申请已通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave"
+            else "申请已通过并补入打卡；考勤需重新计算。" if inst.business_type == "makeup"
+            else "申请已通过。"),
     }
 
 

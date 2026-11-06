@@ -830,7 +830,9 @@ async def daily_record_detail(
         "punches": [{
             "id": p.id,
             "punch_type": "上班" if p.punch_type == "punch_in" else "下班",
-            "time": (_fmt_relative_minute(p.punch_minute) if r.day_ownership_basis or r.overtime_basis and r.overtime_basis.get("ownership") else _fmt_minute(p.punch_minute)),
+            "time": (_fmt_relative_minute(p.punch_minute) if p.source_system == "makeup_approval"
+                     or r.day_ownership_basis or r.overtime_basis and r.overtime_basis.get("ownership")
+                     else _fmt_minute(p.punch_minute)),
             "source_system": p.source_system,
             "manually_corrected": p.manually_corrected,
             "remark": p.remark,

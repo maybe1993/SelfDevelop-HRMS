@@ -30,6 +30,7 @@ export interface MyAttendanceSummary {
 
 export interface MyRequest {
   leave_days?: string | null
+  makeup_applied?: boolean
   instance_id: number
   business_type: string
   title: string
@@ -58,6 +59,12 @@ export interface TodoItem {
   applicant_id: number
   form: Record<string, unknown>
   submitted_at: string | null
+}
+
+export function makeupTargetText(form: TodoItem['form']): string {
+  if (typeof form.work_date !== 'string') return '旧申请缺少排班日期，请由 HR 核对'
+  const kind = form.punch_type === 'punch_out' ? '下班卡' : '上班卡'
+  return `排班日期 ${form.work_date}，实际打卡 ${String(form.date ?? '')} ${String(form.time ?? '')}（${kind}）`
 }
 
 export interface MyContract {

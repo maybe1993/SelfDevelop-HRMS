@@ -83,9 +83,20 @@ class CompensatoryDetail(DatedDetail):
 class MakeupDetail(DatedDetail):
     punch_type: Literal['punch_in','punch_out']
     time: str
+    work_date: date | None = None
+    @field_validator('work_date',mode='before')
+    @classmethod
+    def exact_work_date(cls,v):return None if v is None else DateRange.exact_date(v)
     @field_validator('time')
     @classmethod
     def valid_time(cls,v):minute(v);return v
+    @model_validator(mode='after')
+    def valid_target(self):
+        if self.work_date is not None:
+            offset=(self.date-self.work_date).days
+            if offset not in (0,1) or (offset and self.punch_type!='punch_out'):
+                raise ValueError('实际日期须为排班当天，跨夜下班卡可选次日')
+        return self
 
 SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail}
 LABELS={'start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','destination':'目的地','note':'说明'}
@@ -118,6 +129,8 @@ def normalize_detail(kind,detail):
     for key,v in obj.model_dump().items():
         if isinstance(v,Decimal):out[key]=format(v.normalize(),'f')
     if out.get('note') is None:out.pop('note',None)
+    if kind == 'makeup' and out.get('work_date') is None:
+        out.pop('work_date',None)
     return out
 
 def payload_hash(kind,title,detail,employee_id):
