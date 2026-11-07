@@ -67,5 +67,11 @@ async def action(db,*,version_id,kind,checksum,expected,actor):
    x,y=a.snapshot,b.snapshot
    if a.plan_id==b.plan_id or x['scenario']!=y['scenario'] or x['scope_type']!=y['scope_type'] or a1>b2 or b1>a2:continue
    if x['scope_type']=='company' or set(x['scope_values']) & set(y['scope_values']):raise ValueError('同场景、同级范围和日期已有其他归属方案；本次未启用')
+ from app.services.attendance_locks import protect_policy
+ await protect_policy(db,row.snapshot,row.effective_from,row.effective_to)
+ # 新版本会从开始日接替同方案的旧范围，须同时保护被接替的锁定期间。
+ for old in versions:
+  if old.plan_id==row.plan_id and old.id!=row.id and old.effective_to>=row.effective_from:
+   await protect_policy(db,old.snapshot,row.effective_from,old.effective_to)
  event=AttendanceDayEvent(version_id=row.id,action=kind,actor_id=actor);db.add(event);await db.flush()
  return row,event,False

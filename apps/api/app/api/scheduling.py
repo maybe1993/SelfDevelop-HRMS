@@ -176,6 +176,9 @@ async def _create_or_replace_shift(
     else:
         row = AttendanceShift(code=payload.code, name=payload.name)
 
+    if replace_id is not None:
+        from app.services.attendance_locks import protect_shift
+        await protect_shift(db, replace_id)
     row.name = payload.name
     row.start_minute = payload.start_minute
     row.end_minute = payload.end_minute
@@ -239,6 +242,8 @@ async def delete_shift(
 
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
+    from app.services.attendance_locks import protect_shift
+    await protect_shift(db, shift_id)
     row = await db.get(AttendanceShift, shift_id)
     if row is None:
         raise NotFound("班次不存在")
@@ -257,6 +262,8 @@ async def enable_shift(
 
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
+    from app.services.attendance_locks import protect_shift
+    await protect_shift(db, shift_id)
     row = await db.get(AttendanceShift, shift_id)
     if row is None:
         raise NotFound("班次不存在")
@@ -305,6 +312,8 @@ async def recalculate(
         emp_stmt = emp_stmt.where(Employee.id.in_(payload.employee_ids))
     employees = (await db.execute(emp_stmt)).scalars().all()
     await access.require_ids(db, [e.id for e in employees])
+    from app.services.attendance_locks import protect
+    await protect(db, [e.id for e in employees], payload.start_date, payload.end_date)
 
     from app.services.attendance_freshness import lock_employees, events, revision
     employees = await lock_employees(db, [e.id for e in employees])

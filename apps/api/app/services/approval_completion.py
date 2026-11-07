@@ -32,6 +32,8 @@ def validate_leave_policy(detail, lt, has_quota, submitted_date):
     return days
 
 async def complete_leave(db, inst):
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     await db.flush()
     inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == inst.id)
         .with_for_update().execution_options(populate_existing=True))).scalar_one()

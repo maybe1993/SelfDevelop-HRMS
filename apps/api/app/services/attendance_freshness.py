@@ -26,6 +26,8 @@ async def lock_payroll_key(db, key):
 
 
 async def leave_changed(db, row):
+    from app.services.attendance_locks import protect_leave
+    await protect_leave(db, row)
     # 工作日按排班起始日归属；前一晚的夜班也可能受到影响。
     start = row.start_date
     end = row.end_date - timedelta(days=1) if row.end_minute == 0 else row.end_date

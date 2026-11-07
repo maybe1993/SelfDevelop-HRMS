@@ -13,11 +13,15 @@ class LeaveUsageError(ValueError):
     pass
 
 async def lock_employee(db,employee_id):
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     emp=(await db.execute(select(Employee).where(Employee.id==employee_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if emp is None:raise LeaveUsageError('员工资料不存在，请联系管理员核对')
     return emp
 
 async def _owner(db,inst):
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     owner=(inst.form_snapshot or {}).get('applicant_employee_id')
     user=(await db.execute(select(User).where(User.id==inst.applicant_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if not user or user.employee_id!=owner:raise LeaveUsageError('申请人关联的员工信息已变化，请核对后重新发起')

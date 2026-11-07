@@ -271,3 +271,6 @@ async def version() -> dict[str, str]:
     return {"name": settings.APP_NAME, "version": app.version, "env": settings.APP_ENV}
 from app.api.day_policies import router as day_policies_router
 app.include_router(day_policies_router)
+
+from app.api.attendance_locks import router as attendance_locks_router
+app.include_router(attendance_locks_router)

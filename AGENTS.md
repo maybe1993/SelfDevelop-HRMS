@@ -2,6 +2,8 @@
 
 ## 2026-10-28 追加要求
 
+- 2026-11-07 具体考勤期间锁定已部署。运行 `period-lock-bb0874c-20261107-r6`，迁移 `0033_attendance_lock`。按明确员工名单和日期保护排班、导入、请假加班补卡生效/撤销、日报/月报；有原因解锁并保留历史，跨夜及接替旧范围受保护。后端两模式各 1225 项、前端 114 项通过，专项两模式各 10 项，Safari 隔离和正式双账号只读通过。正式原 39 表原字段一致，新锁定和事件表为 0。PASS / LIMITED-SCOPE，H2-04 仍 PARTIAL。见 docs/operations/attendance-period-lock-2026-11-07.md。
+
 - 2026-11-07 月报重算提示已修正并部署，运行 `month-copy-159d6da-20261107-r1`，迁移沿用 `0032_punch_selection`。Safari 隔离验证提示及重算后刷新，正式双账号只读，后端两模式各 1215 项、前端 114 项通过，原 39 表原字段一致。见 docs/design/makeup-late-device-conflict.md。
 
 - 2026-11-07 设备后报与审批补卡选卡已部署。运行 `mk-select-35dc1bb-20261106-r2`，迁移 `0032_punch_selection`。按用途分别选卡，等距且时刻不同提示 HR 核对。隔离 Safari 复测采用次日 06:00、实际 450 分钟、保留 06:20 设备卡。后端两模式各 1215 项、前端 114 项通过，正式双账号只读，正式原 39 表原字段一致。PASS / LIMITED-SCOPE，H2-03 仍 PARTIAL。见 docs/design/makeup-late-device-conflict.md。

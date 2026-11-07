@@ -16,6 +16,8 @@ def interval(detail):
 
 
 async def changed(db,row):
+    from app.services.attendance_locks import protect_overtime
+    await protect_overtime(db, row)
     db.add(AttendanceChange(employee_id=row.employee_id,start_date=row.start_date,end_date=row.end_date,
         special_record_id=row.id,reason='加班申请生效或取消，请核对考勤并重新计算'))
     await db.flush()

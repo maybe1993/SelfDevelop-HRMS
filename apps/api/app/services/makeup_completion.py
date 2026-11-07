@@ -309,6 +309,9 @@ async def complete_makeup(db, inst):
     if prior:
         verified_cards(prior, specs, form.get('_makeup_result'), employee.id, basis, expected)
         return prior[source]
+    from app.services.attendance_locks import protect
+    day = date.fromisoformat(detail['work_date'])
+    await protect(db, [employee.id], day, day, neighbors=True)
     if inst.status != 'pending' or form.get('_makeup_result'):
         raise CompletionError('原补卡生效结果无法核对，不自动补写历史')
     if 'out_date' in detail or detail.get('correct_existing'):
@@ -382,6 +385,8 @@ async def require_unlocked_period(db, employee):
 
 
 async def revoke_makeup(db, row, actor, reason):
+    from app.services.attendance_locks import protect
+    await protect(db, [row.employee_id], row.work_date, row.work_date, neighbors=True)
     if row.source_system != SOURCE or not row.manually_corrected:
         raise CompletionError('该打卡不是可撤销的审批补卡')
     source_id = row.external_id.removesuffix(':out')

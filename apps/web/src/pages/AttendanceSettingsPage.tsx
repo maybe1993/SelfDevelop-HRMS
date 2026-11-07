@@ -1,3 +1,4 @@
+import { AttendanceLocksPanel } from '../components/AttendanceLocksPanel'
 import { DayOwnershipPanel } from '../components/DayOwnershipPanel'
 /**
  * 考勤设置页（W16 完整版：复刻 iHR360「考勤设置」——8 组配置全部可新建/编辑/启停）。
@@ -751,10 +752,11 @@ export default function AttendanceSettingsPage() {
         description="在这里保存企业考勤设置。是否已参与计算，请先查看各分类的说明；保存或设为启用不等于已经生效。"
         extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
       />
-      <AttendanceCapabilityNotice capabilityKey={activeCapability} />
+      <AttendanceCapabilityNotice capabilityKey={activeCapability === 'periodLocks' ? 'period' : activeCapability} />
       <Card>
         <Tabs activeKey={activeCapability} onChange={setActiveCapability}
           items={[
+            { key: 'periodLocks', label: '期间锁定', children: <AttendanceLocksPanel employees={employees} /> },
             { key: 'dayOwnership', label: '跨天归属', children: <DayOwnershipPanel employees={employees} positions={positions} departments={departments} /> },
             {
               key: 'calendar', label: '工作日历',

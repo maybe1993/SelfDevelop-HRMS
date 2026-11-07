@@ -111,6 +111,11 @@ async def execution(version_id: int, action: str, payload: ExecutionIn, db: DbSe
     if last and last.action==action:return dict(out(row,last),idempotent=True)
     if (last.id if last else 0)!=payload.expected_event_id:raise NotFound('启用状态已变化，请刷新后再处理')
     if not last and action=='stopped':raise NotFound('该版本尚未用于重算')
+    from app.services.attendance_locks import active, protect
+    from app.services.overtime_execution import matches
+    ids = {eid for locked, _ in await active(db) for eid in locked.employee_ids}
+    await protect(db, [eid for eid in ids if matches(row, eid, row.effective_from)],
+                  row.effective_from, row.effective_to, neighbors=True)
     event=OvertimeExecutionEvent(version_id=row.id,action=action,actor_id=principal.user_id)
     db.add(event);await db.flush();await db.commit()
     return dict(out(row,event),idempotent=False)

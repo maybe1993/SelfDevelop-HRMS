@@ -121,6 +121,9 @@ async def assign_schedule(
 
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
+    from app.services.attendance_locks import protect
+    for item in payload.items:
+        await protect(db, [item.employee_id], item.work_date, item.work_date, neighbors=True)
     shift_ids = {i.shift_id for i in payload.items}
     shifts = (await db.execute(
         select(AttendanceShift).where(AttendanceShift.id.in_(shift_ids))
@@ -177,6 +180,8 @@ async def cycle_schedule(
 
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
+    from app.services.attendance_locks import protect
+    await protect(db, payload.employee_ids, payload.anchor_date, payload.end_date, neighbors=True)
     shift_ids = {s for s in payload.pattern if s is not None}
     shifts = (await db.execute(
         select(AttendanceShift).where(AttendanceShift.id.in_(shift_ids or {-1}))
@@ -235,6 +240,8 @@ async def clear_schedule(
         await access.require_ids(db, [employee_id])
     targets = (await db.execute(select(ShiftSchedule.employee_id).where(*conds))).scalars().all()
     await access.require_ids(db, targets)
+    from app.services.attendance_locks import protect
+    await protect(db, targets, start_date, end_date, neighbors=True)
     result = await db.execute(delete(ShiftSchedule).where(*conds))
     await db.commit()
     return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班"}
@@ -278,7 +285,10 @@ async def upsert_holidays(
         raise Forbidden("attendance:write")
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
+    from app.services.attendance_locks import protect, active
+    locked_ids = {eid for row, _ in await active(db) for eid in row.employee_ids}
     for item in payload.items:
+        await protect(db, locked_ids, item.holiday_date, item.holiday_date, neighbors=True)
         year = item.year or item.holiday_date.year
         stmt = pg_insert(HolidayCalendar).values(
             holiday_date=item.holiday_date, kind=item.kind,
@@ -944,6 +954,8 @@ async def generate_monthly_report(
     target_ids = input_ids | {r.employee_id for r in day_rows} | {r.employee_id for r in leave_rows}
     access = await employee_access(db, principal)
     await access.require_ids(db, target_ids)
+    from app.services.attendance_locks import protect
+    await protect(db, target_ids, start, end)
 
     from app.services.attendance_inputs import month_snapshot
     from app.services.attendance_freshness import AttendanceInputError

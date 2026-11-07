@@ -71,6 +71,22 @@ revoke_logins_before_rollback() {
 }
 rollback() {
   [ -f "$state/rollback.json" ] && [ -f "$state/env.before" ] || { echo '缺少回退资料。' >&2; return 1; }
+  # 旧应用可能不识别具体期间锁定，存在有效锁定时保留当前版本等待核对。
+  docker exec -i hrms-postgres-1 sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQLLOCK' || return 1
+DO $$
+BEGIN
+  IF to_regclass('public.attendance_lock_event') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM (
+        SELECT DISTINCT ON (lock_id) action
+        FROM attendance_lock_event ORDER BY lock_id, id DESC
+      ) latest WHERE action = 'locked'
+    ) THEN
+      RAISE EXCEPTION '存在有效考勤期间锁定，请先核对版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
+END $$;
+SQLLOCK
   revoke_logins_before_rollback || return 1
   cp -p "$state/env.before" .env || return 1
   docker compose -f infra/docker-compose.yml -f "$state/rollback.json" --env-file .env up -d --no-deps api web || return 1

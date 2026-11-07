@@ -503,6 +503,8 @@ async def act_on_todo(
     node = await db.get(FlowNodeInstance, node_id)
     if node is None or node.assignee_id != principal.user_id:
         raise NotFound("待办不存在")
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == node.instance_id)
         .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     await db.refresh(node)
@@ -633,6 +635,8 @@ async def withdraw_request(
 
     仅当流程尚无任何审批动作（action_count==0）时可撤回；撤回后可重新发起。
     """
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id)
         .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:
@@ -720,6 +724,8 @@ async def resubmit_request(
     - to_previous：退回的审批节点重新激活（直接返回审批节点）
     """
     emp = await _require_employee(db, principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id)
         .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:

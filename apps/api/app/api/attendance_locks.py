@@ -1,0 +1,91 @@
+"""考勤设置中的具体期间锁定。"""
+from datetime import date
+from fastapi import APIRouter
+from pydantic import BaseModel, Field, StrictInt
+from sqlalchemy import select
+from app.api.deps import CurrentPrincipal, DbSession, NotFound
+from app.api.auth import ApiError
+from app.api.rule_versions import require_manager
+from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
+from app.models.system import Employee
+from app.services.attendance_freshness import lock_sources
+from app.services.attendance_locks import active
+from app.services.employee_access import employee_access
+
+router = APIRouter(prefix='/api/v1/attendance/settings/period-locks', tags=['period-locks'])
+
+
+def out(row, events):
+    own = [event for event in events if event.lock_id == row.id]
+    return dict(id=row.id, name=row.name, start_date=str(row.start_date), end_date=str(row.end_date),
+                employee_ids=row.employee_ids, reason=row.reason,
+                state=own[-1].action, event_id=own[-1].id,
+                history=[dict(id=e.id, action=e.action, actor_id=e.actor_id, reason=e.reason,
+                              at=e.created_at.isoformat()) for e in own])
+
+
+class CreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    start_date: date
+    end_date: date
+    employee_ids: list[StrictInt] = Field(min_length=1, max_length=2000)
+    reason: str = Field(min_length=1, max_length=300)
+
+
+@router.get('')
+async def listing(db: DbSession, principal: CurrentPrincipal):
+    await require_manager(db, principal)
+    rows = (await db.scalars(select(AttendanceLock).order_by(AttendanceLock.id.desc()))).all()
+    events = (await db.scalars(select(AttendanceLockEvent).order_by(AttendanceLockEvent.id))).all()
+    return [out(row, events) for row in rows]
+
+
+@router.post('', status_code=201)
+async def create(payload: CreateIn, db: DbSession, principal: CurrentPrincipal):
+    await require_manager(db, principal)
+    if payload.end_date < payload.start_date or (payload.end_date - payload.start_date).days > 370:
+        raise NotFound('锁定日期须按先后填写，单次最长 371 天')
+    if not payload.name.strip() or not payload.reason.strip():
+        raise NotFound('请填写锁定名称和原因')
+    await lock_sources(db)
+    ids = sorted(set(payload.employee_ids))
+    await (await employee_access(db, principal)).require_ids(db, ids)
+    if len((await db.scalars(select(Employee.id).where(Employee.id.in_(ids)))).all()) != len(ids):
+        raise NotFound('选定员工不存在，请刷新后重试')
+    for row, _ in await active(db):
+        if set(ids).intersection(row.employee_ids) and payload.start_date <= row.end_date and payload.end_date >= row.start_date:
+            raise ApiError('ATTENDANCE_LOCK_OVERLAP', '选定员工的日期已有锁定，请核对现有记录；本次未保存', 409)
+    row = AttendanceLock(name=payload.name.strip(), start_date=payload.start_date, end_date=payload.end_date,
+                         employee_ids=ids, created_by=principal.user_id, reason=payload.reason.strip())
+    db.add(row)
+    await db.flush()
+    event = AttendanceLockEvent(lock_id=row.id, action='locked', actor_id=principal.user_id, reason=row.reason)
+    db.add(event)
+    await db.commit()
+    return out(row, [event])
+
+
+class UnlockIn(BaseModel):
+    expected_event_id: StrictInt = Field(gt=0)
+    reason: str = Field(min_length=1, max_length=300)
+
+
+@router.post('/{lock_id}/unlock')
+async def unlock(lock_id: int, payload: UnlockIn, db: DbSession, principal: CurrentPrincipal):
+    await require_manager(db, principal)
+    if not payload.reason.strip():
+        raise NotFound('请填写解锁原因')
+    await lock_sources(db)
+    row = await db.get(AttendanceLock, lock_id)
+    if row is None:
+        raise NotFound('锁定记录不存在')
+    events = (await db.scalars(select(AttendanceLockEvent).where(
+        AttendanceLockEvent.lock_id == lock_id).order_by(AttendanceLockEvent.id))).all()
+    if events[-1].action == 'unlocked':
+        return out(row, events)
+    if events[-1].id != payload.expected_event_id:
+        raise ApiError('ATTENDANCE_LOCK_CHANGED', '锁定记录已变化，请刷新后核对', 409)
+    event = AttendanceLockEvent(lock_id=row.id, action='unlocked', actor_id=principal.user_id, reason=payload.reason.strip())
+    db.add(event)
+    await db.commit()
+    return out(row, events + [event])

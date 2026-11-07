@@ -1,5 +1,7 @@
 # 自研人事系统（SelfDevelop-HRMS）交接文档
 
+> **2026-11-07 具体期间锁定已部署。** 运行 `period-lock-bb0874c-20261107-r6`，迁移 `0033_attendance_lock`。明确员工日期的锁定可拦截相关资料写入、审批生效和撤销、日报及月报操作，有原因解锁并保留历史。后端两模式各 1225 项、前端 114 项通过，Safari 隔离及正式双账号只读完成，原 39 表原字段一致。PASS / LIMITED-SCOPE，H2-04 仍 PARTIAL。见[实施与验证记录](docs/operations/attendance-period-lock-2026-11-07.md)。
+
 > **2026-11-07 月报重算提示已修正。** 运行 `month-copy-159d6da-20261107-r1`，迁移沿用 `0032_punch_selection`。隔离 Safari 验证月报过期提示和重算后刷新，正式双账号只读。后端两模式各 1215 项、前端 114 项通过，原 39 表原字段一致。见[验证记录](docs/design/makeup-late-device-conflict.md)。
 
 > **2026-11-07 设备后报与审批补卡选卡已部署。** 运行 `mk-select-35dc1bb-20261106-r2`，迁移 `0032_punch_selection`。普通出勤和审批加班按各自应打时刻选卡。隔离 Safari 复算夜班采用次日 06:00、实际 450 分钟并保留两张下班卡。后端两模式各 1215 项、前端 114 项通过。正式双账号只读，原 39 表原字段一致。PASS / LIMITED-SCOPE，H2-03 仍为 PARTIAL。见[设计和验证记录](docs/design/makeup-late-device-conflict.md)。

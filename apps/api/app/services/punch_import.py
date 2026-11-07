@@ -78,6 +78,9 @@ async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,auth
             source_system=payload.source_system,external_id=ext,content_hash=canonical_hash([str(v) for v in values])))
     errors=[err.to_dict() for err in report.errors];failed=len({e['row_number'] for e in errors})
     status='failed' if failed==len(payload.records) else ('partial' if failed else ('duplicate' if not candidates and duplicate else 'success'))
+    from app.services.attendance_locks import protect
+    for _, record in candidates.values():
+        await protect(db, [record.employee_id], record.work_date, record.work_date, neighbors=True)
     batch=AttendanceImportBatch(batch_no='IMP-'+canonical_hash([payload.source_system,payload.client_batch_no]),
         source_system=payload.source_system,client_batch_no=payload.client_batch_no,mapping_version=payload.mapping_version,
         request_hash=fingerprint,status=status,total_rows=len(payload.records),success_rows=len(candidates),
