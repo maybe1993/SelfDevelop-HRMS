@@ -14,6 +14,14 @@ async def active(db):
             if row.id in latest and latest[row.id].action == 'locked']
 
 
+async def _reject(db, row, detail=''):
+    message = f'考勤期间「{row.name}」（{row.start_date} 至 {row.end_date}）已锁定，请由 HR 填写原因解锁后再处理。本次整笔未保存'
+    if detail:
+        message = detail + '。' + message
+    await db.rollback()
+    raise ApiError('ATTENDANCE_PERIOD_LOCKED', message, 409)
+
+
 async def protect(db, employee_ids, start, end, *, neighbors=False):
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
@@ -39,9 +47,7 @@ async def protect(db, employee_ids, start, end, *, neighbors=False):
                             except (ValueError, KeyError, TypeError):
                                 hit = True
         if hit:
-            message = f'考勤期间「{row.name}」（{row.start_date} 至 {row.end_date}）已锁定，请由 HR 填写原因解锁后再处理。本次整笔未保存'
-            await db.rollback()
-            raise ApiError('ATTENDANCE_PERIOD_LOCKED', message, 409)
+            await _reject(db, row)
 
 
 async def protect_leave(db, row):
@@ -58,11 +64,19 @@ async def protect_leave(db, row):
     previous = date.fromordinal(max(date.min.toordinal(), start.toordinal()-1))
     shift = await db.scalar(select(AttendanceShift).join(ShiftSchedule).where(
         ShiftSchedule.employee_id == row.employee_id, ShiftSchedule.work_date == previous))
-    if shift and any(locked.start_date <= previous <= locked.end_date for locked in relevant):
+    previous_lock = next((locked for locked in relevant
+                          if locked.start_date <= previous <= locked.end_date), None)
+    if previous_lock:
+        if shift is None:
+            await _reject(db, previous_lock, '前一日排班资料缺失，无法确认跨夜请假的影响')
         from app.services.shift_definition import shift_from_row
         from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift
-        if leave_minutes_for_shift(previous, shift_from_row(shift), [
-                LeaveInterval(row.start_date, row.end_date, row.start_minute, row.end_minute)]) > 0:
+        try:
+            affected = leave_minutes_for_shift(previous, shift_from_row(shift), [
+                LeaveInterval(row.start_date, row.end_date, row.start_minute, row.end_minute)])
+        except (ValueError, TypeError, KeyError):
+            await _reject(db, previous_lock, '前一日班次资料无法核对，已暂停本次请假变更')
+        if affected > 0:
             start = previous
     end = date.fromordinal(max(date.min.toordinal(), row.end_date.toordinal()-1)) if row.end_minute == 0 else row.end_date
     await protect(db, [row.employee_id], start, max(start, end), neighbors=True)
@@ -87,13 +101,17 @@ async def protect_policy(db, snapshot, start, end):
 async def protect_overtime(db, row):
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
-    if not any(row.employee_id in locked.employee_ids and
-               locked.start_date.toordinal() <= row.end_date.toordinal()+1 and
-               locked.end_date.toordinal() >= row.start_date.toordinal()-1
-               for locked, _ in await active(db)):
+    relevant = [locked for locked, _ in await active(db)
+                if row.employee_id in locked.employee_ids and
+                locked.start_date.toordinal() <= row.end_date.toordinal()+1 and
+                locked.end_date.toordinal() >= row.start_date.toordinal()-1]
+    if not relevant:
         return
     from app.services import day_policies, day_policy_rules
     employee = await db.get(Employee, row.employee_id)
-    chosen = day_policy_rules.choose(await day_policies.active(db), employee, row.start_date, 'overtime_approval')
+    try:
+        chosen = day_policy_rules.choose(await day_policies.active(db), employee, row.start_date, 'overtime_approval')
+    except (ValueError, TypeError, KeyError):
+        await _reject(db, relevant[0], '加班归属资料无法核对，已暂停本次加班变更')
     end = row.start_date if chosen and chosen[0].snapshot['method'] == 'start_day' else row.end_date
     await protect(db, [row.employee_id], row.start_date, end, neighbors=True)

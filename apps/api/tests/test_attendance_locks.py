@@ -264,3 +264,50 @@ async def test_unlocked_staff_keep_existing_ownership_behavior(locks,monkeypatch
         start_minute=0,end_minute=1440)
     await protect_leave(s.db,row)
     await protect_overtime(s.db,row)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('damage',['unsupported_shift','missing_schedule'])
+async def test_locked_legacy_previous_shift_needs_review(locks,damage):
+    s=locks
+    from app.models.attendance import AttendanceShift,LeaveRecord
+    from sqlalchemy import func
+    if damage=='unsupported_shift':
+        shift=await s.db.get(AttendanceShift,s.shiftid)
+        shift.shift_kind='flexible'
+    else:
+        await s.db.execute(delete(ShiftSchedule).where(
+            ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==date(2026,10,21)))
+    await s.db.commit()
+    await s.create_lock()
+    count=await s.db.scalar(select(func.count()).select_from(LeaveRecord).where(LeaveRecord.employee_id==s.eid))
+    blocked(await s.client.post('/api/v1/attendance/leaves',json=dict(employee_id=s.eid,
+        leave_type='personal',start_date='2026-10-22',end_date='2026-10-22',
+        start_minute=0,end_minute=360,leave_days=1)))
+    assert await s.db.scalar(select(func.count()).select_from(LeaveRecord).where(LeaveRecord.employee_id==s.eid))==count
+
+
+@pytest.mark.asyncio
+async def test_locked_legacy_overtime_ownership_error_preserves_source(approved,monkeypatch):
+    s=approved
+    iid=await s.create()
+    from app.models.attendance import AttendanceSpecial
+    from app.services import day_policy_rules
+    row=await s.db.scalar(select(AttendanceSpecial).where(AttendanceSpecial.approval_instance_id==iid))
+    oid=row.id
+    r=await s.client.post(BASE,json=dict(name='归属无法核对-'+uuid4().hex,employee_ids=[s.eid],
+        start_date='2026-10-20',end_date='2026-10-20',reason='核对异常资料保护'))
+    assert r.status_code==201,r.text
+    lock=r.json()
+    def conflict(*args,**kwargs):
+        raise ValueError('历史归属资料冲突')
+    monkeypatch.setattr(day_policy_rules,'choose',conflict)
+    try:
+        blocked(await s.client.post(f'/api/v1/attendance/overtime-records/{oid}/cancel',
+            json={'reason':'归属不明时暂停取消'}))
+        row=await s.db.get(AttendanceSpecial,oid,populate_existing=True)
+        assert row.status=='approved'
+    finally:
+        await s.db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id==lock['id']))
+        await s.db.execute(delete(AttendanceLock).where(AttendanceLock.id==lock['id']))
+        await s.db.commit()
