@@ -179,6 +179,9 @@ async def _create_or_replace_shift(
     if replace_id is not None:
         from app.services.attendance_locks import protect_shift
         await protect_shift(db, replace_id)
+        from app.services.schedule_edit_window import affects_attendance, check_shift as check_edit_window
+        if affects_attendance(row, payload):
+            await check_edit_window(db, replace_id)
     row.name = payload.name
     row.start_minute = payload.start_minute
     row.end_minute = payload.end_minute
@@ -250,6 +253,9 @@ async def delete_shift(
     row = await db.get(AttendanceShift, shift_id)
     if row is None:
         raise NotFound("班次不存在")
+    if row.status != "disabled":
+        from app.services.schedule_edit_window import check_shift as check_edit_window
+        await check_edit_window(db, shift_id)
     row.status = "disabled"
     await db.commit()
     return {"message": f"班次「{row.name}」已停用（排班历史保留）。"}
@@ -276,6 +282,8 @@ async def enable_shift(
         raise NotFound(str(exc))
     if row.status == "active":
         return {"id": row.id, "message": f"班次「{row.name}」已是启用状态（幂等）。", "idempotent": True}
+    from app.services.schedule_edit_window import check_shift as check_edit_window
+    await check_edit_window(db, shift_id)
     row.status = "active"
     await db.commit()
     return {"id": row.id, "message": f"班次「{row.name}」已启用，可重新排班。", "idempotent": False}

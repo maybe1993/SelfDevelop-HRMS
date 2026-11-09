@@ -149,6 +149,8 @@ async def assign_schedule(
             )
         seen[key] = it.shift_id
 
+    from app.services.schedule_edit_window import check as check_edit_window
+    await check_edit_window(db, [(it.employee_id, it.work_date) for it in payload.items])
     from app.services.schedule_overlap import check
     await check(db, {(it.employee_id, it.work_date): it.shift_id for it in payload.items})
 
@@ -220,6 +222,8 @@ async def cycle_schedule(
                 changes[(emp_id, day)] = shift_id
             day = date.fromordinal(day.toordinal() + 1)
             offset += 1
+    from app.services.schedule_edit_window import check as check_edit_window
+    await check_edit_window(db, changes)
     from app.services.schedule_overlap import check
     await check(db, changes)
     await db.commit()
@@ -245,10 +249,13 @@ async def clear_schedule(
     access = await employee_access(db, principal)
     if employee_id is not None:
         await access.require_ids(db, [employee_id])
-    targets = (await db.execute(select(ShiftSchedule.employee_id).where(*conds))).scalars().all()
+    target_rows = (await db.scalars(select(ShiftSchedule).where(*conds))).all()
+    targets = [r.employee_id for r in target_rows]
     await access.require_ids(db, targets)
     from app.services.attendance_locks import protect
     await protect(db, targets, start_date, end_date, neighbors=True)
+    from app.services.schedule_edit_window import check as check_edit_window
+    await check_edit_window(db, [(r.employee_id, r.work_date) for r in target_rows])
     result = await db.execute(delete(ShiftSchedule).where(*conds))
     await db.commit()
     return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班"}

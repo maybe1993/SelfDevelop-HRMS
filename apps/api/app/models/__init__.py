@@ -59,3 +59,5 @@ from app.models.day_policy import AttendanceDayPlan,AttendanceDayVersion,Attenda
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 
 from app.models.schedule_overlap import ScheduleOverlapVersion, ScheduleOverlapEvent
+
+from app.models.schedule_edit import ScheduleEditVersion, ScheduleEditEvent
