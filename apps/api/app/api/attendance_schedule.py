@@ -149,6 +149,9 @@ async def assign_schedule(
             )
         seen[key] = it.shift_id
 
+    from app.services.schedule_overlap import check
+    await check(db, {(it.employee_id, it.work_date): it.shift_id for it in payload.items})
+
     for it in payload.items:
         stmt = pg_insert(ShiftSchedule).values(
             employee_id=it.employee_id, work_date=it.work_date,
@@ -197,6 +200,7 @@ async def cycle_schedule(
 
     pattern_len = len(payload.pattern)
     count = 0
+    changes = {}
     for emp_id in payload.employee_ids:
         day = payload.anchor_date
         offset = 0
@@ -213,8 +217,11 @@ async def cycle_schedule(
                 )
                 await db.execute(stmt)
                 count += 1
+                changes[(emp_id, day)] = shift_id
             day = date.fromordinal(day.toordinal() + 1)
             offset += 1
+    from app.services.schedule_overlap import check
+    await check(db, changes)
     await db.commit()
     return {"count": count, "message": f"循环排班完成，共生成 {count} 条排班"}
 

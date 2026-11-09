@@ -274,3 +274,6 @@ app.include_router(day_policies_router)
 
 from app.api.attendance_locks import router as attendance_locks_router
 app.include_router(attendance_locks_router)
+
+from app.api.schedule_overlap import router as schedule_overlap_router
+app.include_router(schedule_overlap_router)

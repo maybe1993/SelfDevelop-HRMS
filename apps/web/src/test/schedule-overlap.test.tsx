@@ -1,0 +1,32 @@
+import { App } from 'antd'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError } from '../api/client'
+import { ScheduleOverlapPanel } from '../components/ScheduleOverlapPanel'
+vi.mock('../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/client')>()
+  return { ...actual, api: { get: vi.fn(), post: vi.fn() } }
+})
+const row = { id: 1, name: '夜班检查', version: 1, employee_ids: [2], start_date: '2026-11-09', end_date: '2026-11-10', state: 'enabled', event_id: 3, history: [] }
+const open = () => render(<App><ScheduleOverlapPanel employees={[{ id: 2, name: '演示员工' }]} sources={[]} /></App>)
+describe('相邻排班检查版本', () => {
+  beforeEach(() => vi.resetAllMocks())
+  it('停止被拒绝时保留已启用状态，使用当前操作编号', async () => {
+    vi.mocked(api.get).mockResolvedValue([row])
+    vi.mocked(api.post).mockRejectedValue(new Error('该日期已锁定，请先由 HR 核对'))
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: '停止检查' }))
+    fireEvent.change(screen.getByLabelText('操作原因'), { target: { value: '隔离核对停止' } })
+    fireEvent.click(screen.getByRole('button', { name: '确认操作' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/settings/overlap-versions/1/action', { expected_event_id: 3, action: 'stopped', reason: '隔离核对停止' }))
+    expect(await screen.findByText('该日期已锁定，请先由 HR 核对')).toBeInTheDocument()
+    expect(screen.getByText('已启用')).toBeInTheDocument()
+  })
+  it('读取失败明确显示错误，不宣称已启用检查', async () => {
+    vi.mocked(api.get).mockRejectedValue(new ApiError(404, { code: 'NOT_FOUND', message: '无权查看检查版本' }))
+    open()
+    expect(await screen.findByText('无权查看检查版本')).toBeInTheDocument()
+    expect(screen.queryByText('已启用')).not.toBeInTheDocument()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+})

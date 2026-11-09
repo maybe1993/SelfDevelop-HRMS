@@ -197,6 +197,9 @@ async def _create_or_replace_shift(
 
     if replace_id is None:
         db.add(row)
+    else:
+        from app.services.schedule_overlap import check_shift
+        await check_shift(db, replace_id)
     await db.commit()
     await db.refresh(row)
     return _shift_out(row)
