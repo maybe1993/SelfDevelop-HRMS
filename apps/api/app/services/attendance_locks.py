@@ -1,6 +1,6 @@
 """所有受保护写入均先使用考勤资料事务锁；锁定员工采用保存时的名单。"""
 from datetime import date
-from sqlalchemy import select
+from sqlalchemy import select, func
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.system import Employee
 from app.api.auth import ApiError
@@ -115,3 +115,17 @@ async def protect_overtime(db, row):
         await _reject(db, relevant[0], '加班归属资料无法核对，已暂停本次加班变更')
     end = row.start_date if chosen and chosen[0].snapshot['method'] == 'start_day' else row.end_date
     await protect(db, [row.employee_id], row.start_date, end, neighbors=True)
+
+
+async def employee_periods(db, employee_id, start, end):
+    """员工仅看本人有效锁定的日期；保留月界相邻一天供跨夜核对。"""
+    first = date.fromordinal(max(date.min.toordinal(), start.toordinal()-1))
+    last = date.fromordinal(min(date.max.toordinal(), end.toordinal()+1))
+    latest = select(AttendanceLockEvent.lock_id, func.max(AttendanceLockEvent.id).label('event_id')).group_by(
+        AttendanceLockEvent.lock_id).subquery()
+    rows = (await db.scalars(select(AttendanceLock).join(latest, latest.c.lock_id == AttendanceLock.id).join(
+        AttendanceLockEvent, AttendanceLockEvent.id == latest.c.event_id).where(
+        AttendanceLockEvent.action == 'locked', AttendanceLock.start_date <= last,
+        AttendanceLock.end_date >= first).order_by(AttendanceLock.start_date, AttendanceLock.end_date))).all()
+    return [dict(start_date=str(row.start_date), end_date=str(row.end_date))
+            for row in rows if employee_id in row.employee_ids]

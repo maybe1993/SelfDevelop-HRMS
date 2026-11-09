@@ -7,6 +7,7 @@
  * - 申请表单极简：类型+标题+说明，提交后状态一目了然
  * - 审批待办出现在首页顶部，员工同时可能是审批人
  */
+import { MyAttendanceLockNotice } from '../components/MyAttendanceLockNotice'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import {
@@ -658,6 +659,7 @@ export default function PortalPage() {
         extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
       />
 
+      <MyAttendanceLockNotice periods={att?.locked_periods} />
       {!!att?.pending_recalculation_days && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
         message={`本月有${att.pending_recalculation_days}天考勤需要更新，以下统计仍为重算前资料。`}
         description="请联系HR重新计算考勤，再查看更新后的结果。" />}

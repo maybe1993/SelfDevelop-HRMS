@@ -5,6 +5,7 @@
 import { api } from './client'
 
 export interface MyAttendanceSummary {
+  locked_periods?: { start_date: string; end_date: string }[]
   pending_recalculation_days?: number
   period: string
   summary: {

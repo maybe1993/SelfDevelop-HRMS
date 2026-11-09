@@ -2,6 +2,8 @@
 
 ## 2026-10-28 追加要求
 
+- 2026-11-09 员工本人考勤锁定提示已部署。运行 `lock-notice-d8448c9-20261109-r1`，迁移沿用 `0033_attendance_lock`。本人考勤只返回有效锁定日期，包含月界相邻一天，不外露内部原因和其他员工；解锁刷新后移除提示。后端两模式各 1233 项、期间专项两模式各 18 项、前端 116 项通过；Safari 隔离创建/本人查看/原因解锁/月界刷新及正式双账号只读完成，原 39 表原字段和账号配置一致，正式锁定及事件 0。PASS / LIMITED-SCOPE，H2-04 仍 PARTIAL；主动通知、员工确认和自动锁定未接入。见 docs/operations/employee-attendance-lock-notice-2026-11-09.md。
+
 - 2026-11-07 期间锁定旧资料保护已修正并部署。运行 `lock-review-5aa49d9-20261107-r1`，迁移沿用 `0033_attendance_lock`。前一日排班缺失、班次无法核对或加班归属异常时明确提示并回滚整笔。后端两模式各 1228 项、专项两模式各 13 项、前端 114 项通过；Safari 隔离修复恢复及正式双账号只读完成，原 39 表原字段和账号配置一致，正式锁定及事件为 0。PASS / LIMITED-SCOPE，H2-04 仍 PARTIAL。见 docs/operations/attendance-period-lock-2026-11-07.md。
 
 - 2026-11-07 具体考勤期间锁定已部署。运行 `period-lock-bb0874c-20261107-r6`，迁移 `0033_attendance_lock`。按明确员工名单和日期保护排班、导入、请假加班补卡生效/撤销、日报/月报；有原因解锁并保留历史，跨夜及接替旧范围受保护。后端两模式各 1225 项、前端 114 项通过，专项两模式各 10 项，Safari 隔离和正式双账号只读通过。正式原 39 表原字段一致，新锁定和事件表为 0。PASS / LIMITED-SCOPE，H2-04 仍 PARTIAL。见 docs/operations/attendance-period-lock-2026-11-07.md。

@@ -132,7 +132,11 @@ async def my_attendance_summary(
     missing = sum(1 for r in rows if r.is_missing_punch)
     worked_days = sum(1 for r in rows if (r.actual_minutes or 0) > 0)
 
+    from app.services.attendance_locks import employee_periods
+    locked_periods = await employee_periods(db, emp.id, start, end)
+
     return {
+        "locked_periods": locked_periods,
         "pending_recalculation_days": len(pending),
         "period": period,
         "summary": {

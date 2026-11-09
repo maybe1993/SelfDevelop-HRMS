@@ -311,3 +311,56 @@ async def test_locked_legacy_overtime_ownership_error_preserves_source(approved,
         await s.db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id==lock['id']))
         await s.db.execute(delete(AttendanceLock).where(AttendanceLock.id==lock['id']))
         await s.db.commit()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('scope',['self','company'])
+async def test_portal_lock_dates_are_own_only_and_audit_is_private(locks,scope):
+    s=locks
+    lock=await s.create_lock()
+    r=await s.client.post(BASE,json=dict(name='其他员工内部名称',start_date='2026-10-22',
+        end_date='2026-10-22',employee_ids=[s.other],reason='其他员工内部原因'))
+    assert r.status_code==201,r.text
+    other=r.json()['id']
+    try:
+        s.set_scope(scope,permissions=frozenset({'portal:access'}))
+        r=await s.client.get('/api/v1/my/attendance/summary',params=dict(period='2026-10',employee_id=s.other))
+        assert r.status_code==200,r.text
+        assert r.json()['locked_periods']==[dict(start_date='2026-10-21',end_date='2026-10-21')]
+        assert lock['name'] not in r.text and lock['reason'] not in r.text
+        assert '其他员工内部' not in r.text
+    finally:
+        await s.db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id==other))
+        await s.db.execute(delete(AttendanceLock).where(AttendanceLock.id==other))
+        await s.db.commit()
+
+
+@pytest.mark.asyncio
+async def test_portal_lock_month_edges_and_unlock_refresh(locks):
+    s=locks
+    previous=await s.create_lock('2026-09-30','2026-09-30')
+    await s.create_lock('2026-11-01','2026-11-01')
+    await s.create_lock('2026-09-28','2026-09-29')
+    async def dates(period):
+        r=await s.client.get('/api/v1/my/attendance/summary',params={'period':period})
+        assert r.status_code==200,r.text
+        return r.json()['locked_periods']
+    assert await dates('2026-10')==[
+        dict(start_date='2026-09-30',end_date='2026-09-30'),
+        dict(start_date='2026-11-01',end_date='2026-11-01')]
+    r=await s.client.post(f"{BASE}/{previous['id']}/unlock",json=dict(
+        expected_event_id=previous['event_id'],reason='核对后恢复'))
+    assert r.status_code==200,r.text
+    assert await dates('2026-10')==[dict(start_date='2026-11-01',end_date='2026-11-01')]
+    assert await dates('2026-12')==[]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('permission,own',[(False,True),(True,False)])
+async def test_portal_lock_dates_require_portal_and_employee(locks,permission,own):
+    s=locks
+    await s.create_lock()
+    s.set_scope('company',own=own,permissions=frozenset({'portal:access'} if permission else {'attendance:read'}))
+    r=await s.client.get('/api/v1/my/attendance/summary?period=2026-10')
+    assert r.status_code==403,r.text
+    assert 'locked_periods' not in r.json()
