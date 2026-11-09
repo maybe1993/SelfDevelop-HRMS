@@ -23,8 +23,13 @@ def source_value(row):
 
 def out(row,events):
     own=[e for e in events if e.version_id==row.id]
-    return dict(id=row.id,source_id=row.source_id,version=row.version,name=row.snapshot['name'],
-        start_date=str(row.start_date),end_date=str(row.end_date),employee_ids=row.employee_ids,
+    issue=None
+    try:service.verify(row)
+    except (ValueError,TypeError,KeyError) as exc:issue=str(exc)
+    name=row.snapshot.get('name') if isinstance(row.snapshot,dict) else None
+    return dict(id=row.id,source_id=row.source_id,version=row.version,name=name if isinstance(name,str) else '待核对的检查版本',
+        data_issue=issue,
+        start_date=str(row.start_date),end_date=str(row.end_date),employee_ids=row.employee_ids if not issue else [],
         state=own[-1].action if own else 'preview_only',event_id=own[-1].id if own else 0,
         history=[dict(action=e.action,at=e.created_at.isoformat(),actor_id=e.actor_id,reason=e.reason) for e in own])
 
@@ -101,7 +106,11 @@ async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentP
     await protect(db,row.employee_ids,row.start_date,row.end_date,neighbors=True)
     if payload.action=='enabled':
         for other in await service.enabled(db):
-            if other.id!=row.id and set(row.employee_ids).intersection(other.employee_ids) and row.start_date<=other.end_date and row.end_date>=other.start_date:
+            if other.id==row.id or row.start_date>other.end_date or row.end_date<other.start_date:
+                continue
+            try:service.verify_scope(other)
+            except ValueError as exc:await service.reject(db,str(exc))
+            if set(row.employee_ids).intersection(other.employee_ids):
                 raise ApiError('OVERLAP_VERSION_CONFLICT','同一员工和日期已有启用的检查版本，请先核对或停止原版本',409)
         await service.check_existing(db,row)
     event=ScheduleOverlapEvent(version_id=row.id,action=payload.action,actor_id=principal.user_id,reason=payload.reason.strip())

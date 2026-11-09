@@ -1,4 +1,4 @@
-import { ScheduleOverlapPanel } from '../components/ScheduleOverlapPanel'
+import { ScheduleOverlapPanel, SCHEDULE_OVERLAP_HINT } from '../components/ScheduleOverlapPanel'
 import { AttendanceLocksPanel } from '../components/AttendanceLocksPanel'
 import { DayOwnershipPanel } from '../components/DayOwnershipPanel'
 /**
@@ -1326,7 +1326,7 @@ export default function AttendanceSettingsPage() {
                 <InputNumber min={0} max={744} style={{ width: '100%' }} />
               </Form.Item>
               <Form.Item name="no_overlap_consecutive_days" label="连续两天班次不可重叠" valuePropName="checked"
-                extra="指至少大于 1 分钟的重叠（对标 iHR360 连续排班控制）">
+                extra={SCHEDULE_OVERLAP_HINT}>
                 <Switch />
               </Form.Item>
               <Form.Item name="rest_day_no_rest_shift" label="万年历休息日不可排休息班次" valuePropName="checked">

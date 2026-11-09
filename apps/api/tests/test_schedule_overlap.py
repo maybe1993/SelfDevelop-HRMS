@@ -129,3 +129,47 @@ async def test_locked_dates_refuse_rule_changes_and_unrelated_dates_unchanged(ov
     r=await o.act(v);assert r.status_code==409 and r.json()['code']=='ATTENDANCE_PERIOD_LOCKED'
     # 未启用新版本，不改变锁定之外旧排班行为。
     assert (await o.assign([(o.eid,'2026-10-23',o.night),(o.eid,'2026-10-24',o.dayid)])).status_code==200
+
+
+@pytest.mark.asyncio
+async def test_damaged_employee_list_outside_dates_does_not_block_unrelated_schedule(overlap):
+    o=overlap;v=await o.save();assert (await o.act(v)).status_code==200
+    from app.models.schedule_overlap import ScheduleOverlapVersion
+    row=await o.s.db.get(ScheduleOverlapVersion,v['id']);row.employee_ids=None
+    await o.s.db.commit()
+    r=await o.assign([(o.eid,'2026-10-25',o.dayid)])
+    assert r.status_code==200,r.text
+    unrelated=await o.save(start='2026-10-25',end='2026-10-26')
+    assert (await o.act(unrelated)).status_code==200
+
+
+@pytest.mark.asyncio
+async def test_damaged_employee_list_in_dates_has_readable_error_and_no_write(overlap):
+    o=overlap;v=await o.save();assert (await o.act(v)).status_code==200
+    from app.models.schedule_overlap import ScheduleOverlapVersion
+    row=await o.s.db.get(ScheduleOverlapVersion,v['id']);row.employee_ids=None
+    await o.s.db.commit();before=await o.current()
+    view=await o.s.client.get(BASE)
+    assert view.status_code==200 and view.json()[0]['employee_ids']==[]
+    assert '员工名单无法核对' in view.json()[0]['data_issue']
+    r=await o.assign([(o.eid,'2026-10-21',o.dayid)])
+    blocked(r)
+    assert '员工名单无法核对' in r.json()['message'],r.text
+    assert await o.current()==before
+    another=await o.save()
+    activation=await o.act(another)
+    blocked(activation)
+    assert '员工名单无法核对' in activation.json()['message']
+
+
+@pytest.mark.asyncio
+async def test_overlap_message_identifies_employee_and_version_in_plain_language(overlap):
+    o=overlap;v=await o.save();assert (await o.act(v)).status_code==200
+    from app.models.system import Employee
+    emp=await o.s.db.get(Employee,o.eid);label=emp.name;number=emp.employee_no
+    shift=await o.s.db.get(AttendanceShift,o.night);shift.end_minute=600
+    await o.s.db.commit()
+    r=await o.assign([(o.eid,'2026-10-20',o.night),(o.eid,'2026-10-21',o.dayid)])
+    blocked(r)
+    assert label in r.json()['message'] and number in r.json()['message']
+    assert '第1版' in r.json()['message']

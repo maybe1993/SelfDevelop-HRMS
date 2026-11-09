@@ -29,4 +29,13 @@ describe('相邻排班检查版本', () => {
     expect(screen.queryByText('已启用')).not.toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
+
+  it('损坏版本明确标为待核对，不提供直接启停操作', async () => {
+  vi.mocked(api.get).mockResolvedValue([{ ...row, employee_ids: [], data_issue: '排班检查版本的员工名单无法核对，请联系管理员核对版本资料' }])
+  open()
+  expect(await screen.findByText('资料待核对')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '停止检查' })).toBeDisabled()
+  expect(screen.queryByText('已启用')).not.toBeInTheDocument()
+})
+
 })

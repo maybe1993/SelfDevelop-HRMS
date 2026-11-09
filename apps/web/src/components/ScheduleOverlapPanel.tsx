@@ -3,7 +3,10 @@ import { Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag } fro
 import { api } from '../api/client'
 import { ErrorState } from './States'
 
+export const SCHEDULE_OVERLAP_HINT = '按班次整体起止时间检查，包含休息；任何重叠都拒绝，首尾相接允许。旧开关只保存设置，请在下方另行保存并启用检查版本。'
+
 type Row = {
+  data_issue?: string | null
   id: number; name: string; version: number; employee_ids: number[]; start_date: string; end_date: string
   state: string; event_id: number; history: { action: string; at: string; actor_id: number; reason: string }[]
 }
@@ -52,8 +55,8 @@ export function ScheduleOverlapPanel({ employees, sources }: {
       { title: '规则与版本', render: (_, r) => `${r.name} · 第${r.version}版` },
       { title: '日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
       { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') },
-      { title: '状态', render: (_, r) => <Tag>{r.state === 'enabled' ? '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag> },
-      { title: '操作', render: (_, r) => <Button onClick={() => { setReason(''); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止检查' : '启用检查'}</Button> },
+      { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.data_issue ? '资料待核对' : r.state === 'enabled' ? '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag>{r.data_issue && <span>{r.data_issue}</span>}</Space> },
+      { title: '操作', render: (_, r) => <Button disabled={!!r.data_issue} onClick={() => { setReason(''); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止检查' : '启用检查'}</Button> },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
     <Modal title="保存相邻排班检查版本" open={open} onCancel={() => setOpen(false)} onOk={() => void save()} confirmLoading={busy} okText="保存版本" cancelText="返回">
       <Form form={form} layout="vertical">
