@@ -48,7 +48,7 @@ export function ScheduleOverlapPanel({ employees, sources }: {
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="相邻两天排班重叠检查"
-      description="先在合规规则中勾选连续两天班次不可重叠，再保存指定员工和日期的检查版本，并明确启用。按班次整体起止核对，包含休息，首尾相接允许；同批冲突整笔不保存。启用前会检查现有排班，停止后不再拦截。旧设置不自动启用，工时上限、编辑期限、审批和通知仍未接入。" />
+      description="先在合规规则中勾选连续两天班次不可重叠，再保存指定员工和日期的检查版本，并明确启用。按班次整体起止核对，包含休息，首尾相接允许；同批冲突整笔不保存。启用前会检查现有排班，停止后不再拦截。旧设置不自动启用。修改期限请在下方单独保存并启用；工时上限、审批和通知仍未接入。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <Button onClick={() => setOpen(true)}>保存重叠检查版本</Button>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
