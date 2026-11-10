@@ -25,3 +25,5 @@
 ## 2026-11-10 用户确认后继续实施
 
 用户已明确同意上文两种口径，原PLANNED / NOT AUTHORIZED为确认前记录。实现及实际验证见[本轮实施记录](../operations/schedule-edit-more-2026-11-10.md)，不把本页旧镜像核对当成新功能通过。
+
+正式Safari双账号检查已于Mac解锁后补齐，本轮PASS / LIMITED-SCOPE，H2-04整体仍PARTIAL；最新结论见上述实施记录的最终收尾段。
