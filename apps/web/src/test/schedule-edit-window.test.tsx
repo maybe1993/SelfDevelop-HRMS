@@ -39,4 +39,11 @@ describe('排班修改期限版本', () => {
   expect(screen.queryByText('已启用')).not.toBeInTheDocument()
 })
 
+  it('提前零天与每月截止日显示明确边界，不隐去零值', async () => {
+    vi.mocked(api.get).mockResolvedValue([{ ...row, edit_window: 'next_n_days', edit_window_days: 0 }, { ...row, id: 2, edit_window: 'day_of_month', edit_window_days: 31 }])
+    open()
+    expect(await screen.findByText('今天＋0天及以后')).toBeInTheDocument()
+    expect(await screen.findByText('每月31日截止（含当天，短月取月末）')).toBeInTheDocument()
+  })
+
 })

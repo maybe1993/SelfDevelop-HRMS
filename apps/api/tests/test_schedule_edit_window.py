@@ -26,7 +26,7 @@ def test_shanghai_day_boundary(moment,expected):
 
 
 def test_unsupported_mode_or_unreliable_clock_refused():
-    with pytest.raises(ValueError):earliest_date(date(2026,11,9),'next_n_days')
+    with pytest.raises(ValueError):earliest_date(date(2026,11,9),'unknown')
     with pytest.raises(ValueError):operation_day(datetime(2026,11,9))
     with pytest.raises(ValueError):operation_day(datetime(2026,11,9,tzinfo=timezone.utc),'UTC')
 
@@ -35,9 +35,9 @@ def test_unsupported_mode_or_unreliable_clock_refused():
 async def edit_window(expanded,monkeypatch):
     s=expanded;s.set_scope('company');eid=s.people[0].id;sid=s.shift.id;other=s.people[3].id
     monkeypatch.setattr(service,'now_utc',lambda:datetime(2026,11,9,1,tzinfo=timezone.utc))
-    async def source(mode='this_month'):
+    async def source(mode='this_month',days=7):
         r=await s.client.post('/api/v1/attendance/settings/compliances',json=dict(name='隔离排班期限',
-            edit_window=mode,scope_type='employee',scope_values=[eid]))
+            edit_window=mode,edit_window_days=days if mode in ('next_n_days','day_of_month') else None,scope_type='employee',scope_values=[eid]))
         assert r.status_code==201,r.text
         return r.json()['id']
     async def save(mode='this_month',start='2026-10-01',end='2026-12-31'):
@@ -152,5 +152,7 @@ async def test_bad_source_empty_staff_and_reversed_dates_refused(edit_window):
     good=dict(source_id=src,expected_digest=d,start_date='2026-10-01',end_date='2026-12-31',employee_ids=[o.eid])
     for patch,status in [({'employee_ids':[]},422),({'employee_ids':[True]},422),({'expected_digest':'0'*64},404),({'end_date':'2026-09-30'},404)]:
         r=await o.s.client.post(BASE,json=good|patch);assert r.status_code==status,r.text
-    unsupported=await o.source('next_n_days');d=(await o.s.client.get(f'{BASE}/sources/{unsupported}')).json()['digest']
+    unsupported=await o.source('next_n_days');from app.models.attendance import ScheduleCompliance
+    legacy=await o.s.db.get(ScheduleCompliance,unsupported);legacy.edit_window_days=None;await o.s.db.commit()
+    d=(await o.s.client.get(f'{BASE}/sources/{unsupported}')).json()['digest']
     r=await o.s.client.post(BASE,json=good|dict(source_id=unsupported,expected_digest=d));assert r.status_code==404,r.text

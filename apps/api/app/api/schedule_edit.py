@@ -17,8 +17,10 @@ router=APIRouter(prefix='/api/v1/attendance/settings/edit-window-versions',tags=
 
 
 def source_value(row):
-    return dict(source_id=row.id,name=row.name,status=row.status,
-                edit_window=row.edit_window)
+    value=dict(source_id=row.id,name=row.name,status=row.status,edit_window=row.edit_window)
+    if row.edit_window in ('next_n_days','day_of_month'):
+        value['edit_window_days']=row.edit_window_days
+    return value
 
 
 def out(row,events):
@@ -31,6 +33,7 @@ def out(row,events):
     name=row.snapshot.get('name') if isinstance(row.snapshot,dict) else None
     return dict(id=row.id,source_id=row.source_id,version=row.version,name=name if isinstance(name,str) else '待核对的期限版本',
         data_issue=issue,edit_window=row.snapshot.get('edit_window') if isinstance(row.snapshot,dict) else None,
+        edit_window_days=row.snapshot.get('edit_window_days') if isinstance(row.snapshot,dict) else None,
         start_date=str(row.start_date),end_date=str(row.end_date),employee_ids=row.employee_ids if not issue else [],
         state=own[-1].action if own else 'preview_only',event_id=own[-1].id if own else 0,
         history=[dict(action=e.action,at=e.created_at.isoformat(),actor_id=e.actor_id,reason=e.reason) for e in own])
@@ -66,7 +69,9 @@ async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
     await lock_sources(db)
     source=await db.get(ScheduleCompliance,payload.source_id)
     if source is None or source.status!='active' or source.edit_window not in service.SUPPORTED:
-        raise NotFound('请先选择启用的合规规则，首批仅支持本月及以后或上月及以后')
+        raise NotFound('请先选择启用的合规规则，并核对排班修改期限')
+    try:service.validate_parameter(source.edit_window,source.edit_window_days)
+    except ValueError as exc:raise NotFound(str(exc))
     value=source_value(source)
     if digest(value)!=payload.expected_digest:raise NotFound('合规规则已变化，请刷新后核对')
     if payload.end_date<payload.start_date or (payload.end_date-payload.start_date).days>370:

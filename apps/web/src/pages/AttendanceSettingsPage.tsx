@@ -126,7 +126,7 @@ const ALERT_SCOPE: Record<string, string> = {
 }
 const EDIT_WINDOW: Record<string, string> = {
   last_month: '仅可编辑上月及之后', this_month: '仅可编辑本月及之后',
-  next_n_days: '仅可编辑 N 天之后', day_of_month: '每月 N 号后不可编辑上月',
+  next_n_days: '最早可修改今天＋N天的排班', day_of_month: '每月 N 号后不可编辑上月',
 }
 const SCOPE_LABEL: Record<string, string> = {
   employee: '指定员工', position: '指定职位', department: '按部门', all: '全体',
@@ -599,7 +599,7 @@ export default function AttendanceSettingsPage() {
   const compCols: ColumnsType<ComplianceRow> = [
     { title: '规则名称', dataIndex: 'name', width: 150 },
     { title: '排班修改窗口', dataIndex: 'edit_window', width: 190,
-      render: (v: string, r) => EDIT_WINDOW[v] ?? v + (r.edit_window_days ? `（N=${r.edit_window_days}）` : '') },
+      render: (v: string, r) => (EDIT_WINDOW[v] ?? v) + (['next_n_days', 'day_of_month'].includes(v) ? (r.edit_window_days != null ? `（N=${r.edit_window_days}）` : '（参数待核对）') : '') },
     { title: '每周工时预警', dataIndex: 'weekly_warn_hours', width: 110, align: 'right',
       render: (v: number | null) => (v ? `${v} 小时` : '—') },
     { title: '周期工时预警', dataIndex: 'period_warn_hours', width: 110, align: 'right',
@@ -1305,13 +1305,15 @@ export default function AttendanceSettingsPage() {
                       <Select options={[
                         { value: 'last_month', label: '仅可编辑上月及之后' },
                         { value: 'this_month', label: '仅可编辑本月及之后' },
-                        { value: 'next_n_days', label: '仅可编辑 N 天之后' },
+                        { value: 'next_n_days', label: '最早可修改今天＋N天的排班' },
                         { value: 'day_of_month', label: '每月 N 号后不可编辑上月' },
                       ]} />
                     </Form.Item>
                     {(getFieldValue('edit_window') === 'next_n_days' || getFieldValue('edit_window') === 'day_of_month') && (
-                      <Form.Item name="edit_window_days" label="N（天数）" initialValue={7}>
-                        <InputNumber min={0} max={92} style={{ width: '100%' }} />
+                      <Form.Item name="edit_window_days" label={getFieldValue('edit_window') === 'day_of_month' ? '每月截止日' : '提前天数'} initialValue={7}
+                        extra={getFieldValue('edit_window') === 'day_of_month' ? '截止日当天仍可改上月，次日起仅可改本月及以后；短月取月末，更早月份不可改。' : '0允许今天及以后；3表示允许今天加3天及以后的排班，边界当天允许。'}
+                        rules={[{ required: true, message: '请填写期限参数' }, { type: 'integer', min: getFieldValue('edit_window') === 'day_of_month' ? 1 : 0, max: getFieldValue('edit_window') === 'day_of_month' ? 31 : 92, message: getFieldValue('edit_window') === 'day_of_month' ? '请填写1至31的整数' : '请填写0至92的整数' }]}>
+                        <InputNumber min={getFieldValue('edit_window') === 'day_of_month' ? 1 : 0} max={getFieldValue('edit_window') === 'day_of_month' ? 31 : 92} step={1} style={{ width: '100%' }} />
                       </Form.Item>
                     )}
                   </>

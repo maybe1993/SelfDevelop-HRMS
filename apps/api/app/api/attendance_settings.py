@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt, model_validator
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -682,7 +682,7 @@ class ComplianceIn(BaseModel):
         default="this_month",
         pattern="^(last_month|this_month|next_n_days|day_of_month)$",
     )
-    edit_window_days: int | None = Field(default=None, ge=0, le=92)
+    edit_window_days: StrictInt | None = Field(default=None, ge=0, le=92)
     weekly_warn_hours: float | None = Field(default=None, ge=0, le=168)
     period_warn_hours: float | None = Field(default=None, ge=0, le=744)
     ot_block_hours: float | None = Field(default=None, ge=0, le=744)
@@ -695,6 +695,13 @@ class ComplianceIn(BaseModel):
     notify_specialist: bool = False
     scope_type: str = Field(default="all", pattern="^(all|employee|position|department)$")
     scope_values: list[int] | None = None
+
+
+    @model_validator(mode='after')
+    def check_edit_window(self):
+        from app.services.schedule_edit_window_rules import validate_parameter
+        validate_parameter(self.edit_window,self.edit_window_days)
+        return self
 
 
 @router.get("/compliances")

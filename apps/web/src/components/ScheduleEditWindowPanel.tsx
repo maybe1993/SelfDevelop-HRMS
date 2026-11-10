@@ -5,6 +5,7 @@ import { ErrorState } from './States'
 
 type Row = {
   data_issue?: string | null
+  edit_window_days?: number | null
   edit_window: string
   id: number; name: string; version: number; employee_ids: number[]; start_date: string; end_date: string
   state: string; event_id: number; history: { action: string; at: string; actor_id: number; reason: string }[]
@@ -47,12 +48,12 @@ export function ScheduleEditWindowPanel({ employees, sources }: {
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="排班修改期限"
-      description="按每次保存校验时的上海日期，首批支持本月及以后或上月及以后。所选区间是受保护的排班日期，不是启用操作期限。过期日期不能新增、覆盖、循环或清空排班，也不能改动其引用班次的考勤参数；仅改名称允许，已锁期间仍按原保护核对。已有排班保留，旧设置不自动启用，其他期限和工时上限等未接入。" />
+      description="按每次保存校验时的上海日期，支持本月、上月及以后，也可设置提前N天（0至92，今天加N天起允许）或每月截止日（1至31，截止当天仍可改上月、次日起仅可改本月，短月取月末，更早月份不可改）。所选区间是受保护的排班日期，不是启用操作期限。过期日期不能新增、覆盖、循环或清空排班，也不能改动其引用班次的考勤参数；仅改名称允许，已锁期间仍按原保护核对。已有排班保留，旧设置不自动启用，工时上限、审批和通知等未接入。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <Button onClick={() => setOpen(true)}>保存修改期限版本</Button>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '规则与版本', render: (_, r) => `${r.name} · 第${r.version}版` },
-      { title: '期限', render: (_, r) => r.edit_window === 'this_month' ? '本月及以后' : r.edit_window === 'last_month' ? '上月及以后' : '待核对' },
+      { title: '期限', render: (_, r) => r.edit_window === 'this_month' ? '本月及以后' : r.edit_window === 'last_month' ? '上月及以后' : r.edit_window === 'next_n_days' && r.edit_window_days != null ? `今天＋${r.edit_window_days}天及以后` : r.edit_window === 'day_of_month' && r.edit_window_days != null ? `每月${r.edit_window_days}日截止（含当天，短月取月末）` : '待核对' },
       { title: '排班日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
       { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') },
       { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.data_issue ? '资料待核对' : r.state === 'enabled' ? '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag>{r.data_issue && <span>{r.data_issue}</span>}</Space> },
@@ -60,7 +61,7 @@ export function ScheduleEditWindowPanel({ employees, sources }: {
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
     <Modal title="保存排班修改期限版本" open={open} onCancel={() => setOpen(false)} onOk={() => void save()} confirmLoading={busy} okText="保存版本" cancelText="返回">
       <Form form={form} layout="vertical">
-        <Form.Item name="source_id" label="合规规则" rules={[{ required: true }]}><Select options={sources.filter(s => ['this_month', 'last_month'].includes(s.edit_window)).map(s => ({ value: s.id, label: s.name }))} /></Form.Item>
+        <Form.Item name="source_id" label="合规规则" rules={[{ required: true }]}><Select options={sources.filter(s => ['this_month', 'last_month', 'next_n_days', 'day_of_month'].includes(s.edit_window)).map(s => ({ value: s.id, label: s.name }))} /></Form.Item>
         <Form.Item name="employee_ids" label="员工" rules={[{ required: true }]}><Select mode="multiple" optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} /></Form.Item>
         <Form.Item name="start_date" label="开始日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="end_date" label="结束日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>

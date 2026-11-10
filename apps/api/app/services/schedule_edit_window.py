@@ -6,7 +6,7 @@ from app.models.attendance import ShiftSchedule
 from app.models.system import Employee
 from app.models.schedule_edit import ScheduleEditVersion,ScheduleEditEvent
 from app.services.rule_versions import digest
-from app.services.schedule_edit_window_rules import SUPPORTED,TIMEZONE,operation_day,earliest_date
+from app.services.schedule_edit_window_rules import SUPPORTED,TIMEZONE,operation_day,earliest_date,validate_parameter
 from app.api.auth import ApiError
 
 
@@ -28,6 +28,7 @@ def verify(row):
         v.get('start_date')!=str(row.start_date) or v.get('end_date')!=str(row.end_date) or
         row.end_date<row.start_date or digest(v)!=row.digest):
         raise ValueError('排班期限版本无法核对，请联系管理员核对版本资料')
+    validate_parameter(v['edit_window'],v.get('edit_window_days'))
 
 
 async def candidates(db):
@@ -60,7 +61,7 @@ async def check(db,targets):
             verify(row)
             if event.action!='enabled':raise ValueError('排班期限的启停记录无法核对，请联系管理员')
             today=operation_day(moment,row.snapshot['timezone'])
-            earliest=earliest_date(today,row.snapshot['edit_window'])
+            earliest=earliest_date(today,row.snapshot['edit_window'],row.snapshot.get('edit_window_days'))
             for eid,day in own:
                 if day<earliest:
                     emp=await db.get(Employee,eid)
