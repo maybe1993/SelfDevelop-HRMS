@@ -63,3 +63,5 @@ from app.models.schedule_overlap import ScheduleOverlapVersion, ScheduleOverlapE
 from app.models.schedule_edit import ScheduleEditVersion, ScheduleEditEvent
 
 from .schedule_week import ScheduleWeekVersion, ScheduleWeekEvent
+
+from .schedule_period import SchedulePeriodVersion, SchedulePeriodEvent

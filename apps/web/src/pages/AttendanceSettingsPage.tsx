@@ -1,3 +1,4 @@
+import { SchedulePeriodVersionPanel } from '../components/SchedulePeriodVersionPanel'
 import { ScheduleWeekVersionPanel } from '../components/ScheduleWeekVersionPanel'
 import { ScheduleEditWindowPanel } from '../components/ScheduleEditWindowPanel'
 import { ScheduleOverlapPanel, SCHEDULE_OVERLAP_HINT } from '../components/ScheduleOverlapPanel'
@@ -831,6 +832,7 @@ export default function AttendanceSettingsPage() {
                   <ScheduleOverlapPanel employees={employees} sources={compliances} />
                   <ScheduleEditWindowPanel employees={employees} sources={compliances} />
                   <ScheduleWeekVersionPanel employees={employees} sources={compliances} />
+                  <SchedulePeriodVersionPanel employees={employees} sources={compliances} periods={periods} />
                 </>
               ),
             },

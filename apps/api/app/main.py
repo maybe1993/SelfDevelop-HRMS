@@ -283,3 +283,6 @@ app.include_router(schedule_edit_router)
 
 from app.api.schedule_week import router as schedule_week_router
 app.include_router(schedule_week_router)
+
+from app.api.schedule_period import router as schedule_period_router
+app.include_router(schedule_period_router)

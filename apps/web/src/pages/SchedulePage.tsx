@@ -1,3 +1,4 @@
+import { SchedulePeriodWarnings } from '../components/SchedulePeriodWarnings'
 /**
  * 排班与请假管理页（attendance:read / attendance:write 权限）—— P7 制造业考勤。
  *
@@ -179,6 +180,7 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
         type="info" showIcon style={{ marginBottom: 12 }}
         message="排班后请到「考勤工作台」点「重新计算」，日考勤将按每人每天的班次计算（含跨日班次与请假联动）。"
       />
+      <SchedulePeriodWarnings start={month.startOf('month').format('YYYY-MM-DD')} end={month.endOf('month').format('YYYY-MM-DD')} refresh={warningRefresh} />
       <ScheduleWeeklyWarnings start={month.startOf('month').format('YYYY-MM-DD')} end={month.endOf('month').format('YYYY-MM-DD')} refresh={warningRefresh} />
       <Table
         size="small" rowKey={(r) => `${r.employee_id}-${r.work_date}`}
