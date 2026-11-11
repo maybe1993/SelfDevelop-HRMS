@@ -61,3 +61,5 @@ from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.schedule_overlap import ScheduleOverlapVersion, ScheduleOverlapEvent
 
 from app.models.schedule_edit import ScheduleEditVersion, ScheduleEditEvent
+
+from .schedule_week import ScheduleWeekVersion, ScheduleWeekEvent

@@ -1,3 +1,4 @@
+import { ScheduleWeekVersionPanel } from '../components/ScheduleWeekVersionPanel'
 import { ScheduleEditWindowPanel } from '../components/ScheduleEditWindowPanel'
 import { ScheduleOverlapPanel, SCHEDULE_OVERLAP_HINT } from '../components/ScheduleOverlapPanel'
 import { AttendanceLocksPanel } from '../components/AttendanceLocksPanel'
@@ -829,6 +830,7 @@ export default function AttendanceSettingsPage() {
                     locale={{ emptyText: '还没有排班合规规则；保存后请查看下方实际支持的检查' }} />
                   <ScheduleOverlapPanel employees={employees} sources={compliances} />
                   <ScheduleEditWindowPanel employees={employees} sources={compliances} />
+                  <ScheduleWeekVersionPanel employees={employees} sources={compliances} />
                 </>
               ),
             },

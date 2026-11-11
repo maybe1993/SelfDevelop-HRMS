@@ -99,6 +99,13 @@ BEGIN
       RAISE EXCEPTION '存在启用的排班期限版本，请先核对兼容性；自动回退已暂停';
     END IF;
   END IF;
+  IF to_regclass('public.schedule_week_event') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM (
+      SELECT DISTINCT ON (version_id) action FROM schedule_week_event ORDER BY version_id,id DESC
+    ) latest WHERE action='enabled') THEN
+      RAISE EXCEPTION '存在启用的每周排班预警，请先核对兼容性；自动回退已暂停';
+    END IF;
+  END IF;
 END $$;
 SQLLOCK
   revoke_logins_before_rollback || return 1

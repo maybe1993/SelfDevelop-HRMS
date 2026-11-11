@@ -280,3 +280,6 @@ app.include_router(schedule_overlap_router)
 
 from app.api.schedule_edit import router as schedule_edit_router
 app.include_router(schedule_edit_router)
+
+from app.api.schedule_week import router as schedule_week_router
+app.include_router(schedule_week_router)

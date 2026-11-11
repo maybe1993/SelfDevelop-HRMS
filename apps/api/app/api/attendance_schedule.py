@@ -164,8 +164,10 @@ async def assign_schedule(
                   "source": "manual"},
         )
         await db.execute(stmt)
+    from app.services.schedule_week import saved_warnings
+    warnings=await saved_warnings(db,[(i.employee_id,i.work_date) for i in payload.items])
     await db.commit()
-    return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班"}
+    return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else ''), "weekly_warnings":warnings}
 
 
 @router.post("/attendance/schedule/cycle")
@@ -226,8 +228,10 @@ async def cycle_schedule(
     await check_edit_window(db, changes)
     from app.services.schedule_overlap import check
     await check(db, changes)
+    from app.services.schedule_week import saved_warnings
+    warnings=await saved_warnings(db,changes)
     await db.commit()
-    return {"count": count, "message": f"循环排班完成，共生成 {count} 条排班"}
+    return {"count": count, "message": f"循环排班完成，共生成 {count} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else ''), "weekly_warnings":warnings}
 
 
 @router.delete("/attendance/schedule")
@@ -257,8 +261,10 @@ async def clear_schedule(
     from app.services.schedule_edit_window import check as check_edit_window
     await check_edit_window(db, [(r.employee_id, r.work_date) for r in target_rows])
     result = await db.execute(delete(ShiftSchedule).where(*conds))
+    from app.services.schedule_week import saved_warnings
+    warnings=await saved_warnings(db,[(r.employee_id,r.work_date) for r in target_rows])
     await db.commit()
-    return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班"}
+    return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else ''), "weekly_warnings":warnings}
 
 
 # ---------- 节假日 ----------
@@ -1308,3 +1314,27 @@ async def enable_overtime_rule(
     row.status = "active"
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已启用。", "idempotent": False}
+
+
+@router.get('/attendance/schedule/weekly-warnings')
+async def weekly_warnings(db:DbSession,principal:CurrentPrincipal,start_date:date,end_date:date,employee_id:int|None=None):
+    if not principal.has_permission('attendance:read'):raise Forbidden('attendance:read')
+    if end_date<start_date or (end_date-start_date).days>61:raise NotFound('请选择先后正确、最长62天的日期范围')
+    access=await employee_access(db,principal)
+    if employee_id is not None:await access.require_ids(db,[employee_id])
+    from app.models.system import Employee
+    from app.services.schedule_week import evaluate,candidates,verify_scope
+    ids=set();unknown_scope=False
+    for row,event in await candidates(db):
+        if row.start_date<=end_date and start_date<=row.end_date:
+            try:verify_scope(row);ids.update(row.employee_ids)
+            except ValueError:unknown_scope=True
+    if employee_id is not None:ids={employee_id}
+    # 权限过滤先于任何工时或归属资料查询。
+    stmt=select(Employee.id).where(access.predicate())
+    if not unknown_scope or employee_id is not None:stmt=stmt.where(Employee.id.in_(ids))
+    visible=(await db.scalars(stmt)).all()
+    targets=[];day=start_date
+    while day<=end_date:
+        targets.extend((eid,day) for eid in visible);day+=timedelta(days=1)
+    return {'items':await evaluate(db,targets)}

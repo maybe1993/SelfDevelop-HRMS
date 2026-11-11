@@ -19,6 +19,7 @@ import {
   type EmployeeLite, type HolidayItem, type LeaveItem, type ScheduleItem,
   type ShiftOption,
 } from '../api/schedule'
+import { ScheduleWeeklyWarnings } from '../components/ScheduleWeeklyWarnings'
 import { schedulingApi, type LeaveTypeConfig } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
@@ -28,6 +29,7 @@ const { Text } = Typography
 
 function ScheduleTab({ onChanged }: { onChanged: () => void }) {
   const [rows, setRows] = useState<ScheduleItem[]>([])
+  const [warningRefresh, setWarningRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [month, setMonth] = useState(dayjs())
@@ -51,6 +53,7 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
         scheduleApi.shifts(),
       ])
       setRows(sched.items)
+      setWarningRefresh(x => x + 1)
       setEmployees(emp.items)
       setShifts(sh)
     } catch (e) {
@@ -176,6 +179,7 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
         type="info" showIcon style={{ marginBottom: 12 }}
         message="排班后请到「考勤工作台」点「重新计算」，日考勤将按每人每天的班次计算（含跨日班次与请假联动）。"
       />
+      <ScheduleWeeklyWarnings start={month.startOf('month').format('YYYY-MM-DD')} end={month.endOf('month').format('YYYY-MM-DD')} refresh={warningRefresh} />
       <Table
         size="small" rowKey={(r) => `${r.employee_id}-${r.work_date}`}
         columns={columns}
