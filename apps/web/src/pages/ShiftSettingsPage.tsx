@@ -17,7 +17,8 @@ import {
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { schedulingApi, type Shift } from '../api/scheduling'
+import { schedulingApi, type Shift, type ShiftWarningCheck } from '../api/scheduling'
+import { ShiftScheduleWarnings } from '../components/ShiftScheduleWarnings'
 import { formatDuration } from '../utils/attendance'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
@@ -59,10 +60,12 @@ export default function ShiftSettingsPage() {
   const [busy, setBusy] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Shift | null>(null)
+  const [warningResult, setWarningResult] = useState<{ operation: string; check?: ShiftWarningCheck | null } | null>(null)
   const [form] = Form.useForm()
   const { message: toast, modal } = App.useApp()
 
   const load = useCallback(async () => {
+    setWarningResult(null)
     setLoading(true)
     setError(null)
     try {
@@ -124,6 +127,7 @@ export default function ShiftSettingsPage() {
   }
 
   const submitShift = async (values: Record<string, unknown>) => {
+    setWarningResult(null)
     setBusy(true)
     try {
       const startOffset = Number(values.start_offset ?? 0)
@@ -159,6 +163,7 @@ export default function ShiftSettingsPage() {
       setEditing(null)
       form.resetFields()
       await load()
+      if (editing) setWarningResult({ operation: `班次「${res.name}」已保存`, check: res.schedule_warning_check })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '保存班次失败')
     } finally {
@@ -174,24 +179,34 @@ export default function ShiftSettingsPage() {
       okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: async () => {
+        setWarningResult(null)
+        setBusy(true)
         try {
-          await schedulingApi.deleteShift(s.id)
+          const res = await schedulingApi.deleteShift(s.id)
           toast.success('已停用')
           await load()
+          setWarningResult({ operation: `班次「${s.name}」已停用`, check: res.schedule_warning_check })
         } catch (e) {
           toast.error(e instanceof Error ? e.message : '停用失败')
+        } finally {
+          setBusy(false)
         }
       },
     })
   }
 
   const enableShift = async (s: Shift) => {
+    setWarningResult(null)
+    setBusy(true)
     try {
       const res = await schedulingApi.enableShift(s.id)
       toast.success(res.message)
       await load()
+      setWarningResult({ operation: `班次「${s.name}」已启用`, check: res.schedule_warning_check })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '启用失败')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -255,12 +270,12 @@ export default function ShiftSettingsPage() {
       render: (_, r: Shift) =>
         r.status === 'active' ? (
           <Space size={0}>
-            <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
-            <Button size="small" type="link" danger onClick={() => disableShift(r)}>停用</Button>
+            <Button size="small" type="link" disabled={busy} onClick={() => openEdit(r)}>编辑</Button>
+            <Button size="small" type="link" danger disabled={busy} onClick={() => disableShift(r)}>停用</Button>
           </Space>
         ) : (
           <Space size={0}>
-            <Button size="small" type="link" onClick={() => void enableShift(r)}>启用</Button>
+            <Button size="small" type="link" disabled={busy} onClick={() => void enableShift(r)}>启用</Button>
           </Space>
         ),
     },
@@ -273,14 +288,15 @@ export default function ShiftSettingsPage() {
         description="定义每天的上下班时间与休息时段，考勤的迟到/早退/加班都以班次为基准计算。修改班次后请在考勤工作台点「重新计算」。"
         extra={
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            <Button icon={<ReloadOutlined />} disabled={busy} onClick={load}>刷新</Button>
+            <Button type="primary" icon={<PlusOutlined />} disabled={busy} onClick={openCreate}>
               新增班次
             </Button>
           </Space>
         }
       />
       <AttendanceCapabilityNotice capabilityKey="shift" />
+      {warningResult && <ShiftScheduleWarnings result={warningResult} />}
       <Card>
         {loading ? (
           <LoadingSkeleton />

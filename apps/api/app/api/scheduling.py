@@ -92,6 +92,7 @@ class ShiftOut(BaseModel):
     flexible_minutes: int = 0
     segments: list[dict] | None = None
     remark: str | None = None
+    schedule_warning_check: dict | None = None
 
 
 class AssignRequest(BaseModel):
@@ -203,9 +204,15 @@ async def _create_or_replace_shift(
     else:
         from app.services.schedule_overlap import check_shift
         await check_shift(db, replace_id)
+    warning_check = None
+    if replace_id is not None:
+        from app.services.shift_schedule_warnings import check
+        warning_check = await check(db, principal, replace_id)
     await db.commit()
     await db.refresh(row)
-    return _shift_out(row)
+    result = _shift_out(row)
+    result.schedule_warning_check = warning_check
+    return result
 
 
 def _shift_out(row: AttendanceShift) -> ShiftOut:
@@ -257,8 +264,10 @@ async def delete_shift(
         from app.services.schedule_edit_window import check_shift as check_edit_window
         await check_edit_window(db, shift_id)
     row.status = "disabled"
+    from app.services.shift_schedule_warnings import check
+    warning_check = await check(db, principal, shift_id)
     await db.commit()
-    return {"message": f"班次「{row.name}」已停用（排班历史保留）。"}
+    return {"message": f"班次「{row.name}」已停用（排班历史保留）。", "schedule_warning_check": warning_check}
 
 
 @router.post("/attendance/shifts/{shift_id}/enable", response_model=dict)
@@ -281,12 +290,17 @@ async def enable_shift(
     except ValueError as exc:
         raise NotFound(str(exc))
     if row.status == "active":
-        return {"id": row.id, "message": f"班次「{row.name}」已是启用状态（幂等）。", "idempotent": True}
+        from app.services.shift_schedule_warnings import check
+        warning_check = await check(db, principal, shift_id)
+        await db.commit()
+        return {"id": row.id, "message": f"班次「{row.name}」已是启用状态（幂等）。", "idempotent": True, "schedule_warning_check": warning_check}
     from app.services.schedule_edit_window import check_shift as check_edit_window
     await check_edit_window(db, shift_id)
     row.status = "active"
+    from app.services.shift_schedule_warnings import check
+    warning_check = await check(db, principal, shift_id)
     await db.commit()
-    return {"id": row.id, "message": f"班次「{row.name}」已启用，可重新排班。", "idempotent": False}
+    return {"id": row.id, "message": f"班次「{row.name}」已启用，可重新排班。", "idempotent": False, "schedule_warning_check": warning_check}
 
 
 # ---------- 重算 ----------

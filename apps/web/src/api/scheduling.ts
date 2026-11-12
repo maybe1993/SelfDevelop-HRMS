@@ -5,6 +5,13 @@
  */
 import { api } from './client'
 
+export interface ShiftWarningCheck {
+  scope: string; total: number; exceeded: number; needs_review: number; truncated: boolean; reason?: string
+  items: { kind: string; employee_id: number; employee_name: string; employee_no: string
+    start_date: string; end_date: string; status: string; known_hours: string | null
+    threshold_hours: string | null; issues: string[]; rule_name: string; rule_version: number | null }[]
+}
+
 export interface Shift {
   id: number
   code: string
@@ -28,6 +35,7 @@ export interface Shift {
   /** W11 多班段：[{start:"09:00",end:"12:00",kind:"work|rest",punch:"required|optional"}] */
   segments?: { start: string; end: string; kind: string; punch?: string }[] | null
   remark?: string | null
+  schedule_warning_check?: ShiftWarningCheck | null
 }
 
 /** W11：员工假期类型配置 */
@@ -348,11 +356,11 @@ export const schedulingApi = {
 
   /** W11：停用班次 */
   deleteShift: (shiftId: number) =>
-    api.delete<{ message: string }>(`/v1/attendance/shifts/${shiftId}`),
+    api.delete<{ message: string; schedule_warning_check?: ShiftWarningCheck }>(`/v1/attendance/shifts/${shiftId}`),
 
   /** W14 反馈②：重新启用已停用班次 */
   enableShift: (shiftId: number) =>
-    api.post<{ id: number; message: string; idempotent?: boolean }>(
+    api.post<{ id: number; message: string; idempotent?: boolean; schedule_warning_check?: ShiftWarningCheck }>(
       `/v1/attendance/shifts/${shiftId}/enable`, {},
     ),
 
