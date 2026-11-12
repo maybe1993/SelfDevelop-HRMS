@@ -153,6 +153,8 @@ async def assign_schedule(
     await check_edit_window(db, [(it.employee_id, it.work_date) for it in payload.items])
     from app.services.schedule_overlap import check
     await check(db, {(it.employee_id, it.work_date): it.shift_id for it in payload.items})
+    from app.services.schedule_calendar import check as check_calendar
+    await check_calendar(db, seen)
 
     for it in payload.items:
         stmt = pg_insert(ShiftSchedule).values(
@@ -230,6 +232,8 @@ async def cycle_schedule(
     await check_edit_window(db, changes)
     from app.services.schedule_overlap import check
     await check(db, changes)
+    from app.services.schedule_calendar import check as check_calendar
+    await check_calendar(db, changes)
     from app.services.schedule_week import saved_warnings
     warnings=await saved_warnings(db,changes)
     from app.services.schedule_period import saved_warnings as period_saved_warnings
@@ -264,6 +268,8 @@ async def clear_schedule(
     await protect(db, targets, start_date, end_date, neighbors=True)
     from app.services.schedule_edit_window import check as check_edit_window
     await check_edit_window(db, [(r.employee_id, r.work_date) for r in target_rows])
+    from app.services.schedule_calendar import check as check_calendar
+    await check_calendar(db, {(r.employee_id,r.work_date):None for r in target_rows})
     result = await db.execute(delete(ShiftSchedule).where(*conds))
     from app.services.schedule_week import saved_warnings
     warnings=await saved_warnings(db,[(r.employee_id,r.work_date) for r in target_rows])

@@ -105,6 +105,8 @@ async def list_calendars(db: DbSession, principal: CurrentPrincipal) -> list[dic
 @router.post("/calendars", status_code=201)
 async def create_calendar(payload: CalendarIn, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     dup = (await db.execute(
         select(WorkCalendar).where(WorkCalendar.name == payload.name)
     )).scalar_one_or_none()
@@ -131,6 +133,8 @@ async def update_calendar(
     cal_id: int, payload: CalendarIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(WorkCalendar, cal_id)
     if row is None:
         raise NotFound("工作日历不存在")

@@ -204,6 +204,8 @@ async def _create_or_replace_shift(
     else:
         from app.services.schedule_overlap import check_shift
         await check_shift(db, replace_id)
+        from app.services.schedule_calendar import check_shift as check_calendar
+        await check_calendar(db, replace_id)
     warning_check = None
     if replace_id is not None:
         from app.services.shift_schedule_warnings import check
@@ -264,6 +266,8 @@ async def delete_shift(
         from app.services.schedule_edit_window import check_shift as check_edit_window
         await check_edit_window(db, shift_id)
     row.status = "disabled"
+    from app.services.schedule_calendar import check_shift as check_calendar
+    await check_calendar(db, shift_id)
     from app.services.shift_schedule_warnings import check
     warning_check = await check(db, principal, shift_id)
     await db.commit()
@@ -290,6 +294,8 @@ async def enable_shift(
     except ValueError as exc:
         raise NotFound(str(exc))
     if row.status == "active":
+        from app.services.schedule_calendar import check_shift as check_calendar
+        await check_calendar(db, shift_id)
         from app.services.shift_schedule_warnings import check
         warning_check = await check(db, principal, shift_id)
         await db.commit()
@@ -297,6 +303,8 @@ async def enable_shift(
     from app.services.schedule_edit_window import check_shift as check_edit_window
     await check_edit_window(db, shift_id)
     row.status = "active"
+    from app.services.schedule_calendar import check_shift as check_calendar
+    await check_calendar(db, shift_id)
     from app.services.shift_schedule_warnings import check
     warning_check = await check(db, principal, shift_id)
     await db.commit()

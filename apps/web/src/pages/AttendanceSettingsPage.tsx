@@ -1,3 +1,4 @@
+import { ScheduleCalendarVersionPanel } from '../components/ScheduleCalendarVersionPanel'
 import { SchedulePeriodVersionPanel } from '../components/SchedulePeriodVersionPanel'
 import { ScheduleWeekVersionPanel } from '../components/ScheduleWeekVersionPanel'
 import { ScheduleEditWindowPanel } from '../components/ScheduleEditWindowPanel'
@@ -612,8 +613,8 @@ export default function AttendanceSettingsPage() {
       render: (_, r) => {
         const tags: string[] = []
         if (r.no_overlap_consecutive_days) tags.push('连续日不重叠')
-        if (r.rest_day_no_rest_shift) tags.push('休息日禁排休')
-        if (r.holiday_no_rest_shift) tags.push('节假日禁排休')
+        if (r.rest_day_no_rest_shift) tags.push('休息日禁排工作班')
+        if (r.holiday_no_rest_shift) tags.push('节假日禁排工作班')
         if (r.ot_day_rest_only) tags.push('加班日只排休')
         if (r.approval_enabled) tags.push('排班审批')
         return tags.length ? tags.join('、') : '—'
@@ -832,6 +833,7 @@ export default function AttendanceSettingsPage() {
                   <ScheduleOverlapPanel employees={employees} sources={compliances} />
                   <ScheduleEditWindowPanel employees={employees} sources={compliances} />
                   <ScheduleWeekVersionPanel employees={employees} sources={compliances} />
+                  <ScheduleCalendarVersionPanel employees={employees} sources={compliances} calendars={calendars} />
                   <SchedulePeriodVersionPanel employees={employees} sources={compliances} periods={periods} />
                 </>
               ),
@@ -1337,10 +1339,10 @@ export default function AttendanceSettingsPage() {
                 extra={SCHEDULE_OVERLAP_HINT}>
                 <Switch />
               </Form.Item>
-              <Form.Item name="rest_day_no_rest_shift" label="万年历休息日不可排休息班次" valuePropName="checked">
+              <Form.Item name="rest_day_no_rest_shift" label="日历休息日禁止排工作班" valuePropName="checked">
                 <Switch />
               </Form.Item>
-              <Form.Item name="holiday_no_rest_shift" label="万年历法定节假日不可排休息班次" valuePropName="checked">
+              <Form.Item name="holiday_no_rest_shift" label="节假日禁止排工作班" valuePropName="checked">
                 <Switch />
               </Form.Item>
               <Form.Item name="ot_day_rest_only" label="有当天归属加班申请的日子只能排休" valuePropName="checked">
