@@ -89,6 +89,9 @@ async def check(db,changes,*,versions=None):
                 if plan.snapshot.get('method')!='schedule_day':raise ValueError('跨夜班需按排班日归属核对')
                 await day_policies.references(db,plan.snapshot)
             item=row.snapshot['calendar_basis']['days'][(day-row.start_date).days]
+            if normalized.segments and row.snapshot.get('ot_day_rest_only',False) and item['kind'] in ('rest','holiday'):
+                from app.services.schedule_overtime_rest import check_work
+                await check_work(db,row,eid,day)
             if normalized.segments and rules.restricted(item['kind'],row.snapshot):
                 label='节假日' if item['kind']=='holiday' else '日历休息日'
                 raise ValueError(f'{day} 有排班违反{label}禁止排工作班的限制，请调整排班')
@@ -98,6 +101,8 @@ async def check(db,changes,*,versions=None):
 
 async def check_existing(db,row):
     await verify_current(db,row)
+    from app.services.schedule_overtime_rest import check_existing as check_overtime
+    await check_overtime(db,row)
     schedules=(await db.scalars(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(row.employee_ids),
         ShiftSchedule.work_date>=row.start_date,ShiftSchedule.work_date<=row.end_date))).all()
     await check(db,{(s.employee_id,s.work_date):s.shift_id for s in schedules},versions=[row])

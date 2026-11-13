@@ -31,26 +31,29 @@ class CreateIn(PreviewIn):
 
 async def prepare(db,payload):
     source=await db.get(ScheduleCompliance,payload.source_id,populate_existing=True)
-    if source is None or source.status!='active' or not(source.rest_day_no_rest_shift or source.holiday_no_rest_shift):
-        raise ValueError('请先在启用的合规规则中选择休息日或节假日禁止排工作班')
+    if source is None or source.status!='active' or not(source.rest_day_no_rest_shift or source.holiday_no_rest_shift or source.ot_day_rest_only):
+        raise ValueError('请先在启用的合规规则中选择日历工作班限制，或休息日、节假日有已批准加班时只排休息班')
     rules.dates(payload.start_date,payload.end_date)
     ids=sorted(set(payload.employee_ids))
     found=set((await db.scalars(select(Employee.id).where(Employee.id.in_(ids),Employee.status=='active'))).all())
     if found!=set(ids):raise ValueError('员工不存在或已停用，请刷新选择')
     value=dict(source_id=source.id,name=source.name,status=source.status,
-        rest_day_no_rest_shift=source.rest_day_no_rest_shift,holiday_no_rest_shift=source.holiday_no_rest_shift)
+        rest_day_no_rest_shift=source.rest_day_no_rest_shift,holiday_no_rest_shift=source.holiday_no_rest_shift,
+        ot_day_rest_only=source.ot_day_rest_only)
     checksum=digest(value)
     basis=await service.basis(db,payload.calendar_id,payload.start_date,payload.end_date)
     calendar=await db.get(WorkCalendar,payload.calendar_id)
     value.update(calendar_id=payload.calendar_id,calendar_name=calendar.name,employee_ids=ids,
         start_date=str(payload.start_date),end_date=str(payload.end_date),method='schedule_day',
-        blocked_shift_kind='work',calendar_basis=basis)
+        blocked_shift_kind='work',calendar_basis=basis,overtime_day_kinds=['rest','holiday'])
     return value,checksum,digest(basis)
 
 
 def preview_out(value,checksum,basis_checksum):
     return dict(source_digest=checksum,basis_digest=basis_checksum,days=[dict(**d,
-        restricted=bool(rules.restricted(d['kind'],value))) for d in value['calendar_basis']['days']])
+        restricted=bool(rules.restricted(d['kind'],value)),
+        overtime_rest_only=bool(value.get('ot_day_rest_only',False) and d['kind'] in ('rest','holiday')))
+        for d in value['calendar_basis']['days']])
 
 
 async def out(db,row,events):

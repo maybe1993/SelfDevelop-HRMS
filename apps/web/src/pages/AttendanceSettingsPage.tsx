@@ -615,7 +615,7 @@ export default function AttendanceSettingsPage() {
         if (r.no_overlap_consecutive_days) tags.push('连续日不重叠')
         if (r.rest_day_no_rest_shift) tags.push('休息日禁排工作班')
         if (r.holiday_no_rest_shift) tags.push('节假日禁排工作班')
-        if (r.ot_day_rest_only) tags.push('加班日只排休')
+        if (r.ot_day_rest_only) tags.push('休息日/节假日有已批准加班时只排休')
         if (r.approval_enabled) tags.push('排班审批')
         return tags.length ? tags.join('、') : '—'
       } },
@@ -1345,7 +1345,8 @@ export default function AttendanceSettingsPage() {
               <Form.Item name="holiday_no_rest_shift" label="节假日禁止排工作班" valuePropName="checked">
                 <Switch />
               </Form.Item>
-              <Form.Item name="ot_day_rest_only" label="有当天归属加班申请的日子只能排休" valuePropName="checked">
+              <Form.Item name="ot_day_rest_only" label="休息日、节假日有已批准加班时只能排休息班" valuePropName="checked"
+                extra="正常工作日加班不触发本项；只认未取消且来源可核对的已批准申请。请在下方逐日预览后另存版本并启用，旧版本不会自动增加这项限制。">
                 <Switch />
               </Form.Item>
               <Form.Item name="approval_enabled" label="排班审批" valuePropName="checked">

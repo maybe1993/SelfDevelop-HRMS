@@ -71,7 +71,9 @@ def restricted(kind,snapshot):
 def verify_frozen(value,start,end,calendar_id):
     if (value.get('blocked_shift_kind')!='work' or value.get('method')!='schedule_day' or
         any(type(value.get(k)) is not bool for k in ('rest_day_no_rest_shift','holiday_no_rest_shift')) or
-        not(value['rest_day_no_rest_shift'] or value['holiday_no_rest_shift'])):
+        type(value.get('ot_day_rest_only',False)) is not bool or
+        not(value['rest_day_no_rest_shift'] or value['holiday_no_rest_shift'] or value.get('ot_day_rest_only',False)) or
+        value.get('ot_day_rest_only',False) and value.get('overtime_day_kinds')!=['rest','holiday']):
         raise ValueError('日历限制方向或检查内容无法核对')
     basis=value.get('calendar_basis')
     expected=dates(start,end)

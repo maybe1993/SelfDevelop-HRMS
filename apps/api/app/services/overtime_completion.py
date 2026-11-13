@@ -63,6 +63,8 @@ async def complete_overtime(db,inst):
         hours=Decimal(detail['hours']),reason=detail.get('note'),approval_instance_id=inst.id,status='approved')
     db.add(row);await db.flush()
     db.add(OvertimeApprovalEffect(instance_id=inst.id,source_id=source,special_record_id=row.id,payload_hash=checksum,detail=detail))
+    from app.services.schedule_overtime_rest import completing
+    await completing(db,row)
     await changed(db,row)
     return row
 

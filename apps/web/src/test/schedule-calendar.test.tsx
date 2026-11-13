@@ -49,4 +49,12 @@ describe('日历限制版本', () => {
     expect(screen.getByText('已启用')).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
+  it('条件限制明确说明已批准加班，不把所有休息日都显示为无条件禁止工作班', async () => {
+    vi.mocked(api.get).mockImplementation(async (url) => url.endsWith('/preview') ? { days: [{ date: '2026-11-14', kind: 'rest', source: 'weekly', restricted: false, overtime_rest_only: true }] } : [row])
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: '查看逐日依据' }))
+    expect(await screen.findByText('有已批准加班时只能排休息班')).toBeInTheDocument()
+    expect(screen.queryByText('禁止排工作班；可排休息班')).not.toBeInTheDocument()
+  })
+
 })

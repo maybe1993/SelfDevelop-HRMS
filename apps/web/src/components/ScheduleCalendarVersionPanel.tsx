@@ -3,7 +3,7 @@ import { Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag } fro
 import { api } from '../api/client'
 import { ErrorState } from './States'
 
-type Day = { date: string; kind: string; source: string; restricted: boolean }
+type Day = { date: string; kind: string; source: string; restricted: boolean; overtime_rest_only?: boolean }
 type Preview = { source_digest: string; basis_digest: string; days: Day[] }
 type Row = {
   id: number; name: string; calendar_name: string; version: number; employee_ids: number[]
@@ -16,11 +16,11 @@ const dayColumns = [
   { title: '日期', dataIndex: 'date' },
   { title: '日期安排', render: (_: unknown, d: Day) => ({ work: '工作日', rest: '休息日', holiday: '节假日' }[d.kind] ?? '待核对') },
   { title: '依据', render: (_: unknown, d: Day) => ({ maintained: '已维护节假日/调休', special: '日历特殊日期', weekly: '每周安排', monthly: '每月安排', none: '无固定休息' }[d.source] ?? '待核对') },
-  { title: '本版本限制', render: (_: unknown, d: Day) => d.restricted ? '禁止排工作班；可排休息班' : '本项不限制' },
+  { title: '本版本限制', render: (_: unknown, d: Day) => d.restricted ? '禁止排工作班；可排休息班' : d.overtime_rest_only ? '有已批准加班时只能排休息班' : '本项不限制' },
 ]
 export function ScheduleCalendarVersionPanel({ employees, sources, calendars }: {
   employees: { id: number; name: string }[]
-  sources: { id: number; name: string; rest_day_no_rest_shift: boolean; holiday_no_rest_shift: boolean }[]
+  sources: { id: number; name: string; rest_day_no_rest_shift: boolean; holiday_no_rest_shift: boolean; ot_day_rest_only?: boolean }[]
   calendars: { id: number; name: string }[]
 }) {
   const [rows, setRows] = useState<Row[]>([])
@@ -72,7 +72,7 @@ export function ScheduleCalendarVersionPanel({ employees, sources, calendars }: 
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="日历休息日、节假日禁止排工作班"
-      description="明确员工、日期和一份日历，先生成逐日预览，核对无误后保存并另行启用。已维护的节假日/调休优先，其次日历特殊日期，再按周/月固定休息。启用后检查手工、循环排班和已引用班次的修改，冲突整批不保存；休息班允许。日历依据变化须重新核对并另存版本，停止旧版本后可启用新版本。跨夜班须有明确启用的排班日归属方案。旧开关不自动生效；不联网同步节假日、不自动排班，日报和工资算法沿用原规则。" />
+      description="明确员工、日期和一份日历，先生成逐日预览，核对无误后保存并另行启用。已维护的节假日/调休优先，其次日历特殊日期，再按周/月固定休息。启用后检查手工、循环排班和已引用班次的修改，冲突整批不保存；休息班允许。日历依据变化须重新核对并另存版本，停止旧版本后可启用新版本。跨夜班须有明确启用的排班日归属方案。也可单独启用休息日、节假日有已批准加班时只能排休息班，正常工作日不受此项限制；只认未取消、来源可核对的申请，排班和最终批准均检查，跨夜加班须明确审批加班归属。旧版本不自动加上此项。旧开关不自动生效；不联网同步节假日、不自动排班，日报和工资算法沿用原规则。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <Button onClick={() => { reset(); setOpen(true) }}>核对并保存日历限制版本</Button>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
@@ -84,7 +84,7 @@ export function ScheduleCalendarVersionPanel({ employees, sources, calendars }: 
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
     <Modal title="核对日历限制的逐日安排" width={900} open={open} onCancel={() => { reset(); setOpen(false) }} footer={<Space><Button onClick={() => { reset(); setOpen(false) }}>返回</Button><Button loading={busy} onClick={() => void generate()}>生成逐日预览</Button><Button type="primary" disabled={!preview || busy} onClick={() => void save()}>核对无误，保存版本</Button></Space>}>
       <Form form={form} layout="vertical" onValuesChange={reset} disabled={busy}>
-        <Form.Item name="source_id" label="合规规则" rules={[{ required: true }]}><Select options={sources.filter(s => s.rest_day_no_rest_shift || s.holiday_no_rest_shift).map(s => ({ value: s.id, label: s.name }))} /></Form.Item>
+        <Form.Item name="source_id" label="合规规则" rules={[{ required: true }]}><Select options={sources.filter(s => s.rest_day_no_rest_shift || s.holiday_no_rest_shift || s.ot_day_rest_only).map(s => ({ value: s.id, label: s.name }))} /></Form.Item>
         <Form.Item name="calendar_id" label="明确使用的工作日历" rules={[{ required: true }]}><Select options={calendars.map(c => ({ value: c.id, label: c.name }))} /></Form.Item>
         <Form.Item name="employee_ids" label="员工" rules={[{ required: true }]}><Select mode="multiple" optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} /></Form.Item>
         <Form.Item name="start_date" label="开始日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
