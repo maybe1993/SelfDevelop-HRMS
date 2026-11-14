@@ -1,0 +1,170 @@
+"""只读预览实际加班与有效申请的并集，不保存版本、不拦截任何业务。"""
+from datetime import date,datetime,timedelta
+from zoneinfo import ZoneInfo
+from uuid import UUID
+from sqlalchemy import select
+from app.models.attendance import AttendanceSpecial,PunchRecord
+from app.models.approval import FlowInstance
+from app.models.system import User
+from app.services import overtime_cap_rules as rules,overtime_execution,attendance_freshness
+from app.services.schedule_overtime_rest import trusted,attributed_day
+from app.services.request_contract import RESERVED,normalize_detail,payload_hash
+from app.services.overtime_completion import interval
+from app.services.rule_versions import digest
+
+
+def now():return datetime.now(ZoneInfo('Asia/Shanghai'))
+
+
+def request_detail(inst,user):
+    form=inst.form_snapshot
+    if not isinstance(form,dict) or not isinstance(form.get('_request'),dict):raise ValueError('申请缺少可核对的来源')
+    meta=form['_request'];owner=meta.get('owner_employee_id')
+    if (user is None or user.status!='active' or type(owner) is not int or owner!=user.employee_id or
+        owner!=form.get('applicant_employee_id') or form.get('request_type')!='overtime' or meta.get('version')!=1):
+        raise ValueError('申请人员关联或类型无法核对')
+    try:source=str(UUID(meta['source_id']))
+    except (ValueError,TypeError,KeyError,AttributeError):raise ValueError('申请来源编号无法核对') from None
+    if inst.business_id!='myreq-'+source or not inst.idempotency_key.startswith(('myreq:v1:','myreq:legacy:')):
+        raise ValueError('申请来源标记无法核对')
+    detail=normalize_detail('overtime',{k:v for k,v in form.items() if k not in RESERVED and not k.startswith('_')})
+    if payload_hash('overtime',form.get('title'),detail,owner)!=meta.get('last_payload_hash',meta.get('payload_hash')):
+        raise ValueError('申请内容与来源摘要不一致')
+    return detail,source
+
+
+def owner_ids(inst,user,selected):
+    form=inst.form_snapshot if isinstance(inst.form_snapshot,dict) else {}
+    meta=form.get('_request') if isinstance(form.get('_request'),dict) else {}
+    ids={i for i in [getattr(user,'employee_id',None),form.get('applicant_employee_id'),meta.get('owner_employee_id')] if type(i) is int}
+    return ids&selected if ids else selected
+
+
+async def application_spans(db,employees,start,end):
+    from types import SimpleNamespace
+    ids=set(employees);result={i:[] for i in ids};issues={i:[] for i in ids};refs={i:[] for i in ids};neighbors={i:{} for i in ids};seen={}
+    a,b=start-timedelta(days=1),end+timedelta(days=1)
+    instances=(await db.scalars(select(FlowInstance).where(FlowInstance.business_type=='overtime',
+        FlowInstance.status.in_(['pending','approved'])).execution_options(populate_existing=True))).all()
+    users={u.id:u for u in (await db.scalars(select(User).where(User.id.in_({i.applicant_id for i in instances})))).all()}
+    specials=(await db.scalars(select(AttendanceSpecial).where(AttendanceSpecial.special_type=='overtime',
+        AttendanceSpecial.employee_id.in_(ids),AttendanceSpecial.start_date<=b,AttendanceSpecial.end_date>=a)
+        .execution_options(populate_existing=True))).all()
+    by_inst={}
+    for r in specials:
+        if r.approval_instance_id in by_inst and r.status=='approved':
+            issues[r.employee_id].append('同一申请关联多个加班记录，请HR核对')
+        by_inst.setdefault(r.approval_instance_id,[]).append(r)
+    handled=set()
+    for inst in instances:
+        user=users.get(inst.applicant_id);targets=owner_ids(inst,user,ids)
+        if not targets:continue
+        form=inst.form_snapshot if isinstance(inst.form_snapshot,dict) else {}
+        try:rough=date.fromisoformat(form.get('ot_date',''))
+        except (ValueError,TypeError):rough=None
+        if rough is not None and not a<=rough<=b:continue
+        try:
+            detail,source=request_detail(inst,user)
+            owner=form['applicant_employee_id'];s,e,x,y=interval(detail)
+            row=SimpleNamespace(start_date=s,end_date=e,employee_id=owner)
+            if not employees[owner].hire_date or s>=employees[owner].hire_date.date():pass
+            else:raise ValueError('申请日期早于入职日期，请HR核对')
+            if source in seen:raise ValueError('有效申请的来源编号重复，请HR核对')
+            seen[source]=inst.id
+            linked=by_inst.get(inst.id,[])
+            if inst.status=='approved':
+                if len(linked)!=1:raise ValueError('已批准申请缺少唯一的加班业务记录，请HR核对')
+                actual=linked[0];handled.add(actual.id);await trusted(db,actual)
+                if actual.status=='cancelled':continue
+                if actual.status!='approved':raise ValueError('已批准申请的业务状态无法核对')
+            elif any(r.status=='approved' for r in linked):raise ValueError('待审批申请已有生效加班记录，请HR核对')
+            day=await attributed_day(db,row)
+            end_minute=(e-s).days*1440+y
+            spans=rules.absolute(s,[[x,end_minute]])
+            if not start<=day<=end:
+                neighbors[owner].setdefault(day,[]).extend(spans)
+                continue
+            result[owner].append((day,spans))
+            refs[owner].append(dict(instance_id=inst.id,status=inst.status,attribution_date=str(day),
+                source_id=source,payload_hash=payload_hash('overtime',form.get('title'),detail,owner),intervals=spans))
+        except (ValueError,TypeError,KeyError,AttributeError) as exc:
+            for eid in targets:issues[eid].append(f'申请#{inst.id}：{exc}')
+    for r in specials:
+        if r.id not in handled and r.status=='approved' and start<=r.start_date<=end:
+            issues[r.employee_id].append(f'加班记录#{r.id}缺少可核对的有效申请来源')
+    return result,issues,refs,neighbors
+
+
+async def evaluate(db,employees,start,end,limit):
+    instant=now();today=instant.date();ids=set(employees);days=[start+timedelta(days=i) for i in range((end-start).days+1)]
+    rows=[];pending={};global_issue=None;states=[]
+    try:
+        rows,pending=await attendance_freshness.status(db,ids,start-timedelta(days=1),end+timedelta(days=1))
+        states=await overtime_execution.states(db)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:global_issue='考勤输入依据暂无法核对：'+str(exc)
+    mapping={(r.employee_id,r.work_date):r for r in rows}
+    apps,app_issues,refs,neighbors=await application_spans(db,employees,start,end)
+    future_punches=set((await db.execute(select(PunchRecord.employee_id,PunchRecord.work_date).where(
+        PunchRecord.employee_id.in_(ids),PunchRecord.work_date>today,PunchRecord.work_date>=start,
+        PunchRecord.work_date<=end,PunchRecord.effective()))).all())
+    result=[]
+    for eid,emp in employees.items():
+        actual=[];requests=[];issues=app_issues[eid][:];detail=[];actual_refs=[];groups={}
+        if global_issue:issues.append(global_issue)
+        for day,values in apps[eid]:requests.extend(values);groups.setdefault(day,[]).extend(values)
+        for day in days:
+            day_issues=[];accepted=[];row=mapping.get((eid,day))
+            in_service=(not emp.hire_date or day>=emp.hire_date.date()) and (not emp.leave_date or day<=emp.leave_date.date())
+            if in_service:
+                try:
+                    if row is None:
+                        if day<=today:raise ValueError('缺少日报，不能把实际加班当作0，请先核对排班并重算')
+                        if (eid,day) in future_punches:raise ValueError('未来日期存在打卡，实际发生时间待核对')
+                    else:
+                        if day>today:raise ValueError('未来日期存在日报，实际发生时间待核对')
+                        if (eid,day) in pending:raise ValueError(pending[(eid,day)])
+                        basis=row.overtime_basis
+                        if not isinstance(basis,dict):raise ValueError('日报缺少取整前实际加班依据，请核对规则并重算')
+                        pairs=[(v,e) for v,e in states if v.id==basis.get('version_id') and e.id==basis.get('event_id') and e.action=='enabled' and overtime_execution.matches(v,eid,day)]
+                        if len(pairs)!=1 or pairs[0][0].digest!=basis.get('digest') or row.rule_version!=overtime_execution.reference(basis):
+                            raise ValueError('日报引用的加班规则版本无法核对，请先重算')
+                        if basis.get('policy') not in ('approved-crossday-v1','approved-interval-v1',overtime_execution.POLICY):raise ValueError('实际加班的计算方式无法核对')
+                        raw=basis.get('raw_minutes');value=basis.get('accepted_intervals')
+                        if value is None and raw==0 and type(raw) is int:value=[]
+                        normalized=rules.spans(value,cross=basis.get('policy')=='approved-crossday-v1')
+                        if type(raw) is not int or rules.minutes(normalized)!=raw:raise ValueError('实际加班原始分钟与时段不一致，请先重算')
+                        effective=basis.get('effective_minutes')
+                        if (type(effective) is not int or effective!=overtime_execution.effective_minutes(raw,pairs[0][0].snapshot) or
+                            effective!=sum(getattr(row,k) for k in ('workday_ot_minutes','restday_ot_minutes','holiday_ot_minutes'))):
+                            raise ValueError('日报加班结果与原始分钟规则不一致，请先重算')
+                        accepted=rules.absolute(day,normalized)
+                        cutoff=today.toordinal()*1440+instant.hour*60+instant.minute
+                        if any(y>cutoff for _,y in accepted):raise ValueError('日报包含尚未发生的实际时段，请HR核对')
+                        actual_refs.append(dict(daily_id=row.id,date=str(day),basis_digest=digest(basis),input_signature=row.input_signature))
+                except (ValueError,TypeError,KeyError,AttributeError) as exc:day_issues.append(str(exc))
+            actual.extend(accepted);groups.setdefault(day,[]).extend(accepted)
+            application=[span for owner,values in apps[eid] if owner==day for span in values]
+            detail.append(dict(date=str(day),actual_minutes=None if day_issues else rules.minutes(accepted),application_minutes=rules.minutes(application),
+                merged_minutes=rules.minutes(accepted+application),actual_state='needs_review' if day_issues else 'reviewed' if row else 'not_yet_occurred' if day>=today else 'outside_employment',issues=day_issues))
+            issues.extend(f'{day}：{message}' for message in day_issues)
+        for day,values in neighbors[eid].items():groups.setdefault(day,[]).extend(values)
+        for row in rows:
+            if row.employee_id!=eid or start<=row.work_date<=end:continue
+            try:
+                basis=row.overtime_basis
+                if not isinstance(basis,dict):continue
+                values=rules.spans(basis.get('accepted_intervals'),cross=basis.get('policy')=='approved-crossday-v1')
+                values=rules.absolute(row.work_date,values)
+                overlaps=any(min(b,d)>max(a,c) for a,b in values for owner,spans in groups.items() if start<=owner<=end for c,d in spans)
+                if overlaps:
+                    if (eid,row.work_date) in pending:raise ValueError('相邻日实际时段的日报已过期')
+                    groups.setdefault(row.work_date,[]).extend(values)
+            except (ValueError,TypeError,KeyError):
+                if isinstance(row.overtime_basis,dict) and row.overtime_basis.get('policy')=='approved-crossday-v1':issues.append('相邻日期跨夜实际时段无法核对')
+        if rules.cross_owner_conflict(groups):issues.append('不同归属日认领了重叠的实际时段，请先核对跨天归属')
+        item=rules.summary(actual,requests,limit,issues)
+        item.update(employee_id=eid,employee_name=emp.name,employee_no=emp.employee_no,days=detail,
+            application_refs=refs[eid],actual_refs=actual_refs)
+        result.append(item)
+    return dict(preview_only=True,as_of=instant.isoformat(),start_date=str(start),end_date=str(end),items=result,
+        message='仅为截至本次核对时点的预览，不预测尚未提交的加班；未来日期只计有效申请，今天或以前缺少日报仍须核对。未接入强制拦截，不改变考勤、审批或工资。')
