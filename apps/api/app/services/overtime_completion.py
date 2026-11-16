@@ -59,6 +59,12 @@ async def complete_overtime(db,inst):
     if inst.status=='approved':raise CompletionError('历史已通过申请不自动补写加班记录，请先核对')
     if (await db.execute(select(AttendanceSpecial.id).where(AttendanceSpecial.approval_instance_id==inst.id))).first():
         raise CompletionError('该申请已有其他专项记录，不能重复生成')
+    from app.services.overtime_cap import check as check_cap
+    try:cap_proof=await check_cap(db,emp,detail,exclude_instance_id=inst.id)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        raise CompletionError(str(exc) if isinstance(exc,ValueError) else '加班上限依据无法核对，请联系HR；本次审批未保存') from None
+    if cap_proof is not None:
+        inst.form_snapshot=dict(inst.form_snapshot,_overtime_cap_approval=cap_proof)
     row=AttendanceSpecial(employee_id=owner,special_type='overtime',start_date=start,end_date=end,start_minute=a,end_minute=b,
         hours=Decimal(detail['hours']),reason=detail.get('note'),approval_instance_id=inst.id,status='approved')
     db.add(row);await db.flush()

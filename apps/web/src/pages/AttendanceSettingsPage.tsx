@@ -1,3 +1,4 @@
+import { OvertimeCapVersionPanel } from '../components/OvertimeCapVersionPanel'
 import { OvertimeCapPreviewPanel } from '../components/OvertimeCapPreviewPanel'
 import { ScheduleCalendarVersionPanel } from '../components/ScheduleCalendarVersionPanel'
 import { SchedulePeriodVersionPanel } from '../components/SchedulePeriodVersionPanel'
@@ -836,6 +837,7 @@ export default function AttendanceSettingsPage() {
                   <ScheduleWeekVersionPanel employees={employees} sources={compliances} />
                   <ScheduleCalendarVersionPanel employees={employees} sources={compliances} calendars={calendars} />
                   <OvertimeCapPreviewPanel employees={employees} sources={compliances} periods={periods} />
+                  <OvertimeCapVersionPanel employees={employees} sources={compliances} periods={periods} />
                   <SchedulePeriodVersionPanel employees={employees} sources={compliances} periods={periods} />
                 </>
               ),
@@ -1334,7 +1336,7 @@ export default function AttendanceSettingsPage() {
                 <InputNumber min={0} max={744} style={{ width: '100%' }} />
               </Form.Item>
               <Form.Item name="ot_block_hours" label="周期加班合规上限（小时）"
-                extra="这里只保存设置。可在下方核对完整周期的加班上限预览，当前尚未强制拦截。">
+                extra="这里只保存来源设置。请在下方核对、保存加班上限版本并另行启用，才会检查申请及最终批准；普通排班不拦。">
                 <InputNumber min={0} max={744} style={{ width: '100%' }} />
               </Form.Item>
               <Form.Item name="no_overlap_consecutive_days" label="连续两天班次不可重叠" valuePropName="checked"

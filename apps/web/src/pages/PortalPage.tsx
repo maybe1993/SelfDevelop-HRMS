@@ -1,3 +1,4 @@
+import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
 /**
  * 员工端门户页（/portal）——移动优先的单页自助中心。
  *
@@ -132,6 +133,7 @@ function fmtMoney(v: string | undefined): string {
 }
 
 export default function PortalPage() {
+  const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
   const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
   const [att, setAtt] = useState<MyAttendanceSummary | null>(null)
@@ -491,6 +493,7 @@ export default function PortalPage() {
   }
 
   const resubmitReq = (r: MyRequest) => {
+    if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
     modal.confirm({
       title: '重新提交该申请？',
       content: '按审批模板的驳回策略重新进入流程（表单内容不变）。',
@@ -541,7 +544,7 @@ export default function PortalPage() {
             <Button size="small" type="link" danger onClick={() => withdrawReq(r)}>撤回</Button>
           )}
           {r.status === 'rejected' && (
-            <Button size="small" type="link" onClick={() => resubmitReq(r)}>重新提交</Button>
+            <Button size="small" type="link" onClick={() => resubmitReq(r)}>{r.business_type === 'overtime' ? '修改时段后重提' : '重新提交'}</Button>
           )}
         </Space>
       ),
@@ -978,6 +981,8 @@ export default function PortalPage() {
           },
         ]}
       />
+
+      <OvertimeResubmitModal requestId={overtimeResubmit} onClose={() => setOvertimeResubmit(null)} onSubmitted={load} />
 
       {/* 申请 Modal */}
       <Modal

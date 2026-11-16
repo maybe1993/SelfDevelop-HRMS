@@ -67,3 +67,5 @@ from .schedule_week import ScheduleWeekVersion, ScheduleWeekEvent
 from .schedule_period import SchedulePeriodVersion, SchedulePeriodEvent
 
 from .schedule_calendar import ScheduleCalendarVersion, ScheduleCalendarEvent
+
+from .overtime_cap import OvertimeCapVersion, OvertimeCapEvent

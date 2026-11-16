@@ -292,3 +292,6 @@ app.include_router(schedule_calendar_router)
 
 from app.api.overtime_cap_preview import router as overtime_cap_preview_router
 app.include_router(overtime_cap_preview_router)
+
+from app.api.overtime_cap import router as overtime_cap_router
+app.include_router(overtime_cap_router)

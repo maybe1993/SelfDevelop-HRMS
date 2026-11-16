@@ -120,6 +120,13 @@ BEGIN
       RAISE EXCEPTION '存在启用的日历排班限制，请先核对兼容性；自动回退已暂停';
     END IF;
   END IF;
+  IF to_regclass('public.overtime_cap_event') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM (
+      SELECT DISTINCT ON (version_id) action FROM overtime_cap_event ORDER BY version_id,id DESC
+    ) latest WHERE action='enabled') THEN
+      RAISE EXCEPTION '存在启用的周期加班上限，请先核对兼容性；自动回退已暂停';
+    END IF;
+  END IF;
 END $$;
 SQLLOCK
   revoke_logins_before_rollback || return 1

@@ -30,7 +30,7 @@ from app.models.approval import (
 )
 from app.models.attendance import DailyAttendance, PunchRecord
 from app.models.hr import Contract
-from app.models.system import Employee
+from app.models.system import Employee, User
 from app.models.training import (
     ExamPaper,
     ExamQuestion,
@@ -55,6 +55,26 @@ async def _finish_advance(db, inst, result):
     except (CompletionError, LeaveUsageError) as exc:
         await db.rollback()
         raise ApiError("APPROVAL_NOT_APPLIED", str(exc), status=409)
+
+
+async def _check_overtime_cap(db,emp,detail,*,instance_id=None,old_form=None):
+    from app.services.overtime_cap import check,reduction
+    shortened=False
+    if old_form is not None:
+        # 只认可系统保存且仍能核对内容摘要的原时段，不能靠客户端声称“缩短”。
+        from app.services.overtime_cap_preview import request_detail
+        user=await db.get(User,old_form.applicant_id,populate_existing=True)
+        try:
+            before,_=request_detail(old_form,user)
+            shortened=reduction(before,detail)
+        except (ValueError,TypeError,KeyError,AttributeError):
+            shortened=False
+    try:
+        return await check(db,emp,detail,exclude_instance_id=instance_id,allow_reduction=shortened)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        await db.rollback()
+        message=str(exc) if isinstance(exc,ValueError) else '加班上限依据无法核对，请联系HR；本次未保存'
+        raise ApiError('OVERTIME_CAP_BLOCKED',message,status=409) from None
 
 
 async def _capture_makeup_target(db, inst):
@@ -279,6 +299,9 @@ async def create_request(
         idempotency_key, client_id = retry_key(principal.user_id, payload.request_id, digest, today)
     except ValueError as exc:
         raise ApiError("REQUEST_INVALID", str(exc), status=422)
+    if business_type == 'overtime':
+        from app.services.attendance_freshness import lock_sources
+        await lock_sources(db)
     from sqlalchemy import text as _text
     await db.execute(_text("SELECT pg_advisory_xact_lock(:key)"), {"key": lock_key(idempotency_key)})
     exists = (await db.execute(select(FlowInstance).where(
@@ -288,6 +311,7 @@ async def create_request(
             raise ApiError("REQUEST_CONFLICT", "同一申请标识的内容已改变，请关闭表单后重新发起新的申请", status=409)
         return {"instance_id": exists.id, "status": exists.status,
                 "message": "该申请已提交，本次未重复创建。", "idempotent": True}
+    cap_proof=await _check_overtime_cap(db,emp,detail) if business_type=='overtime' else None
     source_id = str(uuid4())
     form = dict(detail)
     form.update(applicant_employee_id=emp.id, applicant_name=emp.name,
@@ -295,6 +319,7 @@ async def create_request(
     form['_request'] = {'version': 1, 'source_id': source_id, 'client_request_id': client_id,
                         'owner_employee_id': emp.id, 'payload_hash': digest}
 
+    if cap_proof is not None:form['_overtime_cap_submit']=cap_proof
     inst = FlowInstance(
         business_type=business_type,
         business_id=f"myreq-{source_id}",
@@ -766,6 +791,7 @@ async def resubmit_request(
         normalized = normalize_detail(inst.business_type, business)
     except ValueError as exc:
         raise ApiError("REQUEST_INVALID", str(exc), status=422)
+    cap_proof=await _check_overtime_cap(db,emp,normalized,instance_id=inst.id,old_form=inst) if inst.business_type=='overtime' else None
     title = saved.get('title') or '历史申请（原记录未保存标题）'
     metadata.setdefault('version', 1)
     metadata.setdefault('source_id', str(uuid5(NAMESPACE_URL, f'hrms:legacy-request:{inst.id}')))
@@ -773,6 +799,7 @@ async def resubmit_request(
     metadata['last_payload_hash'] = payload_hash(inst.business_type, title, normalized, emp.id)
     normalized.update(applicant_employee_id=emp.id, applicant_name=emp.name,
                       request_type=inst.business_type, title=title, _request=metadata)
+    if cap_proof is not None:normalized['_overtime_cap_submit']=cap_proof
     inst.form_snapshot = normalized
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)

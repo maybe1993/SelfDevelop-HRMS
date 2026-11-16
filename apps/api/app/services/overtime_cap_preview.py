@@ -40,16 +40,18 @@ def owner_ids(inst,user,selected):
     return ids&selected if ids else selected
 
 
-async def application_spans(db,employees,start,end):
+async def application_spans(db,employees,start,end,exclude_instance_ids=()):
     from types import SimpleNamespace
     ids=set(employees);result={i:[] for i in ids};issues={i:[] for i in ids};refs={i:[] for i in ids};neighbors={i:{} for i in ids};seen={}
     a,b=start-timedelta(days=1),end+timedelta(days=1)
     instances=(await db.scalars(select(FlowInstance).where(FlowInstance.business_type=='overtime',
         FlowInstance.status.in_(['pending','approved'])).execution_options(populate_existing=True))).all()
-    users={u.id:u for u in (await db.scalars(select(User).where(User.id.in_({i.applicant_id for i in instances})))).all()}
+    instances=[i for i in instances if i.id not in exclude_instance_ids]
+    users={u.id:u for u in (await db.scalars(select(User).where(User.id.in_({i.applicant_id for i in instances})).execution_options(populate_existing=True))).all()}
     specials=(await db.scalars(select(AttendanceSpecial).where(AttendanceSpecial.special_type=='overtime',
         AttendanceSpecial.employee_id.in_(ids),AttendanceSpecial.start_date<=b,AttendanceSpecial.end_date>=a)
         .execution_options(populate_existing=True))).all()
+    specials=[r for r in specials if r.approval_instance_id not in exclude_instance_ids]
     by_inst={}
     for r in specials:
         if r.approval_instance_id in by_inst and r.status=='approved':
@@ -95,7 +97,7 @@ async def application_spans(db,employees,start,end):
     return result,issues,refs,neighbors
 
 
-async def evaluate(db,employees,start,end,limit):
+async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candidate=None):
     instant=now();today=instant.date();ids=set(employees);days=[start+timedelta(days=i) for i in range((end-start).days+1)]
     rows=[];pending={};global_issue=None;states=[]
     try:
@@ -103,7 +105,9 @@ async def evaluate(db,employees,start,end,limit):
         states=await overtime_execution.states(db)
     except (ValueError,TypeError,KeyError,AttributeError) as exc:global_issue='考勤输入依据暂无法核对：'+str(exc)
     mapping={(r.employee_id,r.work_date):r for r in rows}
-    apps,app_issues,refs,neighbors=await application_spans(db,employees,start,end)
+    apps,app_issues,refs,neighbors=await application_spans(db,employees,start,end,exclude_instance_ids)
+    if candidate is not None and candidate['employee_id'] in employees and start<=candidate['day']<=end:
+        apps[candidate['employee_id']].append((candidate['day'],candidate['intervals']))
     future_punches=set((await db.execute(select(PunchRecord.employee_id,PunchRecord.work_date).where(
         PunchRecord.employee_id.in_(ids),PunchRecord.work_date>today,PunchRecord.work_date>=start,
         PunchRecord.work_date<=end,PunchRecord.effective()))).all())
@@ -167,4 +171,4 @@ async def evaluate(db,employees,start,end,limit):
             application_refs=refs[eid],actual_refs=actual_refs)
         result.append(item)
     return dict(preview_only=True,as_of=instant.isoformat(),start_date=str(start),end_date=str(end),items=result,
-        message='仅为截至本次核对时点的预览，不预测尚未提交的加班；未来日期只计有效申请，今天或以前缺少日报仍须核对。未接入强制拦截，不改变考勤、审批或工资。')
+        message='仅为截至本次核对时点的预览，不预测尚未提交的加班；未来日期只计有效申请，今天或以前缺少日报仍须核对。本次只预览，不改变考勤、审批或工资；申请和审批是否受限，以另行启用的加班上限版本为准。')
