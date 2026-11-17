@@ -22,6 +22,8 @@ const { Text } = Typography
 const FLOW_TAG: Record<string, { color: string; text: string }> = {
   leave: { color: 'blue', text: '请假' },
   overtime: { color: 'orange', text: '加班' },
+  business_trip: { color: 'purple', text: '出差' },
+  outing: { color: 'geekblue', text: '外出' },
   punch_correction: { color: 'cyan', text: '补卡' },
   makeup: { color: 'cyan', text: '补卡' },
 }

@@ -111,6 +111,9 @@ async def finish_advance(db, inst, result):
         elif inst.business_type == 'overtime':
             from app.services.overtime_completion import complete_overtime
             await complete_overtime(db, inst)
+        elif inst.business_type in ('outing','business_trip'):
+            from app.services.public_outing_completion import complete_public_outing
+            await complete_public_outing(db, inst)
         elif inst.business_type == 'makeup':
             from app.services.makeup_completion import complete_makeup
             await complete_makeup(db, inst)

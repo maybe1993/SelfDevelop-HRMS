@@ -1,0 +1,19 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "images": {
+    "api": "sha256:fe821c5ca493da4c7bff6f8590de4bf1b5bffaec3e3cce3c41ddb4a5633c0a3d",
+    "web": "sha256:b1ae1c8f303d438e6de046cb9a145747e259a28b9f88bd59062f2fd7460f898a"
+  },
+  "runtime_files": 240,
+  "test_files": 92,
+  "backend_each_mode": 1439,
+  "targeted_each_mode": 21,
+  "actual_lock_waits": 4,
+  "frontend": 158,
+  "static_files": 5,
+  "isolated_safari": true,
+  "sources": 2,
+  "cancelled": 2,
+  "original_attendance_unchanged": true,
+  "H2_04": "PARTIAL"
+}

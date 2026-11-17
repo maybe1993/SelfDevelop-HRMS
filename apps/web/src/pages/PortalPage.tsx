@@ -1,3 +1,4 @@
+import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
 /**
  * 员工端门户页（/portal）——移动优先的单页自助中心。
@@ -133,6 +134,7 @@ function fmtMoney(v: string | undefined): string {
 }
 
 export default function PortalPage() {
+  const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
   const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
@@ -516,7 +518,7 @@ export default function PortalPage() {
     {
       title: '类型', dataIndex: 'business_type', width: 90,
       render: (t: string) =>
-        t === 'leave' ? '请假' : t === 'overtime' ? '加班' : '补卡',
+        ({ leave: '请假', overtime: '加班', makeup: '补卡', business_trip: '出差', outing: '外出', compensatory: '调休' } as Record<string, string>)[t] ?? t,
     },
     {
       title: '状态', dataIndex: 'status', width: 90,
@@ -537,6 +539,7 @@ export default function PortalPage() {
       title: '操作', key: 'act', width: 200,
       render: (_, r) => (
         <Space size={0}>
+          {['outing', 'business_trip'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPublicSourceRequest(r.instance_id)}>批准来源</Button>}
           {r.status === 'pending' && (
             <Button size="small" type="link" onClick={() => void urgeReq(r)}>催办</Button>
           )}
@@ -982,6 +985,7 @@ export default function PortalPage() {
         ]}
       />
 
+      {publicSourceRequest != null && <PublicOutingSourceModal requestId={publicSourceRequest} onClose={() => setPublicSourceRequest(null)} />}
       <OvertimeResubmitModal requestId={overtimeResubmit} onClose={() => setOvertimeResubmit(null)} onSubmitted={load} />
 
       {/* 申请 Modal */}

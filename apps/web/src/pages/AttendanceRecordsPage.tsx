@@ -1,3 +1,4 @@
+import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 /**
  * 考勤日报（W12 用户反馈⑫⑬，原「考勤记录总表」升级）。
  *
@@ -69,6 +70,7 @@ export default function AttendanceRecordsPage() {
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
     dayjs().startOf('month'), dayjs().endOf('month'),
   ])
+  const [publicSourceId, setPublicSourceId] = useState<number | null>(null)
   const [sourceId, setSourceId] = useState<number | null>(null)
   const [detail, setDetail] = useState<RecordDetail | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -195,7 +197,7 @@ export default function AttendanceRecordsPage() {
   ]
 
   const specialColumns: ColumnsType<SpecialRecordRow> = [
-    { title: '审批来源', key: 'approval_source', width: 100, render: (_, r) => r.special_type === 'overtime' ? <Button type="link" onClick={() => setSourceId(r.id)}>查看来源</Button> : '-' },
+    { title: '审批来源', key: 'approval_source', width: 100, render: (_, r) => r.special_type === 'overtime' ? <Button type="link" onClick={() => setSourceId(r.id)}>查看来源</Button> : ['outing', 'business_trip'].includes(r.special_type) ? <Button type="link" onClick={() => setPublicSourceId(r.id)}>查看来源</Button> : '-' },
     { title: '开始', dataIndex: 'start_date', width: 100 },
     { title: '结束', dataIndex: 'end_date', width: 100 },
     { title: '员工', key: 'emp', width: 140,
@@ -206,7 +208,7 @@ export default function AttendanceRecordsPage() {
         </Space>
       ) },
     { title: '时段', key: 'time', width: 110,
-      render: (_, r) => (r.hours != null ? `${r.hours} 小时` : `${r.start_time} - ${r.end_time}`) },
+      render: (_, r) => (r.special_type === 'business_trip' && r.hours == null ? '仅申请日期' : r.hours != null ? `${r.hours} 小时` : `${r.start_time} - ${r.end_time}`) },
     { title: '目的地', dataIndex: 'destination', width: 120,
       render: (v: string | null) => v ?? '-' },
     { title: '事由', dataIndex: 'reason', ellipsis: true,
@@ -243,11 +245,13 @@ export default function AttendanceRecordsPage() {
 
   return (
     <div style={{ padding: 24 }}>
+      {publicSourceId != null && <PublicOutingSourceModal recordId={publicSourceId} onClose={() => setPublicSourceId(null)} onChanged={() => void load()} />}
       {sourceId != null && <OvertimeSourceModal id={sourceId} onClose={() => setSourceId(null)} onChanged={() => void load()} />}
       <PageHeader
         title="考勤日报"
         description="日报为每人每天的考勤统计；点「详情」查看当天打卡/请假/加班/出差明细。加班/出差/外出等专项记录按类型分开查看。"
       />
+      {['outing', 'business_trip'].includes(tab) && <Alert style={{ marginBottom: 16 }} showIcon type="info" message="公出记录是原申请及批准来源，尚未用于考勤计时，不会自动补卡、消除异常或产生工资。" />}
       {error != null && <ErrorState error={error} onRetry={() => void load()} />}
       {error == null && (
         <>

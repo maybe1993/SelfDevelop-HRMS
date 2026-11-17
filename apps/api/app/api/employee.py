@@ -1232,3 +1232,20 @@ async def submit_my_exam(
         "correct_count": correct, "total_questions": total,
         "message": f"交卷成功：{correct}/{total} 题，得分 {score}。",
     }
+
+
+@router.get('/requests/{instance_id}/public-outing-source')
+async def my_public_outing_source(instance_id:int,db:DbSession,principal:CurrentPrincipal):
+    emp=await _require_employee(db,principal)
+    inst=await db.get(FlowInstance,instance_id)
+    if inst is None or inst.applicant_id!=principal.user_id or inst.business_type not in ('outing','business_trip'):
+        raise NotFound('申请不存在或无权查看')
+    from app.models.approval import PublicOutingApprovalEffect
+    from app.models.attendance import AttendanceSpecial
+    from app.services.public_outing_completion import view,CompletionError
+    effect=await db.get(PublicOutingApprovalEffect,inst.id)
+    if effect is None:return dict(verified=False,can_cancel=False,message='该申请尚无可靠批准来源；历史已通过单不会自动补写，考勤计时尚未接入。')
+    row=await db.get(AttendanceSpecial,effect.special_record_id)
+    if row is None or row.employee_id!=emp.id:raise NotFound('原申请员工关联已变化，请联系HR核对')
+    try:return await view(db,row,False)
+    except CompletionError as exc:raise NotFound(str(exc)) from None

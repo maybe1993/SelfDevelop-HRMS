@@ -67,7 +67,12 @@ async def blockers(db,ids,start,end):
     result={}
     for model in (LeaveRecord,AttendanceSpecial):
         rows=(await db.execute(select(model).where(model.employee_id.in_(ids),model.status=='approved',model.start_date<=end,model.end_date>=start))).scalars().all()
+        ignored=set()
+        if model is AttendanceSpecial:
+            from app.services.public_outing_completion import timing_ignored_ids
+            ignored=await timing_ignored_ids(db,rows)
         for row in rows:
+            if row.id in ignored:continue
             day=max(start,row.start_date)
             while day<=min(end,row.end_date):
                 result.setdefault((row.employee_id,day),[]).append([model.__tablename__,row.id,row.status,str(row.start_date),str(row.end_date)])

@@ -1,0 +1,20 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "public-source-f355383-20261117-r3",
+  "migration": "0040_public_outing_source",
+  "runtime_files": 240,
+  "test_files": 92,
+  "backend_each_mode": 1439,
+  "targeted_each_mode": 21,
+  "actual_lock_waits": 4,
+  "frontend": 158,
+  "static_files": 5,
+  "formal_fresh_safari_both": true,
+  "formal_historical_source_not_backfilled": true,
+  "formal_original_39_tables_and_fields_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_public_receipts": 0,
+  "cleanup": "PASS",
+  "H2_04": "PARTIAL",
+  "attendance_timing": "NOT IMPLEMENTED"
+}

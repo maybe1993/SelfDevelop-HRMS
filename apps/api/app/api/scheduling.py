@@ -1034,3 +1034,32 @@ async def cancel_overtime(record_id: int, payload: CancelOvertimeIn, db: DbSessi
     except CompletionError as exc:raise NotFound(str(exc)) from None
     await db.commit()
     return {'id':row.id,'idempotent':repeated,'message':'加班记录已取消，原审批和取消原因保留；请核对受影响考勤。'}
+
+
+@router.get('/attendance/public-outing-records/{record_id}/source')
+async def public_outing_source(record_id:int,db:DbSession,principal:CurrentPrincipal):
+    if not principal.has_permission('attendance:read'):raise Forbidden('attendance:read')
+    access=await employee_access(db,principal)
+    row=await access.record(db,AttendanceSpecial,record_id,'公出记录不存在或无权访问')
+    if row is None or row.special_type not in ('outing','business_trip'):raise NotFound()
+    from app.services.public_outing_completion import view,CompletionError
+    try:return await view(db,row,principal.has_permission('attendance:write'))
+    except CompletionError as exc:raise NotFound(str(exc)) from None
+
+
+@router.post('/attendance/public-outing-records/{record_id}/cancel')
+async def cancel_public_outing(record_id:int,payload:CancelOvertimeIn,db:DbSession,principal:CurrentPrincipal):
+    if not principal.has_permission('attendance:write'):raise Forbidden('attendance:write')
+    reason=payload.reason.strip()
+    if not reason:raise NotFound('请填写取消公出的原因')
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
+    access=await employee_access(db,principal)
+    await access.record(db,AttendanceSpecial,record_id,'公出记录不存在或无权访问')
+    row=await db.scalar(select(AttendanceSpecial).where(AttendanceSpecial.id==record_id).with_for_update().execution_options(populate_existing=True))
+    if row is None or row.special_type not in ('outing','business_trip'):raise NotFound()
+    from app.services.public_outing_completion import cancel,CompletionError
+    try:repeated=await cancel(db,row,principal.user_id,reason)
+    except CompletionError as exc:raise NotFound(str(exc)) from None
+    await db.commit()
+    return dict(id=row.id,idempotent=repeated,message='公出来源已取消，原审批及原因保留；本批不会自动改变考勤或工资。')

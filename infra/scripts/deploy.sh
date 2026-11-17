@@ -127,6 +127,11 @@ BEGIN
       RAISE EXCEPTION '存在启用的周期加班上限，请先核对兼容性；自动回退已暂停';
     END IF;
   END IF;
+  IF to_regclass('public.public_outing_approval_effect') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public_outing_approval_effect) THEN
+      RAISE EXCEPTION '存在公出批准凭据，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
 END $$;
 SQLLOCK
   revoke_logins_before_rollback || return 1

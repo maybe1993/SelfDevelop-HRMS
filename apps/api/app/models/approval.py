@@ -252,3 +252,16 @@ class OvertimeApprovalEffect(Base, TimestampMixin):
     cancelled_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancel_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
+class PublicOutingApprovalEffect(Base, TimestampMixin):
+    """外出、出差的唯一批准来源；取消只追加状态信息，原申请保留。"""
+    __tablename__ = 'public_outing_approval_effect'
+    instance_id: Mapped[int] = mapped_column(ForeignKey('flow_instance.id', ondelete='RESTRICT'), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True)
+    special_record_id: Mapped[int] = mapped_column(ForeignKey('attendance_special.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    detail: Mapped[dict] = mapped_column(JSON, nullable=False)
+    cancelled_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancel_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
