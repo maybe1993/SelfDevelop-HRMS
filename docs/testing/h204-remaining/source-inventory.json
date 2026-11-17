@@ -1,0 +1,110 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "kind": "static source inventory, not execution acceptance",
+  "runtime": "ot-candidates-330050e-20261117-r1",
+  "classes": {
+    "WorkCalendar": {
+      "path": "apps/api/app/models/attendance.py",
+      "line": 707,
+      "fields": {
+        "id": 716,
+        "name": 717,
+        "rest_kind": 718,
+        "rest_weekdays": 722,
+        "rest_month_days": 725,
+        "sync_legal_holiday": 728,
+        "rest_shift_id": 732,
+        "holiday_region": 735,
+        "special_dates": 738,
+        "is_default": 742
+      }
+    },
+    "AttendancePeriod": {
+      "path": "apps/api/app/models/attendance.py",
+      "line": 929,
+      "fields": {
+        "id": 938,
+        "name": 939,
+        "start_day": 940,
+        "end_day": 944,
+        "cross_month": 948,
+        "lock_mode": 951,
+        "auto_lock_days": 955,
+        "require_confirm": 956,
+        "lock_restrict": 960,
+        "locked_types": 964,
+        "scope_type": 967,
+        "scope_values": 971,
+        "exclude_employee_ids": 972,
+        "pending_doc_action": 975,
+        "notify_employee": 979,
+        "locked": 983,
+        "is_default": 987,
+        "status": 991
+      }
+    },
+    "ScheduleCompliance": {
+      "path": "apps/api/app/models/attendance.py",
+      "line": 1038,
+      "fields": {
+        "id": 1047,
+        "name": 1048,
+        "edit_window": 1049,
+        "edit_window_days": 1053,
+        "weekly_warn_hours": 1054,
+        "period_warn_hours": 1055,
+        "ot_block_hours": 1056,
+        "notify_employee": 1060,
+        "notify_specialist": 1063,
+        "no_overlap_consecutive_days": 1066,
+        "rest_day_no_rest_shift": 1070,
+        "holiday_no_rest_shift": 1074,
+        "ot_day_rest_only": 1078,
+        "approval_enabled": 1082,
+        "scope_type": 1086,
+        "scope_values": 1089,
+        "status": 1090
+      }
+    },
+    "AttendanceExempt": {
+      "path": "apps/api/app/models/attendance.py",
+      "line": 1095,
+      "fields": {
+        "id": 1106,
+        "target_type": 1107,
+        "target_id": 1110,
+        "reason": 1111,
+        "no_punch_display": 1112
+      }
+    },
+    "OutingRule": {
+      "path": "apps/api/app/models/attendance.py",
+      "line": 1193,
+      "fields": {
+        "id": 1202,
+        "name": 1203,
+        "kind": 1204,
+        "scope_type": 1207,
+        "scope_values": 1211,
+        "status": 1212,
+        "min_minutes": 1215,
+        "step_minutes": 1218,
+        "max_minutes": 1221,
+        "punch_required": 1224,
+        "count_rest_days": 1228
+      }
+    }
+  },
+  "files": {
+    "apps/api/app/models/attendance.py": "f0e0df7740f84714937c91e7f991155fb4152a9c31d8eecb445fefce634e1538",
+    "apps/api/app/api/attendance_settings.py": "17cdf5b52152aad9f0b4663064ed019e574cb4205d2361c28bc4ad8af10fa484",
+    "apps/api/app/api/attendance_schedule.py": "06eec8a8953108501c1f57f5ceb110296b1c58193fd81c992d365374406853aa",
+    "apps/api/app/api/scheduling.py": "f07a220b450616878da9200560c5035bd7bc895c24b6dde11ac7c75cbe9a0b59",
+    "apps/api/app/api/employee.py": "d02f0b181a0af4e9df9dece263cf35e84c3415a24ed09c1e8b4f5ee815602d8e",
+    "apps/api/app/services/request_contract.py": "99d60007624ab1f36109b5f1ee4323de0590eb5fcde6b921ed624b7aa5a8b362",
+    "apps/api/app/services/approval_completion.py": "ee9334c312acc41936d3a962ae78333631fd09f1abfde34db27bb627854b2159",
+    "apps/api/app/services/attendance_inputs.py": "7a97235eef1164bf540432c4f815c2341444f804b64a82f9e733dd7c027de983",
+    "apps/api/app/services/attendance_calc.py": "ba7c43e1cb4e1387ad7cc038b99130c8a76dae3372fe1761ef98b16c9b099195",
+    "apps/api/app/services/attendance_capabilities.py": "a9f8cbedecee9df027afc9a7df25cbfdc89c75c1eab8eb130baf03812eb73d5f"
+  }
+}
