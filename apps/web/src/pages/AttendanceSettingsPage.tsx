@@ -18,13 +18,14 @@ import { DayOwnershipPanel } from '../components/DayOwnershipPanel'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch,
+  Alert, App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch,
   Table, Tabs, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { api, orgApi } from '../api/client'
 import { hrApi } from '../api/hr'
+import { loadEmployeeCandidates } from '../api/employeeCandidates'
 import { schedulingApi } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
@@ -197,6 +198,8 @@ export default function AttendanceSettingsPage() {
   const [specialists, setSpecialists] = useState<UserOption[]>([])
   const [departments, setDepartments] = useState<{ id: number; name: string }[]>([])
   const [employees, setEmployees] = useState<{ id: number; name: string }[]>([])
+  const [employeeCandidatesState, setEmployeeCandidatesState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [employeeCandidatesAttempt, setEmployeeCandidatesAttempt] = useState(0)
   const [positions, setPositions] = useState<{ id: number; name: string }[]>([])
 
   // Modal：type + editingId（null = 新建）
@@ -227,19 +230,33 @@ export default function AttendanceSettingsPage() {
 
   useEffect(() => { void load() }, [load])
 
-  // 下拉候选加载（失败不阻塞页面）
+  // 员工名单完整读取后再提供候选；失败或切换页面时不留下部分名单。
+  useEffect(() => {
+    let active = true
+    setEmployees([])
+    setEmployeeCandidatesState('loading')
+    void loadEmployeeCandidates().then(items => {
+      if (active) {
+        setEmployees(items)
+        setEmployeeCandidatesState('ready')
+      }
+    }).catch(() => {
+      if (active) setEmployeeCandidatesState('error')
+    })
+    return () => { active = false }
+  }, [employeeCandidatesAttempt])
+
+  // 其他下拉候选加载（失败不阻塞页面）
   useEffect(() => {
     void (async () => {
       try {
-        const [sh, roster, dept, sp, pos] = await Promise.all([
+        const [sh, dept, sp, pos] = await Promise.all([
           schedulingApi.listShifts(),
-          hrApi.roster({ page: 1, page_size: 200 }),
           orgApi.listDepartments(),
           settingsApi.specialistCandidates(),
           hrApi.listPositions().catch(() => []),
         ])
         setShifts(sh.map((s) => ({ id: s.id, name: s.name })))
-        setEmployees((roster.items || []).map((x) => ({ id: x.id, name: `${x.name}（${x.employee_no}）` })))
         setDepartments(dept.map((d) => ({ id: d.id, name: d.name })))
         setSpecialists(sp)
         setPositions(pos.map((p) => ({ id: p.id, name: p.name })))
@@ -757,8 +774,13 @@ export default function AttendanceSettingsPage() {
       <PageHeader
         title="考勤设置"
         description="在这里保存企业考勤设置。是否已参与计算，请先查看各分类的说明；保存或设为启用不等于已经生效。"
-        extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
+        extra={<Button icon={<ReloadOutlined />} onClick={() => { void load(); setEmployeeCandidatesAttempt(n => n + 1) }}>刷新</Button>}
       />
+      {employeeCandidatesState !== 'ready' && <Alert showIcon style={{ marginBottom: 16 }}
+        type={employeeCandidatesState === 'error' ? 'error' : 'info'}
+        message={employeeCandidatesState === 'error' ? '员工名单未完整加载，请重新加载后再选择员工。' : '正在加载完整员工名单，请稍候再选择员工。'}
+        action={employeeCandidatesState === 'error' ? <Button size="small" onClick={() => setEmployeeCandidatesAttempt(n => n + 1)}>重新加载员工名单</Button> : undefined}
+      />}
       <AttendanceCapabilityNotice capabilityKey={activeCapability === 'periodLocks' ? 'period' : activeCapability} />
       <Card>
         <Tabs activeKey={activeCapability} onChange={setActiveCapability}
