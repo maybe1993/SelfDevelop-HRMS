@@ -1,0 +1,23 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "scope": "read_only_preflight_and_design",
+  "client_date": "2026-11-18",
+  "implementation": "PLANNED / NOT AUTHORIZED",
+  "health": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "migration": "0040_public_outing_source",
+  "images": {
+    "api": "sha256:fe821c5ca493da4c7bff6f8590de4bf1b5bffaec3e3cce3c41ddb4a5633c0a3d",
+    "web": "sha256:b1ae1c8f303d438e6de046cb9a145747e259a28b9f88bd59062f2fd7460f898a"
+  },
+  "runtime_code_changed": false,
+  "business_data_written": false,
+  "full_tests_rerun": false,
+  "safari_this_round": "NOT VERIFIED",
+  "H2_04": "PARTIAL"
+}
