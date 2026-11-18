@@ -208,7 +208,7 @@ export default function AttendanceRecordsPage() {
         </Space>
       ) },
     { title: '时段', key: 'time', width: 110,
-      render: (_, r) => (r.special_type === 'business_trip' && r.hours == null ? '仅申请日期' : r.hours != null ? `${r.hours} 小时` : `${r.start_time} - ${r.end_time}`) },
+      render: (_, r) => (r.special_type === 'business_trip' && r.hours == null ? '查看来源核对申报时段，计时未接入' : r.hours != null ? `${r.hours} 小时` : `${r.start_time} - ${r.end_time}`) },
     { title: '目的地', dataIndex: 'destination', width: 120,
       render: (v: string | null) => v ?? '-' },
     { title: '事由', dataIndex: 'reason', ellipsis: true,

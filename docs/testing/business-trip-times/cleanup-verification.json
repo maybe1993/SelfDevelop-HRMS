@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "target_instance": 16,
+  "business_type": "business_trip",
+  "deleted": {
+    "flow_instance": 1,
+    "flow_node_instance": 1,
+    "flow_action_log": 1,
+    "flow_cc": 0
+  },
+  "totals_before": {
+    "flow_instance": 20,
+    "flow_node_instance": 30,
+    "flow_action_log": 25,
+    "flow_cc": 0
+  },
+  "totals_after": {
+    "flow_instance": 19,
+    "flow_node_instance": 29,
+    "flow_action_log": 24,
+    "flow_cc": 0
+  },
+  "scope": "only legacy date-only trip and direct approval records",
+  "backup": "records.before.json",
+  "restore": "restore.sql",
+  "remaining_original_fields_match_expected": true,
+  "accounts_unchanged": true,
+  "restore_in_transaction": "PASS",
+  "backup_catalog": "PASS"
+}

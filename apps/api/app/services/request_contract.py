@@ -65,6 +65,17 @@ class OvertimeDetail(Detail):
         return self
 class TripDetail(DateRange):
     destination: str=Field(min_length=1,max_length=128)
+class TimedTripDetail(TripDetail):
+    time_mode: Literal['specified']
+    start_time: str
+    end_time: str
+    @model_validator(mode='after')
+    def valid_times(self):
+        a,b=minute(self.start_time),minute(self.end_time)
+        if (self.end_date-self.start_date).days*1440+b<=a:
+            raise ValueError('出差结束时间必须晚于开始时间；跨午夜请填写次日日期')
+        return self
+
 class DatedDetail(Detail):
     date: date
     @field_validator('date',mode='before')
@@ -110,7 +121,7 @@ class MakeupDetail(DatedDetail):
         return self
 
 SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail}
-LABELS={'start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','destination':'目的地','note':'说明'}
+LABELS={'start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明'}
 
 def reject_reserved(detail):
     def walk(value):
@@ -130,7 +141,8 @@ def normalize_detail(kind,detail):
     if len(raw.encode())>65536:raise ValueError('申请内容过长，请精简后再提交')
     if kind not in SCHEMAS:return detail.copy()
     try:
-        obj=SCHEMAS[kind].model_validate(detail)
+        schema=TimedTripDetail if kind=='business_trip' and any(k in detail for k in ('time_mode','start_time','end_time')) else SCHEMAS[kind]
+        obj=schema.model_validate(detail)
     except ValidationError as exc:
         error=exc.errors()[0];field=str(error['loc'][0]) if error['loc'] else ''
         if error['type']=='value_error':raise ValueError(str(error['ctx']['error']))

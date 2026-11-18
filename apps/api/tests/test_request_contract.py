@@ -8,7 +8,7 @@ from tests.test_hs01_scope import sample,PERMISSIONS
 DETAILS={
  'leave':{'leave_type':'personal','start_date':'2026-11-02','end_date':'2026-11-02','days':1},
  'overtime':{'ot_date':'2026-11-02','start_time':'18:00','end_time':'20:00','hours':2,'ot_kind':'workday'},
- 'business_trip':{'destination':'隔离目的地','start_date':'2026-11-02','end_date':'2026-11-03'},
+ 'business_trip':{'time_mode':'specified','start_time':'22:00','end_time':'00:00','destination':'隔离目的地','start_date':'2026-11-02','end_date':'2026-11-03'},
  'outing':{'destination':'隔离现场','date':'2026-11-02','start_time':'09:00','end_time':'11:00'},
  'compensatory':{'date':'2026-11-02','hours':4},
  'makeup':{'date':'2026-11-02','punch_type':'punch_in','time':'09:00'},

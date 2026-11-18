@@ -173,6 +173,7 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
                           申请人：{typeof t.form?.applicant_name === "string" ? t.form.applicant_name : `#${t.applicant_id}`}
                         </Text>
                       </Space>
+                      {t.business_type === 'business_trip' && <Text type="secondary" style={{ fontSize: 12 }}>目的地：{String(t.form?.destination ?? '待核对')}；{t.form?.time_mode === 'specified' ? `申报时段：${t.form.start_date} ${t.form.start_time} 至 ${t.form.end_date} ${t.form.end_time}（上海时间，计时未接入）` : `旧单仅日期：${t.form?.start_date} 至 ${t.form?.end_date}；如需申报时刻请另发新单`}</Text>}
                       {t.business_type === 'leave' && typeof t.form?.days === 'string' && (
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           起止：{String(t.form.start_date ?? '')} {String(t.form.start_time ?? '')} 至 {String(t.form.end_date ?? '')} {String(t.form.end_time ?? '')}；按规则计算 {t.form.days} 天

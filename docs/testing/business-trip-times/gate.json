@@ -1,0 +1,23 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "trip-times-bd7ea37-20261118-r4",
+  "images": {
+    "api": "sha256:749d983c69eadf7388f42bc8339b59eacb483f372af6ca959555c708ce2c23f5",
+    "web": "sha256:727004e9af7458d7cb07c6346128483fc94385e8defe570d6fe7525cce7dd7e7"
+  },
+  "migration": "0040_public_outing_source",
+  "runtime_files": 242,
+  "test_files": 95,
+  "backend_each_mode": 1483,
+  "targeted_each_mode": 65,
+  "frontend": 165,
+  "frontend_targeted": 4,
+  "static_files": 5,
+  "isolated_safari": true,
+  "legacy_hash_and_shape_equal": true,
+  "ended_midnight_date_lock": "PASS",
+  "attendance_and_payroll_unchanged": true,
+  "H2_04": "PARTIAL",
+  "trip_timing": "NOT IMPLEMENTED",
+  "browser_error_toast_independent_capture": "NOT VERIFIED"
+}

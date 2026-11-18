@@ -293,6 +293,9 @@ export default function PortalPage() {
       detail.destination = values.trip_destination ? String(values.trip_destination) : undefined
       detail.start_date = values.trip_start ? String(values.trip_start) : undefined
       detail.end_date = values.trip_end ? String(values.trip_end) : undefined
+      detail.time_mode = 'specified'
+      detail.start_time = values.trip_start_time
+      detail.end_time = values.trip_end_time
     } else if (t === 'outing') {
       detail.destination = values.outing_destination ? String(values.outing_destination) : undefined
       detail.date = values.outing_date ? String(values.outing_date) : undefined
@@ -451,6 +454,7 @@ export default function PortalPage() {
               ? ` · ${((t as unknown as { need_all_or?: string }).need_all_or === 'all' ? '会签' : '多人')}${(t as unknown as { group_pending?: number }).group_pending} 人待审`
               : ''}
           </Text>
+          {t.business_type === 'business_trip' && <Text type="secondary">目的地：{String(t.form?.destination ?? '待核对')}；{t.form?.time_mode === 'specified' ? `申报时段：${t.form.start_date} ${t.form.start_time} 至 ${t.form.end_date} ${t.form.end_time}（上海时间，计时未接入）` : `旧单仅日期：${t.form?.start_date} 至 ${t.form?.end_date}；如需申报时刻请另发新单`}</Text>}
           {t.business_type === 'makeup' && <Text type="secondary">{makeupTargetText(t.form)}</Text>}
         </Space>
       ),
@@ -1090,12 +1094,15 @@ export default function PortalPage() {
                     <Form.Item name="trip_destination" label="目的地" rules={[{ required: true, message: '请填写目的地' }]}>
                       <Input placeholder="如：上海出差" />
                     </Form.Item>
-                    <Form.Item name="trip_start" label="开始日期" rules={[{ required: true, message: '请填写开始日期' }]}>
+                    <Form.Item name="trip_start" label="申报开始日期" rules={[{ required: true, message: '请填写开始日期' }]}>
                       <Input type="date" />
                     </Form.Item>
-                    <Form.Item name="trip_end" label="结束日期" rules={[{ required: true, message: '请填写结束日期' }]}>
+                    <Form.Item name="trip_end" label="申报结束日期" rules={[{ required: true, message: '请填写结束日期' }]}>
                       <Input type="date" />
                     </Form.Item>
+                    <Form.Item name="trip_start_time" label="申报开始时间" rules={[{ required: true, message: '请填写申报开始时间' }]}><Input type="time" /></Form.Item>
+                    <Form.Item name="trip_end_time" label="申报结束时间" rules={[{ required: true, message: '请填写申报结束时间' }]}><Input type="time" /></Form.Item>
+                    <span>按上海时间填写；跨午夜请明确填次日日期。申报时刻尚不用于考勤或工资。</span>
                   </Space>
                 )
               }

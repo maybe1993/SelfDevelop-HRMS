@@ -311,6 +311,8 @@ async def create_request(
             raise ApiError("REQUEST_CONFLICT", "同一申请标识的内容已改变，请关闭表单后重新发起新的申请", status=409)
         return {"instance_id": exists.id, "status": exists.status,
                 "message": "该申请已提交，本次未重复创建。", "idempotent": True}
+    if business_type == 'business_trip' and detail.get('time_mode') != 'specified':
+        raise ApiError('REQUEST_INVALID', '新出差申请请填写申报起止日期和时间', status=422)
     cap_proof=await _check_overtime_cap(db,emp,detail) if business_type=='overtime' else None
     source_id = str(uuid4())
     form = dict(detail)
@@ -787,6 +789,12 @@ async def resubmit_request(
     try:
         reject_reserved(payload.detail)
         business = {k: v for k, v in saved.items() if k not in RESERVED and not k.startswith('_')}
+        if inst.business_type == 'business_trip':
+            original_timed = business.get('time_mode') == 'specified'
+            if not original_timed and any(k in payload.detail for k in ('time_mode', 'start_time', 'end_time')):
+                raise ValueError('旧出差单保持仅日期模式；如需申报时刻，请另发新申请')
+            if original_timed and payload.detail.get('time_mode', 'specified') != 'specified':
+                raise ValueError('出差重提须保留完整申报时刻')
         business.update(payload.detail)
         normalized = normalize_detail(inst.business_type, business)
     except ValueError as exc:

@@ -32,7 +32,7 @@ export function PublicOutingSourceModal({ recordId, requestId, onClose, onChange
         { key: 'i', label: '审批编号', children: source.instance_id },
         { key: 'k', label: '类型', children: source.kind === 'outing' ? '外出' : '出差' },
         { key: 'd', label: '原申请日期', children: source.kind === 'outing' ? d?.date : `${d?.start_date} 至 ${d?.end_date}` },
-        { key: 't', label: '原申请时段', children: source.kind === 'outing' ? `${d?.start_time} 至 ${d?.end_time}` : '原申请只填日期，尚未确定实际时刻' },
+        { key: 't', label: '申报时段', children: source.kind === 'outing' ? `${d?.start_time} 至 ${d?.end_time}` : d?.time_mode === 'specified' ? `${d.start_date} ${d.start_time} 至 ${d.end_date} ${d.end_time}（申报时刻，计时未接入）` : '原申请只填日期，尚未确定实际时刻' },
         { key: 'p', label: '目的地', children: d?.destination },
         { key: 's', label: '来源状态', children: source.status === 'cancelled' ? '已取消' : '已批准，计时未接入' },
         { key: 'c', label: '取消原因', children: source.cancel_reason ?? '未取消' },

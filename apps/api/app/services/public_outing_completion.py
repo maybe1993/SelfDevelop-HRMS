@@ -29,7 +29,8 @@ def values(kind,owner,iid,detail):
     if kind=='outing':
         start=end=date.fromisoformat(detail['date']);a=minute(detail['start_time']);b=minute(detail['end_time'],True)
     else:
-        start=date.fromisoformat(detail['start_date']);end=date.fromisoformat(detail['end_date']);a,b=0,1440
+        start=date.fromisoformat(detail['start_date']);end=date.fromisoformat(detail['end_date'])
+        a,b=(minute(detail['start_time']),minute(detail['end_time'])) if detail.get('time_mode')=='specified' else (0,1440)
     return dict(special_type=kind,employee_id=owner,approval_instance_id=iid,start_date=start,end_date=end,
                 start_minute=a,end_minute=b,hours=None,destination=detail['destination'],reason=detail.get('note'))
 
@@ -43,7 +44,7 @@ def verify(effect,row,inst):
 
 async def protect(db,row):
     from app.services.attendance_locks import protect as check
-    # 首批只保护原申请日期，不推断出差时刻或跨天考勤归属。
+    # 保护申报日期范围，结束00:00仍核对结束日期；不推断考勤归属。
     await check(db,[row.employee_id],row.start_date,row.end_date)
 
 async def complete_public_outing(db,inst):

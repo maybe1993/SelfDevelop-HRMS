@@ -31,3 +31,10 @@ it('历史来源没有凭据时不能取消或称作已接入', async () => {
  expect(await screen.findByText('历史来源待核对')).toBeInTheDocument()
  expect(screen.queryByRole('button', { name: '取消这条公出来源' })).not.toBeInTheDocument()
 }, 90000)
+
+it('新出差显示完整申报区间，仍明确计时未接入', async () => {
+ vi.mocked(api.get).mockResolvedValue({ ...data, detail: { ...data.detail, time_mode: 'specified', start_time: '22:00', end_time: '00:00' } })
+ render(<App><PublicOutingSourceModal requestId={7} onClose={vi.fn()} /></App>)
+ expect(await screen.findByText('2026-11-02 22:00 至 2026-11-03 00:00（申报时刻，计时未接入）')).toBeInTheDocument()
+ expect(screen.queryByText('原申请只填日期，尚未确定实际时刻')).not.toBeInTheDocument()
+})

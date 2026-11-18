@@ -97,7 +97,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id):
             v['sources'].append(dict(record_id=r.id,instance_id=r.approval_instance_id,kind=r.special_type,status=r.status,verified=not bool(issue),detail=effect.detail if effect and not issue else None))
             if issue:v['issues'].append(issue)
             elif r.status=='cancelled':continue
-            elif r.special_type=='business_trip':v['issues'].append('出差原申请只有日期，尚未确定实际时刻')
+            elif r.special_type=='business_trip':v['issues'].append('已填写申报时刻，出差计时预览尚未接入' if effect.detail.get('time_mode')=='specified' else '出差原申请只有日期，尚未确定实际时刻')
             elif r.start_date!=r.end_date:v['issues'].append('跨夜外出暂不支持本次预览')
             else:outing[(r.employee_id,date.fromisoformat(v['date']))].append([r.start_minute,r.end_minute])
     for r in leaves:
