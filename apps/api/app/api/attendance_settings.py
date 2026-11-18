@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StrictInt, model_validator
@@ -29,6 +30,33 @@ from app.services.employee_access import employee_access
 from app.services.settings_access import MESSAGE, visible_settings, require_settings_access, validate_settings_people
 
 router = APIRouter(prefix="/api/v1/attendance/settings", tags=["attendance-settings"])
+
+
+class PublicOutingPreviewIn(BaseModel):
+    model_config={'extra':'forbid'}
+    source_id:StrictInt=Field(gt=0)
+    version_id:StrictInt=Field(gt=0)
+    expected_digest:str=Field(pattern='^[a-f0-9]{64}$')
+    employee_ids:list[StrictInt]=Field(min_length=1,max_length=200)
+    start_date:date
+    end_date:date
+
+
+@router.post('/public-outing-preview')
+async def public_outing_preview(payload:PublicOutingPreviewIn,db:DbSession,principal:CurrentPrincipal):
+    from datetime import date,timedelta
+    from app.api.rule_versions import require_manager
+    from app.services.attendance_freshness import lock_sources
+    from app.services.public_outing_preview import evaluate
+    await require_manager(db,principal)
+    if payload.start_date<=date.min+timedelta(days=2) or payload.end_date>=date.max-timedelta(days=2) or not 0<=(payload.end_date-payload.start_date).days<=30:
+        raise NotFound('请选择不超过31天的有效日期范围')
+    if len(set(payload.employee_ids))!=len(payload.employee_ids):raise NotFound('员工名单不能重复')
+    await lock_sources(db)
+    employees={e.id:e for e in (await db.scalars(select(Employee).where(Employee.id.in_(payload.employee_ids),Employee.status.in_(['active','probation'])).order_by(Employee.id))).all()}
+    if set(employees)!=set(payload.employee_ids):raise NotFound('员工不存在或已停用，请重新选择')
+    try:return await evaluate(db,employees,payload.start_date,payload.end_date,payload.version_id,payload.expected_digest,payload.source_id)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound('公出预览暂无法核对：'+str(exc)) from None
 
 
 @router.get("/specialist-candidates")

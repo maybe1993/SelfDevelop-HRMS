@@ -1,0 +1,23 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "outing-preview-dd51d94-20261118-r7",
+  "images": {
+    "api": "sha256:e57304b569934c66b1051fa73c035e252ca437c5b5faf00d716000209d9bf0d4",
+    "web": "sha256:54b379a654964f65468af7d8bd071128256a2fc0c7eb149918ab6d51b1913242"
+  },
+  "migration": "0040_public_outing_source",
+  "runtime_files": 242,
+  "test_files": 94,
+  "backend_each_mode": 1469,
+  "targeted_each_mode": 30,
+  "frontend": 164,
+  "frontend_targeted": 6,
+  "static_files": 5,
+  "isolated_safari": true,
+  "raw_minutes_before": 180,
+  "raw_minutes_after_cancel": 120,
+  "trip": "needs_review",
+  "day_policy_events": 0,
+  "attendance_payroll_and_original_approvals_unchanged": true,
+  "H2_04": "PARTIAL"
+}

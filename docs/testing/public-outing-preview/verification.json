@@ -1,0 +1,20 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "outing-preview-dd51d94-20261118-r7",
+  "migration": "0040_public_outing_source",
+  "runtime_files": 242,
+  "test_files": 94,
+  "backend_each_mode": 1469,
+  "targeted_each_mode": 30,
+  "frontend": 164,
+  "frontend_targeted": 6,
+  "static_files": 5,
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_and_fields_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_day_plans_versions_events": 0,
+  "formal_public_receipts": 0,
+  "cleanup": "PASS",
+  "H2_04": "PARTIAL",
+  "attendance_timing": "NOT IMPLEMENTED"
+}

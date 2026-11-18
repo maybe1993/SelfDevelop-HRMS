@@ -1,10 +1,10 @@
 # 公出计时核对预览首批方案
 
-状态：`PLANNED / NOT AUTHORIZED`。本轮完成代码与服务器现状核对，下面的新预览口径等待用户确认；尚未实现或部署。11月17日可信来源交付继续有效，H2-04仍为`PARTIAL`。
+状态：首批`PASS / LIMITED-SCOPE`。用户已确认按本方案实施，只读预览现已交付。以下保留确认方案及原预期；实际测试、失败、发布与边界见[最终交付记录](../operations/public-outing-preview-2026-11-18.md)。11月17日可信来源交付继续有效，H2-04仍为`PARTIAL`。
 
-## 已核对的现状
+## 实施前核对（保留当时状态）
 
-2026年11月18日只读检查：正式API/Web均健康，数据库和Redis正常，迁移为`0040_public_outing_source`；API为`sha256:fe821c5ca493da4c7bff6f8590de4bf1b5bffaec3e3cce3c41ddb4a5633c0a3d`，Web为`sha256:b1ae1c8f303d438e6de046cb9a145747e259a28b9f88bd59062f2fd7460f898a`。本轮没有登录业务账号、修改正式业务或重跑历史完整测试。
+2026年11月18日只读检查：正式API/Web均健康，数据库和Redis正常，迁移为`0040_public_outing_source`；API为`sha256:fe821c5ca493da4c7bff6f8590de4bf1b5bffaec3e3cce3c41ddb4a5633c0a3d`，Web为`sha256:b1ae1c8f303d438e6de046cb9a145747e259a28b9f88bd59062f2fd7460f898a`。这次实施前核对没有登录业务账号、修改正式业务或重跑历史完整测试；后续实施与验证另见最终交付记录。
 
 | 依据 | 目前的实际能力 | 对下一步的影响 |
 | --- | --- | --- |
