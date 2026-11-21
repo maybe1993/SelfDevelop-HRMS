@@ -1,0 +1,25 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "scope": "read_only_preflight_and_design",
+  "client_date": "2026-11-20",
+  "base_revision": "e7b94b5e91a2d3747cbb83dfa410f50a19f2ff64",
+  "implementation": "PLANNED / NOT AUTHORIZED",
+  "release": "trip-times-bd7ea37-20261118-r4",
+  "migration": "0040_public_outing_source",
+  "images": {
+    "api": "sha256:749d983c69eadf7388f42bc8339b59eacb483f372af6ca959555c708ce2c23f5",
+    "web": "sha256:727004e9af7458d7cb07c6346128483fc94385e8defe570d6fe7525cce7dd7e7"
+  },
+  "health": { "status": "ok", "checks": { "database": "ok", "redis": "ok" } },
+  "outing_rules": [{ "id": 1, "kind": "outing", "scope_type": "all", "status": "active" }],
+  "public_outing_approval_effect_count": 0,
+  "attendance_day_event_count": 0,
+  "business_trip_instance_count": 0,
+  "existing_outing_tables": ["outing_rule", "public_outing_approval_effect"],
+  "runtime_code_changed": false,
+  "schema_changed": false,
+  "business_data_written": false,
+  "full_tests_rerun": false,
+  "safari_this_round": "NOT VERIFIED",
+  "H2_04": "PARTIAL"
+}

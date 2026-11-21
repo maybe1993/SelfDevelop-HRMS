@@ -1,0 +1,32 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "outing-ver-e7b94b5-20261120-r2",
+  "images": {
+    "api": "sha256:369f7a0cf5bc13fc5e0ffd9f6cac2a362e63d854c25b7722b50d126c5c35ccf0",
+    "web": "sha256:39c31531e3be97c455b2e81d6878da41f177bb870e9a91832adfc2a2ec5279da"
+  },
+  "migration": "0041_public_outing_version",
+  "runtime_files": 247,
+  "test_files": 97,
+  "backend_each_mode": 1508,
+  "targeted_each_mode": 90,
+  "version_lock_wait_scenarios_each_mode": 2,
+  "frontend": 170,
+  "frontend_targeted": 5,
+  "static_files": 5,
+  "isolated_safari": true,
+  "synthetic_versions": 3,
+  "old_snapshot_unchanged": true,
+  "stale_save_rollback": "PASS",
+  "staff_management_api": 403,
+  "existing_attendance_and_payroll_unchanged": true,
+  "version_consumer": "NOT IMPLEMENTED",
+  "H2_04": "PARTIAL",
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0,
+  "temporary_resources_cleaned": true
+}

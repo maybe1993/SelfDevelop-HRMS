@@ -1,6 +1,7 @@
 import { OvertimeCapVersionPanel } from '../components/OvertimeCapVersionPanel'
 import { OvertimeCapPreviewPanel } from '../components/OvertimeCapPreviewPanel'
 import { PublicOutingPreviewPanel } from '../components/PublicOutingPreviewPanel'
+import { PublicOutingRuleVersionsPanel } from '../components/PublicOutingRuleVersionsPanel'
 import { ScheduleCalendarVersionPanel } from '../components/ScheduleCalendarVersionPanel'
 import { SchedulePeriodVersionPanel } from '../components/SchedulePeriodVersionPanel'
 import { ScheduleWeekVersionPanel } from '../components/ScheduleWeekVersionPanel'
@@ -883,6 +884,7 @@ export default function AttendanceSettingsPage() {
                   <Table rowKey="id" size="small" columns={outingCols} dataSource={outingRules} pagination={false}
                     locale={{ emptyText: '暂无公出规则——出差/外出的时长限制与打卡要求在此配置' }} />
                   <PublicOutingPreviewPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
+                  <PublicOutingRuleVersionsPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                 </>
               ),
             },
