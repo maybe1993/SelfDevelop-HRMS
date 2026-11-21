@@ -1,0 +1,53 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "scope": "read_only_preflight_and_design",
+  "client_date": "2026-11-21",
+  "base_revision": "930a7a2cb0efc069ff442702b77d3ecca978d318",
+  "implementation": "PLANNED / NOT AUTHORIZED",
+  "release": "outing-vp-58edab0-20261121-r2",
+  "migration": "0041_public_outing_version",
+  "images": {
+    "api": "sha256:bc540289e3e61c248ccad7417bd9d04b77ac4bf7e6c63ce10d7472801784d9dd",
+    "web": "sha256:a0134dc460c90560204ccb74c5f2dca236f0a6cfaa763d7b5ef636e62f79ae13"
+  },
+  "health": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "counts": {
+    "public_outing_rule_version": 0,
+    "public_outing_approval_effect": 0,
+    "attendance_day_plan": 0,
+    "attendance_day_version": 0,
+    "attendance_day_event": 0,
+    "business_trip_instances": 0,
+    "specified_business_trip_instances": 0,
+    "business_trip_records": 0
+  },
+  "outing_rules": [
+    {
+      "id": 1,
+      "kind": "outing",
+      "scope_type": "all",
+      "status": "active"
+    }
+  ],
+  "runtime_code_changed": false,
+  "test_code_changed": false,
+  "schema_changed": false,
+  "business_data_written": false,
+  "full_tests_rerun": false,
+  "safari_this_round": "NOT VERIFIED",
+  "H2_04": "PARTIAL",
+  "sources": {
+    "apps/api/app/services/public_outing_preview.py": "494a42c25d5df6c6280ead3c0d9964aaea73ee6bab1c97356b058ceea1c07eb7",
+    "apps/api/app/services/public_outing_versions.py": "8c7937745581a089d09ad5c3ae601a496affebdf4c4132847fba0c1b598c02e9",
+    "apps/api/app/services/public_outing_completion.py": "bba5ca73af69e06333558f23b384e16c1a12b1e4dbdaf6c96565e5b707a580d0",
+    "apps/api/app/services/day_policy_rules.py": "b0297290b875bd005e685ab4352c6cc207a059afaa5def1399b6604063f2e5dc",
+    "apps/api/app/api/public_outing_versions.py": "0f6eefcb464a795a1f4ead767b54599971bd0fdb570234c52d6698f77c48f853",
+    "apps/web/src/components/PublicOutingPreviewPanel.tsx": "59444da1362839803f77cc4d527577bd4da2822b3508e7ad50f5f299869a7587"
+  }
+}
