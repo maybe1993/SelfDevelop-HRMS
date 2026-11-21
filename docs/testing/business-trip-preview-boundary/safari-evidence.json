@@ -1,0 +1,143 @@
+{
+  "scope": "Native local Safari only; original captures retained privately on server; no raw business data in this manifest",
+  "note": "Original bytes are JPEG despite helper filename .png; actual format and dimensions recorded without conversion.",
+  "files": {
+    "actual-size.txt": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "admin-before-outing-720.png": "431db1c6c14524e6c07b02ad13be7549a9400479f9e9ceccf39687a5ae193ff8",
+    "admin-before-outing-720.txt": "7a111172ae6d5368b99263ae37c022193e365db8cd3b040dfcbdf83f6d7f99f3",
+    "admin-cancel-invalidated.png": "ca072822d0eaf07505fbed4648b71863e5ecc7578880ebcd05101d3041680786",
+    "admin-cancel-invalidated.txt": "6928d3d98d8742486bd377c4cf8358b5e716b4c92fa2b82c0aa6804ab2fae608",
+    "admin-cancelled-source.png": "d8928aac8c669ea1ab98337a2e4756936769c29d77fe3167540139c3e384a9af",
+    "admin-cancelled-source.txt": "69364cf93921a99aa991c423e0ca109b22355060e5ca3e9fefe0ed7a0034b6ed",
+    "admin-cross-month-720.png": "52725b574d5707e6419c421bb942fbfeb4f0b43e9047514468c4929fe1b1bfdd",
+    "admin-cross-month-720.txt": "46fb37f528f9001c451fba1d947790b1e739ab3ec146d64cf485000babf4db2c",
+    "admin-cross-month-union-detail.png": "7af8ac4363616f9f99f923e6d478a93399ace41224fa474755a74c401a3d1f36",
+    "admin-cross-month-union-detail.txt": "936e1725c6b4eac3f9136df6310110b56712a2e80487579cc7f0d722f6c36212",
+    "admin-midnight-420.png": "8a4083f1118466cf58334f430768478bc03c4f4387f7613be8804fe500877cef",
+    "admin-midnight-420.txt": "ff19009e5a0aaaf9a12e95ba6aa95a521e9f0ff9280ea01c1dbcac6f7055a97a",
+    "admin-midnight-next-day-zero.png": "2a2a411f7c366c83ea18b8bb31386a13179b33cac3a44cabae0b75976efc40cf",
+    "admin-midnight-next-day-zero.txt": "ccf5b216fb27360acda666335caa5c38e85df7cb41f397045002be12f90650cd",
+    "admin-one-day-subset-300.png": "b43c7216dc451dca20337dc617a174121e402be5432e030fc50f536ff6663291",
+    "admin-one-day-subset-300.txt": "ecd318ae5c385c4e5b54f0cf7d1d2d8ec567ff034e66f57a8e29e9dc82b1d4c4",
+    "admin-overlap-detail.png": "e5fe0eaff83c6b7188334d78435497d9d4356492d939766eb71734ebeed5cdb5",
+    "admin-overlap-detail.txt": "21a213257a361d4fe8d1f6edde5404c3e35bc266e9279d6bbe785c2b2431ec8f",
+    "admin-overlap-invalidated.png": "8b99b765e614b0601a3714bde5cb72b29905e578a92f04aa82a6d51987af4ae0",
+    "admin-overlap-invalidated.txt": "6928d3d98d8742486bd377c4cf8358b5e716b4c92fa2b82c0aa6804ab2fae608",
+    "admin-overlap-needs-review.png": "8bee36a47b03ddbdba7f95aa3b8df0ebe7fcf11796acbe0a6a41ffe0da4fec71",
+    "admin-overlap-needs-review.txt": "83c2e202bbddfac7a99624f0a89dfe52081966c5b57b38f642f2117d48a72e64",
+    "admin-recovered-720.png": "c44d6b12c94f4f24eff57843958fc86b19125cb8d19032b5ffa57ff0ce6255fe",
+    "admin-recovered-720.txt": "e67d537e698d04fd89b4bc26c5790c2f19ccead7c2b09a63b975dd221fd1121d",
+    "admin-window-change-cleared.png": "ab9f2cd385b1845faef2c0aa02f0d55ae3ed9a6c57551e5af77a3554978cb4bb",
+    "admin-window-change-cleared.txt": "26ef575733a41e335ce10d7f3af5e32450cd266106f319b47fd251e51204725c",
+    "employee-own-attendance.png": "d8231c6ff75a937ac97a9ead9330f52619bcaf45e94a5d973aa13ddcc058eb62",
+    "employee-own-attendance.txt": "1a0b61b398d591d83e0cddf34ce83563c74ed80781330204f97db6467dadfb84",
+    "employee-own-requests.png": "7bb7e1868e66d3d698753222e99eeb85d5fe1527741e27638a3a90d54ec74dec",
+    "employee-own-requests.txt": "1e060af6088b94c6356388984efe63a0f84c20b3ad519768810ba58724446201",
+    "formal-actual-size.txt": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "formal-admin-empty-versions.png": "06be0b52cd4f26144e966f272adc9b22fcfb4a0e59aa9bff54493da4b481df85",
+    "formal-admin-empty-versions.txt": "ba56f9ee5707b9b118d164d5c7668d72e6d535a8412bfaf7b3a05f08335e80ae",
+    "formal-admin-fresh-login.png": "2ba19006ae3d6ab5626ccc22bc8a1ed8d9363512891700e6e32e59e4d4234008",
+    "formal-admin-fresh-login.txt": "78363498ec7f1cca042431d6460dc8266d8d2fba92b6da86f913e04809a3ce82",
+    "formal-employee-fresh-login.png": "520d8a377189b6288d70ee54a2b0c89c87c6620a77c74acd2a47c5f42f2e1667",
+    "formal-employee-fresh-login.txt": "a79250115f56863cadb02393befd3aff2bcba901d02432c8c93343998c90a777",
+    "formal-employee-refreshed.png": "6fa5bb53121c6b2cf102ba9844dc214c03eec562fbb22b937f9b5c7abcffe8b9",
+    "formal-employee-refreshed.txt": "cadd67911595f18639b7efd93e9dac8aff77f5c386dc0c2d65f5e46428aec0a4"
+  },
+  "images": {
+    "admin-before-outing-720.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-cancel-invalidated.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-cancelled-source.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-cross-month-720.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-cross-month-union-detail.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-midnight-420.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-midnight-next-day-zero.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-one-day-subset-300.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-overlap-detail.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-overlap-invalidated.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-overlap-needs-review.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-recovered-720.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "admin-window-change-cleared.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "employee-own-attendance.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "employee-own-requests.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "formal-admin-empty-versions.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "formal-admin-fresh-login.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "formal-employee-fresh-login.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    },
+    "formal-employee-refreshed.png": {
+      "format": "JPEG",
+      "width": 2880,
+      "height": 1590
+    }
+  }
+}

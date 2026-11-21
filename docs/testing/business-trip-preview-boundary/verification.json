@@ -1,0 +1,41 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "trip-pv-d818b2d-20261121-r1",
+  "images": {
+    "api": "sha256:4985014b76bbcbdb716480b50d9848282c1d94876bcfe3f3535295a961624bed",
+    "web": "sha256:5acc5e82ab057c98239bd01bddc265b76220869279a480323cbb16c096e8b3cb"
+  },
+  "migration": "0041_public_outing_version",
+  "implementation_revision": "692e1ef15e69ca440a55ba394bdaa2d4b2284a31",
+  "runtime_files": 247,
+  "test_files": 101,
+  "source_test_identity": true,
+  "code_changed": false,
+  "redeployed": false,
+  "full_tests_rerun": false,
+  "full_test_evidence_origin": "trip-pv-d818b2d-20261121-r1",
+  "inherited_backend_each_mode": 1564,
+  "inherited_frontend": 187,
+  "isolated_native_safari": true,
+  "cross_month_minutes": [
+    420,
+    300
+  ],
+  "overlapping_trips_union": 720,
+  "one_day_window": 300,
+  "midnight_minutes": [
+    420,
+    0
+  ],
+  "outing_overlap": "needs_review",
+  "timed_source_change_clears_result": true,
+  "verified_cancel_restores": 720,
+  "read_only_36_tables_unchanged": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_fresh_safari_both": true,
+  "formal_versions_receipts_events": 0,
+  "temporary_resources_cleaned": true,
+  "H2_04": "PARTIAL",
+  "actual_timing": "NOT IMPLEMENTED"
+}

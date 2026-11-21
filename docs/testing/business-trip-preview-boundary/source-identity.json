@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "runtime": 247,
+  "tests": 101,
+  "formal_and_demo_images_identical": true,
+  "base_release": "trip-pv-d818b2d-20261121-r1",
+  "full_tests_rerun": false
+}
