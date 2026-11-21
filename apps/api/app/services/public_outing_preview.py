@@ -50,7 +50,7 @@ def rough(form):
         return a,b
     except (ValueError,TypeError,AttributeError):return None
 
-async def evaluate(db,employees,start,end,version_id,expected_digest,source_id):
+async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*,review=None):
     plan=await db.get(AttendanceDayVersion,version_id,populate_existing=True)
     if plan is None:raise ValueError('归属版本不存在，请重新选择')
     day_policy_rules.verify(plan)
@@ -58,7 +58,11 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id):
     if plan.snapshot['scenario']!='outing' or plan.snapshot['method']!='schedule_day':raise ValueError('首批请选择外出的排班日归属版本，仅用于预览')
     if any(plan.snapshot.get(k)!=v for k,v in day_policy_rules.DEFAULTS.items()):raise ValueError('首批预览只支持上海时区及标准归属参数，请另存对应方案')
     await day_policies.references(db,plan.snapshot)
-    source=await db.get(OutingRule,source_id,populate_existing=True)
+    if review is None:
+        source=await db.get(OutingRule,source_id,populate_existing=True)
+    else:
+        from types import SimpleNamespace
+        source=SimpleNamespace(**review.snapshot)
     if source is None or source.status!='active' or source.kind!='outing':raise ValueError('请选择有效的外出规则供核对，参数尚不参与计时')
     ids=json.loads(source.scope_values) if isinstance(source.scope_values,str) else source.scope_values
     source_basis={c.name:getattr(source,c.name) for c in OutingRule.__table__.columns if c.name not in ('created_at','updated_at')}
@@ -157,4 +161,8 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id):
         items.append(dict(employee_id=eid,employee_name=e.name,employee_no=e.employee_no,status='ready' if ready else 'needs_review',total_minutes=sum(v['candidate_minutes'] for v in detail) if ready else None,days=detail))
     schedule_basis=[[r.employee_id,str(r.work_date),r.shift_id,{f:getattr(shifts[r.shift_id],f) for f in SHIFT_FIELDS} if r.shift_id in shifts else None] for r in schedules]
     token=digest(dict(plan=[plan.id,plan.version,plan.digest,str(plan.effective_from),str(plan.effective_to)],source=source_basis,employees=[[e.id,e.department_id,e.position_id,str(e.hire_date),e.status] for e in employees.values()],schedules=schedule_basis,holidays=sorted([[str(k),v] for k,v in holidays.items()]),calendars=[[r.id,r.digest,e.id,e.action,r.employee_ids,str(r.start_date),str(r.end_date)] for r,e in calendars],basis=basis,items=items))
-    return dict(preview_only=True,as_of=datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),input_digest=token,plan_name=plan.snapshot['name'],plan_version=plan.version,source_name=source.name,source_settings=source_basis,message=MESSAGE,items=items)
+    result=dict(preview_only=True,as_of=datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),input_digest=token,plan_name=plan.snapshot['name'],plan_version=plan.version,source_name=source.name,source_settings=source_basis,message=MESSAGE,items=items)
+    if review is not None:
+        selected=dict(id=review.id,version=review.version,digest=review.digest,source_id=review.source_id,employee_ids=review.employee_ids,effective_from=str(review.effective_from),effective_to=str(review.effective_to))
+        result.update(rule_version=selected,input_digest=digest(dict(coverage=token,rule_version=selected)),message=MESSAGE+' 本次明确使用所选核对版本；固定参数仍仅展示，未启用版本。')
+    return result

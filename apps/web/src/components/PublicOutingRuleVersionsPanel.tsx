@@ -7,7 +7,7 @@ type Snapshot = { id: number; name: string; kind: string; scope_type: string; sc
 type Source = { snapshot: Snapshot; digest: string }
 type Row = { id: number; source_id: number; version: number; snapshot: Snapshot; snapshot_verified: boolean; employee_ids: number[]; effective_from: string; effective_to: string; created_by: number; created_at: string; state: string; message: string }
 const base = '/v1/attendance/public-outing-rule-versions'
-const info = '仅供核对，尚未用于分钟预览、考勤或工资。现有外出分钟预览仍使用原规则，不使用这里的版本；多份草稿不代表同时执行，不自动选版。'
+const info = '仅供核对，不用于实际考勤或工资。可在“按核对版本预览”明确选一份外出草稿核对覆盖分钟；原规则预览仍使用原规则。多份草稿不代表同时执行，不自动选版。'
 function Parameters({ value }: { value: Snapshot }) {
   const scope = ({ all: '原规则全体范围', employee: '明确人员', position: '职位', department: '直属部门' } as Record<string, string>)[value.scope_type] ?? '待核对'
   return <Descriptions size="small" column={1} items={[

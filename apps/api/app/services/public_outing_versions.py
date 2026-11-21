@@ -7,7 +7,7 @@ from app.models.system import Employee, Department, Position
 from app.services.rule_versions import digest
 
 FIELDS=('id','name','kind','scope_type','scope_values','status','min_minutes','step_minutes','max_minutes','punch_required','count_rest_days')
-MESSAGE='仅供核对，尚未用于分钟预览、考勤或工资；多份草稿不代表同时执行，不自动选版。'
+MESSAGE='仅供核对，可明确选一份外出草稿做只读覆盖预览，未用于实际考勤或工资；多份草稿不代表同时执行，不自动选版。'
 
 def snapshot(source):
     return {k:getattr(source,k) for k in FIELDS}
