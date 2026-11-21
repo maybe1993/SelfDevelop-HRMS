@@ -7,7 +7,7 @@ from app.models.system import Employee, Department, Position
 from app.services.rule_versions import digest
 
 FIELDS=('id','name','kind','scope_type','scope_values','status','min_minutes','step_minutes','max_minutes','punch_required','count_rest_days')
-MESSAGE='仅供核对，可明确选一份外出草稿做只读覆盖预览，未用于实际考勤或工资；多份草稿不代表同时执行，不自动选版。'
+MESSAGE='仅供核对，可在对应入口明确选一份外出或出差草稿做只读覆盖预览，未用于实际考勤或工资；多份草稿不代表同时执行，不自动选版。'
 
 def snapshot(source):
     return {k:getattr(source,k) for k in FIELDS}
@@ -82,3 +82,27 @@ async def save(db,source_id,expected_digest,employees,start,end,actor):
         if old.snapshot==value and old.employee_ids==chosen and old.effective_from==start and old.effective_to==end:return old,True
     row=PublicOutingRuleVersion(source_id=source_id,version=max((r.version for r in rows),default=0)+1,snapshot=value,employee_ids=chosen,effective_from=start,effective_to=end,created_by=actor)
     row.digest=digest(basis(row));db.add(row);await db.flush();return row,False
+
+
+async def preview_coverage(db,rule_version_id,expected_rule_digest,day_version_id,expected_day_digest,employee_ids,start_date,end_date,*,business_type='outing'):
+    from datetime import date,timedelta
+    from app.services.attendance_freshness import lock_sources
+    from app.services.public_outing_preview import evaluate
+    if start_date<=date.min+timedelta(days=2) or end_date>=date.max-timedelta(days=2) or not 0<=(end_date-start_date).days<=30:
+        raise ValueError('请选择不超过31天的有效日期范围')
+    chosen=ids(employee_ids)
+    await lock_sources(db)
+    row=await db.get(PublicOutingRuleVersion,rule_version_id,populate_existing=True)
+    if row is None:raise ValueError('公出核对版本不存在，请重新选择')
+    verify(row)
+    if row.digest!=expected_rule_digest:raise ValueError('公出核对版本摘要不一致，请重新加载')
+    if row.snapshot['kind']!=({'outing':'outing','business_trip':'trip'}[business_type]):raise ValueError('请选择与本次预览类型一致的有效核对版本')
+    if not set(chosen)<=set(row.employee_ids) or not row.effective_from<=start_date<=end_date<=row.effective_to:
+        raise ValueError('员工或日期超出所选核对版本范围，请重新选择，不会自动裁切')
+    # 共用输入闸门后锁来源，防止检查与覆盖计算之间被另一保存替换。
+    await db.scalar(select(OutingRule).where(OutingRule.id==row.source_id).with_for_update().execution_options(populate_existing=True))
+    current,message=await state(db,row)
+    if current!='review_only':raise ValueError(message)
+    people={e.id:e for e in (await db.scalars(select(Employee).where(Employee.id.in_(chosen),Employee.status.in_(['active','probation'])).order_by(Employee.id))).all()}
+    if set(people)!=set(chosen):raise ValueError('员工不存在或已停用，请重新选择')
+    return await evaluate(db,people,start_date,end_date,day_version_id,expected_day_digest,row.source_id,review=row,business_type=business_type)

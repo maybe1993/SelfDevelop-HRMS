@@ -17,6 +17,8 @@ from app.services.leave_work_minutes import work_intervals
 from app.services.attendance_inputs import SHIFT_FIELDS
 from app.services.overtime_intervals import merge,subtract
 
+TRIP_MESSAGE='只读预览申报出差覆盖的工作段候选分钟，仅汇总本次选择的排班日期；未经取整或上下限处理，不是实际出勤或工资分钟，打卡要求、跨夜班及休息日计时未接入。'
+
 MESSAGE='只读预览外出覆盖的应工作时段，未经取整或上下限处理，不是实际出勤或工资分钟；打卡要求、出差、跨夜及休息日计时尚未接入。'
 
 def matches(kind,ids,employee):
@@ -50,12 +52,15 @@ def rough(form):
         return a,b
     except (ValueError,TypeError,AttributeError):return None
 
-async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*,review=None):
+async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*,review=None,business_type='outing'):
+    if business_type not in ('outing','business_trip') or (business_type=='business_trip' and review is None):raise ValueError('请选择明确的出差核对版本，不能使用原规则代替')
+    label='出差' if business_type=='business_trip' else '外出'
+    message=TRIP_MESSAGE if business_type=='business_trip' else MESSAGE
     plan=await db.get(AttendanceDayVersion,version_id,populate_existing=True)
     if plan is None:raise ValueError('归属版本不存在，请重新选择')
     day_policy_rules.verify(plan)
     if plan.digest!=expected_digest:raise ValueError('归属版本摘要已变化，请重新选择')
-    if plan.snapshot['scenario']!='outing' or plan.snapshot['method']!='schedule_day':raise ValueError('首批请选择外出的排班日归属版本，仅用于预览')
+    if plan.snapshot['scenario']!=business_type or plan.snapshot['method']!='schedule_day':raise ValueError('请选择'+label+'的排班日归属版本，仅用于预览')
     if any(plan.snapshot.get(k)!=v for k,v in day_policy_rules.DEFAULTS.items()):raise ValueError('首批预览只支持上海时区及标准归属参数，请另存对应方案')
     await day_policies.references(db,plan.snapshot)
     if review is None:
@@ -63,7 +68,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
     else:
         from types import SimpleNamespace
         source=SimpleNamespace(**review.snapshot)
-    if source is None or source.status!='active' or source.kind!='outing':raise ValueError('请选择有效的外出规则供核对，参数尚不参与计时')
+    if source is None or source.status!='active' or source.kind!=('trip' if business_type=='business_trip' else 'outing'):raise ValueError('请选择有效的'+label+'规则供核对，参数尚不参与计时')
     ids=json.loads(source.scope_values) if isinstance(source.scope_values,str) else source.scope_values
     source_basis={c.name:getattr(source,c.name) for c in OutingRule.__table__.columns if c.name not in ('created_at','updated_at')}
     days=[start+timedelta(days=i) for i in range((end-start).days+1)];eids=set(employees)
@@ -81,6 +86,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
     users={u.id:u for u in (await db.scalars(select(User).where(User.id.in_({r.applicant_id for r in instances})))).all()}
     public_effects={r.special_record_id:r for r in (await db.scalars(select(PublicOutingApprovalEffect).where(PublicOutingApprovalEffect.special_record_id.in_({r.id for r in specials})))).all()}
     leave_effects={r.leave_record_id:r for r in (await db.scalars(select(ApprovalBusinessEffect).where(ApprovalBusinessEffect.leave_record_id.in_({r.id for r in leaves})))).all()}
+    other_outing={key:[] for key in rows}
     outing={key:[] for key in rows};leave_masks={key:[] for key in rows};handled=set();basis=[]
     def relevant(eid,a,b):return [rows[(eid,d)] for d in days if a<=d<=b]
     for r in specials:
@@ -101,7 +107,14 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
             v['sources'].append(dict(record_id=r.id,instance_id=r.approval_instance_id,kind=r.special_type,status=r.status,verified=not bool(issue),detail=effect.detail if effect and not issue else None))
             if issue:v['issues'].append(issue)
             elif r.status=='cancelled':continue
-            elif r.special_type=='business_trip':v['issues'].append('已填写申报时刻，出差计时预览尚未接入' if effect.detail.get('time_mode')=='specified' else '出差原申请只有日期，尚未确定实际时刻')
+            elif business_type=='business_trip':
+                key=(r.employee_id,date.fromisoformat(v['date']));d=key[1]
+                if r.special_type=='business_trip':
+                    if effect.detail.get('time_mode')!='specified':v['issues'].append('出差原申请只有日期，不能把占位时间当申报时刻')
+                    else:outing[key].append([(r.start_date-d).days*1440+r.start_minute,(r.end_date-d).days*1440+r.end_minute])
+                elif r.start_date!=r.end_date:v['issues'].append('相交日期的外出来源跨夜，暂不能确认是否重叠')
+                else:other_outing[key].append([r.start_minute,r.end_minute])
+            elif r.special_type=='business_trip':v['issues'].append('请使用独立出差预览入口，本外出入口不计算出差覆盖分钟' if effect.detail.get('time_mode')=='specified' else '出差原申请只有日期，尚未确定实际时刻')
             elif r.start_date!=r.end_date:v['issues'].append('跨夜外出暂不支持本次预览')
             else:outing[(r.employee_id,date.fromisoformat(v['date']))].append([r.start_minute,r.end_minute])
     for r in leaves:
@@ -131,7 +144,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
             v=rows[(eid,d)];key=(eid,d);shift=schedule.get(key)
             try:
                 if not plan.effective_from<=d<=plan.effective_to or not matches(plan.snapshot['scope_type'],plan.snapshot['scope_values'],emp):raise ValueError('所选归属版本不适用于该员工或日期')
-                if not matches(source.scope_type,ids,emp):raise ValueError('所选外出规则不适用于该员工')
+                if not matches(source.scope_type,ids,emp):raise ValueError('所选'+label+'规则不适用于该员工')
                 for calendar,event in calendars:
                     if not calendar.start_date<=d<=calendar.end_date:continue
                     schedule_calendar.verify_scope(calendar)
@@ -152,6 +165,10 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
                         if min(b,max(x.end_minute for x in converted.segments))>max(a,min(x.start_minute for x in converted.segments)):raise ValueError('相邻排班重叠，请先核对')
                 v['work_intervals']=work
                 intervals,covered,total,deducted=candidate(work,outing[key],leave_masks[key])
+                if business_type=='business_trip':
+                    accepted=candidate(work,outing[key],[])[0]
+                    if any(max(a,x)<min(b,y) for a,b in accepted for x,y in other_outing[key]):v['issues'].append('出差覆盖工作段与有效外出重叠，请HR核对，本次不合并计入考勤')
+                    v['outing_intervals']=merge(other_outing[key])
                 if not v['issues']:v.update(intervals=intervals,covered_minutes=covered,candidate_minutes=total,deducted_leave_minutes=deducted)
             except (ValueError,TypeError,KeyError,AttributeError) as exc:v['issues'].append(str(exc))
             v['status']='needs_review' if v['issues'] else 'ready';v['issues']=list(dict.fromkeys(v['issues']))
@@ -161,8 +178,9 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
         items.append(dict(employee_id=eid,employee_name=e.name,employee_no=e.employee_no,status='ready' if ready else 'needs_review',total_minutes=sum(v['candidate_minutes'] for v in detail) if ready else None,days=detail))
     schedule_basis=[[r.employee_id,str(r.work_date),r.shift_id,{f:getattr(shifts[r.shift_id],f) for f in SHIFT_FIELDS} if r.shift_id in shifts else None] for r in schedules]
     token=digest(dict(plan=[plan.id,plan.version,plan.digest,str(plan.effective_from),str(plan.effective_to)],source=source_basis,employees=[[e.id,e.department_id,e.position_id,str(e.hire_date),e.status] for e in employees.values()],schedules=schedule_basis,holidays=sorted([[str(k),v] for k,v in holidays.items()]),calendars=[[r.id,r.digest,e.id,e.action,r.employee_ids,str(r.start_date),str(r.end_date)] for r,e in calendars],basis=basis,items=items))
-    result=dict(preview_only=True,as_of=datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),input_digest=token,plan_name=plan.snapshot['name'],plan_version=plan.version,source_name=source.name,source_settings=source_basis,message=MESSAGE,items=items)
+    result=dict(preview_only=True,as_of=datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),input_digest=token,plan_name=plan.snapshot['name'],plan_version=plan.version,source_name=source.name,source_settings=source_basis,message=message,items=items)
     if review is not None:
         selected=dict(id=review.id,version=review.version,digest=review.digest,source_id=review.source_id,employee_ids=review.employee_ids,effective_from=str(review.effective_from),effective_to=str(review.effective_to))
-        result.update(rule_version=selected,input_digest=digest(dict(coverage=token,rule_version=selected)),message=MESSAGE+' 本次明确使用所选核对版本；固定参数仍仅展示，未启用版本。')
+        result.update(rule_version=selected,input_digest=digest(dict(coverage=token,rule_version=selected)),message=message+' 本次明确使用所选核对版本；固定参数仍仅展示，未启用版本。')
+    if business_type=='business_trip':result['business_type']='business_trip'
     return result

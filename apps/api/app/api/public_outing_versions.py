@@ -64,31 +64,16 @@ class PreviewIn(BaseModel):
     start_date:date
     end_date:date
 
-@router.post('/preview')
-async def preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
-    from datetime import timedelta
-    from app.models.system import Employee
-    from app.services.attendance_freshness import lock_sources
-    from app.services.public_outing_preview import evaluate
+async def coverage_response(payload,db,principal,business_type):
     await require_manager(db,principal)
-    try:
-        if payload.start_date<=date.min+timedelta(days=2) or payload.end_date>=date.max-timedelta(days=2) or not 0<=(payload.end_date-payload.start_date).days<=30:
-            raise ValueError('请选择不超过31天的有效日期范围')
-        chosen=service.ids(payload.employee_ids)
-        await lock_sources(db)
-        row=await db.get(PublicOutingRuleVersion,payload.rule_version_id,populate_existing=True)
-        if row is None:raise ValueError('公出核对版本不存在，请重新选择')
-        service.verify(row)
-        if row.digest!=payload.expected_rule_digest:raise ValueError('公出核对版本摘要不一致，请重新加载')
-        if row.snapshot['kind']!='outing':raise ValueError('首批版本预览只支持外出，出差计时预览尚未接入')
-        if not set(chosen)<=set(row.employee_ids) or not row.effective_from<=payload.start_date<=payload.end_date<=row.effective_to:
-            raise ValueError('员工或日期超出所选核对版本范围，请重新选择，不会自动裁切')
-        # 共用输入闸门后锁来源，防止检查与覆盖计算之间被另一保存替换。
-        await db.scalar(select(OutingRule).where(OutingRule.id==row.source_id).with_for_update().execution_options(populate_existing=True))
-        current,message=await service.state(db,row)
-        if current!='review_only':raise ValueError(message)
-        people={e.id:e for e in (await db.scalars(select(Employee).where(Employee.id.in_(chosen),Employee.status.in_(['active','probation'])).order_by(Employee.id))).all()}
-        if set(people)!=set(chosen):raise ValueError('员工不存在或已停用，请重新选择')
-        return await evaluate(db,people,payload.start_date,payload.end_date,payload.day_version_id,payload.expected_day_digest,row.source_id,review=row)
+    try:return await service.preview_coverage(db,**payload.model_dump(),business_type=business_type)
     except (ValueError,TypeError,KeyError,AttributeError) as exc:
         raise ApiError('PUBLIC_OUTING_VERSION_PREVIEW_INVALID','版本预览暂无法核对：'+str(exc),422) from None
+
+@router.post('/preview')
+async def preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
+    return await coverage_response(payload,db,principal,'outing')
+
+@router.post('/trip-preview')
+async def trip_preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
+    return await coverage_response(payload,db,principal,'business_trip')

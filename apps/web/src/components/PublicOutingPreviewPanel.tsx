@@ -7,13 +7,16 @@ type Review = { id: number; version: number; digest: string; source_id: number; 
 type Source = { id: number; name: string; kind: string; status: string }
 type Day = { date: string; status: string; candidate_minutes: number | null; covered_minutes: number | null; deducted_leave_minutes: number | null; issues: string[]; intervals: number[][]; work_intervals?: number[][]; sources: { record_id: number; instance_id: number; kind: string; status: string; verified: boolean; detail?: { time_mode?: string; date?: string; start_date?: string; end_date?: string; start_time?: string; end_time?: string } | null }[]; leave_sources: number[]; overtime_sources: number[] }
 type Row = { employee_id: number; employee_name: string; employee_no: string; status: string; total_minutes: number | null; days: Day[] }
-type Result = { preview_only: boolean; as_of: string; input_digest: string; message: string; plan_name: string; plan_version: number; source_name: string; source_settings: { min_minutes: number | null; step_minutes: number | null; max_minutes: number | null; punch_required: boolean; count_rest_days: boolean }; rule_version?: { id: number; version: number; digest: string; employee_ids: number[]; effective_from: string; effective_to: string }; items: Row[] }
+type Result = { business_type?: string; preview_only: boolean; as_of: string; input_digest: string; message: string; plan_name: string; plan_version: number; source_name: string; source_settings: { min_minutes: number | null; step_minutes: number | null; max_minutes: number | null; punch_required: boolean; count_rest_days: boolean }; rule_version?: { id: number; version: number; digest: string; employee_ids: number[]; effective_from: string; effective_to: string }; items: Row[] }
 const clock = (m: number) => `${Math.floor(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}`
 const spans = (v?: number[][]) => v?.length ? v.map(([a, b]) => `${clock(a)}至${clock(b)}`).join('、') : '无'
-export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, byVersion = false }: { byVersion?: boolean; employees: { id: number; name: string }[]; candidatesReady: boolean; sources: Source[] }) {
+export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, byVersion: requestedByVersion = false, trip = false }: { trip?: boolean; byVersion?: boolean; employees: { id: number; name: string }[]; candidatesReady: boolean; sources: Source[] }) {
+  const byVersion = requestedByVersion || trip
+  const label = trip ? '出差' : '外出'
+  const entry = trip ? '出差覆盖时段预览' : byVersion ? '按核对版本预览' : '核对公出覆盖时段'
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false)
   const [reviews, setReviews] = useState<Review[]>([])
-  const endpoint = byVersion ? '/v1/attendance/public-outing-rule-versions/preview' : '/v1/attendance/settings/public-outing-preview'
+  const endpoint = trip ? '/v1/attendance/public-outing-rule-versions/trip-preview' : byVersion ? '/v1/attendance/public-outing-rule-versions/preview' : '/v1/attendance/settings/public-outing-preview'
   const [plans, setPlans] = useState<Plan[]>([]); const [loaded, setLoaded] = useState(false)
   const [result, setResult] = useState<Result | null>(null); const [error, setError] = useState<unknown>(null); const [notice, setNotice] = useState<string | null>(null)
   const revision = useRef(0); const lastValues = useRef<object | null>(null); const [form] = Form.useForm()
@@ -24,8 +27,8 @@ export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, 
       const rows = await api.get<Plan[]>('/v1/attendance/settings/day-policies')
       const versions = byVersion ? await api.get<Review[]>('/v1/attendance/public-outing-rule-versions') : []
       if (current !== revision.current) return
-      setPlans(rows.filter(p => p.snapshot.scenario === 'outing' && p.snapshot.method === 'schedule_day'))
-      setReviews(versions.filter(v => v.snapshot_verified && v.state === 'review_only' && v.snapshot.kind === 'outing')); setLoaded(true)
+      setPlans(rows.filter(p => p.snapshot.scenario === (trip ? 'business_trip' : 'outing') && p.snapshot.method === 'schedule_day'))
+      setReviews(versions.filter(v => v.snapshot_verified && v.state === 'review_only' && v.snapshot.kind === (trip ? 'trip' : 'outing'))); setLoaded(true)
     } catch (e) { if (current === revision.current) setError(e) }
   }
   useEffect(() => () => { revision.current += 1 }, [])
@@ -36,7 +39,7 @@ export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, 
     const invalidate = () => { reset(); setNotice('预览需要重新核对，请再次生成结果。') }
     const check = async () => {
       try { const next = await api.post<Result>(endpoint, lastValues.current)
-        if (revision.current === current && (!next.preview_only || next.input_digest !== result.input_digest)) { reset(); setNotice('预览依据已变化，旧结果已清除，请重新核对。') }
+        if (revision.current === current && (!next.preview_only || (trip && next.business_type !== 'business_trip') || (byVersion && (next.rule_version?.id !== result.rule_version?.id || next.rule_version?.digest !== result.rule_version?.digest)) || next.input_digest !== result.input_digest)) { reset(); setNotice('预览依据已变化，旧结果已清除，请重新核对。') }
       } catch (e) { if (revision.current === current) { reset(); setError(e) } }
     }
     const timer = window.setInterval(() => void check(), 30000)
@@ -47,25 +50,25 @@ export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, 
     const values = await form.validateFields(); const selected = plans.find(p => p.id === values.version_id)
     reset(); if (!selected || !loaded || !candidatesReady) { setNotice('名单或归属版本未完整加载，请重新加载。'); return }
     const review = reviews.find(r => r.id === values.rule_version_id)
-    if (byVersion && !review) { setNotice('请重新加载并明确选择一份有效的外出核对版本。'); return }
+    if (byVersion && !review) { setNotice(`请重新加载并明确选择一份有效的${label}核对版本。`); return }
     const current = revision.current
     const body = byVersion ? { rule_version_id: review!.id, expected_rule_digest: review!.digest, day_version_id: selected.id, expected_day_digest: selected.digest, employee_ids: values.employee_ids, start_date: values.start_date, end_date: values.end_date } : { ...values, expected_digest: selected.digest }
     setBusy(true)
     try { const value = await api.post<Result>(endpoint, body)
-      if (current === revision.current) { if (!value.preview_only || (byVersion && (value.rule_version?.id !== review!.id || value.rule_version?.digest !== review!.digest))) throw new ApiError(422, { code: 'PREVIEW_VERSION_UNVERIFIED', message: '只读预览或所选版本标记无法核对，请重新加载版本后重试' }); lastValues.current = body; setResult(value) }
+      if (current === revision.current) { if (!value.preview_only || (trip && value.business_type !== 'business_trip') || (byVersion && (value.rule_version?.id !== review!.id || value.rule_version?.digest !== review!.digest))) throw new ApiError(422, { code: 'PREVIEW_VERSION_UNVERIFIED', message: '只读预览或所选版本标记无法核对，请重新加载版本后重试' }); lastValues.current = body; setResult(value) }
     } catch (e) { if (current === revision.current) setError(e) }
     finally { setBusy(false) }
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
-    <Alert type="info" showIcon message={byVersion ? "按核对版本预览（只读）" : "公出覆盖时段核对（只读预览）"} description="当天外出与排班净工作段求交，扣除可信请假、合并重叠。不改变考勤、缺卡、工资或调休。出差只有日期、跨夜、休息日或来源不明时待核对。" />
-    <Button disabled={!candidatesReady} onClick={() => { reset(); setOpen(true); void loadPlans() }}>{byVersion ? "按核对版本预览" : "核对公出覆盖时段"}</Button>
-    <Modal title={byVersion ? "按核对版本预览（最多200名员工、31天）" : "公出覆盖时段核对（最多200名员工、31天）"} width={1160} open={open} onCancel={() => { reset(); setOpen(false) }} footer={<Space><Button onClick={() => { reset(); setOpen(false) }}>返回</Button><Button disabled={!loaded || !candidatesReady} loading={busy} type="primary" onClick={() => void run()}>生成公出预览</Button></Space>}>
-      <Alert showIcon type="info" message="所选归属版本仅用于本次预览，尚未用于重算" description="没有版本时，请先在统一“跨天归属”入口保存外出的排班日归属方案。保存即可预览，无须启用。预览每30秒复核依据，切回窗口需重新生成。" />
-      {byVersion && <Alert type="info" message="每次明确选一份外出核对版本；员工和日期须在版本范围内。来源变化需重新核对，不自动选版或启用，旧原规则预览保持原样。" />}
+    <Alert type="info" showIcon message={trip ? "出差覆盖时段预览（只读）" : byVersion ? "按核对版本预览（只读）" : "公出覆盖时段核对（只读预览）"} description={trip ? "连续申报出差与各日排班净工作段求交，扣可信请假并合并重叠出差。跨夜班、休息日、旧日期单、外出重叠或来源不明先待核对；不改变考勤、工资。" : "当天外出与排班净工作段求交，扣除可信请假、合并重叠。不改变考勤、缺卡、工资或调休。本入口不计算出差，跨夜、休息日或来源不明时待核对。"} />
+    <Button disabled={!candidatesReady} onClick={() => { reset(); setOpen(true); void loadPlans() }}>{entry}</Button>
+    <Modal title={trip ? "出差覆盖时段预览（最多200名员工、31天）" : byVersion ? "按核对版本预览（最多200名员工、31天）" : "公出覆盖时段核对（最多200名员工、31天）"} width={1160} open={open} onCancel={() => { reset(); setOpen(false) }} footer={<Space><Button onClick={() => { reset(); setOpen(false) }}>返回</Button><Button disabled={!loaded || !candidatesReady} loading={busy} type="primary" onClick={() => void run()}>{trip ? '生成出差预览' : '生成公出预览'}</Button></Space>}>
+      <Alert showIcon type="info" message="所选归属版本仅用于本次预览，尚未用于重算" description={`没有版本时，请先在统一“跨天归属”入口保存${label}的排班日归属方案。保存即可预览，无须启用。预览每30秒复核依据，切回窗口需重新生成。`} />
+      {byVersion && <Alert type="info" message={`每次明确选一份${label}核对版本；员工和日期须在版本范围内。来源变化需重新核对，不自动选版或启用，旧原规则预览保持原样。`} />}
       <Button loading={busy} onClick={() => void loadPlans()}>{byVersion ? '重新加载核对与归属版本' : '重新加载归属版本'}</Button>
-      <Form form={form} layout="vertical" disabled={busy} onValuesChange={reset}>
-        <Form.Item name="version_id" label="本次预览的外出归属版本" rules={[{ required: true }]}><Select options={plans.map(p => ({ value: p.id, label: `${p.snapshot.name} · 第${p.version}版 · ${p.effective_from}至${p.effective_to}` }))} /></Form.Item>
-        {byVersion ? <Form.Item name="rule_version_id" label="本次外出核对版本（只选一份）" rules={[{ required: true }]}><Select options={reviews.map(r => ({ value: r.id, label: `${r.snapshot.name} · 第${r.version}版 · ${r.effective_from}至${r.effective_to}` }))} /></Form.Item> : <Form.Item name="source_id" label="供核对的外出规则（参数不参与计时）" rules={[{ required: true }]}><Select options={sources.filter(s => s.kind === 'outing' && s.status === 'active').map(s => ({ value: s.id, label: s.name }))} /></Form.Item>}
+      <Form name={trip ? "public-trip-preview" : byVersion ? "public-outing-version-preview" : "public-outing-source-preview"} form={form} layout="vertical" disabled={busy} onValuesChange={reset}>
+        <Form.Item name="version_id" label={`本次预览的${label}归属版本`} rules={[{ required: true }]}><Select options={plans.map(p => ({ value: p.id, label: `${p.snapshot.name} · 第${p.version}版 · ${p.effective_from}至${p.effective_to}` }))} /></Form.Item>
+        {byVersion ? <Form.Item name="rule_version_id" label={`本次${label}核对版本（只选一份）`} rules={[{ required: true }]}><Select options={reviews.map(r => ({ value: r.id, label: `${r.snapshot.name} · 第${r.version}版 · ${r.effective_from}至${r.effective_to}` }))} /></Form.Item> : <Form.Item name="source_id" label="供核对的外出规则（参数不参与计时）" rules={[{ required: true }]}><Select options={sources.filter(s => s.kind === 'outing' && s.status === 'active').map(s => ({ value: s.id, label: s.name }))} /></Form.Item>}
         <Form.Item name="employee_ids" label="员工" rules={[{ required: true }]}><Select mode="multiple" optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} /></Form.Item>
         <Form.Item name="start_date" label="开始日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="end_date" label="结束日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
@@ -80,7 +83,7 @@ export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, 
           { title: '员工', render: (_, r) => `${r.employee_name}（${r.employee_no}）` }, { title: '完整候选分钟', render: (_, r) => r.total_minutes == null ? '待核对，不提供完整合计' : r.total_minutes }, { title: '结果', render: (_, r) => <Tag>{r.status === 'ready' ? '候选已核对，未计入考勤' : '资料待核对'}</Tag> },
         ]} expandable={{ expandedRowRender: r => <Table<Day> rowKey="date" size="small" pagination={false} dataSource={r.days} columns={[
           { title: '排班日期', dataIndex: 'date' }, { title: '候选分钟', render: (_, d) => d.candidate_minutes ?? '待核对' }, { title: '扣除请假分钟', render: (_, d) => d.deducted_leave_minutes ?? '待核对' },
-          { title: '依据与时段', render: (_, d) => <Space direction="vertical"><span>排班净工作段：{spans(d.work_intervals)}</span><span>外出覆盖（扣请假前）：{d.covered_minutes ?? '待核对'}分钟；最终时段：{spans(d.intervals)}</span>{d.sources.map(s => <span key={s.record_id}>{s.kind === 'outing' ? '外出' : '出差'} · 审批#{s.instance_id} · {s.kind === 'outing' ? `${s.detail?.date ?? '日期待核对'} ${s.detail?.start_time ?? '待核对'}至${s.detail?.end_time ?? '待核对'}` : s.detail?.time_mode === 'specified' ? `${s.detail.start_date} ${s.detail.start_time}至${s.detail.end_date} ${s.detail.end_time}，申报时刻，计时未接入` : `${s.detail?.start_date ?? '待核对'}至${s.detail?.end_date ?? '待核对'}，仅日期`} · {!s.verified ? '来源待核对' : s.status === 'cancelled' ? '已取消，排除' : '批准来源已核对'}</span>)}<span>请假来源：{d.leave_sources.join('、') || '无'}；加班来源：{d.overtime_sources.join('、') || '无'}，不增加或替代加班分钟</span>{d.issues.map((x, i) => <span key={i}>{x}</span>)}</Space> },
+          { title: '依据与时段', render: (_, d) => <Space direction="vertical"><span>排班净工作段：{spans(d.work_intervals)}</span><span>{label}覆盖（扣请假前）：{d.covered_minutes ?? '待核对'}分钟；最终时段：{spans(d.intervals)}</span>{d.sources.map(s => <span key={s.record_id}>{s.kind === 'outing' ? '外出' : '出差'} · 审批#{s.instance_id} · {s.kind === 'outing' ? `${s.detail?.date ?? '日期待核对'} ${s.detail?.start_time ?? '待核对'}至${s.detail?.end_time ?? '待核对'}` : s.detail?.time_mode === 'specified' ? `${s.detail.start_date} ${s.detail.start_time}至${s.detail.end_date} ${s.detail.end_time}，申报时刻，未计入实际考勤` : `${s.detail?.start_date ?? '待核对'}至${s.detail?.end_date ?? '待核对'}，仅日期`} · {!s.verified ? '来源待核对' : s.status === 'cancelled' ? '已取消，排除' : '批准来源已核对'}</span>)}<span>请假来源：{d.leave_sources.join('、') || '无'}；加班来源：{d.overtime_sources.join('、') || '无'}，不增加或替代加班分钟</span>{d.issues.map((x, i) => <span key={i}>{x}</span>)}</Space> },
         ]} /> }} />
       </Space>}
     </Modal>
