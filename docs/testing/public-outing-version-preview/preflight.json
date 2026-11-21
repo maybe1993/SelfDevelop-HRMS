@@ -1,0 +1,51 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "scope": "read_only_preflight_and_design",
+  "client_date": "2026-11-21",
+  "base_revision": "bef30ff76f2941a52262e931d5cb63bf8adb942e",
+  "implementation": "PLANNED / NOT AUTHORIZED",
+  "release": "outing-ver-e7b94b5-20261120-r2",
+  "migration": "0041_public_outing_version",
+  "images": {
+    "api": "sha256:369f7a0cf5bc13fc5e0ffd9f6cac2a362e63d854c25b7722b50d126c5c35ccf0",
+    "web": "sha256:39c31531e3be97c455b2e81d6878da41f177bb870e9a91832adfc2a2ec5279da"
+  },
+  "health": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "counts": {
+    "public_outing_rule_version": 0,
+    "public_outing_approval_effect": 0,
+    "attendance_day_plan": 0,
+    "attendance_day_version": 0,
+    "attendance_day_event": 0
+  },
+  "outing_rules": [
+    {
+      "id": 1,
+      "kind": "outing",
+      "scope_type": "all",
+      "status": "active"
+    }
+  ],
+  "runtime_code_changed": false,
+  "test_code_changed": false,
+  "schema_changed": false,
+  "business_data_written": false,
+  "full_tests_rerun": false,
+  "safari_this_round": "NOT VERIFIED",
+  "H2_04": "PARTIAL",
+  "sources": {
+    "apps/api/app/services/public_outing_preview.py": "451b5f2d1cd6b622266e39ee75881f689b7985e0e6020433c8388df615d8c602",
+    "apps/api/app/services/public_outing_versions.py": "628eb901ae9bf5986e1c1fda74b97574516749a0cc22e24dbd9126f62bfacfce",
+    "apps/api/app/api/public_outing_versions.py": "b4475a9b8f58397463f7c3ff5f57f67981efbf3ac70c0cda724752b053df3a54",
+    "apps/api/app/api/attendance_settings.py": "9f3766dde144df213365bc474ed248109616d9241b1667fa483ef4532e038241",
+    "apps/web/src/components/PublicOutingPreviewPanel.tsx": "915b8c4e30df7fe58b187388a527149625a872c88db5d22413ecca5f8dd162b8",
+    "apps/web/src/components/PublicOutingRuleVersionsPanel.tsx": "2338396c93b9ce87e181fa5404a84742119863bde9c49242ffefa4dd5df365eb"
+  },
+  "observation_note": "First inspect used nonexistent hrms-db-1; inventory confirmed actual hrms-postgres-1 healthy. No service change."
+}
