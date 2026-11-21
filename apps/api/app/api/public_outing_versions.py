@@ -1,5 +1,6 @@
 """只有全公司考勤经办人可保存公出核对草稿；没有启用、修改或删除接口。"""
 from datetime import date
+from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel,Field,StrictInt,ConfigDict
 from sqlalchemy import select
@@ -77,3 +78,15 @@ async def preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
 @router.post('/trip-preview')
 async def trip_preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
     return await coverage_response(payload,db,principal,'business_trip')
+
+
+class MinuteTrialIn(PreviewIn):
+    business_type:Literal['outing','business_trip']
+
+@router.post('/minute-trial')
+async def minute_trial(payload:MinuteTrialIn,db:DbSession,principal:CurrentPrincipal):
+    from app.services.public_outing_minute_trial import preview as trial_preview
+    await require_manager(db,principal)
+    try:return await trial_preview(db,**payload.model_dump())
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        raise ApiError('PUBLIC_OUTING_MINUTE_TRIAL_INVALID','公出参数试算暂无法核对：'+str(exc),422) from None

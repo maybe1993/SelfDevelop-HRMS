@@ -886,6 +886,7 @@ export default function AttendanceSettingsPage() {
                   <PublicOutingPreviewPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                   <PublicOutingPreviewPanel byVersion employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                   <PublicOutingPreviewPanel byVersion trip employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
+                  <PublicOutingPreviewPanel byVersion trial employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                   <PublicOutingRuleVersionsPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                 </>
               ),

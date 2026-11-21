@@ -1,0 +1,14 @@
+{
+  "status": "NEEDS-FIX",
+  "release": "outing-trial-5895769-20261121-r1",
+  "normal_frontend_targeted_passed": 12,
+  "additional_delayed_loading_regression": {
+    "failed": 1,
+    "skipped": 12
+  },
+  "backend_targeted_each_mode": 183,
+  "full_tests": "INTERRUPTED / NOT ACCEPTED",
+  "deployed": false,
+  "cause": "List loading shared the result invalidation counter; changing business type before lists resolved discarded the pending load.",
+  "fix": "Independent list loading generation and result invalidation generation; regression included in R2 final image."
+}

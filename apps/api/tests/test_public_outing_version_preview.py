@@ -83,7 +83,8 @@ async def test_employee_has_no_version_preview_access(version_preview):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('scenario',['source_change','same_save'])
 @pytest.mark.parametrize('business_type',['outing','business_trip'])
-async def test_preview_waits_for_real_source_transaction(scenario,business_type,monkeypatch):
+@pytest.mark.parametrize('trial',[False,True])
+async def test_preview_waits_for_real_source_transaction(scenario,business_type,trial,monkeypatch):
  import asyncio,secrets,json
  from sqlalchemy import text
  from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
@@ -96,7 +97,7 @@ async def test_preview_waits_for_real_source_transaction(scenario,business_type,
  engine=create_async_engine(url);factory=async_sessionmaker(engine,expire_on_commit=False);key='version-preview-'+secrets.token_hex(6)
  rid=eid=did=None;release=asyncio.Event();locked=asyncio.Event();started=asyncio.Event();pids={}
  async def manager(*args):pass
- async def checked_coverage(*args,review,**kwargs):return dict(selected=review.id,snapshot=review.snapshot)
+ async def checked_coverage(*args,review,**kwargs):return dict(selected=review.id,snapshot=review.snapshot,source_settings=review.snapshot,items=[],input_digest='a'*64)
  monkeypatch.setattr(route,'require_manager',manager);monkeypatch.setattr(coverage,'evaluate',checked_coverage)
  try:
   async with factory() as db:
@@ -104,7 +105,7 @@ async def test_preview_waits_for_real_source_transaction(scenario,business_type,
    person=Employee(employee_no=key,name='合成版本预览员工',department_id=did,status='active');db.add(person);await db.flush();eid=person.id
    source=OutingRule(name=key,kind='trip' if business_type=='business_trip' else 'outing',scope_type='all',status='active',min_minutes=30);db.add(source);await db.flush();rid=source.id
    token=rules.digest(rules.snapshot(source));v,_=await rules.save(db,rid,token,[eid],date(2026,11,1),date(2026,11,30),1);await db.commit();vid=v.id;vdigest=v.digest
-  payload=route.PreviewIn(rule_version_id=vid,expected_rule_digest=vdigest,day_version_id=1,expected_day_digest='a'*64,employee_ids=[eid],start_date=date(2026,11,2),end_date=date(2026,11,2))
+  payload=(route.MinuteTrialIn if trial else route.PreviewIn)(**({'business_type':business_type} if trial else {}),rule_version_id=vid,expected_rule_digest=vdigest,day_version_id=1,expected_day_digest='a'*64,employee_ids=[eid],start_date=date(2026,11,2),end_date=date(2026,11,2))
   async def first():
    async with factory() as db:
     async with db.begin():
@@ -116,7 +117,7 @@ async def test_preview_waits_for_real_source_transaction(scenario,business_type,
    async with factory() as db:
     async with db.begin():
      pids['second']=await db.scalar(text('select pg_backend_pid()'));started.set()
-     try:return await (route.trip_preview if business_type=='business_trip' else route.preview)(payload,db,None)
+     try:return await (route.minute_trial if trial else route.trip_preview if business_type=='business_trip' else route.preview)(payload,db,None)
      except ApiError:return 'stale'
   a=asyncio.create_task(first());await asyncio.wait_for(locked.wait(),20);b=asyncio.create_task(second());await asyncio.wait_for(started.wait(),20)
   waited=False
@@ -129,7 +130,7 @@ async def test_preview_waits_for_real_source_transaction(scenario,business_type,
   else:assert result['selected']==vid and result['snapshot']['min_minutes']==30
   async with factory() as db:
    rows=(await db.scalars(select(PublicOutingRuleVersion).where(PublicOutingRuleVersion.source_id==rid))).all();assert len(rows)==1 and rows[0].snapshot['min_minutes']==30
-  print(json.dumps(dict(proof='PUBLIC_OUTING_VERSION_PREVIEW_LOCK_WAIT',scenario=scenario,consumer=business_type,wait_event_type='Lock',version_unchanged=True,coverage_stub='only tests admission lock; coverage verified separately')))
+  print(json.dumps(dict(proof='PUBLIC_OUTING_VERSION_PREVIEW_LOCK_WAIT',scenario=scenario,consumer=business_type,trial=trial,wait_event_type='Lock',version_unchanged=True,coverage_stub='only tests admission lock; coverage verified separately')))
  finally:
   release.set()
   for task in [locals().get('a'),locals().get('b')]:
