@@ -1,0 +1,53 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "same_runtime_release": "outing-daily-5a59c21-20261121-r8",
+  "employees": 3,
+  "schedule_days": 5,
+  "full_month_daily": 90,
+  "positive_days": 9,
+  "reliable_zero_days": 6,
+  "unmatched_null_days": 75,
+  "outing_totals": [
+    270,
+    390,
+    240
+  ],
+  "original_daily_business_fields_unchanged": 90,
+  "unchanged_punches": 180,
+  "outing_receipts": 9,
+  "leave_receipts": 1,
+  "flow_instances": 10,
+  "execution_schemes": 1,
+  "execution_events": 1,
+  "batch_missing_schedule_status": 404,
+  "batch_refusal_preserved_all_daily": true,
+  "other_two_employees_api_recalculated": 60,
+  "affected_employee_30_old_rows_preserved": true,
+  "restored_normal_recalculation": true,
+  "read_queries_do_not_write": true,
+  "original_approved_request_reused_not_repeated": true,
+  "preparation_first_error": "KeyError: 'id'",
+  "complete_browser_error_toast": "NOT VERIFIED",
+  "full_tests": "INHERITED / NOT RERUN",
+  "no_runtime_or_test_code_changes": true,
+  "browser_employee_readback_business_unchanged": true,
+  "formal_original_39_tables_current_fields_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_safari_fresh_both_read_only": true,
+  "formal_new_schemes_events_basis_zero": true,
+  "images": {
+    "api": "sha256:d88695cc12b3ae102624a147bc5b1f79c47a550a0c70956d88f8b650be74b59c",
+    "web": "sha256:86fbb5d38693d689db8b6c2a70f6dce520f16c818958954475b3678542c31427"
+  },
+  "runtime_files_unchanged": 253,
+  "test_files_unchanged": 106,
+  "temporary_resources_cleaned": true,
+  "existing_services_preserved": true,
+  "not_verified": [
+    "200人浏览器",
+    "同时提交",
+    "真实设备及公出",
+    "工资结算",
+    "完整错误浮条"
+  ]
+}

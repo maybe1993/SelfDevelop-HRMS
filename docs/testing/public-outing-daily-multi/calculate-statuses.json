@@ -1,0 +1,1 @@
+[{"path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200}, {"path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 200}, {"path": "/api/v1/attendance/calculate", "method": "POST", "status_code": 404}]

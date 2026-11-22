@@ -1,0 +1,1 @@
+{"status": "PASS", "phase": "final", "all_month_rows": 90, "single_employee_month_rows": 30, "single_day_detail_checked": 3, "positive_days": 9, "reliable_zero_days": 6, "unmatched_null_days": 75, "totals": [270, 390, 240], "own_isolation_management_403": 3}

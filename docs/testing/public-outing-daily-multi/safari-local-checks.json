@@ -1,0 +1,62 @@
+{
+  "status": "PASS",
+  "raw_evidence_uploaded": false,
+  "formal_fresh_both": true,
+  "actual_size_100_percent": true,
+  "employee_checks": {
+    "E002": {
+      "status": "PASS",
+      "values": [
+        60,
+        60,
+        150,
+        0,
+        0
+      ],
+      "ax_sha256": "83af56c36a3fdbf3fd6e63b36705d208dddd6eb3a9860978980bfe20f0892925"
+    },
+    "E003": {
+      "status": "PASS",
+      "values": [
+        120,
+        120,
+        150,
+        0,
+        0
+      ],
+      "ax_sha256": "db53d3cb40c64805b2169e7a20f1e0c41ec5ea5e40c6c503949479e10da35309"
+    },
+    "E004": {
+      "status": "PASS",
+      "values": [
+        60,
+        60,
+        120,
+        0,
+        0
+      ],
+      "ax_sha256": "5908d5d496384899a1f1c6424539fde72ef3f3b6685b57ecfaa694ae0eb89882"
+    }
+  },
+  "formal_admin_loaded_empty": true,
+  "formal_employee_read_only_refresh": true,
+  "ax_sha256": {
+    "employee-E002-own": "83af56c36a3fdbf3fd6e63b36705d208dddd6eb3a9860978980bfe20f0892925",
+    "admin-restored-recalculated": "313c402d296a4c207c75ffadab2a5b14cd9316684d5ca6e614873d233d38690f",
+    "admin-multi-enabled": "cdf9c1c5f0f8e13baf799f13ec911b235823d7a9a27a0c2ee5d2629f12a35e50",
+    "formal-employee-final": "addbfdd64402efe2804ce18b1edbe9de6fc848d538db54d7e5199d3d43e1869b",
+    "formal-admin-loaded-empty-schemes": "ff647352006181326b1510a9ad8872b92a428c20eb211402c57afa7ba83bcfa0",
+    "employee-E003-own": "db53d3cb40c64805b2169e7a20f1e0c41ec5ea5e40c6c503949479e10da35309",
+    "formal-admin-actual-size": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "formal-admin-empty-schemes": "34628c778848c7c7b80ce5b30f14c9932a412a4ada4fc3d9a48785c138ef4aec",
+    "admin-three-five-day-results": "66aef909ff66da1737e440c94f2238b603cdd371b5db297f9f539f4f06d5745c",
+    "formal-employee-refreshed": "addbfdd64402efe2804ce18b1edbe9de6fc848d538db54d7e5199d3d43e1869b",
+    "admin-multi-recalculated": "313c402d296a4c207c75ffadab2a5b14cd9316684d5ca6e614873d233d38690f",
+    "isolated-actual-size": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "employee-E004-own": "5908d5d496384899a1f1c6424539fde72ef3f3b6685b57ecfaa694ae0eb89882",
+    "admin-selected-five-days": "46acce5256b2951d956b0b5c0a8d41bfa7a761dee5328fd6ac3d5165eac3c94e",
+    "formal-employee-actual-size": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "admin-missing-schedule-batch-refused": "c2ef1052e1c86cbc0f6f6baec708841462df0a09758423af0f437c224828384d",
+    "admin-multi-draft": "86ced40fa31b7de0ae692c22d8d82ed6f8e360dfb4adc6c2f385a95494e26fc1"
+  }
+}
