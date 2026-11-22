@@ -591,6 +591,7 @@ export default function PortalPage() {
       render: (v: string) => dayjs(v).format('MM-DD ddd') },
     { title: '出勤(小时)', dataIndex: 'actual_minutes', width: 100,
       render: (v: number | null) => (v ? (v / 60).toFixed(1) : '-') },
+    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
     { title: '加班(小时)', dataIndex: 'ot_minutes', width: 100,
       render: (v: number) => (v ? (v / 60).toFixed(1) : '-') },
     {
@@ -600,7 +601,8 @@ export default function PortalPage() {
           {d.is_absent && <Tag color="red">旷工</Tag>}
           {d.is_missing_punch && <Tag color="orange">缺卡</Tag>}
           {(d.late_minutes ?? 0) > 0 && <Tag color="orange">迟到{d.late_minutes}分</Tag>}
-          {!d.is_absent && !d.is_missing_punch && !(d.late_minutes ?? 0) && <Text type="secondary">正常</Text>}
+          {(d.early_leave_minutes ?? 0) > 0 && <Tag color="orange">早退{d.early_leave_minutes}分</Tag>}
+          {!d.is_absent && !d.is_missing_punch && !(d.late_minutes ?? 0) && !(d.early_leave_minutes ?? 0) && <Text type="secondary">正常</Text>}
         </Space>
       ),
     },

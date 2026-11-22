@@ -1,0 +1,57 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "outing-daily-5a59c21-20261121-r8",
+  "images": {
+    "api": "sha256:d88695cc12b3ae102624a147bc5b1f79c47a550a0c70956d88f8b650be74b59c",
+    "web": "sha256:86fbb5d38693d689db8b6c2a70f6dce520f16c818958954475b3678542c31427"
+  },
+  "migration": "0042_outing_daily_basis",
+  "backend_full_each_mode": 1632,
+  "backend_targeted_each_mode": 286,
+  "backend_quick_each_mode": 44,
+  "frontend_full": 207,
+  "frontend_targeted": 7,
+  "static_files_checked": 5,
+  "runtime_files": 253,
+  "test_files": 106,
+  "api_exact_r7_image_reused_for_r8_copy_only": true,
+  "safari_r7_business_sequence": [
+    90,
+    150,
+    0
+  ],
+  "safari_r8_final_copy_and_both_employees": true,
+  "original_daily_business_fields_unchanged": 60,
+  "actual_minutes": 300,
+  "early_leave_minutes": 180,
+  "scheme_rows": 2,
+  "scheme_events": 4,
+  "source_cancelled_once": true,
+  "period_lock_api_preparation_and_safari_refusal": true,
+  "real_postgresql_wait_scenarios_each_mode": 2,
+  "scope": "当天、无需打卡、不计休息日的外出单列分钟；不并入出勤、异常、工资或调休",
+  "not_verified": [
+    "真实设备",
+    "真实公出",
+    "200人浏览器",
+    "跨夜外出",
+    "需打卡外出",
+    "出差计时",
+    "工资结算"
+  ],
+  "prior_failed_or_incomplete_rounds_preserved": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "r5",
+    "r6"
+  ],
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0,
+  "temporary_resources_cleaned": true
+}

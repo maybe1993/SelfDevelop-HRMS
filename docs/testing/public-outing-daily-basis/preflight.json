@@ -1,0 +1,24 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "checked_at_utc": "2026-11-21T14:13:02.010150+00:00",
+  "release": "outing-trial-5895769-20261121-r2",
+  "committed_revision": "5a59c212943769905c58bc03ad0dfbbea11bd6fe",
+  "images": {
+    "api": "sha256:09ea6067aa4c8e305a6464780908b8e6fb784c9c0e8568df9300ab9ec331e1cb",
+    "web": "sha256:56d451c13559e4b0c9ee11c0da8151690ab0c406268aad7b10cdcf512962d4f9"
+  },
+  "runtime_files": 248,
+  "test_files": 103,
+  "prior_seal_matches": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_public_versions_receipts_and_checked_control_events_zero": true,
+  "health": "healthy",
+  "runtime_or_tests_changed": false,
+  "formal_business_writes": false,
+  "deployed": false,
+  "full_tests_rerun": false,
+  "new_safari_validation": false,
+  "next_unit": "PLANNED / NOT AUTHORIZED",
+  "H2_04": "PARTIAL"
+}

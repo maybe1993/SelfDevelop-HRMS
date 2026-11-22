@@ -20,8 +20,11 @@ export interface MyAttendanceSummary {
     needs_recalculation?: boolean
     work_date: string
     standard_minutes: number | null
+    outing_minutes?: number | null
+    outing_message?: string | null
     actual_minutes: number | null
     ot_minutes: number
+    early_leave_minutes?: number | null
     late_minutes: number | null
     is_absent: boolean
     is_missing_punch: boolean

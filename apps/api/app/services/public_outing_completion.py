@@ -1,4 +1,4 @@
-"""外出、出差可信审批来源；不计时、不标记日报过期、不计算工资。"""
+"""外出、出差可信审批来源；保存与取消来源，不直接写日报或工资；已绑定的外出单列方案按输入摘要提示重算。"""
 from datetime import date,datetime,timezone
 from uuid import UUID
 from sqlalchemy import select
@@ -9,7 +9,7 @@ from app.services.request_contract import RESERVED,normalize_detail,payload_hash
 from app.services.approval_completion import CompletionError
 
 KINDS=('outing','business_trip')
-MESSAGE='已保存批准来源，尚未用于考勤计时；不会自动补卡、消除异常或产生工资、调休。'
+MESSAGE='已保存批准来源；是否形成外出单列分钟，须另行明确计时方案并正常重算。不会自动补卡、消除异常或产生工资、调休。'
 
 def source(inst):
     form=inst.form_snapshot or {};meta=form.get('_request') or {}

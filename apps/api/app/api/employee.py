@@ -172,10 +172,13 @@ async def my_attendance_summary(
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
+            "outing_minutes": r.outing_minutes,
+            "outing_message": "单列记录，尚未并入出勤与工资" if r.outing_minutes is not None else None,
             "ot_minutes": (r.workday_ot_minutes or 0)
             + (r.restday_ot_minutes or 0)
             + (r.holiday_ot_minutes or 0),
             "late_minutes": r.late_minutes,
+            "early_leave_minutes": r.early_leave_minutes,
             "is_absent": r.is_absent,
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,

@@ -127,6 +127,11 @@ BEGIN
       RAISE EXCEPTION '存在启用的周期加班上限，请先核对兼容性；自动回退已暂停';
     END IF;
   END IF;
+  IF to_regclass('public.outing_execution_event') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM outing_execution_event) OR EXISTS (SELECT 1 FROM daily_attendance WHERE outing_minutes IS NOT NULL OR outing_basis IS NOT NULL) THEN
+      RAISE EXCEPTION '存在外出单列分钟启停历史或日报依据，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
   IF EXISTS (SELECT 1 FROM flow_instance WHERE business_type='business_trip'
     AND (form_snapshot::jsonb ? 'time_mode' OR form_snapshot::jsonb ? 'start_time' OR form_snapshot::jsonb ? 'end_time')) THEN
     RAISE EXCEPTION '存在申报时刻型出差申请（含未批准单），请先核对旧版本兼容性；自动回退已暂停';

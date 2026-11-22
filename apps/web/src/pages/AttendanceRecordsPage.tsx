@@ -182,6 +182,7 @@ export default function AttendanceRecordsPage() {
       render: (v: number) => fmtMin(v) },
     { title: '实际工时', dataIndex: 'actual_minutes', width: 90, align: 'right',
       render: (v: number) => fmtMin(v) },
+    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
     { title: '加班', key: 'ot', width: 100, align: 'right',
       render: (_, r) => {
         const ot = r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes
@@ -251,7 +252,7 @@ export default function AttendanceRecordsPage() {
         title="考勤日报"
         description="日报为每人每天的考勤统计；点「详情」查看当天打卡/请假/加班/出差明细。加班/出差/外出等专项记录按类型分开查看。"
       />
-      {['outing', 'business_trip'].includes(tab) && <Alert style={{ marginBottom: 16 }} showIcon type="info" message="公出记录是原申请及批准来源，尚未用于考勤计时，不会自动补卡、消除异常或产生工资。" />}
+      {['outing', 'business_trip'].includes(tab) && <Alert style={{ marginBottom: 16 }} showIcon type="info" message="公出记录保留原申请及批准来源；外出单列分钟请查看日报，不会自动补卡、消除异常或产生工资。" />}
       {error != null && <ErrorState error={error} onRetry={() => void load()} />}
       {error == null && (
         <>
@@ -348,6 +349,8 @@ export default function AttendanceRecordsPage() {
                     label: `加班选卡 ${selectionClock(item.interval[0])} 至 ${selectionClock(item.interval[1])}`,
                     children: formatPunchSelection(card),
                   }))),
+                { key: 'outing', label: '外出单列分钟', children: detail.record.outing_minutes == null ? '未接入（不表示无外出）' : `${detail.record.outing_minutes}分钟；尚未并入出勤与工资` },
+                ...(detail.record.outing_basis ? [{ key: 'outing-basis', label: '外出计时依据', children: `${detail.record.outing_basis.execution_name}；核对版本${detail.record.outing_basis.rule_version_id}；归属版本${detail.record.outing_basis.day_version_id}；启用记录${detail.record.outing_basis.event_id}。候选${detail.record.outing_basis.calculation.candidate_minutes}分钟 → 封顶${detail.record.outing_basis.calculation.after_cap_minutes} → 取整${detail.record.outing_basis.calculation.after_step_minutes} → 单列${detail.record.outing_basis.calculation.trial_minutes}分钟；减少${detail.record.outing_basis.calculation.reduced_minutes}分钟，${detail.record.outing_basis.calculation.reason}；扣请假${detail.record.outing_basis.coverage.deducted_leave_minutes}分钟。${detail.record.outing_basis.basis}` }] : []),
                 { key: 'day-basis', label: '考勤归属依据', children: detail.record.day_ownership_basis?.basis ?? '沿用原考勤口径' },
                 { key: 'ot-basis', label: '加班依据', children: detail.record.overtime_basis ? `${detail.record.overtime_basis.name}，版本${detail.record.overtime_basis.version}；候选${detail.record.overtime_basis.raw_minutes}分钟 → 有效${detail.record.overtime_basis.effective_minutes}分钟。${detail.record.overtime_basis.basis}` : '沿用原出勤口径，未使用新加班版本' },
               ]}

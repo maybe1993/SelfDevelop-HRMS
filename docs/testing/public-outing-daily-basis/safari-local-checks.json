@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "raw_evidence_location": "local ignored tmp/outing-daily-safari",
+  "raw_screenshots_uploaded": false,
+  "checks": {
+    "r7/admin-reason-required": {
+      "status": "PASS",
+      "ax_sha256": "77194a28ab32883e8d17829d35961a5b50ade688df0e8f0820c7d05d0dc951ca"
+    },
+    "r7/admin-daily-basis-detail": {
+      "status": "PASS",
+      "ax_sha256": "e4c681ea4877d17dd935bbe01942126593cd0f66d069237adbb5547b15d57bf1"
+    },
+    "r7/admin-paused-recalc-refused": {
+      "status": "PASS",
+      "ax_sha256": "5b8ed8602b850c4645cf615f926cf0746141b4440c9f4f1efda5b5d3f27793ab"
+    },
+    "r7/admin-locked-enable-refused": {
+      "status": "PASS",
+      "ax_sha256": "e0f71bc589b1da0af168e47eafec34bd2e3ccc650ee3707a509745bf851fb6f1"
+    },
+    "r7/employee-own-90": {
+      "status": "PASS",
+      "ax_sha256": "0fbe66d94f7916ddc6877906739cbffbf8970178f268be96a61cde46fcfa7007"
+    },
+    "r7/employee-source-change-pending": {
+      "status": "PASS",
+      "ax_sha256": "f0fd8e7c2a50cf546f039d995de41908b608e4324dbfc604d473cd2cbc8171c0"
+    },
+    "r7/admin-replacement-enabled": {
+      "status": "PASS",
+      "ax_sha256": "af454973fd0fafe00d1e3ce46251b04ebee87157dd607e597cb747638e277ce7"
+    },
+    "r7/employee-own-zero": {
+      "status": "PASS",
+      "ax_sha256": "7261dab8dcd6eb8fa9bc8e35c2bd920b6fa727eb47da234b21b00c5d0bcc7834"
+    },
+    "r7/employee-other-isolated": {
+      "status": "PASS",
+      "ax_sha256": "fda1d69358b5c247e2412a8f194819c7867a0462a1e96024c999df3d8f17574f"
+    },
+    "r7/actual-size": {
+      "status": "PASS",
+      "ax_sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc"
+    },
+    "r8/admin-final-schemes": {
+      "status": "PASS",
+      "ax_sha256": "a1246afea262bd26f3124f0013c7d7da7b4b5e530b6dad6fb3a595207f3a31de"
+    },
+    "r8/admin-source-copy": {
+      "status": "PASS",
+      "ax_sha256": "298cc89af940ed578c644ece90a8b97a20ddea654ab97b4afdd63277c55c7f1b"
+    },
+    "r8/admin-source-cancelled": {
+      "status": "PASS",
+      "ax_sha256": "b2c00424d99e7d3b97edce904912f7320af5439940deb341338b5bf991196133"
+    },
+    "r8/employee-own-zero": {
+      "status": "PASS",
+      "ax_sha256": "7261dab8dcd6eb8fa9bc8e35c2bd920b6fa727eb47da234b21b00c5d0bcc7834"
+    },
+    "r8/employee-other-isolated": {
+      "status": "PASS",
+      "ax_sha256": "fda1d69358b5c247e2412a8f194819c7867a0462a1e96024c999df3d8f17574f"
+    },
+    "r8/actual-size": {
+      "status": "PASS",
+      "ax_sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc"
+    }
+  }
+}

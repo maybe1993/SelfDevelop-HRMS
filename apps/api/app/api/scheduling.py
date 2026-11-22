@@ -431,6 +431,14 @@ async def recalculate(
             db, employee_ids, payload.start_date, payload.end_date, leave_map=leave_map)
     except (ValueError,TypeError,KeyError):
         raise NotFound('考勤归属方案无法核对，本次整批未重算，请联系管理员') from None
+    from app.services.outing_execution import context as outing_context
+    try:
+        outing_results=await outing_context(db,employee_ids,payload.start_date,payload.end_date)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        raise NotFound(f'外出计时方案无法核对：{exc}。本次整批未重算') from None
+    for (eid,day),value in outing_results.items():
+        if value.get('error'):
+            raise NotFound(f'{day}员工#{eid}外出计时待核对：{value["error"]}。本次整批未重算')
     computed = 0
     calculations = []
     for emp in employees:
@@ -488,6 +496,8 @@ async def recalculate(
             basis_event_id=revision(basis_changes, emp.id, day),
             input_signature=input_signatures[(emp.id,day)],
             calculated_at=datetime.now(timezone.utc),
+            outing_minutes=outing_results.get((emp.id,day),{}).get('minutes'),
+            outing_basis=outing_results.get((emp.id,day),{}).get('basis'),
             overtime_basis=ot_basis,
             day_ownership_basis=assignment_basis,
             punch_selection_basis=selection or None,
@@ -511,6 +521,8 @@ async def recalculate(
         stmt = stmt.on_conflict_do_update(
             index_elements=["employee_id", "work_date"],
             set_={
+                "outing_minutes": stmt.excluded.outing_minutes,
+                "outing_basis": stmt.excluded.outing_basis,
                 "overtime_basis": stmt.excluded.overtime_basis,
                 "day_ownership_basis": stmt.excluded.day_ownership_basis,
                 "punch_selection_basis": stmt.excluded.punch_selection_basis,
@@ -584,18 +596,19 @@ async def list_daily(
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id for r in rows], start_date, end_date)
     from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments=await signatures(db,[r.employee_id for r in rows],start_date,end_date,with_assignments=True)
+    current_inputs,_,current_assignments,current_outings=await signatures(db,[r.employee_id for r in rows],start_date,end_date,with_assignments=True,with_outing=True)
     return {
         "total": total,
         "items": [
             {
-                "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments)),
-                "recalculation_message": row_status(r, changes, current_inputs, current_assignments),
+                "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments, current_outings)),
+                "recalculation_message": row_status(r, changes, current_inputs, current_assignments, current_outings),
                 "id": r.id,
                 "employee_id": r.employee_id,
                 "work_date": r.work_date.isoformat(),
                 "standard_minutes": r.standard_minutes,
                 "actual_minutes": r.actual_minutes,
+            "outing_minutes": r.outing_minutes,
                 "workday_ot_minutes": r.workday_ot_minutes,
                 "restday_ot_minutes": r.restday_ot_minutes,
                 "holiday_ot_minutes": r.holiday_ot_minutes,
@@ -672,12 +685,12 @@ async def list_all_records(
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id for r, _, _ in rows], start_date, end_date)
     from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments=await signatures(db,[r.employee_id for r, _, _ in rows],start_date,end_date,with_assignments=True)
+    current_inputs,_,current_assignments,current_outings=await signatures(db,[r.employee_id for r, _, _ in rows],start_date,end_date,with_assignments=True,with_outing=True)
     items = []
     for r, e, d in rows:
         items.append({
-            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments)),
-            "recalculation_message": row_status(r, changes, current_inputs, current_assignments),
+            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments, current_outings)),
+            "recalculation_message": row_status(r, changes, current_inputs, current_assignments, current_outings),
             "id": r.id,
             "employee_id": r.employee_id,
             "employee_name": e.name,
@@ -686,6 +699,7 @@ async def list_all_records(
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
+            "outing_minutes": r.outing_minutes,
             "workday_ot_minutes": r.workday_ot_minutes,
             "restday_ot_minutes": r.restday_ot_minutes,
             "holiday_ot_minutes": r.holiday_ot_minutes,
@@ -851,13 +865,13 @@ async def daily_record_detail(
     from app.services.attendance_freshness import events, row_status
     changes = await events(db, [r.employee_id], r.work_date, r.work_date)
     from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments=await signatures(db,[r.employee_id],r.work_date,r.work_date,with_assignments=True)
+    current_inputs,_,current_assignments,current_outings=await signatures(db,[r.employee_id],r.work_date,r.work_date,with_assignments=True,with_outing=True)
     paired_makeup_sources = {p.external_id.removesuffix(':out') for p in punches
                              if p.source_system == 'makeup_approval' and p.external_id.endswith(':out')}
     return {
         "record": {
-            "needs_recalculation": bool(shift_warning or row_status(r, changes, current_inputs, current_assignments)),
-            "recalculation_message": shift_warning or row_status(r, changes, current_inputs, current_assignments),
+            "needs_recalculation": bool(shift_warning or row_status(r, changes, current_inputs, current_assignments, current_outings)),
+            "recalculation_message": shift_warning or row_status(r, changes, current_inputs, current_assignments, current_outings),
             "id": r.id,
             "employee_name": emp.name if emp else None,
             "employee_no": emp.employee_no if emp else None,
@@ -866,6 +880,7 @@ async def daily_record_detail(
             "shift_name": shift.name if shift else None,
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
+            "outing_minutes": r.outing_minutes,
             "workday_ot_minutes": r.workday_ot_minutes,
             "restday_ot_minutes": r.restday_ot_minutes,
             "holiday_ot_minutes": r.holiday_ot_minutes,
@@ -875,6 +890,7 @@ async def daily_record_detail(
             "is_absent": r.is_absent,
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
+            "outing_basis": r.outing_basis,
             "overtime_basis": r.overtime_basis,
             "punch_selection_basis": r.punch_selection_basis,
             "day_ownership_basis": r.day_ownership_basis,

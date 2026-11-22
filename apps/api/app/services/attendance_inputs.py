@@ -15,7 +15,7 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
 
 
-async def signatures(db, ids, start, end, *, with_assignments=False):
+async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False):
     from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
     schedules=(await db.execute(select(ShiftSchedule).where(
@@ -48,7 +48,12 @@ async def signatures(db, ids, start, end, *, with_assignments=False):
     overtime_tokens=await tokens(db,ids,start,end)
     from app.services.day_assignment_context import tokens as assignment_tokens
     assignments=await assignment_tokens(db,ids,start,end)
-    active=set(schedule_map)|set(punch_map)
+    from app.services.outing_execution import context as outing_context, POLICY
+    try:public_context=await outing_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        public_context={(eid,start+timedelta(days=i)):{'error':'外出计时方案无法核对','token':digest([POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    public_tokens={key:[POLICY,value['token']] for key,value in public_context.items()}
+    active=set(schedule_map)|set(punch_map)|set(public_tokens)
     out={}
     day=start
     while day<=end:
@@ -59,8 +64,10 @@ async def signatures(db, ids, start, end, *, with_assignments=False):
                 parts.append(['punch-selection-v1', sorted(provenance[key])])
             if key in overtime_tokens:parts.append(overtime_tokens[key])
             if key in assignments:parts.append(assignments[key])
+            if key in public_tokens:parts.append(public_tokens[key])
             out[key]=digest(parts)
         day+=timedelta(days=1)
+    if with_assignments and with_outing:return out,active,assignments,public_context
     return (out,active,assignments) if with_assignments else (out,active)
 
 

@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "exact_image_reused": true,
+  "image": "sha256:d88695cc12b3ae102624a147bc5b1f79c47a550a0c70956d88f8b650be74b59c",
+  "original_release": "outing-daily-5a59c21-20261121-r7",
+  "original_manifest_sha256": "ac3404f8091f2175a9842c291a9f7988970469acee02c561936f5fdb4f193a07",
+  "changed_files": [
+    "apps/web/src/components/PublicOutingSourceModal.tsx",
+    "apps/web/src/pages/AttendanceRecordsPage.tsx"
+  ],
+  "backend_and_all_tests_byte_identical": true
+}

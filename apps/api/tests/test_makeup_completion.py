@@ -208,10 +208,11 @@ async def test_makeup_hints_only_show_fresh_own_rows_in_window(completion, monke
     ])
     await s.db.commit()
 
-    async def current_inputs(db, ids, start, end, *, with_assignments=False):
+    async def current_inputs(db, ids, start, end, *, with_assignments=False, with_outing=False):
         assert ids == [employee] and (start, end) == (yesterday, today)
         assert with_assignments
-        return {(employee, yesterday): 'fresh'}, {}, {}
+        result = ({(employee, yesterday): 'fresh'}, {}, {})
+        return (*result, {}) if with_outing else result
 
     monkeypatch.setattr(attendance_inputs, 'signatures', current_inputs)
     result = await s.client.get(f'/api/v1/my/makeup-hints?employee_id={other}')
