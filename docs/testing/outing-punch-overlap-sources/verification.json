@@ -1,0 +1,89 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "outing-overlap-214cc56-20261123-r2",
+  "migration": "0042_outing_daily_basis",
+  "code_revision": "c38254283557155a2b195e8feb886bce7ee716fe",
+  "images": {
+    "api": "sha256:4cb445d5a3a9f4c50ab4b9bb224e1ba81191d51f1c3db2035e82aa2f3bad5c58",
+    "web": "sha256:6730a2b41117bd0ca4735cf52bc964348f5208157b61d7bcbc33519feb896ab9"
+  },
+  "application_or_test_code_changed": false,
+  "deployed": false,
+  "full_tests": "INHERITED / NOT RERUN",
+  "inherited_backend_each_mode": 1665,
+  "inherited_frontend": 216,
+  "runtime_files": 255,
+  "test_files": 108,
+  "synthetic_only": true,
+  "employees": 3,
+  "signed_synthetic_import_batches": 3,
+  "authenticated_import_cards": 6,
+  "approved_makeup_cards": 3,
+  "makeup_approvals_by_other_user_once": 3,
+  "revoked_makeup_cards": 1,
+  "original_cards_retained": 9,
+  "approved_outings": 3,
+  "trusted_leave_requests": 1,
+  "normal_target_selected": [
+    1080,
+    1085
+  ],
+  "leave_target_selected": [
+    960,
+    1070
+  ],
+  "mixed_totals": [
+    1425,
+    1420,
+    540,
+    540,
+    0,
+    270
+  ],
+  "tie_old_daily_rows_preserved": 90,
+  "recovered_totals": [
+    1445,
+    1430,
+    540,
+    540,
+    0,
+    270
+  ],
+  "employee_own_actual_minutes": [
+    485,
+    470,
+    490
+  ],
+  "employee_outing_minutes": [
+    90,
+    90,
+    90
+  ],
+  "read_only_tables": 41,
+  "read_only_comparisons": 10,
+  "unaffected_daily_rows_original_16_fields_unchanged": 87,
+  "formal_fresh_safari_both": true,
+  "actual_size_100_percent": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_control_counts_zero": true,
+  "formal_external_import_disabled": true,
+  "temporary_resources_cleaned": true,
+  "raw_browser_evidence_local_only": true,
+  "limitations": [
+    "认证导入是签名合成报文，不是真实设备",
+    "未新增审批加班用途选卡的原生组合实操",
+    "跨夜、需打卡外出、休息日、出差重叠、出勤合并和工资未接入",
+    "200人浏览器、并发和性能未验收"
+  ],
+  "evidence_sha256": {
+    "inherited-verification.json": "84111dffcfa8937677b192c4a9ce57e9abb65e8876ee12006d5614f0b3ea2a6c",
+    "demo-approved-query.json": "c41a4bc7c2fdc118d6f2dc8a77028302321b1318410ede909f0c2ee79f837a2b",
+    "demo-mixed-query.json": "520ada2a66bbd21acc16ef9ce6bd67348bdb98f5e7b6bc72e1a6d3733466afd2",
+    "demo-tie-query.json": "ac68c47b49ff2bfead8bddac1819c134af18209717c10ecd01ca0917d92b5585",
+    "demo-recovered-query.json": "d767acfcd49fcd2a7c473574aa1b697ab2685348ebcac1711b4738af1a8698c0",
+    "demo-own-query.json": "b3280ead0889b038cf9a09b23a38764456f842800214995a74962abbcf32bddb",
+    "safari-local-checks.json": "46c2eb6ff2fd5d754325a2c68df2c11b697d3290f634e3c0487d93ff17291423",
+    "cleanup.txt": "7419db85f322fab55e059733092b004f3c9af6581fa1b23b977ffc4857176e5a"
+  }
+}
