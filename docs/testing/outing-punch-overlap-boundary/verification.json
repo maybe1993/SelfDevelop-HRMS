@@ -1,0 +1,66 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "outing-overlap-214cc56-20261123-r2",
+  "migration": "0042_outing_daily_basis",
+  "code_revision": "15f671382a2618b193317c5cabee15482c09360e",
+  "images": {
+    "api": "sha256:4cb445d5a3a9f4c50ab4b9bb224e1ba81191d51f1c3db2035e82aa2f3bad5c58",
+    "web": "sha256:6730a2b41117bd0ca4735cf52bc964348f5208157b61d7bcbc33519feb896ab9"
+  },
+  "application_or_test_code_changed": false,
+  "deployed": false,
+  "full_tests": "INHERITED / NOT RERUN",
+  "inherited_backend_each_mode": 1665,
+  "inherited_frontend": 216,
+  "runtime_files": 255,
+  "test_files": 108,
+  "synthetic_only": true,
+  "employees": 3,
+  "dates": 3,
+  "person_dates": 9,
+  "synthetic_cards_before": 17,
+  "synthetic_cards_after": 18,
+  "approved_outings": 5,
+  "ready_totals": [
+    3720,
+    3720,
+    780,
+    540,
+    240,
+    390
+  ],
+  "single_day_totals": [
+    1260,
+    1260,
+    120,
+    60,
+    60,
+    120
+  ],
+  "single_employee_and_single_day_consistent": true,
+  "read_only_tables": 38,
+  "read_only_comparisons": 6,
+  "normal_recalculation_daily_rows": 90,
+  "original_fields_unchanged_except_known_missing_day": true,
+  "formal_fresh_safari_both": true,
+  "actual_size_100_percent": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_control_counts_zero": true,
+  "temporary_resources_cleaned": true,
+  "raw_browser_evidence_local_only": true,
+  "limitations": [
+    "本轮没有新增原生30秒卡摘要轮询证据；切回窗口清除和API摘要变化分开核对",
+    "没有真实设备或真实公出，未新增混合来源选卡原生实操",
+    "跨夜、需打卡、休息日、出差重叠、出勤合并和工资未接入",
+    "200人浏览器、并发和性能未验收"
+  ],
+  "evidence_sha256": {
+    "inherited-verification.json": "84111dffcfa8937677b192c4a9ce57e9abb65e8876ee12006d5614f0b3ea2a6c",
+    "demo-pending-query.json": "d1b6e8405a9c885b3b119915996b50d877e599722f790cb2b64be1c3080245b7",
+    "demo-stale-query.json": "7c6c776b2e4be55024cdd32200c9ed24aebc86d85c7501e4d11dd0f041867e11",
+    "demo-ready-query.json": "466ac59e1b73963360d15eaf631ae80a0b0ee568167bc78fa7eee88fa1ebb320",
+    "safari-local-checks.json": "2ee00332d0fa870f541afecd8b939377e38fba542dd9c9c7b454e8900268c575",
+    "cleanup.txt": "7419db85f322fab55e059733092b004f3c9af6581fa1b23b977ffc4857176e5a"
+  }
+}
