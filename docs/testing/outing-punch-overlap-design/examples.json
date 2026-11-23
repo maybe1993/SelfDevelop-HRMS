@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "existing pure attendance function and illustrative minute-set arithmetic; not a new feature or full test run",
+  "cases": [
+    {
+      "name": "full_overlap",
+      "actual_minutes": 300,
+      "punch_work_coverage": 300,
+      "outing_coverage": 180,
+      "overlap": 180,
+      "outing_non_overlap": 0
+    },
+    {
+      "name": "no_overlap",
+      "actual_minutes": 180,
+      "punch_work_coverage": 180,
+      "outing_coverage": 180,
+      "overlap": 0,
+      "outing_non_overlap": 180
+    },
+    {
+      "name": "outside_shift",
+      "actual_minutes": 600,
+      "punch_work_coverage": 480,
+      "outing_coverage": 180,
+      "overlap": 180,
+      "outing_non_overlap": 0
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "scope": "read-only current-state and design preparation only",
+  "checked_at_utc": "2026-11-23T03:36:38.183921+00:00",
+  "runtime_release": "outing-daily-5a59c21-20261121-r8",
+  "migration": "0042_outing_daily_basis",
+  "images": {
+    "api": "sha256:d88695cc12b3ae102624a147bc5b1f79c47a550a0c70956d88f8b650be74b59c",
+    "web": "sha256:86fbb5d38693d689db8b6c2a70f6dce520f16c818958954475b3678542c31427"
+  },
+  "runtime_files_unchanged": 253,
+  "test_files_unchanged": 106,
+  "ready": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "formal_new_schemes_events_basis_and_checked_controls_zero": true,
+  "runtime_or_repository_test_code_changed": false,
+  "formal_business_written": false,
+  "full_tests": "INHERITED / NOT RERUN",
+  "new_safari_validation": "NOT PERFORMED",
+  "proposed_feature_status": "PLANNED / NOT AUTHORIZED"
+}
