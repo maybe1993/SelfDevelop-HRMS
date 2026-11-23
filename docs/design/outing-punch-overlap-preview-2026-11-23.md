@@ -1,12 +1,12 @@
 # 外出与打卡重叠的只读核对方案
 
-状态：`PLANNED / NOT AUTHORIZED`。这是下一实施单元的具体建议，尚未改运行代码、接口或页面。现状与设计核对为`PASS / LIMITED-SCOPE`，H2-04仍`PARTIAL`。既有测试、部署和GitHub同步授权保留；需要明确的是新增核对功能的范围。
+状态：`PASS / LIMITED-SCOPE`。用户已确认并完成本方案范围，最终运行`outing-overlap-214cc56-20261123-r2`；验收见[实施记录](../operations/outing-punch-overlap-preview-2026-11-23.md)。H2-04仍`PARTIAL`。下文现状及建议保留实施前设计证据，与最终实施结果分开。
 
 ## 已核对的现状
 
 从提交`1b016706f014949b82675bac5bbae80e08a64523`继续，工作区干净。正式仍为`outing-daily-5a59c21-20261121-r8`，迁移`0042_outing_daily_basis`。2026-11-23重新只读核对：API/Web健康，数据库及Redis正常，253份运行与106份测试文件和已封存镜像一致；正式新计时方案、启停历史、日报外出依据及所核对版本/凭据仍为0。
 
-本轮没有修改运行或仓库内测试代码，没有迁移、重建部署、正式业务写入或新增Safari验证。完整测试为`INHERITED / NOT RERUN`。现状报告见`docs/testing/outing-punch-overlap-design/preflight.json`；不能把本方案当成已实现功能。
+设计核对阶段没有修改运行或仓库内测试代码，没有迁移、重建部署、正式业务写入或新增Safari验证。完整测试为`INHERITED / NOT RERUN`。现状报告见`docs/testing/outing-punch-overlap-design/preflight.json`；不能把本方案当成已实现功能。
 
 当前三种数字不能混用：
 

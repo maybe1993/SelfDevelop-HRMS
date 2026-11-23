@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "browser": "native Safari",
+  "admin_fresh_login": true,
+  "employee_fresh_login": true,
+  "admin_empty_schemes": true,
+  "employee_refreshed": true,
+  "actual_size_100_percent": true,
+  "formal_read_only": true,
+  "raw_uploaded": false,
+  "raw_local_files": {
+    "formal-actual-size-menu.txt": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "formal-admin-actual-size-page.jpg": "af9890ef9d3afc5b876f4393744d812682ad9328f9ac77c4fad47205b8d0d75b",
+    "formal-admin-actual-size-page.txt": "ef71bb58caa8f55ba93ccee7bbd3a0ef633eb074f7e06a99602083b5263228a3",
+    "formal-admin-empty-schemes.jpg": "508c611060d9587f0f79277e6423a2de54f731db509eb4eeefaef8e339b1129f",
+    "formal-admin-empty-schemes.txt": "ef71bb58caa8f55ba93ccee7bbd3a0ef633eb074f7e06a99602083b5263228a3",
+    "formal-employee-attendance-refreshed.jpg": "b0b0352b794570ee8fa046c46816ea84808b666dbed223cb1419044867de9e77",
+    "formal-employee-attendance-refreshed.txt": "fbb8ea5dbcf797e6e94294170d231a2e993aed406a2156072405f8a6dcbf312e"
+  }
+}

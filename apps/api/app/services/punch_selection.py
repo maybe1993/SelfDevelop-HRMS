@@ -52,6 +52,17 @@ def select_cards(rows, boundaries):
     return chosen, evidence
 
 
+def regular_selection(rows, day, shift, leaves, leave_minutes):
+    """普通日报和只读核对共用选卡；保留原有全日请假处理。"""
+    if not conflicting_sides(rows):
+        return rows, None, []
+    expected = regular_boundaries(day, shift, leaves)
+    if expected is None and leave_minutes >= shift.work_minutes:
+        return [], expected, []
+    selected, evidence = select_cards(rows, expected)
+    return selected, expected, evidence
+
+
 def overtime_boundaries(span, shift, day_type):
     work = work_intervals(shift) if day_type == 'work' else []
     if not work:

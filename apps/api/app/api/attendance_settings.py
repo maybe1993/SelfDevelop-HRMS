@@ -1054,6 +1054,8 @@ async def create_outing_rule(
     payload: OutingRuleIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     await validate_settings_people(db, principal, payload)
     row = OutingRule(
         name=payload.name, kind=payload.kind,
@@ -1073,6 +1075,8 @@ async def update_outing_rule(
     rule_id: int, payload: OutingRuleIn, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(OutingRule, rule_id)
     if row is None:
         raise NotFound(MESSAGE)

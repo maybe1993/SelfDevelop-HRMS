@@ -1,0 +1,98 @@
+{
+  "status": "PASS",
+  "browser": "native Safari",
+  "data": "isolated synthetic only",
+  "raw_uploaded": false,
+  "actual_size_100_percent": true,
+  "partial_null_totals": true,
+  "three_people_ready_totals": [
+    1080,
+    960,
+    540,
+    360,
+    180,
+    270
+  ],
+  "new_scheme_totals": [
+    1080,
+    960,
+    540,
+    360,
+    180,
+    450
+  ],
+  "outside_shift_actual_vs_net": [
+    600,
+    480
+  ],
+  "source_change_clears": true,
+  "replacement_requires_recalculation": true,
+  "locked_read_only": true,
+  "outside_scope_rejected": true,
+  "employee_own_original_hours": 5,
+  "employee_own_outing": 150,
+  "employee_early_unchanged": 180,
+  "preparation": "正常API准备申请批准和方案；额外下班卡为明确合成夹具；Safari只读核对并两次正常重算",
+  "raw_local_files": {
+    "admin-before-first-preview.jpg": "dae5629c02f07e3ce2041b564acd7857c20779b73ab8fa1df79d5974843c559e",
+    "admin-before-first-preview.txt": "5b7d928ea7a3f474f82423e135a451288e09aa80f38c66b9245de41dfe6b3c65",
+    "admin-card-change-cleared-preview.jpg": "c93686a20fb06a5c4452c9409b121bc612ab094164447e681837c661d6f7a590",
+    "admin-card-change-cleared-preview.txt": "f85b86ae5d0b432a26781d4bc40df3a11784d1c998425fec46f218d3d5105a63",
+    "admin-card-normal-recalc.jpg": "a400463dca993df9b2ceb6f39f672cdb4b8a0dbeb530f7cb5fecd8e05093798c",
+    "admin-card-normal-recalc.txt": "1c094ddd759eddf19471d8cc01489300621e3daf92b6e1ef3a6a11046cb0c08b",
+    "admin-complete-three-person-total.jpg": "980f58fd2a3186ddd083625d802e2e36c55c8fb3b4b2f03ccd4e9a8fb5f53cde",
+    "admin-complete-three-person-total.txt": "162f68efd2232d14a1156df273aa9518b9f64146e94d7c320af0371f30f578ee",
+    "admin-first-employee-overlap-detail.jpg": "cb6f793c8a572ac1f96f29f56917f2f4a7d9c79dd3804aaaa454c6dc9416dbd5",
+    "admin-first-employee-overlap-detail.txt": "b7524a43f8a4bf73d90eca61e6b1e275c54c30c7f31a325e6395ec80bacf764a",
+    "admin-locked-read-only.jpg": "1d2fbef09c874914ce4565d5f9be787c0a4f87e399bb647bd587469aeadc0e03",
+    "admin-locked-read-only.txt": "a518e56daaf184e880d4ecfa97b8d73a46f946f8e88baccca8c81acd7317a52e",
+    "admin-new-ready-first150.jpg": "80b99be7d0e1ff888fd172ec877a65a87dea24621e9ff4e88f3db4d3e6c6043e",
+    "admin-new-ready-first150.txt": "2260b9e7b91879f3dd3f48214b817f97e61bf9771080e000bde5f7fb3ea5d7cd",
+    "admin-new-ready-total450.jpg": "5a47eb175f636bbf1402c40aae5761a7a6552198dceaee272235416e38d25fbc",
+    "admin-new-ready-total450.txt": "668b10d7ac947802a019032b932e6e0edc60b34f095e55969b83e7edc79c8853",
+    "admin-new-scheme-needs-recalc.jpg": "2a7fcd3d4972f54192a0ca79902382f57a9014439a084a2269189ab849657281",
+    "admin-new-scheme-needs-recalc.txt": "f6d1cf7cce7b1e2ff6037f30db7530ada44adaa0fb98d568fe92e84c6745a51a",
+    "admin-new-scheme-normal-recalc.jpg": "611a1fb3beaff6fc88ef959b1b6e5d301a38ed30002c90887a51f768132bacf8",
+    "admin-new-scheme-normal-recalc.txt": "1c094ddd759eddf19471d8cc01489300621e3daf92b6e1ef3a6a11046cb0c08b",
+    "admin-outside-scope-rejected.jpg": "b12fedb6d8b6beeb3649b6780cf85bad5b80b4d0f652c0b310874f8adf2b93e3",
+    "admin-outside-scope-rejected.txt": "9e3e84302956cf757ff156a835d1b1bea569c71a98549cfa118d59d7d94910c9",
+    "admin-partial-no-complete-total.jpg": "5cba4562f023fe46da2754a93a8be40680de1d3fd38ee4c810a9cd21e16722aa",
+    "admin-partial-no-complete-total.txt": "6dfb1afd7a1890cf02bae53816015a9404047ec84f0f6164f8f5c6bfd4e43717",
+    "admin-rule-change-cleared.jpg": "9e452b6ca67cc346a8ea226d56ee47351e544d789e40ae5492f3f01321a1d2f6",
+    "admin-rule-change-cleared.txt": "1b1eabfe151f2b194e99b90c2f282887ffb227674f3a4a3558047a88631ba10e",
+    "admin-rule-change-rejected.jpg": "8f95b71a8ff2ea697088dc0ea626fd1c7876b318c8693971c7999e6b17ab7dd2",
+    "admin-rule-change-rejected.txt": "1b1eabfe151f2b194e99b90c2f282887ffb227674f3a4a3558047a88631ba10e",
+    "admin-second-employee-independent-detail.jpg": "a3bceabe9b2d18a5efcd9d727862f5bac1806f539e1d40a5ba4fcf70d513c9f3",
+    "admin-second-employee-independent-detail.txt": "9cc877bd3d616e6e70ea92aeb91c03a581234f6644e51f977436325b47bffcb3",
+    "admin-third-complete-outside-shift.jpg": "3c0b6b8585f697b2efa2e84707e507e85a23d09d93ac1c06e45584ebd57d7474",
+    "admin-third-complete-outside-shift.txt": "aded6095ba1a5b2e76aad6b8e8f740947753d0b21d52be35c9083c3d82f67c3d",
+    "admin-third-employee-missing-detail.jpg": "9de38f171af884cebb28d190a1d093f467f5caa5badb089f5fb30ac91ca6b383",
+    "admin-third-employee-missing-detail.txt": "9075ceae3b2d77f6f8ff757f2c0131995d8829bbdf4736c632411f93b39c962f",
+    "employee-actual-size-menu.txt": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "employee-actual-size-page.jpg": "334f0559e55a7d4fb2168119853451e63f2fcb86dceedbf836372e2822b9c687",
+    "employee-actual-size-page.txt": "961fea701e94546212a8972f20b52a462f61b4d19f152c54d96bc022d024de5e",
+    "employee-own-attendance150.jpg": "23bf28041798c789db065837f86a7925b9ef8d6b54379ba5d4a3eae07e4be25d",
+    "employee-own-attendance150.txt": "961fea701e94546212a8972f20b52a462f61b4d19f152c54d96bc022d024de5e",
+    "employee-second-own150.jpg": "41d6a7453fabd22e0d08fd7e87ee3458f43ee4a597694667e44736b33e6ce508",
+    "employee-second-own150.txt": "cb522b5596ff687c9e81f625dc6c434bfb9a8d64cba071a8f5b3ee1a0d697304",
+    "employee-third-own150.jpg": "5de03406d215d5b225ab17575b02ffda3aace0619b9b9b5e8fb9ddbef4d5711f",
+    "employee-third-own150.txt": "e7eb43acb48065780017e5ba8893483cd7fa035458587922d91be7692cd312e8"
+  },
+  "three_employee_own_readbacks": [
+    {
+      "original_hours": 5,
+      "outing": 150,
+      "early": 180
+    },
+    {
+      "original_hours": 3,
+      "outing": 150,
+      "early": 360
+    },
+    {
+      "original_hours": 10,
+      "outing": 150,
+      "early": 0
+    }
+  ]
+}

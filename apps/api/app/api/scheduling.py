@@ -394,7 +394,7 @@ async def recalculate(
     # 节假日/调休 → 日期性质
     day_types = await load_day_type_map(db, payload.start_date, payload.end_date)
 
-    from app.services.punch_selection import from_record, conflicting_sides, regular_boundaries, select_cards
+    from app.services.punch_selection import from_record, regular_selection
 
     # 打卡
     punch_rows = (
@@ -466,14 +466,9 @@ async def recalculate(
                 leave_minutes = leave_minutes_for_shift(day, shift_obj, leave_map.get(emp.id, []))
             except ValueError as exc:
                 raise NotFound(str(exc))
-            normal_rows, expected, selection = rows, None, []
             try:
-                if conflicting_sides(rows):
-                    expected = regular_boundaries(day, shift_obj, leave_map.get(emp.id, []))
-                    if expected is None and leave_minutes >= shift_obj.work_minutes:
-                        normal_rows = []
-                    else:
-                        normal_rows, selection = select_cards(rows, expected)
+                normal_rows, expected, selection = regular_selection(
+                    rows, day, shift_obj, leave_map.get(emp.id, []), leave_minutes)
             except ValueError as exc:
                 raise NotFound(f"{emp.employee_no} {day} 选卡无法完成：{exc}。本次整批未重算") from None
             result = summarize_day(

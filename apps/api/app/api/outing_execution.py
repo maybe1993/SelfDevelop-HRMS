@@ -53,3 +53,23 @@ async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentP
     except (ValueError,TypeError,KeyError,AttributeError) as exc:raise ApiError('OUTING_EXECUTION_INVALID',str(exc),409) from None
     await db.commit();_,events,latest=await service.load(db)
     return dict(await service.view(db,row,latest,events),idempotent=replay)
+
+
+class OverlapIn(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    version_id:StrictInt=Field(gt=0)
+    expected_digest:str=Field(pattern='^[a-f0-9]{64}$')
+    expected_event_id:StrictInt=Field(gt=0)
+    employee_ids:list[StrictInt]=Field(min_length=1,max_length=200)
+    start_date:date
+    end_date:date
+
+
+@router.post('/punch-overlap-preview')
+async def punch_overlap(payload:OverlapIn,db:DbSession,principal:CurrentPrincipal):
+    from app.services.outing_punch_overlap import preview
+    await require_manager(db,principal)
+    try:
+        return await preview(db,**payload.model_dump())
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        raise ApiError('OUTING_PUNCH_OVERLAP_INVALID','重叠核对暂无法完成：'+str(exc),422) from None

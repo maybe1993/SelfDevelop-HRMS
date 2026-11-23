@@ -2,6 +2,7 @@ import { OvertimeCapVersionPanel } from '../components/OvertimeCapVersionPanel'
 import { OvertimeCapPreviewPanel } from '../components/OvertimeCapPreviewPanel'
 import { PublicOutingPreviewPanel } from '../components/PublicOutingPreviewPanel'
 import { OutingExecutionPanel } from '../components/OutingExecutionPanel'
+import { OutingPunchOverlapPanel } from '../components/OutingPunchOverlapPanel'
 import { PublicOutingRuleVersionsPanel } from '../components/PublicOutingRuleVersionsPanel'
 import { ScheduleCalendarVersionPanel } from '../components/ScheduleCalendarVersionPanel'
 import { SchedulePeriodVersionPanel } from '../components/SchedulePeriodVersionPanel'
@@ -889,6 +890,7 @@ export default function AttendanceSettingsPage() {
                   <PublicOutingPreviewPanel byVersion trip employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                   <PublicOutingPreviewPanel byVersion trial employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                   <OutingExecutionPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
+                  <OutingPunchOverlapPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
           <PublicOutingRuleVersionsPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                 </>
               ),
