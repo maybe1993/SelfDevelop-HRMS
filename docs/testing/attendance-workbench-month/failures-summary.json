@@ -1,0 +1,68 @@
+{
+  "before_fix": {
+    "failed": 1,
+    "skipped": 4
+  },
+  "r1": {
+    "targeted_failed": 4,
+    "targeted_passed": 11,
+    "cause": "测试按钮自动空格及中文时长断言错误，非运行代码变化",
+    "backend": "ABORTED / NOT COMPLETED",
+    "runtime_bytes_same_as_r2": true
+  },
+  "r2": {
+    "targeted_passed": 15,
+    "full_tests": "见最终测试记录"
+  },
+  "helper_error": "初次只读对照退出登录参数错误；修正后仅回读，未重复准备数据",
+  "test_resource_adjustment": {
+    "at": "2026-11-24T10:23:48.134156+00:00",
+    "host_cpus": 4,
+    "changes": [
+      {
+        "container": "/brave_heisenberg",
+        "before_nano_cpus": 750000000,
+        "after_cpus": "1.5",
+        "command": [
+          "npm",
+          "test",
+          "--",
+          "--maxWorkers=1",
+          "--minWorkers=1",
+          "--testTimeout=90000"
+        ]
+      },
+      {
+        "container": "/stupefied_shirley",
+        "before_nano_cpus": 750000000,
+        "after_cpus": "1.0",
+        "command": [
+          "-i",
+          "PATH=/usr/local/bin:/usr/bin:/bin",
+          "LANG=C.UTF-8",
+          "PYTHONDONTWRITEBYTECODE=1",
+          "APP_ENV=development",
+          "DATABASE_URL=postgresql+asyncpg://isolated:isolated-test-only@isolated-db:5432/isolated",
+          "REDIS_URL=redis://:isolated-test-only@isolated-redis:6379/0",
+          "SECRET_KEY=isolated-test-only-not-a-real-key-000000",
+          "CSRF_SECRET=isolated-test-only-not-a-real-key-111111",
+          "pytest",
+          "/app/tests",
+          "-q",
+          "-p",
+          "no:cacheprovider"
+        ]
+      },
+      {
+        "container": "/wonderful_babbage",
+        "before_nano_cpus": 750000000,
+        "after_cpus": "1.0",
+        "phase": "production",
+        "at": "2026-11-24T10:29:56.795578+00:00"
+      }
+    ],
+    "performance_acceptance": false
+  },
+  "performance_acceptance": false,
+  "history_preserved": true
+}

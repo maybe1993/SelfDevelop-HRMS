@@ -7,7 +7,7 @@
  * - 「重新计算」明确说明是幂等的（不会重复累加），降低点击顾虑
  * - 跨日班次显示为「次日 07:00」而不是「07:00」，避免误读
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, App, Badge, Button, Card, Col,
   Row, Segmented, Space, Statistic, Table, Tag, Tooltip, Typography,
@@ -17,11 +17,12 @@ import {
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { schedulingApi, type DailyAttendance, type Shift } from '../api/scheduling'
+import { loadAttendanceMonth } from '../api/attendanceMonth'
 import {
   buildMonthGrid, formatDuration, formatMinute, monthRange, parseExceptions, summarize,
 } from '../utils/attendance'
 import {
-  ErrorState, LoadingSkeleton, NoResultEmpty, PageHeader,
+  LoadingSkeleton, NoResultEmpty, PageHeader,
 } from '../components/States'
 
 const { Text } = Typography
@@ -40,32 +41,43 @@ export default function AttendanceWorkbenchPage() {
   const { message: toast, modal } = App.useApp()
 
   const range = useMemo(() => monthRange(year, month), [year, month])
+  const rangeKey = `${range.start}:${range.end}`
+  const currentRange = useRef(rangeKey)
+  currentRange.current = rangeKey
+  const loadSequence = useRef(0)
+  const [loadedRange, setLoadedRange] = useState<string | null>(null)
 
   const load = useCallback(async () => {
+    if (currentRange.current !== rangeKey) return
+    const sequence = ++loadSequence.current
     setLoading(true)
     setError(null)
+    setRows([])
+    setShifts([])
+    setPendingCount(0)
+    setLoadedRange(null)
+    const isCurrent = () => sequence === loadSequence.current && currentRange.current === rangeKey
     try {
       const [shiftList, daily, freshness] = await Promise.all([
         schedulingApi.listShifts(),
-        schedulingApi.listDaily({
-          start_date: range.start,
-          end_date: range.end,
-          page_size: 200,
-        }),
+        loadAttendanceMonth(range.start, range.end),
         schedulingApi.recalculationStatus(range.start, range.end),
       ])
+      if (!isCurrent()) return
       setPendingCount(freshness.pending_count)
       setShifts(shiftList)
-      setRows(daily.items)
+      setRows(daily)
+      setLoadedRange(rangeKey)
     } catch (e) {
-      setError(e)
+      if (isCurrent()) setError(e)
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
-  }, [range])
+  }, [range, rangeKey])
 
   useEffect(() => {
     void load()
+    return () => { loadSequence.current++ }
   }, [load])
 
   const summary = useMemo(() => summarize(rows), [rows])
@@ -160,10 +172,50 @@ export default function AttendanceWorkbenchPage() {
         description="考勤数据由外部系统导入。排班、班次、节假日、打卡或请假变化后先重算，再刷新月报或试算工资；工作日和休息日都要先排班。"
       />
 
-      {error !== null && <ErrorState error={error} onRetry={load} />}
-      {loading && <LoadingSkeleton rows={6} />}
+      <Card size="small"
+            title={
+              <Space>
+                <CalendarOutlined />
+                <span>
+                  {year} 年 {month} 月
+                </span>
+              </Space>
+            }
+            extra={
+              <Space wrap>
+                <Button.Group>
+                  <Button onClick={() => shiftMonth(-1)}>上月</Button>
+                  <Button onClick={goToday}>本月</Button>
+                  <Button onClick={() => shiftMonth(1)}>下月</Button>
+                </Button.Group>
+                <Segmented
+                  value={view}
+                  onChange={(v) => setView(v as 'calendar' | 'table')}
+                  options={[
+                    { label: '月历', value: 'calendar' },
+                    { label: '明细', value: 'table' },
+                  ]}
+                />
+                <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>刷新</Button>
+                <Tooltip title="按已导入的打卡重算；重复执行结果一致">
+                  <Button
+                    icon={<ReloadOutlined />}
+                    loading={calculating}
+                    disabled={loading || error !== null || loadedRange !== rangeKey}
+                    onClick={doRecalc}
+                  >
+                    重新计算
+                  </Button>
+                </Tooltip>
+              </Space>
+            }
+      />
+      {error !== null && <Alert type="error" showIcon message="本月考勤资料未完整读取"
+        description="请重新读取本月资料，完整读取后再查看统计和月历。"
+        action={<Button onClick={load}>重试</Button>} />}
+      {(loading || (!error && loadedRange !== rangeKey)) && <LoadingSkeleton rows={6} />}
 
-      {!loading && !error && (
+      {!loading && !error && loadedRange === rangeKey && (
         <>
           {pendingCount > 0 && <Alert type="warning" showIcon
             message={`本月有${pendingCount}个员工日期需要重算，以下统计仍为重算前资料。`}
@@ -226,40 +278,7 @@ export default function AttendanceWorkbenchPage() {
 
           <Card
             size="small"
-            title={
-              <Space>
-                <CalendarOutlined />
-                <span>
-                  {year} 年 {month} 月
-                </span>
-              </Space>
-            }
-            extra={
-              <Space wrap>
-                <Button.Group>
-                  <Button onClick={() => shiftMonth(-1)}>上月</Button>
-                  <Button onClick={goToday}>本月</Button>
-                  <Button onClick={() => shiftMonth(1)}>下月</Button>
-                </Button.Group>
-                <Segmented
-                  value={view}
-                  onChange={(v) => setView(v as 'calendar' | 'table')}
-                  options={[
-                    { label: '月历', value: 'calendar' },
-                    { label: '明细', value: 'table' },
-                  ]}
-                />
-                <Tooltip title="按已导入的打卡重算；重复执行结果一致">
-                  <Button
-                    icon={<ReloadOutlined />}
-                    loading={calculating}
-                    onClick={doRecalc}
-                  >
-                    重新计算
-                  </Button>
-                </Tooltip>
-              </Space>
-            }
+
           >
             {view === 'calendar' ? (
               <CalendarGrid cells={cells} byDate={byDate} />

@@ -1,0 +1,52 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "workbench-month-545fdc7-20261124-r2",
+  "migration": "0043_trip_daily_basis",
+  "images": {
+    "api": "sha256:88f127438f34f1e840de8297aeac4ac98dafd621faa73101fce19a28f5e0a6a7",
+    "web": "sha256:954af469d03708e3ab429afaedee81d198b43d596ce5ef0c5c712e923f8eb952"
+  },
+  "backend_each_mode": 1702,
+  "frontend": 238,
+  "frontend_targeted": 15,
+  "static_files": 5,
+  "runtime_files": 262,
+  "test_files": 113,
+  "changed_runtime_files": [
+    "apps/web/src/api/attendanceMonth.ts",
+    "apps/web/src/pages/AttendanceWorkbenchPage.tsx"
+  ],
+  "original_daily_rows_preserved": 1220,
+  "read_only_business_tables": 43,
+  "read_only_checkpoints": 4,
+  "monthly_counts": [
+    600,
+    620
+  ],
+  "monthly_overtime_minutes": [
+    120,
+    0
+  ],
+  "employee_visible_counts": [
+    30,
+    31
+  ],
+  "second_page_503_native": true,
+  "late_month_response_unit_only": true,
+  "formal_safari": "PASS",
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "limitations": [
+    "20名合成员工，不是真实业务或设备验收",
+    "未验200人浏览器、并发写入或性能",
+    "逐页总数及重复检查不等于数据库时间点快照",
+    "考勤算法、出差分钟及工资口径未改"
+  ],
+  "issue_200_row_truncation": "FIXED / VERIFIED",
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0
+}

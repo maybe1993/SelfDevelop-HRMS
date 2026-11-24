@@ -1,0 +1,6 @@
+{
+  "status": "PASS",
+  "native_second_page_503_requests": 2,
+  "request_queries_preserved_server_only": true,
+  "raw_browser_uploaded": false
+}
