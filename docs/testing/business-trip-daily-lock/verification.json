@@ -1,0 +1,82 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "trip-daily-7c37cf2-20261124-r4",
+  "migration": "0043_trip_daily_basis",
+  "base_revision": "379d2ab64eba1cc7c187eaeef72889a2008ae7f8",
+  "runtime_code_changed": false,
+  "repository_tests_changed": false,
+  "rebuilt_or_deployed": false,
+  "full_tests": "INHERITED / NOT RERUN",
+  "backend_each_mode_inherited": 1702,
+  "frontend_inherited": 223,
+  "runtime_files": 261,
+  "test_files": 111,
+  "images": {
+    "api": "sha256:a4570ef5a9fb1d001984bb3ac00de477216465d189357c82f4d4e24b4fadaeb7",
+    "web": "sha256:78d51a85187ad9094a85088eef2bbbf796705ec5fc701c737a61f48b1ee970b2"
+  },
+  "synthetic_only": true,
+  "read_only_phases": 9,
+  "business_tables_per_phase": 43,
+  "locked_rejections": 6,
+  "locked_december_daily_rows_preserved": 93,
+  "independent_recalc_other_staff_daily_rows_preserved": 122,
+  "original_daily_rows_restored": 183,
+  "original_daily_fields": 16,
+  "short_shift_changed_original_daily_rows": 1,
+  "short_shift_values": {
+    "standard": 240,
+    "actual": 300,
+    "leave": 0,
+    "early_leave": 0,
+    "existing_overtime": 60,
+    "trip_separate": 240
+  },
+  "execution_versions": 3,
+  "execution_events": 3,
+  "period_locks": 1,
+  "lock_events": 2,
+  "approval_instances": 6,
+  "public_receipts": 5,
+  "cancelled_public_sources": 0,
+  "final_trip_minutes": [
+    [
+      420,
+      300
+    ],
+    [
+      360,
+      0
+    ],
+    [
+      480,
+      60
+    ]
+  ],
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_fresh_safari_both": true,
+  "actual_size_100_percent": true,
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "limitations": [
+    "三人合成资料，不是实际公出或设备验收",
+    "未验200人浏览器、并发或性能",
+    "跨夜班、需打卡、休息日、同日两类兼容和出勤/工资合并未接入"
+  ],
+  "evidence_sha256": {
+    "safari-checks.json": "de102c7cbf21540d808af28e3cff09b8f8ecbd4286645f26fc46cd87f9581657",
+    "initial-ready.json": "3ddcca30eab40e03ffa836183aac03747db635180f751af7fb7dd16d55255e5c",
+    "locked-checks.json": "1cac0415655d2bc8cd70b60868a0daf60996a37d7b19b93c01094db96aa9a326",
+    "short-stale.json": "f64f482370c002416fef3598676ef0fb8878003592467cee111a0e07754d8fde",
+    "short-nov-only.json": "077a833a4ca916b30046929ef72454a55faeb0999b1ef91b75e6c1e85ac0c179",
+    "short-ready.json": "649b96a1ec89bfff3ea919b8aed8f129c3a024fd496defa36f975dc31ee96631",
+    "restore-stale.json": "a710aff2e34c26c36c941cab6608401f3e9cba0d8170c1b566434bce75122bcb",
+    "restore-nov-only.json": "7becb48efbfa9ec9eeb603c618629af2e790abda0cf616295481775c9ed984d5",
+    "restored-ready.json": "583c8414639a355550a5ce2fbbb51fe689e370963219b57e50971f677b6798e6",
+    "permissions.json": "a3bdf2a4d4f3b4602f92ad855f0125fe9775a0b77e07b6ef76b3070a27318881",
+    "formal-state.txt": "8b0307e16d56b090d89f0ac322857d86457b7f2dd8d0f1ee66d6ee75b4e51203",
+    "cleanup.txt": "946bef1653c8e0fb49faff28e7771f5215da8ced1af2447826bfc8959a692821",
+    "closeout.txt": "dc1a4f31d8cee3635d69b79cb2202711cfc641c2ed220c95a91cac969e38027a"
+  }
+}
