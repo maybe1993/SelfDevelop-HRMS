@@ -1,0 +1,87 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "trip-daily-7c37cf2-20261124-r4",
+  "migration": "0043_trip_daily_basis",
+  "base_revision": "e006287d7084280f35adb73ddfc6d75acae42ebe",
+  "runtime_code_changed": false,
+  "repository_tests_changed": false,
+  "rebuilt_or_deployed": false,
+  "full_tests": "INHERITED / NOT RERUN",
+  "backend_each_mode_inherited": 1702,
+  "frontend_inherited": 223,
+  "runtime_files": 261,
+  "test_files": 111,
+  "images": {
+    "api": "sha256:a4570ef5a9fb1d001984bb3ac00de477216465d189357c82f4d4e24b4fadaeb7",
+    "web": "sha256:78d51a85187ad9094a85088eef2bbbf796705ec5fc701c737a61f48b1ee970b2"
+  },
+  "synthetic_only": true,
+  "read_only_phases": 14,
+  "business_tables_per_phase": 43,
+  "api_recalculation_rejections": 9,
+  "native_recalculation_rejections": 5,
+  "old_replaced_reactivation_rejection": 1,
+  "missing_and_paused_daily_rows_preserved": 183,
+  "independent_recalc_affected_staff_daily_rows_preserved": 61,
+  "identical_schedule_refill_no_daily_write": true,
+  "identical_schedule_refill_semantic_signature_restored": true,
+  "ownership_reenable_old_binding_still_needs_review": true,
+  "explicit_replacement_required_for_new_ownership_event": true,
+  "original_daily_rows_restored": 183,
+  "original_daily_fields": 16,
+  "exceptions_unchanged": true,
+  "execution_versions": 4,
+  "execution_events": 4,
+  "ownership_versions": 3,
+  "ownership_events": 5,
+  "replacement_execution": 4,
+  "replacement_ownership_event": 5,
+  "approval_instances": 6,
+  "public_receipts": 5,
+  "cancelled_public_sources": 0,
+  "final_trip_minutes": [
+    [
+      420,
+      300
+    ],
+    [
+      360,
+      0
+    ],
+    [
+      480,
+      60
+    ]
+  ],
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_fresh_safari_both": true,
+  "actual_size_100_percent": true,
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "limitations": [
+    "三人合成资料，不是实际公出或设备验收",
+    "未验200人浏览器、并发或性能",
+    "跨夜班、需打卡、休息日、同日两类兼容和出勤/工资合并未接入"
+  ],
+  "evidence_sha256": {
+    "safari-checks.json": "fcf22928453cb857081396316a49b3c89719f9d84567f08bed3d74f27e1f3cbe",
+    "initial-ready.json": "3ddcca30eab40e03ffa836183aac03747db635180f751af7fb7dd16d55255e5c",
+    "missing-stale.json": "e7fffa47a040738b1a879d03294c9a3b8ed1d841115fe41bfe11dfee812c426d",
+    "missing-refused.json": "52c5c63dee3e3bd9f91373edd5b0fcaba4fd6e7a8d9993ad6b4eca79f2d4154a",
+    "refilled-ready.json": "6169406701911ad60ac9ac1b67b6442128748ed93d1f6510f68fe7597b5b7267",
+    "refilled-recalculated.json": "6db53d5f883f365a01953fdf728626963d75a21a9574d433e23d9a8af19cc553",
+    "paused-stale.json": "55ea7394c63c4e2bbd4ac7bf0d7e18f71ca4b16bc85ce9a642c0c4e09c4fe1ad",
+    "paused-refused.json": "d0186ca1f4ed4e8488390d50ffdb3f461da397691c34942884c042510c7b3c12",
+    "resumed-stale.json": "4ff9f182a8588ddcb7b4b72a18852a34d6b3f6053b7d1c4c36ef36fc4b76796a",
+    "resumed-refused.json": "db39f038fa3bfde2e4599bc69972a621e0e74910ab9e71fd15e3b3a2fa0f7b4c",
+    "replacement-stale.json": "c17c5c3d94129753d58b8b2f6b7e6324c0627f88db88c89cce3a718a0336e4ad",
+    "old-replaced-refused.json": "69ffda4b0c035baadf324a92b485c257ab4db390ddf766ac8178e4fe70a4c536",
+    "replacement-nov-only.json": "9c596c68366fab7b407f8af516b051823141041c62ef9b9d0414ce5ce03d5196",
+    "final-ready.json": "3232d6170c1788fcc32ce99ad01d97d6c66f964cbaa675943f250b42d001aec7",
+    "permissions.json": "a3bdf2a4d4f3b4602f92ad855f0125fe9775a0b77e07b6ef76b3070a27318881",
+    "formal-state.txt": "8b0307e16d56b090d89f0ac322857d86457b7f2dd8d0f1ee66d6ee75b4e51203",
+    "cleanup.txt": "946bef1653c8e0fb49faff28e7771f5215da8ced1af2447826bfc8959a692821",
+    "closeout.txt": "dc1a4f31d8cee3635d69b79cb2202711cfc641c2ed220c95a91cac969e38027a"
+  }
+}
