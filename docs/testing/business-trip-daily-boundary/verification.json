@@ -1,0 +1,87 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "trip-daily-7c37cf2-20261124-r4",
+  "migration": "0043_trip_daily_basis",
+  "base_revision": "ef713ad92d4b400cae789ecfb28c6e5ffca64204",
+  "runtime_code_changed": false,
+  "repository_tests_changed": false,
+  "rebuilt_or_deployed": false,
+  "full_tests": "INHERITED / NOT RERUN",
+  "backend_each_mode_inherited": 1702,
+  "frontend_inherited": 223,
+  "runtime_files": 261,
+  "test_files": 111,
+  "images": {
+    "api": "sha256:a4570ef5a9fb1d001984bb3ac00de477216465d189357c82f4d4e24b4fadaeb7",
+    "web": "sha256:78d51a85187ad9094a85088eef2bbbf796705ec5fc701c737a61f48b1ee970b2"
+  },
+  "synthetic_only": true,
+  "read_only_phases": 6,
+  "business_tables_per_read_phase": 43,
+  "original_daily_rows_unchanged": 183,
+  "original_daily_fields": 16,
+  "original_approval_instances": 6,
+  "public_receipts": 5,
+  "cancelled_public_sources": 1,
+  "execution_versions": 1,
+  "execution_events": 1,
+  "initial_minutes": [
+    [
+      420,
+      300
+    ],
+    [
+      360,
+      0
+    ],
+    [
+      480,
+      60
+    ]
+  ],
+  "final_minutes": [
+    [
+      420,
+      240
+    ],
+    [
+      360,
+      0
+    ],
+    [
+      480,
+      60
+    ]
+  ],
+  "initial_day_window_totals": [
+    1260,
+    360
+  ],
+  "final_day_window_totals": [
+    1260,
+    300
+  ],
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_fresh_safari_both": true,
+  "actual_size_100_percent": true,
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "limitations": [
+    "合成报文与公出来源，不是实际设备或实际业务验收",
+    "未验200人浏览器、并发或性能",
+    "跨夜班、需打卡、休息日、同日两类兼容及出勤/工资合并未接入"
+  ],
+  "evidence_sha256": {
+    "safari-checks.json": "afa9ccd5c23bcf07b147ff31c21bd28525eedc456345cb038029967a79e0b773",
+    "nov-only.json": "1e505c5bc84233bd15111fa34b25a74e268a8c4cac03764f068db3987fbd3db2",
+    "both-ready.json": "a2cc937ffd8a63ab29755a4c1edf6221cda8e4f4710d3d251633cc032ec93db3",
+    "cancel-stale.json": "c27e4d506aeee0f17078cdf8355ecb26c6a5840958a769955da68a29b3058bc0",
+    "cancel-nov-only.json": "63067a5956f260da6bed4d85f30229460cde2ed98deb9a7955f62c08e1a704ac",
+    "cancel-ready.json": "e62a6fb0549966fd3cad98039132b33c274e4b7f1cc1d70ab88203b60633c96f",
+    "permissions.json": "5d01f7af68b9821dbf8e7e98dff55dac4ab9f82eb7dc4aba384caed754328443",
+    "formal-state.txt": "8b0307e16d56b090d89f0ac322857d86457b7f2dd8d0f1ee66d6ee75b4e51203",
+    "cleanup.txt": "946bef1653c8e0fb49faff28e7771f5215da8ced1af2447826bfc8959a692821",
+    "closeout.txt": "dc1a4f31d8cee3635d69b79cb2202711cfc641c2ed220c95a91cac969e38027a"
+  }
+}
