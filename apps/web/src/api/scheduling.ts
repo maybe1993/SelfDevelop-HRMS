@@ -390,7 +390,7 @@ export const schedulingApi = {
 
   /** 考勤专项记录（加班/出差/外出/调休，按类型查询） */
   specialRecords: (qs: string) =>
-    api.get<SpecialRecordRow[]>(`/v1/attendance/special-records?${qs}`),
+    api.get<{ total: number; items: SpecialRecordRow[] }>(`/v1/attendance/special-records?${qs}`),
 
   /** 日报行详情（打卡/请假/专项明细聚合） */
   recordDetail: (recordId: number) =>

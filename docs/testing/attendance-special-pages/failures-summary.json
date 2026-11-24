@@ -1,0 +1,22 @@
+{
+  "status": "RECORDED",
+  "before_fix": {
+    "image": "hrms-api:record-pages-9022d0c-20261124-r2",
+    "result": "1 failed, 10 deselected",
+    "exit": 1,
+    "reason": "旧接口返回最多500条数组，不具备新的total/items分页契约"
+  },
+  "candidate": "special-pages-24668ec-20261124-r1",
+  "candidate_rebuilds": 0,
+  "auxiliary": [
+    "服务器未安装rg，读取进度后改用Python；不影响受测镜像",
+    "隔离代理启动期间短暂502，健康就绪后才开始测试",
+    "Safari运行时闲置重置后重新连接；保留其他表单，新建独立标签",
+    "Safari保存密码提示选择以后，未更新浏览器保存资料",
+    "正式加班首张截图处于加载中，原件保留为loading；待实际空列表出现后另存最终证据，未把加载中当通过"
+  ],
+  "limitations": [
+    "直接准备合成专项，不称实际申请或批准",
+    "完整回归结果以最终验证为准"
+  ]
+}

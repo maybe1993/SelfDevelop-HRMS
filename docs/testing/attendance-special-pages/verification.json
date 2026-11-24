@@ -1,0 +1,67 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "special-pages-24668ec-20261124-r1",
+  "migration": "0043_trip_daily_basis",
+  "images": {
+    "api": "sha256:0fb813844ea071871bc46fd8e2470fe179e660bfbb111c333d67920c93a8109a",
+    "web": "sha256:84910ea5c3f0d36eaac8c0b0e9406b3a57901dbf8d85957fcee0f9039effe047"
+  },
+  "backend_each_mode": 1715,
+  "backend_targeted_each_mode": 11,
+  "frontend": 254,
+  "frontend_targeted": 16,
+  "static_files": 5,
+  "runtime_files": 262,
+  "test_files": 116,
+  "changed_runtime_files": [
+    "apps/api/app/api/scheduling.py",
+    "apps/web/src/api/scheduling.ts",
+    "apps/web/src/pages/AttendanceRecordsPage.tsx"
+  ],
+  "synthetic_special_rows_preserved": 1512,
+  "read_only_business_tables": 43,
+  "read_only_checkpoints": 4,
+  "admin_total_each_type": 503,
+  "admin_pages": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    3
+  ],
+  "employee_total_each_type": 501,
+  "employee_pages": [
+    100,
+    100,
+    100,
+    100,
+    100,
+    1
+  ],
+  "three_native_types": [
+    "overtime",
+    "business_trip",
+    "outing"
+  ],
+  "compensatory": "backend targeted only; no new UI entry",
+  "formal_safari": "PASS",
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "remaining_open": [
+    "排班及加班规则人员候选前200条"
+  ],
+  "limitations": [
+    "合成专项记录直接准备，不是实际申请审批或设备验收",
+    "旧请求保护为组件用例，未称原生延迟注入",
+    "未验200人浏览器、并发写入、原子快照或性能",
+    "不改变计时、权限、审批或工资业务"
+  ],
+  "issue_special_record_pagination": "FIXED / VERIFIED",
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0
+}

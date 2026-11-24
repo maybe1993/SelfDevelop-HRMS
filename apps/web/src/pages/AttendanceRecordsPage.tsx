@@ -104,34 +104,26 @@ export default function AttendanceRecordsPage() {
     try {
       const start = range[0].format('YYYY-MM-DD')
       const end = range[1].format('YYYY-MM-DD')
-      if (tab === 'daily' || tab === 'leave') {
-        const size = tab === 'daily' ? 200 : 100
-        const qs = new URLSearchParams({ start_date: start, end_date: end, page: String(page), page_size: String(size) })
-        if (tab === 'daily' && keyword) qs.set('keyword', keyword)
-        const [res, freshness] = await Promise.all([
-          tab === 'daily' ? schedulingApi.records(qs.toString()) : schedulingApi.leaves(qs.toString()),
-          tab === 'daily' ? schedulingApi.recalculationStatus(start, end) : Promise.resolve(null),
-        ])
-        if (!isCurrent()) return
-        if (!Number.isSafeInteger(res.total) || res.total < 0) throw new Error('记录数量无法核对，请刷新后重试')
-        const lastPage = Math.max(1, Math.ceil(res.total / size))
-        if (page > lastPage) { setPage(lastPage); return }
-        if (res.items.length !== Math.min(size, res.total - (page - 1) * size)
-          || new Set(res.items.map(r => r.id)).size !== res.items.length) {
-          throw new Error('本页记录不完整或已变化，请刷新后重试')
-        }
-        if (tab === 'daily') setRows(res.items as RecordRow[])
-        else setSpecials(res.items as unknown as SpecialRecordRow[])
-        setTotal(res.total)
-        if (freshness) setPending(freshness)
-      } else {
-        const qs = new URLSearchParams({ special_type: tab, start_date: start, end_date: end })
-        if (keyword) qs.set('keyword', keyword)
-        const res = await schedulingApi.specialRecords(qs.toString())
-        if (!isCurrent()) return
-        setSpecials(res)
-        setTotal(res.length)
+      const size = tab === 'daily' ? 200 : 100
+      const qs = new URLSearchParams({ start_date: start, end_date: end, page: String(page), page_size: String(size) })
+      if (tab !== 'leave' && keyword) qs.set('keyword', keyword)
+      if (tab !== 'daily' && tab !== 'leave') qs.set('special_type', tab)
+      const [res, freshness] = await Promise.all([
+        tab === 'daily' ? schedulingApi.records(qs.toString()) : tab === 'leave' ? schedulingApi.leaves(qs.toString()) : schedulingApi.specialRecords(qs.toString()),
+        tab === 'daily' ? schedulingApi.recalculationStatus(start, end) : Promise.resolve(null),
+      ])
+      if (!isCurrent()) return
+      if (!Number.isSafeInteger(res.total) || res.total < 0) throw new Error('记录数量无法核对，请刷新后重试')
+      const lastPage = Math.max(1, Math.ceil(res.total / size))
+      if (page > lastPage) { setPage(lastPage); return }
+      if (res.items.length !== Math.min(size, res.total - (page - 1) * size)
+        || new Set(res.items.map(r => r.id)).size !== res.items.length) {
+        throw new Error('本页记录不完整或已变化，请刷新后重试')
       }
+      if (tab === 'daily') setRows(res.items as RecordRow[])
+      else setSpecials(res.items as unknown as SpecialRecordRow[])
+      setTotal(res.total)
+      if (freshness) setPending(freshness)
       setLoadedKey(queryKey)
     } catch (e) {
       if (isCurrent()) setError(e)
@@ -340,7 +332,7 @@ export default function AttendanceRecordsPage() {
                 size="small"
                 columns={specialColumns}
                 dataSource={specials}
-                pagination={false}
+                pagination={{ current: page, total, pageSize: 100, showSizeChanger: false, onChange: setPage, showTotal: (t) => `共 ${t} 条` }}
                 locale={{ emptyText: `该区间没有${TAB_LABEL[tab]}记录。` }}
               />
             )

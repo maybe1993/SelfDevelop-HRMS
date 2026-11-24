@@ -766,7 +766,7 @@ def _fmt_relative_minute(m: int | None) -> str:
 
 
 
-@router.get("/attendance/special-records", response_model=list[dict])
+@router.get("/attendance/special-records", response_model=dict)
 async def list_special_records(
     db: DbSession,
     principal: CurrentPrincipal,
@@ -775,7 +775,9 @@ async def list_special_records(
     end_date: date = Query(...),
     keyword: str | None = Query(default=None, max_length=64),
     employee_id: int | None = Query(default=None),
-) -> list[dict]:
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=100, ge=1, le=200),
+) -> dict:
     """考勤专项记录（按类型分开查看：加班/出差/外出/调休）。"""
     if not principal.has_permission("attendance:read"):
         raise Forbidden("attendance:read")
@@ -795,14 +797,19 @@ async def list_special_records(
         like = f"%{keyword}%"
         cond.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
 
+    total = (await db.execute(
+        select(func.count(AttendanceSpecial.id))
+        .join(Employee, Employee.id == AttendanceSpecial.employee_id)
+        .where(*cond)
+    )).scalar_one()
     rows = (await db.execute(
         select(AttendanceSpecial, Employee)
         .join(Employee, Employee.id == AttendanceSpecial.employee_id)
         .where(*cond)
-        .order_by(AttendanceSpecial.start_date.desc(), Employee.employee_no)
-        .limit(500)
+        .order_by(AttendanceSpecial.start_date.desc(), Employee.employee_no, AttendanceSpecial.id.desc())
+        .offset((page - 1) * page_size).limit(page_size)
     )).all()
-    return [{
+    return {"total": total, "items": [{
         "id": s.id,
         "employee_id": s.employee_id,
         "employee_name": e.name,
@@ -817,7 +824,7 @@ async def list_special_records(
         "destination": s.destination,
         "reason": s.reason,
         "status": s.status,
-    } for s, e in rows]
+    } for s, e in rows]}
 
 
 @router.get("/attendance/records/{record_id}/detail", response_model=dict)

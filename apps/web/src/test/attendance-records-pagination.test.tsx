@@ -21,7 +21,7 @@ beforeEach(() => {
  vi.spyOn(schedulingApi, 'records').mockImplementation(async qs => daily(Number(new URLSearchParams(qs).get('page') ?? 1)))
  vi.spyOn(schedulingApi, 'leaves').mockImplementation(async qs => leave(Number(new URLSearchParams(qs).get('page') ?? 1)) as Awaited<ReturnType<typeof schedulingApi.leaves>>)
  vi.spyOn(schedulingApi, 'recalculationStatus').mockResolvedValue({ pending_count: 0, items: [] })
- vi.spyOn(schedulingApi, 'specialRecords').mockResolvedValue([])
+ vi.spyOn(schedulingApi, 'specialRecords').mockResolvedValue({total:0,items:[]})
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 it('日报第二页请求page=2并显示第201条，不再显示前200条', async () => {
@@ -69,4 +69,27 @@ it.each(['success','failure'])('翻页后旧详情%s不打开抽屉或清除新�
  open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'));fireEvent.click(screen.getByText('下一页'));await waitFor(() => expect(data()).toBe('201'))
  await act(async () => {if(kind==='success')finish({} as Awaited<ReturnType<typeof schedulingApi.recordDetail>>);else fail(new Error('old detail failed'))})
  expect(data()).toBe('201');expect(screen.queryByText('加载失败')).not.toBeInTheDocument();expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+const special = (page: number) => ({ total: 501, items: Array.from({ length: Math.max(0, Math.min(100, 501 - (page - 1) * 100)) }, (_, i) => ({ id: (page - 1) * 100 + i + 1 })) })
+it.each([['加班','overtime'],['出差','business_trip'],['外出','outing']])('专项%s可读取第501条，筛选保留类型并回首页', async (label,kind) => {
+ vi.mocked(schedulingApi.specialRecords).mockImplementation(async qs => special(Number(new URLSearchParams(qs).get('page'))) as Awaited<ReturnType<typeof schedulingApi.specialRecords>>)
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText(label));await screen.findByText('当前页1')
+ for(let page=2;page<=6;page++){fireEvent.click(screen.getByText('下一页'));await screen.findByText(`当前页${page}`)}
+ expect(data()).toBe('501')
+ const input=screen.getByPlaceholderText('姓名 / 工号');fireEvent.change(input,{target:{value:'E002'}});fireEvent.keyDown(input,{key:'Enter',code:'Enter',keyCode:13})
+ await screen.findByText('当前页1');const qs=new URLSearchParams(vi.mocked(schedulingApi.specialRecords).mock.calls.at(-1)![0]);expect(qs.get('page')).toBe('1');expect(qs.get('page_size')).toBe('100');expect(qs.get('keyword')).toBe('E002');expect(qs.get('special_type')).toBe(kind)
+})
+it('专项第二页失败清旧页，原页重试恢复',async()=>{
+ vi.mocked(schedulingApi.specialRecords).mockImplementation(async qs=>special(Number(new URLSearchParams(qs).get('page'))) as Awaited<ReturnType<typeof schedulingApi.specialRecords>>)
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('外出'));await screen.findByText('当前页1');vi.mocked(schedulingApi.specialRecords).mockRejectedValueOnce(new Error('offline'))
+ fireEvent.click(screen.getByText('下一页'));await screen.findByText('加载失败');expect(screen.queryByTestId('page-data')).not.toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));await screen.findByText('当前页2');expect(data()?.split(',')[0]).toBe('101')
+})
+it.each(['success','failure'])('切换专项类型后旧请求%s不覆盖新列表',async kind=>{
+ let finish!:(v:Awaited<ReturnType<typeof schedulingApi.specialRecords>>)=>void;let fail!:(e:Error)=>void
+ vi.mocked(schedulingApi.specialRecords).mockImplementationOnce(()=>new Promise((resolve,reject)=>{finish=resolve;fail=reject}))
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('外出'));await waitFor(()=>expect(schedulingApi.specialRecords).toHaveBeenCalled());fireEvent.click(screen.getByText('出差'));await screen.findByTestId('page-data')
+ await act(async()=>{if(kind==='success')finish(special(6) as Awaited<ReturnType<typeof schedulingApi.specialRecords>>);else fail(new Error('old special'))})
+ expect(data()).toBe('');expect(screen.queryByText('加载失败')).not.toBeInTheDocument()
 })
