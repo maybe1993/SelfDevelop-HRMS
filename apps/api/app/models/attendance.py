@@ -152,6 +152,8 @@ class DailyAttendance(Base, TimestampMixin):
     rule_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     outing_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     outing_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    trip_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    trip_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     overtime_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     punch_selection_basis: Mapped[list[dict] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     day_ownership_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)

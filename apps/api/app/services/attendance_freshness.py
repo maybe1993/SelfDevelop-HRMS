@@ -66,7 +66,7 @@ def revision(changes, employee_id, day):
     return max((c.id for c in changes if c.employee_id == employee_id and c.start_date <= day <= c.end_date), default=0)
 
 
-def row_status(row, changes, inputs=None, assignments=None, outings=None):
+def row_status(row, changes, inputs=None, assignments=None, outings=None, trips=None):
     if row.basis_event_id is None:
         return '旧考勤尚未核对计算依据，请重新计算'
     if row.basis_event_id != revision(changes, row.employee_id, row.work_date):
@@ -90,6 +90,13 @@ def row_status(row, changes, inputs=None, assignments=None, outings=None):
                 return '外出单列分钟或依据需要重新核对，请重新计算考勤'
         elif row.outing_minutes is not None or row.outing_basis is not None:
             return '外出计时方案引用无法核对，请重新计算考勤'
+    if trips is not None:
+        expected=trips.get((row.employee_id,row.work_date))
+        if expected:
+            if expected.get('error') or row.trip_minutes!=expected.get('minutes') or row.trip_basis!=expected.get('basis'):
+                return '出差单列分钟或依据需要重新核对，请重新计算考勤'
+        elif row.trip_minutes is not None or row.trip_basis is not None:
+            return '出差计时方案引用无法核对，请重新计算考勤'
     return None
 
 
@@ -99,8 +106,8 @@ async def status(db, ids, start, end):
         DailyAttendance.work_date <= end).execution_options(populate_existing=True))).scalars().all()
     changes = await events(db, ids, start, end)
     from app.services.attendance_inputs import signatures
-    inputs,active,assignments,outings=await signatures(db,ids,start,end,with_assignments=True,with_outing=True)
-    pending = {(r.employee_id,r.work_date): row_status(r,changes,inputs,assignments,outings) for r in rows if row_status(r,changes,inputs,assignments,outings)}
+    inputs,active,assignments,outings,trips=await signatures(db,ids,start,end,with_assignments=True,with_outing=True,with_trip=True)
+    pending = {(r.employee_id,r.work_date): row_status(r,changes,inputs,assignments,outings,trips) for r in rows if row_status(r,changes,inputs,assignments,outings,trips)}
     present = {(r.employee_id,r.work_date) for r in rows}
     for key in active-present:
         pending[key]='已有排班或打卡，该日期尚无考勤结果，请重新计算'
@@ -144,6 +151,8 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
             value.append(json.dumps(row.day_ownership_basis,sort_keys=True,ensure_ascii=False))
         if row.outing_basis is not None or row.outing_minutes is not None:
             value.append(json.dumps([row.outing_minutes,row.outing_basis],sort_keys=True,ensure_ascii=False))
+        if row.trip_basis is not None or row.trip_minutes is not None:
+            value.append(json.dumps([row.trip_minutes,row.trip_basis],sort_keys=True,ensure_ascii=False))
     return {'version':2,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
 
 

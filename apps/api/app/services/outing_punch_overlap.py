@@ -106,8 +106,8 @@ async def preview(db, *, version_id, expected_digest, expected_event_id, employe
                               .order_by(Employee.id).execution_options(populate_existing=True))).all()
     if {e.id for e in people} != set(employee_ids):
         raise ValueError('员工资料无法核对')
-    inputs, _, assignments, outings = await signatures(
-        db, employee_ids, start_date, end_date, with_assignments=True, with_outing=True)
+    inputs, _, assignments, outings, trips = await signatures(
+        db, employee_ids, start_date, end_date, with_assignments=True, with_outing=True, with_trip=True)
     changes = await events(db, employee_ids, start_date, end_date)
     daily = (await db.scalars(select(DailyAttendance).where(
         DailyAttendance.employee_id.in_(employee_ids), DailyAttendance.work_date.between(start_date, end_date)
@@ -137,7 +137,7 @@ async def preview(db, *, version_id, expected_digest, expected_event_id, employe
             try:
                 if row is None:
                     raise ValueError('尚无正常重算的日报，请先核对并重算')
-                warning = row_status(row, changes, inputs, assignments, outings)
+                warning = row_status(row, changes, inputs, assignments, outings, trips)
                 if warning:
                     raise ValueError(warning)
                 expected = outings.get(key)

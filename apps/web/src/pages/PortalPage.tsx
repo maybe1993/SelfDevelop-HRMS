@@ -454,7 +454,7 @@ export default function PortalPage() {
               ? ` · ${((t as unknown as { need_all_or?: string }).need_all_or === 'all' ? '会签' : '多人')}${(t as unknown as { group_pending?: number }).group_pending} 人待审`
               : ''}
           </Text>
-          {t.business_type === 'business_trip' && <Text type="secondary">目的地：{String(t.form?.destination ?? '待核对')}；{t.form?.time_mode === 'specified' ? `申报时段：${t.form.start_date} ${t.form.start_time} 至 ${t.form.end_date} ${t.form.end_time}（上海时间，计时未接入）` : `旧单仅日期：${t.form?.start_date} 至 ${t.form?.end_date}；如需申报时刻请另发新单`}</Text>}
+          {t.business_type === 'business_trip' && <Text type="secondary">目的地：{String(t.form?.destination ?? '待核对')}；{t.form?.time_mode === 'specified' ? `申报时段：${t.form.start_date} ${t.form.start_time} 至 ${t.form.end_date} ${t.form.end_time}（上海时间，单列分钟以日报核对为准）` : `旧单仅日期：${t.form?.start_date} 至 ${t.form?.end_date}；如需申报时刻请另发新单`}</Text>}
           {t.business_type === 'makeup' && <Text type="secondary">{makeupTargetText(t.form)}</Text>}
         </Space>
       ),
@@ -592,6 +592,7 @@ export default function PortalPage() {
     { title: '出勤(小时)', dataIndex: 'actual_minutes', width: 100,
       render: (v: number | null) => (v ? (v / 60).toFixed(1) : '-') },
     { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
+    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
     { title: '加班(小时)', dataIndex: 'ot_minutes', width: 100,
       render: (v: number) => (v ? (v / 60).toFixed(1) : '-') },
     {

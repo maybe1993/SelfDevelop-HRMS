@@ -72,3 +72,5 @@ from .overtime_cap import OvertimeCapVersion, OvertimeCapEvent
 from .public_outing_version import PublicOutingRuleVersion
 
 from .outing_execution import OutingExecutionVersion, OutingExecutionEvent
+
+from .trip_execution import TripExecutionVersion, TripExecutionEvent

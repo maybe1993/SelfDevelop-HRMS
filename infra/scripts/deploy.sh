@@ -127,6 +127,11 @@ BEGIN
       RAISE EXCEPTION '存在启用的周期加班上限，请先核对兼容性；自动回退已暂停';
     END IF;
   END IF;
+  IF to_regclass('public.trip_execution_event') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM trip_execution_event) OR EXISTS (SELECT 1 FROM daily_attendance WHERE trip_minutes IS NOT NULL OR trip_basis IS NOT NULL) THEN
+      RAISE EXCEPTION '存在出差单列分钟启停历史或日报依据，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
   IF to_regclass('public.outing_execution_event') IS NOT NULL THEN
     IF EXISTS (SELECT 1 FROM outing_execution_event) OR EXISTS (SELECT 1 FROM daily_attendance WHERE outing_minutes IS NOT NULL OR outing_basis IS NOT NULL) THEN
       RAISE EXCEPTION '存在外出单列分钟启停历史或日报依据，请先核对旧版本兼容性；自动回退已暂停';

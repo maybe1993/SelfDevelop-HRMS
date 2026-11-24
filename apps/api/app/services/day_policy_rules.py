@@ -12,7 +12,7 @@ SCENES={
  'leave_attendance':('请假考勤工时',['schedule_day','natural_split'],'连续请假与排班净工作段求交；不代表额度同日扣减。'),
  'leave_quota':('请假额度与跨年',['actual_year_split','application_year'],'按请假开始日期匹配方案，按实际发生年度分账。额度年度与考勤所属日独立。'),
  'makeup':('补卡目标日期',['schedule_day','natural_day'],'补到哪一班，不能用申请或批准当天代替。'),
- 'business_trip':('出差',['schedule_day','natural_split','start_day'],'连续出差范围与考勤统计分别核对；不直接生成加班。'),
+ 'business_trip':('出差',['schedule_day','natural_split','start_day'],'排班日版本须另行绑定并启用出差单列计时方案；归属本身不计时，不直接增加出勤、加班或工资。'),
  'outing':('外出',['schedule_day','natural_split','start_day'],'排班日版本可另行明确用于外出单列分钟；当前外出申请仅支持当天，不自动放开申请契约。'),
  'comprehensive_hours':('综合工时与节假日',['schedule_day','natural_split'],'节假日工时拆分与综合工时累计规则分别核对。'),
  'monthly_report':('月报与考勤周期',['natural_month','attendance_period','attribution_day'],'统计期间必须引用已确定的日结果，不能再改一次归属。'),
@@ -22,7 +22,7 @@ RANK={'company':0,'department':1,'position':2,'employee':3}
 DEFAULTS={'timezone':'Asia/Shanghai','claim_mode':'provided_work_date','day_type_basis':'attribution_day',
           'round_basis':'per_day','period_basis':'attribution_day','conflict_action':'block','boundary_time':'00:00'}
 SUPPORTED={'overtime_approval':['start_day'],'schedule':['schedule_day'],'punch':['provided_work_date'],
-           'leave_attendance':['schedule_day'],'leave_quota':['actual_year_split'],'makeup':['schedule_day'],'outing':['schedule_day']}
+           'leave_attendance':['schedule_day'],'leave_quota':['actual_year_split'],'makeup':['schedule_day'],'outing':['schedule_day'],'business_trip':['schedule_day']}
 
 
 def catalog():

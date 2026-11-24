@@ -21,6 +21,7 @@ export interface MyAttendanceSummary {
     work_date: string
     standard_minutes: number | null
     outing_minutes?: number | null
+  trip_minutes?: number | null
     outing_message?: string | null
     actual_minutes: number | null
     ot_minutes: number

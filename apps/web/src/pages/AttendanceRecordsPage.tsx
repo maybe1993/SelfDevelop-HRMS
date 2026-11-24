@@ -183,6 +183,7 @@ export default function AttendanceRecordsPage() {
     { title: '实际工时', dataIndex: 'actual_minutes', width: 90, align: 'right',
       render: (v: number) => fmtMin(v) },
     { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
+    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
     { title: '加班', key: 'ot', width: 100, align: 'right',
       render: (_, r) => {
         const ot = r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes
@@ -209,7 +210,7 @@ export default function AttendanceRecordsPage() {
         </Space>
       ) },
     { title: '时段', key: 'time', width: 110,
-      render: (_, r) => (r.special_type === 'business_trip' && r.hours == null ? '查看来源核对申报时段，计时未接入' : r.hours != null ? `${r.hours} 小时` : `${r.start_time} - ${r.end_time}`) },
+      render: (_, r) => (r.special_type === 'business_trip' && r.hours == null ? '查看来源核对申报时段，单列分钟以日报核对为准' : r.hours != null ? `${r.hours} 小时` : `${r.start_time} - ${r.end_time}`) },
     { title: '目的地', dataIndex: 'destination', width: 120,
       render: (v: string | null) => v ?? '-' },
     { title: '事由', dataIndex: 'reason', ellipsis: true,
@@ -350,7 +351,9 @@ export default function AttendanceRecordsPage() {
                     children: formatPunchSelection(card),
                   }))),
                 { key: 'outing', label: '外出单列分钟', children: detail.record.outing_minutes == null ? '未接入（不表示无外出）' : `${detail.record.outing_minutes}分钟；尚未并入出勤与工资` },
+                { key: 'trip', label: '出差单列分钟', children: detail.record.trip_minutes == null ? '未接入（不表示无出差）' : `${detail.record.trip_minutes}分钟；尚未并入出勤与工资` },
                 ...(detail.record.outing_basis ? [{ key: 'outing-basis', label: '外出计时依据', children: `${detail.record.outing_basis.execution_name}；核对版本${detail.record.outing_basis.rule_version_id}；归属版本${detail.record.outing_basis.day_version_id}；启用记录${detail.record.outing_basis.event_id}。候选${detail.record.outing_basis.calculation.candidate_minutes}分钟 → 封顶${detail.record.outing_basis.calculation.after_cap_minutes} → 取整${detail.record.outing_basis.calculation.after_step_minutes} → 单列${detail.record.outing_basis.calculation.trial_minutes}分钟；减少${detail.record.outing_basis.calculation.reduced_minutes}分钟，${detail.record.outing_basis.calculation.reason}；扣请假${detail.record.outing_basis.coverage.deducted_leave_minutes}分钟。${detail.record.outing_basis.basis}` }] : []),
+                ...(detail.record.trip_basis ? [{ key: 'trip-basis', label: '出差计时依据', children: `${detail.record.trip_basis.execution_name}；核对版本${detail.record.trip_basis.rule_version_id}；归属版本${detail.record.trip_basis.day_version_id}；启用记录${detail.record.trip_basis.event_id}。候选${detail.record.trip_basis.calculation.candidate_minutes}分钟 → 封顶${detail.record.trip_basis.calculation.after_cap_minutes} → 取整${detail.record.trip_basis.calculation.after_step_minutes} → 单列${detail.record.trip_basis.calculation.trial_minutes}分钟；减少${detail.record.trip_basis.calculation.reduced_minutes}分钟，${detail.record.trip_basis.calculation.reason}；扣请假${detail.record.trip_basis.coverage.deducted_leave_minutes}分钟。${detail.record.trip_basis.basis}` }] : []),
                 { key: 'day-basis', label: '考勤归属依据', children: detail.record.day_ownership_basis?.basis ?? '沿用原考勤口径' },
                 { key: 'ot-basis', label: '加班依据', children: detail.record.overtime_basis ? `${detail.record.overtime_basis.name}，版本${detail.record.overtime_basis.version}；候选${detail.record.overtime_basis.raw_minutes}分钟 → 有效${detail.record.overtime_basis.effective_minutes}分钟。${detail.record.overtime_basis.basis}` : '沿用原出勤口径，未使用新加班版本' },
               ]}

@@ -140,7 +140,7 @@ async def my_attendance_summary(
     _,pending = await status(db, [emp.id], start, end)
     changes = await events(db, [emp.id], start, end)
     from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments=await signatures(db,[emp.id],start,end,with_assignments=True)
+    current_inputs,_,current_assignments,current_outings,current_trips=await signatures(db,[emp.id],start,end,with_assignments=True,with_outing=True,with_trip=True)
     late_minutes = sum(r.late_minutes or 0 for r in rows)
     early_minutes = sum(r.early_leave_minutes or 0 for r in rows)
     ot_minutes = (
@@ -168,11 +168,13 @@ async def my_attendance_summary(
             "ot_hours": round(ot_minutes / 60, 1),
         },
         "days": [{
-            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments)),
+            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips)),
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
             "outing_minutes": r.outing_minutes,
+            "trip_minutes": r.trip_minutes,
+            "trip_message": "单列记录，尚未并入出勤与工资" if r.trip_minutes is not None else None,
             "outing_message": "单列记录，尚未并入出勤与工资" if r.outing_minutes is not None else None,
             "ot_minutes": (r.workday_ot_minutes or 0)
             + (r.restday_ot_minutes or 0)
@@ -222,9 +224,9 @@ async def my_makeup_hints(db: DbSession, principal: CurrentPrincipal) -> dict:
     pending = False
     if rows:
         changes = await events(db, [employee.id], start, today)
-        inputs, _, assignments = await signatures(db, [employee.id], start, today, with_assignments=True)
+        inputs, _, assignments, outings, trips = await signatures(db, [employee.id], start, today, with_assignments=True,with_outing=True,with_trip=True)
         for row in rows:
-            if row_status(row, changes, inputs, assignments):
+            if row_status(row, changes, inputs, assignments, outings, trips):
                 pending = True
                 continue
             if row.is_missing_punch or row.late_minutes or row.early_leave_minutes:

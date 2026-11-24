@@ -19,7 +19,7 @@ from app.services.overtime_intervals import merge,subtract
 
 TRIP_MESSAGE='只读预览申报出差覆盖的工作段候选分钟，仅汇总本次选择的排班日期；未经取整或上下限处理，不是实际出勤或工资分钟，打卡要求、跨夜班及休息日计时未接入。'
 
-MESSAGE='只读预览外出覆盖的应工作时段，未经取整或上下限处理，不是实际出勤或工资分钟；打卡要求、出差、跨夜及休息日计时尚未接入。'
+MESSAGE='只读预览外出覆盖的应工作时段，未经取整或上下限处理，不是实际出勤或工资分钟；本外出入口不处理出差；打卡要求、跨夜及休息日计时尚未接入。'
 
 def matches(kind,ids,employee):
     if kind in ('company','all'):return not ids

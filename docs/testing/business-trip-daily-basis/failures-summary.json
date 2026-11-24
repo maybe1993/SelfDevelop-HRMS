@@ -1,0 +1,174 @@
+{
+  "status": "RESOLVED",
+  "final_release": "trip-daily-7c37cf2-20261124-r4",
+  "failed_or_interrupted_candidates": [
+    {
+      "release": "trip-daily-7c37cf2-20261123-r1",
+      "status": "RESOLVED / NOT RELEASED",
+      "issue": "出差排班日归属尚未放开，准备与三项真实等待场景不能建立；R2补齐能力表。",
+      "evidence": {
+        "quick.txt": {
+          "sha256": "badded827b65027a6032a02554f8d64f4e79c5d4cbc9bae6552d2c2a54f04ff2",
+          "passed": [
+            "64"
+          ],
+          "failed": [
+            "3"
+          ],
+          "not_final_release": true
+        },
+        "frontend-targeted.txt": {
+          "sha256": "1eed07910e716e036a8a83b96c1e824f06ca5c75e220c553e0e837296e0b89c6",
+          "passed": [
+            "6",
+            "23"
+          ],
+          "failed": [],
+          "not_final_release": true
+        }
+      }
+    },
+    {
+      "release": "trip-daily-7c37cf2-20261123-r2",
+      "status": "RESOLVED / NOT RELEASED",
+      "issue": "旧测试替身缺with_trip参数；额外反例复现损坏范围被跳过并清旧值；R3修正。",
+      "evidence": {
+        "quick.txt": {
+          "sha256": "1a90e5f336ec7899026a614f68ae8d753e6efbca7938bc2a0f70d049c6b23629",
+          "passed": [
+            "99",
+            "99"
+          ],
+          "failed": [],
+          "not_final_release": true
+        },
+        "targeted.txt": {
+          "sha256": "440e219cb035aee42c86ec75ed6e38b00ef5fea9df5905942e101c7d48d29f8a",
+          "passed": [
+            "353"
+          ],
+          "failed": [
+            "1"
+          ],
+          "not_final_release": true
+        },
+        "frontend-targeted.txt": {
+          "sha256": "119b657943a759178b5a0b0cb9acc1ffd6babb98a0c2b377912222f87e68b621",
+          "passed": [
+            "7",
+            "27"
+          ],
+          "failed": [],
+          "not_final_release": true
+        },
+        "frontend-tests.txt": {
+          "sha256": "80ebdd946fe073b6908550f20cfa8659c8e6b8ac6ef43568dc59d09100660f29",
+          "passed": [
+            "33",
+            "223"
+          ],
+          "failed": [],
+          "not_final_release": true
+        },
+        "frontend-tests.exit": {
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "passed": [],
+          "failed": [],
+          "not_final_release": true
+        },
+        "review-corruption/review.txt": {
+          "sha256": "fec27e353a77d584666f85260e8ed913782c087a73992d0688332e0c0fa69bb7",
+          "passed": [],
+          "failed": [
+            "1"
+          ],
+          "not_final_release": true
+        },
+        "review-corruption/review.exit": {
+          "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+          "passed": [],
+          "failed": [],
+          "not_final_release": true
+        }
+      }
+    },
+    {
+      "release": "trip-daily-7c37cf2-20261124-r3",
+      "status": "RESOLVED / NOT RELEASED",
+      "issue": "批准来源仍只提外出，改用R4；R3完整测试中止，不发布、不借用通过结果。",
+      "evidence": {
+        "quick.txt": {
+          "sha256": "7cab2f9ec2208471a50aaa16fac6536ba6a7b2306bfab5599c4e255d73215dad",
+          "passed": [
+            "101",
+            "101"
+          ],
+          "failed": [],
+          "not_final_release": true
+        },
+        "targeted.txt": {
+          "sha256": "2f1b5d605839d2a3197577fecd7dbbfc12e66b787dfe5e9c1162c905f47505df",
+          "passed": [
+            "356",
+            "356"
+          ],
+          "failed": [],
+          "not_final_release": true
+        },
+        "frontend-targeted.txt": {
+          "sha256": "6d16fec1b083a6283fd6b85fedd17d0f497ea7be3e7a8c898a88cea6e3e74702",
+          "passed": [
+            "7",
+            "27"
+          ],
+          "failed": [],
+          "not_final_release": true
+        },
+        "frontend-tests.txt": {
+          "sha256": "47e693c7a1af4b261ece5c459f9a285a5d0a34729ec388e45d8352183f56ff07",
+          "passed": [],
+          "failed": [],
+          "not_final_release": true
+        },
+        "backend-tests.txt": {
+          "sha256": "a84964384c56e78547a634695008777875bc58dd0c7c0f9e059c017828c2664b",
+          "passed": [],
+          "failed": [],
+          "not_final_release": true
+        },
+        "backend-tests.exit": {
+          "sha256": "e3b9c2844b5a5c2677b3a2279db2ec8487491dd9a23d6b22fac153391b3bb63c",
+          "passed": [],
+          "failed": [],
+          "not_final_release": true
+        },
+        "frontend-tests.exit": {
+          "sha256": "9d9b18720961e9b4689fd763b85e7b6f36160ccd3a8a1c9ddc5103bb0f66c396",
+          "passed": [],
+          "failed": [],
+          "not_final_release": true
+        }
+      }
+    }
+  ],
+  "auxiliary_checks": [
+    {
+      "issue": "锁定取消检查误将预期409写成404",
+      "resolution": "实际409，修正核对脚本后43类业务一致；未改受测应用。"
+    },
+    {
+      "issue": "最终候选检查已取消单，返回幂等200",
+      "resolution": "保留回读，改用未取消单核对锁定409；未重复批准或取消。"
+    },
+    {
+      "issue": "Safari自动填充叠加测试输入导致401",
+      "resolution": "清空原值后重新输入登录；未改账号口令。"
+    },
+    {
+      "issue": "备份目录检查遗漏docker exec -i，read 0",
+      "resolution": "补齐标准输入连接，同一备份目录可读取；未修改备份。"
+    }
+  ],
+  "raw_browser_uploaded": false,
+  "formal_business_writes_for_evidence": false
+}

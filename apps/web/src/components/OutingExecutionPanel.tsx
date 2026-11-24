@@ -3,7 +3,7 @@ import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Ta
 import { api } from '../api/client'
 import { ErrorState } from './States'
 const base = '/v1/attendance/outing-execution'
-const notice = '仅当天外出、不需打卡且不含休息日。另行启用后由正常重算单列外出分钟，尚未并入出勤、异常、工资或调休；保存草稿不自动启用或重算。暂停范围不回落旧方案。'
+const notice = '仅当天外出、不需打卡且不含休息日。另行启用后由正常重算单列外出分钟，尚未并入出勤、异常、工资或调休；保存草稿不自动启用或重算。暂停范围不回落旧方案。同一员工和日期的外出、出差方案互斥，暂停范围仍占用。'
 type Event = { id: number; action: string; reason: string; actor_id: number; created_at: string }
 type Row = { id: number; name: string; replaces_id: number | null; rule_version_id: number; day_version_id: number; day_event_id: number; employee_ids: number[]; start_date: string; end_date: string; digest: string; state: string; message: string; last_event_id: number; events: Event[] }
 type Review = { id: number; version: number; state: string; digest: string; snapshot: { name: string; kind: string; punch_required: boolean; count_rest_days: boolean; min_minutes: number | null; step_minutes: number | null; max_minutes: number | null } }

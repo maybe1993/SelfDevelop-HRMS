@@ -49,7 +49,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
   }
   const change = (r: Version) => {
     const kind = r.state === 'enabled' ? 'stopped' : 'enabled'
-    const approval = ['leave_quota', 'makeup'].includes(r.snapshot.scenario)
+    const approval = ['leave_quota', 'makeup', 'outing', 'business_trip'].includes(r.snapshot.scenario)
     const effects: Record<string, string> = {
       overtime_approval: '开始日审批加班须与另行启用的加班交集规则一致。',
       leave_attendance: '已批准请假与班次净工作时间重合的部分记在排班日。须有前后相邻有效排班，重叠请假只计一次，假期额度按额度规则另算。',
@@ -69,7 +69,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
   const scene = scenes.find(s => s.key === sceneKey)
   const people = scope === 'position' ? positions : scope === 'department' ? departments : employees
   return <>
-    <Alert type="info" showIcon message="按场景分别配置跨天归属" description="工时所属日、工作日或节假日类型、请假额度年度、统计周期与工资结转不是同一件事。这里统一管理方案；尚未接入的场景只保存方案，不能启用，也不会覆盖旧入口当前的计算规则。" />
+    <Alert type="info" showIcon message="按场景分别配置跨天归属" description="工时所属日、工作日或节假日类型、请假额度年度、统计周期与工资结转不是同一件事。这里统一管理方案；尚未接入的场景只保存方案，不能启用，也不会覆盖旧入口当前的计算规则。外出、出差归属启用后，仍须另行保存并启用对应计时方案，归属本身不计时或重算。" />
     <Table style={{ marginTop: 12 }} rowKey="key" size="small" pagination={false} dataSource={scenes} columns={[
       { title: '场景', dataIndex: 'name' }, { title: '需分别核对的内容', dataIndex: 'detail' }, { title: '当前能力', render: (_, r) => <Tag color={r.consumer_supported ? 'blue' : 'default'}>{r.consumer_supported ? (r.key === 'leave_quota' ? '可启用实际年度分账' : '已支持的方式可用于核对重算') : '仅保存方案，未接入计算'}</Tag> },
     ]} />
@@ -78,7 +78,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
       {error ? <ErrorState error={error} onRetry={() => void load()} /> : !canManage ? <p>方案管理需要全公司考勤管理范围；此处仅展示通用说明。</p> : <Table rowKey="id" size="small" style={{ marginTop: 12 }} dataSource={rows} pagination={{ pageSize: 10 }} columns={[
         { title: '方案', render: (_, r) => `${r.snapshot.name}，版本${r.version}` }, { title: '场景', render: (_, r) => scenes.find(s => s.key === r.snapshot.scenario)?.name }, { title: '归属方式', render: (_, r) => label(r.snapshot.method) }, { title: '范围', render: (_, r) => scopeLabel(r.snapshot) }, { title: '日期', render: (_, r) => `${r.effective_from}至${r.effective_to}` },
         { title: '状态', render: (_, r) => r.replacement_from ? `自${r.replacement_from}被新版接替，原日期之前仍按旧版核对` : r.state === 'enabled' ? (r.snapshot.scenario === 'leave_quota' ? '已启用，按申请开始日期匹配' : r.snapshot.scenario === 'makeup' ? '已启用，按目标排班日期匹配' : '已确认用于重算，仍需匹配业务规则') : r.state === 'stopped' ? '已暂停，不自动回落' : '仅保存，未用于计算' },
-        { title: '操作', render: (_, r) => <Space wrap><Button onClick={() => edit(r)}>复制为新版本</Button><Button disabled={!r.consumer_supported || !canPublish || !!r.replacement_from} onClick={() => change(r)}>{r.state === 'enabled' ? '暂停版本' : ['leave_quota', 'makeup'].includes(r.snapshot.scenario) ? '启用方案' : '用于重算'}</Button></Space> },
+        { title: '操作', render: (_, r) => <Space wrap><Button onClick={() => edit(r)}>复制为新版本</Button><Button disabled={!r.consumer_supported || !canPublish || !!r.replacement_from} onClick={() => change(r)}>{r.state === 'enabled' ? '暂停版本' : ['leave_quota', 'makeup', 'outing', 'business_trip'].includes(r.snapshot.scenario) ? '启用方案' : '用于重算'}</Button></Space> },
       ]} />}
       {canManage && <Form form={previewForm} layout="inline" initialValues={{ work_date: dayjs().format('YYYY-MM-DD'), scenario: 'overtime_approval' }}>
         <Form.Item name="employee_id" label="核对员工" rules={[{ required: true }]}><Select aria-label="核对员工" style={{ width: 180 }} options={employees.map(p => ({ value: p.id, label: p.name }))} /></Form.Item>

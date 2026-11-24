@@ -1,3 +1,4 @@
+export type PublicDailyBasis = { execution_name: string; rule_version_id: number; day_version_id: number; event_id: number; calculation: { candidate_minutes: number; after_cap_minutes: number; after_step_minutes: number; trial_minutes: number; reduced_minutes: number; reason: string }; coverage: { intervals: number[][]; deducted_leave_minutes: number; sources: { record_id: number; instance_id: number; status: string }[] }; basis: string }
 /**
  * 排班与日考勤 API 客户端。
  *
@@ -74,6 +75,7 @@ export interface DailyAttendance {
   work_date: string
   standard_minutes: number
   outing_minutes?: number | null
+  trip_minutes?: number | null
   actual_minutes: number
   workday_ot_minutes: number
   restday_ot_minutes: number
@@ -88,6 +90,7 @@ export interface DailyAttendance {
 /** W11：全员考勤记录行 */
 export interface RecordRow {
   outing_minutes?: number | null
+  trip_minutes?: number | null
   needs_recalculation?: boolean
   recalculation_message?: string | null
   id: number
@@ -137,7 +140,7 @@ export interface PunchSelection {
 }
 
 export interface RecordDetail {
-  record: RecordRow & { outing_basis?: { execution_name: string; rule_version_id: number; day_version_id: number; event_id: number; calculation: { candidate_minutes: number; after_cap_minutes: number; after_step_minutes: number; trial_minutes: number; reduced_minutes: number; reason: string }; coverage: { intervals: number[][]; deducted_leave_minutes: number; sources: { record_id: number; instance_id: number; status: string }[] }; basis: string } | null; shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
+  record: RecordRow & { trip_basis?: PublicDailyBasis | null; outing_basis?: PublicDailyBasis | null; shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
   punches: {
     id: number
     punch_type: string

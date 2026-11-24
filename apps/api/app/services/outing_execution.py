@@ -94,6 +94,8 @@ async def action(db,*,version_id,checksum,expected_event_id,action,reason,actor)
     if expected_event_id!=(last.id if last else 0):raise ValueError('外出计时启停状态已变化，请刷新后重试')
     if not last and action=='stopped':raise ValueError('方案尚未启用，不能暂停')
     if action=='enabled':
+        from app.services.public_execution_guard import reject_other
+        await reject_other(db,'outing',row)
         review,plan=await references(db,row)
         from app.services.public_outing_preview import evaluate
         people={e.id:e for e in (await db.scalars(select(Employee).where(Employee.id.in_(row.employee_ids)))).all()}
@@ -120,6 +122,8 @@ async def context(db,employee_ids,start,end):
         try:
             if duplicate:raise ValueError('同一天命中多个外出计时方案，不能自动选版')
             if event.action!='enabled':raise ValueError('该日外出计时方案已暂停，不能回落旧规则')
+            from app.services.public_execution_guard import reject_other
+            await reject_other(db,'outing',row)
             review,plan=await references(db,row)
             people={e.id:e for e in (await db.scalars(select(Employee).where(Employee.id.in_(row.employee_ids)))).all()}
             coverage=await evaluate(db,people,row.start_date,row.end_date,plan.id,plan.digest,review.source_id,review=review)

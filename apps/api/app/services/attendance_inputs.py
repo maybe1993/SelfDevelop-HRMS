@@ -15,7 +15,7 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
 
 
-async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False):
+async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False, with_trip=False):
     from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
     schedules=(await db.execute(select(ShiftSchedule).where(
@@ -53,7 +53,12 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
     except (ValueError,TypeError,KeyError,AttributeError) as exc:
         public_context={(eid,start+timedelta(days=i)):{'error':'外出计时方案无法核对','token':digest([POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
     public_tokens={key:[POLICY,value['token']] for key,value in public_context.items()}
-    active=set(schedule_map)|set(punch_map)|set(public_tokens)
+    from app.services.trip_execution import context as trip_context, POLICY as TRIP_POLICY
+    try:trips=await trip_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        trips={(eid,start+timedelta(days=i)):{'error':'出差计时方案无法核对','token':digest([TRIP_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    trip_tokens={key:[TRIP_POLICY,value['token']] for key,value in trips.items()}
+    active=set(schedule_map)|set(punch_map)|set(public_tokens)|set(trip_tokens)
     out={}
     day=start
     while day<=end:
@@ -65,8 +70,12 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
             if key in overtime_tokens:parts.append(overtime_tokens[key])
             if key in assignments:parts.append(assignments[key])
             if key in public_tokens:parts.append(public_tokens[key])
+            if key in trip_tokens:parts.append(trip_tokens[key])
             out[key]=digest(parts)
         day+=timedelta(days=1)
+    if with_trip:
+        if not with_assignments or not with_outing:raise ValueError("Trip context requires both attendance contexts")
+        return out,active,assignments,public_context,trips
     if with_assignments and with_outing:return out,active,assignments,public_context
     return (out,active,assignments) if with_assignments else (out,active)
 

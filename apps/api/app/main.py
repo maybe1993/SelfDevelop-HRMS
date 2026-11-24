@@ -300,3 +300,6 @@ app.include_router(overtime_cap_router)
 
 from app.api.outing_execution import router as outing_execution_router
 app.include_router(outing_execution_router)
+
+from app.api.trip_execution import router as trip_execution_router
+app.include_router(trip_execution_router)

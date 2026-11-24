@@ -1,0 +1,40 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "trip-daily-7c37cf2-20261124-r4",
+  "migration": "0043_trip_daily_basis",
+  "images": {
+    "api": "sha256:a4570ef5a9fb1d001984bb3ac00de477216465d189357c82f4d4e24b4fadaeb7",
+    "web": "sha256:78d51a85187ad9094a85088eef2bbbf796705ec5fc701c737a61f48b1ee970b2"
+  },
+  "backend_each_mode": 1702,
+  "targeted_each_mode": 356,
+  "quick_each_mode": 101,
+  "frontend": 223,
+  "frontend_targeted": 27,
+  "static_files": 5,
+  "real_lock_scenarios_each_mode": 3,
+  "runtime_files": 261,
+  "test_files": 111,
+  "read_only_business_tables_each_phase": 43,
+  "read_only_phases": 6,
+  "normal_recalculation_daily_rows": 90,
+  "original_attendance_fields_unchanged": true,
+  "employee_management_403": 6,
+  "safari_synthetic_only": true,
+  "raw_browser_evidence_local_only": true,
+  "trip_totals_after_cancel": 1140,
+  "limitations": [
+    "仅普通工作日白班、不需打卡、不含休息日，申报可跨日期",
+    "同人同日外出与出差方案互斥（含暂停范围）",
+    "不合并出勤、不消除异常、不接工资或调休",
+    "未验收200人浏览器、性能、真实设备、公出或工资结算"
+  ],
+  "evidence_sha256": {
+    "backend-tests.txt": "bf33ff70ffc2aef93eeee6409203c461dfa807d7fc84c37a9a5de7da61ee0888",
+    "frontend-tests.txt": "64c0ffe2af9746f4bd03e2df673c262c5c8f849bc758cfdc18122b99b90d014b",
+    "quick.txt": "e73b4a40e8398b19623caa69feed5f6cbae843e750239908f9f1f03a1e5763d3",
+    "targeted.txt": "88c73e3692ed7e6fcd76ee0c1d73ac81f4cc71bf13aab3851446b663654e21f9",
+    "frontend-targeted.txt": "266622257ebee2156e54c5101f893a2be8fd4664935f9bb12016ff9438bf44fe",
+    "isolation-safari-local-checks.json": "64ff7a304f231afbcabe453405b1a476928d3c08060b99578aa1b9769d596f63"
+  }
+}

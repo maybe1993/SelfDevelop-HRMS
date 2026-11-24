@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "release": "trip-daily-7c37cf2-20261124-r4",
+  "browser": "local Safari",
+  "admin_fresh_login": true,
+  "employee_fresh_login": true,
+  "admin_empty_schemes": true,
+  "employee_refreshed": true,
+  "employee_trip_column": true,
+  "actual_size_100_percent": true,
+  "screenshot_format": "JPEG",
+  "screenshot_dimensions": [
+    2880,
+    1590
+  ],
+  "formal_business_writes_for_evidence": false,
+  "raw_uploaded": false,
+  "raw_sha256": {
+    "formal-admin-actual-size.jpg": "409e642f57cdab4a6f621575f1ed80762796ac795900b7ddd53c21361239e8a0",
+    "formal-admin-actual-size.txt": "4ff8e46dd39093fd1324121bbd7ea49f65f673576db2f3795204a380cfbb81b2",
+    "formal-admin-new-schemes.jpg": "3b7b27ca1021845b5e221cb51b9fb68543efbfb3ec4cf8b8c3eeb7c4de07d97b",
+    "formal-admin-new-schemes.txt": "4ff8e46dd39093fd1324121bbd7ea49f65f673576db2f3795204a380cfbb81b2",
+    "formal-e002-actual-size.jpg": "977a45c0783f29de4e0025bf07f40128135adea9f0863c678fbf07256b370bb2",
+    "formal-e002-actual-size.txt": "21b5ba76d244167cb7f76bb1cf0c49127052a26fe10ed083f5d801f5e0521b26",
+    "formal-e002-refreshed.jpg": "ec41f8ddb0f4f5e4f6c56bd4be1efd56260d9d31f78eed69aaec689eb721343e",
+    "formal-e002-refreshed.txt": "21b5ba76d244167cb7f76bb1cf0c49127052a26fe10ed083f5d801f5e0521b26",
+    "formal-employee-size-menu.txt": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "formal-size-menu.txt": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc"
+  }
+}

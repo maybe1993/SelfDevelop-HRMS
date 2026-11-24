@@ -1,0 +1,151 @@
+{
+  "status": "PASS",
+  "release": "trip-daily-7c37cf2-20261124-r4",
+  "browser": "local Safari",
+  "synthetic_only": true,
+  "raw_uploaded": false,
+  "r3_preliminary_functional_checks": true,
+  "r4_final_replacement_saved_enabled": true,
+  "r4_pause_refused_and_resumed": true,
+  "r4_period_lock_refused": true,
+  "r4_three_employees_own_read": true,
+  "r4_source_copy_verified": true,
+  "r3_three_employee_initial_minutes": [
+    [
+      360,
+      240
+    ],
+    [
+      360,
+      360
+    ],
+    [
+      360,
+      0
+    ]
+  ],
+  "r4_final_minutes": [
+    [
+      300,
+      240
+    ],
+    [
+      300,
+      300
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "original_actual_minutes": [
+    [
+      300,
+      300
+    ],
+    [
+      480,
+      480
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "original_exceptions_retained": true,
+  "original_approval_not_repeated": true,
+  "preparation_via_normal_api": true,
+  "raw_evidence_files": 76,
+  "screenshots": 38,
+  "screenshot_format": "JPEG",
+  "screenshot_dimensions": [
+    [
+      2880,
+      1590
+    ]
+  ],
+  "raw_sha256": {
+    "01-trip-scheme-before-save.jpg": "8c64421400b711cc7db0288a29e19bdf534d6040ba553bb08ef7e71c6a4e2e77",
+    "01-trip-scheme-before-save.txt": "aae1df09bc4c9f9aef5390cd2570aed677908e57e6298a91e3e78e233fd4140f",
+    "02-trip-enabled.jpg": "7472950bebaf61c5a60244e9723ec60c141263295f9c88797ead296de7221d29",
+    "02-trip-enabled.txt": "2add5e922965ce6fd99a88c5e264f9a4cf4e2db83fb730210e88007f06367e01",
+    "03-enabled-needs-recalc.jpg": "6f58d754435089b255ab431f30197a659b4f5293aa2f47cc733ca5ff412aa54e",
+    "03-enabled-needs-recalc.txt": "7e437bec8d251c2214c04d68893270b8469505bdc47cb086bcfd7be306f968e4",
+    "04-recalc-complete.jpg": "d3ff25609879b64a80da31d9af67f56d311569b0d6c95675f4d7056ad7a6626e",
+    "04-recalc-complete.txt": "eeb8bb90bf830dbd43090f55d03d148cee6b4c5e1bd0ec6eaa2058bd2c17c09f",
+    "05-three-people-trip-daily.jpg": "89aea4a9bef3ba8b181f4059e422168572dabb54a13dc67ed25fa7786f525ad1",
+    "05-three-people-trip-daily.txt": "eac953b25f0012fc456aa1a06e35533e443910ad48ab73fdd40a9d73cfbff27d",
+    "06-three-people-ready.jpg": "0cbdc84342a4dd6449bec670a64e031eb4296b15d12a4ba91a0228cd40e76be6",
+    "06-three-people-ready.txt": "7f3124a3de8b13727e10764a6a255b071a5a470039b1329212ef2dc1c1a89849",
+    "07-trip-detail-basis.jpg": "f35f90e3f08e3c19becdcca2aed5002c5b705a9d9c40e2a102826a9dec932e15",
+    "07-trip-detail-basis.txt": "edd6219e660867faa420898362d6491c4f03ca6a1c1c6f9d896ee80a76d4316b",
+    "08-trip-cross-kind-refused.jpg": "67a2d36f8052da5fd1f8d37abeebabc50c824a78332d731c2fefec99eee07dde",
+    "08-trip-cross-kind-refused.txt": "13ac30a6dfde72e8c588670f0d685c661d074249db855ca60ca67f55aa2f0bb5",
+    "09-outing-cross-kind-refused.jpg": "ce76b149f088e56ca502366c696746a750bf545e331b1343738700eba11962b9",
+    "09-outing-cross-kind-refused.txt": "13ac30a6dfde72e8c588670f0d685c661d074249db855ca60ca67f55aa2f0bb5",
+    "10-trip-stopped.jpg": "0990ff1c5b8047d6ac42dddfc6481ef0c2fa5c5685b4e50439ed020e4ac52ccb",
+    "10-trip-stopped.txt": "3fddbad07583536bac68a97a51b3c15c10b4cfae459a615d30bff9ff3c28d1d5",
+    "11-stopped-recalc-refused.jpg": "78764b71ac03fe03e7bf7abd66a44b64ad5ea6a0b82c4ac2b8e963048115134a",
+    "11-stopped-recalc-refused.txt": "f02947b5df76cae8fa9a843b29a69b1e6886bf5400c44438dcb55e25139494c5",
+    "12-trip-resumed.jpg": "0d100725bba403b094838ac57720093eab766fed5a2a49524106500aaf0db11e",
+    "12-trip-resumed.txt": "547e423f4131431c357720c6c481203ac8b45f5a6bece96e657ec6947bff5cf4",
+    "13-resume-recalc.jpg": "e11304a07eecc30d6d7574e92968d2a23fc02c9252a51782fa4fd3c67b48baaa",
+    "13-resume-recalc.txt": "4e0cc04da7ad39dbc9be21738f7bfc04db604fad4c55efb83afebda49ffc6a32",
+    "14-source-change-recalc-refused.jpg": "47f3b8e9c3162675d7b9292744188c93b89f6b1ba43296ba2fa7ade7b0b776fe",
+    "14-source-change-recalc-refused.txt": "5b3eb365ee0c8096b4989c727873c955819ff043553bc3eb653011fdc93e26e0",
+    "15-replacement-before-save.jpg": "38d21f984674f83325a7a369cf42e12b1d11053d36e605d2cc2f8e8ed7f6b7a7",
+    "15-replacement-before-save.txt": "b53bd7c70f643bb51402f5f3e9d94d99975972a199f0930d1b736e2c2ec2575e",
+    "16-replacement-enabled.jpg": "c71a1825eb9decea5b9a56c1d2145e6af1b2c73042495c7e97dd920d30229f22",
+    "16-replacement-enabled.txt": "17a973f988260dd08559fbe6cc3652050aa50d4a0a0ec65750c7204936cf19ad",
+    "17-new-scheme-recalc.jpg": "c8f4b9fd37a537bed1c74060f42ae29297905398393d54108406912a8095508d",
+    "17-new-scheme-recalc.txt": "4e0cc04da7ad39dbc9be21738f7bfc04db604fad4c55efb83afebda49ffc6a32",
+    "18-new-minutes-locked-read.jpg": "8d25006a2191797a4821ce196a85d61f805c464f32be9de89823c79d4f652b0c",
+    "18-new-minutes-locked-read.txt": "93b3d53de7b00c7be56c68af4eaa0e3ca3b60b5e82eba20c5faa86e12e5ff42b",
+    "19-locked-recalc-refused.jpg": "dfc02a691818d4c72f72ab00a7343b0759952f5bc5a65dba68c4f1216b65ada9",
+    "19-locked-recalc-refused.txt": "0708e0ec8a331778020b7183c3b05aaf8f14f8251aa18e52295fc1a95927189d",
+    "20-locked-stop-refused.jpg": "941b8f869ac58666a25fb7c40ff8f26d4c681c7d8f260d4a803aa075402077bc",
+    "20-locked-stop-refused.txt": "a4f306016e909d4498010eaa36036d589335c46f963b0520287332e48203c678",
+    "21-cancel-recalc-complete.jpg": "64c2bd3c5b8398302e2a44b4f2e90ac899cd491ba9c9c5d40c02df36ac28cb68",
+    "21-cancel-recalc-complete.txt": "e64621577f313445c09d9c286a5a7845ed415a184bc951a7890079ea164dc2ea",
+    "22-e002-own-trip.jpg": "07a89a728d4d3ce6e254e624475583e763f0ddbe48222b71a7558490ab47018c",
+    "22-e002-own-trip.txt": "54c310c5df178d4440d768b83c4ecbbe3f2339710e13bdccf4b47cd2c47b3006",
+    "23-e003-own-trip.jpg": "b119acb689b913b31b8281e8b7133db7a082189d308274d60e8b44ba305856bd",
+    "23-e003-own-trip.txt": "351adebc6f90430d4bac09aa65dd7e658abbc392b86a8078d69739bca7fae057",
+    "24-e004-own-cancelled.jpg": "c96d7176bb9c2314ba11204cacdfa734d84013eab3f007248774bb8b669d145a",
+    "24-e004-own-cancelled.txt": "01f028b40bb226c33c30c04e964636213b506e94e993d07ade4c61b07adcddbb",
+    "25-e004-own-application.jpg": "33290760a906945bf83dd3a3a322cdd2b7720da0fe9c2b64210b6ef2f25a03c8",
+    "25-e004-own-application.txt": "b2f95212f91880d7e7de81e8c3a1ba3988f6f1b6cdbb405df2c5fdf7ead50867",
+    "26-e004-cancel-source-read.jpg": "d0193e52b9a49e5377d7deb06aa8c1c2c597b4acd99826aabfeff6f9f5824072",
+    "26-e004-cancel-source-read.txt": "54ba87839b3a2a199544ca0be275fdfd8e0f8da5f1904cab43cdfe8f73f88b7e",
+    "27-r4-stopped.jpg": "8df7770ad265055175e05767fff9c79307278f079c6d84d3a8622568898852fa",
+    "27-r4-stopped.txt": "f1f957436c6096efd306060d473bf4f36c4877a49350e236110b03692b26e1d2",
+    "28-r4-stopped-refused.jpg": "b1a81557ea4a09067ee0e5c428b86c28107fd98e336a76990c2a3eba6e0e2973",
+    "28-r4-stopped-refused.txt": "99398ee3f5370bd8b7284a61116ec60d6723f369199986f40c7d303078ba9214",
+    "29-r4-resumed.jpg": "032c1f6e5eb2378bc1a1f3f4297b643ce811ab634b1be620ee0585f84345580b",
+    "29-r4-resumed.txt": "effac1ef23a8c84215821975b96d5cb0030390569f6fc1c44f831470db10f2df",
+    "30-r4-normal-recalc.jpg": "64d240b77a1e06f6ce28c64a21bc18cc430ca4db41d0169113b363ac665989cb",
+    "30-r4-normal-recalc.txt": "4e0cc04da7ad39dbc9be21738f7bfc04db604fad4c55efb83afebda49ffc6a32",
+    "31-r4-new-replacement-before-save.jpg": "6410691c8c10b41a65453610eeda1d33c44a55dcb40174401b40b7f46102e553",
+    "31-r4-new-replacement-before-save.txt": "044dac618bdd406ae103e8957cec456eae7a6eada5e5ba0e05de235f29f6fca7",
+    "32-r4-replacement-enabled.jpg": "c860172ee09b6f13ebdaf25de8b02dd9b582c070a948e167353d1a13d149c449",
+    "32-r4-replacement-enabled.txt": "682bce79ea4619e465dce60ac2712ef7c30f9aa31b25316fc3ac92751e1363fe",
+    "33-r4-replacement-recalc.jpg": "660e382cff16a913a57c18e43e6c58b59bd3410debe730f1d20b0365b444528c",
+    "33-r4-replacement-recalc.txt": "4e0cc04da7ad39dbc9be21738f7bfc04db604fad4c55efb83afebda49ffc6a32",
+    "34-r4-lock-recalc-refused.jpg": "96c0713f6327d6dfd7acef2af561831c173306c2d186de222f81bc37e1157a35",
+    "34-r4-lock-recalc-refused.txt": "0708e0ec8a331778020b7183c3b05aaf8f14f8251aa18e52295fc1a95927189d",
+    "35-r4-e002-own.jpg": "ffb399b9927b4ee71686b5419b164b228a3bf939d57afc24bfdd4748d7b674a2",
+    "35-r4-e002-own.txt": "54c310c5df178d4440d768b83c4ecbbe3f2339710e13bdccf4b47cd2c47b3006",
+    "36-r4-e003-own.jpg": "34895951dbe1abfe9919b1b05700c26357bb10f162054a4b70ab657b83b13894",
+    "36-r4-e003-own.txt": "351adebc6f90430d4bac09aa65dd7e658abbc392b86a8078d69739bca7fae057",
+    "37-r4-e004-own.jpg": "14a0907d76fbadfb6cc2f7c5e59a33f4425a6936ae2818f7809b558c5f43cc5c",
+    "37-r4-e004-own.txt": "01f028b40bb226c33c30c04e964636213b506e94e993d07ade4c61b07adcddbb",
+    "38-r4-source-copy-confirmed.jpg": "0b40f60b45e75567d5194e746821ec23b654af6904eec89d800647dd2a29895d",
+    "38-r4-source-copy-confirmed.txt": "9723588abd637c999839bcf73859dcd73587a282299137bc1037e3e9985a30cc"
+  },
+  "actual_size_100_percent": true,
+  "additional_raw_sha256": {
+    "r4-isolation-size-menu.txt": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+    "r4-isolation-actual-size.txt": "205895c067880988d46fa2da092c14dd1030def7d1fc63ebc865d1d112658aa6",
+    "r4-isolation-actual-size.jpg": "faea079334fdd4f9de6b002ddbe684d718dd68633a331a2820c0b79c3b5e549f"
+  }
+}

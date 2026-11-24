@@ -1,6 +1,8 @@
 # 日报单列出差分钟方案
 
-状态：`PLANNED / NOT AUTHORIZED`。本页是下一单元建议，尚未实现或启用。现状核对为`PASS / LIMITED-SCOPE`，H2-04仍`PARTIAL`。需要确认的是出差首次写入日报的业务范围；既有测试、部署与GitHub同步授权继续保留。
+实施状态（2026-11-24）：`PASS / LIMITED-SCOPE`，已部署并完成限定范围验证，H2-04仍`PARTIAL`。见[实施结果](../operations/business-trip-daily-basis-2026-11-23.md)。以下为提出方案及开始实施时记录，旧“未完成”不表示当前状态。
+
+状态：`AUTHORIZED / IN PROGRESS`。用户在收到本方案后继续要求“继续下一步”，按本方案进入实施；最终测试和部署尚未完成。现状核对为`PASS / LIMITED-SCOPE`，H2-04仍`PARTIAL`。需要确认的是出差首次写入日报的业务范围；既有测试、部署与GitHub同步授权继续保留。
 
 ## 为什么先做这一项
 
