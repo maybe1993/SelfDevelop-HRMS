@@ -1,0 +1,16 @@
+{
+  "before_fix": {
+    "image": "hrms-web-test:workbench-month-545fdc7-20261124-r2",
+    "failed": 1,
+    "skipped": 7
+  },
+  "r1": "PRELIMINARY BUILD ONLY / NOT TESTED / NOT DEPLOYED",
+  "r2": "FINAL COMPLETE IMAGE",
+  "test_resources": {
+    "frontend_cpus": 1.5,
+    "backend_pytest_cpus": 1,
+    "performance_acceptance": false
+  },
+  "native_navigation_note": "初次登录导航过渡和关闭按钮名称回读后继续；未重复业务操作",
+  "history_preserved": true
+}

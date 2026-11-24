@@ -1,0 +1,108 @@
+{
+  "status": "PASS",
+  "requests": [
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 2,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 3,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 2,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "leaves",
+      "page": 1,
+      "size": 100,
+      "status": 200
+    },
+    {
+      "path": "leaves",
+      "page": 2,
+      "size": 100,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 4,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 2,
+      "size": 200,
+      "status": 503
+    },
+    {
+      "path": "records",
+      "page": 2,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    },
+    {
+      "path": "leaves",
+      "page": 1,
+      "size": 100,
+      "status": 403
+    },
+    {
+      "path": "records",
+      "page": 1,
+      "size": 200,
+      "status": 200
+    }
+  ],
+  "raw_browser_uploaded": false
+}

@@ -379,7 +379,7 @@ async def list_leaves(
         count_stmt = count_stmt.where(*conds)
     total = (await db.execute(count_stmt)).scalar_one()
     rows = (await db.execute(
-        stmt.order_by(LeaveRecord.start_date.desc())
+        stmt.order_by(LeaveRecord.start_date.desc(), LeaveRecord.id.desc())
         .offset((page - 1) * page_size).limit(page_size)
     )).scalars().all()
     emp_ids = {r.employee_id for r in rows}

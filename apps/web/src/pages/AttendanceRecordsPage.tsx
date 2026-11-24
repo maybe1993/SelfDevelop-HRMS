@@ -7,7 +7,7 @@ import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
  * - 打卡 Tab 说明：打卡明细在日报行详情中查看（与日报一一对应）
  */
 import { OvertimeSourceModal } from '../components/OvertimeSourceModal'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, App, Button, DatePicker, Descriptions, Drawer, Input, Segmented, Space, Table, Tag, Typography,
 } from 'antd'
@@ -64,9 +64,15 @@ export default function AttendanceRecordsPage() {
   const [rows, setRows] = useState<RecordRow[]>([])
   const [specials, setSpecials] = useState<SpecialRecordRow[]>([])
   const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const requestSequence = useRef(0)
+  const detailSequence = useRef(0)
+  const previousQuery = useRef('')
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [keyword, setKeyword] = useState('')
+  const [searchText, setSearchText] = useState('')
   const [range, setRange] = useState<[Dayjs, Dayjs]>([
     dayjs().startOf('month'), dayjs().endOf('month'),
   ])
@@ -75,54 +81,80 @@ export default function AttendanceRecordsPage() {
   const [detail, setDetail] = useState<RecordDetail | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
 
+  const queryKey = `${tab}:${range[0].format('YYYY-MM-DD')}:${range[1].format('YYYY-MM-DD')}:${keyword}:${page}`
+  const currentQuery = useRef(queryKey)
+  currentQuery.current = queryKey
   const load = useCallback(async () => {
+    if (currentQuery.current !== queryKey) return
+    const sequence = ++requestSequence.current
+    const isCurrent = () => sequence === requestSequence.current && currentQuery.current === queryKey
     setLoading(true)
     setError(null)
+    setRows([])
+    setSpecials([])
+    setTotal(0)
+    setPending({ pending_count: 0, items: [] })
+    setLoadedKey(null)
+    if (previousQuery.current !== queryKey) {
+      previousQuery.current = queryKey
+      detailSequence.current++
+      setDetailOpen(false)
+      setDetail(null)
+    }
     try {
       const start = range[0].format('YYYY-MM-DD')
       const end = range[1].format('YYYY-MM-DD')
-      if (tab === 'daily') {
-        setPending(await schedulingApi.recalculationStatus(start, end))
-        const qs = new URLSearchParams({ start_date: start, end_date: end, page_size: '200' })
-        if (keyword) qs.set('keyword', keyword)
-        const res = await schedulingApi.records(qs.toString())
-        setRows(res.items as RecordRow[])
+      if (tab === 'daily' || tab === 'leave') {
+        const size = tab === 'daily' ? 200 : 100
+        const qs = new URLSearchParams({ start_date: start, end_date: end, page: String(page), page_size: String(size) })
+        if (tab === 'daily' && keyword) qs.set('keyword', keyword)
+        const [res, freshness] = await Promise.all([
+          tab === 'daily' ? schedulingApi.records(qs.toString()) : schedulingApi.leaves(qs.toString()),
+          tab === 'daily' ? schedulingApi.recalculationStatus(start, end) : Promise.resolve(null),
+        ])
+        if (!isCurrent()) return
+        if (!Number.isSafeInteger(res.total) || res.total < 0) throw new Error('记录数量无法核对，请刷新后重试')
+        const lastPage = Math.max(1, Math.ceil(res.total / size))
+        if (page > lastPage) { setPage(lastPage); return }
+        if (res.items.length !== Math.min(size, res.total - (page - 1) * size)
+          || new Set(res.items.map(r => r.id)).size !== res.items.length) {
+          throw new Error('本页记录不完整或已变化，请刷新后重试')
+        }
+        if (tab === 'daily') setRows(res.items as RecordRow[])
+        else setSpecials(res.items as unknown as SpecialRecordRow[])
         setTotal(res.total)
-        setSpecials([])
-      } else if (tab === 'leave') {
-        // 请假走排班页已有的 /attendance/leaves（page_size 上限 100）
-        const qs = new URLSearchParams({ start_date: start, end_date: end, page_size: '100' })
-        const res = await schedulingApi.leaves(qs.toString())
-        setSpecials(res.items as unknown as SpecialRecordRow[])
-        setTotal(res.total ?? (res.items as unknown as SpecialRecordRow[]).length)
-        setRows([])
+        if (freshness) setPending(freshness)
       } else {
-        // 请假/加班/出差/外出 → 专项记录接口（后端统一 special_type 区分）
         const qs = new URLSearchParams({ special_type: tab, start_date: start, end_date: end })
         if (keyword) qs.set('keyword', keyword)
         const res = await schedulingApi.specialRecords(qs.toString())
+        if (!isCurrent()) return
         setSpecials(res)
         setTotal(res.length)
-        setRows([])
       }
+      setLoadedKey(queryKey)
     } catch (e) {
-      setError(e)
+      if (isCurrent()) setError(e)
     } finally {
-      setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
-  }, [range, keyword, tab])
+  }, [range, keyword, tab, page, queryKey])
 
   useEffect(() => {
     void load()
+    return () => { requestSequence.current++ }
   }, [load])
 
   const openDetail = async (id: number) => {
+    const key = currentQuery.current
+    const sequence = ++detailSequence.current
     try {
       const d = await schedulingApi.recordDetail(id)
+      if (currentQuery.current !== key || sequence !== detailSequence.current) return
       setDetail(d)
       setDetailOpen(true)
     } catch (e) {
-      setError(e)
+      if (currentQuery.current === key && sequence === detailSequence.current) setError(e)
     }
   }
 
@@ -254,40 +286,43 @@ export default function AttendanceRecordsPage() {
         description="日报为每人每天的考勤统计；点「详情」查看当天打卡/请假/加班/出差明细。加班/出差/外出等专项记录按类型分开查看。"
       />
       {['outing', 'business_trip'].includes(tab) && <Alert style={{ marginBottom: 16 }} showIcon type="info" message="公出记录保留原申请及批准来源；外出单列分钟请查看日报，不会自动补卡、消除异常或产生工资。" />}
-      {error != null && <ErrorState error={error} onRetry={() => void load()} />}
-      {error == null && (
-        <>
           <Space style={{ marginBottom: 16 }} wrap>
             <RangePicker
               value={range}
-              onChange={(v) => v && v[0] && v[1] && setRange([v[0], v[1]])}
+              onChange={(v) => { if (v && v[0] && v[1]) { setRange([v[0], v[1]]); setPage(1) } }}
               allowClear={false}
             />
             <Input.Search
-              placeholder="姓名 / 工号"
+              placeholder={tab === 'leave' ? '请假按日期查询' : '姓名 / 工号'}
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
               allowClear
               style={{ width: 180 }}
-              onSearch={(v) => setKeyword(v)}
+              onSearch={(v) => { setKeyword(v); setPage(1) }}
+              disabled={tab === 'leave'}
             />
             <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
           </Space>
           <Segmented
             value={tab}
-            onChange={(v) => setTab(v as TabKey)}
+            onChange={(v) => { setTab(v as TabKey); setPage(1); if (v === 'leave') { setKeyword(''); setSearchText('') } }}
             style={{ marginBottom: 16 }}
             options={Object.entries(TAB_LABEL).map(([value, label]) => ({ value, label }))}
           />
+      {error != null && <ErrorState error={error} onRetry={() => void load()} />}
+      {error == null && (
+        <>
           {tab === 'daily' && pending.pending_count > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon
             message={`当前日期范围内有${pending.pending_count}个员工日期需要重算，旧结果暂不能用于工资试算。`}
             description={<Space direction="vertical"><span>请到考勤工作台选择相应员工和日期重新计算；休息日也要排休息班。</span>{pending.items.slice(0, 5).map((p, i) => <span key={i}>{p.employee_name} · {p.work_date}：{p.message}</span>)}</Space>} />}
-          {loading ? <LoadingSkeleton /> : (
+          {loading || loadedKey !== queryKey ? <LoadingSkeleton /> : (
             tab === 'daily' ? (
               <Table
                 rowKey="id"
                 size="small"
                 columns={dailyColumns}
                 dataSource={rows}
-                pagination={{ total, pageSize: 200, showTotal: (t) => `共 ${t} 条` }}
+                pagination={{ current: page, total, pageSize: 200, showSizeChanger: false, onChange: setPage, showTotal: (t) => `共 ${t} 条` }}
                 locale={{ emptyText: '该区间没有考勤记录。先导入打卡数据并执行「重算」。' }}
               />
             ) : tab === 'leave' ? (
@@ -296,7 +331,7 @@ export default function AttendanceRecordsPage() {
                 size="small"
                 columns={leaveColumns}
                 dataSource={specials}
-                pagination={false}
+                pagination={{ current: page, total, pageSize: 100, showSizeChanger: false, onChange: setPage, showTotal: (t) => `共 ${t} 条` }}
                 locale={{ emptyText: '该区间没有请假记录。' }}
               />
             ) : (
@@ -312,7 +347,7 @@ export default function AttendanceRecordsPage() {
           )}
           {tab === 'daily' && (
             <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 8 }}>
-              共 {total} 条记录{total > 200 ? '（当前显示前 200 条，可用筛选缩小范围）' : ''}
+              共 {total} 条记录，每页200条
             </Text>
           )}
         </>
@@ -322,7 +357,7 @@ export default function AttendanceRecordsPage() {
       <Drawer
         title={detail ? `${detail.record.employee_name} · ${detail.record.work_date} 考勤详情` : '考勤详情'}
         open={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        onClose={() => { detailSequence.current++; setDetailOpen(false) }}
         width={560}
         destroyOnClose
       >

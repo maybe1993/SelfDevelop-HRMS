@@ -1,0 +1,72 @@
+import { App } from 'antd'
+import type { ReactNode } from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import AttendanceRecordsPage from '../pages/AttendanceRecordsPage'
+import { schedulingApi, type RecordRow } from '../api/scheduling'
+// 页面测试只核对请求与数据绑定；AntD真实翻页另用Safari实操。
+vi.mock('antd', async () => {
+ const actual = await vi.importActual<typeof import('antd')>('antd')
+ return { ...actual, Table: (p: { dataSource: { id: number }[]; pagination: false | { current?: number; onChange?: (p: number) => void }; columns?: { key?: string; render?: (value: unknown, row: RecordRow) => ReactNode }[] }) => <div>
+  {p.dataSource[0] && p.columns?.find(c => c.key === 'act')?.render?.(null, p.dataSource[0] as RecordRow)}
+  <div data-testid="page-data">{p.dataSource.map(r => r.id).join(',')}</div>
+  {p.pagination && <><span>当前页{p.pagination.current ?? 1}</span><button onClick={() => p.pagination && p.pagination.onChange?.((p.pagination.current ?? 1) + 1)}>下一页</button></>}
+ </div> }
+})
+const daily = (page: number, total = 201) => ({ total, items: Array.from({ length: Math.max(0, Math.min(200, total - (page - 1) * 200)) }, (_, i) => ({ id: (page - 1) * 200 + i + 1 } as RecordRow)) })
+const leave = (page: number) => ({ total: 101, items: Array.from({ length: page === 1 ? 100 : 1 }, (_, i) => ({ id: (page - 1) * 100 + i + 1 })) })
+const open = () => render(<App><AttendanceRecordsPage /></App>)
+const data = () => screen.getByTestId('page-data').textContent
+beforeEach(() => {
+ vi.spyOn(schedulingApi, 'records').mockImplementation(async qs => daily(Number(new URLSearchParams(qs).get('page') ?? 1)))
+ vi.spyOn(schedulingApi, 'leaves').mockImplementation(async qs => leave(Number(new URLSearchParams(qs).get('page') ?? 1)) as Awaited<ReturnType<typeof schedulingApi.leaves>>)
+ vi.spyOn(schedulingApi, 'recalculationStatus').mockResolvedValue({ pending_count: 0, items: [] })
+ vi.spyOn(schedulingApi, 'specialRecords').mockResolvedValue([])
+})
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+it('日报第二页请求page=2并显示第201条，不再显示前200条', async () => {
+ open(); await screen.findByTestId('page-data'); fireEvent.click(screen.getByText('下一页'))
+ await waitFor(() => expect(data()).toBe('201'))
+ expect(new URLSearchParams(vi.mocked(schedulingApi.records).mock.calls.at(-1)![0]).get('page')).toBe('2')
+ expect(screen.queryByText(/当前显示前 200 条/)).not.toBeInTheDocument()
+})
+it('请假超过100条可翻第二页，并从第一页开始', async () => {
+ open(); await screen.findByTestId('page-data'); fireEvent.click(screen.getByText('下一页')); await waitFor(() => expect(data()).toBe('201'))
+ fireEvent.click(screen.getByText('请假')); await screen.findByText('当前页1'); fireEvent.click(screen.getByText('下一页'))
+ await waitFor(() => expect(data()).toBe('101'))
+ const qs = new URLSearchParams(vi.mocked(schedulingApi.leaves).mock.calls.at(-1)![0]);expect(qs.get('page')).toBe('2');expect(qs.get('page_size')).toBe('100')
+})
+it('第二页失败不保留第一页，重试仍取第二页', async () => {
+ open(); await screen.findByTestId('page-data');vi.mocked(schedulingApi.records).mockRejectedValueOnce(new Error('offline'))
+ fireEvent.click(screen.getByText('下一页')); await screen.findByText('加载失败');expect(screen.queryByTestId('page-data')).not.toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));await waitFor(() => expect(data()).toBe('201'))
+})
+it('第二页搜索会回第一页，并保留筛选参数', async () => {
+ open(); await screen.findByTestId('page-data');fireEvent.click(screen.getByText('下一页'));await waitFor(() => expect(data()).toBe('201'))
+ const input=screen.getByPlaceholderText('姓名 / 工号');fireEvent.change(input,{target:{value:'E002'}});fireEvent.keyDown(input,{key:'Enter',code:'Enter',keyCode:13})
+ await waitFor(() => { const qs=new URLSearchParams(vi.mocked(schedulingApi.records).mock.calls.at(-1)![0]);expect(qs.get('keyword')).toBe('E002');expect(qs.get('page')).toBe('1') })
+})
+it.each(['success','failure'])('切换类型后迟到日报%s不能覆盖请假', async kind => {
+ let finish!: (v: ReturnType<typeof daily>) => void;let fail!: (e: Error) => void
+ vi.mocked(schedulingApi.records).mockImplementationOnce(() => new Promise((resolve,reject) => {finish=resolve;fail=reject}))
+ open();await waitFor(() => expect(schedulingApi.records).toHaveBeenCalled());fireEvent.click(screen.getByText('请假'));await screen.findByTestId('page-data')
+ const expected=data();await act(async () => { if(kind==='success') finish(daily(1));else fail(new Error('old failed')) })
+ expect(data()).toBe(expected);expect(screen.queryByText('加载失败')).not.toBeInTheDocument()
+})
+it('总数缩小导致页码越界时读取最新末页，不展示错误页', async () => {
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('下一页'));await waitFor(() => expect(data()).toBe('201'))
+ vi.mocked(schedulingApi.records).mockImplementation(async qs => daily(Number(new URLSearchParams(qs).get('page')),1))
+ fireEvent.click(screen.getByRole('button',{name:/刷新/}));await waitFor(() => expect(data()).toBe('1'));expect(screen.getByText('当前页1')).toBeInTheDocument()
+})
+it('当前页重复记录拒绝展示，可用筛选和刷新恢复', async () => {
+ vi.mocked(schedulingApi.records).mockResolvedValueOnce({total:2,items:[{id:1},{id:1}] as RecordRow[]})
+ open();await screen.findByText('加载失败');expect(screen.queryByTestId('page-data')).not.toBeInTheDocument();expect(screen.getByPlaceholderText('姓名 / 工号')).toBeEnabled()
+})
+
+it.each(['success','failure'])('翻页后旧详情%s不打开抽屉或清除新页', async kind => {
+ let finish!: (v: Awaited<ReturnType<typeof schedulingApi.recordDetail>>) => void;let fail!: (e: Error) => void
+ vi.spyOn(schedulingApi,'recordDetail').mockImplementationOnce(() => new Promise((resolve,reject) => {finish=resolve;fail=reject}))
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'));fireEvent.click(screen.getByText('下一页'));await waitFor(() => expect(data()).toBe('201'))
+ await act(async () => {if(kind==='success')finish({} as Awaited<ReturnType<typeof schedulingApi.recordDetail>>);else fail(new Error('old detail failed'))})
+ expect(data()).toBe('201');expect(screen.queryByText('加载失败')).not.toBeInTheDocument();expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})

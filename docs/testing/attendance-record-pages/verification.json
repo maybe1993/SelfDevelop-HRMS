@@ -1,0 +1,71 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "record-pages-9022d0c-20261124-r2",
+  "migration": "0043_trip_daily_basis",
+  "images": {
+    "api": "sha256:f5314e72ed9fbd1aaa6a7f3696d123a60287391edce55a763990b9182e356a30",
+    "web": "sha256:579bfec1e05faada300c1153805368cc3143882325897911f3298ae45c7b674f"
+  },
+  "backend_each_mode": 1704,
+  "backend_targeted_each_mode": 2,
+  "frontend": 248,
+  "frontend_targeted": 10,
+  "static_files": 5,
+  "runtime_files": 262,
+  "test_files": 115,
+  "changed_runtime_files": [
+    "apps/api/app/api/attendance_schedule.py",
+    "apps/web/src/pages/AttendanceRecordsPage.tsx"
+  ],
+  "original_daily_rows_preserved": 1220,
+  "pending_leaves_preserved": 102,
+  "read_only_business_tables": 43,
+  "read_only_checkpoints": 4,
+  "daily_totals": [
+    600,
+    620
+  ],
+  "daily_page_counts": [
+    [
+      200,
+      200,
+      200
+    ],
+    [
+      200,
+      200,
+      200,
+      20
+    ]
+  ],
+  "leave_total": 102,
+  "leave_page_counts": [
+    100,
+    2
+  ],
+  "employee_daily_visible": 30,
+  "employee_leave_permission_status": 403,
+  "second_page_503_native": true,
+  "late_list_and_detail_response_unit_only": true,
+  "formal_safari": "PASS",
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "remaining_open": [
+    "专项记录接口最多500条，后续接分页",
+    "排班和加班规则人员候选首200条，后续处理"
+  ],
+  "limitations": [
+    "20名合成员工及直接准备的待批请假，不是实际审批或设备验收",
+    "前端组件测试使用Table替身核对页面请求，真实AntD另以Safari核对",
+    "未验200人浏览器、并发写入或性能",
+    "稳定排序不等于数据库跨页原子快照",
+    "考勤计算、权限及审批口径未变"
+  ],
+  "issue_record_pagination": "FIXED / VERIFIED",
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0
+}
