@@ -7,7 +7,7 @@ import { SchedulePeriodWarnings } from '../components/SchedulePeriodWarnings'
  * Tab 2 节假日调休：年度法定节假日 + 调休补班日维护（重算时决定当日性质）
  * Tab 3 请假记录：HR 代录请假（生效后联动考勤重算：请假不算旷工）
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal, Select, Space,
   Table, Tabs, Tag, Typography,
@@ -41,10 +41,13 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
   const [assignForm] = Form.useForm()
   const [cycleForm] = Form.useForm()
   const { message: toast } = App.useApp()
+  const loadSequence = useRef(0)
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current
     setLoading(true)
     setError(null)
+    setRows([]); setEmployees([]); setShifts([])
     const start = month.startOf('month').format('YYYY-MM-DD')
     const end = month.endOf('month').format('YYYY-MM-DD')
     try {
@@ -53,18 +56,19 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
         scheduleApi.employees(),
         scheduleApi.shifts(),
       ])
+      if (sequence !== loadSequence.current) return
       setRows(sched.items)
       setWarningRefresh(x => x + 1)
       setEmployees(emp.items)
       setShifts(sh)
     } catch (e) {
-      setError(e)
+      if (sequence === loadSequence.current) setError(e)
     } finally {
-      setLoading(false)
+      if (sequence === loadSequence.current) setLoading(false)
     }
   }, [month])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { void load(); return () => { loadSequence.current++ } }, [load])
 
   const submitAssign = async () => {
     try {
@@ -380,6 +384,9 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
   const [error, setError] = useState<unknown>(null)
   const [open, setOpen] = useState(false)
   const [employees, setEmployees] = useState<EmployeeLite[]>([])
+  const [employeesReady, setEmployeesReady] = useState(false)
+  const [employeeError, setEmployeeError] = useState<unknown>(null)
+  const employeeSequence = useRef(0)
   const [form] = Form.useForm()
   const { message: toast } = App.useApp()
 
@@ -399,16 +406,26 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
 
   useEffect(() => { void load() }, [load])
 
-  const openCreate = async () => {
+  useEffect(() => () => { employeeSequence.current++ }, [])
+  const loadEmployees = async () => {
+    const sequence = ++employeeSequence.current
+    setEmployeesReady(false); setEmployeeError(null); setEmployees([])
+    form.setFieldValue('employee_id', undefined)
     try {
       const emp = await scheduleApi.employees()
+      if (sequence !== employeeSequence.current) return
       setEmployees(emp.items)
-    } catch { /* 下拉失败不阻塞 */ }
+      setEmployeesReady(true)
+    } catch (e) { if (sequence === employeeSequence.current) setEmployeeError(e) }
+  }
+  const openCreate = () => {
     form.resetFields()
     setOpen(true)
+    void loadEmployees()
   }
 
   const submit = async () => {
+    if (!employeesReady) return
     try {
       const v = await form.validateFields()
       const range: [Dayjs, Dayjs] = v.range
@@ -501,14 +518,17 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
         title="代录请假"
         open={open}
         onOk={() => void submit()}
-        onCancel={() => setOpen(false)}
+        onCancel={() => { employeeSequence.current++; setOpen(false) }}
+        okButtonProps={{ disabled: !employeesReady }}
         okText="保存"
         destroyOnClose
       >
+        {!employeesReady && (employeeError ? <ErrorState error={employeeError} onRetry={() => void loadEmployees()} /> : <Text>正在读取完整员工名单，请稍候。</Text>)}
         <Form form={form} layout="vertical">
           <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
             <Select
               showSearch optionFilterProp="label"
+              disabled={!employeesReady}
               options={employees.map((e) => ({ value: e.id, label: `${e.employee_no} ${e.name}` }))}
             />
           </Form.Item>

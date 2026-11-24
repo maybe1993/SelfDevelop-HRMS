@@ -1,0 +1,55 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "people-pages-bd622a9-20261124-r3",
+  "migration": "0043_trip_daily_basis",
+  "images": {
+    "api": "sha256:236f9fcdc4b011bd000957c98ce24abc680287b0ad0c8b60b1426c2add816068",
+    "web": "sha256:1d13e57880afb73d4be65210cbb8f3e51e5b3a2075ccbb815dbffc2886306e25"
+  },
+  "backend_each_mode": 1715,
+  "frontend": 261,
+  "frontend_targeted": 14,
+  "static_files": 5,
+  "runtime_files": 262,
+  "test_files": 117,
+  "changed_runtime_files": [
+    "apps/web/src/api/employeeCandidates.ts",
+    "apps/web/src/api/schedule.ts",
+    "apps/web/src/pages/OvertimeRulePage.tsx",
+    "apps/web/src/pages/SchedulePage.tsx"
+  ],
+  "complete_roster": 201,
+  "roster_pages": [
+    200,
+    1
+  ],
+  "employee_own_roster": 1,
+  "synthetic_schedules": 4,
+  "synthetic_manual_leaves": 1,
+  "synthetic_rules": 1,
+  "rule_scope": [
+    201
+  ],
+  "rule_unopened_parameters_preserved": true,
+  "readonly_failures_preserved": true,
+  "formal_safari": "PASS",
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "remaining_open": [
+    "H1–H5剩余业务口径及验收"
+  ],
+  "limitations": [
+    "R2准备三条排班和一条代录；R3回读后另存一天排班及一条规则",
+    "201名合成人员名单，不是200人逐人浏览器或并发验收",
+    "原生选人沿用原权限，未启用执行版本或重算",
+    "组件Select/Table替身不替代Safari原生操作；旧请求竞态仅单元证据"
+  ],
+  "issue_employee_candidates": "FIXED / VERIFIED",
+  "formal_rule_settings_unchanged": true,
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0
+}

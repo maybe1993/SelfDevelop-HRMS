@@ -1,8 +1,8 @@
-import { hrApi } from './hr'
+import { hrApi, type RosterItem } from './hr'
 
 /** 考勤设置中的员工候选，沿用花名册接口的查看范围。 */
-export async function loadEmployeeCandidates() {
-  const result: { id: number; name: string }[] = []
+export async function loadRosterEmployees() {
+  const result: RosterItem[] = []
   const seen = new Set<number>()
   let total: number | undefined
   for (let page = 1; ; page++) {
@@ -16,8 +16,12 @@ export async function loadEmployeeCandidates() {
     for (const x of roster.items) {
       if (seen.has(x.id)) throw new Error('员工名单已变化，请重新加载')
       seen.add(x.id)
-      result.push({ id: x.id, name: `${x.name}（${x.employee_no}）` })
+      result.push(x)
     }
     if (result.length === total) return result
   }
+}
+
+export async function loadEmployeeCandidates() {
+  return (await loadRosterEmployees()).map(x => ({ id: x.id, name: `${x.name}（${x.employee_no}）` }))
 }

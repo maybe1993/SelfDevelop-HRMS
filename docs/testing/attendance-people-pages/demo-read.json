@@ -1,0 +1,1 @@
+{"status": "PASS", "synthetic_only": true, "checks": {"admin": {"total": 201, "pages": [200, 1], "unique": true, "own_employee_201": true}, "E002": {"total": 1, "pages": [1], "unique": true, "own_employee_201": true}}}

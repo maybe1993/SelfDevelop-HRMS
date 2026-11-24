@@ -1,0 +1,29 @@
+{
+  "status": "RECORDED",
+  "old_image_employee_201": {
+    "image": "hrms-web-test:special-pages-24668ec-20261124-r1",
+    "result": "1 failed / 5 skipped",
+    "location": "people-pages-bd622a9-20261124-r2/before-fix.txt"
+  },
+  "r1_build": "TypeScript测试替身多选值类型错误，未部署；原始错误保留在R1构建日志",
+  "r2_targeted": "5 failed / 8 passed，取消按钮名称与测试语言不符，并发生一次Vitest RPC超时，原件保留",
+  "r2_backend": "已停止，完整测试未完成，不沿用其结果",
+  "hidden_fields_before": {
+    "image": "hrms-web-test:people-pages-bd622a9-20261124-r2",
+    "result": "1 failed / 6 skipped",
+    "location": "people-pages-bd622a9-20261124-r3/hidden-fields-before.txt"
+  },
+  "r3": "最终完整镜像重新构建，验证结果以verification.json为准",
+  "native_auxiliary": [
+    "首次合成规则编码大小写不符，校验拒绝后修正",
+    "纠正编码后422暴露未打开设置页参数漏提交；取消旧表单，R3使用完整值后仅创建一条",
+    "R2原生输入曾带入另一员工，但保存422拒绝；R3截图及数据库回读确认范围仅[201]",
+    "AX复合单元格定位打开停用确认，立即取消，未执行停用；按截图定位后编辑回读且取消",
+    "测试容器的数据库URL在env命令参数中，安全检查先拒绝，补核对后仅停止R2隔离pytest",
+    "隔离代理启动/切换期间502，健康后才继续浏览器",
+    "保存密码提示选择以后，未修改浏览器已存口令",
+    "中文临时记录用heredoc遇编码问题，改独立UTF-8脚本，未影响受测运行代码",
+    "辅助脚本曾把规则设置表当作43类业务快照的一部分，核对拒绝后改为另行只读核对；业务数据未变"
+  ],
+  "raw_browser_uploaded": false
+}

@@ -11,10 +11,10 @@
  */
 import { RuleVersionPanel } from '../components/RuleVersionPanel'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import {
-  App, Button, Card, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Select,
+  Alert, App, Button, Card, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Select,
   Space, Switch, Table, Tabs, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -24,6 +24,7 @@ import {
 } from '../api/scheduling'
 import { orgApi } from '../api/client'
 import { hrApi } from '../api/hr'
+import { loadEmployeeCandidates } from '../api/employeeCandidates'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
 const { Text } = Typography
@@ -85,6 +86,9 @@ export default function OvertimeRulePage() {
   const [departments, setDepartments] = useState<{ id: number; name: string }[]>([])
   const [positions, setPositions] = useState<{ id: number; name: string }[]>([])
   const [employees, setEmployees] = useState<{ id: number; name: string }[]>([])
+  const [candidatesReady, setCandidatesReady] = useState(false)
+  const [candidateError, setCandidateError] = useState<unknown>(null)
+  const candidateSequence = useRef(0)
   const [form] = Form.useForm()
   const { message: toast, modal } = App.useApp()
 
@@ -102,22 +106,27 @@ export default function OvertimeRulePage() {
 
   useEffect(() => { void load() }, [load])
 
-  useEffect(() => {
-    void (async () => {
+  const loadCandidates = useCallback(async () => {
+      const sequence = ++candidateSequence.current
+      setCandidatesReady(false); setCandidateError(null)
+      setEmployees([]); setDepartments([]); setPositions([])
       try {
         const [d, p, r] = await Promise.all([
           orgApi.listDepartments(),
           hrApi.listPositions(),
-          hrApi.roster({ page: 1, page_size: 200 }),
+          loadEmployeeCandidates(),
         ])
+        if (sequence !== candidateSequence.current) return
         setDepartments(d.map((x) => ({ id: x.id, name: x.name })))
         setPositions(p.map((x) => ({ id: x.id, name: x.name })))
-        setEmployees((r.items || []).map((x) => ({ id: x.id, name: `${x.name}（${x.employee_no}）` })))
-      } catch { /* 下拉数据失败不阻塞 */ }
-    })()
+        setEmployees(r)
+        setCandidatesReady(true)
+      } catch (e) { if (sequence === candidateSequence.current) setCandidateError(e) }
   }, [])
+  useEffect(() => { void loadCandidates(); return () => { candidateSequence.current++ } }, [loadCandidates])
 
   const openCreate = () => {
+    if (!candidatesReady) return
     setEditing(null)
     form.resetFields()
     form.setFieldsValue({
@@ -140,6 +149,7 @@ export default function OvertimeRulePage() {
   }
 
   const openEdit = (r: OvertimeRuleRow) => {
+    if (!candidatesReady) return
     setEditing(r)
     form.resetFields()
     form.setFieldsValue({
@@ -154,8 +164,9 @@ export default function OvertimeRulePage() {
   }
 
   const submit = async () => {
+    if (!candidatesReady) return
     try {
-      const v = await form.validateFields()
+      const v = { ...form.getFieldsValue(true), ...await form.validateFields() }
       setBusy(true)
       const body: import('../api/scheduling').OvertimeRuleWriteBody = {
         code: String(v.code),
@@ -290,13 +301,13 @@ export default function OvertimeRulePage() {
     { title: '操作', key: 'act', width: 140, fixed: 'right',
       render: (_, r) => r.status === 'active' ? (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
+          <Button size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</Button>
           <Button size="small" type="link" danger onClick={() => disable(r)}>停用</Button>
         </Space>
       ) : (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => enable(r)}>启用</Button>
-          <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
+          <Button size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</Button>
         </Space>
       ) },
   ]
@@ -312,14 +323,15 @@ export default function OvertimeRulePage() {
         description="保存各类加班规则的设置。当前是否参与计算及尚未支持的内容，见下方说明。"
         extra={
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            <Button icon={<ReloadOutlined />} onClick={() => { void load(); void loadCandidates() }}>刷新</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate} disabled={!candidatesReady}>
               新增规则
             </Button>
           </Space>
         }
       />
       <AttendanceCapabilityNotice capabilityKey="overtime" />
+      {!candidatesReady && (candidateError ? <><Alert type="warning" showIcon message="员工、部门或职位名单未读全，重新加载后才能新增、编辑或核对规则。" /><ErrorState error={candidateError} onRetry={loadCandidates} /></> : <Text>正在读取完整员工、部门和职位名单，请稍候。</Text>)}
       <Card>
         {loading ? (
           <LoadingSkeleton />
@@ -338,7 +350,7 @@ export default function OvertimeRulePage() {
         )}
       </Card>
 
-      <RuleVersionPanel sources={rows} employees={employees} />
+      {candidatesReady && <RuleVersionPanel sources={rows} employees={employees} />}
 
       <Modal
         title={editing ? `修改规则：${editing.name}` : '新增加班规则'}
@@ -346,6 +358,7 @@ export default function OvertimeRulePage() {
         onOk={() => void submit()}
         onCancel={() => { setModalOpen(false); setEditing(null) }}
         confirmLoading={busy}
+        okButtonProps={{ disabled: !candidatesReady }}
         okText="保存"
         width={720}
         destroyOnClose

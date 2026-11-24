@@ -3,6 +3,7 @@
  * 字段与后端 attendance_schedule.py 一致。
  */
 import { api } from './client'
+import { loadRosterEmployees } from './employeeCandidates'
 
 export interface ScheduleItem {
   employee_id: number
@@ -93,9 +94,10 @@ export const scheduleApi = {
       `/v1/attendance/leaves/${id}`, { status },
     ),
   shifts: () => api.get<ShiftOption[]>('/v1/attendance/shifts'),
-  employees: () => api.get<{ total: number; items: EmployeeLite[] }>(
-    '/v1/hr/roster?page=1&page_size=200',
-  ),
+  employees: async (): Promise<{ total: number; items: EmployeeLite[] }> => {
+    const items = await loadRosterEmployees()
+    return { total: items.length, items }
+  },
 }
 
 export const LEAVE_TYPE_OPTIONS = [
