@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "proofs": [
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "same_enable",
+      "wait_event_type": "Lock",
+      "outcome": "replay",
+      "events": 1
+    },
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "pause_before_context",
+      "wait_event_type": "Lock",
+      "outcome": "paused",
+      "events": 2
+    },
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "source_change",
+      "wait_event_type": "Lock",
+      "outcome": "stale",
+      "events": 0
+    },
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "period_lock",
+      "wait_event_type": "Lock",
+      "outcome": "locked",
+      "events": 0
+    },
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "same_enable",
+      "wait_event_type": "Lock",
+      "outcome": "replay",
+      "events": 1
+    },
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "pause_before_context",
+      "wait_event_type": "Lock",
+      "outcome": "paused",
+      "events": 2
+    },
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "source_change",
+      "wait_event_type": "Lock",
+      "outcome": "stale",
+      "events": 0
+    },
+    {
+      "proof": "EXEMPT_EXECUTION_LOCK_WAIT",
+      "scenario": "period_lock",
+      "wait_event_type": "Lock",
+      "outcome": "locked",
+      "events": 0
+    }
+  ]
+}

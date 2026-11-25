@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "synthetic_only": true,
+  "business_tables_checked": 45,
+  "original_daily_fields_preserved": 90,
+  "original_monthly_fields_preserved": 3,
+  "non_daily_business_unchanged_except_explicit_lock_history": true,
+  "approved_leave_and_quota_retained": true,
+  "raw_payroll_unchanged": true,
+  "pause_rejected_whole_batch_and_preserved_all_45_tables": true,
+  "lock_pause_source_and_recalc_denied": true,
+  "employee_management_denied": 403,
+  "final_minutes": [
+    60,
+    0
+  ],
+  "default_minutes": [
+    480,
+    480
+  ],
+  "unchecked_personal_leave_minutes": [
+    420,
+    480
+  ],
+  "preparation_lineage": "R2: one employee; R6: three employee baseline and initial review/enable; R7: native explicit replacement/recalc; R8: normal API variants and native monthly/readback; R9: pause rejection, raw detail, employee readback, native new exact replacement/enable/90-day recalc/monthly refresh and list 503 retry",
+  "proof_hashes": {
+    "demo-native-final-state.json": "5bbedb646d3f23fe03c5330b91dbaaec8d5d669e263cbcbae68bba62dc42c5fc",
+    "demo-paused-state.json": "b64c12460d85d431aff0b60458a0100a1cdba7a6bcf506f313c70a3f660c9bc4",
+    "demo-pause-refused-state.json": "b64c12460d85d431aff0b60458a0100a1cdba7a6bcf506f313c70a3f660c9bc4"
+  }
+}

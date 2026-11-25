@@ -1,0 +1,344 @@
+{
+  "status": "RECORDED",
+  "versions": {
+    "r1": {
+      "note": "前端JSX构建失败；后端专项2失败132通过；异常筛选回落及测试回滚后对象读取问题",
+      "deployed": false,
+      "files": {
+        "services.before.txt": {
+          "sha256": "99de23d48dd7e68f8fb216c07ba6778c9a77c74fae67e0e845b3a5c9da2c759a",
+          "summaries": []
+        },
+        "targeted.txt": {
+          "sha256": "5cf9a6f5f54ae16f662ab6da81616c3ba0dfe3d5a3a37e5714c15fbed29a3a0d",
+          "summaries": [
+            "2 failed, 132 passed in 65.38s (0:01:05)"
+          ]
+        }
+      }
+    },
+    "r2": {
+      "note": "专项2失败136通过；月报合成排班未补全及测试假别编码不合法；前端专项29通过，完整未完成",
+      "deployed": false,
+      "files": {
+        "frontend-targeted.txt": {
+          "sha256": "056cbf959dfd8fda34234f23a3e295687937a6a1d8a0a1d9a07d93df4e8dcd8a",
+          "summaries": [
+            "5 passed (5)",
+            "29 passed (29)"
+          ]
+        },
+        "frontend-tests.txt": {
+          "sha256": "93f7b148ef709c34f790b72e26f2836f16c12c85f935723daaad12f4d5d473cc",
+          "summaries": []
+        },
+        "services.before.txt": {
+          "sha256": "99de23d48dd7e68f8fb216c07ba6778c9a77c74fae67e0e845b3a5c9da2c759a",
+          "summaries": []
+        },
+        "targeted.txt": {
+          "sha256": "fe58524cefd9d2b911c693c244f0ac7a18eb49711a4b0509acd6491da251a222",
+          "summaries": [
+            "2 failed, 136 passed in 67.30s (0:01:07)"
+          ]
+        }
+      }
+    },
+    "r3": {
+      "note": "专项1失败137通过；测试快照读缓存Decimal表示不一致；前端专项29通过，完整未完成",
+      "deployed": false,
+      "files": {
+        "frontend-targeted.txt": {
+          "sha256": "7127e3b4d48a20e6ce9a406c1739d247af2b66726049eaa0cb33e3652b75ccc6",
+          "summaries": [
+            "5 passed (5)",
+            "29 passed (29)"
+          ]
+        },
+        "frontend-tests.txt": {
+          "sha256": "667a603daae65a18348e1dee76b6b535334d496ec97001d44366b1764fd38583",
+          "summaries": []
+        },
+        "services.before.txt": {
+          "sha256": "301b88b791fd7d6c108608b09e8487bbf74a57203d2ab61e97a71c24d9931094",
+          "summaries": []
+        },
+        "backend-tests.txt": {
+          "sha256": "752fb49ef5122ba6db6474e1e4f202fe86fdae55e90c26c689b9c80ae6e464c6",
+          "summaries": []
+        },
+        "targeted.txt": {
+          "sha256": "b8b153545ce8f75e9fb27edd08a4686d8168a3090d3cbf305b751f9c319e643f",
+          "summaries": [
+            "1 failed, 137 passed in 69.62s (0:01:09)"
+          ]
+        }
+      }
+    },
+    "r4": {
+      "note": "没有完整回归；最初权限反例仍包含本人，不作为真正范围外证据；更正为own=False后3失败22未选",
+      "deployed": false,
+      "files": {
+        "services.before.txt": {
+          "sha256": "89736cd00bcb8042926c6386ef15993d3178872e859729f924f77492ff1b07c4",
+          "summaries": []
+        },
+        "scope-corrected-before.txt": {
+          "sha256": "1b1bbf0b1870255606db6f51df4d9b1c9d87bff1231391c05572be1b5539f2cc",
+          "summaries": [
+            "3 failed, 22 deselected in 4.99s"
+          ]
+        },
+        "scope-before.txt": {
+          "sha256": "c180d4f7a078c9e49bfb195a60d90d44d770875f4ff1761c4750e038bf82a226",
+          "summaries": [
+            "2 failed, 22 deselected in 4.07s"
+          ]
+        }
+      }
+    },
+    "r5": {
+      "note": "原专项2失败139通过仍为测试范围包含本人；改正后范围专项两模式各3通过22未选；前端专项29通过；完整未完成",
+      "deployed": false,
+      "files": {
+        "frontend-targeted.txt": {
+          "sha256": "b715ce0341430ea43923af7f8f522f4594e8569219d8d9fe8e665503d542ceb8",
+          "summaries": [
+            "5 passed (5)",
+            "29 passed (29)"
+          ]
+        },
+        "frontend-tests.txt": {
+          "sha256": "8466847f11d7f76064d97db86818d4331b9295b2f6ce967fab75c76cd56630c9",
+          "summaries": []
+        },
+        "services.before.txt": {
+          "sha256": "ff25188a9a6c5cb9ee02a240021fd67a9f6304c304881d046218d0ca2bbbd38e",
+          "summaries": []
+        },
+        "scope-corrected.txt": {
+          "sha256": "141863a9ac2c0259b0dc726fa39db9026391fd775410e3f7318524857277d76e",
+          "summaries": [
+            "3 passed, 22 deselected in 4.30s",
+            "3 passed, 22 deselected in 4.32s"
+          ]
+        },
+        "backend-tests.txt": {
+          "sha256": "6c8bdea68b06c835e27188726c7f2af3bb98f964cb4c2f442deb64a9d18530da",
+          "summaries": []
+        },
+        "targeted.txt": {
+          "sha256": "b232c6beec65b19f839d1ca66981600ea6b1ce3c463ccd0a475416ee9ca5d153",
+          "summaries": [
+            "2 failed, 139 passed in 73.28s (0:01:13)"
+          ]
+        }
+      }
+    },
+    "r6": {
+      "note": "专项两模式各141通过，前端专项29通过；普通日报列表真实500；完整有失败且停止，不算通过",
+      "deployed": false,
+      "files": {
+        "frontend-targeted.txt": {
+          "sha256": "d5ae6b995ca6672f5f1697cbd7241cfd44ca991d9585bdca0848b1e4820efd59",
+          "summaries": [
+            "5 passed (5)",
+            "29 passed (29)"
+          ]
+        },
+        "frontend-tests.txt": {
+          "sha256": "36cf4154d23826abbcd0a08a0d27cee54b179de3f9b52b7f8ad58d016b72265c",
+          "summaries": []
+        },
+        "services.before.txt": {
+          "sha256": "c31ce5b44768c08750d127c5263ae5f592552561e111a399a9d5da366bdfc9d1",
+          "summaries": []
+        },
+        "list-before.txt": {
+          "sha256": "c06f188187477e4da67b7fcebe3a5cff95ae4624b57fc8d648ff15d1f76cacfa",
+          "summaries": [
+            "1 failed, 24 deselected in 4.76s"
+          ]
+        },
+        "backend-tests.txt": {
+          "sha256": "309794eac7aeb2ea68e76bf892ebd85547893b56ee0d0fb27721d4569ebaf6e1",
+          "summaries": []
+        },
+        "targeted.txt": {
+          "sha256": "e093f0783812371a2756e39bdf40931264e4a763835746acaff6c2e952de7fab",
+          "summaries": [
+            "141 passed in 73.26s (0:01:13)",
+            "141 passed in 71.70s (0:01:11)"
+          ]
+        }
+      }
+    },
+    "r7": {
+      "note": "普通列表旧镜像反例1失败24未选，已修复；月报摘要算法不一致，新增旧镜像反例1失败24未选；专项各141及锁等待各4通过，完整停止未完成",
+      "deployed": false,
+      "files": {
+        "frontend-targeted.txt": {
+          "sha256": "c6c185a2da80a148b04dedaaa7192a5ba2615a5f9398193063fd023c8d1e742d",
+          "summaries": [
+            "5 passed (5)",
+            "29 passed (29)"
+          ]
+        },
+        "frontend-tests.txt": {
+          "sha256": "d77fe6c4eda78cbd627afe6a4fb10ae3951bec01447edc51c28ce6d3e9e228b6",
+          "summaries": []
+        },
+        "services.before.txt": {
+          "sha256": "8dbc72c42e4610241266a929325a0509863ba6367f9302e5448edcc832285415",
+          "summaries": []
+        },
+        "backend-tests.txt": {
+          "sha256": "d984f090a31aad59115944063902669ef5b46a4253d333a07197e7f69b2c1c50",
+          "summaries": []
+        },
+        "targeted.txt": {
+          "sha256": "6f3200ca621c59d9784a87af6c625add962720c925a0daecff133ff2c8d436e3",
+          "summaries": [
+            "141 passed in 72.99s (0:01:12)",
+            "141 passed in 72.53s (0:01:12)"
+          ]
+        },
+        "month-before.txt": {
+          "sha256": "bf19f0b719893eadedd62a9e8303fbf6d06ef00887c3813f4830d912b99e6b90",
+          "summaries": [
+            "1 failed, 24 deselected in 5.69s"
+          ]
+        },
+        "backend-driver.txt": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "summaries": []
+        },
+        "locks.txt": {
+          "sha256": "41604d777d8045467b857229b11ae0457f527761cfe57465f5b5cf75511b32c2",
+          "summaries": [
+            "4 passed, 21 deselected in 5.10s",
+            "4 passed, 21 deselected in 5.20s"
+          ]
+        }
+      }
+    },
+    "r8": {
+      "note": "修复月报摘要；专项各141及锁等待各4通过；详情原缺卡提示遗漏结构字段，R9前端修订；完整停止未完成",
+      "deployed": false,
+      "files": {
+        "frontend-targeted.txt": {
+          "sha256": "26fae700e093d880820cf9ca0a14d9fc549dfc789d50cdefac1b20a06987d4fe",
+          "summaries": [
+            "5 passed (5)",
+            "29 passed (29)"
+          ]
+        },
+        "frontend-tests.txt": {
+          "sha256": "ffe3d8b4d22d1f9b2fd024beb2ea3d14ce3030cddb09f8addfea88ef8dce4edb",
+          "summaries": []
+        },
+        "services.before.txt": {
+          "sha256": "94e62eeab3342c1cc78ae677822776700f252caeb150788022fa7b85da752202",
+          "summaries": []
+        },
+        "backend-tests.txt": {
+          "sha256": "e944ebef939423572264952eb64bdea465a2e9d6b4a33bdd99d8dc08398c1fc4",
+          "summaries": []
+        },
+        "targeted.txt": {
+          "sha256": "68f0ba8e1e6f8d422da6ab973ebf1b01e37afced087a8d087f5bb86f3da08172",
+          "summaries": [
+            "141 passed in 85.27s (0:01:25)",
+            "141 passed in 77.22s (0:01:17)"
+          ]
+        },
+        "backend-driver.txt": {
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "summaries": []
+        },
+        "locks.txt": {
+          "sha256": "bc3daad45e58ada060630c9f1f5f078e329f4df68b21d8e365917ac034398b5d",
+          "summaries": [
+            "4 passed, 21 deselected in 5.99s",
+            "4 passed, 21 deselected in 7.28s"
+          ]
+        }
+      }
+    },
+    "r9": {
+      "note": "最终完整应用回归通过；外层等待脚本被同名R10辅助改写而退出127，原记录保留，独立复核见backend-wrapper-review.json；完整与专项结果见gate及verification",
+      "deployed": "see verification",
+      "files": {
+        "frontend-targeted.txt": {
+          "sha256": "c1a2dc91771bb67bd54eb7b3272ca9ac75ad299173b745885efda8376ac93a55",
+          "summaries": [
+            "5 passed (5)",
+            "29 passed (29)"
+          ]
+        },
+        "frontend-tests.txt": {
+          "sha256": "2a218e2034b1465ea38dfd79b6f83180fda60e873db08d088b1e32f62dd4cbeb",
+          "summaries": [
+            "42 passed (42)",
+            "285 passed (285)"
+          ]
+        },
+        "null-before.txt": {
+          "sha256": "ef0039cf7ad2225a12e95e4d53c4f006159314202ff0c5bc8109b1232f349cf8",
+          "summaries": [
+            "1 passed, 24 deselected in 4.65s",
+            "1 passed, 24 deselected in 4.06s"
+          ]
+        },
+        "services.before.txt": {
+          "sha256": "0153570b5221731bd18509ec825a065f2eb6715f7acff845cf7c144d5b4f173c",
+          "summaries": []
+        },
+        "backend-tests.txt": {
+          "sha256": "fa117541326bd9cf4d66e7d04466bcdd8f4c24feab16fa12de4007f1d4adc1f3",
+          "summaries": [
+            "1802 passed, 1 warning in 639.70s (0:10:39)",
+            "1802 passed, 1 warning in 525.05s (0:08:45)"
+          ]
+        },
+        "targeted.txt": {
+          "sha256": "7abac8b2365115e310e2f1c4f088f6aede1c411d9b235afdf5cdfa71b0125179",
+          "summaries": [
+            "141 passed in 81.67s (0:01:21)",
+            "141 passed in 76.20s (0:01:16)"
+          ]
+        },
+        "backend-driver.txt": {
+          "sha256": "cf704302ceb75b2e438b9560724ccbbbcbaaf8d11514edb4788bf0c4a58f4e45",
+          "summaries": []
+        },
+        "locks.txt": {
+          "sha256": "f24d87ec87db9ff1d71a4a3e2865e2fcdbefee00a0436961e9ed29ee54a3bd10",
+          "summaries": [
+            "4 passed, 21 deselected in 5.41s",
+            "4 passed, 21 deselected in 5.68s"
+          ]
+        }
+      }
+    },
+    "r10": {
+      "note": "仅为推测的JSON空值兼容边界构建，未发布/未运行完整回归；补充反例在R9原镜像1通过24未选，核对none_as_null已有保护后撤回两文件改动，保留R9受测源码",
+      "deployed": false,
+      "files": {
+        "services.before.txt": {
+          "sha256": "8c44806d7c1a8a839eabddfb97c9472e183b09579ca085a0a7d1e7049ac891dc",
+          "summaries": []
+        }
+      }
+    }
+  },
+  "auxiliary_notes": [
+    "隔离服务刚替换时一次连接尚未就绪，未登录或提交业务；就绪后续接",
+    "月报只读辅助先引用不存在的SessionLocal，改用get_sessionmaker；原业务未改",
+    "45类核对脚本误写LeaveUsage.status，改用state后原快照重新核对通过",
+    "Safari一次普通URL输入冒号丢失进入搜索，使用地址栏setValue返回；不含账号或业务资料",
+    "原生单元格点击仅滚动时没有视为操作成功，均按新截图定位后回读",
+    "CPU限额调整仅加速隔离回归，非压力或性能验收"
+  ],
+  "raw_browser_uploaded": false
+}

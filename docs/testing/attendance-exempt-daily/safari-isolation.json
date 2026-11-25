@@ -1,0 +1,349 @@
+{
+  "status": "PASS",
+  "scope": "synthetic native Safari; formal checks pending",
+  "raw_browser_uploaded": false,
+  "raw_files": [
+    {
+      "name": "01-r3-settings-ready.jpg",
+      "sha256": "621a9f5225a7f8a28689fc4b2667a3786fd32cb9f6de53991b3cd2987b09dae3",
+      "bytes": 489315
+    },
+    {
+      "name": "01-r3-settings-ready.txt",
+      "sha256": "5b3af5b093fe993ffe7db959b1e7555bd38eb848a40b435e132a1138ef3eadc9",
+      "bytes": 12753
+    },
+    {
+      "name": "02-r6-default-review-ready.jpg",
+      "sha256": "73f9a677f727d6128eb993b38525e557f4ea4812848bf94ce3ba0b2ae0fdd4d3",
+      "bytes": 317550
+    },
+    {
+      "name": "02-r6-default-review-ready.txt",
+      "sha256": "f004f7cde4f022ee8a55da0499da2541ad13b470d275396c8a53e6b86e75170c",
+      "bytes": 9090
+    },
+    {
+      "name": "03-r6-execution-explicit-default.jpg",
+      "sha256": "facc07c9095c7f9d018c8944ebaa5097cc1489ffbe2240eab6ac1d3048a094ae",
+      "bytes": 402771
+    },
+    {
+      "name": "03-r6-execution-explicit-default.txt",
+      "sha256": "3f3d675f4cccaa24db7ac1784542490809df2a945f421890e7980413896a70d1",
+      "bytes": 9411
+    },
+    {
+      "name": "04-r6-default-enabled.jpg",
+      "sha256": "69d788fbc104ed6c259b42e08336e7236e68db8df977a7689a4b0957201ff058",
+      "bytes": 449000
+    },
+    {
+      "name": "04-r6-default-enabled.txt",
+      "sha256": "663dcba0ab2044f1146646302acde0359e1d5a61f0a46fea32d3f6692accf612",
+      "bytes": 7151
+    },
+    {
+      "name": "05-r6-default-enabled-confirmed.jpg",
+      "sha256": "2ea76a0afbf2d21b94b7c2aeba97621c36bffbd284b492ac95c262a2ef44139b",
+      "bytes": 452507
+    },
+    {
+      "name": "05-r6-default-enabled-confirmed.txt",
+      "sha256": "c6246bbc77b483d9475ef29269c0ea8df7a4d12936f0e2ef648f7f48e8e87d61",
+      "bytes": 13654
+    },
+    {
+      "name": "06-r6-enabled-pending-original.jpg",
+      "sha256": "eee35d5f0f05de40bcc5c0d5cc1514fb329045f81d24636471b1a172f79e601e",
+      "bytes": 378694
+    },
+    {
+      "name": "06-r6-enabled-pending-original.txt",
+      "sha256": "dfc12d5c12297bbc833428d7ca6b9d99d1672977e8b93b8f5af2880f85bbd478",
+      "bytes": 9680
+    },
+    {
+      "name": "07-r6-default-recalculated.jpg",
+      "sha256": "c36b90f7125fe655f7f695f81545337f37bca091b7ede877dbcb389c8a38b669",
+      "bytes": 365945
+    },
+    {
+      "name": "07-r6-default-recalculated.txt",
+      "sha256": "65ec81b25778ba9f51c647c1f01cd5d69131c0086cd55e8c9906ed23bdb44585",
+      "bytes": 9453
+    },
+    {
+      "name": "08-r6-default-detail-table.jpg",
+      "sha256": "aa67561f5d02aa825417b76a0474055283aa527874a98cdf290346ed9ddf21ff",
+      "bytes": 369965
+    },
+    {
+      "name": "08-r6-default-detail-table.txt",
+      "sha256": "4d2171c436805470cce16c5464a384cb03c9a6af9b86a04a0c22a385c52a8c61",
+      "bytes": 16453
+    },
+    {
+      "name": "09-r6-default-employee-records.jpg",
+      "sha256": "48301641502864f6d7bcc7d704db27896265259193d82c5891a0aa428c38929c",
+      "bytes": 238617
+    },
+    {
+      "name": "09-r6-default-employee-records.txt",
+      "sha256": "3376f69c630ece1dc5a299ea98012bc5fb92de555ca31e1ade844ca90136a852",
+      "bytes": 9072
+    },
+    {
+      "name": "10-r6-default-employee-records-loaded.jpg",
+      "sha256": "c179b6341b26ded3d23d16f415286e61b91f2883477e67b49ab694d06df18b40",
+      "bytes": 233260
+    },
+    {
+      "name": "10-r6-default-employee-records-loaded.txt",
+      "sha256": "3376f69c630ece1dc5a299ea98012bc5fb92de555ca31e1ade844ca90136a852",
+      "bytes": 9072
+    },
+    {
+      "name": "11-r7-default-records-recovered.jpg",
+      "sha256": "08e41c813c56f696e13b49b0abfa016b970a552378ebfd9c02e068bb73102987",
+      "bytes": 351752
+    },
+    {
+      "name": "11-r7-default-records-recovered.txt",
+      "sha256": "e47726fcd081b056cf5be7f36546efaa429e4a4b3ef8d56fd120b0f68e43d926",
+      "bytes": 25202
+    },
+    {
+      "name": "12-r7-explicit-replacement-ready.jpg",
+      "sha256": "151feb078e478e5eed2c5db3f6928f9d46d75994e15fac1283a761eeccf38147",
+      "bytes": 427680
+    },
+    {
+      "name": "12-r7-explicit-replacement-ready.txt",
+      "sha256": "135d46569568a0f17d9c475b5bb74c420efd12088d2b284baaf8915bbc753de7",
+      "bytes": 9608
+    },
+    {
+      "name": "13-r7-default-replacement-enabled.jpg",
+      "sha256": "f5e7966d4d3674ed55b924d4e8878f62a2b9828a764463466cbbaa8cb0622913",
+      "bytes": 466366
+    },
+    {
+      "name": "13-r7-default-replacement-enabled.txt",
+      "sha256": "68019b62306c70e6ec3f5929f7f271a037565b37673c91ceab99d8083f6b7176",
+      "bytes": 14000
+    },
+    {
+      "name": "14-r7-default-recalculated.jpg",
+      "sha256": "0ed87a2db3f4122ce2ec2be0bb3b472eaf2dfa72778a2bb924c9e0f8dc9633a0",
+      "bytes": 389279
+    },
+    {
+      "name": "14-r7-default-recalculated.txt",
+      "sha256": "8a41f0b0070ba3e77dac50be5f3091d84866af3833c0704b7a8a069c1a110365",
+      "bytes": 9461
+    },
+    {
+      "name": "15-r7-monthly-refresh-check.jpg",
+      "sha256": "e8971c4224f522ccd70beb60ea477fb0c2eb534a60a306a8da6e1da6cfef9cb4",
+      "bytes": 380859
+    },
+    {
+      "name": "15-r7-monthly-refresh-check.txt",
+      "sha256": "2f8a4bab3eff003552577b04e47eb74b70d4e0faf150b921c19453aabefb11c0",
+      "bytes": 10892
+    },
+    {
+      "name": "16-r8-default-monthly-current.jpg",
+      "sha256": "f82c9d6fca0a7fd2f34c4b530314dfbd2d408ad90e7c2cb5e88140e06083b35a",
+      "bytes": 332050
+    },
+    {
+      "name": "16-r8-default-monthly-current.txt",
+      "sha256": "c0a5974e7e29ee42412ea7492d133ed67901de06edb72135cc5f931c4d90dc1c",
+      "bytes": 10718
+    },
+    {
+      "name": "17-r8-leave-deduct-seven-hours.jpg",
+      "sha256": "9e276126b17898341f1fcd484830428f63c9fff954b80b2b79b2ce9cc524b756",
+      "bytes": 271742
+    },
+    {
+      "name": "17-r8-leave-deduct-seven-hours.txt",
+      "sha256": "949107ea2d527c0f3801f6d3f65f8b419e9e5a5953b5af451ddc681c1b44b899",
+      "bytes": 25204
+    },
+    {
+      "name": "18-r8-leave-deduct-detail.jpg",
+      "sha256": "4c1433ac1390d252c91f1327ba626e97285337d86a761e77fea545c4c1760da7",
+      "bytes": 346058
+    },
+    {
+      "name": "18-r8-leave-deduct-detail.txt",
+      "sha256": "72e502c688641d94e20cd488bb74c53580ee53bfa8c31714df8cc67e8210ee8b",
+      "bytes": 28274
+    },
+    {
+      "name": "19-r8-punch-required-one-hour.jpg",
+      "sha256": "dfdb8ebbef49e1a649397933afb9cf5df33f7abce4fb21ba3f81b0f934c0b944",
+      "bytes": 273379
+    },
+    {
+      "name": "19-r8-punch-required-one-hour.txt",
+      "sha256": "216a217deb11aa5ce4cb3d98188c2475ea2a4ccae57b67879743283d17d01d9e",
+      "bytes": 25208
+    },
+    {
+      "name": "20-r9-paused-batch-refused.jpg",
+      "sha256": "c2902b5a520de266490bcc4cf96666d92c84f1365de1f9b34ffe5dc8d5e22ac8",
+      "bytes": 379709
+    },
+    {
+      "name": "20-r9-paused-batch-refused.txt",
+      "sha256": "8f183431d9932a1d36950bc0842d5632ff15d88967858b2f970b26fca4626abd",
+      "bytes": 9721
+    },
+    {
+      "name": "21-r9-original-missing-punch-detail.jpg",
+      "sha256": "61349ade971650993a14ebbaf0f350aee4761dd1da577c2f0310e8bf91267ac2",
+      "bytes": 347678
+    },
+    {
+      "name": "21-r9-original-missing-punch-detail.txt",
+      "sha256": "961628ca60bc20c42f3534278212ae1909dac4bbf6f84a5692e6a142aa4b72df",
+      "bytes": 28180
+    },
+    {
+      "name": "22-r9-employee-own-attendance.jpg",
+      "sha256": "9772eedb30c3730129b88978862fc19074e3859777e3eafe24d40431ca669c44",
+      "bytes": 279270
+    },
+    {
+      "name": "22-r9-employee-own-attendance.txt",
+      "sha256": "498c09d7a65e9bf6ff50c795212959012dc998ce8ea54440b87616d68ee0bd80",
+      "bytes": 17556
+    },
+    {
+      "name": "23-r9-employee-approved-leave-retained.jpg",
+      "sha256": "5793684ccd96825c93eb3728e795f038d1798f165da48739b3530fb9bc56b5ab",
+      "bytes": 216472
+    },
+    {
+      "name": "23-r9-employee-approved-leave-retained.txt",
+      "sha256": "9546b57cf3c399dfd729bec029cfe07dc8a78f82d05b18cf0dadae388f64cce1",
+      "bytes": 7644
+    },
+    {
+      "name": "24-r9-employee-settings-denied.jpg",
+      "sha256": "ad4753ee3d82cdfe9869c4c59762f7f9aaa1ab6328d0ad950fa2029fcb84c64c",
+      "bytes": 340463
+    },
+    {
+      "name": "24-r9-employee-settings-denied.txt",
+      "sha256": "f5e468acd680a43495e10f656e089be24a2f65d8606b881fcd605728c57764a0",
+      "bytes": 8692
+    },
+    {
+      "name": "25-r9-employee-exemption-disabled.jpg",
+      "sha256": "fa41ce4a7785f4589c8e603db19e91af1676ee7cf15050dffba93a250ab6fac9",
+      "bytes": 459534
+    },
+    {
+      "name": "25-r9-employee-exemption-disabled.txt",
+      "sha256": "e1c3bde66906ec6a4a95d49c130bc280e29ce3003a60cb8c2ea789c22b0c0fdd",
+      "bytes": 11845
+    },
+    {
+      "name": "26-r9-native-restored.jpg",
+      "sha256": "45f536d716406bfbbc5542272b2694cf22f2daf3dd4c9b1e7a512b6bc15ae5d5",
+      "bytes": 480015
+    },
+    {
+      "name": "26-r9-native-restored.txt",
+      "sha256": "9062f2d28765d274de9d1afd396b155d7c8723b17091ed0150eab1f6897c4765",
+      "bytes": 15384
+    },
+    {
+      "name": "27-r9-native-recalculated.jpg",
+      "sha256": "2b54ea950480f108c49d3b11e318a7cdb60b7fa2db339a4a84b4f07c065c933a",
+      "bytes": 389291
+    },
+    {
+      "name": "27-r9-native-recalculated.txt",
+      "sha256": "cd91da694df587664728c79c095a9df7345742d31862f9f12f34a5c97888ea05",
+      "bytes": 9461
+    },
+    {
+      "name": "28-r9-list-503-disabled.jpg",
+      "sha256": "e0b4f6fd321e4bdcd472ab28667b5af6ffee41fa6c1e5adbf284f12f06eb272e",
+      "bytes": 497751
+    },
+    {
+      "name": "28-r9-list-503-disabled.txt",
+      "sha256": "f1a9bfaef2d6884905f056780cab446a374698fd9d03e855045c22de59c29832",
+      "bytes": 13817
+    },
+    {
+      "name": "29-r9-list-retry-restored.jpg",
+      "sha256": "3103da7c21b5e187ecf4e72db567fbfb38be148f5006a3ffffe3270ad894472d",
+      "bytes": 477860
+    },
+    {
+      "name": "29-r9-list-retry-restored.txt",
+      "sha256": "086738a1360bdb8ef6a9ffad922e623f044f3083204c32e011ce6842f8a65fe0",
+      "bytes": 15384
+    },
+    {
+      "name": "30-r9-new-replacement-ready.jpg",
+      "sha256": "749b78723a69c9442d7324a7dc2a526af62315d555bd6a96f2433da96c3602af",
+      "bytes": 428138
+    },
+    {
+      "name": "30-r9-new-replacement-ready.txt",
+      "sha256": "9d5adef7ac35f9e5cdd35e55c92665e19bc2aaebf3ce39d3cf6b4f706ce66d93",
+      "bytes": 9615
+    },
+    {
+      "name": "31-r9-new-replacement-enabled.jpg",
+      "sha256": "78c7c5c8eeb3e02fcf1c0b588f4f5f9cd7c3c1beedcb6115af7dc6d0bc6114a5",
+      "bytes": 505281
+    },
+    {
+      "name": "31-r9-new-replacement-enabled.txt",
+      "sha256": "a622b911cca877cd3c8559152e9879b70afe7c5a7995233e69d576567b402e9b",
+      "bytes": 15743
+    },
+    {
+      "name": "32-r9-new-replacement-recalculated.jpg",
+      "sha256": "32a7f6deb36e66d5095cbf3b6267ae7e1cd6c44847df49b578ee394260e9d17f",
+      "bytes": 389284
+    },
+    {
+      "name": "32-r9-new-replacement-recalculated.txt",
+      "sha256": "cd91da694df587664728c79c095a9df7345742d31862f9f12f34a5c97888ea05",
+      "bytes": 9461
+    },
+    {
+      "name": "33-r9-new-replacement-monthly-current.jpg",
+      "sha256": "eed91b999b861d821afc37440e140b254357b2d03cc936cc35a06710b85d9e7e",
+      "bytes": 324407
+    },
+    {
+      "name": "33-r9-new-replacement-monthly-current.txt",
+      "sha256": "446f73fbc77f4a4e4851d4e491949a445b8387ed9584424a91d33d3bdedb00de",
+      "bytes": 10626
+    },
+    {
+      "name": "isolation-size-menu.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456
+    }
+  ],
+  "actual_size_100_percent": true,
+  "native_default_save_enable": "R6 preparation",
+  "native_exact_replacement_save_enable_recalculate": "R7",
+  "monthly_default_current": "R8 native refresh",
+  "variant_plans": "R8 normal API preparation; Safari readback",
+  "final_native": "R9新保存方案5明确接替4、启用、90份重算和月报刷新；另有恢复启用、暂停整批拒绝、原卡详情、员工本人和批准请假、管理禁用、503清旧列表/禁保存/重试恢复",
+  "remaining_formal": "PENDING"
+}

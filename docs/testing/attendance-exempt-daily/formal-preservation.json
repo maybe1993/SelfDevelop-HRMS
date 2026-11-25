@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "original_business_tables": 39,
+  "all_existing_fields_unchanged": true,
+  "accounts_unchanged": true,
+  "exempt_config": {
+    "count": 1,
+    "sha256": "82d62b251b0cc4474d025c11658c26a284a513e5150065ce5a82230d85193aa0"
+  },
+  "new_controls": {
+    "attendance_exempt_version": 0,
+    "exempt_execution_version": 0,
+    "exempt_execution_event": 0,
+    "attendance_day_plan": 0,
+    "attendance_day_version": 0,
+    "attendance_day_event": 0,
+    "public_outing_rule_version": 0,
+    "public_outing_approval_effect": 0,
+    "outing_execution_version": 0,
+    "outing_execution_event": 0,
+    "trip_execution_version": 0,
+    "trip_execution_event": 0
+  },
+  "new_fields_populated": {
+    "exempt_result": 0,
+    "exempt_basis": 0,
+    "exempt_summary": 0
+  },
+  "daily_total": 213,
+  "pending_by_month": {
+    "2026-09": 90,
+    "2026-10": 93,
+    "2026-11": 30
+  },
+  "formal_recalculation": false,
+  "raw_rows_exported": false
+}

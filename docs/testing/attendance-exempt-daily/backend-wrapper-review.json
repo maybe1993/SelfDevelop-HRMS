@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "application_test_runner": "PASS",
+  "wrapper_status": "FAILED",
+  "wrapper_exit": 127,
+  "original_exit_preserved": true,
+  "full_modes_each": 1802,
+  "health_payroll_cleanup_complete": true,
+  "application_image": "sha256:6fdf87dd3a318b778572dfea0e1b70c7ef3aa41da4797dea905c6f79b0b00897",
+  "explanation": "外层等待测试期间，同名辅助脚本被R10准备重写，返回后产生非测试命令1；完整独立测试脚本及报告均已完成，未将127改写成0。按原始完整报告、两模式日志和无残留资源逐项复核发布。",
+  "evidence": {
+    "backend-tests.txt": "fa117541326bd9cf4d66e7d04466bcdd8f4c24feab16fa12de4007f1d4adc1f3",
+    "backend-driver.txt": "cf704302ceb75b2e438b9560724ccbbbcbaaf8d11514edb4788bf0c4a58f4e45",
+    "backend-tests.exit": "743c7850cccfba5e53a9002663ec1ddd1079315a98bdbfdde10e6044f56abefe",
+    "api-tests.json": "ad68dd31c64235fab1874e09abe504d52afa8ecf2b4ecedfdb945cabeddf1d95",
+    "helpers/full-tests.sh": "df297933f3b47e0ed86ff59415887a2007c0b0bd3af2d65d2bc9cefb4a7849b8"
+  }
+}
