@@ -1,3 +1,4 @@
+import { attendanceDisplay } from '../utils/attendance'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 /**
  * 考勤日报（W12 用户反馈⑫⑬，原「考勤记录总表」升级）。
@@ -21,7 +22,7 @@ import {
   type SpecialRecordRow,
 } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
-import { formatDuration } from '../utils/attendance'
+import { formatDuration, attendanceExceptionText } from '../utils/attendance'
 
 function selectionClock(minute: number) {
   return `${minute >= 1440 ? '次日 ' : ''}${String(Math.floor((minute % 1440) / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
@@ -120,7 +121,7 @@ export default function AttendanceRecordsPage() {
         || new Set(res.items.map(r => r.id)).size !== res.items.length) {
         throw new Error('本页记录不完整或已变化，请刷新后重试')
       }
-      if (tab === 'daily') setRows(res.items as RecordRow[])
+      if (tab === 'daily') setRows((res.items as RecordRow[]).map(attendanceDisplay))
       else setSpecials(res.items as unknown as SpecialRecordRow[])
       setTotal(res.total)
       if (freshness) setPending(freshness)
@@ -143,7 +144,7 @@ export default function AttendanceRecordsPage() {
     try {
       const d = await schedulingApi.recordDetail(id)
       if (currentQuery.current !== key || sequence !== detailSequence.current) return
-      setDetail(d)
+      setDetail({ ...d, record: attendanceDisplay(d.record) })
       setDetailOpen(true)
     } catch (e) {
       if (currentQuery.current === key && sequence === detailSequence.current) setError(e)
@@ -204,7 +205,8 @@ export default function AttendanceRecordsPage() {
       render: (v: string | null) => v ?? '-' },
     { title: '标准工时', dataIndex: 'standard_minutes', width: 90, align: 'right',
       render: (v: number) => fmtMin(v) },
-    { title: '实际工时', dataIndex: 'actual_minutes', width: 90, align: 'right',
+    { title: '原打卡工时', key: 'raw', width: 90, render: (_, r) => r.raw_attendance ? fmtMin(r.raw_attendance.actual_minutes) : '—' },
+    { title: '考勤出勤', dataIndex: 'actual_minutes', width: 90, align: 'right',
       render: (v: number) => fmtMin(v) },
     { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
     { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
@@ -360,13 +362,15 @@ export default function AttendanceRecordsPage() {
               items={[
                 { key: 'shift', label: '班次', children: detail.record.shift_name ?? '-' },
                 { key: 'dept', label: '部门', children: detail.record.department_name ?? '-' },
+                ...(detail.record.raw_attendance ? [{ key: 'raw', label: '原打卡工时与异常', children: `${formatDuration(detail.record.raw_attendance.actual_minutes)}；${attendanceExceptionText(detail.record.raw_attendance)}。已按明确豁免方案另算考勤，工资口径不变。` }] : []),
                 { key: 'std', label: '标准工时', children: formatDuration(detail.record.standard_minutes) },
-                { key: 'act', label: '实际工时', children: formatDuration(detail.record.actual_minutes) },
+                { key: 'act', label: '考勤出勤', children: formatDuration(detail.record.actual_minutes) },
                 { key: 'ot', label: '加班合计', children: formatDuration(
                     detail.record.workday_ot_minutes
                     + detail.record.restday_ot_minutes
                     + detail.record.holiday_ot_minutes) },
-                { key: 'leave', label: '请假时长', children: fmtMin(detail.record.leave_minutes) },
+                { key: 'leave', label: detail.record.attendance_result ? '仍扣出勤的请假' : '请假时长', children: fmtMin(detail.record.leave_minutes) },
+                ...(detail.record.attendance_result ? [{ key: 'exempt-full', label: '豁免后结果', children: detail.record.attendance_result.rest_day ? '休息班，不补工时' : detail.record.attendance_result.is_full_attendance ? '按排班全勤' : '未达到排班全勤' }] : []),
                 ...(detail.record.punch_selection_basis ?? []).map(card => ({
                   key: `normal-selection-${card.side}`, label: '普通出勤选卡',
                   children: formatPunchSelection(card),

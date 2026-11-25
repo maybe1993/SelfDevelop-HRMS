@@ -141,16 +141,18 @@ async def my_attendance_summary(
     changes = await events(db, [emp.id], start, end)
     from app.services.attendance_inputs import signatures
     current_inputs,_,current_assignments,current_outings,current_trips=await signatures(db,[emp.id],start,end,with_assignments=True,with_outing=True,with_trip=True)
-    late_minutes = sum(r.late_minutes or 0 for r in rows)
-    early_minutes = sum(r.early_leave_minutes or 0 for r in rows)
+    from app.services.exempt_attendance_result import display,payload as exempt_payload
+    attendance_values=[display(r) for r in rows]
     ot_minutes = (
         sum(r.workday_ot_minutes or 0 for r in rows)
         + sum(r.restday_ot_minutes or 0 for r in rows)
         + sum(r.holiday_ot_minutes or 0 for r in rows)
     )
-    absent_days = sum(1 for r in rows if r.is_absent)
-    missing = sum(1 for r in rows if r.is_missing_punch)
-    worked_days = sum(1 for r in rows if (r.actual_minutes or 0) > 0)
+    late_minutes = sum(r['late_minutes'] or 0 for r in attendance_values)
+    early_minutes = sum(r['early_leave_minutes'] or 0 for r in attendance_values)
+    absent_days = sum(1 for r in attendance_values if r['is_absent'])
+    missing = sum(1 for r in attendance_values if r['is_missing_punch'])
+    worked_days = sum(1 for r in attendance_values if (r['actual_minutes'] or 0) > 0)
 
     from app.services.attendance_locks import employee_periods
     locked_periods = await employee_periods(db, emp.id, start, end)
@@ -172,6 +174,7 @@ async def my_attendance_summary(
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
+            "attendance_result": exempt_payload(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
             "trip_message": "单列记录，尚未并入出勤与工资" if r.trip_minutes is not None else None,

@@ -82,7 +82,7 @@ async def full(preview_sample):
 async def business(s):
  out=[]
  for m in [LeaveRecord,LeaveUsage,LeaveQuota,DailyAttendance,PunchRecord,AttendanceChange,FlowInstance,FlowNodeInstance,FlowActionLog,PayrollTask,PayrollDetail]:
-  rows=(await s.db.scalars(select(m).order_by(*m.__table__.primary_key.columns))).all();out.append(json.dumps([{c.name:getattr(r,c.name) for c in m.__table__.columns} for r in rows],default=str,sort_keys=True))
+  rows=(await s.db.scalars(select(m).order_by(*m.__table__.primary_key.columns).execution_options(populate_existing=True))).all();out.append(json.dumps([{c.name:getattr(r,c.name) for c in m.__table__.columns} for r in rows],default=str,sort_keys=True))
  return out
 
 @pytest.mark.asyncio

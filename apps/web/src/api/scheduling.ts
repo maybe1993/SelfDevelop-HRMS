@@ -68,6 +68,8 @@ export interface LeaveTypeConfig {
 }
 
 export interface DailyAttendance {
+  attendance_result?: import('../utils/attendance').ExemptAttendanceResult | null
+  raw_attendance?: import('../utils/attendance').ExemptAttendanceResult
   needs_recalculation?: boolean
   recalculation_message?: string | null
   id: number
@@ -89,6 +91,8 @@ export interface DailyAttendance {
 
 /** W11：全员考勤记录行 */
 export interface RecordRow {
+  attendance_result?: import('../utils/attendance').ExemptAttendanceResult | null
+  raw_attendance?: import('../utils/attendance').ExemptAttendanceResult
   outing_minutes?: number | null
   trip_minutes?: number | null
   needs_recalculation?: boolean
@@ -307,6 +311,8 @@ export interface OvertimeRuleWriteBody {
 }
 
 export interface MonthlyReportRow {
+  attendance_result?: { actual_days: number; late_minutes: number; early_leave_minutes: number; absent_days: number; missing_punch_days: number } | null
+  raw_actual_days?: number
   needs_refresh?: boolean
   refresh_message?: string | null
   employee_id: number

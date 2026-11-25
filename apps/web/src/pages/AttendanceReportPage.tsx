@@ -61,7 +61,7 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
     try {
       if (view === 'monthly') {
         const res = await schedulingApi.monthlyReport(period, keyword || undefined)
-        setRows(res.items)
+        setRows(res.items.map(r => r.attendance_result ? { ...r, ...r.attendance_result, raw_actual_days: r.actual_days } : r))
       } else {
         const qs = new URLSearchParams({ year: String(year) })
         if (keyword) qs.set('keyword', keyword)
@@ -115,7 +115,8 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
     { title: '部门', dataIndex: 'department_name', width: 100,
       render: (v: string | null) => v ?? '-' },
     { title: '应出勤(天)', dataIndex: 'should_come_days', width: 90, align: 'right' },
-    { title: '实际出勤(天)', dataIndex: 'actual_days', width: 100, align: 'right',
+    { title: '原口径出勤(天)', key: 'raw', width: 100, render: (_, r) => r.raw_actual_days == null ? '—' : r.raw_actual_days.toFixed(1) },
+    { title: '考勤出勤(天)', dataIndex: 'actual_days', width: 100, align: 'right',
       render: (v: number) => <Text strong>{v}</Text> },
     { title: '工作日加班', key: 'wdot', width: 100, align: 'right',
       render: (_, r) => fmtMin(r.workday_ot_minutes) },

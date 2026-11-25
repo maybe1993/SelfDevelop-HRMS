@@ -135,3 +135,15 @@ export function summarize(rows: {
     missingDays: rows.filter((r) => r.is_missing_punch).length,
   }
 }
+
+/** 展示豁免后的考勤，同时保留API原字段供详情核对。 */
+export type ExemptAttendanceResult = { standard_minutes: number; actual_minutes: number; late_minutes: number; early_leave_minutes: number; is_absent: boolean; is_missing_punch: boolean; exceptions: string | null; leave_minutes: number; is_full_attendance?: boolean; rest_day?: boolean }
+export function attendanceDisplay<T extends object>(row: T & { attendance_result?: ExemptAttendanceResult | null }): T & { raw_attendance?: ExemptAttendanceResult } {
+  return row.attendance_result ? { ...row, ...row.attendance_result, raw_attendance: row as unknown as ExemptAttendanceResult } : row
+}
+
+/** 原始异常须同时核对结构字段，旧字符串可能没有缺卡标签。 */
+export function attendanceExceptionText(row: ExemptAttendanceResult): string {
+  const keys = [...(row.exceptions?.split(',') ?? []), ...(row.is_absent ? ['absent'] : []), ...(row.is_missing_punch ? ['missing_punch'] : []), ...(row.late_minutes > 0 ? ['late'] : []), ...(row.early_leave_minutes > 0 ? ['early'] : [])]
+  return parseExceptions([...new Set(keys)].join(',')).map(t => t.text).join('、') || '无异常'
+}

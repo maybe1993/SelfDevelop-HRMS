@@ -40,7 +40,7 @@ async def protect(db, employee_ids, start, end, *, neighbors=False):
                 for day in (date.fromordinal(max(date.min.toordinal(), start.toordinal()-1)),
                             date.fromordinal(min(date.max.toordinal(), end.toordinal()+1))):
                     if row.start_date <= day <= row.end_date:
-                        for scene in ('schedule', 'punch', 'leave_attendance', 'overtime_approval'):
+                        for scene in ('schedule', 'punch', 'leave_attendance', 'overtime_approval', 'exempt'):
                             try:
                                 if day_policy_rules.choose(policies, employees[eid], day, scene):
                                     hit = True

@@ -76,3 +76,5 @@ from .outing_execution import OutingExecutionVersion, OutingExecutionEvent
 from .trip_execution import TripExecutionVersion, TripExecutionEvent
 
 from .exempt_version import AttendanceExemptVersion
+
+from .exempt_execution import ExemptExecutionVersion,ExemptExecutionEvent

@@ -13,12 +13,13 @@ from datetime import date, datetime, timezone, timedelta
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, case
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.services.employee_access import employee_access
 from app.services.scheduling import required_schedule_gaps
 from app.services.leave_work_minutes import leave_minutes_for_shift, split_work_break, work_intervals
+from app.services.exempt_attendance_result import payload as exempt_payload
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import (
     AttendanceImportBatch,
@@ -447,6 +448,11 @@ async def recalculate(
     for (eid,day),value in trip_results.items():
         if value.get('error'):
             raise NotFound(f'{day}员工#{eid}出差计时待核对：{value["error"]}。本次整批未重算')
+    from app.services.exempt_execution import context as exempt_context
+    try:exempt_results=await exempt_context(db,employee_ids,payload.start_date,payload.end_date)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound(f'豁免考勤无法核对：{exc}。本次整批未重算') from None
+    for (eid,day),value in exempt_results.items():
+        if value.get('error'):raise NotFound(f'{day}员工#{eid}豁免考勤待核对：{value["error"]}。本次整批未重算')
     computed = 0
     calculations = []
     for emp in employees:
@@ -495,7 +501,10 @@ async def recalculate(
             calculations.append((emp, day, shift_row, result, ot_basis, assignment_basis, selection))
 
     for emp, day, shift_row, result, ot_basis, assignment_basis, selection in calculations:
+        from app.services.exempt_attendance_result import calculate as exempt_calculate
+        exempt_result,exempt_basis=exempt_calculate(result,exempt_results.get((emp.id,day)))
         stmt = pg_insert(DailyAttendance).values(
+            exempt_result=exempt_result,exempt_basis=exempt_basis,
             basis_event_id=revision(basis_changes, emp.id, day),
             input_signature=input_signatures[(emp.id,day)],
             calculated_at=datetime.now(timezone.utc),
@@ -526,6 +535,8 @@ async def recalculate(
         stmt = stmt.on_conflict_do_update(
             index_elements=["employee_id", "work_date"],
             set_={
+                "exempt_result": stmt.excluded.exempt_result,
+                "exempt_basis": stmt.excluded.exempt_basis,
                 "trip_minutes": stmt.excluded.trip_minutes,
                 "trip_basis": stmt.excluded.trip_basis,
                 "outing_minutes": stmt.excluded.outing_minutes,
@@ -615,6 +626,7 @@ async def list_daily(
                 "work_date": r.work_date.isoformat(),
                 "standard_minutes": r.standard_minutes,
                 "actual_minutes": r.actual_minutes,
+            "attendance_result": exempt_payload(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
                 "workday_ot_minutes": r.workday_ot_minutes,
@@ -667,9 +679,8 @@ async def list_all_records(
         cond.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
 
     if exception_only:
-        cond.append(or_(DailyAttendance.is_absent.is_(True), DailyAttendance.is_missing_punch.is_(True),
-                        DailyAttendance.late_minutes > 0, DailyAttendance.early_leave_minutes > 0,
-                        (DailyAttendance.exceptions.isnot(None) & (DailyAttendance.exceptions != ""))))
+        value=DailyAttendance.exempt_result
+        cond.append(or_(func.coalesce(value['is_absent'].as_boolean(),DailyAttendance.is_absent),func.coalesce(value['is_missing_punch'].as_boolean(),DailyAttendance.is_missing_punch),func.coalesce(value['late_minutes'].as_integer(),DailyAttendance.late_minutes)>0,func.coalesce(value['early_leave_minutes'].as_integer(),DailyAttendance.early_leave_minutes)>0,case((value.is_not(None),func.coalesce(value['exceptions'].as_string(),'')),else_=func.coalesce(DailyAttendance.exceptions,''))!=''))
 
     total = (
         await db.execute(
@@ -707,6 +718,7 @@ async def list_all_records(
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
+            "attendance_result": exempt_payload(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
             "workday_ot_minutes": r.workday_ot_minutes,
@@ -720,25 +732,7 @@ async def list_all_records(
             "exceptions": r.exceptions,
         })
 
-    total_filtered = total
-    if exception_only:
-        # 精确过滤后的总数（异常记录通常远少于全量）
-        all_rows = (
-            await db.execute(
-                select(
-                    DailyAttendance.is_absent, DailyAttendance.is_missing_punch,
-                    DailyAttendance.late_minutes, DailyAttendance.early_leave_minutes,
-                    DailyAttendance.exceptions,
-                )
-                .join(Employee, Employee.id == DailyAttendance.employee_id)
-                .where(*cond)
-            )
-        ).all()
-        total_filtered = sum(
-            1 for r in all_rows
-            if r[0] or r[1] or r[2] or r[3] or r[4]
-        )
-    return {"total": total_filtered, "items": items}
+    return {"total": total, "items": items}
 
 
 # ---------- W12 用户反馈⑫⑬：考勤记录分类 + 考勤日报 ----------
@@ -896,6 +890,7 @@ async def daily_record_detail(
             "shift_name": shift.name if shift else None,
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
+            "attendance_result": exempt_payload(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
             "workday_ot_minutes": r.workday_ot_minutes,
@@ -907,6 +902,7 @@ async def daily_record_detail(
             "is_absent": r.is_absent,
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
+            "exempt_basis": r.exempt_basis,
             "outing_basis": r.outing_basis,
             "trip_basis": r.trip_basis,
             "overtime_basis": r.overtime_basis,

@@ -1,3 +1,4 @@
+import { attendanceDisplay } from '../utils/attendance'
 /**
  * 考勤工作台：班次管理 + 月度考勤总览。
  *
@@ -66,7 +67,7 @@ export default function AttendanceWorkbenchPage() {
       if (!isCurrent()) return
       setPendingCount(freshness.pending_count)
       setShifts(shiftList)
-      setRows(daily)
+      setRows(daily.map(attendanceDisplay))
       setLoadedRange(rangeKey)
     } catch (e) {
       if (isCurrent()) setError(e)
@@ -127,7 +128,8 @@ export default function AttendanceWorkbenchPage() {
   const columns: ColumnsType<DailyAttendance> = [
     { title: '日期', dataIndex: 'work_date', width: 120 },
     { title: '标准工时', dataIndex: 'standard_minutes', width: 100, render: formatDuration },
-    { title: '实际出勤', dataIndex: 'actual_minutes', width: 100, render: formatDuration },
+    { title: '原打卡工时', key: 'raw', width: 100, render: (_, r) => r.raw_attendance ? formatDuration(r.raw_attendance.actual_minutes) : '—' },
+    { title: '考勤出勤', dataIndex: 'actual_minutes', width: 100, render: formatDuration },
     {
       title: '工作日加班',
       dataIndex: 'workday_ot_minutes',

@@ -58,7 +58,12 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
     except (ValueError,TypeError,KeyError,AttributeError) as exc:
         trips={(eid,start+timedelta(days=i)):{'error':'出差计时方案无法核对','token':digest([TRIP_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
     trip_tokens={key:[TRIP_POLICY,value['token']] for key,value in trips.items()}
-    active=set(schedule_map)|set(punch_map)|set(public_tokens)|set(trip_tokens)
+    from app.services.exempt_execution import context as exempt_context,POLICY as EXEMPT_POLICY
+    try:exempts=await exempt_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        exempts={(eid,start+timedelta(days=i)):{'error':'豁免考勤方案无法核对','token':digest([EXEMPT_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    exempt_tokens={key:[EXEMPT_POLICY,value['token']] for key,value in exempts.items()}
+    active=set(schedule_map)|set(punch_map)|set(public_tokens)|set(trip_tokens)|set(exempt_tokens)
     out={}
     day=start
     while day<=end:
@@ -71,6 +76,7 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
             if key in assignments:parts.append(assignments[key])
             if key in public_tokens:parts.append(public_tokens[key])
             if key in trip_tokens:parts.append(trip_tokens[key])
+            if key in exempt_tokens:parts.append(exempt_tokens[key])
             out[key]=digest(parts)
         day+=timedelta(days=1)
     if with_trip:
@@ -86,8 +92,15 @@ async def month_snapshot(db, employee_id, start, end):
     leaves=(await db.execute(select(LeaveRecord).where(LeaveRecord.employee_id==employee_id,
         LeaveRecord.status=='approved',LeaveRecord.start_date<=end,LeaveRecord.end_date>=start
     ).order_by(LeaveRecord.id).execution_options(populate_existing=True))).scalars().all()
-    return {'version':1,'attendance':attendance,'leaves':digest([
+    result={'version':1,'attendance':attendance,'leaves':digest([
         [r.id,r.leave_type,r.start_date,r.end_date,r.start_minute,r.end_minute,str(Decimal(str(r.leave_days)).normalize())] for r in leaves])}
+    from app.models.attendance import DailyAttendance
+    from app.services.exempt_attendance_result import month_summary
+    rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==employee_id,DailyAttendance.work_date.between(start,end)))).all()
+    value=month_summary(rows)
+    if value is not None:result['exempt_summary_digest']=digest(value)
+    return result
+
 
 
 async def month_status(db,row,start,end):
@@ -96,6 +109,8 @@ async def month_status(db,row,start,end):
         return '旧月报未保存计算依据，请先重算考勤，再刷新月报'
     try:current=await month_snapshot(db,row.employee_id,start,end)
     except AttendanceInputError as exc:return str(exc)
+    from app.services.exempt_attendance_result import month_payload
+    if ('exempt_summary_digest' in current or getattr(row,'exempt_summary',None) is not None) and month_payload(row) is None:return '豁免后的月报结果无法核对，请刷新月报'
     if current!=row.input_snapshot:
         return '考勤或请假资料已变化，请刷新月报'
     return None

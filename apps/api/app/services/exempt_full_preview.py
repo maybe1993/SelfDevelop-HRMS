@@ -16,7 +16,7 @@ from app.services.punch_selection import from_record,regular_selection
 from app.services.attendance_calc import pair_punches
 from app.services.public_outing_preview import verify_leave,rough
 
-ALGORITHM='exempt-full-preview-v1'
+ALGORITHM='exempt-full-preview-v2'
 MESSAGE='全勤候选只供核对，尚未启用豁免；不改日报、原卡、请假申请、额度、月报或工资，不生成加班。'
 
 def intersect(left,right):
@@ -35,7 +35,7 @@ def candidate(day,shift,cards,leaves,policy):
         else:deduct+=span
     all_spans=intersect(work,all_spans);exempt=intersect(work,exempt);deduct=intersect(work,deduct)
     if intersect(exempt,deduct):raise ValueError('豁免与未豁免假别的请假重叠，请先核对，不推定处理顺序')
-    selected=[];selection=[];punch=[];missing=False
+    selected=[];selection=[];punch=[];missing=False;a=b=None
     if policy['punch_exempt']:
         accepted=subtract(work,deduct)
     else:
@@ -44,24 +44,27 @@ def candidate(day,shift,cards,leaves,policy):
         required=subtract(work,all_spans)
         missing=bool(required) and (a is None or b is None)
         if a is not None and b is not None:
-            if not 0<=a<b<=2880:raise ValueError('打卡区间无法核对，请先核对原卡')
+            if shift.is_cross_day and b<a:b+=1440
+            if not 0<=a<b<=min(2880,a+1440):raise ValueError('打卡区间无法核对，请先核对原卡')
             punch=intersect(work,[(a,b)])
         accepted=merge(subtract(punch,all_spans)+exempt)
     net=minutes(work);count=minutes(accepted)
-    return dict(scheduled_minutes=net,approved_leave_minutes=minutes(all_spans),exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deduct),punch_work_minutes=minutes(punch) if not policy['punch_exempt'] else None,candidate_minutes=count,full_attendance_candidate=net>0 and count==net,rest_day=net==0,missing_punch=missing,intervals=dict(work=work,exempt_leave=exempt,deducted_leave=deduct,accepted=accepted),selected_card_ids=[r.record_id for r in selected],selection_basis=selection)
+    return dict(scheduled_minutes=net,approved_leave_minutes=minutes(all_spans),exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deduct),punch_work_minutes=minutes(punch) if not policy['punch_exempt'] else None,candidate_minutes=count,full_attendance_candidate=net>0 and count==net,rest_day=net==0,missing_punch=missing,intervals=dict(work=work,exempt_leave=exempt,deducted_leave=deduct,accepted=accepted),punch_bounds=[a,b],selected_card_ids=[r.record_id for r in selected],selection_basis=selection)
 
-async def preview(db,version_id,expected_digest,day_version_id,expected_day_digest,employee_ids,start_date,end_date):
+async def preview(db,version_id,expected_digest,day_version_id,expected_day_digest,employee_ids,start_date,end_date,*,locking=True):
     if start_date<=date.min+timedelta(days=2) or end_date>=date.max-timedelta(days=2) or not 0<=(end_date-start_date).days<=30:raise ValueError('请选择最多31天的有效排班日期')
-    chosen=exempt_versions.ids(employee_ids);await lock_sources(db)
-    await exempt_versions.catalog(db,lock=True)
+    chosen=exempt_versions.ids(employee_ids)
+    if locking:await lock_sources(db)
+    await exempt_versions.catalog(db,lock=locking)
     version=await db.get(AttendanceExemptVersion,version_id,populate_existing=True)
     if version is None:raise ValueError('所选豁免核对版本不存在')
     exempt_versions.verify(version)
     if version.digest!=expected_digest or version.attendance_policy is None:raise ValueError('请选择带明确全勤参数的核对版本；旧版本不能自动升级')
     if not set(chosen)<=set(version.employee_ids) or not version.effective_from<=start_date<=end_date<=version.effective_to:raise ValueError('员工或日期超出所选核对版本，不会自动裁切')
     from app.models.attendance import AttendanceExempt
-    await db.scalar(select(AttendanceExempt).where(AttendanceExempt.id==version.source_id).with_for_update(read=True).execution_options(populate_existing=True))
-    await exempt_versions.references(db,version.snapshot,version.employee_ids,lock=True)
+    source_query=select(AttendanceExempt).where(AttendanceExempt.id==version.source_id).execution_options(populate_existing=True)
+    await db.scalar(source_query.with_for_update(read=True) if locking else source_query)
+    await exempt_versions.references(db,version.snapshot,version.employee_ids,lock=locking)
     state,_=await exempt_versions.state(db,version)
     if state!='review_only':raise ValueError('原设置、假别或人员资料已变化，请重新核对并另存版本')
     plan=await db.get(AttendanceDayVersion,day_version_id,populate_existing=True)

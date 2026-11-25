@@ -67,6 +67,8 @@ def revision(changes, employee_id, day):
 
 
 def row_status(row, changes, inputs=None, assignments=None, outings=None, trips=None):
+    from app.services.exempt_attendance_result import invalid
+    if invalid(row):return '豁免处理后的考勤结果或依据无法核对，请重新计算'
     if row.basis_event_id is None:
         return '旧考勤尚未核对计算依据，请重新计算'
     if row.basis_event_id != revision(changes, row.employee_id, row.work_date):
@@ -74,7 +76,7 @@ def row_status(row, changes, inputs=None, assignments=None, outings=None, trips=
     if row.input_signature is None:
         return '旧考勤尚未核对输入资料，请重新计算'
     if inputs is not None and row.input_signature != inputs.get((row.employee_id,row.work_date)):
-        return '排班、班次、节假日、打卡或计算规则已变化，请重新计算考勤'
+        return '排班、班次、节假日、打卡、豁免或计算规则已变化，请重新计算考勤'
     if assignments is not None:
         expected=assignments.get((row.employee_id,row.work_date))
         actual=getattr(row,'day_ownership_basis',None)

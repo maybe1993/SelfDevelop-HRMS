@@ -17,6 +17,8 @@ export interface MyAttendanceSummary {
     ot_hours: number
   }
   days: {
+    attendance_result?: import('../utils/attendance').ExemptAttendanceResult | null
+    raw_attendance?: import('../utils/attendance').ExemptAttendanceResult
     needs_recalculation?: boolean
     work_date: string
     standard_minutes: number | null

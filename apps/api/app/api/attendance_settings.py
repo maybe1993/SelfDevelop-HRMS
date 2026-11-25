@@ -869,10 +869,15 @@ async def create_exempt(payload: ExemptIn, db: DbSession, principal: CurrentPrin
 @router.put("/exempts/{exempt_id}")
 async def update_exempt(exempt_id: int, payload: ExemptIn, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(AttendanceExempt, exempt_id, with_for_update=True)
     if row is None:
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
+    from app.services.exempt_execution import protect_source
+    try:await protect_source(db,exempt_id)
+    except ValueError as exc:raise NotFound(str(exc)) from None
     await validate_settings_people(db, principal, payload)
     duplicate = await db.scalar(select(AttendanceExempt.id).where(
         AttendanceExempt.id != exempt_id,
@@ -889,16 +894,21 @@ async def update_exempt(exempt_id: int, payload: ExemptIn, db: DbSession, princi
     except IntegrityError:
         await db.rollback()
         raise NotFound("该员工/部门已在豁免名单中")
-    return {"id": exempt_id, "message": "考勤豁免设置已更新，尚未用于日报计算。"}
+    return {"id": exempt_id, "message": "考勤豁免设置已更新；已引用的方案须重新核对，旧考勤保留。"}
 
 
 @router.delete("/exempts/{exempt_id}")
 async def delete_exempt(exempt_id: int, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
-    row = await db.get(AttendanceExempt, exempt_id)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
+    row = await db.get(AttendanceExempt, exempt_id, with_for_update=True)
     if row is None:
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
+    from app.services.exempt_execution import protect_source
+    try:await protect_source(db,exempt_id,deleting=True)
+    except ValueError as exc:raise NotFound(str(exc)) from None
     await db.delete(row)
     await db.commit()
     return {"message": "考勤豁免已移除。"}

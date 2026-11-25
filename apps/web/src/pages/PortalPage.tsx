@@ -1,3 +1,4 @@
+import { attendanceDisplay } from '../utils/attendance'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
 /**
@@ -211,7 +212,7 @@ export default function PortalPage() {
         portalApi.training(),
         portalApi.trainingCatalog(),
       ])
-      setAtt(a)
+      setAtt({ ...a, days: a.days.map(attendanceDisplay) })
       setTodos(td)
       setRequests(rq)
       setPayslips(ps)
@@ -589,6 +590,7 @@ export default function PortalPage() {
   const attColumns: ColumnsType<MyAttendanceSummary['days'][number]> = [
     { title: '日期', dataIndex: 'work_date', width: 100,
       render: (v: string) => dayjs(v).format('MM-DD ddd') },
+    { title: '原打卡工时(小时)', key: 'raw', width: 120, render: (_, d) => d.raw_attendance ? (d.raw_attendance.actual_minutes / 60).toFixed(1) : '—' },
     { title: '出勤(小时)', dataIndex: 'actual_minutes', width: 100,
       render: (v: number | null) => (v ? (v / 60).toFixed(1) : '-') },
     { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
@@ -599,6 +601,7 @@ export default function PortalPage() {
       title: '异常', key: 'exc',
       render: (_, d) => d.needs_recalculation ? <Tag color="orange">考勤待更新</Tag> : (
         <Space size={4} wrap>
+          {d.attendance_result && <Tag color="blue">已按豁免处理</Tag>}
           {d.is_absent && <Tag color="red">旷工</Tag>}
           {d.is_missing_punch && <Tag color="orange">缺卡</Tag>}
           {(d.late_minutes ?? 0) > 0 && <Tag color="orange">迟到{d.late_minutes}分</Tag>}

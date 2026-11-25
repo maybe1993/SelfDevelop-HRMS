@@ -582,6 +582,9 @@ async def create_leave_type(
 ) -> dict:
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+    from app.services.exempt_execution import protect_catalog as protect_source
+    try:await protect_source(db)
+    except ValueError as exc:raise NotFound(str(exc)) from None
     exists = (
         await db.execute(select(LeaveType).where(LeaveType.key == payload.key))
     ).scalar_one_or_none()
@@ -619,9 +622,15 @@ async def update_leave_type(
     """修改假期类型（名称/计薪/额度/单位/规则等）。编码不可改（被请假记录引用）。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(LeaveType, type_id)
     if row is None:
         raise NotFound("假期类型不存在")
+    if row.status=='active' and row.name!=payload.name:
+        from app.services.exempt_execution import protect_catalog as protect_source
+        try:await protect_source(db)
+        except ValueError as exc:raise NotFound(str(exc)) from None
     if row.key != payload.key:
         other = (
             await db.execute(select(LeaveType).where(LeaveType.key == payload.key))
@@ -664,9 +673,15 @@ async def delete_leave_type(
     """停用假期类型。已有请假记录引用时只能停用，不能物理删除。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(LeaveType, type_id)
     if row is None:
         raise NotFound("假期类型不存在")
+    if row.status=='active':
+        from app.services.exempt_execution import protect_catalog as protect_source
+        try:await protect_source(db)
+        except ValueError as exc:raise NotFound(str(exc)) from None
     in_use = (
         await db.execute(
             select(func.count(LeaveRecord.id)).where(LeaveRecord.leave_type == row.key)
@@ -913,6 +928,7 @@ async def monthly_report(
         .where(*conds)
         .order_by(Employee.employee_no)
     )).all()
+    from app.services.exempt_attendance_result import month_payload as month_exempt_payload
     from app.services.attendance_inputs import month_status
     from app.services.leave_quota import period_bounds
     start,end=period_bounds(period)
@@ -928,6 +944,7 @@ async def monthly_report(
             "period": s.period,
             "should_come_days": float(s.should_come_days),
             "actual_days": float(s.actual_days),
+            "attendance_result": month_exempt_payload(s),
             "workday_ot_minutes": s.workday_ot_minutes,
             "restday_ot_minutes": s.restday_ot_minutes,
             "holiday_ot_minutes": s.holiday_ot_minutes,
@@ -1023,6 +1040,8 @@ async def generate_monthly_report(
     for a in agg.values():
         a["actual_days"] = round(a["act"] / daily_work_minutes, 1)
 
+    from app.services.exempt_attendance_result import month_summary
+    effective_summaries={eid:month_summary([r for r in day_rows if r.employee_id==eid]) for eid in target_ids}
     # 按假别请假天数
     leave_days: dict[int, dict[str, float]] = {}
     for lv in leave_rows:
@@ -1051,6 +1070,7 @@ async def generate_monthly_report(
         ld = json.dumps(leave_days.get(emp_id, {}), ensure_ascii=False)
         stmt = pg_insert(AttendanceMonthSummary).values(
             input_snapshot=report_snapshots[emp_id],
+            exempt_summary=effective_summaries.get(emp_id),
             employee_id=emp_id, period=period,
             should_come_days=Decimal(str(a.get("should", 0))),
             actual_days=Decimal(str(a.get("actual_days", 0))),
@@ -1066,6 +1086,7 @@ async def generate_monthly_report(
         ).on_conflict_do_update(
             index_elements=["employee_id", "period"],
             set_={
+                "exempt_summary": pg_insert(AttendanceMonthSummary).excluded.exempt_summary,
                 "input_snapshot": pg_insert(AttendanceMonthSummary).excluded.input_snapshot,
                 "calculated_at": pg_insert(AttendanceMonthSummary).excluded.calculated_at,
                 "should_come_days": pg_insert(AttendanceMonthSummary).excluded.should_come_days,

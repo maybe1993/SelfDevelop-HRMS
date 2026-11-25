@@ -1,0 +1,20 @@
+import { App } from 'antd'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { beforeEach, afterEach, it, expect, vi } from 'vitest'
+import PortalPage from '../pages/PortalPage'
+import { api } from '../api/client'
+vi.mock('../api/client', async () => ({ ...await vi.importActual<typeof import('../api/client')>('../api/client'), api: { get: vi.fn(), post: vi.fn() } }))
+let day: Record<string, unknown>
+beforeEach(() => {
+ day = { work_date: '2026-11-02', standard_minutes: 480, actual_minutes: 300, outing_minutes: null, trip_minutes: 90, ot_minutes: 0, late_minutes: 0, early_leave_minutes: 180, is_absent: false, is_missing_punch: false, exceptions: 'early_leave', needs_recalculation: false }
+ vi.mocked(api.get).mockImplementation(async path => path.includes('/attendance/summary') ? { period: '2026-11', summary: { worked_days: 1, absent_days: 0, missing_punch_days: 0, late_minutes: 0, early_leave_minutes: 180, ot_hours: 0 }, days: [day] } : path.includes('/capabilities') ? { items: [] } : [])
+})
+afterEach(() => { cleanup(); vi.resetAllMocks() })
+async function openAttendance() { render(<App><PortalPage /></App>); fireEvent.click(await screen.findByRole('tab', { name: '我的考勤' })) }
+it('原卡0小时和缺卡保留，显示豁免后8小时与处理标记', async () => {
+ day.actual_minutes=0;day.is_missing_punch=true;day.exceptions='missing_punch';day.early_leave_minutes=0;day.attendance_result={standard_minutes:480,actual_minutes:480,late_minutes:0,early_leave_minutes:0,is_absent:false,is_missing_punch:false,exceptions:null,leave_minutes:0,is_full_attendance:true}
+ await openAttendance();expect(await screen.findByText('8.0')).toBeInTheDocument();expect(screen.getByText('0.0')).toBeInTheDocument();expect(screen.getByText('已按豁免处理')).toBeInTheDocument();expect(screen.queryByText('缺卡')).not.toBeInTheDocument()
+})
+it('豁免待重算仍提示待更新，保留上次结果供核对',async()=>{
+ day.needs_recalculation=true;day.attendance_result={standard_minutes:480,actual_minutes:480,late_minutes:0,early_leave_minutes:0,is_absent:false,is_missing_punch:false,exceptions:null,leave_minutes:0,is_full_attendance:true};await openAttendance();expect(await screen.findByText('考勤待更新')).toBeInTheDocument();expect(screen.queryByText('正常')).not.toBeInTheDocument()
+})
