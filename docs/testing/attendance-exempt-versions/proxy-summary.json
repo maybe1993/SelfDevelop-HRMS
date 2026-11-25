@@ -1,0 +1,6 @@
+{
+  "status": "PASS",
+  "r2_listing_503": true,
+  "r2_retry_200": true,
+  "raw_log_sha256": "12ce20f907c11a1ee1fd9e936361caa0df061ba5af622fc619ea04117ec2b09f"
+}

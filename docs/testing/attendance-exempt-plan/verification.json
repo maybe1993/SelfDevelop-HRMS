@@ -1,0 +1,37 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "purpose": "考勤豁免下一单元只读现状核对",
+  "release": "exempt-edit-9d1a560-20261125-r1",
+  "migration": "0043_trip_daily_basis",
+  "images": {
+    "api": "sha256:71670f09f2c349479405e7aefe0a7587faea06c937daf495c03d878b83d17541",
+    "web": "sha256:26fbcfb0a90b8f3f62a69478ab5ba966565ce2e7c6f117911a32879d7ea7ba70"
+  },
+  "runtime_files": 262,
+  "test_files": 118,
+  "source_matches_previous_tested_release": true,
+  "formal_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "exempt_count": 1,
+  "exempt_config_unchanged": true,
+  "daily_total": 213,
+  "daily_pending": 213,
+  "daily_months": {
+    "2026-09": 90,
+    "2026-10": 93,
+    "2026-11": 30
+  },
+  "review_and_execution_controls_zero": true,
+  "ready": {
+    "status": "ok",
+    "checks": {
+      "database": "ok",
+      "redis": "ok"
+    }
+  },
+  "business_writes": false,
+  "runtime_code_changed": false,
+  "full_tests_rerun": false,
+  "new_safari": false,
+  "new_scope": "PLANNED / NOT AUTHORIZED"
+}

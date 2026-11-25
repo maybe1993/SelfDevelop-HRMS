@@ -303,3 +303,6 @@ app.include_router(outing_execution_router)
 
 from app.api.trip_execution import router as trip_execution_router
 app.include_router(trip_execution_router)
+
+from app.api.exempt_versions import router as exempt_versions_router
+app.include_router(exempt_versions_router)

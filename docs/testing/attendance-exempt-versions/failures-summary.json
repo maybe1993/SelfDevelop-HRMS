@@ -1,0 +1,39 @@
+{
+  "r1": {
+    "build": "PASS",
+    "backend_targeted_each_mode": 28,
+    "frontend_targeted": 6,
+    "native_prepared_versions": 5,
+    "issue": "员工GET403后保存按钮仍可点；后端始终拒绝，未发生越权写入",
+    "regression_failed": 2,
+    "regression_skipped": 6,
+    "regression_raw_sha256": "2e93224071bca1c1192c1e94997dae46e2a695ba20da63a2e2ab0db2544ccc43",
+    "full_backend_exit": 137,
+    "full_frontend_exit": 143,
+    "full_tests": "INCOMPLETE / STOPPED",
+    "stopped_to_test_corrected_candidate": true
+  },
+  "r2": {
+    "build": "PASS",
+    "backend_each_mode": 1751,
+    "backend_targeted_each_mode": 28,
+    "backend_lock_wait_each_mode": 4,
+    "frontend": 269,
+    "frontend_targeted": 8,
+    "native_new_versions": 1,
+    "full_tests": "PASS"
+  },
+  "native_auxiliary_notes": [
+    "R2单选只有一项时，初次选中辅助定位未完成；查看屏幕后明确选中再读取，未提交空来源",
+    "原生日期日历弹出时先离开日期字段再继续，未重复保存",
+    "R1准备与R2新保存分开归档",
+    "补充原件后证据脚本读取曾报编码错误；确认UTF8后显式声明并拆行重验通过，未改应用或原始截图"
+  ],
+  "raw_browser_uploaded": false,
+  "source_format_note": {
+    "default_diff_check": "WARN",
+    "message": "apps/api/app/api/exempt_versions.py:55: new blank line at EOF.",
+    "preserved_tested_bytes": true,
+    "remaining_whitespace_check": "PASS"
+  }
+}

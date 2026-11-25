@@ -1,0 +1,66 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "exempt-ver-a5f7ea8-20261125-r2",
+  "migration": "0044_exempt_review_version",
+  "images": {
+    "api": "sha256:d0cc31896af4ec98ba59013e66cf43b298d441701acfc2ff5f86f6383b9cc905",
+    "web": "sha256:a2647c90530c2b7653c7e0ece6b51b6a4b688c57ee84427bd6941bf1f89d20b2"
+  },
+  "backend_each_mode": 1751,
+  "backend_targeted_each_mode": 28,
+  "backend_transactions_each_mode": 4,
+  "frontend": 269,
+  "frontend_targeted": 8,
+  "static_files": 5,
+  "runtime_files": 267,
+  "test_files": 120,
+  "changed_runtime_files": [
+    "apps/api/alembic/versions/0044_exempt_review_version.py",
+    "apps/api/app/api/exempt_versions.py",
+    "apps/api/app/main.py",
+    "apps/api/app/models/__init__.py",
+    "apps/api/app/models/exempt_version.py",
+    "apps/api/app/services/attendance_capabilities.py",
+    "apps/api/app/services/exempt_versions.py",
+    "apps/web/src/components/ExemptReviewVersionsPanel.tsx",
+    "apps/web/src/pages/AttendanceSettingsPage.tsx"
+  ],
+  "synthetic_employees": 3,
+  "r1_prepared_versions": 5,
+  "r2_native_additional_versions": 1,
+  "synthetic_versions": 6,
+  "synthetic_lock": 1,
+  "old_source_history_retained": true,
+  "employee_management_denied": true,
+  "list_failure_clears_and_disables": true,
+  "business_tables_checked": 43,
+  "exemption_calculation": "review_only / NOT ENABLED",
+  "formal_safari": "PASS",
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "remaining_open": [
+    "H2-04 PARTIAL",
+    "豁免项目、生效和日报消费者未接入"
+  ],
+  "limitations": [
+    "R1准备5份；R2回读后另存1份。不能把R1操作当R2新保存",
+    "R2来源变化及移除算法为与R1相同的API文件及R2后端专项；相关原生变更操作发生在R1",
+    "未验200人浏览器、真实业务、设备、并发压力或性能；真实事务等待仅4类专项"
+  ],
+  "formal_daily_total": 213,
+  "formal_pending_recalculation": 213,
+  "formal_pending_by_month": {
+    "2026-09": 90,
+    "2026-10": 93,
+    "2026-11": 30
+  },
+  "exempt_review_versions": "IMPLEMENTED / LIMITED-SCOPE",
+  "formal_exempt_settings_unchanged": true,
+  "formal_exempt_count": 1,
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0
+}

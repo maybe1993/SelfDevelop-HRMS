@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "proofs": [
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "same",
+      "wait_event_type": "Lock",
+      "versions": 1
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_delete",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "employee_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "same",
+      "wait_event_type": "Lock",
+      "versions": 1
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_delete",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "employee_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    }
+  ],
+  "raw_sha256": "4a079b880e6930c5e675ee34d39848d87a5aaf546264598c22380fba7696ddb6"
+}

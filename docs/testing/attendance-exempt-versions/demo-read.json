@@ -1,0 +1,1 @@
+{"status": "PASS", "synthetic_only": true, "checks": {"admin": {"versions": 6, "needs_review": 2, "old_source_values_preserved": true, "department_no_descendants": true, "r2_saved_version": 4}, "employee": {"list_denied": 403, "source_denied": 403, "create_denied": 403}}}
