@@ -1,0 +1,1 @@
+{"status": "PASS", "synthetic_only": true, "versions": 4, "legacy_version_preserved": true, "native_new_versions": 3, "preview_minutes_by_version": {"2": 480, "3": 420, "4": 60}, "management_denied": 403, "legacy_and_outside_rejected": 422, "missing_schedule_unknown": true, "leave_still_approved": true}

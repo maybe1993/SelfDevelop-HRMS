@@ -1,0 +1,45 @@
+{
+  "r1": {
+    "build": "FAILED",
+    "reason": "前端错误条件unknown无法作为ReactNode，TS2322",
+    "runtime_api_built": true,
+    "web_built": false,
+    "deployed": false
+  },
+  "r2": {
+    "build": "PASS",
+    "backend_targeted_development_passed": 74,
+    "backend_targeted_development_failed": 1,
+    "backend_targeted_production": "NOT RUN",
+    "reason": "合成假别编码加后缀后超出24字符",
+    "frontend": "INCOMPLETE / STOPPED",
+    "frontend_stopped_to_test_r3": true,
+    "full_backend": "NOT RUN",
+    "deployed": false
+  },
+  "r3": {
+    "build": "PASS",
+    "backend_each_mode": 1777,
+    "backend_targeted_each_mode": 75,
+    "backend_locks_each_mode": 6,
+    "frontend": 277,
+    "frontend_targeted": 16,
+    "full_tests": "PASS"
+  },
+  "auxiliary_notes": [
+    "隔离迁移辅助脚本缺PYTHONPATH，补齐后续接，不重建业务资料",
+    "待办API返回node_id而非id，回读原待办后仅批准一次",
+    "原生下拉和日期定位的未完成准备保留，未提交错误员工范围",
+    "中间选旧第2版仍为480；明确第3版后420，两阶段分开",
+    "R2仅准备旧版本和可信来源，R3镜像替换后另存3份新核对版本"
+  ],
+  "raw_browser_uploaded": false,
+  "raw_sha256": {
+    "exempt-full-db43ed3-20261125-r1/build.txt": "afdf29ccf7790992616e2ae440a8f2b9655934593de570fd93cd570dba0add8d",
+    "exempt-full-db43ed3-20261125-r2/targeted.txt": "913482ab1626e79aee1caa1db0cc4e77b38f8233661042e868c288f5851caa37",
+    "exempt-full-db43ed3-20261125-r2/frontend-targeted.txt": "a4c442fd979af7f6ce59ce3b7c65d02b78cb18590e3bddf914e822cc2082b3ba",
+    "exempt-full-db43ed3-20261125-r3/build.txt": "7511a2d14d22e0e8afb8a0ba057c4ebb4756f35e9a0b6b7aeaca0ed43e36d7ba",
+    "exempt-full-db43ed3-20261125-r3/backend-tests.txt": "5add7016ac3e9fc399354346b46931514c5451f1300ec06860b448f0cbd72175",
+    "exempt-full-db43ed3-20261125-r3/frontend-tests.txt": "2ff4626fb7a0c7e3f0975fc8d686d0080a8f4aea18c57bfe449affe44a1a961f"
+  }
+}

@@ -6,9 +6,10 @@ import { ExemptReviewVersionsPanel } from '../components/ExemptReviewVersionsPan
 vi.mock('../api/client', async original => ({ ...await original<typeof import('../api/client')>(), api: { get: vi.fn(), post: vi.fn() } }))
 const base = '/v1/attendance/exempt-review-versions'
 const snapshot = { id: 1, target_type: 'department', target_id: 1, reason: '合成原因', no_punch_display: false }
+const catalog = [{ id: 1, key: 'personal', name: '事假' }, { id: 2, key: 'annual', name: '年假' }]
 const row = { id: 1, source_id: 1, version: 1, snapshot, snapshot_verified: true, employee_ids: [2], effective_from: '2026-11-01', effective_to: '2026-11-30', created_by: 1, created_at: '2026-11-20T08:00:00Z', state: 'needs_review', message: '原设置已变化，旧快照保留' }
 const props = { employees: [{ id: 2, name: '合成员工' }], candidatesReady: true, sources: [{ id: 1, name: '原豁免设置一', status: 'active' }, { id: 2, name: '另一规则', status: 'active' }] }
-beforeEach(() => { vi.resetAllMocks(); vi.mocked(api.get).mockImplementation(async path => path === base ? [] : { snapshot, digest: 'a'.repeat(64) }); vi.mocked(api.post).mockResolvedValue({ idempotent: false }) })
+beforeEach(() => { vi.resetAllMocks(); vi.mocked(api.get).mockImplementation(async path => path === base ? [] : { snapshot, digest: 'a'.repeat(64), catalog, catalog_digest: 'b'.repeat(64) }); vi.mocked(api.post).mockResolvedValue({ idempotent: false }) })
 async function pick(label: string, text: string) { fireEvent.mouseDown(screen.getByLabelText(label)); fireEvent.click(await screen.findByText(text, { selector: '.ant-select-item-option-content' })) }
 async function form() {
  render(<App><ExemptReviewVersionsPanel {...props} /></App>); await waitFor(() => expect(screen.getByRole('button', { name: '保存豁免核对版本' })).not.toBeDisabled()); fireEvent.click(screen.getByRole('button', { name: '保存豁免核对版本' }))
@@ -19,7 +20,7 @@ async function form() {
 }
 it('必须先展示原参数，保存携带所读摘要，不悄悄重新取新参数', async () => {
  await form(); fireEvent.click(screen.getByRole('button', { name: '保存核对版本' }))
- await waitFor(() => expect(api.post).toHaveBeenCalledWith(base, { source_id: 1, employee_ids: [2], effective_from: '2026-11-01', effective_to: '2026-11-30', expected_digest: 'a'.repeat(64) }))
+ await waitFor(() => expect(api.post).toHaveBeenCalledWith(base, { source_id: 1, employee_ids: [2], effective_from: '2026-11-01', effective_to: '2026-11-30', expected_digest: 'a'.repeat(64), policy: { punch_exempt: true, leave_type_keys: ['personal', 'annual'], expected_catalog_digest: 'b'.repeat(64) } }))
  expect(vi.mocked(api.get).mock.calls.filter(([p]) => p === `${base}/sources/1`)).toHaveLength(1)
  expect(await screen.findByText('已保存核对版本，未启用豁免')).toBeInTheDocument()
 }, 90000)
@@ -49,7 +50,7 @@ it('旧来源请求不能覆盖新选择', async () => {
  vi.mocked(api.get).mockImplementation(async path => path === base ? [] : new Promise(r => { resolve = r }))
  render(<App><ExemptReviewVersionsPanel {...props} /></App>); await waitFor(() => expect(screen.getByRole('button', { name: '保存豁免核对版本' })).not.toBeDisabled()); fireEvent.click(screen.getByRole('button', { name: '保存豁免核对版本' }))
  await pick('原豁免设置', '原豁免设置一');fireEvent.click(screen.getByRole('button', { name: '读取原设置内容' }))
- await waitFor(() => expect(resolve).toBeDefined());await pick('原豁免设置','另一规则');resolve({ snapshot, digest: 'a'.repeat(64) })
+ await waitFor(() => expect(resolve).toBeDefined());await pick('原豁免设置','另一规则');resolve({ snapshot, digest: 'a'.repeat(64), catalog, catalog_digest: 'b'.repeat(64) })
  await waitFor(() => expect(screen.queryByText('合成原因')).not.toBeInTheDocument());expect(screen.getByRole('button', { name: '保存核对版本' })).toBeDisabled()
 },90000)
 
@@ -58,4 +59,10 @@ it.each([403,503])('版本列表读取失败%s时不开放保存，明确重试�
  render(<App><ExemptReviewVersionsPanel {...props} /></App>);await screen.findByText('合成版本读取失败')
  expect(screen.getByRole('button',{name:'保存豁免核对版本'})).toBeDisabled();expect(api.post).not.toHaveBeenCalled()
  fireEvent.click(screen.getByRole('button',{name:'重 试'}));await waitFor(()=>expect(screen.getByRole('button',{name:'保存豁免核对版本'})).not.toBeDisabled())
+},90000)
+
+it('全勤新参数默认豁免打卡和全部启用假别，可取消打卡豁免', async () => {
+ await form();expect(screen.getByRole('checkbox',{name:'豁免打卡，按排班计候选出勤'})).toBeChecked()
+ expect(screen.getByLabelText('不扣考勤出勤的假别')).toBeInTheDocument();fireEvent.click(screen.getByRole('checkbox',{name:'豁免打卡，按排班计候选出勤'}))
+ fireEvent.click(screen.getByRole('button',{name:'保存核对版本'}));await waitFor(()=>expect(api.post).toHaveBeenCalledWith(base,expect.objectContaining({policy:expect.objectContaining({punch_exempt:false,leave_type_keys:['personal','annual']})})))
 },90000)

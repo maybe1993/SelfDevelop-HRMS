@@ -15,6 +15,7 @@ class AttendanceExemptVersion(Base, TimestampMixin):
     effective_to: Mapped[date] = mapped_column(Date,nullable=False)
     employee_ids: Mapped[list] = mapped_column(JSON,nullable=False)
     snapshot: Mapped[dict] = mapped_column(JSON,nullable=False)
+    attendance_policy: Mapped[dict | None] = mapped_column(JSON,nullable=True)
     references: Mapped[dict] = mapped_column(JSON,nullable=False)
     digest: Mapped[str] = mapped_column(String(64),nullable=False)
     created_by: Mapped[int] = mapped_column(Integer,nullable=False)

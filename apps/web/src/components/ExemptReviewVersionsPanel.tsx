@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
+import { Alert, App, Button, Descriptions, Checkbox, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
 import { api } from '../api/client'
 import { ErrorState } from './States'
 
 type Snapshot = { id: number; target_type: string; target_id: number; reason: string | null; no_punch_display: boolean }
-type Source = { snapshot: Snapshot; digest: string }
-type Row = { id: number; source_id: number; version: number; snapshot: Snapshot; snapshot_verified: boolean; employee_ids: number[]; effective_from: string; effective_to: string; created_by: number; created_at: string; state: string; message: string }
+type Policy = { punch_exempt: boolean; leave_type_keys: string[]; catalog: { id: number; key: string; name: string }[] }
+type Source = { snapshot: Snapshot; digest: string; catalog: Policy['catalog']; catalog_digest: string }
+type Row = { attendance_policy: Policy | null; id: number; source_id: number; version: number; snapshot: Snapshot; snapshot_verified: boolean; employee_ids: number[]; effective_from: string; effective_to: string; created_by: number; created_at: string; state: string; message: string }
 const base = '/v1/attendance/exempt-review-versions'
 const info = '仅供核对，尚未免除考勤异常或改变工时、工资；多份草稿只供对比，不自动选用或启用。日期只界定草稿范围。'
 function Parameters({ value }: { value: Snapshot }) {
@@ -31,7 +32,7 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
   const readSource = async () => {
     clear(); const id = form.getFieldValue('source_id'); if (!id) return
     const current = generation.current; setBusy(true)
-    try { const next = await api.get<Source>(`${base}/sources/${id}`); if (generation.current === current) { if (next.snapshot.id !== id) throw new Error('原设置读取结果不一致，请重新读取'); setSource(next) } }
+    try { const next = await api.get<Source>(`${base}/sources/${id}`); if (generation.current === current) { if (next.snapshot.id !== id) throw new Error('原设置读取结果不一致，请重新读取'); if (!Array.isArray(next.catalog) || !next.catalog_digest) throw new Error('假别目录未完整读取，请重试'); form.setFieldsValue({ punch_exempt: true, leave_type_keys: next.catalog.map(t => t.key) }); setSource(next) } }
     catch (e) { if (generation.current === current) setSourceError(e) }
     finally { if (generation.current === current) setBusy(false) }
   }
@@ -40,7 +41,9 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
     const values = await form.validateFields(); if (!source || !candidatesReady || !listReady || saving) return
     setSaving(true)
     try {
-      const result = await api.post<{ idempotent: boolean }>(base, { ...values, expected_digest: source.digest })
+      if (typeof values.punch_exempt !== 'boolean' || !Array.isArray(values.leave_type_keys)) throw new Error('请重新读取全勤参数后保存')
+      const { punch_exempt, leave_type_keys, ...scope } = values
+      const result = await api.post<{ idempotent: boolean }>(base, { ...scope, expected_digest: source.digest, policy: { punch_exempt, leave_type_keys, expected_catalog_digest: source.catalog_digest } })
       close(); await load(); message.success(result.idempotent ? '相同核对版本已存在，本次未重复保存' : '已保存核对版本，未启用豁免')
     } catch (e) { clear(); setSourceError(e); message.error(e instanceof Error ? e.message : '保存失败，请重新读取原设置后核对') }
     finally { setSaving(false) }
@@ -64,6 +67,9 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
         <Form.Item name="employee_ids" label="明确员工" rules={[{ required: true }]}><Select disabled={!candidatesReady} mode="multiple" maxCount={200} optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} /></Form.Item>
         <Form.Item name="effective_from" label="适用开始日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="effective_to" label="适用结束日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
+        {source && <><Form.Item name="punch_exempt" valuePropName="checked"><Checkbox>豁免打卡，按排班计候选出勤</Checkbox></Form.Item>
+          <Form.Item name="leave_type_keys" label="不扣考勤出勤的假别"><Select mode="multiple" optionFilterProp="label" options={source.catalog.map(t => ({ value: t.key, label: t.name }))} /></Form.Item>
+          <Alert type="info" message="默认全选当时启用假别，可逐项取消。申请和额度照常保留，本次只保存全勤候选参数，不改日报或工资。" /></>}
         <Button loading={busy} onClick={() => void readSource()}>读取原设置内容</Button>
       </Form>
       {sourceError ? <ErrorState error={sourceError} onRetry={() => void readSource()} /> : source && <><Alert type="warning" message="请核对以下原内容。这里只存档，不免除异常、不隐藏原卡、不补工时。" /><Parameters value={source.snapshot} /></>}
@@ -72,6 +78,7 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
       {view && <><Alert showIcon type={view.state === 'needs_review' ? 'warning' : 'info'} message={view.message} description={info} />
         <p>第{view.version}版；员工：{employeeText(view.employee_ids)}；日期：{view.effective_from} 至 {view.effective_to}</p>
         <p>保存账号 #{view.created_by}；保存时间：{view.created_at}</p>
+        {view.attendance_policy ? <Alert type="info" message={`全勤候选参数：${view.attendance_policy.punch_exempt ? '豁免打卡' : '按打卡核对'}；豁免假别：${view.attendance_policy.catalog.filter(t => view.attendance_policy?.leave_type_keys.includes(t.key)).map(t => t.name).join('、') || '无'}`} /> : <Alert type="warning" message="旧版本未配置全勤参数，请另存新版本，不会自动升级。" />}
         {view.snapshot_verified ? <Parameters value={view.snapshot} /> : <Alert type="warning" message="记录摘要或范围异常，暂不能确认内容；原资料未改写。" />}
       </>}
     </Modal>

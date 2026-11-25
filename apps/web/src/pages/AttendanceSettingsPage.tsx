@@ -1,3 +1,4 @@
+import { ExemptFullPreviewPanel } from '../components/ExemptFullPreviewPanel'
 import { ExemptReviewVersionsPanel } from '../components/ExemptReviewVersionsPanel'
 import { OvertimeCapVersionPanel } from '../components/OvertimeCapVersionPanel'
 import { OvertimeCapPreviewPanel } from '../components/OvertimeCapPreviewPanel'
@@ -905,6 +906,7 @@ export default function AttendanceSettingsPage() {
                   <Space style={{ marginBottom: 12 }}>{addBtn('exempt', '添加豁免')}</Space>
                   <Table rowKey="id" size="small" columns={exemptCols} dataSource={exempts} pagination={false}
                     locale={{ emptyText: '尚未保存豁免设置；目前不会据此免除打卡或考勤异常' }} />
+                  <ExemptFullPreviewPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
                   <ExemptReviewVersionsPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sourceRevision={JSON.stringify(exempts)} sources={exempts.map(e => ({ id: e.id, name: `原设置 #${e.id} · ${e.target_type === 'employee' ? e.target_name ?? `员工 #${e.target_id}` : departments.find(d => d.id === e.target_id)?.name ?? `直属部门 #${e.target_id}`}` }))} />
                 </>
               ),

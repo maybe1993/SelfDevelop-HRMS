@@ -14,6 +14,7 @@ SCENES={
  'makeup':('补卡目标日期',['schedule_day','natural_day'],'补到哪一班，不能用申请或批准当天代替。'),
  'business_trip':('出差',['schedule_day','natural_split','start_day'],'排班日版本须另行绑定并启用出差单列计时方案；归属本身不计时，不直接增加出勤、加班或工资。'),
  'outing':('外出',['schedule_day','natural_split','start_day'],'排班日版本可另行明确用于外出单列分钟；当前外出申请仅支持当天，不自动放开申请契约。'),
+ 'exempt':('考勤豁免',['schedule_day','natural_split'],'排班日草稿可明确用于全勤候选预览，不自动启用、不改日报。'),
  'comprehensive_hours':('综合工时与节假日',['schedule_day','natural_split'],'节假日工时拆分与综合工时累计规则分别核对。'),
  'monthly_report':('月报与考勤周期',['natural_month','attendance_period','attribution_day'],'统计期间必须引用已确定的日结果，不能再改一次归属。'),
  'settlement':('工资与调休结转',['attribution_day','approved_at','updated_at','application_start'],'结转期间与工时归属不同，已锁金额不自动改写。'),

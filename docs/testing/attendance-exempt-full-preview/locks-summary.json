@@ -1,0 +1,74 @@
+{
+  "status": "PASS",
+  "proofs": [
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "same",
+      "wait_event_type": "Lock",
+      "versions": 1
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_delete",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "employee_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_CATALOG_LOCK_WAIT",
+      "operation": "update",
+      "wait_event_type": "Lock"
+    },
+    {
+      "proof": "EXEMPT_CATALOG_LOCK_WAIT",
+      "operation": "insert",
+      "wait_event_type": "Lock"
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "same",
+      "wait_event_type": "Lock",
+      "versions": 1
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "source_delete",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_REVIEW_VERSION_LOCK_WAIT",
+      "scenario": "employee_change",
+      "wait_event_type": "Lock",
+      "versions": 0
+    },
+    {
+      "proof": "EXEMPT_CATALOG_LOCK_WAIT",
+      "operation": "update",
+      "wait_event_type": "Lock"
+    },
+    {
+      "proof": "EXEMPT_CATALOG_LOCK_WAIT",
+      "operation": "insert",
+      "wait_event_type": "Lock"
+    }
+  ],
+  "raw_sha256": "deb0f3e0c24db2a438a77ce64159399609d417130d69c6525957be305ed8302a"
+}

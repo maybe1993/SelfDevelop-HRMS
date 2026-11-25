@@ -1,7 +1,7 @@
 """只有全公司考勤经办人可保存豁免核对草稿；没有启用、修改或删除接口。"""
 from datetime import date
 from fastapi import APIRouter
-from pydantic import BaseModel,Field,StrictInt,ConfigDict
+from pydantic import BaseModel,Field,StrictInt,StrictBool,ConfigDict
 from sqlalchemy import select
 from app.api.deps import CurrentPrincipal,DbSession,NotFound
 from app.api.auth import ApiError
@@ -19,7 +19,7 @@ async def out(db,row):
     return dict(id=row.id,source_id=row.source_id,version=row.version,snapshot=row.snapshot,employee_ids=row.employee_ids,
                 effective_from=str(row.effective_from),effective_to=str(row.effective_to),digest=row.digest,
                 created_by=row.created_by,created_at=row.created_at.isoformat(),state=state,message=message,
-                references=row.references,
+                references=row.references,attendance_policy=row.attendance_policy,
                 snapshot_verified=snapshot_verified,consumer_state='review_only')
 
 @router.get('')
@@ -35,10 +35,18 @@ async def source(source_id:int,db:DbSession,principal:CurrentPrincipal):
     value=service.snapshot(row)
     try:service.validate(value)
     except (ValueError,TypeError,KeyError) as exc:raise ApiError('EXEMPT_REVIEW_INVALID',str(exc),422) from None
-    return dict(snapshot=value,digest=service.digest(value),message=service.MESSAGE)
+    cat=await service.catalog(db)
+    return dict(snapshot=value,digest=service.digest(value),catalog=cat,catalog_digest=service.digest(cat),message=service.MESSAGE)
+
+class PolicyIn(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    punch_exempt:StrictBool
+    leave_type_keys:list[str]
+    expected_catalog_digest:str=Field(pattern='^[a-f0-9]{64}$')
 
 class CreateIn(BaseModel):
     model_config=ConfigDict(extra='forbid')
+    policy:PolicyIn | None=None
     source_id:StrictInt=Field(gt=0)
     expected_digest:str=Field(pattern='^[a-f0-9]{64}$')
     employee_ids:list[StrictInt]=Field(min_length=1,max_length=200)
@@ -48,8 +56,24 @@ class CreateIn(BaseModel):
 @router.post('',status_code=201)
 async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
     await require_manager(db,principal)
-    try:row,replay=await service.save(db,payload.source_id,payload.expected_digest,payload.employee_ids,payload.effective_from,payload.effective_to,principal.user_id)
+    try:row,replay=await service.save(db,payload.source_id,payload.expected_digest,payload.employee_ids,payload.effective_from,payload.effective_to,principal.user_id,policy=payload.policy.model_dump() if payload.policy is not None else None)
     except (ValueError,TypeError,KeyError) as exc:raise ApiError('EXEMPT_REVIEW_INVALID',str(exc),422) from None
     await db.commit()
     return dict(await out(db,row),idempotent=replay)
 
+class PreviewIn(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    version_id:StrictInt=Field(gt=0)
+    expected_digest:str=Field(pattern='^[a-f0-9]{64}$')
+    day_version_id:StrictInt=Field(gt=0)
+    expected_day_digest:str=Field(pattern='^[a-f0-9]{64}$')
+    employee_ids:list[StrictInt]=Field(min_length=1,max_length=200)
+    start_date:date
+    end_date:date
+
+@router.post('/full-preview')
+async def full_preview(payload:PreviewIn,db:DbSession,principal:CurrentPrincipal):
+    from app.services.exempt_full_preview import preview
+    await require_manager(db,principal)
+    try:return await preview(db,**payload.model_dump())
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:raise ApiError('EXEMPT_PREVIEW_INVALID','全勤候选暂不能核对：'+str(exc),422) from None

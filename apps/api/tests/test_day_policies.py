@@ -30,7 +30,7 @@ async def enable(s,v,kind='enabled'):
 
 
 def test_scenes_and_axes_are_independent():
- assert len(rules.catalog())==13
+ assert len(rules.catalog())==14
  assert rules.SCENES['leave_quota'][1]!=rules.SCENES['leave_attendance'][1]
  for scene,(_,methods,_) in rules.SCENES.items():
   v=value();v.update(scenario=scene,method=methods[0]);rules.validate(v)
