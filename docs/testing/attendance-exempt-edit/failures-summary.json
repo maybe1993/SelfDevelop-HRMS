@@ -1,0 +1,23 @@
+{
+  "old_release": "people-pages-bd622a9-20261124-r3",
+  "before_fix": {
+    "result": "EXPECTED FAIL",
+    "failed": 1,
+    "deselected": 7,
+    "http_status": 405,
+    "raw_sha256": "1c83e1f977655f5a990703c0cde7878e5091def65edec4683eb6168b1345d811"
+  },
+  "candidate": "exempt-edit-9d1a560-20261125-r1",
+  "candidate_build_and_full_tests": "PASS",
+  "auxiliary_evidence_check": {
+    "initial_assertion": "FAIL",
+    "reason": "Saved duplicate screenshot was captured before response; full toast absent",
+    "corrected": "Retained raw original; verified native 404 and unchanged records separately; toast screenshot remains NOT VERIFIED"
+  },
+  "freshness_check": {
+    "initial_assertion": "FAIL",
+    "reason": "Prior reference 30 described November only; global total 213",
+    "corrected": "Readonly month breakdown: September 90, October 93, November 30; all existing rows unchanged"
+  },
+  "no_raw_browser_uploaded": true
+}

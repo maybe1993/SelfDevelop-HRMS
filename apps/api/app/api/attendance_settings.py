@@ -11,6 +11,7 @@ from datetime import date
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StrictInt, model_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import (
@@ -863,6 +864,32 @@ async def create_exempt(payload: ExemptIn, db: DbSession, principal: CurrentPrin
     db.add(row)
     await db.commit()
     return {"id": row.id, "message": "考勤豁免已添加。"}
+
+
+@router.put("/exempts/{exempt_id}")
+async def update_exempt(exempt_id: int, payload: ExemptIn, db: DbSession, principal: CurrentPrincipal) -> dict:
+    _require_write(principal)
+    row = await db.get(AttendanceExempt, exempt_id, with_for_update=True)
+    if row is None:
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    await validate_settings_people(db, principal, payload)
+    duplicate = await db.scalar(select(AttendanceExempt.id).where(
+        AttendanceExempt.id != exempt_id,
+        AttendanceExempt.target_type == payload.target_type,
+        AttendanceExempt.target_id == payload.target_id,
+    ))
+    if duplicate is not None:
+        raise NotFound("该员工/部门已在豁免名单中")
+    row.target_type = payload.target_type
+    row.target_id = payload.target_id
+    row.reason = payload.reason
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise NotFound("该员工/部门已在豁免名单中")
+    return {"id": exempt_id, "message": "考勤豁免设置已更新，尚未用于日报计算。"}
 
 
 @router.delete("/exempts/{exempt_id}")

@@ -470,7 +470,7 @@ export default function AttendanceSettingsPage() {
         comprehensiveHours: 'comprehensive-hours', outing: 'outing-rules',
       }
       const base = `/v1/attendance/settings/${pathMap[modalType]}`
-      const res = editingId != null && modalType !== 'exempt'
+      const res = editingId != null
         ? await api.put<{ id: number; message: string }>(`${base}/${editingId}`, body)
         : await api.post<{ id: number; message: string }>(base, body)
       toast.success(res.message)

@@ -1,0 +1,1 @@
+{"status": "PASS", "synthetic_only": true, "checks": {"admin": {"visible_count": 2, "identity_preserved": true, "reason_preserved": true, "write_denied": false}, "E002": {"visible_count": 1, "identity_preserved": true, "reason_preserved": true, "write_denied": true}}}

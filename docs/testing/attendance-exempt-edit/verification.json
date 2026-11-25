@@ -1,0 +1,54 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "exempt-edit-9d1a560-20261125-r1",
+  "migration": "0043_trip_daily_basis",
+  "images": {
+    "api": "sha256:71670f09f2c349479405e7aefe0a7587faea06c937daf495c03d878b83d17541",
+    "web": "sha256:26fbcfb0a90b8f3f62a69478ab5ba966565ce2e7c6f117911a32879d7ea7ba70"
+  },
+  "backend_each_mode": 1723,
+  "backend_targeted_each_mode": 8,
+  "frontend": 261,
+  "frontend_targeted": 5,
+  "static_files": 5,
+  "runtime_files": 262,
+  "test_files": 118,
+  "changed_runtime_files": [
+    "apps/api/app/api/attendance_settings.py",
+    "apps/web/src/pages/AttendanceSettingsPage.tsx"
+  ],
+  "synthetic_employees": 3,
+  "synthetic_exempts": 2,
+  "identity_preserved": true,
+  "duplicate_rejected": true,
+  "employee_self_scope": true,
+  "business_tables_unchanged": 43,
+  "exemption_calculation": "storage_only",
+  "formal_safari": "PASS",
+  "temporary_resources_cleaned": true,
+  "raw_browser_uploaded": false,
+  "remaining_open": [
+    "H2-04 PARTIAL",
+    "豁免业务口径及日报消费者未接入"
+  ],
+  "limitations": [
+    "重复拒绝已由404及原记录保留核对，错误浮条完整截图NOT VERIFIED",
+    "未验并发、200人浏览器、真实豁免业务、设备或工资"
+  ],
+  "formal_daily_total": 213,
+  "formal_pending_recalculation": 213,
+  "formal_pending_by_month": {
+    "2026-09": 90,
+    "2026-10": 93,
+    "2026-11": 30
+  },
+  "issue_exempt_edit": "FIXED / VERIFIED",
+  "formal_exempt_settings_unchanged": true,
+  "formal_exempt_count": 1,
+  "formal_fresh_safari_both": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_review_versions": 0,
+  "formal_public_receipts": 0,
+  "formal_day_plans_versions_events": 0
+}

@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "native_exempt_post_put_statuses": [
+    201,
+    200,
+    200,
+    201,
+    404
+  ],
+  "raw_log_sha256": "a8f8917741fac9bafac07340bc86299363991a3cede45267ebad925791b0a9b2"
+}
