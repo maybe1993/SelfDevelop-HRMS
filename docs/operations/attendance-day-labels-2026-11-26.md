@@ -29,3 +29,5 @@
 下一步补验跨夜班、休息班及多人不同豁免参数下的批量重算和历史保护。本轮没有这些新增实操，也不代表真实业务、设备、200人浏览器、并发压力或性能验收。
 
 证据：[最终验证](../testing/attendance-day-labels/verification.json)、[证据说明](../testing/attendance-day-labels/README.md)。
+
+后续记录：上述下一步已于11月26日完成[跨夜与多人补验](attendance-exempt-batch-2026-11-26.md)；本文件保留名称说明发布时的验证范围。

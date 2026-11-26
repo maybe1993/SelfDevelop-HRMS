@@ -1,0 +1,141 @@
+{
+  "status": "PASS",
+  "tables": 49,
+  "unchanged_except_explicit_six_tables": 43,
+  "rejected_pairs": [
+    {
+      "before": "missing-before",
+      "after": "adjacent-after",
+      "all_tables_unchanged": true
+    },
+    {
+      "before": "missing-before",
+      "after": "missing-after-native",
+      "all_tables_unchanged": true
+    },
+    {
+      "before": "locked-before-native",
+      "after": "locked-after-native",
+      "all_tables_unchanged": true
+    },
+    {
+      "before": "paused-before-native",
+      "after": "paused-after-native",
+      "all_tables_unchanged": true
+    }
+  ],
+  "first_native_only_changed": [
+    "daily_attendance",
+    "attendance_month_summary",
+    "exempt_execution_event"
+  ],
+  "independent_60_recalc_preserved_other_30_all_fields": true,
+  "raw_daily_fields": [
+    "employee_id",
+    "work_date",
+    "shift_id",
+    "standard_minutes",
+    "actual_minutes",
+    "workday_ot_minutes",
+    "restday_ot_minutes",
+    "holiday_ot_minutes",
+    "late_minutes",
+    "early_leave_minutes",
+    "is_absent",
+    "is_missing_punch",
+    "exceptions",
+    "leave_minutes",
+    "rule_version",
+    "basis_event_id"
+  ],
+  "raw_daily_rows_preserved": 90,
+  "raw_monthly_fields": [
+    "employee_id",
+    "period",
+    "should_come_days",
+    "actual_days",
+    "workday_ot_minutes",
+    "restday_ot_minutes",
+    "holiday_ot_minutes",
+    "late_minutes",
+    "early_leave_minutes",
+    "absent_days",
+    "missing_punch_days",
+    "leave_days_by_type"
+  ],
+  "raw_monthly_rows_preserved": 3,
+  "results": {
+    "E002": {
+      "night_minutes": 420,
+      "rest_minutes": 0,
+      "monthly_equivalent": 0.9
+    },
+    "A001": {
+      "night_minutes": 360,
+      "rest_minutes": 0,
+      "monthly_equivalent": 0.8
+    },
+    "A002": {
+      "night_minutes": 60,
+      "rest_minutes": 0,
+      "monthly_equivalent": 0.1
+    }
+  },
+  "final_counts": {
+    "attendance_exempt": 4,
+    "attendance_exempt_version": 3,
+    "exempt_execution_version": 3,
+    "exempt_execution_event": 5,
+    "leave_quota": 0,
+    "leave_usage": 3,
+    "trip_execution_version": 0,
+    "trip_execution_event": 0,
+    "attendance_import_batch": 0,
+    "makeup_rule": 0,
+    "leave_type": 9,
+    "outing_execution_version": 0,
+    "outing_execution_event": 0,
+    "leave_record": 3,
+    "flow_action_log": 3,
+    "flow_node_instance": 3,
+    "approval_business_effect": 3,
+    "shift_schedule": 90,
+    "attendance_shift": 3,
+    "outing_rule": 0,
+    "public_outing_rule_version": 0,
+    "flow_instance": 3,
+    "public_outing_approval_effect": 0,
+    "attendance_special": 0,
+    "daily_attendance": 90,
+    "punch_record": 0,
+    "attendance_month_summary": 3,
+    "attendance_change": 3,
+    "payroll_task": 0,
+    "payroll_detail": 0,
+    "attendance_day_plan": 3,
+    "attendance_day_version": 3,
+    "attendance_day_event": 3,
+    "attendance_rule_version": 0,
+    "overtime_execution_event": 0,
+    "overtime_cap_version": 0,
+    "overtime_cap_event": 0,
+    "schedule_calendar_version": 0,
+    "schedule_calendar_event": 0,
+    "schedule_period_version": 0,
+    "schedule_period_event": 0,
+    "schedule_week_version": 0,
+    "schedule_week_event": 0,
+    "schedule_edit_version": 0,
+    "schedule_edit_event": 0,
+    "schedule_overlap_version": 0,
+    "schedule_overlap_event": 0,
+    "attendance_lock": 1,
+    "attendance_lock_event": 2
+  },
+  "approved_sources_and_receipts_preserved": true,
+  "quota_mode": "none",
+  "quota_occupation_not_tested": true,
+  "targeted_each_mode": 25,
+  "real_wait_each_mode": 4,
+  "images_unchanged": true
+}
