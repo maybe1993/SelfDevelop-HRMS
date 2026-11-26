@@ -49,3 +49,5 @@ Safari中，审批生成的请假撤销后仍显示“批准”按钮。点击�
 API/Web、数据库与Redis健康，认证导入关闭、密钥0。5个临时容器、2个网络、临时配置、专用转发及两份临时登录文件清理，既有nginx和new-api保留。本轮不代表实际业务/设备、200人浏览器、并发压力、性能或工资结算验收。
 
 证据：[最终核对](../testing/attendance-exempt-year/verification.json)、[分阶段核对](../testing/attendance-exempt-year/synthetic-verification.json)、[证据说明](../testing/attendance-exempt-year/README.md)。
+
+后续记录：本文发现的误导批准按钮已完成[修复并部署](leave-record-actions-2026-11-26.md)，原OPEN为发现时记录。

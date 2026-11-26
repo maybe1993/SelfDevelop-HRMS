@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "tables_checked": 49,
+  "failed_restoration_all_fields_unchanged": true,
+  "approved_source_record_all_fields_unchanged": true,
+  "approval_history_and_receipt_unchanged": true,
+  "manual_same_id_restore_and_cancel": true,
+  "changed_tables": [
+    "leave_record",
+    "attendance_change",
+    "attendance_lock",
+    "attendance_lock_event"
+  ],
+  "unchanged_tables": 45,
+  "no_recalculation_or_monthly_generation": true,
+  "no_payroll_or_quota_changes": true,
+  "synthetic_readonly_self_scope": true,
+  "managed_id": 1,
+  "manual_id": 2
+}

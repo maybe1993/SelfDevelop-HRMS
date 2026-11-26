@@ -1,0 +1,1 @@
+{"status": "PASS", "mode": "own", "result": {"total": 1, "items": [{"id": 1, "employee_id": 3, "employee_name": "Synthetic employee E002", "leave_type": "personal", "leave_type_label": "事假", "start_date": "2026-11-02", "end_date": "2026-11-02", "leave_days": 1.0, "reason": null, "status": "cancelled", "allowed_actions": [], "requires_new_request": true}]}}

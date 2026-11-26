@@ -1,0 +1,137 @@
+{
+  "raw_uploaded": false,
+  "files": [
+    {
+      "name": "01-r1-two-cancelled-records-readonly.png",
+      "sha256": "4e13ccd631c3d692740825778535ba15ab39ad2b3968066d4452921e3afdf2ac",
+      "bytes": 344035,
+      "format": "JPEG"
+    },
+    {
+      "name": "01-r1-two-cancelled-records-readonly.txt",
+      "sha256": "b8dd9d39cb7d54e6af61ac17810c4d9d907ad0855912480d7832bbab99519550",
+      "bytes": 10914,
+      "format": "UTF-8"
+    },
+    {
+      "name": "02-r2-cancelled-records.png",
+      "sha256": "6a268d01335b36c3af30ee4e5dd357ffc0af22ec2d37f2191af0a3ba109a75ec",
+      "bytes": 344044,
+      "format": "JPEG"
+    },
+    {
+      "name": "02-r2-cancelled-records.txt",
+      "sha256": "b8dd9d39cb7d54e6af61ac17810c4d9d907ad0855912480d7832bbab99519550",
+      "bytes": 10914,
+      "format": "UTF-8"
+    },
+    {
+      "name": "03-manual-locked-restore-refused.png",
+      "sha256": "14d381c76ea75f1ad99c3f2e2a1b4ac9b0b202bd0f095b92e713ccde9bd9bb9e",
+      "bytes": 374359,
+      "format": "JPEG"
+    },
+    {
+      "name": "03-manual-locked-restore-refused.txt",
+      "sha256": "14dda1371f6e1bef1eed4fe056b4d64de2be1f4de1c6cf0f2eb4d3642ab6021b",
+      "bytes": 11109,
+      "format": "UTF-8"
+    },
+    {
+      "name": "04-manual-restored-native.png",
+      "sha256": "44243dced737334b2639e85ca342a108c28ab3a84dfe4c7f619f8ec358332f32",
+      "bytes": 344432,
+      "format": "JPEG"
+    },
+    {
+      "name": "04-manual-restored-native.txt",
+      "sha256": "e85874ec903e77a30ef272e850365e3dd1f8ee209069c3372fb1cb4b4a973ad0",
+      "bytes": 10914,
+      "format": "UTF-8"
+    },
+    {
+      "name": "05-manual-cancelled-again.png",
+      "sha256": "f04b5c162d18a5cab882656def1d5a6093b3816ead76158edb154476f9850c83",
+      "bytes": 344040,
+      "format": "JPEG"
+    },
+    {
+      "name": "05-manual-cancelled-again.txt",
+      "sha256": "b8dd9d39cb7d54e6af61ac17810c4d9d907ad0855912480d7832bbab99519550",
+      "bytes": 10914,
+      "format": "UTF-8"
+    },
+    {
+      "name": "06-self-only-no-approval-actions.png",
+      "sha256": "bdc0a9ba5306610c3027402e8697233aeb55d9b85d107ecb5a7afc0c7a523826",
+      "bytes": 302415,
+      "format": "JPEG"
+    },
+    {
+      "name": "06-self-only-no-approval-actions.txt",
+      "sha256": "54cb1e0756bbc435aae3125e676c2d6ff7c9da99b4a3da3e80527ee4b100ade6",
+      "bytes": 9816,
+      "format": "UTF-8"
+    },
+    {
+      "name": "07-formal-admin-leaves-readonly.png",
+      "sha256": "b6fa7b37cffebacb33f87e88ac381d2da716b312100c4101dccdde6ecf4fd683",
+      "bytes": 348462,
+      "format": "JPEG"
+    },
+    {
+      "name": "07-formal-admin-leaves-readonly.txt",
+      "sha256": "eeda1916d7484880e7d9518542e839df461726bb8d3f499f5f7b45196149beeb",
+      "bytes": 11286,
+      "format": "UTF-8"
+    },
+    {
+      "name": "08-formal-e002-home.png",
+      "sha256": "2bfa1aed5a1092b7031641e107813e19e4982e9429b0120c1ee2be47f12a0836",
+      "bytes": 194315,
+      "format": "JPEG"
+    },
+    {
+      "name": "08-formal-e002-home.txt",
+      "sha256": "6f99c138d691d696886d8c85dfc4520db9bd59bf129f52a87941dd4825d2cd54",
+      "bytes": 7985,
+      "format": "UTF-8"
+    },
+    {
+      "name": "10-formal-e002-home-confirmed.png",
+      "sha256": "8086e877c43f952659080269820a2ec7273bf5701969d085f0c99e5f39374a1a",
+      "bytes": 256000,
+      "format": "JPEG"
+    },
+    {
+      "name": "10-formal-e002-home-confirmed.txt",
+      "sha256": "4b6ecac85ac438bed838e38df05d8e92a0d25b3b8954911abc77acfe11db44b4",
+      "bytes": 9148,
+      "format": "UTF-8"
+    },
+    {
+      "name": "11-formal-e002-attendance-confirmed.png",
+      "sha256": "0c225e0cc3564de830cf971309ac9032256da7588a10ba0568934206b756be0e",
+      "bytes": 235194,
+      "format": "JPEG"
+    },
+    {
+      "name": "11-formal-e002-attendance-confirmed.txt",
+      "sha256": "42740eb46b7b5dbf6698b27216ebb7f968410900d18351269547f73d652327ff",
+      "bytes": 8934,
+      "format": "UTF-8"
+    },
+    {
+      "name": "formal-actual-size-menu.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    },
+    {
+      "name": "isolation-actual-size-menu.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    }
+  ]
+}

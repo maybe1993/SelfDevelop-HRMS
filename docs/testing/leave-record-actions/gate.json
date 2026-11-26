@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "release": "leave-buttons-91be380-20261126-r2",
+  "migration": "0046_exempt_daily_basis",
+  "images": {
+    "api": "sha256:67ccaec202453c81a2dce422c7fa4578ac7c0d85208def626106edaa8c391de7",
+    "web": "sha256:34a7424f7837d7354a4e17d78e96fe7ab9c10123617306cddba0fcd01dce8b93"
+  },
+  "runtime_files": 276,
+  "test_files": 128,
+  "backend_each_mode": 1804,
+  "backend_targeted_each_mode": 2,
+  "frontend_full": 288,
+  "frontend_targeted": 3,
+  "static_files": 5,
+  "api_reused_identical_r1": true,
+  "api_test_source": "/opt/hrms-release-backups/leave-buttons-91be380-20261126-r1",
+  "synthetic_safari": "PASS",
+  "synthetic_tables": 49
+}

@@ -1,0 +1,67 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "leave-buttons-91be380-20261126-r2",
+  "migration": "0046_exempt_daily_basis",
+  "images": {
+    "api": "sha256:67ccaec202453c81a2dce422c7fa4578ac7c0d85208def626106edaa8c391de7",
+    "web": "sha256:34a7424f7837d7354a4e17d78e96fe7ab9c10123617306cddba0fcd01dce8b93"
+  },
+  "runtime_files": 276,
+  "test_files": 128,
+  "backend_each_mode": 1804,
+  "backend_targeted_each_mode": 2,
+  "frontend_full": 288,
+  "frontend_targeted": 3,
+  "static_files": 5,
+  "api_reused_identical_r1": true,
+  "api_test_source": "/opt/hrms-release-backups/leave-buttons-91be380-20261126-r1",
+  "synthetic_safari": "PASS",
+  "synthetic_tables": 49,
+  "issue": "FIXED / VERIFIED",
+  "formal_safari_admin_readonly": true,
+  "formal_safari_employee_readonly": true,
+  "actual_size_100_percent": true,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_legacy_exempt_unchanged": true,
+  "formal_control_counts": {
+    "attendance_exempt_version": 0,
+    "exempt_execution_version": 0,
+    "exempt_execution_event": 0,
+    "attendance_day_plan": 0,
+    "attendance_day_version": 0,
+    "attendance_day_event": 0,
+    "public_outing_rule_version": 0,
+    "public_outing_approval_effect": 0,
+    "outing_execution_version": 0,
+    "outing_execution_event": 0,
+    "trip_execution_version": 0,
+    "trip_execution_event": 0
+  },
+  "formal_new_fields_populated": {
+    "exempt_result": 0,
+    "exempt_basis": 0,
+    "exempt_summary": 0
+  },
+  "formal_daily_total": 213,
+  "formal_pending_recalculation": 213,
+  "formal_pending_by_month": {
+    "2026-09": 90,
+    "2026-10": 93,
+    "2026-11": 30
+  },
+  "formal_recalculation": false,
+  "temporary_resources_cleaned": true,
+  "local_forwarding_and_temporary_credentials_cleaned": true,
+  "raw_browser_uploaded": false,
+  "raw_screenshots": 10,
+  "frontend_phase1_files": 7,
+  "frontend_phase2_files": 36,
+  "frontend_same_builder_complete_coverage": true,
+  "no_new_migration": true,
+  "limitations": [
+    "仅修正请假记录操作入口与现有权限、审批来源一致性，不改变批准、额度、考勤或工资算法",
+    "合成库实操与正式只读，不代表真实业务、设备、200人、并发或性能验收",
+    "H2-04仍PARTIAL"
+  ]
+}

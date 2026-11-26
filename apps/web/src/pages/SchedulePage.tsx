@@ -477,13 +477,16 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
       title: '操作', key: 'act', width: 150,
       render: (_, r) => (
         <Space size={0}>
-          {r.status !== 'approved' && (
+          {r.requires_new_request && (
+            <Text type="secondary">{r.status === 'cancelled' ? '已撤销，请重新申请' : '请重新申请'}</Text>
+          )}
+          {r.allowed_actions?.includes('approved') && (
             <Button size="small" type="link" onClick={() => void setStatus(r.id, 'approved')}>批准</Button>
           )}
-          {r.status === 'pending' && (
+          {r.allowed_actions?.includes('rejected') && (
             <Button size="small" type="link" danger onClick={() => void setStatus(r.id, 'rejected')}>驳回</Button>
           )}
-          {r.status === 'approved' && (
+          {r.allowed_actions?.includes('cancelled') && (
             <Button size="small" type="link" onClick={() => void setStatus(r.id, 'cancelled')}>撤销</Button>
           )}
         </Space>

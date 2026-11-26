@@ -41,6 +41,8 @@ export interface LeaveItem {
   leave_days: number
   reason: string | null
   status: string
+  allowed_actions?: ('approved' | 'rejected' | 'cancelled')[]
+  requires_new_request?: boolean
 }
 
 export interface EmployeeLite { id: number; employee_no: string; name: string }

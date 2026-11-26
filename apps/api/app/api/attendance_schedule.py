@@ -383,6 +383,7 @@ async def list_leaves(
         .offset((page - 1) * page_size).limit(page_size)
     )).scalars().all()
     emp_ids = {r.employee_id for r in rows}
+    from app.api.leave_actions import allowed_actions
     name_map: dict[int, str] = {}
     if emp_ids:
         from app.models.system import Employee
@@ -400,6 +401,8 @@ async def list_leaves(
             "start_date": r.start_date.isoformat(), "end_date": r.end_date.isoformat(),
             "leave_days": float(r.leave_days), "reason": r.reason,
             "status": r.status,
+            "allowed_actions": allowed_actions(r, principal.has_permission("leave:write")),
+            "requires_new_request": r.approval_instance_id is not None and r.status != 'approved',
         } for r in rows],
     }
 
