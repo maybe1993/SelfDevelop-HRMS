@@ -33,3 +33,5 @@ R3相关专项19项、新增权限9项通过。完整前端同一不可变builde
 正式原39表现有字段、账号及原1条豁免一致；213旧日报待重算保留（9月90、10月93、11月30），未重算。新控制0、新豁免字段空，API/Web、数据库及Redis健康，认证导入关闭、密钥0。5个演示容器、2个网络、临时配置、专用转发和两份临时登录文件已清理，既有nginx/new-api保留。
 
 证据：[最终验证](../testing/leave-create-permission/verification.json)、[证据说明](../testing/leave-create-permission/README.md)。
+
+后续记录：排班页其余写入入口已完成[独立权限修复](schedule-write-permission-2026-11-26.md)，本文件保留原代录请假入口范围。

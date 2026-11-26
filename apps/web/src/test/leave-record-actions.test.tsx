@@ -33,6 +33,6 @@ it('手工恢复失败保留原状态，重试成功后回读当前操作',async
  const act=vi.spyOn(scheduleApi,'setLeaveStatus').mockRejectedValueOnce(new Error('暂时无法保存')).mockResolvedValue({id:1,status:'approved',message:'已保存'})
  await open([row(1,'手工重试','cancelled',['approved'])]);fireEvent.click(screen.getByRole('button',{name:'批准'}));await screen.findByText('暂时无法保存');expect(act).toHaveBeenCalledTimes(1)
  vi.mocked(scheduleApi.leaves).mockResolvedValue({items:[row(1,'手工重试','approved',['cancelled'])],total:1})
- fireEvent.click(screen.getByRole('button',{name:'批准'}));await screen.findByRole('button',{name:/批量排班/})
+ fireEvent.click(screen.getByRole('button',{name:'批准'}));await screen.findByRole('tab',{name:'排班计划',selected:true})
  fireEvent.click(screen.getByText('请假记录'));expect(await screen.findByRole('button',{name:'撤销'})).toBeEnabled();expect(act).toHaveBeenCalledTimes(2)
 })

@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "tables_checked": 50,
+  "admin_baseline_tables": 49,
+  "readonly_tables_after_admin": 50,
+  "holiday_before_evidence": "Native old empty holiday list; original 49-table SQL baseline did not include holiday_calendar",
+  "readonly_all_fields_unchanged": true,
+  "original_leave_catalog_preserved": true,
+  "one_schedule_created": true,
+  "one_holiday_created": true,
+  "one_leave_type_created_and_edited": true,
+  "cycle_and_clear_and_delete_confirm_cancelled": true,
+  "changed_tables": [
+    "leave_type",
+    "shift_schedule"
+  ],
+  "unchanged_tables_in_admin_baseline": 47,
+  "forbidden_writes": 7,
+  "no_recalculation": true
+}

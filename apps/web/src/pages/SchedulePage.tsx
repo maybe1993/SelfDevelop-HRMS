@@ -29,7 +29,7 @@ const { Text } = Typography
 
 /* ---------------- Tab 1：排班计划 ---------------- */
 
-function ScheduleTab({ onChanged }: { onChanged: () => void }) {
+function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite: boolean }) {
   const [rows, setRows] = useState<ScheduleItem[]>([])
   const [warningRefresh, setWarningRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -43,6 +43,16 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
   const [cycleForm] = Form.useForm()
   const { message: toast } = App.useApp()
   const loadSequence = useRef(0)
+  const writable = useRef(canWrite)
+  writable.current = canWrite
+  const clearConfirm = useRef<ReturnType<typeof Modal.confirm> | null>(null)
+  useEffect(() => {
+    if (!canWrite) {
+      setAssignOpen(false); setCycleOpen(false)
+      assignForm.resetFields(); cycleForm.resetFields(); clearConfirm.current?.destroy()
+    }
+  }, [canWrite, assignForm, cycleForm])
+  useEffect(() => () => { clearConfirm.current?.destroy() }, [])
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current
@@ -72,8 +82,10 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
   useEffect(() => { void load(); return () => { loadSequence.current++ } }, [load])
 
   const submitAssign = async () => {
+    if (!writable.current) return
     try {
       const v = await assignForm.validateFields()
+      if (!writable.current) return
       const start: Dayjs = v.range[0]
       const end: Dayjs = v.range[1]
       const items: { employee_id: number; work_date: string; shift_id: number }[] = []
@@ -95,8 +107,10 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
   }
 
   const submitCycle = async () => {
+    if (!writable.current) return
     try {
       const v = await cycleForm.validateFields()
+      if (!writable.current) return
       const pattern: (number | null)[] = (v.pattern_values as string[])
         .map((s) => (s === 'rest' ? null : Number(s)))
       const res = await scheduleApi.cycle({
@@ -115,11 +129,13 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
   }
 
   const clearMonth = async () => {
-    Modal.confirm({
+    if (!writable.current) return
+    clearConfirm.current = Modal.confirm({
       title: `清空 ${month.format('YYYY-MM')} 全部排班？`,
       content: '清空后这些日期将不能重算。请重新安排班次；休息日也要安排休息班。',
       okText: '清空', okType: 'danger', cancelText: '取消',
       onOk: async () => {
+        if (!writable.current) return
         try {
           const res = await scheduleApi.clear({
             start_date: month.startOf('month').format('YYYY-MM-DD'),
@@ -170,15 +186,15 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
           onChange={(v) => v && setMonth(v)}
           allowClear={false}
         />
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => { assignForm.resetFields(); setAssignOpen(true) }}>
+        {canWrite && <><Button type="primary" icon={<PlusOutlined />} onClick={() => { if (!canWrite) return; assignForm.resetFields(); setAssignOpen(true) }}>
           批量排班
         </Button>
-        <Button onClick={() => { cycleForm.resetFields(); setCycleOpen(true) }}>
+        <Button onClick={() => { if (!canWrite) return; cycleForm.resetFields(); setCycleOpen(true) }}>
           倒班循环排班
         </Button>
         <Button danger icon={<DeleteOutlined />} onClick={() => void clearMonth()}>
           清空本月
-        </Button>
+        </Button></>}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
       <Alert
@@ -196,7 +212,7 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
 
       <Modal
         title="批量排班（区间逐日）"
-        open={assignOpen}
+        open={assignOpen && canWrite}
         onOk={() => void submitAssign()}
         onCancel={() => setAssignOpen(false)}
         okText="保存"
@@ -226,7 +242,7 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
 
       <Modal
         title="倒班循环排班"
-        open={cycleOpen}
+        open={cycleOpen && canWrite}
         onOk={() => void submitCycle()}
         onCancel={() => setCycleOpen(false)}
         okText="生成"
@@ -268,7 +284,7 @@ function ScheduleTab({ onChanged }: { onChanged: () => void }) {
 
 /* ---------------- Tab 2：节假日调休 ---------------- */
 
-function HolidayTab() {
+function HolidayTab({ canWrite }: { canWrite: boolean }) {
   const [rows, setRows] = useState<HolidayItem[]>([])
   const [year, setYear] = useState(dayjs().year())
   const [loading, setLoading] = useState(true)
@@ -291,9 +307,15 @@ function HolidayTab() {
 
   useEffect(() => { void load() }, [load])
 
+  useEffect(() => { if (!canWrite) { setOpen(false); form.resetFields() } }, [canWrite, form])
+  const writable = useRef(canWrite)
+  writable.current = canWrite
+
   const submit = async () => {
+    if (!writable.current) return
     try {
       const v = await form.validateFields()
+      if (!writable.current) return
       const range: [Dayjs, Dayjs] = v.range
       const items: { holiday_date: string; kind: 'holiday' | 'workday'; name?: string }[] = []
       let d = range[0]
@@ -333,9 +355,9 @@ function HolidayTab() {
     <>
       <Space wrap style={{ marginBottom: 16 }}>
         <DatePicker.YearPicker value={dayjs().year(year)} onChange={(v) => v && setYear(v.year())} allowClear={false} />
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setOpen(true) }}>
+        {canWrite && <Button type="primary" icon={<PlusOutlined />} onClick={() => { if (!canWrite) return; form.resetFields(); setOpen(true) }}>
           录入节假日/调休
-        </Button>
+        </Button>}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
       <Alert
@@ -348,7 +370,7 @@ function HolidayTab() {
       />
       <Modal
         title="录入节假日/调休（支持区间批量）"
-        open={open}
+        open={open && canWrite}
         onOk={() => void submit()}
         onCancel={() => setOpen(false)}
         okText="保存"
@@ -572,7 +594,7 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
 
 /* ---------------- Tab 4：假期类型（W11 用户反馈⑨） ---------------- */
 
-function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
+function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite: boolean }) {
   const [rows, setRows] = useState<LeaveTypeConfig[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -581,6 +603,15 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
   const [editing, setEditing] = useState<LeaveTypeConfig | null>(null)
   const [form] = Form.useForm()
   const { message: toast } = App.useApp()
+
+  const canManage = canWrite && !loading && error == null
+  const writable = useRef(canManage)
+  writable.current = canManage
+  const deleteConfirm = useRef<ReturnType<typeof Modal.confirm> | null>(null)
+  useEffect(() => {
+    if (!canManage) { setModalOpen(false); setEditing(null); form.resetFields(); deleteConfirm.current?.destroy() }
+  }, [canManage, form])
+  useEffect(() => () => { deleteConfirm.current?.destroy() }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -597,6 +628,7 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
   useEffect(() => { void load() }, [load])
 
   const openCreate = () => {
+    if (!writable.current) return
     setEditing(null)
     form.resetFields()
     form.setFieldsValue({ unit: 'day', quota_mode: 'none', allow_half_day: true, paid: false,
@@ -607,6 +639,7 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
   }
 
   const openEdit = (r: LeaveTypeConfig) => {
+    if (!writable.current) return
     setEditing(r)
     form.setFieldsValue({
       key: r.key, name: r.name, paid: r.paid, unit: r.unit,
@@ -627,8 +660,10 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
   }
 
   const submit = async () => {
+    if (!writable.current) return
     try {
       const v = await form.validateFields()
+      if (!writable.current) return
       setBusy(true)
       const body = {
         key: String(v.key),
@@ -672,11 +707,13 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
   }
 
   const remove = (r: LeaveTypeConfig) => {
-    Modal.confirm({
+    if (!writable.current) return
+    deleteConfirm.current = Modal.confirm({
       title: `删除假期类型「${r.name}」？`,
       content: '已有请假记录引用时将停用而非删除。',
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
+        if (!writable.current) return
         try {
           const res = await schedulingApi.deleteLeaveType(r.id)
           toast.success(res.message)
@@ -715,19 +752,19 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
       render: (v: string) => (v === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
     {
       title: '操作', key: 'actions', width: 130,
-      render: (_, r) => (
+      render: (_, r) => canManage ? (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => openEdit(r)}>编辑</Button>
           <Button size="small" type="link" danger onClick={() => remove(r)}>删除</Button>
         </Space>
-      ),
+      ) : null,
     },
   ]
 
   return (
     <div>
       <Space style={{ marginBottom: 12 }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新增假期类型</Button>
+        {canManage && <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新增假期类型</Button>}
         <Button icon={<ReloadOutlined />} onClick={() => void load()} />
       </Space>
       {error != null && <ErrorState error={error} onRetry={() => void load()} />}
@@ -742,7 +779,7 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
       )}
       <Modal
         title={editing ? `修改假期类型：${editing.name}` : '新增假期类型'}
-        open={modalOpen}
+        open={modalOpen && canManage}
         onOk={() => void submit()}
         onCancel={() => { setModalOpen(false); setEditing(null) }}
         confirmLoading={busy}
@@ -908,6 +945,7 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
 
 export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
   const canCreateLeave = !!user && (user.roles.some(r => ['super_admin', 'system_admin'].includes(r)) || user.permissions.includes('leave:write'))
+  const canManageAttendance = !!user && (user.roles.some(r => ['super_admin', 'system_admin'].includes(r)) || user.permissions.includes('attendance:write'))
   const [reloadKey, setReloadKey] = useState(0)
   const bump = () => setReloadKey((k) => k + 1)
 
@@ -921,10 +959,10 @@ export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
         <Tabs
           defaultActiveKey="schedule"
           items={[
-            { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} /> },
-            { key: 'holidays', label: '节假日调休', children: <HolidayTab /> },
+            { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} canWrite={canManageAttendance} /> },
+            { key: 'holidays', label: '节假日调休', children: <HolidayTab canWrite={canManageAttendance} /> },
             { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canCreate={canCreateLeave} /> },
-            { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} /> },
+            { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} canWrite={canManageAttendance} /> },
           ]}
         />
       </Card>

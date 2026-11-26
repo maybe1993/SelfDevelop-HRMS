@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "release": "schedule-perm-0c49ec3-20261126-r2",
+  "migration": "0046_exempt_daily_basis",
+  "images": {
+    "api": "sha256:67ccaec202453c81a2dce422c7fa4578ac7c0d85208def626106edaa8c391de7",
+    "web": "sha256:a6348768fbfe3047a05c35abfbeefb7f059efda21f20c932af75f4a7ee03a45b"
+  },
+  "runtime_files": 276,
+  "test_files": 130,
+  "backend_full_rerun": false,
+  "historical_backend_each_mode": 1804,
+  "historical_backend_source": "/opt/hrms-release-backups/leave-buttons-91be380-20261126-r2",
+  "frontend_full": 316,
+  "frontend_files": 45,
+  "frontend_targeted": 38,
+  "new_permission_cases": 19,
+  "static_files": 5,
+  "synthetic_safari": "PASS",
+  "synthetic_tables": 50
+}
