@@ -41,3 +41,5 @@
 下一步可沿既有规则补验跨月夜班、有限额度请假与豁免来源变化后的恢复。本轮不代表实际业务、设备、200人浏览器、并发压力、性能或工资结算验收。
 
 证据：[最终核对](../testing/attendance-exempt-batch/verification.json)、[阶段比对](../testing/attendance-exempt-batch/synthetic-verification.json)、[证据说明](../testing/attendance-exempt-batch/README.md)。
+
+后续记录：上述下一步已完成[跨月与有限额度补验](attendance-exempt-month-2026-11-26.md)，本文件保留原单元验证范围。

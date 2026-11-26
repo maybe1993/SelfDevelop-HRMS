@@ -1,0 +1,1 @@
+{"status": "PASS", "mode": "own", "checks": {"E002": {"2026-11": {"own_days": 30, "actual_minutes": 420}, "2026-12": {"own_days": 31, "actual_minutes": 0}}, "A001": {"2026-11": {"own_days": 30, "actual_minutes": 360}, "2026-12": {"own_days": 31, "actual_minutes": 0}}, "A002": {"2026-11": {"own_days": 30, "actual_minutes": 60}, "2026-12": {"own_days": 31, "actual_minutes": 0}}}}

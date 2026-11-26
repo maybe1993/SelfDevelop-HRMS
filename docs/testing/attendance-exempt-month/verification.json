@@ -1,0 +1,120 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "checked_date": "2026-11-26",
+  "evidence_id": "exempt-month-7e86bb3-20261126",
+  "release": "day-labels-4520d6e-20261126-r1",
+  "migration": "0046_exempt_daily_basis",
+  "images": {
+    "api": "sha256:6fdf87dd3a318b778572dfea0e1b70c7ef3aa41da4797dea905c6f79b0b00897",
+    "web": "sha256:26b9dae2366298314b7a17695c8f4533019bae2d3edad89ecbc3b44dbc945327"
+  },
+  "runtime_files": 276,
+  "test_files": 126,
+  "runtime_changed": false,
+  "repository_tests_changed": false,
+  "build_performed": false,
+  "deployment_performed": false,
+  "backend_full_rerun": false,
+  "frontend_full_rerun": false,
+  "targeted_each_mode": 74,
+  "targeted_modes": [
+    "development",
+    "production"
+  ],
+  "real_wait_each_mode": 4,
+  "historical_full_backend_each_mode": 1802,
+  "historical_full_frontend": 285,
+  "historical_full_date": "2026-11-25",
+  "synthetic_tables": 49,
+  "synthetic_daily": 183,
+  "synthetic_monthly": 6,
+  "synthetic_results": {
+    "E002": {
+      "november_night": 420,
+      "december_rest": 0,
+      "november_monthly_equivalent": 0.9,
+      "december_monthly_equivalent": 0,
+      "used_quota": 0.142857
+    },
+    "A001": {
+      "november_night": 360,
+      "december_rest": 0,
+      "november_monthly_equivalent": 0.8,
+      "december_monthly_equivalent": 0,
+      "used_quota": 0.142857
+    },
+    "A002": {
+      "november_night": 60,
+      "december_rest": 0,
+      "november_monthly_equivalent": 0.1,
+      "december_monthly_equivalent": 0,
+      "used_quota": 0.142857
+    }
+  },
+  "raw_daily_fields_preserved": 16,
+  "raw_monthly_fields_preserved": 12,
+  "formal_safari_admin_readonly": true,
+  "formal_safari_employee_readonly": true,
+  "actual_size_100_percent": true,
+  "raw_browser_uploaded": false,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_legacy_exempt_unchanged": true,
+  "formal_control_counts": {
+    "attendance_exempt_version": 0,
+    "exempt_execution_version": 0,
+    "exempt_execution_event": 0,
+    "attendance_day_plan": 0,
+    "attendance_day_version": 0,
+    "attendance_day_event": 0,
+    "public_outing_rule_version": 0,
+    "public_outing_approval_effect": 0,
+    "outing_execution_version": 0,
+    "outing_execution_event": 0,
+    "trip_execution_version": 0,
+    "trip_execution_event": 0
+  },
+  "formal_new_fields_populated": {
+    "exempt_result": 0,
+    "exempt_basis": 0,
+    "exempt_summary": 0
+  },
+  "formal_daily_total": 213,
+  "formal_pending_recalculation": 213,
+  "formal_pending_by_month": {
+    "2026-09": 90,
+    "2026-10": 93,
+    "2026-11": 30
+  },
+  "formal_recalculation": false,
+  "temporary_resources_cleaned": true,
+  "local_forwarding_and_temporary_credentials_cleaned": true,
+  "limitations": [
+    "合成三人跨月夜班、有限额度及来源变化补验，不是实际业务或设备验收",
+    "不是跨年实操，本次请求及额度均在2026年度",
+    "完整后端/前端未重跑，当前新专项两模式各74项，11月25日完整结果为历史",
+    "200人逐人浏览器、并发压力、性能及工资结算未验收",
+    "H2-04仍PARTIAL"
+  ],
+  "targeted_existing_files": [
+    "apps/api/tests/test_exempt_execution.py",
+    "apps/api/tests/test_leave_usage.py",
+    "apps/api/tests/test_day_assignment.py"
+  ],
+  "safari_initial_three_enable": false,
+  "initial_three_enabled_and_recalculated_by_api": true,
+  "safari_source_changed_both_months_refused": true,
+  "safari_replacement_enabled": true,
+  "safari_recalculated_november_90_december_93": true,
+  "safari_generated_monthly_both_months": true,
+  "safari_three_employees_both_months": true,
+  "approved_quota_preserved": true,
+  "quota_mode": "annual",
+  "granted_days_each": 2,
+  "used_days_each": 0.142857,
+  "extra_reserved": 0.125,
+  "extra_withdraw_released": true,
+  "insufficient_rejected": true,
+  "local_raw_screenshots": 25,
+  "source_replacement_retains_old_version": true
+}
