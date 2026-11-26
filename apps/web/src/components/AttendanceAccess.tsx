@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type PropsWithCh
 import { App, Button, Modal, type ButtonProps, type ModalProps, type ModalFuncProps } from 'antd'
 import type { CurrentUser } from '../api/client'
 
-type Operation = 'write' | 'calculate'
+type Operation = 'write' | 'calculate' | 'import'
 type Access = { can: (operation: Operation) => boolean }
 const Context = createContext<Access>({ can: () => false })
 
@@ -13,7 +13,8 @@ export function AttendanceAccessProvider({ user, children }: PropsWithChildren<{
     const admin = roles.some(r => ['super_admin', 'system_admin'].includes(r))
     const write = admin || permissions.includes('attendance:write')
     const calculate = write && (admin || permissions.includes('attendance:calculate'))
-    return { can: (operation: Operation) => operation === 'calculate' ? calculate : write }
+    const importData = admin || permissions.includes('attendance:import')
+    return { can: (operation: Operation) => operation === 'import' ? importData : operation === 'calculate' ? calculate : write }
   }, [signature])
   // 账号或权限变化时重建页面内的表单，旧弹窗和选人结果不带入下一账号。
   return <Context.Provider key={signature} value={access}>{children}</Context.Provider>

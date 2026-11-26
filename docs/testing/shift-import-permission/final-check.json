@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "formal_original_39_tables_unchanged": true,
+  "formal_settings12_unchanged": true,
+  "accounts_and_legacy_exempt_unchanged": true,
+  "source_and_tests_match_tested": true,
+  "running_images_match_tested": true,
+  "formal_pending_preserved": 213,
+  "temporary_resources_cleaned": true
+}

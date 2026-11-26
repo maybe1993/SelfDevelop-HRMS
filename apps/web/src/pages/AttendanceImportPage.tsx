@@ -1,3 +1,5 @@
+import { AttendanceAccessProvider, useAttendanceAccess } from '../components/AttendanceAccess'
+import type { CurrentUser } from '../api/client'
 /**
  * 考勤数据导入向导。
  *
@@ -8,7 +10,7 @@
  * - 错误分类汇总 + 可展开明细 + 一键下载错误报告
  * - 重复上报不算错误，措辞上要让用户放心
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, Button, Card, Descriptions, Result, Select,
   Space, Steps, Table, Tag, Typography, Upload, App,
@@ -49,7 +51,14 @@ function autoMatch(systemField: string, headers: string[]): string | undefined {
   })
 }
 
-export default function AttendanceImportPage() {
+export default function AttendanceImportPage({ user }: { user?: CurrentUser | null }) {
+  return <AttendanceAccessProvider user={user}><AttendanceImportPageContent /></AttendanceAccessProvider>
+}
+
+function AttendanceImportPageContent() {
+  const access = useAttendanceAccess()
+  const active = useRef(true)
+  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const [step, setStep] = useState(0)
   const [parsed, setParsed] = useState<ParsedCsv | null>(null)
   const [fileName, setFileName] = useState('')
@@ -86,7 +95,9 @@ export default function AttendanceImportPage() {
   )
 
   const handleFile = async (file: File) => {
+    if (!access.can('import')) return
     const text = await file.text()
+    if (!active.current) return
     const result = parseCsv(text)
     if (result.error) {
       toast.error(result.error)
@@ -112,19 +123,22 @@ export default function AttendanceImportPage() {
   }
 
   const runPrecheck = async () => {
+    if (!active.current || !access.can('import')) return
     setChecking(true)
     try {
       const rep = await attendanceImportApi.precheck(buildRecords)
+      if (!active.current) return
       setPrecheck(rep)
       setStep(2)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '预校验失败，请稍后重试')
+      if (active.current) toast.error(e instanceof Error ? e.message : '预校验失败，请稍后重试')
     } finally {
-      setChecking(false)
+      if (active.current) setChecking(false)
     }
   }
 
   const runImport = async () => {
+    if (!active.current || !access.can('import')) return
     setImporting(true)
     try {
       const res = await attendanceImportApi.commit({
@@ -133,12 +147,13 @@ export default function AttendanceImportPage() {
         source_system: 'browser_csv',
         records: buildRecords,
       })
+      if (!active.current) return
       setResult(res)
       setStep(4)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '导入失败，请稍后重试')
+      if (active.current) toast.error(e instanceof Error ? e.message : '导入失败，请稍后重试')
     } finally {
-      setImporting(false)
+      if (active.current) setImporting(false)
     }
   }
 
@@ -183,6 +198,11 @@ export default function AttendanceImportPage() {
     ) },
   ]
 
+  if (!access.can('import')) return <Card>
+    <PageHeader title="考勤数据导入" description="导入前先核对文件，确认后才写入考勤数据。" />
+    <Alert type="info" showIcon message="当前账号不能导入考勤数据" description="如需导入，请联系管理员开通考勤导入权限。" />
+  </Card>
+
   return (
     <Card>
       <PageHeader
@@ -208,7 +228,7 @@ export default function AttendanceImportPage() {
         <Upload.Dragger
           accept=".csv,text/csv"
           beforeUpload={(f) => {
-            void handleFile(f)
+            void handleFile(f).catch(e => { if (active.current) toast.error(e instanceof Error ? e.message : '读取文件失败，请重新选择') })
             return false
           }}
           showUploadList={false}

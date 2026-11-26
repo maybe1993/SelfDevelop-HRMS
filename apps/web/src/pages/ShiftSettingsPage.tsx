@@ -1,3 +1,5 @@
+import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess, useAttendanceConfirm } from '../components/AttendanceAccess'
+import type { CurrentUser } from '../api/client'
 /**
  * 班次设置页（W12 反馈⑩ 独立配置入口；W13 反馈① 时间化录入；
  * W14 反馈①② 休息时段录入 + 归属日说明 + 界面重排 + 编辑/启用）。
@@ -12,7 +14,7 @@
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, Col, Divider, Form, Input, InputNumber, Modal,
+  Alert, App, Button, Card, Col, Divider, Form, Input, InputNumber,
   Row, Select, Space, Switch, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -53,7 +55,12 @@ function toEngineMinute(offset: number, t: string): number {
   return base
 }
 
-export default function ShiftSettingsPage() {
+export default function ShiftSettingsPage({ user }: { user?: CurrentUser | null }) {
+  return <AttendanceAccessProvider user={user}><ShiftSettingsPageContent /></AttendanceAccessProvider>
+}
+
+function ShiftSettingsPageContent() {
+  const access = useAttendanceAccess()
   const [shifts, setShifts] = useState<Shift[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -62,7 +69,8 @@ export default function ShiftSettingsPage() {
   const [editing, setEditing] = useState<Shift | null>(null)
   const [warningResult, setWarningResult] = useState<{ operation: string; check?: ShiftWarningCheck | null } | null>(null)
   const [form] = Form.useForm()
-  const { message: toast, modal } = App.useApp()
+  const { message: toast } = App.useApp()
+  const modal = useAttendanceConfirm()
 
   const load = useCallback(async () => {
     setWarningResult(null)
@@ -127,6 +135,7 @@ export default function ShiftSettingsPage() {
   }
 
   const submitShift = async (values: Record<string, unknown>) => {
+    if (!access.can('write')) return
     setWarningResult(null)
     setBusy(true)
     try {
@@ -270,12 +279,12 @@ export default function ShiftSettingsPage() {
       render: (_, r: Shift) =>
         r.status === 'active' ? (
           <Space size={0}>
-            <Button size="small" type="link" disabled={busy} onClick={() => openEdit(r)}>编辑</Button>
-            <Button size="small" type="link" danger disabled={busy} onClick={() => disableShift(r)}>停用</Button>
+            <AttendanceWriteButton size="small" type="link" disabled={busy} onClick={() => openEdit(r)}>编辑</AttendanceWriteButton>
+            <AttendanceWriteButton size="small" type="link" danger disabled={busy} onClick={() => disableShift(r)}>停用</AttendanceWriteButton>
           </Space>
         ) : (
           <Space size={0}>
-            <Button size="small" type="link" disabled={busy} onClick={() => void enableShift(r)}>启用</Button>
+            <AttendanceWriteButton size="small" type="link" disabled={busy} onClick={() => void enableShift(r)}>启用</AttendanceWriteButton>
           </Space>
         ),
     },
@@ -289,9 +298,9 @@ export default function ShiftSettingsPage() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} disabled={busy} onClick={load}>刷新</Button>
-            <Button type="primary" icon={<PlusOutlined />} disabled={busy} onClick={openCreate}>
+            <AttendanceWriteButton type="primary" icon={<PlusOutlined />} disabled={busy} onClick={openCreate}>
               新增班次
-            </Button>
+            </AttendanceWriteButton>
           </Space>
         }
       />
@@ -314,7 +323,7 @@ export default function ShiftSettingsPage() {
         )}
       </Card>
 
-      <Modal
+      <AttendanceWriteModal
         title={editing ? `编辑班次：${editing.name}` : '新增班次'}
         open={modalOpen}
         onCancel={() => { setModalOpen(false); setEditing(null) }}
@@ -477,7 +486,7 @@ export default function ShiftSettingsPage() {
             message="标准工时 = 上班到下班之间的时长 − 休息时段。夜班（如 22:00–06:00）把「下班属于」选为「后一天」即可。"
           />
         </Form>
-      </Modal>
+      </AttendanceWriteModal>
     </div>
   )
 }

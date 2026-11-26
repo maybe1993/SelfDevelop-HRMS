@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "tables_checked": 58,
+  "readonly_unchanged": true,
+  "admin_changed_tables": [
+    "attendance_import_batch",
+    "attendance_shift",
+    "punch_record"
+  ],
+  "admin_unchanged_tables": 55,
+  "admin_shift_created_edited_disabled_enabled": true,
+  "invalid_csv_precheck_rejected": true,
+  "valid_csv_native_import_one_row": true,
+  "punch_employee_id": 1,
+  "punch_date": "2026-11-03",
+  "punch_minute": 540,
+  "no_recalculation": true,
+  "readonly_native_shift_rows_read": true,
+  "readonly_native_import_hidden": true,
+  "readonly_forbidden_writes": 6,
+  "initial_native_release": "shift-import-6ba0e73-20261126-r2",
+  "r3_runtime_identical_to_r2": true,
+  "r3_web_static_comparison_pending": false,
+  "r2_r3_static_files_identical": 6
+}

@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "api_runtime_and_tests_unchanged": true,
+  "full_backend_tests_rerun": false,
+  "historical_test_source": "/opt/hrms-release-backups/leave-buttons-91be380-20261126-r2",
+  "historical_backend_each_mode": 1804,
+  "prior_formal_release": "/opt/hrms-release-backups/settings-perm-0c9ae97-20261126-r3"
+}

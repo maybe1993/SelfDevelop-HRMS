@@ -1,0 +1,281 @@
+{
+  "raw_uploaded": false,
+  "files": [
+    {
+      "name": "01-admin-shifts-before.png",
+      "sha256": "4591c1811e424e7c0a9850ecfb30adc3f85c02e9214bf66668f48c5068c9fa26",
+      "bytes": 369622,
+      "format": "JPEG"
+    },
+    {
+      "name": "01-admin-shifts-before.txt",
+      "sha256": "687a03ac34cc51a969eae639d7290e68c3dc69191f2edc8edf96d1c0e498a4c5",
+      "bytes": 10764,
+      "format": "UTF-8"
+    },
+    {
+      "name": "02-admin-shift-created.png",
+      "sha256": "2053c8409e3b21c5d772eef2a0360ce887f4c7672b8d0358070a7b222c7a21dd",
+      "bytes": 397079,
+      "format": "JPEG"
+    },
+    {
+      "name": "02-admin-shift-created.txt",
+      "sha256": "2ca7cce06af3cba74394c32e0a0ea2fdad1462e04d709bfca294d9d5659d1a79",
+      "bytes": 11119,
+      "format": "UTF-8"
+    },
+    {
+      "name": "03-admin-shift-edited.png",
+      "sha256": "27a7dfcea924bf9e476660cb8a0c1b4b908a01cd706c3fa5c79581d254c30487",
+      "bytes": 470037,
+      "format": "JPEG"
+    },
+    {
+      "name": "03-admin-shift-edited.txt",
+      "sha256": "38966fcc6067cfab1b9056716ab3474f11794da5e5b008b8396631631a92b45f",
+      "bytes": 11485,
+      "format": "UTF-8"
+    },
+    {
+      "name": "04-admin-shift-disabled.png",
+      "sha256": "9e34dea68c4461dcb14abe306d8fa020634dc331fb959ce727a835619152e7d4",
+      "bytes": 458059,
+      "format": "JPEG"
+    },
+    {
+      "name": "04-admin-shift-disabled.txt",
+      "sha256": "e8d5d4b70cdf22be7d08d35d6784084d79c21154b9097b350be9ec4cac8c9741",
+      "bytes": 11439,
+      "format": "UTF-8"
+    },
+    {
+      "name": "05-admin-shift-enabled.png",
+      "sha256": "f2c9e6620f816d18b029de0464ce58b7100d62f956a2b51c46653fb10b91ab9b",
+      "bytes": 471937,
+      "format": "JPEG"
+    },
+    {
+      "name": "05-admin-shift-enabled.txt",
+      "sha256": "d15dcec7fc374e41d93d143a8fe4af765cdac9abddd85beaa13c51c4a6fd2599",
+      "bytes": 11506,
+      "format": "UTF-8"
+    },
+    {
+      "name": "06-admin-import-mapping.png",
+      "sha256": "6602ccdbcc2b9d720eb459e8399693f0a778668bc398bbadbf686ac3960e2188",
+      "bytes": 364029,
+      "format": "JPEG"
+    },
+    {
+      "name": "06-admin-import-mapping.txt",
+      "sha256": "44084c253b0d536397a8e54cf03abdd5b6f5417ee2552f9ec958907cb2ff48ed",
+      "bytes": 10738,
+      "format": "UTF-8"
+    },
+    {
+      "name": "07-admin-import-invalid-type.png",
+      "sha256": "392bffe5267f323ad7b156ba27e8876500d299c5cad123cda74df40ebcb1458c",
+      "bytes": 385821,
+      "format": "JPEG"
+    },
+    {
+      "name": "07-admin-import-invalid-type.txt",
+      "sha256": "4e5289e1898a0973864b4443b4cd34ec072d96684c1b0cf57d6e42de6602c643",
+      "bytes": 11244,
+      "format": "UTF-8"
+    },
+    {
+      "name": "08-admin-import-valid-precheck.png",
+      "sha256": "4f42a7e72c4a89dfe4867f2f60bf4252cf31aced21b897c51c43662fd76e7fca",
+      "bytes": 289920,
+      "format": "JPEG"
+    },
+    {
+      "name": "08-admin-import-valid-precheck.txt",
+      "sha256": "bd48c98969a36e5d3a5c5f5948a5e3139ac5291c365d2a493cde177e5366f916",
+      "bytes": 10491,
+      "format": "UTF-8"
+    },
+    {
+      "name": "09-admin-import-complete.png",
+      "sha256": "b5a49d464dd05c70796bad41022f485401080dd54530b57b792fa9b286ac9122",
+      "bytes": 262635,
+      "format": "JPEG"
+    },
+    {
+      "name": "09-admin-import-complete.txt",
+      "sha256": "b3c56d135969f103edf1731628647a5ebdb5e2ffe5d9ac6eb82bd96f913eeeda",
+      "bytes": 10080,
+      "format": "UTF-8"
+    },
+    {
+      "name": "10-readonly-shifts.png",
+      "sha256": "4eabd3efa79820160a6c9338500baf6fda099d12db11bbeb3a7b2fec3f0c201b",
+      "bytes": 365582,
+      "format": "JPEG"
+    },
+    {
+      "name": "10-readonly-shifts.txt",
+      "sha256": "b0f0a2b3c5b6602a8602c282ddd3de2fafba7fbf802fec382cf0480a19658721",
+      "bytes": 10311,
+      "format": "UTF-8"
+    },
+    {
+      "name": "11-readonly-shifts-refresh.png",
+      "sha256": "8a8aca78d662f6905399a573046eef52c8f1cb9eb5714ea9df1ffad75f486eef",
+      "bytes": 366632,
+      "format": "JPEG"
+    },
+    {
+      "name": "11-readonly-shifts-refresh.txt",
+      "sha256": "b0f0a2b3c5b6602a8602c282ddd3de2fafba7fbf802fec382cf0480a19658721",
+      "bytes": 10311,
+      "format": "UTF-8"
+    },
+    {
+      "name": "12-readonly-import.png",
+      "sha256": "7a05ca305836f0020ec393787b19f201fbd64cc767c25dba38fc6549ad889dce",
+      "bytes": 227219,
+      "format": "JPEG"
+    },
+    {
+      "name": "12-readonly-import.txt",
+      "sha256": "48fbb296d4929d1c46189be4fa9e2a2f943cfd7c6c6e83692a447fdc769de1b1",
+      "bytes": 8933,
+      "format": "UTF-8"
+    },
+    {
+      "name": "13-readonly-import-refresh.png",
+      "sha256": "f54385261a8539ac1c1df166fbb83509db7b197e1d7ce6e05568ee92edc42926",
+      "bytes": 227339,
+      "format": "JPEG"
+    },
+    {
+      "name": "13-readonly-import-refresh.txt",
+      "sha256": "48fbb296d4929d1c46189be4fa9e2a2f943cfd7c6c6e83692a447fdc769de1b1",
+      "bytes": 8933,
+      "format": "UTF-8"
+    },
+    {
+      "name": "14-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    },
+    {
+      "name": "15-r3-readonly-shifts.png",
+      "sha256": "57758734aac8a572e50ea04d8efcfd1fab93aef8388217f6f9df6c55c50064b8",
+      "bytes": 365558,
+      "format": "JPEG"
+    },
+    {
+      "name": "15-r3-readonly-shifts.txt",
+      "sha256": "b0f0a2b3c5b6602a8602c282ddd3de2fafba7fbf802fec382cf0480a19658721",
+      "bytes": 10311,
+      "format": "UTF-8"
+    },
+    {
+      "name": "16-r3-readonly-import.png",
+      "sha256": "32cb1a9d2aebbd2a264a882fb3e3cd8457f7fbc57c273edc31ed3534ed731a1d",
+      "bytes": 227259,
+      "format": "JPEG"
+    },
+    {
+      "name": "16-r3-readonly-import.txt",
+      "sha256": "48fbb296d4929d1c46189be4fa9e2a2f943cfd7c6c6e83692a447fdc769de1b1",
+      "bytes": 8933,
+      "format": "UTF-8"
+    },
+    {
+      "name": "17-formal-admin-shifts.png",
+      "sha256": "2fd606f17df7ebde72c7539b961cf0ee793c474204ef9dc7dd26d4b52a2a4994",
+      "bytes": 392258,
+      "format": "JPEG"
+    },
+    {
+      "name": "17-formal-admin-shifts.txt",
+      "sha256": "010572b5f2f7c1545ebb7b666b9ee1cd4e45799a81b13876dc8106cd4d928961",
+      "bytes": 11228,
+      "format": "UTF-8"
+    },
+    {
+      "name": "18-formal-admin-shift-form.png",
+      "sha256": "3adeb473a6cb5ed803d1642bf0a3ec6f437928b0fa1bdd04ddce9c0137a30cd2",
+      "bytes": 428018,
+      "format": "JPEG"
+    },
+    {
+      "name": "18-formal-admin-shift-form.txt",
+      "sha256": "e00f62d83a3d5091886a8775519b2eb268d2809af83951f03a791d9e2d8334ae",
+      "bytes": 11429,
+      "format": "UTF-8"
+    },
+    {
+      "name": "19-formal-admin-import.png",
+      "sha256": "7c70204dbe9af322128d7ba98b167580794f60026938bfcfba9e559a5ce4ea01",
+      "bytes": 267011,
+      "format": "JPEG"
+    },
+    {
+      "name": "19-formal-admin-import.txt",
+      "sha256": "176777973b3cd20487cc69c3c996c44cda30728507416331407347901f000d3d",
+      "bytes": 10086,
+      "format": "UTF-8"
+    },
+    {
+      "name": "20-formal-readonly-shifts.png",
+      "sha256": "27f0ccf06ef2b4d991002166e37c62faec3a0dac7838d3d753abdff2379fb309",
+      "bytes": 358025,
+      "format": "JPEG"
+    },
+    {
+      "name": "20-formal-readonly-shifts.txt",
+      "sha256": "8a18254c3c9e2a2a15e525588e7763d37806bb8f50b58060d675aadcee5d3393",
+      "bytes": 10379,
+      "format": "UTF-8"
+    },
+    {
+      "name": "21-formal-readonly-shifts-refresh.png",
+      "sha256": "69023b8a47aa3ac1d796c5734ab24a991bc7dcb797f6fc9a81477afe738485cd",
+      "bytes": 360891,
+      "format": "JPEG"
+    },
+    {
+      "name": "21-formal-readonly-shifts-refresh.txt",
+      "sha256": "8a18254c3c9e2a2a15e525588e7763d37806bb8f50b58060d675aadcee5d3393",
+      "bytes": 10379,
+      "format": "UTF-8"
+    },
+    {
+      "name": "22-formal-readonly-import.png",
+      "sha256": "95c5f630eda59b958ea83b7dcee2c6d3009d49f07849a1ec50a9698d8c38d094",
+      "bytes": 229702,
+      "format": "JPEG"
+    },
+    {
+      "name": "22-formal-readonly-import.txt",
+      "sha256": "83ea2a8dedbbbe705df35c9236d1147929219e9aa92be74746856cf90f9a4f63",
+      "bytes": 9042,
+      "format": "UTF-8"
+    },
+    {
+      "name": "23-formal-readonly-import-refresh.png",
+      "sha256": "65749a0d45e53071431b39a25c108e61b0443fced6c98f5dd17c1ad6055abd3a",
+      "bytes": 227849,
+      "format": "JPEG"
+    },
+    {
+      "name": "23-formal-readonly-import-refresh.txt",
+      "sha256": "83ea2a8dedbbbe705df35c9236d1147929219e9aa92be74746856cf90f9a4f63",
+      "bytes": 9042,
+      "format": "UTF-8"
+    },
+    {
+      "name": "24-formal-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    }
+  ]
+}

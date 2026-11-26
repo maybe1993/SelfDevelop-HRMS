@@ -2,6 +2,7 @@ import { App } from 'antd'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { ShiftScheduleWarnings } from '../components/ShiftScheduleWarnings'
+import { attendanceTestWriter } from './attendanceTestRender'
 import ShiftSettingsPage from '../pages/ShiftSettingsPage'
 import { schedulingApi, type ShiftWarningCheck, type Shift } from '../api/scheduling'
 vi.mock('../api/scheduling', () => ({ schedulingApi: { listShifts: vi.fn(), updateShift: vi.fn() } }))
@@ -34,7 +35,7 @@ it('第二次保存失败后清除先前成功核对结果',async()=>{
  const shift:Shift={id:1,code:'DAY',name:'隔离白班',start_minute:540,end_minute:1080,start_day_offset:0,end_day_offset:0,standard_minutes:480,crosses_midnight:false,break_start_minute:720,break_end_minute:780,late_tolerance_minutes:0,early_tolerance_minutes:0,status:'active',shift_kind:'fixed'}
  vi.mocked(schedulingApi.listShifts).mockResolvedValue([shift])
  vi.mocked(schedulingApi.updateShift).mockResolvedValueOnce({...shift,schedule_warning_check:check}).mockRejectedValueOnce(new Error('排班期间已锁定'))
- render(<App><ShiftSettingsPage /></App>)
+ render(<App><ShiftSettingsPage user={attendanceTestWriter} /></App>)
  fireEvent.click(await screen.findByRole('button',{name:'编辑'}))
  fireEvent.click(await screen.findByRole('button',{name:/^保\s*存$/}))
  expect(await screen.findByText('未超标')).toBeInTheDocument()
