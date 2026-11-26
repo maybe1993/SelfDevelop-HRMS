@@ -1,5 +1,6 @@
+import { renderAttendance as render } from './attendanceTestRender'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { App } from 'antd'
 import { RuleVersionPanel } from '../components/RuleVersionPanel'
 import { api, ApiError } from '../api/client'

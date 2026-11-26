@@ -1,3 +1,4 @@
+import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Descriptions, Checkbox, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
 import { api } from '../api/client'
@@ -51,7 +52,7 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
   const employeeText = (ids: number[]) => Array.isArray(ids) && ids.length && ids.every(id => Number.isInteger(id) && id > 0) ? ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') : '名单待核对'
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="豁免核对版本" description={info} />
-    <Space><Button disabled={!candidatesReady || !listReady || saving} onClick={() => { clear(); form.resetFields(); setOpen(true) }}>保存豁免核对版本</Button><Button onClick={() => void load()}>刷新核对版本</Button></Space>
+    <Space><AttendanceWriteButton disabled={!candidatesReady || !listReady || saving} onClick={() => { clear(); form.resetFields(); setOpen(true) }}>保存豁免核对版本</AttendanceWriteButton><Button onClick={() => void load()}>刷新核对版本</Button></Space>
     {!candidatesReady && <Alert type="warning" message="员工名单尚未完整读取，请先重试员工名单，再保存核对版本。" />}
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '原设置与版本', render: (_, r) => r.snapshot_verified ? `原设置 #${r.source_id} · 第${r.version}版` : `核对版本 #${r.id} · 资料待核对` },
@@ -60,7 +61,7 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
       { title: '核对状态', render: (_, r) => <Tag color={r.state === 'needs_review' ? 'orange' : 'blue'}>{r.state === 'needs_review' ? '需要重新核对' : '仅核对，未启用'}</Tag> },
       { title: '操作', render: (_, r) => <Button onClick={() => setView(r)}>查看核对记录</Button> },
     ]} />}
-    <Modal title="保存豁免核对版本" open={open} onCancel={() => { if (!saving) close() }} onOk={() => void save()} okText="保存核对版本" cancelText="返回" confirmLoading={saving} closable={!saving} maskClosable={!saving} okButtonProps={{ disabled: !source || !candidatesReady || !listReady || busy }} cancelButtonProps={{ disabled: saving }}>
+    <AttendanceWriteModal title="保存豁免核对版本" open={open} onCancel={() => { if (!saving) close() }} onOk={() => void save()} okText="保存核对版本" cancelText="返回" confirmLoading={saving} closable={!saving} maskClosable={!saving} okButtonProps={{ disabled: !source || !candidatesReady || !listReady || busy }} cancelButtonProps={{ disabled: saving }}>
       <Alert type="info" showIcon message={info} />
       <Form disabled={saving} form={form} layout="vertical" onValuesChange={changed => { if ('source_id' in changed) clear() }}>
         <Form.Item name="source_id" label="原豁免设置" rules={[{ required: true }]}><Select options={sources.map(s => ({ value: s.id, label: s.name }))} /></Form.Item>
@@ -73,7 +74,7 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
         <Button loading={busy} onClick={() => void readSource()}>读取原设置内容</Button>
       </Form>
       {sourceError ? <ErrorState error={sourceError} onRetry={() => void readSource()} /> : source && <><Alert type="warning" message="请核对以下原内容。这里只存档，不免除异常、不隐藏原卡、不补工时。" /><Parameters value={source.snapshot} /></>}
-    </Modal>
+    </AttendanceWriteModal>
     <Modal title="豁免核对记录" open={view != null} onCancel={() => setView(null)} footer={<Button onClick={() => setView(null)}>关闭</Button>}>
       {view && <><Alert showIcon type={view.state === 'needs_review' ? 'warning' : 'info'} message={view.message} description={info} />
         <p>第{view.version}版；员工：{employeeText(view.employee_ids)}；日期：{view.effective_from} 至 {view.effective_to}</p>

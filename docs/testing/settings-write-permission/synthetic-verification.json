@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "tables_checked": 58,
+  "readonly_unchanged": true,
+  "admin_changed_tables": [
+    "overtime_rule",
+    "work_calendar"
+  ],
+  "admin_unchanged_tables": 56,
+  "admin_calendar_created_and_edited": true,
+  "admin_overtime_created_edited_disabled_enabled": true,
+  "settings_tabs_native_readonly": 12,
+  "readonly_overtime_row_read": true,
+  "readonly_api_forbidden": 36,
+  "api_readonly_settings_gets": 11,
+  "initial_native_release": "settings-perm-0c9ae97-20261126-r2",
+  "r3_runtime_identical_to_r2": true,
+  "r3_web_static_comparison_pending": false,
+  "no_recalculation": true,
+  "r2_r3_static_files_identical": 6
+}

@@ -1,3 +1,4 @@
+import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
 import { api } from '../api/client'
@@ -50,18 +51,18 @@ export function OutingExecutionPanel({ employees, candidatesReady }: { employees
   const employeeNames = (ids: number[]) => Array.isArray(ids) ? ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') : '名单待核对'
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="外出计时方案与单列分钟" description={notice} />
-    <Space><Button disabled={!ready || !candidatesReady || busy} onClick={() => { form.resetFields(); setOpen(true) }}>保存外出计时方案</Button><Button disabled={busy} onClick={() => { setOpen(false); setOperation(null); void load() }}>刷新计时方案</Button></Space>
+    <Space><AttendanceWriteButton disabled={!ready || !candidatesReady || busy} onClick={() => { form.resetFields(); setOpen(true) }}>保存外出计时方案</AttendanceWriteButton><AttendanceWriteButton operation="calculate" disabled={busy} onClick={() => { setOpen(false); setOperation(null); void load() }}>刷新计时方案</AttendanceWriteButton></Space>
     {!candidatesReady && <Alert type="warning" message="员工名单尚未完整读取，请先重试员工名单。" />}
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : <Table<Row> rowKey="id" size="small" dataSource={rows} columns={[
       { title: '计时方案', dataIndex: 'name' }, { title: '员工', render: (_, r) => employeeNames(r.employee_ids) },
       { title: '排班日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
       { title: '状态', render: (_, r) => <><Tag color={r.state === 'enabled' ? 'green' : 'orange'}>{states[r.state] ?? '待核对'}</Tag><div>{r.message}</div></> },
       { title: '操作', render: (_, r) => <Space wrap><Button onClick={() => setView(r)}>查看方案与历史</Button>{r.state !== 'replaced' && <>
-        <Button disabled={!ready || busy || r.state === 'needs_review'} onClick={() => { actionForm.resetFields(); setActionError(null); setOperation({ row: r, action: 'enabled' }) }}>{r.last_event_id ? '恢复启用' : '启用单列分钟'}</Button>
-        <Button disabled={!ready || busy || !r.last_event_id || r.state === 'stopped'} onClick={() => { actionForm.resetFields(); setActionError(null); setOperation({ row: r, action: 'stopped' }) }}>暂停方案</Button>
+        <AttendanceWriteButton operation="calculate" disabled={!ready || busy || r.state === 'needs_review'} onClick={() => { actionForm.resetFields(); setActionError(null); setOperation({ row: r, action: 'enabled' }) }}>{r.last_event_id ? '恢复启用' : '启用单列分钟'}</AttendanceWriteButton>
+        <AttendanceWriteButton operation="calculate" disabled={!ready || busy || !r.last_event_id || r.state === 'stopped'} onClick={() => { actionForm.resetFields(); setActionError(null); setOperation({ row: r, action: 'stopped' }) }}>暂停方案</AttendanceWriteButton>
       </>}</Space> },
     ]} />}
-    <Modal title="保存外出计时方案（尚未启用）" open={open} onCancel={() => { if (!busy) setOpen(false) }} onOk={() => void save()} okText="保存未启用方案" cancelText="返回" confirmLoading={busy} okButtonProps={{ disabled: !ready || !candidatesReady }}>
+    <AttendanceWriteModal title="保存外出计时方案（尚未启用）" open={open} onCancel={() => { if (!busy) setOpen(false) }} onOk={() => void save()} okText="保存未启用方案" cancelText="返回" confirmLoading={busy} okButtonProps={{ disabled: !ready || !candidatesReady }}>
       <Alert showIcon type="info" message={notice} />
       <Form layout="vertical" form={form} name="outing-execution-create">
         <Form.Item name="name" label="计时方案名称" rules={[{ required: true, whitespace: true }]}><Input maxLength={100} /></Form.Item>
@@ -73,12 +74,12 @@ export function OutingExecutionPanel({ employees, candidatesReady }: { employees
         <Form.Item name="end_date" label="排班结束日期（最多31天）" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="replaces_id" label="明确接替旧计时方案（选填，员工与日期必须完全相同）"><Select allowClear options={rows.filter(r => r.last_event_id && r.state !== 'replaced').map(r => ({ value: r.id, label: `${r.name}（编号${r.id}）` }))} /></Form.Item>
       </Form>
-    </Modal>
-    <Modal title={operation?.action === 'stopped' ? '暂停外出计时方案' : '启用外出单列分钟'} open={operation != null} onCancel={() => { if (!busy) setOperation(null) }} onOk={() => void act()} okText="确认保存启停记录" cancelText="返回" confirmLoading={busy}>
+    </AttendanceWriteModal>
+    <AttendanceWriteModal operation="calculate" title={operation?.action === 'stopped' ? '暂停外出计时方案' : '启用外出单列分钟'} open={operation != null} onCancel={() => { if (!busy) setOperation(null) }} onOk={() => void act()} okText="确认保存启停记录" cancelText="返回" confirmLoading={busy}>
       <Alert type="warning" showIcon message={notice} description={operation ? `${operation.row.name}；员工：${employeeNames(operation.row.employee_ids)}；日期：${operation.row.start_date} 至 ${operation.row.end_date}。已锁定期间不能改变。` : ''} />
       {actionError && <Alert type="error" showIcon message={actionError} />}
       <Form form={actionForm} layout="vertical" name="outing-execution-action"><Form.Item name="reason" label="操作原因" rules={[{ required: true, whitespace: true, message: '请输入操作原因' }]}><Input.TextArea maxLength={500} /></Form.Item></Form>
-    </Modal>
+    </AttendanceWriteModal>
     <Modal title="外出计时方案与启停历史" open={view != null} onCancel={() => setView(null)} footer={<Button onClick={() => setView(null)}>关闭</Button>}>
       {view && <><Alert type="info" message={notice} /><Descriptions column={1} items={[
         { key: 'name', label: '方案', children: `${view.name}（编号${view.id}）` }, { key: 'people', label: '员工', children: employeeNames(view.employee_ids) },

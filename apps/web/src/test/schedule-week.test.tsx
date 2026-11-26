@@ -1,5 +1,6 @@
+import { renderAttendance as render } from './attendanceTestRender'
 import { App } from 'antd'
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import { ScheduleWeeklyWarnings } from '../components/ScheduleWeeklyWarnings'

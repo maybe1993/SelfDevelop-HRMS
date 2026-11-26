@@ -1,0 +1,509 @@
+{
+  "raw_uploaded": false,
+  "files": [
+    {
+      "name": "01-admin-settings-before.png",
+      "sha256": "f5a01b77acbce1aeb6392a46850661d7b30a8a2b0fefc0a07423c63ff42428f6",
+      "bytes": 361015,
+      "format": "JPEG"
+    },
+    {
+      "name": "01-admin-settings-before.txt",
+      "sha256": "bf3470e061077ba493025c098e8c0683eb1ef629fabb399fffe2ce17e2a4036a",
+      "bytes": 9847,
+      "format": "UTF-8"
+    },
+    {
+      "name": "02-admin-calendar-created.png",
+      "sha256": "e28ffa1ce00b0ecbb819643ae58ac18216e2075429b6a6a8bac00b6b3bb7fd05",
+      "bytes": 359716,
+      "format": "JPEG"
+    },
+    {
+      "name": "02-admin-calendar-created.txt",
+      "sha256": "e1d841014e1e6d75ca364e4c21a00846a923d1591d7c09209a86c3fee1e4852e",
+      "bytes": 9894,
+      "format": "UTF-8"
+    },
+    {
+      "name": "03-admin-calendar-edited.png",
+      "sha256": "9e9a218076424b7914d86036155133bd77809e4afb46ab670171a2093cf4cae6",
+      "bytes": 370585,
+      "format": "JPEG"
+    },
+    {
+      "name": "03-admin-calendar-edited.txt",
+      "sha256": "e2ac7d5bcb2d7c800d92f55cb4bc4452063381c6f7c3dad8770289af330dd1e3",
+      "bytes": 10016,
+      "format": "UTF-8"
+    },
+    {
+      "name": "04-admin-overtime-created.png",
+      "sha256": "b0dc1653ba3bb96506b5e3a7f7dcb87465f4204fe10fdb8b3b70032cc76bbf61",
+      "bytes": 537264,
+      "format": "JPEG"
+    },
+    {
+      "name": "04-admin-overtime-created.txt",
+      "sha256": "c3e189879d8f36de0e71b5cb037d834ea1180e94f1ca956683b20fd86befef2d",
+      "bytes": 13034,
+      "format": "UTF-8"
+    },
+    {
+      "name": "05-admin-overtime-edited.png",
+      "sha256": "5f652fcf9a878a97db8818855443522d5c423c76e769366734759f17990cb6c7",
+      "bytes": 539063,
+      "format": "JPEG"
+    },
+    {
+      "name": "05-admin-overtime-edited.txt",
+      "sha256": "964560db67fe80ba661a9dae611e9909fee2770d301fbaa6e84fb5eb9ca1d48f",
+      "bytes": 13043,
+      "format": "UTF-8"
+    },
+    {
+      "name": "06-admin-overtime-disabled.png",
+      "sha256": "65a6cc8c0b14fff8ac7d60dc4b8062129038f3195c6c699ca6ee8fb4494e260c",
+      "bytes": 538136,
+      "format": "JPEG"
+    },
+    {
+      "name": "06-admin-overtime-disabled.txt",
+      "sha256": "0cfb02d1175d4bf0f244d099edfd0f4c7da3dbe6f6ac4e4f3bc5869ae134c529",
+      "bytes": 13043,
+      "format": "UTF-8"
+    },
+    {
+      "name": "07-admin-overtime-enabled.png",
+      "sha256": "46c19511d7d1b8062d2e5eb1be4c59780c4e715da69874e8826acc3ba3c3678a",
+      "bytes": 554784,
+      "format": "JPEG"
+    },
+    {
+      "name": "07-admin-overtime-enabled.txt",
+      "sha256": "43a6d8e35f791bb00f08a49c38c259bdd788bdd5dad9be69e57a57aff7db2c52",
+      "bytes": 13179,
+      "format": "UTF-8"
+    },
+    {
+      "name": "08-readonly-calendar.png",
+      "sha256": "dd2aafb49c0bd566505555c04ef02842e7d44bf74bc48ebe215b86529168c9b8",
+      "bytes": 341595,
+      "format": "JPEG"
+    },
+    {
+      "name": "08-readonly-calendar.txt",
+      "sha256": "5e9e4265d9fdceab7260664d60d9f85bdb0fcf3413e62fe14c7b6f4b441937b4",
+      "bytes": 9219,
+      "format": "UTF-8"
+    },
+    {
+      "name": "09-readonly-tab-0.png",
+      "sha256": "a7d8bb63f0ce2f059264b7ae621aaf481594ef7f1e0bf8a7d83ed08af6c21ab7",
+      "bytes": 286605,
+      "format": "JPEG"
+    },
+    {
+      "name": "09-readonly-tab-0.txt",
+      "sha256": "a09b48a308d52a7f5253725266a13232b085637020ed78fa54fb055a39f48eaf",
+      "bytes": 8770,
+      "format": "UTF-8"
+    },
+    {
+      "name": "10-readonly-tab-1.png",
+      "sha256": "40f86f11b3ccf5f4f28940fe420e6759b6c5a41d3ccf2e8e3de5dea94c5aa348",
+      "bytes": 293447,
+      "format": "JPEG"
+    },
+    {
+      "name": "10-readonly-tab-1.txt",
+      "sha256": "1aae948cca6adf90b36e5a95a66128749438034d08f8dafad045aa97c0ab3aa3",
+      "bytes": 8809,
+      "format": "UTF-8"
+    },
+    {
+      "name": "11-readonly-tab-2.png",
+      "sha256": "54710f107d7ad9fb4e41b8db465e8dfd0548161ee2c23ff77cb2914ac48bde3b",
+      "bytes": 339357,
+      "format": "JPEG"
+    },
+    {
+      "name": "11-readonly-tab-2.txt",
+      "sha256": "e66534ee3e173305d0990af3444ac66a9fc4f50c4309129209e167d7b19cc264",
+      "bytes": 9052,
+      "format": "UTF-8"
+    },
+    {
+      "name": "12-readonly-tab-3.png",
+      "sha256": "13367a5109566052e99704c332417474fda781916e8e686994883f015f98991a",
+      "bytes": 336937,
+      "format": "JPEG"
+    },
+    {
+      "name": "12-readonly-tab-3.txt",
+      "sha256": "0aa6a5616ccd64a7a24c5a4ab13a8e5aae9f115abd4317373c913f7663eab01f",
+      "bytes": 9022,
+      "format": "UTF-8"
+    },
+    {
+      "name": "13-readonly-tab-4.png",
+      "sha256": "2410ef015fc2ac928cd5341f6e700bec3a89d4bee783fb0b121aa786ce99e2c3",
+      "bytes": 295858,
+      "format": "JPEG"
+    },
+    {
+      "name": "13-readonly-tab-4.txt",
+      "sha256": "2cb7dae4d26e46e078154e284edbccde6ebb20b84220656a3d605ffc23a18d28",
+      "bytes": 8821,
+      "format": "UTF-8"
+    },
+    {
+      "name": "14-readonly-tab-5.png",
+      "sha256": "5a980a3c3e658be404e0517dd0317a61acf8b686e575e8f41f44fb93700e0c01",
+      "bytes": 626571,
+      "format": "JPEG"
+    },
+    {
+      "name": "14-readonly-tab-5.txt",
+      "sha256": "ac847636d2e61adda0fb2ed76941b24e662ff108c24173ad9f45e599fa77f711",
+      "bytes": 16782,
+      "format": "UTF-8"
+    },
+    {
+      "name": "15-readonly-tab-6.png",
+      "sha256": "22167b9e4c1fb0895bcd2868190aa3907870b1f216f2e82cd963894cafe9f0bd",
+      "bytes": 300674,
+      "format": "JPEG"
+    },
+    {
+      "name": "15-readonly-tab-6.txt",
+      "sha256": "59a6b4770bae0f2b5a0be74af44c2b3e96af87f3daf5f565e94d54b718fb39e4",
+      "bytes": 8865,
+      "format": "UTF-8"
+    },
+    {
+      "name": "16-readonly-tab-7.png",
+      "sha256": "de239b444903ea74eb880a4fc8b74d1dab0376da929f086e4638658460edcb54",
+      "bytes": 657152,
+      "format": "JPEG"
+    },
+    {
+      "name": "16-readonly-tab-7.txt",
+      "sha256": "fd412870a41333576994486e64d40022688f2434c2b663cbfb225d252b4dcc2e",
+      "bytes": 13414,
+      "format": "UTF-8"
+    },
+    {
+      "name": "17-readonly-tab-8.png",
+      "sha256": "8f58da8b87e5f5e11c77a3c795b8f8e6eb0ae025a3e827ee2935dbb07c5fd134",
+      "bytes": 441522,
+      "format": "JPEG"
+    },
+    {
+      "name": "17-readonly-tab-8.txt",
+      "sha256": "2bf64a61e50c2b18aac01fe6fdbaccfe1c2a01774ea602764c0113f23999631a",
+      "bytes": 12011,
+      "format": "UTF-8"
+    },
+    {
+      "name": "18-readonly-tab-9.png",
+      "sha256": "f65384f0e4432e276a3f5c7d4cb2c0735eb1820b213fe4c6b5ad5e4c00c8e41a",
+      "bytes": 391965,
+      "format": "JPEG"
+    },
+    {
+      "name": "18-readonly-tab-9.txt",
+      "sha256": "ef646f9a2ed5a36d5a69a3a38f7b1ec9696face6e9c122622ae2490b56cf8cce",
+      "bytes": 9480,
+      "format": "UTF-8"
+    },
+    {
+      "name": "19-readonly-tab-10.png",
+      "sha256": "3964add364ca9032b4a2174a2571212e8b7e93c263ebdc847c488632a921d3ed",
+      "bytes": 530881,
+      "format": "JPEG"
+    },
+    {
+      "name": "19-readonly-tab-10.txt",
+      "sha256": "e649f43af90830efe80e4d6eb9deb236a1a7295452a0ffc8ff2bf972074b52d2",
+      "bytes": 13677,
+      "format": "UTF-8"
+    },
+    {
+      "name": "20-readonly-overtime.png",
+      "sha256": "a40a9f10bac84ba1a616ae0d79fcd847387a370006642b60d1f8b46c994cddc1",
+      "bytes": 509908,
+      "format": "JPEG"
+    },
+    {
+      "name": "20-readonly-overtime.txt",
+      "sha256": "46a4bfbc24550ebdf8886e0a3a3fd7f6a8d4d3a2124d5b59613126c1c2f18aa6",
+      "bytes": 11084,
+      "format": "UTF-8"
+    },
+    {
+      "name": "21-readonly-overtime-refreshed.png",
+      "sha256": "2063f5f5ac774242a2e52d1bca8b6a7cf45891c10ab08a59ace3b9f1f0f842f2",
+      "bytes": 510760,
+      "format": "JPEG"
+    },
+    {
+      "name": "21-readonly-overtime-refreshed.txt",
+      "sha256": "f315cf0c0904e18f69ec352423c0c35077120e7530676d0c953ba13153c26020",
+      "bytes": 11140,
+      "format": "UTF-8"
+    },
+    {
+      "name": "22-r3-readonly-calendar.png",
+      "sha256": "08a3853c46418f37a99e0f5884523f3337ff996c9ab74e0b2ae17defa9ad6215",
+      "bytes": 341583,
+      "format": "JPEG"
+    },
+    {
+      "name": "22-r3-readonly-calendar.txt",
+      "sha256": "5e9e4265d9fdceab7260664d60d9f85bdb0fcf3413e62fe14c7b6f4b441937b4",
+      "bytes": 9219,
+      "format": "UTF-8"
+    },
+    {
+      "name": "23-r3-readonly-exempt.png",
+      "sha256": "95f8fee92699e89d5cacfc554732f7cb6ed2c590cf1b0834c660bc909e9d33d0",
+      "bytes": 443916,
+      "format": "JPEG"
+    },
+    {
+      "name": "23-r3-readonly-exempt.txt",
+      "sha256": "2bf64a61e50c2b18aac01fe6fdbaccfe1c2a01774ea602764c0113f23999631a",
+      "bytes": 12011,
+      "format": "UTF-8"
+    },
+    {
+      "name": "24-r3-readonly-overtime.png",
+      "sha256": "126679706e62f89e2e02f15d2dbf809b7f1307c27c4634fcf4c71b9be6cabbe4",
+      "bytes": 509906,
+      "format": "JPEG"
+    },
+    {
+      "name": "24-r3-readonly-overtime.txt",
+      "sha256": "46a4bfbc24550ebdf8886e0a3a3fd7f6a8d4d3a2124d5b59613126c1c2f18aa6",
+      "bytes": 11084,
+      "format": "UTF-8"
+    },
+    {
+      "name": "25-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    },
+    {
+      "name": "26-formal-admin-settings.png",
+      "sha256": "b7eea9ca44ae6747843059aa40fd9a6910a59395a5b4fd15cc11564c71cbf019",
+      "bytes": 405053,
+      "format": "JPEG"
+    },
+    {
+      "name": "26-formal-admin-settings.txt",
+      "sha256": "8bc77c3c6bdae0aec744c4b104023c0f1d3f0af9e6ec3faeb73b1c65e26f008f",
+      "bytes": 11026,
+      "format": "UTF-8"
+    },
+    {
+      "name": "27-formal-admin-calendar-form.png",
+      "sha256": "d021ec49188e9e40d3d45b69647cfee627b903fde6b9a4fc65bf1494d7d177ed",
+      "bytes": 388556,
+      "format": "JPEG"
+    },
+    {
+      "name": "27-formal-admin-calendar-form.txt",
+      "sha256": "88bffecbb1c5b56fb30dde433a332f432451caf9137858a03adeda9a870dc05a",
+      "bytes": 8371,
+      "format": "UTF-8"
+    },
+    {
+      "name": "28-formal-admin-overtime.png",
+      "sha256": "f51a1e7b60ca8822f88b9c83c90be2294613c210ffbfeaa1fa464ac2e1ebe541",
+      "bytes": 498656,
+      "format": "JPEG"
+    },
+    {
+      "name": "28-formal-admin-overtime.txt",
+      "sha256": "ddcf86c79a900a23d01aa72454899b180234138f2a43b412c6db509aa3489eb5",
+      "bytes": 14692,
+      "format": "UTF-8"
+    },
+    {
+      "name": "29-formal-admin-overtime-form.png",
+      "sha256": "7b2c294d7af7228ee1275a3ebdc97284efb4edbc1245a867ed490386421b5062",
+      "bytes": 508281,
+      "format": "JPEG"
+    },
+    {
+      "name": "29-formal-admin-overtime-form.txt",
+      "sha256": "cd604bcef226d4f4e76f56096dd7d5e407b73cd65f817466e3073f6d2919d082",
+      "bytes": 10430,
+      "format": "UTF-8"
+    },
+    {
+      "name": "30-formal-readonly-calendar.png",
+      "sha256": "586212b3ed69b2bd9a465c425363eab2425b9c4e5aceedc165c1261d116a1782",
+      "bytes": 407756,
+      "format": "JPEG"
+    },
+    {
+      "name": "30-formal-readonly-calendar.txt",
+      "sha256": "e1785aef4643587d8d32fb92df4ca9f7d3f0df413f5a057db39b216aa8e225e8",
+      "bytes": 10370,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-0.png",
+      "sha256": "446ae4d43d5e4018f2aea7634eeef4f3343f584e7ad98cd16cd136f9c7fa1209",
+      "bytes": 335254,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-0.txt",
+      "sha256": "b9263288246e3d56fd3ddb78bf8a75feb76d82fd3464e59bb3f1f418697cbc3b",
+      "bytes": 9483,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-1.png",
+      "sha256": "1e959cd0f1b5d06458ccbb51fb4f662b90bde12183a43305266d47443e542d4c",
+      "bytes": 326904,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-1.txt",
+      "sha256": "c32f51344571832ed7be085e58343ae212f8be5b33d36f4b6fc28ae50889b55d",
+      "bytes": 9283,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-10.png",
+      "sha256": "1d07501fd42eb4026f3b62089cf0db7b0ca77c30f81ebf0fee274e560439a80e",
+      "bytes": 457719,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-10.txt",
+      "sha256": "746540ad4325aa2f650d0e2529db9c467af598bec015ab8ec36b76c321cd6532",
+      "bytes": 10198,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-2.png",
+      "sha256": "58292dc474102ba7d22aed0b98f3a00d65021db0387307bcbf93d758cc4d7135",
+      "bytes": 385748,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-2.txt",
+      "sha256": "bb053e3dea99d32b93389e6b4c49bbd7dd086ee260953eff6c7ec9b808f890e2",
+      "bytes": 9636,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-3.png",
+      "sha256": "3263109639cf5e0f762b4a50e2e950bcac1178d3c6683efa3cdc2172db6edbac",
+      "bytes": 378407,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-3.txt",
+      "sha256": "42344550b67a7d5b4aa5e4632be386c765480bd5609813cb9e7c1beda30a47cb",
+      "bytes": 9484,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-4.png",
+      "sha256": "9b63042bd8e26cfe7cfea00b04e22acc0610433ea42a2dc6d1bb399b5043e049",
+      "bytes": 333072,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-4.txt",
+      "sha256": "d0fcf32ac1097c5474b20bad4e3ac5224c8bc254e12073d22591e1f532f610d3",
+      "bytes": 9340,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-5.png",
+      "sha256": "2e5776a63c40f690737be8e7153eb002eab17dcf50135703b23692ba29697546",
+      "bytes": 627522,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-5.txt",
+      "sha256": "22e60cf0dd62230697a8e121b516d27b1527ac7025e43ace47c8f4ef70c1db91",
+      "bytes": 17321,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-6.png",
+      "sha256": "b6814a7d84e28106b6aae61a2b6c012e5eccc59680c7586e311abb8df070a62e",
+      "bytes": 338783,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-6.txt",
+      "sha256": "feb4d96bd162297acd9297c2c17483415ddd7620fe001c08175d570e8553049a",
+      "bytes": 9352,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-7.png",
+      "sha256": "1507e3bf21bdf054fd581d0d435724ce4822f28e27e6035631ae420cf842276f",
+      "bytes": 670805,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-7.txt",
+      "sha256": "0ee468b029c6ea3bc411575be2f5519a62ab3dc499e39b26c13b1d4c2dd83e7a",
+      "bytes": 14305,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-8.png",
+      "sha256": "739bea9b56705dd6eec79f1d00f69d9bec074595269ffb18937f41755e89a764",
+      "bytes": 466216,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-8.txt",
+      "sha256": "5c15442792fcee5cbecc3c27536a1e02ab92b384afec889a4221aa33df26a729",
+      "bytes": 12448,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-formal-tab-9.png",
+      "sha256": "c2280e3372b36914b10c2bd3afbfd56d6acc44186dc0c2de6de2b490c6595634",
+      "bytes": 414632,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-formal-tab-9.txt",
+      "sha256": "56ad7e0bd328e94436a5f7d17069ff74a2c8842aa236b95ddc48dd05147743dc",
+      "bytes": 9743,
+      "format": "UTF-8"
+    },
+    {
+      "name": "32-formal-readonly-overtime.png",
+      "sha256": "ebc9af95592e858f13148ee770a0de80111f63ebfb40539afaac67d28556ffe4",
+      "bytes": 381842,
+      "format": "JPEG"
+    },
+    {
+      "name": "32-formal-readonly-overtime.txt",
+      "sha256": "9f449eb1611562cdeb36b4a26938e2dfdc3e29e4e91ab818cde7ea1619938f71",
+      "bytes": 11366,
+      "format": "UTF-8"
+    },
+    {
+      "name": "33-formal-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    }
+  ]
+}

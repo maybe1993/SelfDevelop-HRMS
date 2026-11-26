@@ -1,0 +1,75 @@
+import { App, Modal } from 'antd'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import AttendanceSettingsPage from '../pages/AttendanceSettingsPage'
+import OvertimeRulePage from '../pages/OvertimeRulePage'
+import { api, orgApi, type CurrentUser } from '../api/client'
+import { loadEmployeeCandidates } from '../api/employeeCandidates'
+import { hrApi } from '../api/hr'
+import { schedulingApi } from '../api/scheduling'
+import { attendanceTestWriter as writer } from './attendanceTestRender'
+vi.mock('../api/employeeCandidates',()=>({loadEmployeeCandidates:vi.fn().mockResolvedValue([])}))
+vi.mock('../components/AttendanceCapabilityNotice',()=>({AttendanceCapabilityNotice:()=>null}))
+vi.mock('../components/AttendanceLocksPanel',()=>({AttendanceLocksPanel:()=>null}))
+vi.mock('../components/DayOwnershipPanel',()=>({DayOwnershipPanel:()=>null}))
+vi.mock('../components/ExemptExecutionPanel',()=>({ExemptExecutionPanel:()=>null}))
+vi.mock('../components/ExemptFullPreviewPanel',()=>({ExemptFullPreviewPanel:()=>null}))
+vi.mock('../components/ExemptReviewVersionsPanel',()=>({ExemptReviewVersionsPanel:()=>null}))
+vi.mock('../components/OutingExecutionPanel',()=>({OutingExecutionPanel:()=>null}))
+vi.mock('../components/OutingPunchOverlapPanel',()=>({OutingPunchOverlapPanel:()=>null}))
+vi.mock('../components/OvertimeCapPreviewPanel',()=>({OvertimeCapPreviewPanel:()=>null}))
+vi.mock('../components/OvertimeCapVersionPanel',()=>({OvertimeCapVersionPanel:()=>null}))
+vi.mock('../components/PublicOutingPreviewPanel',()=>({PublicOutingPreviewPanel:()=>null}))
+vi.mock('../components/PublicOutingRuleVersionsPanel',()=>({PublicOutingRuleVersionsPanel:()=>null}))
+vi.mock('../components/RuleVersionPanel',()=>({RuleVersionPanel:()=>null}))
+vi.mock('../components/ScheduleCalendarVersionPanel',()=>({ScheduleCalendarVersionPanel:()=>null}))
+vi.mock('../components/ScheduleOverlapPanel',()=>({ScheduleOverlapPanel:()=>null,SCHEDULE_OVERLAP_HINT:'合成说明'}))
+vi.mock('../components/ScheduleEditWindowPanel',()=>({ScheduleEditWindowPanel:()=>null}))
+vi.mock('../components/SchedulePeriodVersionPanel',()=>({SchedulePeriodVersionPanel:()=>null}))
+vi.mock('../components/ScheduleWeekVersionPanel',()=>({ScheduleWeekVersionPanel:()=>null}))
+vi.mock('../components/TripExecutionPanel',()=>({TripExecutionPanel:()=>null}))
+const readonly:CurrentUser={...writer,permissions:['attendance:read']}
+const row={id:1,name:'可读设置',status:'active',target_name:'隔离员工',target_type:'employee',target_id:1,scope_type:'employee',scope_values:[],rest_kind:'weekly',kind:'outing',start_day:1,end_day:31,enabled:true,locked:false}
+beforeEach(()=>{
+ vi.mocked(loadEmployeeCandidates).mockResolvedValue([])
+ vi.spyOn(api,'get').mockResolvedValue([row])
+ vi.spyOn(api,'post');vi.spyOn(api,'put');vi.spyOn(api,'delete')
+ vi.spyOn(orgApi,'listDepartments').mockResolvedValue([])
+ vi.spyOn(hrApi,'listPositions').mockResolvedValue([])
+ vi.spyOn(schedulingApi,'listShifts').mockResolvedValue([])
+ vi.spyOn(schedulingApi,'overtimeRules').mockResolvedValue([{...row,code:'active',rule_type:'workday'},{...row,id:2,code:'disabled',name:'停用设置',status:'disabled',rule_type:'workday'}] as never)
+ vi.spyOn(schedulingApi,'disableOvertimeRule');vi.spyOn(schedulingApi,'enableOvertimeRule')
+})
+afterEach(()=>{cleanup();Modal.destroyAll();vi.restoreAllMocks()})
+const page=(kind:'settings'|'overtime',user?:CurrentUser)=> <App>{kind==='settings'?<AttendanceSettingsPage user={user}/>:<OvertimeRulePage user={user}/>}</App>
+const writes=/创建|新增|添加豁免|编辑|修改|移除|保存锁定标记|清除锁定标记|^启用$|^停用$/
+it.each(['工作日历','打卡方式','排班分组','补卡规则','考勤周期','异常提醒','排班合规','综合工时','公出规则','考勤豁免'])('只读考勤设置：%s保留记录而不开放写入',async tab=>{
+ render(page('settings',readonly));await screen.findByText('可读设置')
+ fireEvent.click(screen.getByRole('tab',{name:tab}))
+ expect(screen.queryAllByRole('button',{name:writes})).toHaveLength(0)
+ expect(screen.getAllByText(tab).length).toBeGreaterThan(0)
+ expect(api.post).not.toHaveBeenCalled();expect(api.put).not.toHaveBeenCalled();expect(api.delete).not.toHaveBeenCalled()
+})
+it('只读加班规则保留启用及停用记录，隐藏新增编辑启停',async()=>{
+ render(page('overtime',readonly));await screen.findByText('可读设置');expect(screen.getByText('停用设置')).toBeInTheDocument()
+ expect(screen.queryAllByRole('button',{name:writes})).toHaveLength(0)
+})
+it.each(['settings','overtime'] as const)('%s没有账号时默认拒绝写入',async kind=>{
+ render(page(kind));await screen.findByText('可读设置');expect(screen.queryAllByRole('button',{name:writes})).toHaveLength(0)
+})
+it.each(['settings','overtime'] as const)('%s其他业务写权限不能代替考勤写权限',async kind=>{
+ render(page(kind,{...readonly,permissions:['attendance:read','leave:write']}));await screen.findByText('可读设置');expect(screen.queryAllByRole('button',{name:writes})).toHaveLength(0)
+})
+it.each(['settings','overtime'] as const)('%s有权账号可打开表单，权限移除关闭且恢复后不重开',async kind=>{
+ const r=render(page(kind,writer));await screen.findByText('可读设置')
+ fireEvent.click(screen.getByRole('button',{name:kind==='settings'?/创建日历/:/新增/}))
+ expect(await screen.findByRole('dialog')).toBeInTheDocument()
+ r.rerender(page(kind,readonly));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+ r.rerender(page(kind,writer));await screen.findByText('可读设置');expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+})
+it('移除权限会关闭加班停用确认，旧确认不能继续提交',async()=>{
+ const r=render(page('overtime',writer));await screen.findByText('可读设置')
+ fireEvent.click(screen.getByRole('button',{name:'停用'}));expect(await screen.findByRole('dialog')).toBeInTheDocument()
+ r.rerender(page('overtime',readonly));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+ expect(schedulingApi.disableOvertimeRule).not.toHaveBeenCalled()
+})

@@ -1,3 +1,4 @@
+import { AttendanceWriteButton, useAttendanceConfirm } from './AttendanceAccess'
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, App, Button, Card, Form, Input, Select, Space, Table } from 'antd'
 import dayjs from 'dayjs'
@@ -18,7 +19,8 @@ export function RuleVersionPanel({ sources, employees }: { sources: Source[]; em
   const [source, setSource] = useState<{ id: number; digest: string } | null>(null)
   const [form] = Form.useForm()
   const [previewForm] = Form.useForm()
-  const { message, modal } = App.useApp()
+  const { message } = App.useApp()
+  const modal = useAttendanceConfirm()
   const load = useCallback(async () => {
     try { setRows(await api.get<Version[]>(base)); setError(null) }
     catch (e) { setError(e) }
@@ -62,7 +64,7 @@ export function RuleVersionPanel({ sources, employees }: { sources: Source[]; em
         message.success('状态已保存，请核对待更新考勤'); setResult(null); await load()
       } catch (e) { message.error(e instanceof Error ? e.message : '操作失败'); throw e }
     },
-  })
+  }, 'calculate')
   const dateRules = [{ required: true, message: '请填写日期' }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]
   return <Card title="规则版本核对" style={{ marginTop: 20 }}>
     <Alert type="info" showIcon message="先保存明确的版本，再核对某位员工会选用哪一条。"
@@ -75,14 +77,14 @@ export function RuleVersionPanel({ sources, employees }: { sources: Source[]; em
         </Form.Item>
         <Form.Item name="effective_from" label="开始日期" rules={dateRules}><Input aria-label="版本开始日期" style={{ width: 140 }} /></Form.Item>
         <Form.Item name="effective_to" label="结束日期" rules={dateRules}><Input aria-label="版本结束日期" style={{ width: 140 }} /></Form.Item>
-        <Button disabled={!source} loading={busy} onClick={() => void save()}>保存核对版本</Button>
+        <AttendanceWriteButton disabled={!source} loading={busy} onClick={() => void save()}>保存核对版本</AttendanceWriteButton>
       </Form>
       <Table rowKey="id" size="small" style={{ marginTop: 16 }} dataSource={rows} pagination={{ pageSize: 10 }}
         columns={[{ title: '名称', dataIndex: 'name' }, { title: '版本', dataIndex: 'version' },
           { title: '范围层级', dataIndex: 'scope_type', render: (v: string) => scopeNames[v] ?? '待核对' },
           { title: '开始日期', dataIndex: 'effective_from' }, { title: '结束日期', dataIndex: 'effective_to' },
           { title: '计算状态', render: (_, r) => r.consumer_state === 'enabled' ? '已用于主动重算' : r.consumer_state === 'stopped' ? '已暂停，阻止重算' : '仅核对' },
-          { title: '操作', render: (_, r) => <Button onClick={() => changeExecution(r, r.consumer_state === 'enabled' ? 'stopped' : 'enabled')}>{r.consumer_state === 'enabled' ? '暂停此版本' : '用于重算'}</Button> }]} />
+          { title: '操作', render: (_, r) => <AttendanceWriteButton operation="calculate" onClick={() => changeExecution(r, r.consumer_state === 'enabled' ? 'stopped' : 'enabled')}>{r.consumer_state === 'enabled' ? '暂停此版本' : '用于重算'}</AttendanceWriteButton> }]} />
       <Form form={previewForm} layout="inline" initialValues={{ work_date: dayjs().format('YYYY-MM-DD'), rule_type: 'workday' }}>
         <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
           <Select aria-label="核对员工" showSearch optionFilterProp="label" style={{ width: 220 }} options={employees.map(x => ({ value: x.id, label: x.name }))} />

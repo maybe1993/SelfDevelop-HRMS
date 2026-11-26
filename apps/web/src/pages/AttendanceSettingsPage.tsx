@@ -1,3 +1,5 @@
+import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal } from '../components/AttendanceAccess'
+import type { CurrentUser } from '../api/client'
 import { ExemptExecutionPanel } from '../components/ExemptExecutionPanel'
 import { ExemptFullPreviewPanel } from '../components/ExemptFullPreviewPanel'
 import { ExemptReviewVersionsPanel } from '../components/ExemptReviewVersionsPanel'
@@ -26,7 +28,7 @@ import { DayOwnershipPanel } from '../components/DayOwnershipPanel'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Switch,
+  Alert, App, Button, Card, Form, Input, InputNumber, Select, Space, Switch,
   Table, Tabs, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -184,7 +186,11 @@ const settingsApi = {
 
 /* ---------------- 页面 ---------------- */
 
-export default function AttendanceSettingsPage() {
+export default function AttendanceSettingsPage({ user }: { user?: CurrentUser | null }) {
+  return <AttendanceAccessProvider user={user}><AttendanceSettingsPageContent /></AttendanceAccessProvider>
+}
+
+function AttendanceSettingsPageContent() {
   const { message: toast } = App.useApp()
   const [activeCapability, setActiveCapability] = useState('calendar')
   const [loading, setLoading] = useState(true)
@@ -498,7 +504,7 @@ export default function AttendanceSettingsPage() {
   }
 
   const editBtn = (type: string, row: Record<string, unknown>) => (
-    <Button size="small" type="link" onClick={() => openEdit(type, row)}>编辑</Button>
+    <AttendanceWriteButton size="small" type="link" onClick={() => openEdit(type, row)}>编辑</AttendanceWriteButton>
   )
 
   /* ---- 列定义 ---- */
@@ -597,9 +603,9 @@ export default function AttendanceSettingsPage() {
       render: (_, r) => (
         <Space size={0}>
           {editBtn('period', r as unknown as Record<string, unknown>)}
-          <Button size="small" type="link" onClick={() => togglePeriodLock(r)}>
+          <AttendanceWriteButton size="small" type="link" onClick={() => togglePeriodLock(r)}>
             {r.locked ? '清除锁定标记' : '保存锁定标记'}
-          </Button>
+          </AttendanceWriteButton>
         </Space>
       ) },
   ]
@@ -710,16 +716,16 @@ export default function AttendanceSettingsPage() {
     { title: '操作', key: 'act', width: 140,
       render: (_, r) => (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => openEdit('exempt', r as unknown as Record<string, unknown>)}>编辑</Button>
-          <Button size="small" type="link" danger onClick={() => removeExempt(r.id)}>移除</Button>
+          <AttendanceWriteButton size="small" type="link" onClick={() => openEdit('exempt', r as unknown as Record<string, unknown>)}>编辑</AttendanceWriteButton>
+          <AttendanceWriteButton size="small" type="link" danger onClick={() => removeExempt(r.id)}>移除</AttendanceWriteButton>
         </Space>
       ) },
   ]
 
   const addBtn = (type: string, label: string) => (
-    <Button size="small" type="primary" ghost icon={<PlusOutlined />} onClick={() => openCreate(type)}>
+    <AttendanceWriteButton size="small" type="primary" ghost icon={<PlusOutlined />} onClick={() => openCreate(type)}>
       {label}
-    </Button>
+    </AttendanceWriteButton>
   )
 
   const scopeFields = (types: string[]) => (
@@ -917,7 +923,7 @@ export default function AttendanceSettingsPage() {
         />
       </Card>
 
-      <Modal
+      <AttendanceWriteModal
         title={`${editingId != null ? '编辑' : '创建'}${modalTitle[modalType ?? ''] ?? ''}`}
         open={modalType !== null}
         onOk={() => void submit()}
@@ -1623,7 +1629,7 @@ export default function AttendanceSettingsPage() {
             </>
           )}
         </Form>
-      </Modal>
+      </AttendanceWriteModal>
     </div>
   )
 }

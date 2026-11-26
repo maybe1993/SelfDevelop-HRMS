@@ -1,5 +1,6 @@
+import { renderAttendance as render } from './attendanceTestRender'
 import { App } from 'antd'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import { OvertimeCapVersionPanel } from '../components/OvertimeCapVersionPanel'

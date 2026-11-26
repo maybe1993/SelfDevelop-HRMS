@@ -1,3 +1,5 @@
+import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceConfirm } from '../components/AttendanceAccess'
+import type { CurrentUser } from '../api/client'
 /**
  * 加班规则管理页（W15 复刻 iHR360《加班规则》文档）。
  *
@@ -14,7 +16,7 @@ import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNo
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import {
-  Alert, App, Button, Card, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Select,
+  Alert, App, Button, Card, Col, DatePicker, Form, Input, InputNumber, Row, Select,
   Space, Switch, Table, Tabs, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
@@ -74,7 +76,11 @@ const fmtMin = (v: number | undefined | null): string => {
   return `${(v / 60).toFixed(v % 60 === 0 ? 0 : 1)} 小时`
 }
 
-export default function OvertimeRulePage() {
+export default function OvertimeRulePage({ user }: { user?: CurrentUser | null }) {
+  return <AttendanceAccessProvider user={user}><OvertimeRulePageContent /></AttendanceAccessProvider>
+}
+
+function OvertimeRulePageContent() {
   const [rows, setRows] = useState<OvertimeRuleRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -90,7 +96,8 @@ export default function OvertimeRulePage() {
   const [candidateError, setCandidateError] = useState<unknown>(null)
   const candidateSequence = useRef(0)
   const [form] = Form.useForm()
-  const { message: toast, modal } = App.useApp()
+  const { message: toast } = App.useApp()
+  const modal = useAttendanceConfirm()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -301,13 +308,13 @@ export default function OvertimeRulePage() {
     { title: '操作', key: 'act', width: 140, fixed: 'right',
       render: (_, r) => r.status === 'active' ? (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</Button>
-          <Button size="small" type="link" danger onClick={() => disable(r)}>停用</Button>
+          <AttendanceWriteButton size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</AttendanceWriteButton>
+          <AttendanceWriteButton size="small" type="link" danger onClick={() => disable(r)}>停用</AttendanceWriteButton>
         </Space>
       ) : (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => enable(r)}>启用</Button>
-          <Button size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</Button>
+          <AttendanceWriteButton size="small" type="link" onClick={() => enable(r)}>启用</AttendanceWriteButton>
+          <AttendanceWriteButton size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</AttendanceWriteButton>
         </Space>
       ) },
   ]
@@ -324,9 +331,9 @@ export default function OvertimeRulePage() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => { void load(); void loadCandidates() }}>刷新</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate} disabled={!candidatesReady}>
+            <AttendanceWriteButton type="primary" icon={<PlusOutlined />} onClick={openCreate} disabled={!candidatesReady}>
               新增规则
-            </Button>
+            </AttendanceWriteButton>
           </Space>
         }
       />
@@ -352,7 +359,7 @@ export default function OvertimeRulePage() {
 
       {candidatesReady && <RuleVersionPanel sources={rows} employees={employees} />}
 
-      <Modal
+      <AttendanceWriteModal
         title={editing ? `修改规则：${editing.name}` : '新增加班规则'}
         open={modalOpen}
         onOk={() => void submit()}
@@ -666,7 +673,7 @@ export default function OvertimeRulePage() {
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
-      </Modal>
+      </AttendanceWriteModal>
     </div>
   )
 }
