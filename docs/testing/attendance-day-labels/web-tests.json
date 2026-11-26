@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "image": "sha256:26b9dae2366298314b7a17695c8f4533019bae2d3edad89ecbc3b44dbc945327",
+  "builder_image": "sha256:b58bdcb9f38a0818ae1fc24e8af97a81b7204ec75803f5e3866d627fc96da959",
+  "static_files_checked": 5,
+  "build_and_unit_tests": true,
+  "full_suite_rerun": false,
+  "test_scope": "three existing employee attendance pages; labels and monthly table additionally checked in native Safari",
+  "checked_at_utc": "2026-11-26T03:45:32.025687+00:00"
+}

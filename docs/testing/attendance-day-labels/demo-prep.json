@@ -1,0 +1,1 @@
+{"status": "PASS", "synthetic_only": true, "normal_api_schedules_and_calculation": true, "employees": 3, "daily_rows": 90, "monthly_rows": 3, "employee_worked_dates": 1, "employee_minutes": 60, "monthly_equivalent_days": 0.1, "card_source": "synthetic manually seeded; not device traffic"}

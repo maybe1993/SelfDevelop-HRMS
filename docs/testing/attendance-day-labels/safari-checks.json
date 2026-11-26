@@ -1,0 +1,73 @@
+{
+  "status": "PASS",
+  "formal_admin_readonly": true,
+  "formal_employee_readonly": true,
+  "actual_size_100_percent": true,
+  "formal_recalculation": false,
+  "monthly_generated_in_formal": false,
+  "raw_browser_uploaded": false,
+  "admin_result": "折算出勤及原口径折算列、说明已回读",
+  "employee_result": "重新登录E002，有出勤的天数及解释已回读",
+  "raw_files": [
+    {
+      "name": "01-isolated-admin-monthly-labels.png",
+      "sha256": "d07149177d35ca2a55826f0e0b4ed4bd6adc1d5b3b5fdc77ed04f7ef11f05f2f",
+      "bytes": 374300
+    },
+    {
+      "name": "01-isolated-admin-monthly-labels.txt",
+      "sha256": "fac78fb310b23f5ae60296d5d1bfd1d6eb2728fe9c1a1e0b221894f914f8ac27",
+      "bytes": 11516
+    },
+    {
+      "name": "02-isolated-employee-worked-dates.png",
+      "sha256": "738328bd9d65756f785017ea1a8214a1504ba6fe01aca2806b2b73eecf8f2a6f",
+      "bytes": 343269
+    },
+    {
+      "name": "02-isolated-employee-worked-dates.txt",
+      "sha256": "7c4a2a1d5f9198557a1bd0af14697a61bf89d91363f7514f5628c4dd6473d900",
+      "bytes": 8986
+    },
+    {
+      "name": "03-isolated-employee-one-hour-detail.png",
+      "sha256": "a2332e8da95faf45cbb71d03c30a246fbd63cd4075824a7fba0a0cc4a42af7b9",
+      "bytes": 295767
+    },
+    {
+      "name": "03-isolated-employee-one-hour-detail.txt",
+      "sha256": "2bfc06ee516faa2db46594a60843bc0daafcf2b36f15c62fe4275e45fb33a546",
+      "bytes": 18148
+    },
+    {
+      "name": "04-formal-admin-monthly-labels.png",
+      "sha256": "c80d9eb7823afe0b689676338d5f66eda6800056d97a74085badd5af07106930",
+      "bytes": 326470
+    },
+    {
+      "name": "04-formal-admin-monthly-labels.txt",
+      "sha256": "96837c5c6963dcd621b215ddecd02ef2608b8e4390dae927acaff97bb6aa1c22",
+      "bytes": 9908
+    },
+    {
+      "name": "05-formal-employee-worked-dates.png",
+      "sha256": "19cb338f48c7e214384486023cbbc5436779706ee698da409ec6c3fd223ac8c6",
+      "bytes": 256207
+    },
+    {
+      "name": "05-formal-employee-worked-dates.txt",
+      "sha256": "2e27c57b0d2f4fb7509f136ddea13741318ff41990c2d12e04580a64fe0030d5",
+      "bytes": 8427
+    },
+    {
+      "name": "formal-actual-size-menu.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456
+    },
+    {
+      "name": "isolation-actual-size-menu.txt",
+      "sha256": "23b80d5eb652c9c35de1071736ebe1e054314b3cab613ed29489ae4a19e2a0a5",
+      "bytes": 3445
+    }
+  ]
+}

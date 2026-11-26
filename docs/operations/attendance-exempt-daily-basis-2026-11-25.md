@@ -41,3 +41,5 @@ R8通过正常API准备取消事假、取消打卡两种参数及接替，Safari
 下一步先补清摘要天数的页面名称，再补验跨夜班、休息班和多人不同豁免参数下的批量重算与历史保护；不扩展工资口径。
 
 证据：[最终验证](../testing/attendance-exempt-daily/verification.json)、[证据说明](../testing/attendance-exempt-daily/README.md)。
+
+2026-11-26续记：摘要天数名称已补充说明，原统计口径保留；见[本轮交付](attendance-day-labels-2026-11-26.md)。上文保留11月25日的实际记录。

@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "image": "sha256:6fdf87dd3a318b778572dfea0e1b70c7ef3aa41da4797dea905c6f79b0b00897",
+  "runtime_unchanged": true,
+  "tests_unchanged": true,
+  "full_tests_rerun": false,
+  "original_test_release": "exempt-daily-1cdaec3-20261125-r9",
+  "original_backend_each_mode": 1802,
+  "migration": "0046_exempt_daily_basis"
+}

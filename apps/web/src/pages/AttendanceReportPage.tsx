@@ -115,8 +115,8 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
     { title: '部门', dataIndex: 'department_name', width: 100,
       render: (v: string | null) => v ?? '-' },
     { title: '应出勤(天)', dataIndex: 'should_come_days', width: 90, align: 'right' },
-    { title: '原口径出勤(天)', key: 'raw', width: 100, render: (_, r) => r.raw_actual_days == null ? '—' : r.raw_actual_days.toFixed(1) },
-    { title: '考勤出勤(天)', dataIndex: 'actual_days', width: 100, align: 'right',
+    { title: '原口径折算出勤(天)', key: 'raw', width: 140, render: (_, r) => r.raw_actual_days == null ? '—' : r.raw_actual_days.toFixed(1) },
+    { title: '折算出勤(天)', dataIndex: 'actual_days', width: 110, align: 'right',
       render: (v: number) => <Text strong>{v}</Text> },
     { title: '工作日加班', key: 'wdot', width: 100, align: 'right',
       render: (_, r) => fmtMin(r.workday_ot_minutes) },
@@ -236,6 +236,7 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
         )}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
+      {view === 'monthly' && <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>折算出勤按累计考勤出勤工时除以8计算，保留1位小数；例如1小时折算0.1天。员工首页统计有出勤的天数，两者含义不同。原口径列保留处理前的结果供核对。</Text>}
       {view === 'monthly' && rows.some(r => r.needs_refresh) && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
         message="部分月报需要更新，以下仍为上次保存的结果。" description="先完成对应日期的考勤重算，再点击生成/刷新月报；月报不会自动改变工资。" />}
       <Card>

@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "synthetic_only": true,
+  "admin_monthly_equivalent": 0.1,
+  "employee_worked_dates": 1,
+  "employee_detail_hours": 1,
+  "actual_size_100_percent": true,
+  "readonly_safari": true,
+  "preparation": "synthetic manual cards, normal API schedules/calculation/monthly generation before browser",
+  "raw_browser_uploaded": false,
+  "raw_files": [
+    {
+      "name": "01-isolated-admin-monthly-labels.png",
+      "sha256": "d07149177d35ca2a55826f0e0b4ed4bd6adc1d5b3b5fdc77ed04f7ef11f05f2f",
+      "bytes": 374300
+    },
+    {
+      "name": "01-isolated-admin-monthly-labels.txt",
+      "sha256": "fac78fb310b23f5ae60296d5d1bfd1d6eb2728fe9c1a1e0b221894f914f8ac27",
+      "bytes": 11516
+    },
+    {
+      "name": "02-isolated-employee-worked-dates.png",
+      "sha256": "738328bd9d65756f785017ea1a8214a1504ba6fe01aca2806b2b73eecf8f2a6f",
+      "bytes": 343269
+    },
+    {
+      "name": "02-isolated-employee-worked-dates.txt",
+      "sha256": "7c4a2a1d5f9198557a1bd0af14697a61bf89d91363f7514f5628c4dd6473d900",
+      "bytes": 8986
+    },
+    {
+      "name": "03-isolated-employee-one-hour-detail.png",
+      "sha256": "a2332e8da95faf45cbb71d03c30a246fbd63cd4075824a7fba0a0cc4a42af7b9",
+      "bytes": 295767
+    },
+    {
+      "name": "03-isolated-employee-one-hour-detail.txt",
+      "sha256": "2bfc06ee516faa2db46594a60843bc0daafcf2b36f15c62fe4275e45fb33a546",
+      "bytes": 18148
+    },
+    {
+      "name": "isolation-actual-size-menu.txt",
+      "sha256": "23b80d5eb652c9c35de1071736ebe1e054314b3cab613ed29489ae4a19e2a0a5",
+      "bytes": 3445
+    }
+  ]
+}

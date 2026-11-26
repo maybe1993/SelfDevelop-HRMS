@@ -1,0 +1,67 @@
+{
+  "status": "PASS / LIMITED-SCOPE",
+  "release": "day-labels-4520d6e-20261126-r1",
+  "migration": "0046_exempt_daily_basis",
+  "images": {
+    "api": "sha256:6fdf87dd3a318b778572dfea0e1b70c7ef3aa41da4797dea905c6f79b0b00897",
+    "web": "sha256:26b9dae2366298314b7a17695c8f4533019bae2d3edad89ecbc3b44dbc945327"
+  },
+  "changed_runtime_files": [
+    "apps/web/src/pages/AttendanceReportPage.tsx",
+    "apps/web/src/pages/PortalPage.tsx"
+  ],
+  "runtime_files": 276,
+  "test_files": 126,
+  "frontend_existing_tests": 8,
+  "frontend_test_files": 3,
+  "frontend_full_rerun": false,
+  "backend_full_rerun": false,
+  "backend_reused_release": "exempt-daily-1cdaec3-20261125-r9",
+  "backend_historical_each_mode": 1802,
+  "static_files": 5,
+  "business_tables_checked": 45,
+  "browser_readonly": true,
+  "synthetic_employee_dates": 1,
+  "synthetic_monthly_equivalent": 0.1,
+  "algorithm_unchanged": true,
+  "payroll_unchanged": true,
+  "formal_safari": "PASS",
+  "temporary_resources_cleaned": true,
+  "limitations": [
+    "仅两份页面的名称和说明调整，不改变统计口径",
+    "完整后端1802/前端285沿用11月25日证据，本轮未重跑完整回归；前端8项现有页面检查与Safari为本轮新证据",
+    "本轮仅一小时合成展示核对，不作跨夜/休息/多人豁免组合、真实设备或性能验收",
+    "H2-04仍PARTIAL"
+  ],
+  "raw_browser_uploaded": false,
+  "formal_original_39_tables_unchanged": true,
+  "formal_accounts_unchanged": true,
+  "formal_config_unchanged": true,
+  "formal_daily_total": 213,
+  "formal_pending_recalculation": 213,
+  "formal_pending_by_month": {
+    "2026-09": 90,
+    "2026-10": 93,
+    "2026-11": 30
+  },
+  "formal_recalculation": false,
+  "formal_control_counts": {
+    "attendance_exempt_version": 0,
+    "exempt_execution_version": 0,
+    "exempt_execution_event": 0,
+    "attendance_day_plan": 0,
+    "attendance_day_version": 0,
+    "attendance_day_event": 0,
+    "public_outing_rule_version": 0,
+    "public_outing_approval_effect": 0,
+    "outing_execution_version": 0,
+    "outing_execution_event": 0,
+    "trip_execution_version": 0,
+    "trip_execution_event": 0
+  },
+  "formal_new_fields_populated": {
+    "exempt_result": 0,
+    "exempt_basis": 0,
+    "exempt_summary": 0
+  }
+}

@@ -709,13 +709,14 @@ export default function PortalPage() {
                   {s && (
                     <>
                       <Space size={32} wrap style={{ marginBottom: 8 }}>
-                        <Statistic title="出勤(天)" value={s.worked_days} />
+                        <Statistic title="有出勤的天数" value={s.worked_days} />
                         <Statistic title="加班(小时)" value={s.ot_hours} />
                         <Statistic title="迟到(分钟)" value={s.late_minutes}
                                    valueStyle={s.late_minutes > 0 ? { color: '#cf1322' } : undefined} />
                         <Statistic title="缺卡(天)" value={s.missing_punch_days}
                                    valueStyle={s.missing_punch_days > 0 ? { color: '#cf1322' } : undefined} />
                       </Space>
+                      <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>当天有考勤出勤时间就计1天，不按工时折算。</Text>
                       {s.missing_punch_days > 0 && (
                         <Alert
                           type="warning"
