@@ -1,0 +1,365 @@
+{
+  "raw_uploaded": false,
+  "files": [
+    {
+      "name": "01-quota-2026-before-cancel.png",
+      "sha256": "078ad081d3b8600d393939c4b01615669522ec7c7cd7d6e6af6c92504d2abea5",
+      "bytes": 339892,
+      "format": "JPEG"
+    },
+    {
+      "name": "01-quota-2026-before-cancel.txt",
+      "sha256": "a45c7510e20bfd2499c85515f622d895e4a054f39a36d7e978b1e27dfb3e6af7",
+      "bytes": 11415,
+      "format": "UTF-8"
+    },
+    {
+      "name": "02-quota-2027-before-cancel.png",
+      "sha256": "e89a4b7e163d65a24439c48d8108338699688a692cb827a73af35e4afa86d9a3",
+      "bytes": 339785,
+      "format": "JPEG"
+    },
+    {
+      "name": "02-quota-2027-before-cancel.txt",
+      "sha256": "fdd7439181fa5fb32abcf3f225abfc29c2afa87ddf6afa2ccd43563da11a7d44",
+      "bytes": 11480,
+      "format": "UTF-8"
+    },
+    {
+      "name": "03-december-monthly-before-cancel.png",
+      "sha256": "ed884b0a76b58c8b0013252539701bd7f3f30c5ff07606556381efb2022b7733",
+      "bytes": 378607,
+      "format": "JPEG"
+    },
+    {
+      "name": "03-december-monthly-before-cancel.txt",
+      "sha256": "9d4b96cddfd5df66c7dd77f44817252a00badfa405f98d83a558ce8065412060",
+      "bytes": 12165,
+      "format": "UTF-8"
+    },
+    {
+      "name": "04-locked-cancel-refused.png",
+      "sha256": "95475cb7fdd0fd7c6b759ee8a4d7aa307509dde56a6ca40abfd6609dab28de1b",
+      "bytes": 384319,
+      "format": "JPEG"
+    },
+    {
+      "name": "04-locked-cancel-refused.txt",
+      "sha256": "791921d5b735e13c31bca08b9c38e126a9313cd049d5ae8506e2ce9cfed17ed8",
+      "bytes": 11348,
+      "format": "UTF-8"
+    },
+    {
+      "name": "05-locked-refused-immediate.png",
+      "sha256": "5cd814176f349e03027b0b3277127663c2b41c917f86c9890a391bb3460b2c46",
+      "bytes": 420372,
+      "format": "JPEG"
+    },
+    {
+      "name": "05-locked-refused-immediate.txt",
+      "sha256": "17145c199d1036964f42aa54e061543bd5ab562a23b597ac01cebbf11c606c5c",
+      "bytes": 11571,
+      "format": "UTF-8"
+    },
+    {
+      "name": "06-december-exempt-before-cancel.png",
+      "sha256": "daef368c1ae903fce1249e26c62175ced38ed32d4fc827fbe3fcb23a0f61319a",
+      "bytes": 381760,
+      "format": "JPEG"
+    },
+    {
+      "name": "06-december-exempt-before-cancel.txt",
+      "sha256": "f6c7d87ce9109337624fd2a875c6b3563360b9ec20a459348fe7ce1a1e192ad7",
+      "bytes": 12169,
+      "format": "UTF-8"
+    },
+    {
+      "name": "07-a001-native-cancelled.png",
+      "sha256": "e9a7c176e31ed5e3fa32befb89fc2eebf828a88d2e79d68796bca092a6845fc4",
+      "bytes": 422612,
+      "format": "JPEG"
+    },
+    {
+      "name": "07-a001-native-cancelled.txt",
+      "sha256": "3dc3a52854c1f9360ffd073c10531e8dae2d28f17458c42fa081813054c9521e",
+      "bytes": 11775,
+      "format": "UTF-8"
+    },
+    {
+      "name": "08-a001-cancelled-record-retained.png",
+      "sha256": "e5e3d3220dfb22b91641f6065d7b2f5976dcf9acdd23b585e5b62eda2438dc52",
+      "bytes": 384409,
+      "format": "JPEG"
+    },
+    {
+      "name": "08-a001-cancelled-record-retained.txt",
+      "sha256": "f99a59ca886fda98ac3c561fa580961dc555d5781807c6d0e7e51419efa0e24c",
+      "bytes": 11378,
+      "format": "UTF-8"
+    },
+    {
+      "name": "09-a001-quota-2026-released.png",
+      "sha256": "ce24534ddb7000d3b3b18256307e9db0f0a1e7edc3f8251db535444e385e62dd",
+      "bytes": 337391,
+      "format": "JPEG"
+    },
+    {
+      "name": "09-a001-quota-2026-released.txt",
+      "sha256": "44a7611a262561fffa6b1af8439288f9d9385cc9217c06390c7d36f50df05efc",
+      "bytes": 11405,
+      "format": "UTF-8"
+    },
+    {
+      "name": "10-a001-quota-2027-released.png",
+      "sha256": "3cf7ff460010316e37ec745f737f8118b97fae1aafdc3106865ea1293b18852f",
+      "bytes": 337279,
+      "format": "JPEG"
+    },
+    {
+      "name": "10-a001-quota-2027-released.txt",
+      "sha256": "61cbe98ac49074e13b253a682d4c5de23d0994df57d88272d4173c815a65ca25",
+      "bytes": 11470,
+      "format": "UTF-8"
+    },
+    {
+      "name": "11-old-approval-restore-refused.png",
+      "sha256": "06e3217720dfa2ea65cd155de0c626e5ad3785a61fcf2c5d099f10821ddc638f",
+      "bytes": 403125,
+      "format": "JPEG"
+    },
+    {
+      "name": "11-old-approval-restore-refused.txt",
+      "sha256": "85c22edd71a1beb58cc2ed7f8519b18935ae85b5d6180829d58b9bb4ce408e0d",
+      "bytes": 11490,
+      "format": "UTF-8"
+    },
+    {
+      "name": "12-december-pending-after-cancels.png",
+      "sha256": "72b8c7ede30413c02c5d2b255cc409cef6d58237817be75f3ca99b6933bf61df",
+      "bytes": 407192,
+      "format": "JPEG"
+    },
+    {
+      "name": "12-december-pending-after-cancels.txt",
+      "sha256": "69d7a95fafa4f38a08ca66c38cf30929788983a83536851f859a041df2aa305c",
+      "bytes": 11110,
+      "format": "UTF-8"
+    },
+    {
+      "name": "13-december-recalculated.png",
+      "sha256": "d427d19ea00d1cc086c1c0d0c5a60de3d37ed94ce2b289f78472b5b0a45ba080",
+      "bytes": 393054,
+      "format": "JPEG"
+    },
+    {
+      "name": "13-december-recalculated.txt",
+      "sha256": "79f18f5c0ea4d0c6208a75a3275df38b6c4484575f2ab31c511f024942bdc849",
+      "bytes": 10798,
+      "format": "UTF-8"
+    },
+    {
+      "name": "14-january-still-pending.png",
+      "sha256": "6539e26006b67db921a7176ee6951d56baeddf08a1d36654d3ce5827dc94ae6f",
+      "bytes": 398343,
+      "format": "JPEG"
+    },
+    {
+      "name": "14-january-still-pending.txt",
+      "sha256": "489de14497bdd13422a3205c603125223236fc1cf26e95d7334bb451a250b006",
+      "bytes": 11067,
+      "format": "UTF-8"
+    },
+    {
+      "name": "15-january-recalculated.png",
+      "sha256": "4eefe3021add95b53cbf1040253bafdd96d138aa0bf037f8fa31bba8ce63e521",
+      "bytes": 384485,
+      "format": "JPEG"
+    },
+    {
+      "name": "15-january-recalculated.txt",
+      "sha256": "328f9a1c1e00cea54bc3fa217b0b4d256fc7f356d1e5df2a06f9811021f311eb",
+      "bytes": 10799,
+      "format": "UTF-8"
+    },
+    {
+      "name": "16-december-monthly-after-cancel.png",
+      "sha256": "8c2db868e43e07eaa2b4c9b11d809dd76be80f315ae7426221abfc2dcd88ed06",
+      "bytes": 391504,
+      "format": "JPEG"
+    },
+    {
+      "name": "16-december-monthly-after-cancel.txt",
+      "sha256": "756882d3e1f0ca95ee14c533ad62a1e74138486807393d4c935fe771ec89a7de",
+      "bytes": 12269,
+      "format": "UTF-8"
+    },
+    {
+      "name": "17-january-monthly-after-cancel.png",
+      "sha256": "9467443bd1d1a1f9849f8a2e0f544ecd1fc096161d621dfcf040a530dd985548",
+      "bytes": 392568,
+      "format": "JPEG"
+    },
+    {
+      "name": "17-january-monthly-after-cancel.txt",
+      "sha256": "218cd580a6214b3f6018dab18ed0b38360bb652a4bdaf40b265dbf20939f1fd0",
+      "bytes": 12269,
+      "format": "UTF-8"
+    },
+    {
+      "name": "18-all-quota-2026-released.png",
+      "sha256": "607f5b03a7b473d09f6ba1ca75dd9521ea7f0ac19e6e15c280ccbc5230dbe5e9",
+      "bytes": 331699,
+      "format": "JPEG"
+    },
+    {
+      "name": "18-all-quota-2026-released.txt",
+      "sha256": "960c7ad553df8182ff8f1dc95466cc92057277cb5731af8de88adcc33f4c0010",
+      "bytes": 11385,
+      "format": "UTF-8"
+    },
+    {
+      "name": "19-all-quota-2027-released.png",
+      "sha256": "c8ff32e81453006a56de2a677c6baa63ab1f65cf67be5a4ea40154398dd7e39f",
+      "bytes": 331548,
+      "format": "JPEG"
+    },
+    {
+      "name": "19-all-quota-2027-released.txt",
+      "sha256": "bef918ca4973f17722a6d90660d8948e73cac15a36701b66c28869c538675679",
+      "bytes": 11450,
+      "format": "UTF-8"
+    },
+    {
+      "name": "20-e002-december-own.png",
+      "sha256": "435918ccdb7e35fa2477182166a1d2c77286ca37a57156824442bb43c639b3b4",
+      "bytes": 291651,
+      "format": "JPEG"
+    },
+    {
+      "name": "20-e002-december-own.txt",
+      "sha256": "8cdae595a5e6a5aed9c9cfbe94a731d775d77adf7ab881f91e516fee490c4edb",
+      "bytes": 19125,
+      "format": "UTF-8"
+    },
+    {
+      "name": "21-e002-january-own.png",
+      "sha256": "b88f161129a2335133f466307528515284bdcd8a092aa9c1f4c11ca905755a50",
+      "bytes": 296317,
+      "format": "JPEG"
+    },
+    {
+      "name": "21-e002-january-own.txt",
+      "sha256": "12769656720062c2037719746719df1ec072a80b273fa6619a4c8f2185da30d6",
+      "bytes": 19123,
+      "format": "UTF-8"
+    },
+    {
+      "name": "22-e002-original-approved-history.png",
+      "sha256": "4edd93054430b8b6e81a0db296aa60df05e72ae15621e2143fad85d24be0d208",
+      "bytes": 275283,
+      "format": "JPEG"
+    },
+    {
+      "name": "22-e002-original-approved-history.txt",
+      "sha256": "4304cb945bd814608decfdf17a21651ad78e6082c29caaa214df72d8edec1f19",
+      "bytes": 9100,
+      "format": "UTF-8"
+    },
+    {
+      "name": "23-a001-december-own.png",
+      "sha256": "f7d7a5d99fed45ce04821d4243a4f8cd72dcab55daa973fc30253d2854afe32e",
+      "bytes": 291537,
+      "format": "JPEG"
+    },
+    {
+      "name": "23-a001-december-own.txt",
+      "sha256": "1eeb6dbf83e32e664b4f727163f16d9926b6bd985b2918ff30cafa2c89a7465f",
+      "bytes": 19125,
+      "format": "UTF-8"
+    },
+    {
+      "name": "24-a001-january-own.png",
+      "sha256": "12685f0302c50d93b63d125be2425d95a141cf3f332e8d3aa16caab9d456db1a",
+      "bytes": 296219,
+      "format": "JPEG"
+    },
+    {
+      "name": "24-a001-january-own.txt",
+      "sha256": "0950ee39201f799aea5dc961e172799448300b95219ee47ebb8bd507b91b2a17",
+      "bytes": 19123,
+      "format": "UTF-8"
+    },
+    {
+      "name": "25-a002-december-own.png",
+      "sha256": "50830709e51d7752e736e73918a40a5949a0e065db7ee27ddd6def65438b302d",
+      "bytes": 291768,
+      "format": "JPEG"
+    },
+    {
+      "name": "25-a002-december-own.txt",
+      "sha256": "d2e014aabac3c4342aa48cb85df6a2e7836bb4c8243dae609ceb75c5e2cfdd7a",
+      "bytes": 19130,
+      "format": "UTF-8"
+    },
+    {
+      "name": "26-a002-january-own.png",
+      "sha256": "c73c56de07f8f9815273b3f3af5c88f6dde804c97ecd6ada038b6b65fa26d108",
+      "bytes": 296321,
+      "format": "JPEG"
+    },
+    {
+      "name": "26-a002-january-own.txt",
+      "sha256": "f86270f552840a3ff0f8e4cbbc0bcdfb7192178101a57a89d8e99778bbf140f5",
+      "bytes": 19123,
+      "format": "UTF-8"
+    },
+    {
+      "name": "27-formal-admin-readonly.png",
+      "sha256": "932fbbc29964546ec7068757f6630dbe060529c26648395fb1748dceced2f23f",
+      "bytes": 493040,
+      "format": "JPEG"
+    },
+    {
+      "name": "27-formal-admin-readonly.txt",
+      "sha256": "604db2d4a7c6c5dfd76c0b4671342aa47e30d830065e1019e695bf0a3b754704",
+      "bytes": 13879,
+      "format": "UTF-8"
+    },
+    {
+      "name": "28-formal-e002-home.png",
+      "sha256": "ee962f900ef90b6db4661f7b9387bde39671faa53e1732dc68b2b9f988f32fd5",
+      "bytes": 255585,
+      "format": "JPEG"
+    },
+    {
+      "name": "28-formal-e002-home.txt",
+      "sha256": "4b6ecac85ac438bed838e38df05d8e92a0d25b3b8954911abc77acfe11db44b4",
+      "bytes": 9148,
+      "format": "UTF-8"
+    },
+    {
+      "name": "29-formal-e002-attendance.png",
+      "sha256": "11a99eb32183e1b69e6c6aee8d248f1556e2b4920a90021bcfd3ff75e13f924c",
+      "bytes": 234764,
+      "format": "JPEG"
+    },
+    {
+      "name": "29-formal-e002-attendance.txt",
+      "sha256": "42740eb46b7b5dbf6698b27216ebb7f968410900d18351269547f73d652327ff",
+      "bytes": 8934,
+      "format": "UTF-8"
+    },
+    {
+      "name": "formal-actual-size-menu.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    },
+    {
+      "name": "isolation-actual-size-menu.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    }
+  ]
+}

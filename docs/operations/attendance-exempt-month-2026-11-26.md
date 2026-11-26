@@ -41,3 +41,5 @@ E002另提12月2日一小时请假，接口预占0.125天，可用从1.857143变
 25份原始Safari截图与页面文本仅留本机，服务器和GitHub只放去敏结论及哈希。完整服务器检查材料保留在本轮证据目录，不入GitHub。下一步可沿既有规则补验跨年有限额度分账与豁免组合、已批准请假取消后的考勤和额度恢复；本轮只跨月，尚无跨年原生实操，不代表真实业务、设备、200人浏览器、并发性能或工资结算验收。
 
 证据：[最终核对](../testing/attendance-exempt-month/verification.json)、[阶段资料核对](../testing/attendance-exempt-month/synthetic-verification.json)、[证据说明](../testing/attendance-exempt-month/README.md)。
+
+后续记录：已完成[跨年额度与取消恢复补验](attendance-exempt-year-2026-11-26.md)，并记录下一步页面操作提示修复；本文件保留原单元范围。
