@@ -1,0 +1,149 @@
+{
+  "raw_uploaded": false,
+  "files": [
+    {
+      "name": "01-old-readonly-entry.png",
+      "sha256": "84d0e55b5d3f53adc9887a7458ff07ad254dcf658d05f4404c1335f2221f5f64",
+      "bytes": 267672,
+      "format": "JPEG"
+    },
+    {
+      "name": "01-old-readonly-entry.txt",
+      "sha256": "4c9edaba4640621a771d726cfc86a5ada0cb255c325ee9d199ab83012eeb0c6f",
+      "bytes": 8092,
+      "format": "UTF-8"
+    },
+    {
+      "name": "02-r3-readonly-hidden-after-refresh.png",
+      "sha256": "4f6ca36250ef453691dfb519a9976a5c17187aee2fe728bff75f52f1db62227b",
+      "bytes": 263613,
+      "format": "JPEG"
+    },
+    {
+      "name": "02-r3-readonly-hidden-after-refresh.txt",
+      "sha256": "883c3cc84195a1330a3d5d28fa1cd58e2bda2b458176aa1cc5146868cd863276",
+      "bytes": 8076,
+      "format": "UTF-8"
+    },
+    {
+      "name": "03-r3-readonly-one-record.png",
+      "sha256": "474f005baba55d7bf51d442a8422aa678924ba7754c87fab1d2ead9d893e112b",
+      "bytes": 283542,
+      "format": "JPEG"
+    },
+    {
+      "name": "03-r3-readonly-one-record.txt",
+      "sha256": "b5dabbf9683ef3bcd720508fd73c430bff9f96070b866031c29f27a3ec891aee",
+      "bytes": 8577,
+      "format": "UTF-8"
+    },
+    {
+      "name": "04-r3-admin-create-form.png",
+      "sha256": "e8677212e1f8a8f806f7b4af270a1e65910a2648ddfd4133e727eb3ed3e3ea40",
+      "bytes": 292831,
+      "format": "JPEG"
+    },
+    {
+      "name": "04-r3-admin-create-form.txt",
+      "sha256": "5b481c665f32b02a1f85eb660b42a8a9af6c2dd22023f2f3b056bc4cd9114eef",
+      "bytes": 7577,
+      "format": "UTF-8"
+    },
+    {
+      "name": "05-r3-admin-created-once.png",
+      "sha256": "55ac3171356c41c68acb13987451ade844497f2236dbfdeb33c5f58d752a63a6",
+      "bytes": 332917,
+      "format": "JPEG"
+    },
+    {
+      "name": "05-r3-admin-created-once.txt",
+      "sha256": "f13fccccb6738b3de9f487f4cf8f5b02ec2e30a643fc19ad38ab79db756f49c1",
+      "bytes": 9663,
+      "format": "UTF-8"
+    },
+    {
+      "name": "06-r3-readonly-after-admin-logout.png",
+      "sha256": "e6c930d7164c871cd27b7b6619903b0ff1cf0ec2f056d41a8989d71533b34f52",
+      "bytes": 281507,
+      "format": "JPEG"
+    },
+    {
+      "name": "06-r3-readonly-after-admin-logout.txt",
+      "sha256": "d75600ed940cd8985482afd50c7f4f635246f081b3f4130a4003a55cac3cf42f",
+      "bytes": 8557,
+      "format": "UTF-8"
+    },
+    {
+      "name": "07-formal-admin-form-readonly.png",
+      "sha256": "7af65befd1c56b037783788d799d975c60045870ff68c72b55cd32b4ff25a983",
+      "bytes": 282376,
+      "format": "JPEG"
+    },
+    {
+      "name": "07-formal-admin-form-readonly.txt",
+      "sha256": "72e77bf0e825648fbe3fec45642c1984191da85cb3b48d988a3b64f1c78fbb2e",
+      "bytes": 7133,
+      "format": "UTF-8"
+    },
+    {
+      "name": "08-formal-admin-original-leaves.png",
+      "sha256": "71a07a3e01becf98b653e08e879886ba42d224500f6691669ba7d1de7ca5dd98",
+      "bytes": 348239,
+      "format": "JPEG"
+    },
+    {
+      "name": "08-formal-admin-original-leaves.txt",
+      "sha256": "443e6259b4162838dbae0a0510c5848028af4c34d7c5519aaf1423f70ea326e9",
+      "bytes": 10063,
+      "format": "UTF-8"
+    },
+    {
+      "name": "09-formal-e002-original-forbidden.png",
+      "sha256": "61c0ba0170cf717fd5d80ef365aa0ae6bb503491b242e4f52a5fee9259054d23",
+      "bytes": 210326,
+      "format": "JPEG"
+    },
+    {
+      "name": "09-formal-e002-original-forbidden.txt",
+      "sha256": "787799fa50c06b49b4bb56cd17c8325999ee3f88be644866eeef7ba9886eefaa",
+      "bytes": 7710,
+      "format": "UTF-8"
+    },
+    {
+      "name": "10-formal-e002-portal.png",
+      "sha256": "a49bfbe41647b711a44578b9777406102228b6944c638e0f72f76faf1f62cc14",
+      "bytes": 239682,
+      "format": "JPEG"
+    },
+    {
+      "name": "10-formal-e002-portal.txt",
+      "sha256": "b75441eeab124b93b9d969299338703c0f0627ca11f7fec83f9842da3b000fbf",
+      "bytes": 7928,
+      "format": "UTF-8"
+    },
+    {
+      "name": "11-formal-e002-attendance.png",
+      "sha256": "b291e8ac25cd92b3327a88b0321d4568529f339ce082d67cbae4a7c8571b2f65",
+      "bytes": 218850,
+      "format": "JPEG"
+    },
+    {
+      "name": "11-formal-e002-attendance.txt",
+      "sha256": "f19c54103db65692ce544be92ae575684cc6d2ac00c2d10c8d4037e98603d95a",
+      "bytes": 7714,
+      "format": "UTF-8"
+    },
+    {
+      "name": "formal-actual-size-menu.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "format": "UTF-8"
+    },
+    {
+      "name": "isolation-actual-size-menu.txt",
+      "sha256": "23b80d5eb652c9c35de1071736ebe1e054314b3cab613ed29489ae4a19e2a0a5",
+      "bytes": 3445,
+      "format": "UTF-8"
+    }
+  ]
+}

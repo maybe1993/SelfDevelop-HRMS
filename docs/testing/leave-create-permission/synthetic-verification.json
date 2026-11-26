@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "tables_checked": 49,
+  "readonly_all_fields_unchanged": true,
+  "original_leave_preserved": true,
+  "manual_created_once": true,
+  "changed_tables": [
+    "attendance_change",
+    "leave_record"
+  ],
+  "unchanged_tables": 47,
+  "self_only_total": 1,
+  "own_and_other_create_forbidden": true,
+  "no_recalculation": true
+}

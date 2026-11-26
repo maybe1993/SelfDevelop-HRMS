@@ -17,7 +17,7 @@ vi.mock('antd',async()=>{
  return {...actual,Table:()=>null,Select:(p:{id?:string;disabled?:boolean;mode?:string;value?:number|number[]|string;onChange?:(v:unknown)=>void;options?:{value:number|string;label:string}[]})=><select id={p.id} disabled={p.disabled} multiple={p.mode==='multiple'} value={Array.isArray(p.value)?p.value.map(String):p.value??(p.mode==='multiple'?[]:'')} onChange={e=>p.onChange?.(p.mode==='multiple'?Array.from(e.target.selectedOptions).map(o=>Number(o.value)):e.target.value)}><option value="">请选择</option>{p.options?.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>}
 })
 const people=(start:number,count:number):RosterItem[]=>Array.from({length:count},(_,i)=>({id:start+i,employee_no:`E${start+i}`,name:start+i===201?'末位员工':'合成员工'} as RosterItem))
-const open=(kind:'schedule'|'rule')=>render(<App>{kind==='schedule'?<SchedulePage/>:<OvertimeRulePage/>}</App>)
+const open=(kind:'schedule'|'rule')=>render(<App>{kind==='schedule'?<SchedulePage user={{user_id:1,username:'writer',employee_id:null,roles:[],permissions:['leave:write']}}/>:<OvertimeRulePage/>}</App>)
 beforeEach(()=>{
  vi.spyOn(hrApi,'roster').mockImplementation(async p=>({total:201,items:p.page===1?people(1,200):people(201,1)}))
  vi.spyOn(scheduleApi,'listSchedule').mockResolvedValue({items:[]});vi.spyOn(scheduleApi,'shifts').mockResolvedValue([]);vi.spyOn(scheduleApi,'leaves').mockResolvedValue({items:[],total:0})

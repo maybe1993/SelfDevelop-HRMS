@@ -1,3 +1,4 @@
+import type { CurrentUser } from '../api/client'
 import { SchedulePeriodWarnings } from '../components/SchedulePeriodWarnings'
 /**
  * 排班与请假管理页（attendance:read / attendance:write 权限）—— P7 制造业考勤。
@@ -376,7 +377,7 @@ function HolidayTab() {
 
 /* ---------------- Tab 3：请假记录 ---------------- */
 
-function LeaveTab({ onChanged }: { onChanged: () => void }) {
+function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: boolean }) {
   const [rows, setRows] = useState<LeaveItem[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -407,7 +408,16 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
   useEffect(() => { void load() }, [load])
 
   useEffect(() => () => { employeeSequence.current++ }, [])
+  useEffect(() => {
+    if (!canCreate) {
+      employeeSequence.current++
+      setOpen(false); setEmployees([]); setEmployeesReady(false); setEmployeeError(null)
+      form.resetFields()
+    }
+  }, [canCreate, form])
+
   const loadEmployees = async () => {
+    if (!canCreate) return
     const sequence = ++employeeSequence.current
     setEmployeesReady(false); setEmployeeError(null); setEmployees([])
     form.setFieldValue('employee_id', undefined)
@@ -419,13 +429,14 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
     } catch (e) { if (sequence === employeeSequence.current) setEmployeeError(e) }
   }
   const openCreate = () => {
+    if (!canCreate) return
     form.resetFields()
     setOpen(true)
     void loadEmployees()
   }
 
   const submit = async () => {
-    if (!employeesReady) return
+    if (!canCreate || !employeesReady) return
     try {
       const v = await form.validateFields()
       const range: [Dayjs, Dayjs] = v.range
@@ -500,9 +511,9 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
   return (
     <>
       <Space wrap style={{ marginBottom: 16 }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => void openCreate()}>
+        {canCreate && <Button type="primary" icon={<PlusOutlined />} onClick={() => void openCreate()}>
           代录请假
-        </Button>
+        </Button>}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
       <Alert
@@ -519,7 +530,7 @@ function LeaveTab({ onChanged }: { onChanged: () => void }) {
       />
       <Modal
         title="代录请假"
-        open={open}
+        open={open && canCreate}
         onOk={() => void submit()}
         onCancel={() => { employeeSequence.current++; setOpen(false) }}
         okButtonProps={{ disabled: !employeesReady }}
@@ -895,7 +906,8 @@ function LeaveTypeTab({ onChanged }: { onChanged: () => void }) {
   )
 }
 
-export default function SchedulePage() {
+export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
+  const canCreateLeave = !!user && (user.roles.some(r => ['super_admin', 'system_admin'].includes(r)) || user.permissions.includes('leave:write'))
   const [reloadKey, setReloadKey] = useState(0)
   const bump = () => setReloadKey((k) => k + 1)
 
@@ -911,7 +923,7 @@ export default function SchedulePage() {
           items={[
             { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} /> },
             { key: 'holidays', label: '节假日调休', children: <HolidayTab /> },
-            { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} /> },
+            { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canCreate={canCreateLeave} /> },
             { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} /> },
           ]}
         />

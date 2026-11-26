@@ -33,3 +33,5 @@ R1前端专项2通过、1因等待瞬时成功提示失败；R2仅把该测试�
 本轮只关闭已撤销审批请假的误导批准按钮问题，不代表实际业务/设备、200人浏览器、并发压力、性能或工资结算验收。后续可核对只读账号的代录入口提示，仍按原权限和业务规则处理。
 
 证据：[最终验证](../testing/leave-record-actions/verification.json)、[证据说明](../testing/leave-record-actions/README.md)。
+
+后续记录：只读账号代录请假入口已完成[独立修复](leave-create-permission-2026-11-26.md)，本文件保留原按钮修复范围。
