@@ -1,3 +1,5 @@
+import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceAccess, useAttendanceConfirm } from '../components/AttendanceAccess'
+import type { CurrentUser } from '../api/client'
 import { attendanceDisplay } from '../utils/attendance'
 /**
  * 考勤工作台：班次管理 + 月度考勤总览。
@@ -29,7 +31,14 @@ import {
 const { Text } = Typography
 const TODAY = new Date()
 
-export default function AttendanceWorkbenchPage() {
+export default function AttendanceWorkbenchPage({ user }: { user?: CurrentUser | null }) {
+  return <AttendanceAccessProvider user={user}><AttendanceWorkbenchPageContent /></AttendanceAccessProvider>
+}
+
+function AttendanceWorkbenchPageContent() {
+  const access = useAttendanceAccess()
+  const active = useRef(true)
+  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const [year, setYear] = useState(TODAY.getFullYear())
   const [month, setMonth] = useState(TODAY.getMonth() + 1)
   const [view, setView] = useState<'calendar' | 'table'>('calendar')
@@ -39,7 +48,8 @@ export default function AttendanceWorkbenchPage() {
   const [calculating, setCalculating] = useState(false)
   const [pendingCount, setPendingCount] = useState(0)
   const [error, setError] = useState<unknown>(null)
-  const { message: toast, modal } = App.useApp()
+  const { message: toast } = App.useApp()
+  const modal = useAttendanceConfirm()
 
   const range = useMemo(() => monthRange(year, month), [year, month])
   const rangeKey = `${range.start}:${range.end}`
@@ -94,18 +104,20 @@ export default function AttendanceWorkbenchPage() {
   }, [rows])
 
   const recalc = async () => {
+    if (!active.current || !access.can('recalculate')) return
     setCalculating(true)
     try {
       const res = await schedulingApi.recalculate({
         start_date: range.start,
         end_date: range.end,
       })
+      if (!active.current) return
       toast.success(res.message)
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '重算失败，请稍后重试')
+      if (active.current) toast.error(e instanceof Error ? e.message : '重算失败，请稍后重试')
     } finally {
-      setCalculating(false)
+      if (active.current) setCalculating(false)
     }
   }
 
@@ -122,7 +134,7 @@ export default function AttendanceWorkbenchPage() {
       ),
       okText: '开始重算',
       onOk: recalc,
-    })
+    }, 'recalculate')
   }
 
   const columns: ColumnsType<DailyAttendance> = [
@@ -200,14 +212,14 @@ export default function AttendanceWorkbenchPage() {
                 />
                 <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>刷新</Button>
                 <Tooltip title="按已导入的打卡重算；重复执行结果一致">
-                  <Button
+                  <AttendanceWriteButton operation="recalculate"
                     icon={<ReloadOutlined />}
                     loading={calculating}
                     disabled={loading || error !== null || loadedRange !== rangeKey}
                     onClick={doRecalc}
                   >
                     重新计算
-                  </Button>
+                  </AttendanceWriteButton>
                 </Tooltip>
               </Space>
             }

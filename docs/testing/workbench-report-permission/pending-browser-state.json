@@ -1,0 +1,12 @@
+{
+  "status": "SERVER PASS / BROWSER PENDING",
+  "release": "work-report-7653ef5-20261127-r1",
+  "formal_original39_unchanged": true,
+  "formal_settings12_unchanged": true,
+  "formal_report_ledgers4_unchanged": true,
+  "accounts_unchanged": true,
+  "formal_admin_workbench_and_confirm_cancelled": true,
+  "formal_admin_report_not_verified": true,
+  "formal_employee_not_verified": true,
+  "reason": "Native Safari returns cgWindowNotFound; app inventory shows Safari running without an accessible window. User asked to restore access."
+}

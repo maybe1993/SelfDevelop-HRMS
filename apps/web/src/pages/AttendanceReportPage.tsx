@@ -1,3 +1,4 @@
+import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceAccess } from '../components/AttendanceAccess'
 /**
  * 考勤报表页（W13 用户反馈⑩）：考勤月报 + 假期额度两张报表。
  *
@@ -6,7 +7,7 @@
  * - 假期额度：员工 × 假类 × 年度额度账本（发放/已用/剩余/来源），
  *   支持「按司龄自动计算年假额度」（反馈④：年假额度有计算依据）。
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, App, Button, Card, DatePicker, Input, Segmented, Space, Table, Tag, Typography,
 } from 'antd'
@@ -39,8 +40,15 @@ const QUOTA_SOURCE: Record<string, { text: string; color: string }> = {
   overtime: { text: '加班转入', color: 'orange' },
 }
 
-export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
-  const canReview = user.roles.some(r => ['super_admin', 'system_admin'].includes(r)) || (user.permissions.includes('leave:write') && user.permissions.includes('leave:read'))
+export default function AttendanceReportPage({ user }: { user?: CurrentUser | null }) {
+  return <AttendanceAccessProvider user={user}><AttendanceReportPageContent /></AttendanceAccessProvider>
+}
+
+function AttendanceReportPageContent() {
+  const access = useAttendanceAccess()
+  const canReview = access.can('quotaReview')
+  const active = useRef(true)
+  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const [review, setReview] = useState<LeaveQuotaRow | null>(null)
   const [view, setView] = useState<'monthly' | 'quota'>('monthly')
   const [loading, setLoading] = useState(true)
@@ -61,45 +69,50 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
     try {
       if (view === 'monthly') {
         const res = await schedulingApi.monthlyReport(period, keyword || undefined)
+        if (!active.current) return
         setRows(res.items.map(r => r.attendance_result ? { ...r, ...r.attendance_result, raw_actual_days: r.actual_days } : r))
       } else {
         const qs = new URLSearchParams({ year: String(year) })
         if (keyword) qs.set('keyword', keyword)
         const res = await schedulingApi.leaveQuotas(qs.toString())
-        setQuotas(res.items)
+        if (active.current) setQuotas(res.items)
       }
     } catch (e) {
-      setError(e)
+      if (active.current) setError(e)
     } finally {
-      setLoading(false)
+      if (active.current) setLoading(false)
     }
   }, [view, period, year, keyword])
 
   useEffect(() => { void load() }, [load])
 
   const generateMonthly = async () => {
+    if (!active.current || !access.can('recalculate')) return
     setBusy(true)
     try {
       const res = await schedulingApi.generateMonthlyReport(period)
+      if (!active.current) return
       toast.success(res.message)
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '生成失败')
+      if (active.current) toast.error(e instanceof Error ? e.message : '生成失败')
     } finally {
-      setBusy(false)
+      if (active.current) setBusy(false)
     }
   }
 
   const calcAnnual = async () => {
+    if (!active.current || !access.can('quota')) return
     setBusy(true)
     try {
       const res = await schedulingApi.calcAnnualQuota(year)
+      if (!active.current) return
       toast.success(res.message)
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '计算失败')
+      if (active.current) toast.error(e instanceof Error ? e.message : '计算失败')
     } finally {
-      setBusy(false)
+      if (active.current) setBusy(false)
     }
   }
 
@@ -169,12 +182,12 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
       } },
     { title: '备注', dataIndex: 'remark', ellipsis: true,
       render: (v: string | null) => v ?? '-' },
-    ...(canReview ? [{ title: '历史额度', key: 'review', width: 110, render: (_: unknown, r: LeaveQuotaRow) => <Button type="link" onClick={() => setReview(r)}>核对旧账</Button> }] : []),
+    ...(canReview ? [{ title: '历史额度', key: 'review', width: 110, render: (_: unknown, r: LeaveQuotaRow) => <AttendanceWriteButton operation="quotaReview" type="link" onClick={() => setReview(r)}>核对旧账</AttendanceWriteButton> }] : []),
   ]
 
   return (
     <div style={{ padding: 24 }}>
-      {review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
+      {canReview && review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
       <PageHeader
         title="考勤报表"
         description="考勤月报和年度假期额度。请先更新考勤，再生成月报；资料变化后会提示重新刷新。"
@@ -215,24 +228,24 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
           onSearch={(v) => setKeyword(v)}
         />
         {view === 'monthly' && (
-          <Button
+          <AttendanceWriteButton operation="recalculate"
             type="primary"
             icon={<ThunderboltOutlined />}
             loading={busy}
             onClick={() => void generateMonthly()}
           >
             生成/刷新月报
-          </Button>
+          </AttendanceWriteButton>
         )}
         {view === 'quota' && (
-          <Button
+          <AttendanceWriteButton operation="quota"
             type="primary"
             icon={<ThunderboltOutlined />}
             loading={busy}
             onClick={() => void calcAnnual()}
           >
             按司龄计算年假额度
-          </Button>
+          </AttendanceWriteButton>
         )}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
@@ -252,7 +265,7 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
             dataSource={rows}
             scroll={{ x: 1200 }}
             pagination={false}
-            locale={{ emptyText: '该月份还没有月报数据——点「生成/刷新月报」从日考勤聚合（需先完成打卡导入与考勤重算）' }}
+            locale={{ emptyText: access.can('recalculate') ? '该月份还没有月报数据，请先完成考勤重算，再生成月报。' : '该月份还没有月报数据，请联系考勤管理员核对。' }}
           />
         ) : (
           <Table
@@ -262,7 +275,7 @@ export default function AttendanceReportPage({ user }: { user: CurrentUser }) {
             dataSource={quotas}
             scroll={{ x: 900 }}
             pagination={false}
-            locale={{ emptyText: '该年度还没有额度数据——点「按司龄计算年假额度」自动计算，或通过 API 手工发放' }}
+            locale={{ emptyText: access.can('quota') ? '该年度还没有额度数据，可按司龄计算年假额度；其他调整请联系管理员。' : '该年度还没有额度数据，请联系假期管理员核对。' }}
           />
         )}
       </Card>

@@ -1,0 +1,7 @@
+{
+  "status": "CORRECTED EXPECTATION",
+  "reason": "Initial helper expected quota GET200 but original employee role lacks leave:read. No permission was granted; expectation changed to403 and all rejection checks rerun.",
+  "actual_status": 403,
+  "raw_response": "{\"code\":\"FORBIDDEN\",\"message\":\"无权访问该功能，请联系管理员开通\",\"permission\":\"leave:read\"}",
+  "source": "Original tool stderr; the initial report output file was empty because assertion stopped before writing a report."
+}

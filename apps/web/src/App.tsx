@@ -110,7 +110,7 @@ export default function App() {
               <Route path="/employees" element={<EmployeesPage />} />
               <Route path="/departments" element={<DepartmentsPage user={user} />} />
               <Route path="/attendance/import" element={<AttendanceImportPage user={user} />} />
-              <Route path="/attendance" element={<AttendanceWorkbenchPage />} />
+              <Route path="/attendance" element={<AttendanceWorkbenchPage user={user} />} />
               <Route path="/attendance/schedule" element={<SchedulePage user={user} />} />
               <Route path="/hr/roster" element={<HrRosterPage />} />
               <Route path="/hr/contracts" element={<ContractManagePage />} />
