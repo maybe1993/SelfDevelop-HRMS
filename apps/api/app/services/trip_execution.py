@@ -19,7 +19,7 @@ def basis(row):
 def verify(row):
     if not isinstance(row.name,str) or not row.name.strip() or len(row.name)>100:raise ValueError('出差计时方案名称无法核对')
     if reviews.ids(row.employee_ids)!=row.employee_ids or len(row.employee_ids)>200 or not 0<=(row.end_date-row.start_date).days<=30 or row.start_date<=date.min+timedelta(days=2) or row.end_date>=date.max-timedelta(days=2):raise ValueError('出差计时方案员工或日期无法核对')
-    if not isinstance(row.snapshot,dict) or set(row.snapshot)!= {'policy','rule_digest','day_digest'} or row.snapshot.get('policy')!=POLICY or digest(basis(row))!=row.digest:raise ValueError('出差计时方案摘要无法核对，原资料保留')
+    if not isinstance(row.snapshot,dict) or set(row.snapshot)!= {'policy','rule_digest','day_digest'} or row.snapshot.get('policy')!=POLICY or digest(basis(row))!=row.digest:raise ValueError('出差计时方案核对信息无法核对，原资料保留')
 
 async def load(db):
     rows=(await db.scalars(select(TripExecutionVersion).order_by(TripExecutionVersion.id).execution_options(populate_existing=True))).all()
@@ -51,7 +51,7 @@ async def references(db,row):
     settings=review.snapshot
     if settings['kind']!='trip' or settings['punch_required'] or settings['count_rest_days']:raise ValueError('首批只支持普通工作日出差、不需打卡且不含休息日的规则')
     parameters(settings)
-    if review.digest!=row.snapshot['rule_digest'] or plan.digest!=row.snapshot['day_digest']:raise ValueError('绑定的核对或归属版本摘要已变化')
+    if review.digest!=row.snapshot['rule_digest'] or plan.digest!=row.snapshot['day_digest']:raise ValueError('绑定的采用的规则或日期方案已变化')
     if not set(row.employee_ids)<=set(review.employee_ids) or not review.effective_from<=row.start_date<=row.end_date<=review.effective_to:raise ValueError('员工或日期超出出差核对版本')
     day_policy_rules.verify(plan);day_policy_rules.supported(plan.snapshot)
     if plan.snapshot['scenario']!='business_trip' or plan.snapshot['method']!='schedule_day':raise ValueError('请选择出差的排班日归属方案')

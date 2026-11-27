@@ -4,6 +4,7 @@
  */
 import { Alert, Button, Empty, Result, Skeleton, Space, Typography } from 'antd'
 import { ApiError } from '../api/client'
+import { permissionText } from '../utils/user-text'
 
 const { Text, Title } = Typography
 
@@ -98,7 +99,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
  */
 export function ForbiddenState({ permission }: { permission?: string }) {
   const applyText = permission
-    ? `你好，我需要使用「${permission}」权限的功能，请协助开通。`
+    ? `你好，我需要使用${permissionText(permission)}，请协助核对并开通。`
     : '你好，我需要开通额外的系统权限，请协助处理。'
 
   const copy = async () => {
@@ -114,7 +115,7 @@ export function ForbiddenState({ permission }: { permission?: string }) {
   return (
     <div data-testid="forbidden-state">
       <Result
-        status="403"
+        status="warning"
         title="无权访问该功能"
         subTitle="该功能需要相应的系统权限。请联系系统管理员为你开通，开通后即可正常使用。"
       extra={[
@@ -130,7 +131,7 @@ export function ForbiddenState({ permission }: { permission?: string }) {
           <Alert
             type="info"
             showIcon
-            message={`缺少权限：${permission}`}
+            message={`需要开通：${permissionText(permission)}`}
             description="若你认为应当拥有该权限，请联系管理员。"
             style={{ maxWidth: 480, margin: '0 auto' }}
           />

@@ -566,7 +566,7 @@ function AttendanceSettingsPageContent() {
   const makeupCols: ColumnsType<MakeupRuleRow> = [
     { title: '规则名称', dataIndex: 'name', width: 150 },
     { title: '默认', dataIndex: 'is_default', width: 80,
-      render: (v: boolean) => (v ? <Tag color="blue">兜底</Tag> : '') },
+      render: (v: boolean) => (v ? <Tag color="blue">其他情况</Tag> : '') },
     { title: '补卡归属', dataIndex: 'belong_mode', width: 110,
       render: (v: string) => ({ schedule_day: '排班日', natural_day: '自然日' }[v] ?? v) },
     { title: '原因必填', dataIndex: 'require_reason', width: 90,
@@ -694,7 +694,7 @@ function AttendanceSettingsPageContent() {
     { title: '时长限制', key: 'dur', width: 200,
       render: (_, r) => {
         const fmt = (m: number | null) => (m == null ? '—' : m % 60 === 0 ? `${m / 60}h` : `${m}分`)
-        return `最小 ${fmt(r.min_minutes)} / 步长 ${fmt(r.step_minutes)} / 最大 ${fmt(r.max_minutes)}`
+        return `最小 ${fmt(r.min_minutes)} / 计时单位 ${fmt(r.step_minutes)} / 最大 ${fmt(r.max_minutes)}`
       } },
     { title: '含上下班需打卡', dataIndex: 'punch_required', width: 130,
       render: (v: boolean) => (v ? <Tag color="green">需要</Tag> : <Tag>不需要</Tag>) },
@@ -837,7 +837,7 @@ function AttendanceSettingsPageContent() {
                 <>
                   <Space style={{ marginBottom: 12 }}>{addBtn('makeup', '创建补卡规则')}</Space>
                   <Table rowKey="id" size="small" columns={makeupCols} dataSource={makeupRules} pagination={false}
-                    locale={{ emptyText: '还没有补卡规则——默认规则兜底，多规则按适用范围优先级匹配' }} />
+                    locale={{ emptyText: '还没有补卡规则——默认规则其他情况，多规则按适用范围优先级匹配' }} />
                 </>
               ),
             },
@@ -915,7 +915,7 @@ function AttendanceSettingsPageContent() {
                     locale={{ emptyText: '尚未保存豁免设置；目前不会据此免除打卡或考勤异常' }} />
                   <ExemptExecutionPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
           <ExemptFullPreviewPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
-                  <ExemptReviewVersionsPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sourceRevision={JSON.stringify(exempts)} sources={exempts.map(e => ({ id: e.id, name: `原设置 #${e.id} · ${e.target_type === 'employee' ? e.target_name ?? `员工 #${e.target_id}` : departments.find(d => d.id === e.target_id)?.name ?? `直属部门 #${e.target_id}`}` }))} />
+                  <ExemptReviewVersionsPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sourceRevision={JSON.stringify(exempts)} sources={exempts.map(e => ({ id: e.id, name: `原设置编号${e.id} · ${e.target_type === 'employee' ? e.target_name ?? `员工编号${e.target_id}` : departments.find(d => d.id === e.target_id)?.name ?? `直属部门编号${e.target_id}`}` }))} />
                 </>
               ),
             },
@@ -1208,7 +1208,7 @@ function AttendanceSettingsPageContent() {
                 <Switch />
               </Form.Item>
               {scopeFields(['department', 'employee'])}
-              <Form.Item name="is_default" label="设为兜底规则" valuePropName="checked"
+              <Form.Item name="is_default" label="设为其他情况规则" valuePropName="checked"
                 extra="其他规则都不匹配时使用">
                 <Switch />
               </Form.Item>
@@ -1552,8 +1552,8 @@ function AttendanceSettingsPageContent() {
               <Form.Item name="min_minutes" label="最小时长（分钟）">
                 <InputNumber min={0} max={10080} step={30} style={{ width: '100%' }} />
               </Form.Item>
-              <Form.Item name="step_minutes" label="时长步长（分钟）"
-                extra="申请时长按步长取整，如 30 = 半小时粒度">
+              <Form.Item name="step_minutes" label="时长计时单位（分钟）"
+                extra="申请时长按计时单位取整，如 30 = 半小时粒度">
                 <InputNumber min={1} max={1440} step={30} style={{ width: '100%' }} />
               </Form.Item>
               <Form.Item name="max_minutes" label="最大时长（分钟）">

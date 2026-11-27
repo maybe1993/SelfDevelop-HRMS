@@ -187,7 +187,7 @@ async def publish_course(
     if c is None:
         raise NotFound("课程不存在")
     if c.status == "published":
-        return {"course_id": c.id, "message": "该课程此前已发布（幂等）。", "idempotent": True}
+        return {"course_id": c.id, "message": "该课程此前已发布，本次未重复处理。", "idempotent": True}
     c.status = "published"
     await db.commit()
     return {"course_id": c.id, "message": f"课程「{c.name}」已发布。", "idempotent": False}
@@ -374,7 +374,7 @@ async def delete_question(
         raise NotFound("题目不存在")
     q.status = "inactive"
     await db.commit()
-    return {"message": "题目已停用（已有试卷快照不受影响）。"}
+    return {"message": "题目已停用（已有试卷保存时的内容不受影响）。"}
 
 
 # ---------- 培训计划与报名 ----------
@@ -459,7 +459,7 @@ async def publish_plan(
     if p is None:
         raise NotFound("培训计划不存在")
     if p.status in ("published", "closed", "done"):
-        return {"plan_id": p.id, "message": "该计划此前已发布（幂等）。", "idempotent": True}
+        return {"plan_id": p.id, "message": "该计划此前已发布，本次未重复处理。", "idempotent": True}
     p.status = "published"
     await db.commit()
     return {"plan_id": p.id, "message": f"计划「{p.title}」已发布，员工可报名。", "idempotent": False}
@@ -488,7 +488,7 @@ async def enroll(
         )
     )).scalar_one_or_none()
     if exists is not None:
-        return {"enrollment_id": exists.id, "message": "该员工已报名（幂等）。", "idempotent": True}
+        return {"enrollment_id": exists.id, "message": "该员工已报名，本次未重复处理。", "idempotent": True}
 
     count = (await db.execute(
         select(func.count(TrainingEnrollment.id)).where(

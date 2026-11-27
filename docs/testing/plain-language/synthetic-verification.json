@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "tables_checked": 59,
+  "admin_changed_tables": [
+    "overtime_rule"
+  ],
+  "other_tables_unchanged": 58,
+  "one_rule_created_and_edited": true,
+  "rest_fixed_segments": [
+    [
+      "12:00",
+      "14:00"
+    ]
+  ],
+  "not_enabled_for_calculation": true,
+  "employee_readonly_unchanged": true,
+  "no_daily_monthly_quota_payroll_changes": true
+}

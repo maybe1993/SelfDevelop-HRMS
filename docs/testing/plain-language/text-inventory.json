@@ -1,0 +1,266 @@
+{
+  "files": 52,
+  "segments": 4183,
+  "items": [
+    {
+      "path": "apps/web/src/pages/AttendanceImportPage.tsx",
+      "chinese_text_segments": 92,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/AttendanceRecordsPage.tsx",
+      "chinese_text_segments": 188,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/AttendanceReportPage.tsx",
+      "chinese_text_segments": 48,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/AttendanceSettingsPage.tsx",
+      "chinese_text_segments": 534,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/AttendanceWorkbenchPage.tsx",
+      "chinese_text_segments": 62,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/ChangePasswordPage.tsx",
+      "chinese_text_segments": 19,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/ContractManagePage.tsx",
+      "chinese_text_segments": 95,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/DashboardPage.tsx",
+      "chinese_text_segments": 42,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/DepartmentsPage.tsx",
+      "chinese_text_segments": 32,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/EmployeesPage.tsx",
+      "chinese_text_segments": 22,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/FlowConfigPage.tsx",
+      "chinese_text_segments": 150,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/ForbiddenPage.tsx",
+      "chinese_text_segments": 0,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/HrRosterPage.tsx",
+      "chinese_text_segments": 103,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/InsurancePage.tsx",
+      "chinese_text_segments": 95,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/LoginPage.tsx",
+      "chinese_text_segments": 14,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/OvertimeRulePage.tsx",
+      "chinese_text_segments": 169,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/PayrollPage.tsx",
+      "chinese_text_segments": 119,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/PortalPage.tsx",
+      "chinese_text_segments": 369,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/RbacPage.tsx",
+      "chinese_text_segments": 96,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/SchedulePage.tsx",
+      "chinese_text_segments": 203,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/ShiftSettingsPage.tsx",
+      "chinese_text_segments": 99,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/pages/TrainingPage.tsx",
+      "chinese_text_segments": 258,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/AppShell.tsx",
+      "chinese_text_segments": 29,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/AttendanceAccess.tsx",
+      "chinese_text_segments": 0,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/AttendanceCapabilityNotice.tsx",
+      "chinese_text_segments": 4,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/AttendanceLocksPanel.tsx",
+      "chinese_text_segments": 35,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/DayOwnershipPanel.tsx",
+      "chinese_text_segments": 114,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ExemptExecutionPanel.tsx",
+      "chinese_text_segments": 79,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ExemptFullPreviewPanel.tsx",
+      "chinese_text_segments": 31,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ExemptReviewVersionsPanel.tsx",
+      "chinese_text_segments": 65,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/MyAttendanceLockNotice.tsx",
+      "chinese_text_segments": 4,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/OutingExecutionPanel.tsx",
+      "chinese_text_segments": 80,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/OutingPunchOverlapPanel.tsx",
+      "chinese_text_segments": 63,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/OvertimeCapPreviewPanel.tsx",
+      "chinese_text_segments": 37,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/OvertimeCapVersionPanel.tsx",
+      "chinese_text_segments": 53,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/OvertimeResubmitModal.tsx",
+      "chinese_text_segments": 12,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/OvertimeSourceModal.tsx",
+      "chinese_text_segments": 24,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/PublicOutingPreviewPanel.tsx",
+      "chinese_text_segments": 123,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/PublicOutingRuleVersionsPanel.tsx",
+      "chinese_text_segments": 69,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/PublicOutingSourceModal.tsx",
+      "chinese_text_segments": 30,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/QuotaReviewModal.tsx",
+      "chinese_text_segments": 45,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/RuleVersionPanel.tsx",
+      "chinese_text_segments": 59,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ScheduleCalendarVersionPanel.tsx",
+      "chinese_text_segments": 65,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ScheduleEditWindowPanel.tsx",
+      "chinese_text_segments": 48,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ScheduleOverlapPanel.tsx",
+      "chinese_text_segments": 41,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/SchedulePeriodVersionPanel.tsx",
+      "chinese_text_segments": 45,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/SchedulePeriodWarnings.tsx",
+      "chinese_text_segments": 25,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ScheduleWeekVersionPanel.tsx",
+      "chinese_text_segments": 43,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ScheduleWeeklyWarnings.tsx",
+      "chinese_text_segments": 25,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/ShiftScheduleWarnings.tsx",
+      "chinese_text_segments": 27,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/States.tsx",
+      "chinese_text_segments": 19,
+      "technical_terms": []
+    },
+    {
+      "path": "apps/web/src/components/TripExecutionPanel.tsx",
+      "chinese_text_segments": 80,
+      "technical_terms": []
+    }
+  ]
+}

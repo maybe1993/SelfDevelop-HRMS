@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "release": "plain-text-4e4beae-20261127-r3",
+  "migration": "0046_exempt_daily_basis",
+  "images": {
+    "api": "sha256:f6c1057e4781dff72ed5747cf433506cdb307bfd18c88571e85beeffe4a66fb0",
+    "web": "sha256:f9bddd4d91a7e32baca5e653436d6743cd9ebb7b3518f6c20f691b906ef2622f"
+  },
+  "runtime_files": 278,
+  "test_files": 136,
+  "backend_full": 1804,
+  "backend_modes": [
+    "development",
+    "production"
+  ],
+  "backend_full_rerun": true,
+  "frontend_full": 406,
+  "frontend_files": 50,
+  "static_files": 5,
+  "source_ui_files": 52,
+  "source_chinese_segments": 4183,
+  "synthetic_tables": 59,
+  "synthetic_unchanged_tables": 58
+}

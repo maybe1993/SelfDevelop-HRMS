@@ -11,7 +11,7 @@ def parameters(settings):
         v=values[k]
         if v is not None and (type(v) is not int or not lo<=v<=hi):raise ValueError('试算分钟参数无法核对，请另存有效核对版本')
     if values['max_minutes'] is not None and values['max_minutes']<(values['min_minutes'] or 0):
-        raise ValueError('最大分钟小于最小分钟，请HR重新核对并另存版本；原快照未改写')
+        raise ValueError('最大分钟小于最小分钟，请HR重新核对并另存版本；原保存内容未改写')
     return values
 
 def calculate(raw,settings):

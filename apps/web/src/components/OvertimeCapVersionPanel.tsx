@@ -71,13 +71,13 @@ export function OvertimeCapVersionPanel({ employees, sources, periods }: {
     finally { setBusy(false) }
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
-    <Alert showIcon type="warning" message="周期加班申请上限（须另行启用）" description="HR明确员工和完整考勤周期，核对后保存版本，另填原因启用。启用后检查增加占用的申请提交、重提和最终批准；资料不明暂停新增。明确缩短原时段可重提，最终批准仍重新核对当前周期。撤回、驳回、取消保留原处理规则；普通排班不拦。旧设置不自动启用，来源修改或停用不改写已保存的上限，需单独停止版本。列表状态和保存时结果不代表当前已经核对，请重新核对后启用。" />
+    <Alert showIcon type="warning" message="周期加班申请上限（须另行启用）" description="HR选择员工和完整考勤周期，核对后保存版本，另填原因启用。启用后检查增加占用的申请提交、重提和最终批准；资料不明暂停新增。明确缩短原时段可重提，最终批准仍重新核对当前周期。撤回、驳回、取消保留原处理规则；普通排班不拦。旧设置不自动启用，来源修改或停用不改写已保存的上限，需单独停止版本。列表状态和保存时结果不代表当前已经核对，请重新核对后启用。" />
     {error && !open && !target ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <AttendanceWriteButton onClick={() => { reset(); form.resetFields(); setOpen(true) }}>核对并保存加班上限版本</AttendanceWriteButton>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '规则与版本', render: (_, r) => `${r.name} · 第${r.version}版` }, { title: '考勤周期', dataIndex: 'period_name' },
       { title: '上限小时', dataIndex: 'ot_block_hours' }, { title: '日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
-      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') },
+      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.state === 'stopped' ? '已停止' : r.state === 'enabled' ? '已启用' : '尚未启用'}{(r.data_issue || r.basis_issue) ? '·资料待核对' : ''}</Tag>{r.data_issue || r.basis_issue}</Space> },
       { title: '操作', render: (_, r) => <AttendanceWriteButton disabled={r.state !== 'enabled' && !!(r.data_issue || r.basis_issue)} onClick={() => { actionRevision.current += 1; setError(null); setReason(''); setActionReview(null); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止加班上限' : '启用加班上限'}</AttendanceWriteButton> },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />

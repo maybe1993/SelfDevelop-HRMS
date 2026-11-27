@@ -1,0 +1,41 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { api, ApiError } from '../api/client'
+import { errorText, fieldText, permissionText } from '../utils/user-text'
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('权限和导入字段显示中文，内部编号保持原样', () => {
+  expect(permissionText('attendance:import')).toBe('考勤管理的导入权限')
+  expect(permissionText('portal:access')).toBe('员工中心权限')
+  expect(permissionText('future:unknown')).toBe('这项功能')
+  expect(fieldText('punch_minute')).toBe('打卡时间')
+  expect(fieldText('unexpected_field')).toBe('相关填写项')
+})
+
+it('中文业务原因保留，英文运行错误改为操作提示', () => {
+  expect(errorText(409, '期间已锁定，请先联系HR核对')).toBe('期间已锁定，请先联系HR核对')
+  expect(errorText(422, 'Input should be a valid date')).toContain('必填项、日期和数值')
+  expect(errorText(500, 'asyncpg 错误 SELECT employee')).not.toContain('SELECT')
+})
+
+it('错误提示通俗化时仍保留原错误码、HTTP状态、字段键和原始消息', () => {
+  const e = new ApiError(422, { code: 'VALIDATION_ERROR', message: 'Input should be a valid date', errors: [{ field: 'start_date', message: 'Input should be a valid date' }] })
+  expect(e.status).toBe(422)
+  expect(e.code).toBe('VALIDATION_ERROR')
+  expect(e.rawMessage).toBe('Input should be a valid date')
+  expect(e.fieldErrors.start_date).toContain('填写内容有误')
+  expect(e.message).not.toContain('Input')
+})
+
+it('断网时给中文重试说明，不把浏览器英文错误显示给员工', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+  await expect(api.get('/v1/example')).rejects.toMatchObject({ status: 0, code: 'NETWORK_UNAVAILABLE', message: '暂时无法连接系统，请检查网络后重试。' })
+})
+
+it('返回英文校验结果时使用中文说明，成功业务资料不被改写', async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce({ status: 422, ok: false, json: async () => ({ detail: [{ loc: ['body', 'start_date'], msg: 'Field required' }] }) })
+    .mockResolvedValueOnce({ status: 200, ok: true, json: async () => ({ name: '快照公司', code: 'RAW_CODE', message: '自定义原内容' }) })
+  vi.stubGlobal('fetch', fetcher)
+  await expect(api.post('/v1/example', {})).rejects.toMatchObject({ status: 422, message: '填写内容有误，请检查必填项、日期和数值后重试。' })
+  expect(await api.get('/v1/example')).toEqual({ name: '快照公司', code: 'RAW_CODE', message: '自定义原内容' })
+})

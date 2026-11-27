@@ -55,7 +55,7 @@ export function ScheduleOverlapPanel({ employees, sources }: {
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '规则与版本', render: (_, r) => `${r.name} · 第${r.version}版` },
       { title: '日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
-      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') },
+      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.data_issue ? '资料待核对' : r.state === 'enabled' ? '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag>{r.data_issue && <span>{r.data_issue}</span>}</Space> },
       { title: '操作', render: (_, r) => <AttendanceWriteButton disabled={!!r.data_issue} onClick={() => { setReason(''); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止检查' : '启用检查'}</AttendanceWriteButton> },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />

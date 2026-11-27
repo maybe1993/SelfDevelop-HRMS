@@ -29,7 +29,7 @@ def request_detail(inst,user):
         raise ValueError('申请来源标记无法核对')
     detail=normalize_detail('overtime',{k:v for k,v in form.items() if k not in RESERVED and not k.startswith('_')})
     if payload_hash('overtime',form.get('title'),detail,owner)!=meta.get('last_payload_hash',meta.get('payload_hash')):
-        raise ValueError('申请内容与来源摘要不一致')
+        raise ValueError('申请内容与申请核对信息不一致')
     return detail,source
 
 

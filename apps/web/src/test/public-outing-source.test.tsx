@@ -25,7 +25,7 @@ it('员工入口即使误返可取消，也没有管理取消按钮', async () =
  expect(api.get).toHaveBeenCalledWith('/v1/my/requests/7/public-outing-source')
  expect(screen.queryByRole('button', { name: '取消这条公出来源' })).not.toBeInTheDocument()
 }, 90000)
-it('历史来源没有凭据时不能取消或称作已接入', async () => {
+it('历史来源没有生效记录时不能取消或称作已接入', async () => {
  vi.mocked(api.get).mockResolvedValue({ verified: false, can_cancel: false, message: '历史来源待核对' })
  render(<App><PublicOutingSourceModal recordId={1} onClose={vi.fn()} /></App>)
  expect(await screen.findByText('历史来源待核对')).toBeInTheDocument()

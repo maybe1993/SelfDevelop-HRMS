@@ -41,7 +41,7 @@ interface FlowNode {
   reject_strategy?: string
   empty_action?: string // W16：审批人为空 terminate/auto_skip
   condition?: { expr: string }
-  // W15：多条件分支（树状）cases 顺序求值第一个真命中；else 兜底。
+  // W15：多条件分支（树状）cases 顺序求值第一个真命中；else 其他情况。
   // 旧 true/false 二元结构继续兼容。
   branches?: {
     true?: string[]
@@ -211,7 +211,7 @@ function DesignerDrawer({
       }
       if (v.type === 'condition') {
         // 条件构建器把表达式写在 nodeForm 的 condition_expr 字段里；
-        // 若为空则兜底读取构建器内部输入（防止 form 绑定失效）
+        // 若为空则其他情况读取构建器内部输入（防止 form 绑定失效）
         let expr = v.condition_expr
         if (!expr) {
           const buildWrap = document.querySelector<HTMLInputElement>(
@@ -220,7 +220,7 @@ function DesignerDrawer({
           expr = buildWrap?.value || ''
         }
         node.condition = { expr: expr || 'true' }
-        // W15 反馈②：多条件分支（cases 顺序判定 + else 兜底）
+        // W15 反馈②：多条件分支（cases 顺序判定 + else 其他情况）
         const cases = (v.branch_cases ?? [])
           .filter((x: BranchCase) => x && String(x.expr || '').trim())
           .map((x: BranchCase) => ({
@@ -233,7 +233,7 @@ function DesignerDrawer({
             else: (v.branch_else ?? []).map(String),
           }
         } else {
-          // 兜底：没有任何分支配置时保持旧二元语义（true=条件成立）
+          // 其他情况：没有任何分支配置时保持旧二元语义（true=条件成立）
           node.branches = { true: [], false: [] }
         }
       }
@@ -514,12 +514,12 @@ function DesignerDrawer({
                         buttonStyle="solid"
                       />
                     </Form.Item>
-                    {/* W15 反馈②：多条件分支——各条件走各自分支（树状），else 兜底 */}
+                    {/* W15 反馈②：多条件分支——各条件走各自分支（树状），else 其他情况 */}
                     <Form.List name="branch_cases">
                       {(fields, { add, remove }) => (
                         <div style={{ border: '1px solid #ffd591', borderRadius: 6, padding: 8, background: '#fffbe6' }}>
                           <Text type="secondary" style={{ fontSize: 12 }}>
-                            分支条件按从上到下顺序判定，命中哪个走哪个（互斥）；全部不中走「兜底」。
+                            按从上到下的顺序检查条件，只走第一个符合条件的分支；都不符合时走“其他情况”。
                           </Text>
                           {fields.map((field) => (
                             <Space key={field.key} align="baseline" style={{ display: 'flex', marginTop: 6 }} wrap>
@@ -555,7 +555,7 @@ function DesignerDrawer({
                         </div>
                       )}
                     </Form.List>
-                    <Form.Item name="branch_else" label="兜底（以上都不满足 → 下一步）">
+                    <Form.Item name="branch_else" label="其他情况（以上都不满足 → 下一步）">
                       <Select
                         mode="multiple"
                         placeholder="不选 = 流程直接结束"
@@ -577,7 +577,7 @@ function DesignerDrawer({
 
 /* ---------------- 条件构建器（W11 用户反馈⑦：条件选择化） ---------------- */
 
-/** 条件构建器可用字段（申请表单快照的常用变量）。 */
+/** 条件构建器可用字段（申请表单保存时的内容的常用变量）。 */
 const CONDITION_FIELDS = [
   { value: 'days', label: '请假天数 (days)' },
   { value: 'hours', label: '小时数 (hours)' },
@@ -915,7 +915,7 @@ function NodeCard({
   )
 }
 
-/** 条件分支树状渲染：cases 多列 + else 兜底列（列内显示表达式与去向节点名）。 */
+/** 条件分支树状渲染：cases 多列 + else 其他情况列（列内显示表达式与去向节点名）。 */
 /**
  * 树状画布（对标低代码平台样式）：
  * 主干自上而下；condition 节点渲染为菱形分流器 + 各分支列并排，
@@ -928,7 +928,7 @@ const BRANCH_COLORS = ['#1677ff', '#722ed1', '#13c2c2', '#eb2f96', '#faad14', '#
 /** 一棵画布树：主干节点序列；condition 节点携带分支列（每列是另一棵子树序列）。 */
 interface CanvasColumn {
   key: string
-  label: string        // 分支条件摘要 / 兜底
+  label: string        // 分支条件摘要 / 其他情况
   expr?: string
   color: string
   isElse: boolean
@@ -1062,7 +1062,7 @@ function TreeCanvas({
                         {/* 分支条件卡 */}
                         <div style={{ width: '100%', textAlign: 'center', padding: '2px 6px 6px' }}>
                           <Text strong style={{ fontSize: 13, color: col.color }}>
-                            {col.isElse ? '兜底' : '分支'}{cols.length > 1 ? ` ${col.isElse ? '' : cols.indexOf(col) + 1}` : ''}
+                            {col.isElse ? '其他情况' : '分支'}{cols.length > 1 ? ` ${col.isElse ? '' : cols.indexOf(col) + 1}` : ''}
                           </Text>
                           <div style={{
                             marginTop: 4, background: `${col.color}0d`, borderRadius: 6,

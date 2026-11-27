@@ -5,7 +5,7 @@ import type { CurrentUser } from '../api/client'
  *
  * 每条规则描述一个加班场景（工作日延时/休息日/法定节假日），分组配置：
  * - 基本设置：编码/名称/场景/适用范围（人员>职位>部门优先级）/补偿方式/倍率/调休比例
- * - 时长判定：4 种方式（审批时长/单卡交集/单卡最小值/仅打卡）+ 取卡范围 + 起算/步长
+ * - 时长判定：4 种方式（审批时长/单卡重合时段/单卡最小值/仅打卡）+ 取卡范围 + 起算/计时单位
  * - 归属日：6 种归属方式 + 固定加班归属 + 加班类型判定 + 结转时间
  * - 申请与控制：时长下限/提前天数/补请天数/月上限/周上限/单日上限
  * - 休息扣除：员工自主/不扣除/直接扣除（班段内/固定时间段/按固定时长满减）
@@ -45,8 +45,8 @@ const PAY_MODE: Record<string, string> = {
 
 const JUDGE_MODE: Record<string, string> = {
   approval_only: '取加班单审批时长',
-  approval_n_punch_intersection: '加班单 × 实际打卡 交集',
-  approval_n_punch_min: '加班单与打卡时长取最小值',
+  approval_n_punch_intersection: '只计批准时段与打卡重合的时间',
+  approval_n_punch_min: '审批时长和打卡时长，取较短的一项',
   punch_only: '取实际打卡时间计算',
 }
 
@@ -161,10 +161,10 @@ function OvertimeRulePageContent() {
     form.resetFields()
     form.setFieldsValue({
       ...r,
-      // 列表行的 round_minutes ↔ 表单字段 step_minutes（编辑时回填，否则步长丢失）
+      // 列表行的 round_minutes ↔ 表单字段 step_minutes（编辑时回填，否则计时单位丢失）
       step_minutes: r.step_minutes ?? r.round_minutes,
       effective_date: r.effective_date ? dayjs(r.effective_date) : null,
-      rest_fixed_segments: r.rest_fixed_segments ? JSON.stringify(r.rest_fixed_segments) : undefined,
+      rest_fixed_segments: r.rest_fixed_segments ?? [],
     })
     setActiveTab('basic')
     setModalOpen(true)
@@ -196,7 +196,7 @@ function OvertimeRulePageContent() {
         overlap_punch_required: !!v.overlap_punch_required,
         step_minutes: Number(v.step_minutes ?? 0),
         max_minutes_per_day: Number(v.max_minutes_per_day ?? 0),
-        // 未挂载 tab 的字段值为 undefined——兜底默认值（String(undefined) 会变成 "undefined"）
+        // 未挂载 tab 的字段值为 undefined——其他情况默认值（String(undefined) 会变成 "undefined"）
         belong_mode: String(v.belong_mode ?? 'natural_split'),
         fixed_belong_mode: String(v.fixed_belong_mode ?? 'schedule_day'),
         type_judge: String(v.type_judge ?? 'schedule_calendar'),
@@ -209,11 +209,7 @@ function OvertimeRulePageContent() {
         rest_deduct_mode: String(v.rest_deduct_mode ?? 'none'),
         rest_when: String(v.rest_when ?? 'on_calc'),
         rest_deduct_scope: String(v.rest_deduct_scope ?? 'shift_segment'),
-        rest_fixed_segments: typeof v.rest_fixed_segments === 'string'
-          ? (() => {
-              try { return JSON.parse(v.rest_fixed_segments) } catch { return null }
-            })()
-          : (v.rest_fixed_segments ?? null),
+        rest_fixed_segments: v.rest_fixed_segments?.length ? v.rest_fixed_segments : null,
         rest_reduce_full_minutes: Number(v.rest_reduce_full_minutes ?? 0),
         rest_reduce_deduct_minutes: Number(v.rest_reduce_deduct_minutes ?? 0),
         business_trip_punch_mode: String(v.business_trip_punch_mode ?? 'system_overlap'),
@@ -274,7 +270,7 @@ function OvertimeRulePageContent() {
     }
     return (r.scope_values ?? []).length > 0
       ? `指定部门：${names(r.scope_values, departments)}`
-      : '范围未选择（不能作为核对版本）'
+      : '范围未选择（不能作为规则存档）'
   }
 
   const columns: ColumnsType<OvertimeRuleRow> = [
@@ -289,7 +285,7 @@ function OvertimeRulePageContent() {
       render: (_, r) => <Text style={{ fontSize: 12 }}>{scopeText(r)}</Text> },
     { title: '时长判定', dataIndex: 'judge_mode', width: 170,
       render: (m: string | undefined) => <Text style={{ fontSize: 12 }}>{JUDGE_MODE[m ?? 'approval_only'] ?? m}</Text> },
-    { title: '起算/步长', key: 'step', width: 100, align: 'right',
+    { title: '起算/计时单位', key: 'step', width: 100, align: 'right',
       render: (_, r) => `${r.min_minutes}/${r.step_minutes ?? r.round_minutes} 分` },
     { title: '归属日', dataIndex: 'belong_mode', width: 170,
       render: (m: string | undefined) => <Text style={{ fontSize: 12 }}>{(BELONG_MODE[m ?? 'natural_split'] ?? m ?? '').split('（')[0]}</Text> },
@@ -419,7 +415,7 @@ function OvertimeRulePageContent() {
                             const opts = st === 'employee' ? employees
                               : st === 'position' ? positions : departments
                             return (
-                              <Form.Item name="scope_values" label="范围对象（核对版本必须明确选择）">
+                              <Form.Item name="scope_values" label="范围对象（规则存档必须选择）">
                                 <Select
                                   mode="multiple" allowClear showSearch optionFilterProp="label"
                                   placeholder={st === 'employee' ? '选择员工' : st === 'position' ? '选择职位' : '选择直属部门（不含下级）'}
@@ -483,7 +479,7 @@ function OvertimeRulePageContent() {
                     <Row gutter={12}>
                       <Col span={10}>
                         <Form.Item name="judge_mode" label="时长判定方式" rules={[{ required: true }]}
-                          extra="交集/最小值方式必须既有加班单又有打卡记录；仅打卡方式缺卡不计">
+                          extra="按重合时间或较短时长计算时，须同时有加班单和打卡；仅按打卡计算时，缺卡不计加班。">
                           <Select options={Object.entries(JUDGE_MODE).map(([value, label]) => ({ value, label }))} />
                         </Form.Item>
                       </Col>
@@ -514,8 +510,8 @@ function OvertimeRulePageContent() {
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item name="step_minutes" label="加班步长(分)" initialValue={30}
-                          extra="有效时长向下圆整到步长倍数">
+                        <Form.Item name="step_minutes" label="加班计时单位(分)" initialValue={30}
+                          extra="有效时长向下圆整到计时单位倍数">
                           <InputNumber min={0} max={480} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
@@ -636,9 +632,18 @@ function OvertimeRulePageContent() {
                           </Col>
                         </Row>
                         {restScope === 'fixed_segment' && (
-                          <Form.Item name="rest_fixed_segments" label="固定时间段 JSON"
-                            extra={'与加班区间重叠的部分将被扣除；如 [["12:00","13:00"]]（双引号）'}>
-                            <Input placeholder='[["12:00","13:00"]]' />
+                          <Form.Item label="固定休息时段" extra="例如12:00至13:00；只扣除与加班重合的时间。保存此项不代表已用于计算，请查看本页功能说明。">
+                            <Form.List name="rest_fixed_segments">
+                              {(fields, { add, remove }) => <Space direction="vertical">
+                                {fields.map(field => <Space key={field.key} align="baseline">
+                                  <Form.Item name={[field.name, 0]} rules={[{ required: true, message: '请选择休息开始时间' }]}><Input type="time" aria-label="休息开始时间" /></Form.Item>
+                                  <span>至</span>
+                                  <Form.Item name={[field.name, 1]} rules={[{ required: true, message: '请选择休息结束时间' }]}><Input type="time" aria-label="休息结束时间" /></Form.Item>
+                                  <Button onClick={() => remove(field.name)}>移除时段</Button>
+                                </Space>)}
+                                <Button onClick={() => add(['12:00', '13:00'])}>添加休息时段</Button>
+                              </Space>}
+                            </Form.List>
                           </Form.Item>
                         )}
                         {restScope === 'fixed_amount' && (

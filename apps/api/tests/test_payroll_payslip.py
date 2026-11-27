@@ -42,4 +42,4 @@ class TestIssueDecision:
 
         already, msg = issue_decision(datetime.now(timezone.utc))
         assert already is True
-        assert "幂等" in msg
+        assert "本次未重复发送" in msg

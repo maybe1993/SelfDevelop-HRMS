@@ -5,13 +5,13 @@ import { ErrorState } from './States'
 
 type Scheme = { id: number; name: string; digest: string; last_event_id: number; state: string; employee_ids: number[]; start_date: string; end_date: string }
 type Body = { version_id: number; expected_digest: string; expected_event_id: number; employee_ids: number[]; start_date: string; end_date: string }
-const labels = { actual_minutes: '原日报实际出勤', punch_work_minutes: '班内打卡覆盖', outing_coverage_minutes: '外出净覆盖', overlap_minutes: '重复覆盖', outing_non_overlap_minutes: '外出独立覆盖', outing_minutes: '既有外出单列' }
+const labels = { actual_minutes: '原日报实际出勤', punch_work_minutes: '班内有打卡的时长', outing_coverage_minutes: '外出扣除请假后的时长', overlap_minutes: '重复覆盖', outing_non_overlap_minutes: '仅外出覆盖的时长', outing_minutes: '既有外出单列' }
 type Metrics = { [K in keyof typeof labels]: number | null }
 type Day = Metrics & { date: string; status: string; issues: string[]; intervals?: { work: number[][]; punch: number[][]; outing: number[][]; overlap: number[][]; outing_non_overlap: number[][] }; calculation?: { candidate_minutes: number; after_cap_minutes: number; after_step_minutes: number; trial_minutes: number; reason: string }; selected_cards?: { id: number; source: string; side: string; minute: number }[]; source_references?: { instance_id: number; verified: boolean; status: string }[]; leave_sources?: number[]; original_exceptions?: { late_minutes: number; early_leave_minutes: number; is_missing_punch: boolean; is_absent: boolean } }
 type Item = { employee_id: number; employee_name: string; employee_no: string; status: string; totals: Metrics | null; days: Day[] }
 type Result = { preview_only: boolean; algorithm: string; scheme: { id: number; name: string; digest: string; event_id: number }; employee_ids: number[]; start_date: string; end_date: string; input_digest: string; as_of: string; message: string; totals: Metrics | null; items: Item[] }
 const endpoint = '/v1/attendance/outing-execution/punch-overlap-preview'
-const notice = '时段覆盖核对，尚未改变出勤和异常。外出独立覆盖不是可增加出勤；原实际出勤可能含班外时段，不能与参数后的外出单列分钟直接相加。缺卡等资料不明时待核对，不改变日报、工资或调休。'
+const notice = '时段覆盖核对，尚未改变出勤和异常。仅外出覆盖的时长不能直接加到出勤时长；原实际出勤可能含班外时段，不能与参数后的外出单列分钟直接相加。缺卡等资料不明时待核对，不改变日报、工资或调休。'
 const clock = (m: number) => `${Math.floor(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}`
 const spans = (v?: number[][]) => v?.length ? v.map(([a, b]) => `${clock(a)}至${clock(b)}`).join('、') : '无'
 const keys = Object.keys(labels) as (keyof Metrics)[]
@@ -59,7 +59,7 @@ export function OutingPunchOverlapPanel({ employees, candidatesReady }: { employ
   const run = async () => {
     const value = await form.validateFields().catch(() => null); if (!value) return
     reset(); const scheme = schemes.find(v => v.id === value.version_id)
-    if (!loaded || !candidatesReady || !scheme) { setHint('请完整读取员工名单，并明确选择一份已启用的计时方案。'); return }
+    if (!loaded || !candidatesReady || !scheme) { setHint('请完整读取员工名单，并选择一份已启用的计时方案。'); return }
     const body: Body = { ...value, expected_digest: scheme.digest, expected_event_id: scheme.last_event_id }
     const current = revision.current; setBusy(true)
     try {
@@ -100,8 +100,8 @@ export function OutingPunchOverlapPanel({ employees, candidatesReady }: { employ
             { title: '排班日期', dataIndex: 'date' }, ...keys.map(k => ({ title: `${labels[k]}（分钟）`, render: (_: unknown, d: Day) => d[k] ?? '待核对' })),
             { title: '依据与说明', render: (_, d) => <Space direction="vertical">
               {d.issues.map((s, i) => <span key={i}>{s}</span>)}
-              {d.status === 'ready' && <><span>排班净工作段：{spans(d.intervals?.work)}</span><span>班内打卡：{spans(d.intervals?.punch)}；外出净覆盖：{spans(d.intervals?.outing)}</span><span>重复：{spans(d.intervals?.overlap)}；外出独立覆盖：{spans(d.intervals?.outing_non_overlap)}，不是可增加出勤</span>
-                <span>原单列步骤：候选{d.calculation?.candidate_minutes}，封顶后{d.calculation?.after_cap_minutes}，取整后{d.calculation?.after_step_minutes}，最终{d.calculation?.trial_minutes}分钟；{d.calculation?.reason}</span>
+              {d.status === 'ready' && <><span>排班工作时段（已扣休息）：{spans(d.intervals?.work)}</span><span>班内打卡：{spans(d.intervals?.punch)}；外出扣除请假后的时长：{spans(d.intervals?.outing)}</span><span>重复：{spans(d.intervals?.overlap)}；仅外出覆盖的时长：{spans(d.intervals?.outing_non_overlap)}，不能直接加到出勤时长</span>
+                <span>单独计时的计算过程：原始时长{d.calculation?.candidate_minutes}，封顶后{d.calculation?.after_cap_minutes}，取整后{d.calculation?.after_step_minutes}，最终{d.calculation?.trial_minutes}分钟；{d.calculation?.reason}</span>
                 <span>普通出勤所选卡：{d.selected_cards?.map(c => `卡${c.id} ${c.side === 'punch_in' ? '上班' : '下班'}${clock(c.minute)}`).join('、')}</span>
                 <span>批准来源：{d.source_references?.map(s => `审批${s.instance_id}${s.status === 'cancelled' ? '（已取消）' : ''}`).join('、') || '无'}；扣假来源：{d.leave_sources?.join('、') || '无'}</span>
                 <span>原迟到{d.original_exceptions?.late_minutes}分、早退{d.original_exceptions?.early_leave_minutes}分；{d.original_exceptions?.is_missing_punch ? '缺卡' : '不缺卡'}，本次未改异常</span></>}

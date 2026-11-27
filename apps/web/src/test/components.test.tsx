@@ -46,7 +46,8 @@ describe('无权限引导（不做裸 403）', () => {
     wrap(<ForbiddenState permission="payroll:lock" />)
     expect(screen.getByTestId('forbidden-state')).toBeInTheDocument()
     expect(screen.getByText(/联系系统管理员/)).toBeInTheDocument()
-    expect(screen.getByText(/payroll:lock/)).toBeInTheDocument()
+    expect(screen.getByText('需要开通：薪资管理的锁定权限')).toBeInTheDocument()
+    expect(screen.queryByText(/payroll:lock/)).not.toBeInTheDocument()
   })
 
   it('提供复制申请说明按钮，降低求助成本', () => {

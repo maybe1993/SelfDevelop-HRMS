@@ -21,7 +21,7 @@ describe('豁免考勤', () => {
  it('明确选版与范围保存，不自动启用或重算', async () => {
   render(<App><ExemptExecutionPanel {...props} /></App>); await waitFor(() => expect(screen.getByRole('button', { name: '保存豁免考勤方案' })).toBeEnabled()); fireEvent.click(screen.getByRole('button', { name: '保存豁免考勤方案' }))
   expect(api.post).not.toHaveBeenCalled(); fireEvent.change(screen.getByLabelText('豁免方案名称'), { target: { value: '明确单列' } })
-  for (const [label, option] of [['明确豁免核对版本', '原设置 #1 · 核对第2版（编号5）'], ['明确已启用的考勤豁免排班日归属', '明确出差归属 · 第1版（编号7）'], ['明确员工', '演示员工']]) {
+  for (const [label, option] of [['明确豁免规则存档', '原设置编号1 · 核对第2版（编号5）'], ['明确已启用的考勤豁免排班日归属', '明确出差归属 · 第1版（编号7）'], ['选择员工', '演示员工']]) {
    fireEvent.mouseDown(screen.getByLabelText(label)); fireEvent.click(await screen.findByText(option, { selector: '.ant-select-item-option-content' }))
   }
   fireEvent.change(screen.getByLabelText('排班开始日期'), { target: { value: '2026-11-02' } }); fireEvent.change(screen.getByLabelText('排班结束日期（最多31天）'), { target: { value: '2026-11-02' } })

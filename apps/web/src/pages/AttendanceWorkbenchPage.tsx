@@ -232,8 +232,8 @@ function AttendanceWorkbenchPageContent() {
       {!loading && !error && loadedRange === rangeKey && (
         <>
           {pendingCount > 0 && <Alert type="warning" showIcon
-            message={`本月有${pendingCount}个员工日期需要重算，以下统计仍为重算前资料。`}
-            description="可到考勤日报查看具体员工和日期，补齐排班后点击重新计算；更新前不能用于工资试算。" />}
+            message={`本月有${pendingCount}条考勤记录需要更新，以下统计仍为更新前结果。`}
+            description={access.can('recalculate') ? '请到考勤日报查看具体员工和日期，补齐排班后重新计算；更新前不能用于工资试算。' : '请联系考勤管理员核对并更新这些日期；更新前不能用于工资试算。'} />}
           {/* 月度汇总：HR 最关心的数字直接置顶 */}
           <Row gutter={[16, 16]}>
             <Col xs={12} sm={8} lg={4}>

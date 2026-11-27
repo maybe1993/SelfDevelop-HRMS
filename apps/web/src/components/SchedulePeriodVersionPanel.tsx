@@ -51,7 +51,7 @@ export function SchedulePeriodVersionPanel({ employees, sources, periods }: {
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="周期排班工时预警"
-      description="按一个完整考勤周期核对排班净工时，扣休息、休息班计0。超过预警值只提醒，仍可保存；等于预警值不提醒。资料不齐或跨夜归属无法核对时显示暂不能确认。版本须选择完整考勤周期、明确员工并另行启用，跨月也读取整个周期；周期或适用范围变化后提示待核对，须另存版本。旧设置不自动启用；工时强制上限、审批和通知尚未接入。" />
+      description="按一个完整考勤周期核对排班净工时，扣休息、休息班计0。超过预警值只提醒，仍可保存；等于预警值不提醒。资料不齐或跨夜归属无法核对时显示暂不能确认。版本须选择完整考勤周期、选择员工并另行启用，跨月也读取整个周期；周期或适用范围变化后提示待核对，须另存版本。旧设置不自动启用；工时强制上限、审批和通知尚未接入。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <AttendanceWriteButton onClick={() => setOpen(true)}>保存周期预警版本</AttendanceWriteButton>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
@@ -59,7 +59,7 @@ export function SchedulePeriodVersionPanel({ employees, sources, periods }: {
       { title: '考勤周期', dataIndex: 'period_name' },
       { title: '周期预警值', render: (_, r) => r.period_warn_hours != null ? `${r.period_warn_hours} 小时` : '待核对' },
       { title: '排班日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
-      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') },
+      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.data_issue ? '资料待核对' : r.state === 'enabled' ? '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag>{r.data_issue && <span>{r.data_issue}</span>}</Space> },
       { title: '操作', render: (_, r) => <AttendanceWriteButton disabled={!!r.data_issue} onClick={() => { setReason(''); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止预警' : '启用预警'}</AttendanceWriteButton> },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />

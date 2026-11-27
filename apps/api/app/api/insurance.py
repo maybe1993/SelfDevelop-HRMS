@@ -382,7 +382,7 @@ async def close_enrollment(
     if ei.effective_to is not None:
         return {
             "enrollment_id": ei.id,
-            "message": "该参保记录此前已结束，本次未做修改（幂等）。",
+            "message": "该参保记录此前已结束，本次未做修改。",
             "idempotent": True,
         }
     if effective_to < ei.effective_from:

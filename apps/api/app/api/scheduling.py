@@ -300,7 +300,7 @@ async def enable_shift(
         from app.services.shift_schedule_warnings import check
         warning_check = await check(db, principal, shift_id)
         await db.commit()
-        return {"id": row.id, "message": f"班次「{row.name}」已是启用状态（幂等）。", "idempotent": True, "schedule_warning_check": warning_check}
+        return {"id": row.id, "message": f"班次「{row.name}」已是启用状态，本次未重复处理。", "idempotent": True, "schedule_warning_check": warning_check}
     from app.services.schedule_edit_window import check_shift as check_edit_window
     await check_edit_window(db, shift_id)
     row.status = "active"
@@ -1010,7 +1010,7 @@ async def overtime_source(record_id: int, db: DbSession, principal: CurrentPrinc
     if row.special_type!='overtime':raise NotFound()
     from app.models.approval import OvertimeApprovalEffect,FlowInstance
     effect=(await db.execute(select(OvertimeApprovalEffect).where(OvertimeApprovalEffect.special_record_id==row.id))).scalar_one_or_none()
-    if effect is None:return {'verified':False,'can_cancel':False,'message':'历史记录尚未核对审批来源，不自动补凭据或覆盖。'}
+    if effect is None:return {'verified':False,'can_cancel':False,'message':'历史记录尚未核对审批来源，不自动补生效记录或覆盖。'}
     inst=await db.get(FlowInstance,effect.instance_id)
     from app.services.overtime_completion import verify,CompletionError
     try:

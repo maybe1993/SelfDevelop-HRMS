@@ -366,13 +366,13 @@ async def stored_cards(db, specs):
 
 def verified_cards(rows, specs, result, employee_id, basis, expected):
     if rows.keys() != specs.keys() or not isinstance(result, dict):
-        raise CompletionError('原补卡凭据与打卡不一致，请联系 HR 核对')
+        raise CompletionError('原补卡生效记录与打卡不一致，请联系 HR 核对')
     for external_id, (result_key, punch_type, punch_minute) in specs.items():
         row = rows[external_id]
         if (not row.manually_corrected or result.get(result_key) != row.id
                 or (row.employee_id, str(row.work_date), row.punch_type, row.punch_minute, row.content_hash)
                 != (employee_id, basis['work_date'], punch_type, punch_minute, expected)):
-            raise CompletionError('原补卡凭据与打卡不一致，请联系 HR 核对')
+            raise CompletionError('原补卡生效记录与打卡不一致，请联系 HR 核对')
 
 
 async def require_unlocked_period(db, employee):
@@ -400,7 +400,7 @@ async def revoke_makeup(db, row, actor, reason):
     basis = form.get('_makeup_target')
     result = form.get('_makeup_result')
     if not isinstance(basis, dict) or not isinstance(result, dict):
-        raise CompletionError('原补卡凭据与打卡不一致')
+        raise CompletionError('原补卡生效记录与打卡不一致')
     # 撤销核对已批准时的归属依据，不依赖申请人仍在职或账号仍启用。
     try:
         meta = form['_request']
@@ -412,11 +412,11 @@ async def revoke_makeup(db, row, actor, reason):
                 or form.get('applicant_employee_id') != row.employee_id
                 or payload_hash('makeup', form.get('title'), detail, row.employee_id)
                 != meta.get('last_payload_hash', meta.get('payload_hash'))):
-            raise ValueError('原补卡凭据与打卡不一致')
+            raise ValueError('原补卡生效记录与打卡不一致')
         specs = punch_specs(source, detail, basis)
         records = await stored_cards(db, specs)
         if row.external_id not in specs:
-            raise ValueError('原补卡凭据与打卡不一致')
+            raise ValueError('原补卡生效记录与打卡不一致')
         verified_cards(records, specs, result, row.employee_id, basis, digest([row.employee_id, detail, basis]))
         if row.makeup_revocation is not None:
             if all(card.makeup_revocation == row.makeup_revocation for card in records.values()):
@@ -436,7 +436,7 @@ async def revoke_makeup(db, row, actor, reason):
                         original.punch_minute, original.content_hash)
                     != (row.employee_id, row.work_date, row.punch_type,
                         basis['original_minute'], basis['original_hash'])):
-                raise ValueError('原设备卡与更正凭据不一致，请联系 HR 核对')
+                raise ValueError('原设备卡与更正生效记录不一致，请联系 HR 核对')
             other = await db.scalar(select(PunchRecord.id).where(
                 PunchRecord.employee_id == row.employee_id, PunchRecord.work_date == row.work_date,
                 PunchRecord.punch_type == row.punch_type, PunchRecord.id != row.id, PunchRecord.effective(),

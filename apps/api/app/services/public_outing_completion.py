@@ -37,7 +37,7 @@ def values(kind,owner,iid,detail):
 def verify(effect,row,inst):
     sid,owner,detail,checksum=source(inst)
     if (effect.source_id,effect.payload_hash,effect.detail)!=(sid,checksum,detail) or effect.instance_id!=inst.id:
-        raise CompletionError('公出凭据与原申请不一致，请联系HR核对')
+        raise CompletionError('公出生效记录与原申请不一致，请联系HR核对')
     expected=values(inst.business_type,owner,inst.id,detail)
     if any(getattr(row,k)!=v for k,v in expected.items()) or row.status!=('cancelled' if effect.cancelled_at else 'approved'):
         raise CompletionError('公出记录与原申请不一致，不能覆盖或取消')
@@ -75,7 +75,7 @@ async def cancel(db,row,actor,reason):
     if not isinstance(reason,str) or not reason.strip() or len(reason.strip())>300:raise CompletionError('请填写不超过300字的取消原因')
     reason=reason.strip()
     effect=await db.scalar(select(PublicOutingApprovalEffect).where(PublicOutingApprovalEffect.special_record_id==row.id).with_for_update().execution_options(populate_existing=True))
-    if effect is None:raise CompletionError('历史公出没有可靠审批凭据，不能在这里取消，请先人工核对')
+    if effect is None:raise CompletionError('历史公出没有可靠审批生效记录，不能在这里取消，请先人工核对')
     inst=await db.get(FlowInstance,effect.instance_id)
     if inst is None or inst.status!='approved':raise CompletionError('原公出审批状态无法核对')
     verify(effect,row,inst)
@@ -86,7 +86,7 @@ async def cancel(db,row,actor,reason):
 
 async def view(db,row,can_cancel=False):
     effect=await db.scalar(select(PublicOutingApprovalEffect).where(PublicOutingApprovalEffect.special_record_id==row.id))
-    if effect is None:return dict(verified=False,can_cancel=False,message='历史公出尚无可靠审批凭据，请HR核对；不会自动补写或改变考勤。')
+    if effect is None:return dict(verified=False,can_cancel=False,message='历史公出尚无可靠审批生效记录，请HR核对；不会自动补写或改变考勤。')
     inst=await db.get(FlowInstance,effect.instance_id)
     if inst is None or inst.status!='approved':raise CompletionError('原公出审批状态无法核对')
     verify(effect,row,inst)

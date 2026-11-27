@@ -135,7 +135,7 @@ export default function EmployeesPage() {
     <Card>
       <PageHeader
         title="员工花名册"
-        description="按数据权限显示可见范围内的员工"
+        description="仅显示当前账号有权查看的员工"
         extra={
           <Button icon={<ReloadOutlined />} onClick={() => void load()}>
             刷新

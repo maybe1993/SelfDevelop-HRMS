@@ -832,7 +832,7 @@ async def terminate_contract(
     access = await employee_access(db, principal)
     c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
     if c.terminated:
-        return {"id": c.id, "message": "该合同此前已解除（幂等）。", "idempotent": True}
+        return {"id": c.id, "message": "该合同此前已解除，本次未重复处理。", "idempotent": True}
 
     c.terminated = True
     c.terminated_date = date.today()

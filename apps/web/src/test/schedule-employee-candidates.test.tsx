@@ -57,7 +57,7 @@ it('保存第201名员工规则时保留未打开设置页的默认参数',async
  open('rule');await screen.findByText(/末位员工（E201）/);fireEvent.click(screen.getByRole('button',{name:/新增规则/}))
  fireEvent.change(screen.getByLabelText('编码'),{target:{value:'test_people'}});fireEvent.change(screen.getByLabelText('规则名称'),{target:{value:'末位员工规则'}})
  fireEvent.change(screen.getByLabelText('适用范围'),{target:{value:'employee'}})
- const select=screen.getByLabelText('范围对象（核对版本必须明确选择）') as HTMLSelectElement;select.options[201].selected=true;fireEvent.change(select)
+ const select=screen.getByLabelText('范围对象（规则存档必须选择）') as HTMLSelectElement;select.options[201].selected=true;fireEvent.change(select)
  fireEvent.click(screen.getByRole('button',{name:/保\s*存/}));await waitFor(()=>expect(create).toHaveBeenCalled())
  expect(create.mock.calls[0][0]).toMatchObject({scope_type:'employee',scope_values:[201],min_minutes:30,round_minutes:30,step_minutes:30,judge_mode:'approval_only',rest_deduct_mode:'none'})
 })

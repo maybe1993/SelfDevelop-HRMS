@@ -219,7 +219,7 @@ async def publish_scheme(
     if scheme.status == "published":
         return {
             "scheme_id": scheme.id, "status": scheme.status,
-            "message": "该方案此前已发布，本次未做修改（幂等）。",
+            "message": "该方案此前已发布，本次未做修改。",
             "idempotent": True,
         }
 
@@ -1014,7 +1014,7 @@ async def lock_task(
         return {
             "task_id": task.id,
             "status": task.status,
-            "message": "该任务此前已锁定，本次操作未做任何修改（幂等）。",
+            "message": "该任务此前已锁定，本次操作未做任何修改。",
             "idempotent": True,
         }
 
@@ -1332,7 +1332,7 @@ async def issue_task_payslips(
         "issued": issued,
         "skipped": skipped,
         "message": (
-            f"本期工资条：新发放 {issued} 人，此前已发 {skipped} 人（幂等跳过）。"
+            f"本期工资条：新发放 {issued} 人，此前已发 {skipped} 人（已发放的不会重复发放）。"
             f"员工登录后可在「我的工资条」查看。"
         ),
     }
@@ -1466,7 +1466,7 @@ async def acknowledge_payslip(
     if issue.acknowledged:
         return {
             "detail_id": detail_id, "acknowledged": True,
-            "message": "此前已确认，本次未做修改（幂等）。",
+            "message": "此前已确认，本次未做修改。",
         }
 
     issue.acknowledged = True

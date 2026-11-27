@@ -29,7 +29,7 @@ def scope(value):
     return kind,ids(raw)
 
 def validate(value):
-    if not isinstance(value,dict) or set(value)!=set(FIELDS):raise ValueError('规则快照字段不完整，请联系HR核对')
+    if not isinstance(value,dict) or set(value)!=set(FIELDS):raise ValueError('保存的规则内容不完整，请联系HR核对')
     if type(value['id']) is not int or value['id']<=0 or not isinstance(value['name'],str) or not value['name'].strip():raise ValueError('规则标识或名称无法核对')
     if value['kind'] not in ('trip','outing') or value['status']!='active':raise ValueError('请选择有效的出差或外出原规则')
     scope(value)
@@ -57,13 +57,13 @@ def basis(row):
 def verify(row):
     validate(row.snapshot)
     if row.snapshot['id']!=row.source_id or type(row.version) is not int or row.version<=0 or row.effective_to<row.effective_from or ids(row.employee_ids)!=row.employee_ids or digest(basis(row))!=row.digest:
-        raise ValueError('核对版本的范围、日期或摘要不一致，请联系HR核对，旧资料未改写')
+        raise ValueError('规则存档的人员、日期或内容与原记录不一致，请联系HR核对，旧资料未改写')
 
 async def state(db,row):
     try:
         verify(row)
         live=await db.get(OutingRule,row.source_id,populate_existing=True)
-        if live is None or digest(snapshot(live))!=digest(row.snapshot):raise ValueError('原规则已变化，旧快照保留；请重新核对并另存版本')
+        if live is None or digest(snapshot(live))!=digest(row.snapshot):raise ValueError('原规则已变化，原保存内容保留；请重新核对并另存版本')
         await references(db,row.snapshot,row.employee_ids)
         return 'review_only','已核对保存时的参数；仅供核对，不代表已启用或计时'
     except (ValueError,TypeError,KeyError,AttributeError) as exc:return 'needs_review',str(exc)
@@ -95,7 +95,7 @@ async def preview_coverage(db,rule_version_id,expected_rule_digest,day_version_i
     row=await db.get(PublicOutingRuleVersion,rule_version_id,populate_existing=True)
     if row is None:raise ValueError('公出核对版本不存在，请重新选择')
     verify(row)
-    if row.digest!=expected_rule_digest:raise ValueError('公出核对版本摘要不一致，请重新加载')
+    if row.digest!=expected_rule_digest:raise ValueError('公出规则存档内容与原记录不一致，请重新加载')
     if row.snapshot['kind']!=({'outing':'outing','business_trip':'trip'}[business_type]):raise ValueError('请选择与本次预览类型一致的有效核对版本')
     if not set(chosen)<=set(row.employee_ids) or not row.effective_from<=start_date<=end_date<=row.effective_to:
         raise ValueError('员工或日期超出所选核对版本范围，请重新选择，不会自动裁切')

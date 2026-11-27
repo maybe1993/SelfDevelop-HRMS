@@ -5,7 +5,7 @@ import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
  * 员工端门户页（/portal）——移动优先的单页自助中心。
  *
  * 设计（对应 frontend-page-design.md 员工端）：
- * - 首页待办卡片 + 快捷申请 + 本月考勤摘要
+ * - 首页待办卡片 + 快捷申请 + 本月考勤汇总
  * - 六个标签页：首页｜考勤｜申请｜工资｜培训工作台｜更多（合同/社保）
  * - 申请表单极简：类型+标题+说明，提交后状态一目了然
  * - 审批待办出现在首页顶部，员工同时可能是审批人
@@ -695,7 +695,7 @@ export default function PortalPage() {
                   </Card>
                 )}
                 <Card
-                  title="本月考勤摘要"
+                  title="本月考勤汇总"
                   size="small"
                   extra={
                     <DatePicker

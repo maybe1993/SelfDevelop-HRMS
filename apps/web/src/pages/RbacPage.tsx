@@ -597,7 +597,7 @@ function UsersTab() {
           </Form.Item>
           <Form.Item
             name="employee_id" label="关联员工"
-            extra="关联后该账号可使用员工中心（需角色含 portal:access 权限）"
+            extra="关联员工并授予“员工中心”权限后，该账号可查看本人员工资料。"
           >
             <Select
               allowClear showSearch optionFilterProp="label"
@@ -700,15 +700,15 @@ export default function RbacPage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="角色权限"
-        description="功能权限决定菜单入口与 API 访问；数据权限决定能看到哪些部门的数据。保存后相关用户重新登录生效。"
+        description="功能权限决定可以使用哪些功能，数据范围决定可以查看哪些员工。保存后，相关用户需重新登录。"
         extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
       />
       <Alert
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="权限按「功能码」逐项生效——勾一项只授一项"
-        description="菜单显示与 API 权限一一对应：例如只勾「查看考勤」的角色不会出现班次设置、排班等维护入口，调对应后端 API 也会被拒绝。员工中心入口由 portal:access 单独控制；数据范围（本部门/全公司等）在数据权限列设置。"
+        message="权限按每项功能单独设置，勾选哪项才可使用哪项"
+        description="例如仅授予“查看考勤”时，账号不能维护班次或排班；系统也会检查实际操作权限。“员工中心”需单独授权。可查看的员工范围在数据权限列设置。"
       />
       <Card>
         <Tabs

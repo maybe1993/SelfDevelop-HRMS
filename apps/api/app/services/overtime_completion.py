@@ -50,11 +50,11 @@ async def complete_overtime(db,inst):
     if effect:
         row=await db.get(AttendanceSpecial,effect.special_record_id)
         if effect.source_id!=source or effect.payload_hash!=checksum or effect.detail!=detail or row is None:
-            raise CompletionError('已有加班凭据与申请不一致，不能覆盖原记录')
+            raise CompletionError('已有加班生效记录与申请不一致，不能覆盖原记录')
         if (row.special_type,row.employee_id,row.approval_instance_id,row.start_date,row.end_date,row.start_minute,row.end_minute,row.hours,row.reason)!=(
             'overtime',owner,inst.id,start,end,a,b,Decimal(detail['hours']),detail.get('note')):
             raise CompletionError('已有加班内容与申请不一致，不能覆盖原记录')
-        if row.status!=('cancelled' if effect.cancelled_at else 'approved'):raise CompletionError('加班记录状态与凭据不一致，请先核对')
+        if row.status!=('cancelled' if effect.cancelled_at else 'approved'):raise CompletionError('加班记录状态与生效记录不一致，请先核对')
         return row
     if inst.status=='approved':raise CompletionError('历史已通过申请不自动补写加班记录，请先核对')
     if (await db.execute(select(AttendanceSpecial.id).where(AttendanceSpecial.approval_instance_id==inst.id))).first():
@@ -77,7 +77,7 @@ async def complete_overtime(db,inst):
 
 async def cancel(db,row,actor,reason):
     effect=(await db.execute(select(OvertimeApprovalEffect).where(OvertimeApprovalEffect.special_record_id==row.id).with_for_update())).scalar_one_or_none()
-    if effect is None:raise CompletionError('该历史记录没有可靠审批凭据，不能在这里取消，请先人工核对')
+    if effect is None:raise CompletionError('该历史记录没有可靠审批生效记录，不能在这里取消，请先人工核对')
     inst=await db.get(FlowInstance,effect.instance_id)
     if inst is None or inst.status!='approved':raise CompletionError('原审批状态无法核对，不能取消')
     verify(effect,row,inst)
@@ -95,7 +95,7 @@ def verify(effect,row,inst):
     except (ValueError,KeyError,TypeError,AttributeError):raise CompletionError('原申请来源无法核对') from None
     start,end,a,b=interval(detail)
     if effect.detail!=detail or effect.source_id!=source or effect.payload_hash!=payload_hash('overtime',form.get('title'),detail,row.employee_id):
-        raise CompletionError('原申请与加班凭据不一致，请先核对')
+        raise CompletionError('原申请与加班生效记录不一致，请先核对')
     if (row.special_type,row.approval_instance_id,row.employee_id,row.start_date,row.end_date,row.start_minute,row.end_minute,row.hours,row.reason)!=(
         'overtime',inst.id,meta.get('owner_employee_id'),start,end,a,b,Decimal(detail['hours']),detail.get('note')) or row.status!=('cancelled' if effect.cancelled_at else 'approved'):
         raise CompletionError('加班记录与原申请不一致，不能修改')

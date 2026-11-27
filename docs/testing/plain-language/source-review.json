@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "base_revision": "4e4beaecd64ea7771c3e996fd563b802519b2113",
+  "backend_ast_unchanged_except_chinese_strings": true,
+  "backend_files": [
+    "apps/api/app/api/attendance_schedule.py",
+    "apps/api/app/api/employee.py",
+    "apps/api/app/api/hr.py",
+    "apps/api/app/api/insurance.py",
+    "apps/api/app/api/payroll.py",
+    "apps/api/app/api/scheduling.py",
+    "apps/api/app/api/training.py",
+    "apps/api/app/services/attendance_capabilities.py",
+    "apps/api/app/services/exempt_execution.py",
+    "apps/api/app/services/exempt_versions.py",
+    "apps/api/app/services/leave_reconciliation.py",
+    "apps/api/app/services/leave_usage.py",
+    "apps/api/app/services/makeup_completion.py",
+    "apps/api/app/services/outing_execution.py",
+    "apps/api/app/services/overtime_approved_inputs.py",
+    "apps/api/app/services/overtime_cap_preview.py",
+    "apps/api/app/services/overtime_completion.py",
+    "apps/api/app/services/payroll_payslip.py",
+    "apps/api/app/services/public_outing_completion.py",
+    "apps/api/app/services/public_outing_minute_trial.py",
+    "apps/api/app/services/public_outing_preview.py",
+    "apps/api/app/services/public_outing_versions.py",
+    "apps/api/app/services/trip_execution.py"
+  ],
+  "ui_source_pages": 22,
+  "ui_shared_components": 30,
+  "new_frontend_behavior": [
+    "中文系统错误提示，保留原错误码和原始消息",
+    "固定休息时段用时间输入行，提交仍为原时间数组",
+    "无权限提示用中文权限名称",
+    "导入字段名称用中文"
+  ],
+  "preserved": [
+    "权限码和业务状态",
+    "用户填写内容和成功返回资料",
+    "历史业务、原始日志和旧交付结论",
+    "工资、额度、考勤计算规则"
+  ],
+  "limitations": [
+    "源码扫描不能代替HR和员工实际使用验收",
+    "高级公式编号及导出交换字段按实际用途保留，不翻译机器数据"
+  ]
+}

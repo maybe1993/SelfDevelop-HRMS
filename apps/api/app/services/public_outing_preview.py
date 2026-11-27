@@ -40,7 +40,7 @@ def verify_leave(row,effect,inst):
     sid=str(UUID(meta['source_id']));checksum=payload_hash('leave',form.get('title'),detail,owner)
     if (type(owner) is not int or owner!=row.employee_id or owner!=form.get('applicant_employee_id') or meta.get('version')!=1 or
         not inst.idempotency_key.startswith(('myreq:v1:','myreq:legacy:')) or inst.business_id!='myreq-'+sid or
-        effect.source_id!=sid or effect.payload_hash!=checksum or meta.get('last_payload_hash',meta.get('payload_hash'))!=checksum or effect.leave_record_id!=row.id):raise ValueError('请假凭据与原申请无法核对')
+        effect.source_id!=sid or effect.payload_hash!=checksum or meta.get('last_payload_hash',meta.get('payload_hash'))!=checksum or effect.leave_record_id!=row.id):raise ValueError('请假生效记录与原申请无法核对')
     actual=(row.approval_instance_id,row.leave_type,str(row.start_date),str(row.end_date),row.start_minute,row.end_minute,row.leave_days,row.reason)
     expected=(inst.id,detail['leave_type'],detail['start_date'],detail['end_date'],minute(detail['start_time']),minute(detail['end_time'],True),Decimal(detail['days']),detail.get('note'))
     if actual!=expected:raise ValueError('请假记录与原申请不一致')
@@ -59,7 +59,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
     plan=await db.get(AttendanceDayVersion,version_id,populate_existing=True)
     if plan is None:raise ValueError('归属版本不存在，请重新选择')
     day_policy_rules.verify(plan)
-    if plan.digest!=expected_digest:raise ValueError('归属版本摘要已变化，请重新选择')
+    if plan.digest!=expected_digest:raise ValueError('归属版本核对信息已变化，请重新选择')
     if plan.snapshot['scenario']!=business_type or plan.snapshot['method']!='schedule_day':raise ValueError('请选择'+label+'的排班日归属版本，仅用于预览')
     if any(plan.snapshot.get(k)!=v for k,v in day_policy_rules.DEFAULTS.items()):raise ValueError('首批预览只支持上海时区及标准归属参数，请另存对应方案')
     await day_policies.references(db,plan.snapshot)
@@ -96,9 +96,9 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
             continue
         effect=public_effects.get(r.id);inst=by_instance.get(r.approval_instance_id);issue=None
         try:
-            if effect is None or inst is None or effect.instance_id!=inst.id:raise ValueError('缺少可信公出批准凭据')
+            if effect is None or inst is None or effect.instance_id!=inst.id:raise ValueError('缺少可信公出批准生效记录')
             public_outing_completion.verify(effect,r,inst)
-            if effect.cancelled_at and (type(effect.cancelled_by) is not int or effect.cancelled_by<=0 or not isinstance(effect.cancel_reason,str) or not effect.cancel_reason.strip()):raise ValueError('公出取消凭据不完整')
+            if effect.cancelled_at and (type(effect.cancelled_by) is not int or effect.cancelled_by<=0 or not isinstance(effect.cancel_reason,str) or not effect.cancel_reason.strip()):raise ValueError('公出取消生效记录不完整')
             if len([x for x in specials if x.approval_instance_id==inst.id and x.special_type in ('outing','business_trip')])!=1:raise ValueError('同一公出申请关联多条记录')
         except (ValueError,KeyError,TypeError,AttributeError) as exc:issue='公出来源待核对：'+str(exc)
         handled.add(r.approval_instance_id)

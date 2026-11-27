@@ -103,7 +103,7 @@ export default function DepartmentsPage({ user }: { user?: CurrentUser | null })
     <Card>
       <PageHeader
         title="组织架构"
-        description="部门树支持多级嵌套；系统会自动防止形成循环层级"
+        description="可设置多级部门；下级部门不能反过来成为自己的上级。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>

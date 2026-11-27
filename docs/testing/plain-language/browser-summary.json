@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "formal_admin": true,
+  "formal_employee": true,
+  "actual_size_100_percent": true,
+  "browser": "local Safari",
+  "release": "plain-text-4e4beae-20261127-r3",
+  "runtime_provenance": "R3 uses unchanged R1 API and R2 Web images",
+  "isolated_admin": [
+    "R2 native create rest time 12:00-13:00",
+    "edit end time to14:00 and reopen verify",
+    "eight revised main pages and twelve attendance setting categories"
+  ],
+  "isolated_employee": [
+    "fresh login",
+    "portal and five tabs",
+    "apply dialog opened and cancelled",
+    "rbac original403 readable Chinese",
+    "overtime write actions hidden"
+  ],
+  "formal_admin_pages": [
+    "41-formal-admin-home",
+    "42-formal-admin-rbac",
+    "43-formal-admin-settings",
+    "44-formal-admin-exempt"
+  ],
+  "formal_employee_pages": [
+    "45-formal-employee-portal",
+    "46-formal-employee-workbench",
+    "47-formal-employee-reports",
+    "48-formal-employee-quota"
+  ],
+  "formal_actual_size_evidence": "49-formal-actual-size.txt",
+  "formal_write_operations": 0,
+  "formal_pending_workbench_records": 30,
+  "raw_uploaded": false,
+  "limitations": [
+    "R1 visits discovered wording issues; not represented as R2 new operations",
+    "all source text scanned; native tests cover selected pages and states, not every hidden state",
+    "real HR and employee usability acceptance remains pending"
+  ]
+}

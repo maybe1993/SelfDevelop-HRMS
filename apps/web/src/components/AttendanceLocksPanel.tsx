@@ -52,7 +52,7 @@ export function AttendanceLocksPanel({ employees }: { employees: { id: number; n
     <Table<LockRow> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '名称', dataIndex: 'name' },
       { title: '日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
-      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') },
+      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Tag color={r.state === 'locked' ? 'red' : 'green'}>{r.state === 'locked' ? '已锁定' : '已解锁'}</Tag> },
       { title: '操作', render: (_, r) => r.state === 'locked' ? <AttendanceWriteButton onClick={() => { setReason(''); setUnlocking(r) }}>解锁</AttendanceWriteButton> : null },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map(e =>

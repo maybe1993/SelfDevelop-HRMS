@@ -18,7 +18,7 @@ def basis(row):
 def verify(row):
     if not isinstance(row.name,str) or not row.name.strip() or len(row.name)>100:raise ValueError('豁免考勤方案名称无法核对')
     if reviews.ids(row.employee_ids)!=row.employee_ids or len(row.employee_ids)>200 or not 0<=(row.end_date-row.start_date).days<=30 or row.start_date<=date.min+timedelta(days=2) or row.end_date>=date.max-timedelta(days=2):raise ValueError('豁免考勤方案员工或日期无法核对')
-    if not isinstance(row.snapshot,dict) or set(row.snapshot)!= {'policy','rule_digest','day_digest'} or row.snapshot.get('policy')!=POLICY or digest(basis(row))!=row.digest:raise ValueError('豁免考勤方案摘要无法核对，原资料保留')
+    if not isinstance(row.snapshot,dict) or set(row.snapshot)!= {'policy','rule_digest','day_digest'} or row.snapshot.get('policy')!=POLICY or digest(basis(row))!=row.digest:raise ValueError('豁免考勤方案核对信息无法核对，原资料保留')
 
 async def load(db):
     rows=(await db.scalars(select(ExemptExecutionVersion).order_by(ExemptExecutionVersion.id).execution_options(populate_existing=True))).all()
@@ -54,7 +54,7 @@ async def references(db,row,*,locking=False):
         await db.scalar(select(AttendanceExempt).where(AttendanceExempt.id==review.source_id).with_for_update().execution_options(populate_existing=True))
         await reviews.references(db,review.snapshot,review.employee_ids,lock=True)
         if (await reviews.state(db,review))[0]!='review_only':raise ValueError('豁免来源或假别已变化，请重新核对')
-    if review.digest!=row.snapshot['rule_digest'] or plan.digest!=row.snapshot['day_digest']:raise ValueError('绑定的核对或归属版本摘要已变化')
+    if review.digest!=row.snapshot['rule_digest'] or plan.digest!=row.snapshot['day_digest']:raise ValueError('绑定的采用的规则或日期方案已变化')
     if not set(row.employee_ids)<=set(review.employee_ids) or not review.effective_from<=row.start_date<=row.end_date<=review.effective_to:raise ValueError('员工或日期超出豁免核对版本')
     day_policy_rules.verify(plan);day_policy_rules.supported(plan.snapshot)
     if plan.snapshot['scenario']!='exempt' or plan.snapshot['method']!='schedule_day':raise ValueError('请选择考勤豁免的排班日归属方案')

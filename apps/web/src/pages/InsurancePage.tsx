@@ -351,7 +351,7 @@ export default function InsurancePage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="社保福利"
-        description="参保地政策（生效日期化）→ 员工参保 → 按月预览。算薪时自动联动，缺参保会明确阻断。"
+        description="先维护参保地政策及生效日期，再为员工参保，即可按月预览。计算工资时会使用参保资料；资料缺失时先提示补齐。"
       />
 
       <Space style={{ marginBottom: 16 }} wrap>

@@ -11,7 +11,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 async function openAttendance() { render(<App><PortalPage /></App>); fireEvent.click(await screen.findByRole('tab', { name: '我的考勤' })) }
-it('原卡0小时和缺卡保留，显示豁免后8小时与处理标记', async () => {
+it('原始打卡0小时和缺卡保留，显示豁免后8小时与处理标记', async () => {
  day.actual_minutes=0;day.is_missing_punch=true;day.exceptions='missing_punch';day.early_leave_minutes=0;day.attendance_result={standard_minutes:480,actual_minutes:480,late_minutes:0,early_leave_minutes:0,is_absent:false,is_missing_punch:false,exceptions:null,leave_minutes:0,is_full_attendance:true}
  await openAttendance();expect(await screen.findByText('8.0')).toBeInTheDocument();expect(screen.getByText('0.0')).toBeInTheDocument();expect(screen.getByText('已按豁免处理')).toBeInTheDocument();expect(screen.queryByText('缺卡')).not.toBeInTheDocument()
 })

@@ -1346,7 +1346,7 @@ async def enable_overtime_rule(
     if row is None:
         raise NotFound("加班规则不存在")
     if row.status == "active":
-        return {"id": row.id, "message": f"加班规则「{row.name}」已是启用状态（幂等）。", "idempotent": True}
+        return {"id": row.id, "message": f"加班规则「{row.name}」已是启用状态，本次未重复处理。", "idempotent": True}
     row.status = "active"
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已启用。", "idempotent": False}

@@ -27,7 +27,7 @@ it('名单不完整或方案加载失败不能生成，空方案不自动选择'
 it('明确方案、启用事件、员工和日期；只读结果分开展示，改日期清除', async () => {
  await enter(); expect(api.post).not.toHaveBeenCalled(); await run()
  expect(api.post).toHaveBeenCalledWith('/v1/attendance/outing-execution/punch-overlap-preview', { version_id: 7, expected_digest: scheme.digest, expected_event_id: 9, employee_ids: [2], start_date: '2026-11-02', end_date: '2026-11-02' })
- expect(screen.getByText('所选范围合计（分钟，彼此独立）')).toBeInTheDocument(); expect(screen.getByText('原日报实际出勤')).toBeInTheDocument(); expect(screen.getByText('外出独立覆盖')).toBeInTheDocument(); expect(screen.getByText('既有外出单列')).toBeInTheDocument()
+ expect(screen.getByText('所选范围合计（分钟，彼此独立）')).toBeInTheDocument(); expect(screen.getByText('原日报实际出勤')).toBeInTheDocument(); expect(screen.getByText('仅外出覆盖的时长')).toBeInTheDocument(); expect(screen.getByText('既有外出单列')).toBeInTheDocument()
  fireEvent.change(screen.getByLabelText('核对结束日期'), { target: { value: '2026-11-03' } }); expect(screen.queryByText('所选范围合计（分钟，彼此独立）')).not.toBeInTheDocument()
 })
 it('待核对不显示0或不完整合计', async () => {

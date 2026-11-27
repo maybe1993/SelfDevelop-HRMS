@@ -84,7 +84,7 @@ async def confirm(db, quota, token, amount, reason, actor_id):
     if p['preview_token'] != token:
         raise LeaveUsageError('额度或请假资料已变化，请关闭后重新打开核对，原账未改动')
     if Decimal(p['managed_reserved_days']) != quota.reserved_days:
-        raise LeaveUsageError('审批中预占与凭据不一致，请联系管理员检查，原账未改动')
+        raise LeaveUsageError('审批中预占与生效记录不一致，请联系管理员检查，原账未改动')
     total = Decimal(p['managed_used_days']) + amount
     if total + quota.reserved_days > quota.granted_days:
         raise LeaveUsageError('核对后的已用与审批中预占超过已发放额度，请先核实额度，原账未改动')

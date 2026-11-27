@@ -51,7 +51,7 @@ it.each([
 })
 function file(text?:Promise<string>){const f=new File([''], '合成打卡.csv',{type:'text/csv'});Object.defineProperty(f,'text',{value:()=>text??Promise.resolve('external_id,employee_no,work_date,punch_minute,punch_type\ndemo,A001,2026-11-03,09:00,punch_in')});return f}
 function upload(f=file()){fireEvent.change(document.querySelector('input[type="file"]')!,{target:{files:[f]}})}
-it('独立导入权限可上传、预校验并只确认一次写入',async()=>{
+it('独立导入权限可上传、导入前检查并只确认一次写入',async()=>{
  render(view('import',importer));upload();fireEvent.click(await screen.findByTestId('run-precheck'));await screen.findByTestId('confirm-import');expect(attendanceImportApi.commit).not.toHaveBeenCalled()
  fireEvent.click(screen.getByTestId('confirm-import'));await screen.findByText('导入完成');expect(attendanceImportApi.commit).toHaveBeenCalledTimes(1)
  expect(attendanceImportApi.precheck).toHaveBeenCalledWith([{external_id:'demo',employee_no:'A001',work_date:'2026-11-03',punch_minute:'09:00',punch_type:'punch_in'}])
@@ -60,15 +60,15 @@ it('撤去导入权限清除待确认批次，恢复后只从上传开始',async
  const r=render(view('import',importer));upload();fireEvent.click(await screen.findByTestId('run-precheck'));await screen.findByTestId('confirm-import')
  r.rerender(view('import',reader));expect(screen.queryByTestId('confirm-import')).not.toBeInTheDocument();r.rerender(view('import',importer));expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(attendanceImportApi.commit).not.toHaveBeenCalled()
 })
-it('切换同权限账号也清除上个账号的文件和预校验',async()=>{
+it('切换同权限账号也清除上个账号的文件和导入前检查',async()=>{
  const r=render(view('import',importer));upload();await screen.findByTestId('run-precheck');r.rerender(view('import',{...importer,user_id:2}));expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(screen.queryByTestId('run-precheck')).not.toBeInTheDocument()
 })
 it('旧文件读取完成不能带入恢复后的账号',async()=>{
  let resolve!:(s:string)=>void;const pending=new Promise<string>(r=>{resolve=r});const r=render(view('import',importer));upload(file(pending));r.rerender(view('import',reader));r.rerender(view('import',importer))
  await act(async()=>{resolve('external_id,employee_no,work_date,punch_minute\ndemo,A001,2026-11-03,09:00')});expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(screen.queryByTestId('run-precheck')).not.toBeInTheDocument()
 })
-it.each(['成功','失败'] as const)('旧预校验%s不恢复新账号的批次',async kind=>{
+it.each(['成功','失败'] as const)('旧导入前检查%s不恢复新账号的批次',async kind=>{
  let resolve!:(v:typeof report)=>void;let reject!:(e:Error)=>void;vi.mocked(attendanceImportApi.precheck).mockImplementation(()=>new Promise((a,b)=>{resolve=a;reject=b}))
  const r=render(view('import',importer));upload();fireEvent.click(await screen.findByTestId('run-precheck'));await waitFor(()=>expect(attendanceImportApi.precheck).toHaveBeenCalledTimes(1));r.rerender(view('import',reader));r.rerender(view('import',importer))
- await act(async()=>{if(kind==='成功')resolve(report);else reject(new Error('旧预校验失败'))});expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(screen.queryByTestId('confirm-import')).not.toBeInTheDocument();expect(screen.queryByText('旧预校验失败')).not.toBeInTheDocument();expect(attendanceImportApi.commit).not.toHaveBeenCalled()
+ await act(async()=>{if(kind==='成功')resolve(report);else reject(new Error('旧导入前检查失败'))});expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(screen.queryByTestId('confirm-import')).not.toBeInTheDocument();expect(screen.queryByText('旧导入前检查失败')).not.toBeInTheDocument();expect(attendanceImportApi.commit).not.toHaveBeenCalled()
 })

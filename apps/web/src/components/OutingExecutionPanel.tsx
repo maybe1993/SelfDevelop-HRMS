@@ -48,7 +48,7 @@ export function OutingExecutionPanel({ employees, candidatesReady }: { employees
     } catch (e) { message.error(e instanceof Error ? e.message : '操作失败，请重新加载后核对'); setOperation(null); await load() }
     finally { setBusy(false) }
   }
-  const employeeNames = (ids: number[]) => Array.isArray(ids) ? ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') : '名单待核对'
+  const employeeNames = (ids: number[]) => Array.isArray(ids) ? ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') : '名单待核对'
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="外出计时方案与单列分钟" description={notice} />
     <Space><AttendanceWriteButton disabled={!ready || !candidatesReady || busy} onClick={() => { form.resetFields(); setOpen(true) }}>保存外出计时方案</AttendanceWriteButton><AttendanceWriteButton operation="calculate" disabled={busy} onClick={() => { setOpen(false); setOperation(null); void load() }}>刷新计时方案</AttendanceWriteButton></Space>
@@ -66,10 +66,10 @@ export function OutingExecutionPanel({ employees, candidatesReady }: { employees
       <Alert showIcon type="info" message={notice} />
       <Form layout="vertical" form={form} name="outing-execution-create">
         <Form.Item name="name" label="计时方案名称" rules={[{ required: true, whitespace: true }]}><Input maxLength={100} /></Form.Item>
-        <Form.Item name="rule_version_id" label="明确外出核对版本" rules={[{ required: true }]}><Select options={reviews.filter(r => r.state === 'review_only' && r.snapshot.kind === 'outing' && !r.snapshot.punch_required && !r.snapshot.count_rest_days).map(r => ({ value: r.id, label: `${r.snapshot.name} · 核对第${r.version}版（编号${r.id}）` }))} /></Form.Item>
-        {review && <Alert type="warning" message={`固定参数：最小${review.snapshot.min_minutes ?? '未填'}；步长${review.snapshot.step_minutes ?? '未填'}；最大${review.snapshot.max_minutes ?? '未填'}分钟。请先用“公出参数试算”核对。`} />}
+        <Form.Item name="rule_version_id" label="明确外出规则存档" rules={[{ required: true }]}><Select options={reviews.filter(r => r.state === 'review_only' && r.snapshot.kind === 'outing' && !r.snapshot.punch_required && !r.snapshot.count_rest_days).map(r => ({ value: r.id, label: `${r.snapshot.name} · 核对第${r.version}版（编号${r.id}）` }))} /></Form.Item>
+        {review && <Alert type="warning" message={`固定参数：最小${review.snapshot.min_minutes ?? '未填'}；计时单位${review.snapshot.step_minutes ?? '未填'}；最大${review.snapshot.max_minutes ?? '未填'}分钟。请先用“公出参数试算”核对。`} />}
         <Form.Item name="day_version_id" label="明确已启用的外出排班日归属" rules={[{ required: true }]}><Select options={plans.filter(p => p.state === 'enabled' && p.snapshot.scenario === 'outing' && p.snapshot.method === 'schedule_day').map(p => ({ value: p.id, label: `${p.snapshot.name} · 第${p.version}版（编号${p.id}）` }))} /></Form.Item>
-        <Form.Item name="employee_ids" label="明确员工" rules={[{ required: true }]}><Select mode="multiple" maxCount={200} disabled={!candidatesReady} optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} /></Form.Item>
+        <Form.Item name="employee_ids" label="选择员工" rules={[{ required: true }]}><Select mode="multiple" maxCount={200} disabled={!candidatesReady} optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} /></Form.Item>
         <Form.Item name="start_date" label="排班开始日期" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="end_date" label="排班结束日期（最多31天）" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         <Form.Item name="replaces_id" label="明确接替旧计时方案（选填，员工与日期必须完全相同）"><Select allowClear options={rows.filter(r => r.last_event_id && r.state !== 'replaced').map(r => ({ value: r.id, label: `${r.name}（编号${r.id}）` }))} /></Form.Item>
@@ -83,7 +83,7 @@ export function OutingExecutionPanel({ employees, candidatesReady }: { employees
     <Modal title="外出计时方案与启停历史" open={view != null} onCancel={() => setView(null)} footer={<Button onClick={() => setView(null)}>关闭</Button>}>
       {view && <><Alert type="info" message={notice} /><Descriptions column={1} items={[
         { key: 'name', label: '方案', children: `${view.name}（编号${view.id}）` }, { key: 'people', label: '员工', children: employeeNames(view.employee_ids) },
-        { key: 'dates', label: '排班日期', children: `${view.start_date} 至 ${view.end_date}` }, { key: 'versions', label: '固定引用', children: `核对版本${view.rule_version_id}；归属版本${view.day_version_id}；归属启用记录${view.day_event_id}` },
+        { key: 'dates', label: '排班日期', children: `${view.start_date} 至 ${view.end_date}` }, { key: 'versions', label: '采用的规则', children: `规则存档${view.rule_version_id}；归属版本${view.day_version_id}；归属启用记录${view.day_event_id}` },
         { key: 'status', label: '状态', children: view.message }, { key: 'replacement', label: '明确接替', children: view.replaces_id ? `计时方案${view.replaces_id}` : '无' },
       ]} /><Table<Event> rowKey="id" size="small" dataSource={view.events} columns={[{ title: '操作', render: (_, e) => e.action === 'enabled' ? '启用' : '暂停' }, { title: '原因', dataIndex: 'reason' }, { title: '时间', dataIndex: 'created_at' }]} /></>}
     </Modal>

@@ -38,12 +38,12 @@ export function QuotaReviewModal({ quotaId, label, onClose, onSaved }: {
     {error && <Alert type="error" showIcon message={error} />}
     {!data ? <Typography.Text>正在读取核对资料…</Typography.Text> : <Space direction="vertical" style={{ width: '100%' }}>
       <Alert type="warning" showIcon message="请根据旧账确认历史已用天数，系统不会按旧记录自动补扣。跨年请假需分别核对各年，不能把整张单据天数重复填入。"
-        description="保存后：已用 = 本次确认的历史已用 + 新凭据已用；发放和审批中预占不变。旧记录后来变化时需重新核对。" />
+        description="保存后：已用 = 本次确认的历史已用 + 新审批记录已用；发放和审批中预占不变。旧记录后来变化时需重新核对。" />
       <Descriptions size="small" column={3} items={[
         { key: 'grant', label: '已发放', children: data.granted_days },
         { key: 'used', label: '账本当前已用', children: data.used_days },
         { key: 'reserved', label: '审批中预占', children: data.reserved_days },
-        { key: 'managed', label: '新凭据已用', children: data.managed_used_days },
+        { key: 'managed', label: '新审批记录已用', children: data.managed_used_days },
         { key: 'last', label: '上次确认历史已用', children: data.last_confirmed_days ?? '尚未核对' },
         { key: 'state', label: '核对状态', children: data.needs_review ? '需要核对' : '目前无待核对变化' },
       ]} />
@@ -66,7 +66,7 @@ export function QuotaReviewModal({ quotaId, label, onClose, onSaved }: {
       ]} />
     </Space>}
     <Modal open={checking} title="确认保存历史额度核对结果" onCancel={() => setChecking(false)} confirmLoading={busy} onOk={() => void save()} okText="确认保存">
-      <p>{label}，历史已用确认值：{days}天；新凭据已用：{data?.managed_used_days}天。系统将两项合计保存为已用额度。</p>
+      <p>{label}，历史已用确认值：{days}天；新审批记录已用：{data?.managed_used_days}天。系统将两项合计保存为已用额度。</p>
       <p>依据：{reason}</p><p>这是账本调整操作，会保存操作人及调整前后记录。旧请假记录不会改写。</p>
     </Modal>
   </Modal>

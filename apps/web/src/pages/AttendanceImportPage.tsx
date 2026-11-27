@@ -1,9 +1,10 @@
 import { AttendanceAccessProvider, useAttendanceAccess } from '../components/AttendanceAccess'
+import { fieldText } from '../utils/user-text'
 import type { CurrentUser } from '../api/client'
 /**
  * 考勤数据导入向导。
  *
- * 五步：上传文件 → 字段映射 → 预校验报告 → 确认导入 → 结果与错误下载
+ * 五步：上传文件 → 表格列对应关系 → 导入前检查报告 → 确认导入 → 结果与错误下载
  *
  * 易用性核心（见 docs/design/frontend-page-design.md §4.5）：
  * - 导入前就知道会失败多少行，不让用户"导完才发现"
@@ -117,7 +118,7 @@ function AttendanceImportPageContent() {
     setStep(1)
     if (result.malformed.length > 0) {
       toast.warning(
-        `有 ${result.malformed.length} 行的列数与表头不一致，已补齐空值，请在预校验中确认影响`,
+        `有 ${result.malformed.length} 行的列数与表头不一致，已补齐空值，请在导入前检查中确认影响`,
       )
     }
   }
@@ -131,7 +132,7 @@ function AttendanceImportPageContent() {
       setPrecheck(rep)
       setStep(2)
     } catch (e) {
-      if (active.current) toast.error(e instanceof Error ? e.message : '预校验失败，请稍后重试')
+      if (active.current) toast.error(e instanceof Error ? e.message : '导入前检查失败，请稍后重试')
     } finally {
       if (active.current) setChecking(false)
     }
@@ -180,7 +181,7 @@ function AttendanceImportPageContent() {
       width: 140,
       render: (v: string | null) => v ?? '—',
     },
-    { title: '字段', dataIndex: 'field', width: 130, render: (v: string | null) => v ?? '—' },
+    { title: '需要修改的内容', dataIndex: 'field', width: 130, render: fieldText },
     {
       title: '问题',
       dataIndex: 'code',
@@ -207,7 +208,7 @@ function AttendanceImportPageContent() {
     <Card>
       <PageHeader
         title="考勤数据导入"
-        description="考勤数据由外部系统提供。导入前会先预校验，确认无误后再写入。"
+        description="考勤数据由外部系统提供。导入前先检查文件内容，确认无误后再写入。"
       />
 
       <Steps
@@ -216,8 +217,8 @@ function AttendanceImportPageContent() {
         style={{ marginBottom: 24 }}
         items={[
           { title: '上传文件' },
-          { title: '字段映射' },
-          { title: '预校验' },
+          { title: '表格列对应关系' },
+          { title: '导入前检查' },
           { title: '确认导入' },
           { title: '完成' },
         ]}
@@ -239,12 +240,12 @@ function AttendanceImportPageContent() {
           </p>
           <p className="ant-upload-text">点击或拖拽 CSV 文件到此处</p>
           <p className="ant-upload-hint">
-            需包含表头行。字段顺序不限，系统会自动匹配；中文列名无需转换。
+            需包含表头行。表格列顺序不限，系统会自动匹配；中文列名无需转换。
           </p>
         </Upload.Dragger>
       )}
 
-      {/* 第 2 步：字段映射 */}
+      {/* 第 2 步：表格列对应关系 */}
       {step === 1 && parsed && (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Alert
@@ -257,11 +258,11 @@ function AttendanceImportPageContent() {
               type="warning"
               showIcon
               message={`有 ${parsed.malformed.length} 行列数与表头不一致`}
-              description="这些行已按表头宽度补齐空值，请在下方预校验中确认是否影响导入。"
+              description="这些行已按表头宽度补齐空值，请在下方导入前检查中确认是否影响导入。"
             />
           )}
 
-          <Card size="small" title="字段映射">
+          <Card size="small" title="表格列对应关系">
             <Table
               size="small"
               rowKey="key"
@@ -302,7 +303,7 @@ function AttendanceImportPageContent() {
                 type="error"
                 showIcon
                 message={`还有 ${missingRequired.length} 个必填字段未映射：${missingRequired.map((f) => f.label).join('、')}`}
-                description="请完成映射后再进行预校验。"
+                description="请完成表格列对应后再进行导入前检查。"
               />
             )}
           </Card>
@@ -316,13 +317,13 @@ function AttendanceImportPageContent() {
               onClick={() => void runPrecheck()}
               data-testid="run-precheck"
             >
-              下一步：预校验
+              下一步：导入前检查
             </Button>
           </Space>
         </Space>
       )}
 
-      {/* 第 3 步：预校验报告 */}
+      {/* 第 3 步：导入前检查报告 */}
       {step === 2 && precheck && (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Descriptions bordered size="small" column={4}>
@@ -392,7 +393,7 @@ function AttendanceImportPageContent() {
           )}
 
           <Space>
-            <Button onClick={() => setStep(1)}>返回修改映射</Button>
+            <Button onClick={() => setStep(1)}>返回修改表格列对应关系</Button>
             <Button
               type="primary"
               loading={importing}

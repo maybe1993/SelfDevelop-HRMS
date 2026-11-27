@@ -180,7 +180,7 @@ function EmployeeDetailDrawer({
             ))}
           </Descriptions>
 
-          <Descriptions title="生命周期记录" column={1} size="small" bordered>
+          <Descriptions title="人事变动记录" column={1} size="small" bordered>
             {detail.lifecycle.length === 0 && (
               <Descriptions.Item label="暂无记录">—</Descriptions.Item>
             )}
@@ -441,7 +441,7 @@ export default function HrRosterPage() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <PageHeader
         title="人事花名册"
-        description="显示司龄与合同剩余天数等常用信息。生命周期操作会记录到员工档案，不可撤销。"
+        description="显示司龄与合同剩余天数等常用信息。转正、调动和离职操作会记入员工档案，提交后不能直接撤销。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => void load()}>

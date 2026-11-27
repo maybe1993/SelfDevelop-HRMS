@@ -73,13 +73,13 @@ export function ScheduleCalendarVersionPanel({ employees, sources, calendars }: 
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="日历休息日、节假日禁止排工作班"
-      description="明确员工、日期和一份日历，先生成逐日预览，核对无误后保存并另行启用。已维护的节假日/调休优先，其次日历特殊日期，再按周/月固定休息。启用后检查手工、循环排班和已引用班次的修改，冲突整批不保存；休息班允许。日历依据变化须重新核对并另存版本，停止旧版本后可启用新版本。跨夜班须有明确启用的排班日归属方案。也可单独启用休息日、节假日有已批准加班时只能排休息班，正常工作日不受此项限制；只认未取消、来源可核对的申请，排班和最终批准均检查，跨夜加班须明确审批加班归属。旧版本不自动加上此项。旧开关不自动生效；不联网同步节假日、不自动排班，日报和工资算法沿用原规则。" />
+      description="选择员工、日期和一份日历，先生成逐日预览，核对无误后保存并另行启用。已维护的节假日/调休优先，其次日历特殊日期，再按周/月固定休息。启用后检查手工、循环排班和已引用班次的修改，冲突整批不保存；休息班允许。日历依据变化须重新核对并另存版本，停止旧版本后可启用新版本。跨夜班须有明确启用的排班日归属方案。也可单独启用休息日、节假日有已批准加班时只能排休息班，正常工作日不受此项限制；只认未取消、来源可核对的申请，排班和最终批准均检查，跨夜加班须明确审批加班归属。旧版本不自动加上此项。旧开关不自动生效；不联网同步节假日、不自动排班，日报和工资算法沿用原规则。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <AttendanceWriteButton onClick={() => { reset(); setOpen(true) }}>核对并保存日历限制版本</AttendanceWriteButton>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '规则与日历', render: (_, r) => `${r.name} · 第${r.version}版 · ${r.calendar_name}` },
       { title: '日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
-      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工 #${id}`).join('、') },
+      { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.data_issue ? '资料待核对' : r.state === 'enabled' ? r.basis_issue ? '已启用·依据待核对' : '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag>{(r.data_issue || r.basis_issue) && <span>{r.data_issue || r.basis_issue}</span>}</Space> },
       { title: '操作', render: (_, r) => <Space><Button disabled={!!r.data_issue} onClick={() => void read(r.id)}>查看逐日依据</Button><AttendanceWriteButton disabled={!!r.data_issue || (r.state !== 'enabled' && !!r.basis_issue)} onClick={() => { setReason(''); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止日历限制' : '启用日历限制'}</AttendanceWriteButton></Space> },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />

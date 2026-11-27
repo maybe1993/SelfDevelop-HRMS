@@ -11,7 +11,7 @@ it('没有管理权限或读取失败时不开放保存、核对入口', async (
   vi.mocked(api.get).mockRejectedValue(new ApiError(403, { code: 'FORBIDDEN', message: '需要全公司考勤管理范围' }))
   open()
   expect(await screen.findByText('需要全公司考勤管理范围')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: '保存核对版本' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '保存规则存档' })).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
 })
 it('下一次核对失败时清除上次命中，不能保留成功假象', async () => {
@@ -26,7 +26,7 @@ it('下一次核对失败时清除上次命中，不能保留成功假象', asyn
   await waitFor(() => expect(screen.queryByText(/人员规则，版本1/)).not.toBeInTheDocument())
   expect(await screen.findByText('规则引用损坏')).toBeInTheDocument()
 }, 15000)
-it('核对版本只有明确确认后才会用于重算', async () => {
+it('规则存档只有明确确认后才会用于重算', async () => {
   const row = { id: 8, name: '首批分钟规则', version: 1, scope_type: 'employee', effective_from: '2026-11-01', effective_to: '2026-11-30', digest: 'a'.repeat(64), consumer_state: 'preview_only', execution_event_id: 0 }
   vi.mocked(api.get).mockResolvedValue([row])
   vi.mocked(api.post).mockResolvedValue({ ...row, consumer_state: 'enabled', execution_event_id: 1 })

@@ -215,7 +215,7 @@ export default function PayrollPage() {
     if (!selected) return
     modal.confirm({
       title: `删除薪资项「${r.name}」？`,
-      content: '被其他公式引用时将无法删除，后端会指出引用方。',
+      content: '其他工资计算公式正在使用此项目时不能删除，系统会提示需要先修改哪些公式。',
       okText: '删除',
       okButtonProps: { danger: true },
       cancelText: '取消',
@@ -639,7 +639,7 @@ export default function PayrollPage() {
                 { required: !editingItem, message: '必填' },
                 { pattern: /^[A-Za-z][A-Za-z0-9_]*$/, message: '字母开头，仅限字母数字下划线' },
               ]}
-              extra={editingItem ? '编码不可修改（被公式引用）' : undefined}
+              extra={editingItem ? '编号不可修改，工资公式仍在使用此编号' : undefined}
             >
               <Input placeholder="BASE" disabled={!!editingItem} />
             </Form.Item>

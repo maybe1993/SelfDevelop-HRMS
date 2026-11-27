@@ -16,7 +16,7 @@ async function open() {
  expect(screen.getByRole('button', { name: '生成参数试算' })).toBeDisabled()
  fireEvent.mouseDown(screen.getByLabelText('本次试算的公出类型')); fireEvent.click(await screen.findByText('出差', { selector: '.ant-select-item-option-content' }))
  await waitFor(() => expect(screen.getByRole('button', { name: '生成参数试算' })).toBeEnabled())
- for (const [label, text] of [['本次预览的出差归属版本', '出差排班日草稿 · 第1版 · 2026-11-01至2026-11-30'], ['本次出差核对版本（只选一份）', '固定出差记录 · 第2版 · 2026-11-01至2026-11-30'], ['员工', '演示员工']]) {
+ for (const [label, text] of [['本次预览的出差归属版本', '出差排班日草稿 · 第1版 · 2026-11-01至2026-11-30'], ['本次出差规则存档（只选一份）', '固定出差记录 · 第2版 · 2026-11-01至2026-11-30'], ['员工', '演示员工']]) {
   fireEvent.mouseDown(screen.getByLabelText(label)); fireEvent.click(await screen.findByText(text, { selector: '.ant-select-item-option-content' }))
  }
  fireEvent.change(screen.getByLabelText('开始日期'), { target: { value: '2026-11-02' } }); fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-11-02' } })
@@ -29,9 +29,9 @@ it('可核对零分钟明确显示，草稿仅预览且携带摘要，改日期�
  fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-11-03' } }); expect(screen.queryByText('试算已核对，未计入考勤')).not.toBeInTheDocument()
 })
 it('待核对不伪装成0或完整合计', async () => {
- vi.mocked(api.post).mockResolvedValue({ ...data, items: [{ ...data.items[0], status: 'needs_review', total_minutes: null, trial_total_minutes: null, days: [{ date: '2026-11-02', status: 'needs_review', candidate_minutes: null, covered_minutes: null, deducted_leave_minutes: null, issues: ['公出取消凭据不完整'], intervals: [], sources: [{ record_id: 1, instance_id: 2, kind: 'trip', status: 'cancelled', verified: false }], leave_sources: [], overtime_sources: [] }] }] })
+ vi.mocked(api.post).mockResolvedValue({ ...data, items: [{ ...data.items[0], status: 'needs_review', total_minutes: null, trial_total_minutes: null, days: [{ date: '2026-11-02', status: 'needs_review', candidate_minutes: null, covered_minutes: null, deducted_leave_minutes: null, issues: ['公出取消生效记录不完整'], intervals: [], sources: [{ record_id: 1, instance_id: 2, kind: 'trip', status: 'cancelled', verified: false }], leave_sources: [], overtime_sources: [] }] }] })
  await open(); expect(await screen.findByText('待核对，不提供完整合计')).toBeInTheDocument(); expect(screen.queryByText('0', { selector: 'td' })).not.toBeInTheDocument()
- fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/i })); expect(await screen.findByText('公出取消凭据不完整')).toBeInTheDocument(); expect(screen.queryByText(/已取消，排除/)).not.toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/i })); expect(await screen.findByText('公出取消生效记录不完整')).toBeInTheDocument(); expect(screen.queryByText(/已取消，排除/)).not.toBeInTheDocument()
 })
 it('请求失败清除上次结果', async () => {
  await open(); await screen.findByText('试算已核对，未计入考勤'); vi.mocked(api.post).mockRejectedValue(new ApiError(404, { code: 'NOT_FOUND', message: '公出来源无法核对' }))

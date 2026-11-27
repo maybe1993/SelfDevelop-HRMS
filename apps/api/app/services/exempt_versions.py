@@ -56,7 +56,7 @@ def verify(row):
     validate(row.snapshot)
     if row.attendance_policy is not None:policy_validate(row.attendance_policy)
     if row.snapshot['id']!=row.source_id or type(row.version) is not int or row.version<=0 or not isinstance(row.effective_from,date) or not isinstance(row.effective_to,date) or row.effective_to<row.effective_from or ids(row.employee_ids)!=row.employee_ids or not isinstance(row.references,dict) or digest(basis(row))!=row.digest:
-        raise ValueError('核对记录的名单、日期或摘要异常，请联系HR核对，原资料未改写')
+        raise ValueError('核对记录的名单、日期或核对信息异常，请联系HR核对，原资料未改写')
 
 async def state(db,row):
     try:

@@ -79,7 +79,7 @@ async def test_unconfirmed_is_null_not_zero(preview_sample,bad):
  elif bad=='missing_bad_owner':
   await s.db.execute(delete(PublicOutingApprovalEffect));await s.db.delete(row);inst=await s.db.get(FlowInstance,iid);form=deepcopy(inst.form_snapshot);form['applicant_employee_id']=s.people[1].id;form['_request']['owner_employee_id']=s.people[1].id;inst.form_snapshot=form
  elif bad=='incomplete_cancel':
-  r=await s.client.post(f'/api/v1/attendance/public-outing-records/{row.id}/cancel',json={'reason':'取消后检查坏凭据'});assert r.status_code==200;effect=await s.db.scalar(select(PublicOutingApprovalEffect));effect.cancel_reason=None
+  r=await s.client.post(f'/api/v1/attendance/public-outing-records/{row.id}/cancel',json={'reason':'取消后检查坏生效记录'});assert r.status_code==200;effect=await s.db.scalar(select(PublicOutingApprovalEffect));effect.cancel_reason=None
  elif bad=='outside_plan':p=await s.db.get(AttendanceDayVersion,s.preview_body['version_id']);p.effective_to=date(2026,11,1)
  elif bad=='outside_source':source=await s.db.get(OutingRule,s.preview_body['source_id']);source.scope_values='['+str(s.people[1].id)+']'
  elif bad=='overlap':

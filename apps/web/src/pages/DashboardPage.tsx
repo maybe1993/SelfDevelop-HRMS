@@ -210,8 +210,7 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
 
           <Card size="small" style={{ marginTop: 16 }}>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              <FileTextOutlined /> 系统版本 0.1.0 ·
-              当前阶段：管理后台补全（权限/花名册/审批流/制造业考勤）
+              <FileTextOutlined /> 使用中遇到问题，请联系公司人事部门或系统管理员。
             </Text>
           </Card>
         </>

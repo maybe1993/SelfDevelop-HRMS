@@ -27,7 +27,7 @@ async def load(db,ids,start,end,expanded=False):
             verify(e,r,inst)
             form=inst.form_snapshot;meta=form.get('_request') or {}
             if inst.business_type!='overtime' or form.get('request_type')!='overtime' or form.get('applicant_employee_id')!=r.employee_id or e.payload_hash!=meta.get('last_payload_hash',meta.get('payload_hash')):
-                raise CompletionError('原申请类型、人员或来源摘要不一致，请先核对')
+                raise CompletionError('原申请类型、人员或申请核对信息不一致，请先核对')
             if meta.get('version')!=1 or inst.business_id!='myreq-'+e.source_id or not inst.idempotency_key.startswith(('myreq:v1:','myreq:legacy:')):
                 raise CompletionError('原申请来源标记无法核对，请先核对')
             if not expanded and r.status=='approved' and r.start_date!=r.end_date:raise CompletionError('审批计时首批不支持跨日加班，请先核对')

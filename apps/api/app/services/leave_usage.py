@@ -201,7 +201,7 @@ async def record_manual(db,row):
         'start_time':f'{row.start_minute//60:02d}:{row.start_minute%60:02d}','end_time':f'{row.end_minute//60:02d}:{row.end_minute%60:02d}'}
     calc,lt=await calculate(db,row.employee_id,detail)
     old=(await db.execute(select(LeaveUsage).where(LeaveUsage.leave_record_id==row.id))).scalar_one_or_none() if row.id else None
-    if row.id is not None and old is None:raise LeaveUsageError('这条历史请假没有可靠的额度凭据，请先核对，不能直接恢复占用')
+    if row.id is not None and old is None:raise LeaveUsageError('这条历史请假没有可靠的额度生效记录，请先核对，不能直接恢复占用')
     await _check_overlap(db,row.employee_id,calc,old)
     if old and old.state=='used':return
     charges=await _managed(db,row.employee_id,row.leave_type,calc,lt,quotas)

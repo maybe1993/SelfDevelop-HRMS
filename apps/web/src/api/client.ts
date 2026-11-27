@@ -8,6 +8,8 @@
  * 4. 敏感数据不由前端持久化（不写 localStorage）
  */
 
+import { errorText } from '../utils/user-text'
+
 export interface ApiErrorBody {
   code: string
   message: string
@@ -19,14 +21,16 @@ export class ApiError extends Error {
   status: number
   code: string
   fieldErrors: Record<string, string>
+  rawMessage: string
 
   constructor(status: number, body: ApiErrorBody) {
-    super(body.message || '请求失败')
+    super(errorText(status, body.message))
+    this.rawMessage = body.message || ''
     this.status = status
     this.code = body.code || 'UNKNOWN'
     this.fieldErrors = {}
-    for (const e of body.errors ?? []) {
-      this.fieldErrors[e.field] = e.message
+    for (const e of Array.isArray(body.errors) ? body.errors : []) {
+      this.fieldErrors[e.field] = errorText(status, e.message)
     }
   }
 }
@@ -68,13 +72,18 @@ async function request<T>(
     if (token) headers['X-CSRF-Token'] = token
   }
 
-  const response = await fetch(`${BASE}${path}`, {
+  let response: Response
+  try {
+    response = await fetch(`${BASE}${path}`, {
     method,
     headers,
     // 会话走 Cookie
     credentials: 'same-origin',
     body: body === undefined ? undefined : JSON.stringify(body),
-  })
+    })
+  } catch {
+    throw new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: '' })
+  }
 
   if (response.status === 401) {
     unauthorizedListeners.forEach((fn) => fn())

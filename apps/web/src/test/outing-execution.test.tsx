@@ -21,7 +21,7 @@ describe('外出单列分钟', () => {
  it('明确选版与范围保存，不自动启用或重算', async () => {
   render(<App><OutingExecutionPanel {...props} /></App>); await waitFor(() => expect(screen.getByRole('button', { name: '保存外出计时方案' })).toBeEnabled()); fireEvent.click(screen.getByRole('button', { name: '保存外出计时方案' }))
   expect(api.post).not.toHaveBeenCalled(); fireEvent.change(screen.getByLabelText('计时方案名称'), { target: { value: '明确单列' } })
-  for (const [label, option] of [['明确外出核对版本', '无需打卡外出 · 核对第2版（编号5）'], ['明确已启用的外出排班日归属', '明确外出归属 · 第1版（编号7）'], ['明确员工', '演示员工']]) {
+  for (const [label, option] of [['明确外出规则存档', '无需打卡外出 · 核对第2版（编号5）'], ['明确已启用的外出排班日归属', '明确外出归属 · 第1版（编号7）'], ['选择员工', '演示员工']]) {
    fireEvent.mouseDown(screen.getByLabelText(label)); fireEvent.click(await screen.findByText(option, { selector: '.ant-select-item-option-content' }))
   }
   fireEvent.change(screen.getByLabelText('排班开始日期'), { target: { value: '2026-11-02' } }); fireEvent.change(screen.getByLabelText('排班结束日期（最多31天）'), { target: { value: '2026-11-02' } })

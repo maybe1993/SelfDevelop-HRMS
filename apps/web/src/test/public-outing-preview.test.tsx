@@ -20,29 +20,29 @@ async function open() {
  fireEvent.click(screen.getByRole('button', { name: '生成公出预览' }))
 }
 it('可核对零分钟明确显示，草稿仅预览且携带摘要，改日期清除结果', async () => {
- await open(); expect(await screen.findByText('候选已核对，未计入考勤')).toBeInTheDocument(); expect(screen.getByText('0', { selector: 'td' })).toBeInTheDocument()
+ await open(); expect(await screen.findByText('预估已核对，未计入考勤')).toBeInTheDocument(); expect(screen.getByText('0', { selector: 'td' })).toBeInTheDocument()
  expect(api.post).toHaveBeenCalledWith('/v1/attendance/settings/public-outing-preview', { source_id: 1, version_id: 7, expected_digest: 'a'.repeat(64), employee_ids: [2], start_date: '2026-11-02', end_date: '2026-11-02' })
  expect(screen.queryByRole('button', { name: '启用' })).not.toBeInTheDocument()
- fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-11-03' } }); expect(screen.queryByText('候选已核对，未计入考勤')).not.toBeInTheDocument()
+ fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: '2026-11-03' } }); expect(screen.queryByText('预估已核对，未计入考勤')).not.toBeInTheDocument()
 })
 it('待核对不伪装成0或完整合计', async () => {
- vi.mocked(api.post).mockResolvedValue({ ...data, items: [{ ...data.items[0], status: 'needs_review', total_minutes: null, days: [{ date: '2026-11-02', status: 'needs_review', candidate_minutes: null, covered_minutes: null, deducted_leave_minutes: null, issues: ['公出取消凭据不完整'], intervals: [], sources: [{ record_id: 1, instance_id: 2, kind: 'outing', status: 'cancelled', verified: false }], leave_sources: [], overtime_sources: [] }] }] })
+ vi.mocked(api.post).mockResolvedValue({ ...data, items: [{ ...data.items[0], status: 'needs_review', total_minutes: null, days: [{ date: '2026-11-02', status: 'needs_review', candidate_minutes: null, covered_minutes: null, deducted_leave_minutes: null, issues: ['公出取消生效记录不完整'], intervals: [], sources: [{ record_id: 1, instance_id: 2, kind: 'outing', status: 'cancelled', verified: false }], leave_sources: [], overtime_sources: [] }] }] })
  await open(); expect(await screen.findByText('待核对，不提供完整合计')).toBeInTheDocument(); expect(screen.queryByText('0', { selector: 'td' })).not.toBeInTheDocument()
- fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/i })); expect(await screen.findByText('公出取消凭据不完整')).toBeInTheDocument(); expect(screen.queryByText(/已取消，排除/)).not.toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/i })); expect(await screen.findByText('公出取消生效记录不完整')).toBeInTheDocument(); expect(screen.queryByText(/已取消，排除/)).not.toBeInTheDocument()
 })
 it('请求失败清除上次结果', async () => {
- await open(); await screen.findByText('候选已核对，未计入考勤'); vi.mocked(api.post).mockRejectedValue(new ApiError(404, { code: 'NOT_FOUND', message: '公出来源无法核对' }))
- fireEvent.click(screen.getByRole('button', { name: '生成公出预览' })); expect(await screen.findByText('公出来源无法核对')).toBeInTheDocument(); expect(screen.queryByText('候选已核对，未计入考勤')).not.toBeInTheDocument()
+ await open(); await screen.findByText('预估已核对，未计入考勤'); vi.mocked(api.post).mockRejectedValue(new ApiError(404, { code: 'NOT_FOUND', message: '公出来源无法核对' }))
+ fireEvent.click(screen.getByRole('button', { name: '生成公出预览' })); expect(await screen.findByText('公出来源无法核对')).toBeInTheDocument(); expect(screen.queryByText('预估已核对，未计入考勤')).not.toBeInTheDocument()
 })
 it('依据复核变化时清除旧分钟', async () => {
  let check: (() => void) | undefined
  vi.spyOn(window, 'setInterval').mockImplementation(((fn: () => void) => { check = fn; return 123 }) as typeof window.setInterval)
- await open(); await screen.findByText('候选已核对，未计入考勤'); vi.mocked(api.post).mockResolvedValue({ ...data, input_digest: 'changed' }); check?.()
- expect(await screen.findByText('预览依据已变化，旧结果已清除，请重新核对。')).toBeInTheDocument(); expect(screen.queryByText('候选已核对，未计入考勤')).not.toBeInTheDocument()
+ await open(); await screen.findByText('预估已核对，未计入考勤'); vi.mocked(api.post).mockResolvedValue({ ...data, input_digest: 'changed' }); check?.()
+ expect(await screen.findByText('预览依据已变化，旧结果已清除，请重新核对。')).toBeInTheDocument(); expect(screen.queryByText('预估已核对，未计入考勤')).not.toBeInTheDocument()
 })
 it('切回窗口需重新核对', async () => {
- await open(); await screen.findByText('候选已核对，未计入考勤'); fireEvent(window, new Event('focus'))
- expect(await screen.findByText('预览需要重新核对，请再次生成结果。')).toBeInTheDocument(); expect(screen.queryByText('候选已核对，未计入考勤')).not.toBeInTheDocument()
+ await open(); await screen.findByText('预估已核对，未计入考勤'); fireEvent(window, new Event('focus'))
+ expect(await screen.findByText('预览需要重新核对，请再次生成结果。')).toBeInTheDocument(); expect(screen.queryByText('预估已核对，未计入考勤')).not.toBeInTheDocument()
 })
 it('名单不完整时不能开始预览', () => {
  render(<App><PublicOutingPreviewPanel {...props} candidatesReady={false} /></App>); expect(screen.getByRole('button', { name: '核对公出覆盖时段' })).toBeDisabled(); expect(api.get).not.toHaveBeenCalled()

@@ -953,7 +953,7 @@ export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="排班与请假"
-        description="制造业考勤：排班计划（倒班）、法定节假日调休、请假记录、假期类型配置。修改后到考勤工作台重算生效。"
+        description="安排员工班次，维护节假日、调休补班、请假记录和假期类型。修改后请到考勤工作台重新计算。"
       />
       <Card key={reloadKey}>
         <Tabs

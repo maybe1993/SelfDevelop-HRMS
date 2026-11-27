@@ -53,9 +53,9 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
     const kind = r.state === 'enabled' ? 'stopped' : 'enabled'
     const approval = ['leave_quota', 'makeup', 'outing', 'business_trip'].includes(r.snapshot.scenario)
     const effects: Record<string, string> = {
-      overtime_approval: '开始日审批加班须与另行启用的加班交集规则一致。',
+      overtime_approval: '开始日审批加班须与另行启用的加班重合时段规则一致。',
       leave_attendance: '已批准请假与班次净工作时间重合的部分记在排班日。须有前后相邻有效排班，重叠请假只计一次，假期额度按额度规则另算。',
-      leave_quota: '按请假开始日期匹配整单方案，按请假工时实际发生的年度扣额度。待审批申请会复核预占时的版本，已入账额度保留原凭据。',
+      leave_quota: '按请假开始日期匹配整单方案，按请假工时实际发生的年度扣额度。待审批申请会复核预占时的版本，已入账额度保留原生效记录。',
       makeup: '按目标排班日期匹配，批准时复核实际打卡时间、缺卡情况和补卡规则。补入打卡后须重算考勤。',
       schedule: '按排班日期核对，须有前后相邻有效排班。',
       punch: '须有前后相邻有效排班。打卡方案另查跨日卡片冲突，原始卡保留。',
@@ -96,7 +96,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
         <Form.Item name="scenario" label="业务场景" rules={[{ required: true }]}><Select disabled={!!planId} options={scenes.map(s => ({ value: s.key, label: s.name }))} /></Form.Item>
         <Form.Item name="method" label="归属方式" rules={[{ required: true }]}><Select options={scene?.methods.map(m => ({ value: m, label: label(m) + (scene.supported_methods.includes(m) ? '' : '（仅方案，未接入）') }))} /></Form.Item>
         <Form.Item name="scope_type" label="适用范围" rules={[{ required: true }]}><Select options={['employee', 'position', 'department', 'company'].map(v => ({ value: v, label: label(v) }))} /></Form.Item>
-        {scope === 'company' ? <Alert type="warning" message="已明确选择公司默认；不是把空人员名单当成全公司。更高优先级方案优先，同级冲突仍拒绝。" /> : <Form.Item name="scope_values" label="范围名单" rules={[{ required: true, message: '请明确选择范围' }]}><Select mode="multiple" showSearch optionFilterProp="label" options={people.map(p => ({ value: p.id, label: p.name }))} /></Form.Item>}
+        {scope === 'company' ? <Alert type="warning" message="已选择公司默认；不是把空人员名单当成全公司。更高优先级方案优先，同级冲突仍拒绝。" /> : <Form.Item name="scope_values" label="范围名单" rules={[{ required: true, message: '请选择范围' }]}><Select mode="multiple" showSearch optionFilterProp="label" options={people.map(p => ({ value: p.id, label: p.name }))} /></Form.Item>}
         <Space align="start"><Form.Item name="effective_from" label="开始日期" rules={[{ required: true }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]}><Input /></Form.Item><Form.Item name="effective_to" label="结束日期" rules={[{ required: true }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]}><Input /></Form.Item></Space>
         <Form.Item name="timezone" label="时区（首批仅上海时区可用于计算）"><Input /></Form.Item>
         {['punch', 'makeup', 'overtime_approval', 'overtime_fixed'].includes(sceneKey ?? '') && <Form.Item name="claim_mode" label="打卡归属依据"><Select options={['provided_work_date', 'by_schedule'].map(v => ({ value: v, label: label(v) }))} /></Form.Item>}
@@ -106,7 +106,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
         {sceneKey === 'business_day' && <Form.Item name="boundary_time" label="业务日切时间（其他场景首批保持00:00）"><Input /></Form.Item>}
         <Form.Item name="conflict_action" label="归属不明或相邻班次冲突时"><Select options={[{ value: 'block', label: '暂停处理，保留旧结果' }]} /></Form.Item>
       </Form>
-      <Alert type="warning" message={sceneKey === 'leave_quota' ? '保存后请核对版本，再确认是否启用。审批时会核对申请预占时使用的版本。' : '保存后请核对版本，再确认是否用于重算。可启用的方式以各场景标注为准。重算须有前后相邻有效排班，跨日卡片需明确展开。'} />
+      <Alert type="warning" message={sceneKey === 'leave_quota' ? '保存后请规则存档，再确认是否启用。审批时会核对申请预占时使用的版本。' : '保存后请规则存档，再确认是否用于重算。可启用的方式以各场景标注为准。重算须有前后相邻有效排班，跨日卡片需明确展开。'} />
     </AttendanceWriteModal>
   </>
 }

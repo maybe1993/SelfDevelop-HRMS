@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "api_runtime_from": "plain-text-4e4beae-20261127-r1",
+  "web_runtime_from": "plain-text-4e4beae-20261127-r2",
+  "r3_changes_only_test_expectations": [
+    "apps/web/src/test/components.test.tsx",
+    "apps/api/tests/test_payroll_payslip.py"
+  ],
+  "full_api_and_web_tests_required": true,
+  "formal_baseline_from": "plain-text-4e4beae-20261127-r2"
+}

@@ -49,7 +49,7 @@ def issue_decision(existing_issued_at) -> tuple[bool, str]:
     """
     if existing_issued_at is not None:
         return True, (
-            "该工资条此前已发放，本次未重复发送（幂等）。"
+            "该工资条此前已发放，本次未重复发送。"
             "员工可在「我的工资条」中随时查看。"
         )
     return False, "工资条已发放，员工登录后即可在「我的工资条」中查看并确认。"

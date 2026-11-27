@@ -34,18 +34,18 @@ it.each([
  ['仅重算',['attendance:calculate'],[],false,false],
  ['维护和重算',['attendance:write','attendance:calculate'],[],true,true],
  ['管理员',[],['super_admin'],true,true],
-] as const)('加班核对版本权限分别核对：%s',async(_,permissions,roles,save,execute)=>{
- vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离核对版本',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64),consumer_state:'preview_only',execution_event_id:0}])
+] as const)('加班规则存档权限分别核对：%s',async(_,permissions,roles,save,execute)=>{
+ vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离规则存档',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64),consumer_state:'preview_only',execution_event_id:0}])
  render(<App><AttendanceAccessProvider user={{...writer,permissions:[...permissions],roles:[...roles]}}><RuleVersionPanel sources={[]} employees={[]}/></AttendanceAccessProvider></App>)
- await screen.findByText('隔离核对版本')
- expect(!!screen.queryByRole('button',{name:'保存核对版本'})).toBe(save)
+ await screen.findByText('隔离规则存档')
+ expect(!!screen.queryByRole('button',{name:'保存规则存档'})).toBe(save)
  expect(!!screen.queryByRole('button',{name:'用于重算'})).toBe(execute)
  expect(screen.getByRole('button',{name:'核对选用依据'})).toBeInTheDocument()
  expect(screen.getByRole('button',{name:'刷新版本'})).toBeInTheDocument()
  expect(api.post).not.toHaveBeenCalled()
 })
 it('撤销重算权限关闭确认弹窗，恢复权限不沿用旧确认',async()=>{
- vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离核对版本',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64)}])
+ vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离规则存档',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64)}])
  const view=(permissions:string[])=> <App><AttendanceAccessProvider user={{...writer,permissions}}><RuleVersionPanel sources={[]} employees={[]}/></AttendanceAccessProvider></App>
  const r=render(view(writer.permissions));fireEvent.click(await screen.findByRole('button',{name:'用于重算'}));await screen.findByRole('dialog')
  r.rerender(view(['attendance:write']));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

@@ -62,7 +62,7 @@ export default function TrainingPage() {
   const [manualForm] = Form.useForm()
   const [paperEditForm] = Form.useForm()
   const [enrollModal, setEnrollModal] = useState(false)
-  // W13 反馈⑫：计划挂接考试试卷
+  // W13 反馈⑫：计划关联考试试卷
   const [paperLinkModal, setPaperLinkModal] = useState(false)
   const [paperLinkPlan, setPaperLinkPlan] = useState<TrainingPlanList | null>(null)
   const [paperLinkId, setPaperLinkId] = useState<number | null>(null)
@@ -204,7 +204,7 @@ export default function TrainingPage() {
   }
 
   /* ---- 报名管理 ---- */
-  /* W13 反馈⑫：为计划挂接考试试卷（员工端考试入口依据） */
+  /* W13 反馈⑫：为计划关联考试试卷（员工端考试入口依据） */
   const openPaperLink = (p: TrainingPlanList) => {
     setPaperLinkPlan(p)
     setPaperLinkModal(true)
@@ -223,7 +223,7 @@ export default function TrainingPage() {
       setPaperLinkPlan(null)
       setPaperLinkId(null)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '挂接失败')
+      toast.error(e instanceof Error ? e.message : '关联失败')
     } finally {
       setBusy(false)
     }
@@ -368,7 +368,7 @@ export default function TrainingPage() {
   const removeQuestion = (q: ExamQuestionItem) => {
     modal.confirm({
       title: '停用该题目？',
-      content: '停用后不再进入新试卷；已有试卷快照不受影响。',
+      content: '停用后不再进入新试卷；已有试卷保存时的内容不受影响。',
       okText: '停用', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
         try {
@@ -562,7 +562,7 @@ export default function TrainingPage() {
   ]
 
   const questionColumns: ColumnsType<ExamQuestionItem> = [
-    { title: 'ID', dataIndex: 'id', width: 60 },
+    { title: '编号', dataIndex: 'id', width: 60 },
     {
       title: '课程', dataIndex: 'course_name', width: 110,
       render: (v: string | null) => v ?? <Text type="secondary">通用</Text>,
@@ -711,7 +711,7 @@ export default function TrainingPage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="培训管理"
-        description="课程 → 培训计划 → 报名与记录；题库支持按题型×难度随机组卷，试卷可复现。"
+        description="先建课程，再安排培训、报名和记录结果。可从题库按题型和难度抽题组卷，保存后的试卷可查看和核对。"
       />
 
       <Space style={{ marginBottom: 16 }} wrap>
@@ -819,7 +819,7 @@ export default function TrainingPage() {
             dataSource={papers}
             locale={{ emptyText: '还没有试卷——点「新建固定试卷」自选题目，或用「随机组卷」按配额生成' }}
             columns={[
-              { title: 'ID', dataIndex: 'id', width: 60 },
+              { title: '编号', dataIndex: 'id', width: 60 },
               { title: '试卷标题', dataIndex: 'title', width: 200 },
               { title: '课程', dataIndex: 'course_name', width: 120,
                 render: (v: string | null) => v ?? '-' },
@@ -861,7 +861,7 @@ export default function TrainingPage() {
 
       {/* 试卷明细 Modal */}
       <Modal
-        title={paperDetail ? `试卷：${paperDetail.title}（seed=${paperDetail.seed}）` : '试卷'}
+        title={paperDetail ? `试卷：${paperDetail.title}（组卷参考号：${paperDetail.seed}）` : '试卷'}
         open={paperDetail != null}
         onCancel={() => setPaperDetail(null)}
         footer={<Button onClick={() => setPaperDetail(null)}>关闭</Button>}
@@ -886,7 +886,7 @@ export default function TrainingPage() {
               </div>
             ))}
             {paperDetail.questions.length === 0 && (
-              <Text type="secondary">试卷中的题目已被全部删除（快照仍在）。</Text>
+              <Text type="secondary">试卷中的题目已被全部删除（保存时的内容仍在）。</Text>
             )}
           </div>
         )}
@@ -980,7 +980,7 @@ export default function TrainingPage() {
               name="max_exam_attempts"
               label="允许考试次数"
               initialValue={1}
-              tooltip="挂接试卷后，每位员工最多可交卷的次数；0 = 不限次数"
+              tooltip="关联试卷后，每位员工最多可交卷的次数；0 = 不限次数"
               rules={[{ required: true, message: '请填写考试次数' }]}
             >
               <InputNumber min={0} max={100} style={{ width: 90 }} />
@@ -989,14 +989,14 @@ export default function TrainingPage() {
         </Form>
       </Modal>
 
-      {/* W13 反馈⑫：计划挂接考试试卷 */}
+      {/* W13 反馈⑫：计划关联考试试卷 */}
       <Modal
-        title={paperLinkPlan ? `为「${paperLinkPlan.title}」挂接考试试卷` : '挂接试卷'}
+        title={paperLinkPlan ? `为「${paperLinkPlan.title}」关联考试试卷` : '关联试卷'}
         open={paperLinkModal}
         onCancel={() => { setPaperLinkModal(false); setPaperLinkPlan(null) }}
         onOk={() => void savePaperLink()}
         confirmLoading={busy}
-        okText="挂接"
+        okText="关联"
       >
         <Space direction="vertical" style={{ width: '100%' }}>
           <Text type="secondary">

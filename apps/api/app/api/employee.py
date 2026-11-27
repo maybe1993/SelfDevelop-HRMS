@@ -249,7 +249,7 @@ class LeaveRequest(BaseModel):
         pattern="^(leave|overtime|punch_correction|makeup|business_trip|outing|compensatory|regular|transfer|resign|contract|salary_adjust|si_change|training)$"
     )
     title: str = Field(min_length=1, max_length=128)
-    detail: dict = Field(default_factory=dict, description="业务表单内容快照")
+    detail: dict = Field(default_factory=dict, description="业务表单内容保存时的内容")
     request_id: str | None = Field(default=None, max_length=64)
 
 
@@ -1025,7 +1025,7 @@ async def self_enroll(
         )
     )).scalar_one_or_none()
     if exists is not None:
-        return {"enrollment_id": exists.id, "message": "你已报名过该培训（幂等）。", "idempotent": True}
+        return {"enrollment_id": exists.id, "message": "你已报名过该培训，本次未重复处理。", "idempotent": True}
 
     enrolled = (
         await db.execute(
