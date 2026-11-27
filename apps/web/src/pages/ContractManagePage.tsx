@@ -1,3 +1,5 @@
+import type { CurrentUser } from '../api/client'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
 /**
  * 人事合同管理页（W11 用户反馈①）。
  *
@@ -8,8 +10,8 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, DatePicker, Descriptions, Drawer, Form, Input, InputNumber,
-  Modal, Select, Space, Table, Tag, Typography,
+  Alert, App, DatePicker, Descriptions, Drawer, Form, Input, InputNumber,
+  Select, Space, Table, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -39,7 +41,12 @@ const CATEGORY_OPTIONS = [
 
 interface ContractRow extends ContractRowItem {}
 
-export default function ContractManagePage() {
+export default function ContractManagePage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} permission="employee:write" read="employee:read"><ContractManageContent /></RoleAccessProvider>
+}
+
+function ContractManageContent() {
+  const confirmations = useRoleConfirm()
   const [rows, setRows] = useState<ContractRow[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -138,7 +145,7 @@ export default function ContractManagePage() {
   }
 
   const terminate = (r: ContractRow) => {
-    Modal.confirm({
+    confirmations.confirm({
       title: `解除合同「${r.contract_no}」？`,
       content: '解除后保留历史记录，不再产生到期预警。',
       okText: '解除',
@@ -197,17 +204,17 @@ export default function ContractManagePage() {
       title: '操作', key: 'actions', width: 200,
       render: (_, r) => (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => setDetailRow(r)}>详情</Button>
+          <RoleButton permission="employee:read" size="small" type="link" onClick={() => setDetailRow(r)}>详情</RoleButton>
           {!r.terminated && (
-            <Button size="small" type="link" onClick={() => {
+            <RoleButton size="small" type="link" onClick={() => {
               setRenewRow(r)
               renewForm.setFieldsValue({
                 start_date: r.end_date ? dayjs(r.end_date).add(1, 'day') : dayjs(),
               })
-            }}>续签</Button>
+            }}>续签</RoleButton>
           )}
           {!r.terminated && (
-            <Button size="small" type="link" danger onClick={() => terminate(r)}>解除</Button>
+            <RoleButton size="small" type="link" danger onClick={() => terminate(r)}>解除</RoleButton>
           )}
         </Space>
       ),
@@ -241,10 +248,10 @@ export default function ContractManagePage() {
               options={CATEGORY_OPTIONS}
               onChange={(v) => setCategory(v)}
             />
-            <Button icon={<ReloadOutlined />} onClick={() => void load()} />
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModal(true)}>
+            <RoleButton permission="employee:read" icon={<ReloadOutlined />} onClick={() => void load()} />
+            <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => setCreateModal(true)}>
               新建合同
-            </Button>
+            </RoleButton>
           </Space>
           {loading ? <LoadingSkeleton /> : (
             <Table
@@ -260,7 +267,7 @@ export default function ContractManagePage() {
       )}
 
       {/* 新建合同 */}
-      <Modal
+      <RoleModal
         title="新建合同（初签/新签协议）"
         open={createModal}
         onCancel={() => setCreateModal(false)}
@@ -303,10 +310,10 @@ export default function ContractManagePage() {
             <InputNumber min={0} max={72} style={{ width: 120 }} />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* 续签 */}
-      <Modal
+      <RoleModal
         title={renewRow ? `续签合同：${renewRow.employee_name} / ${renewRow.contract_no}` : ''}
         open={renewRow != null}
         onCancel={() => setRenewRow(null)}
@@ -340,7 +347,7 @@ export default function ContractManagePage() {
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* 详情抽屉 */}
       <Drawer

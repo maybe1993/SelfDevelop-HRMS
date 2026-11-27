@@ -5,7 +5,7 @@ import AttendanceWorkbenchPage from '../pages/AttendanceWorkbenchPage'
 import AttendanceReportPage from '../pages/AttendanceReportPage'
 import { schedulingApi, type MonthlyReportRow, type LeaveQuotaRow } from '../api/scheduling'
 import type { CurrentUser } from '../api/client'
-const user=(permissions:string[],roles:string[]=[]):CurrentUser=>({user_id:1,username:'合成账号',employee_id:null,permissions,roles})
+const user=(permissions:string[],roles:string[]=[]):CurrentUser=>({is_super: roles.length > 0, user_id:1,username:'合成账号',employee_id:null,permissions,roles})
 const reader=user(['attendance:read','leave:read'])
 const calculator=user(['attendance:read','attendance:calculate'])
 const quotaWriter=user(['leave:read','leave:write'])

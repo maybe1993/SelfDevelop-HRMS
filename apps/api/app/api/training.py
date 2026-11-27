@@ -116,12 +116,14 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         .join(TrainingCourse, TrainingCourse.id == TrainingPlan.course_id)
         .order_by(TrainingPlan.training_date.desc())
     )).all()
+    access = await employee_access(db, principal)
     counts: dict[int, int] = {}
     if rows:
         for plan_id, cnt in (
             await db.execute(
                 select(TrainingEnrollment.plan_id, func.count(TrainingEnrollment.id))
-                .where(TrainingEnrollment.plan_id.in_([p.id for p, _ in rows]))
+                .join(Employee, Employee.id == TrainingEnrollment.employee_id)
+                .where(TrainingEnrollment.plan_id.in_([p.id for p, _ in rows]), access.predicate())
                 .group_by(TrainingEnrollment.plan_id)
             )
         ).all():

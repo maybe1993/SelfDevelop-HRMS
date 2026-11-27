@@ -1,0 +1,701 @@
+{
+  "raw_uploaded": false,
+  "files": [
+    {
+      "name": "01-admin-home.png",
+      "sha256": "2875d8719635a69805fdff018543af05eed8cc50ae1d6f30464a7d53476bb7b9",
+      "bytes": 248892,
+      "format": "JPEG"
+    },
+    {
+      "name": "01-admin-home.txt",
+      "sha256": "2313d83330e944d6dec2fadf81aefe55b1465a1a03058f605ac5c9666e3443d9",
+      "bytes": 9566,
+      "format": "UTF-8"
+    },
+    {
+      "name": "02-admin-role-config.png",
+      "sha256": "974607e37dc15219e21eb876051b6ed4531fba9793f828e54bf87245428532eb",
+      "bytes": 380385,
+      "format": "JPEG"
+    },
+    {
+      "name": "02-admin-role-config.txt",
+      "sha256": "4dcc170377ad5e0cb1e695b7ede2baddc918e3fe67b04da203657cd90f3cf2a8",
+      "bytes": 15255,
+      "format": "UTF-8"
+    },
+    {
+      "name": "03-admin-users.png",
+      "sha256": "a02dee20c31411996f3f2bed477f8715ae830e624397da465e62996da0addf02",
+      "bytes": 400082,
+      "format": "JPEG"
+    },
+    {
+      "name": "03-admin-users.txt",
+      "sha256": "82e4c1041adc960b04750dedfd152da61f3c875321c1f6610a1ec01cf232e3cb",
+      "bytes": 11775,
+      "format": "UTF-8"
+    },
+    {
+      "name": "04-admin-batch-role-fields.png",
+      "sha256": "80d13cd892ba3e516dee1f2970898ab4ebaec46a04ae5d1053f0d25aafe07c1c",
+      "bytes": 376288,
+      "format": "JPEG"
+    },
+    {
+      "name": "04-admin-batch-role-fields.txt",
+      "sha256": "7b69a6508e275dec00bfa90d09fae065ebceaf0f23db91a81fbe999b7dde15f3",
+      "bytes": 8625,
+      "format": "UTF-8"
+    },
+    {
+      "name": "05-admin-roster.png",
+      "sha256": "085cfd0b77dd72cb838e407cfeb46b0de4a4fe32b3f762986507f90817cf2c83",
+      "bytes": 341076,
+      "format": "JPEG"
+    },
+    {
+      "name": "05-admin-roster.txt",
+      "sha256": "bb6c708b892f7a5a9e71e4acffeb880b4aec3c0d548084a7cb6abd4ef10b9ffc",
+      "bytes": 11561,
+      "format": "UTF-8"
+    },
+    {
+      "name": "06-admin-hire-form.png",
+      "sha256": "5ca1bcfdce084410d29c49df54061cf97e3450a6cdeb2e371a364eb43fa2755d",
+      "bytes": 311447,
+      "format": "JPEG"
+    },
+    {
+      "name": "06-admin-hire-form.txt",
+      "sha256": "da65eb589f7f23be42fc975453dfad8cd63a720a39b2dd784db2d5d6e42a5d03",
+      "bytes": 8782,
+      "format": "UTF-8"
+    },
+    {
+      "name": "07-admin-contracts.png",
+      "sha256": "47695b2262262c8a40df96aac7a83ff372b066344eca6de66ceadca47aa3e730",
+      "bytes": 300472,
+      "format": "JPEG"
+    },
+    {
+      "name": "07-admin-contracts.txt",
+      "sha256": "0ebce83e035faccb1e79aa8371e0275ed59c2c1d74cc552eff41640414e45a87",
+      "bytes": 10742,
+      "format": "UTF-8"
+    },
+    {
+      "name": "08-admin-contract-form.png",
+      "sha256": "fbe74f7c1b1535cdce06598562ba0579f167f977e0a1ab828bfffb27b578af6c",
+      "bytes": 309527,
+      "format": "JPEG"
+    },
+    {
+      "name": "08-admin-contract-form.txt",
+      "sha256": "f10621af4d8faaed3104b01e3845adf03e6f274354756c029659fe4a5e36e291",
+      "bytes": 9045,
+      "format": "UTF-8"
+    },
+    {
+      "name": "09-admin-payroll.png",
+      "sha256": "2ed32c31ce1e9b9f26b32cbafa1c1ac72cd51c39b638fc1b8f95bc1f31510ce1",
+      "bytes": 344507,
+      "format": "JPEG"
+    },
+    {
+      "name": "09-admin-payroll.txt",
+      "sha256": "638d0b3bfa532217f3c7fe0e39ef4a158cc4a2760b70bd91f925de1d04f41b1d",
+      "bytes": 10565,
+      "format": "UTF-8"
+    },
+    {
+      "name": "10-admin-insurance.png",
+      "sha256": "7061e7a8ed3b4e99452e835a712e39bb4c6192f7c6d20861275a7c53e4ceb260",
+      "bytes": 397517,
+      "format": "JPEG"
+    },
+    {
+      "name": "10-admin-insurance.txt",
+      "sha256": "8b801518aff106ba3d124ff81ea3123bdab866fe704a9afee3c7a9c292e9f996",
+      "bytes": 11951,
+      "format": "UTF-8"
+    },
+    {
+      "name": "11-admin-insurance-form.png",
+      "sha256": "3e233ededcaf50e2c020dc1922ad2f7e7359fd5b6bbcacd31effaedc4a250173",
+      "bytes": 353198,
+      "format": "JPEG"
+    },
+    {
+      "name": "11-admin-insurance-form.txt",
+      "sha256": "05e5d9b3a98e54bf08db2544a334263077c2ba035230d870459771071ad2a8b3",
+      "bytes": 8772,
+      "format": "UTF-8"
+    },
+    {
+      "name": "12-admin-training.png",
+      "sha256": "b683a667048b3a3d89538eaa5a7477567fc7fc130f3f5384d0008cf8fb6090f3",
+      "bytes": 327415,
+      "format": "JPEG"
+    },
+    {
+      "name": "12-admin-training.txt",
+      "sha256": "2d05ad785c814f4d8c7ecf7a88eecf235cede000fc8b1db006aecfe681d19f02",
+      "bytes": 10883,
+      "format": "UTF-8"
+    },
+    {
+      "name": "13-admin-course-created.png",
+      "sha256": "e5763e6d784ef5223c87e612a20e62f2e8ff7f821bd71ba5006d6428090b3bd9",
+      "bytes": 350872,
+      "format": "JPEG"
+    },
+    {
+      "name": "13-admin-course-created.txt",
+      "sha256": "ae9fcc31f5f061064b6e98b456950004046dccdc3676c185de1c69d315748857",
+      "bytes": 11269,
+      "format": "UTF-8"
+    },
+    {
+      "name": "14-admin-flow.png",
+      "sha256": "b59f137a9e243075336973439d434c9539fd12f499cc737c418362b4541c8275",
+      "bytes": 270850,
+      "format": "JPEG"
+    },
+    {
+      "name": "14-admin-flow.txt",
+      "sha256": "8a9927566f916d30dc6dfcc48ac73f3504ca919f05ceed79347572265d3326f2",
+      "bytes": 9929,
+      "format": "UTF-8"
+    },
+    {
+      "name": "15-admin-flow-designer.png",
+      "sha256": "331e2207dda763dea93685176510e0d56be6baea6de53e02b46538eb7706742c",
+      "bytes": 295931,
+      "format": "JPEG"
+    },
+    {
+      "name": "15-admin-flow-designer.txt",
+      "sha256": "1380ef085496e83e11a0f5228a3463a2be4be3ea61a34922d3083353f638efd5",
+      "bytes": 10934,
+      "format": "UTF-8"
+    },
+    {
+      "name": "16-employee-custom-role-home.png",
+      "sha256": "dc39ce968e6414b43dc9e0f05da01885352faa44e4d81f7425dcf5920220549c",
+      "bytes": 242245,
+      "format": "JPEG"
+    },
+    {
+      "name": "16-employee-custom-role-home.txt",
+      "sha256": "4734513006f47270f0583237764c8995225aab73adbb12ce4efcd081a31dbca5",
+      "bytes": 9439,
+      "format": "UTF-8"
+    },
+    {
+      "name": "17-employee-roster.png",
+      "sha256": "eff06cdef94d14af2ef79c220ccef9fc819960ba8545a19f63c5a0cea5fb9a5d",
+      "bytes": 278348,
+      "format": "JPEG"
+    },
+    {
+      "name": "17-employee-roster.txt",
+      "sha256": "62bd3a6a5471dfa049cec76b229b11823231f602d71a66f5f091885e7f1ade8e",
+      "bytes": 10403,
+      "format": "UTF-8"
+    },
+    {
+      "name": "18-employee-detail-readonly.png",
+      "sha256": "77efcad59efed13cc69774f33c0343e9516999c51911ab6b01e6ef6e39d0aa5b",
+      "bytes": 306136,
+      "format": "JPEG"
+    },
+    {
+      "name": "18-employee-detail-readonly.txt",
+      "sha256": "61881e95806b0d753597d8a07bf5d3b035ab3cbdde57938f35fe3713d74acd9f",
+      "bytes": 12029,
+      "format": "UTF-8"
+    },
+    {
+      "name": "19-employee-contracts.png",
+      "sha256": "120313b4992064a98240827487551702807580f587d4b5872f1418dd226c5349",
+      "bytes": 256041,
+      "format": "JPEG"
+    },
+    {
+      "name": "19-employee-contracts.txt",
+      "sha256": "5830fa4719f034b10ad7674a3085c34cb3f0db511f04c03922fb1cdf234e93e0",
+      "bytes": 10192,
+      "format": "UTF-8"
+    },
+    {
+      "name": "20-employee-payroll.png",
+      "sha256": "461d4821ffa0f53ef8eecaccd3a572deec50b1c80a7eebc82397864a4d8b89ee",
+      "bytes": 323338,
+      "format": "JPEG"
+    },
+    {
+      "name": "20-employee-payroll.txt",
+      "sha256": "e845e89977a206e8ac4b682f88a54bfdc08f373ead85fc803e83b055308d01ce",
+      "bytes": 10320,
+      "format": "UTF-8"
+    },
+    {
+      "name": "21-employee-insurance.png",
+      "sha256": "b5c34a2db6e43e3cdd9c27e5f390c96bce82f8fbb5fa91ae24f2e7211b868d8e",
+      "bytes": 297662,
+      "format": "JPEG"
+    },
+    {
+      "name": "21-employee-insurance.txt",
+      "sha256": "d976389fe0a7ced6ae063b666ce781498a49ae10de934bd560e8fb8a9e0542e2",
+      "bytes": 10726,
+      "format": "UTF-8"
+    },
+    {
+      "name": "22-employee-enrollment-self.png",
+      "sha256": "a0665d359df310979daa33c1727277814a104c36b941ce303c5ee11281c1fc2d",
+      "bytes": 266162,
+      "format": "JPEG"
+    },
+    {
+      "name": "22-employee-enrollment-self.txt",
+      "sha256": "585c1cc0bfc2d90f23fdcf48eeaa8c2b008f3d5c21d5f24d862c9642b949c6fb",
+      "bytes": 10228,
+      "format": "UTF-8"
+    },
+    {
+      "name": "23-employee-training.png",
+      "sha256": "00d67a95db292de1cc7f2c5e529fd64cee350d53002bd97989b18a3ce26c02e5",
+      "bytes": 320950,
+      "format": "JPEG"
+    },
+    {
+      "name": "23-employee-training.txt",
+      "sha256": "93a65bd8459b957fb4a0cab6b372f10b04c41231cdaaa5a4125ff09ef5a26054",
+      "bytes": 10995,
+      "format": "UTF-8"
+    },
+    {
+      "name": "24-employee-training-readonly-error.png",
+      "sha256": "82514b898693208228110fdafa14f29a1b2f1a0edc8e43e3a1e71c67f0896090",
+      "bytes": 294293,
+      "format": "JPEG"
+    },
+    {
+      "name": "24-employee-training-readonly-error.txt",
+      "sha256": "176a308e816918f37cc155afa5f199ea8813ed9c45f44af91b5f2f63bebbfa03",
+      "bytes": 8132,
+      "format": "UTF-8"
+    },
+    {
+      "name": "25-employee-flow.png",
+      "sha256": "c21ee8c7e8b03a3cb821171023ec3ceb7887258ac83513a5f24838a50fe09f44",
+      "bytes": 255430,
+      "format": "JPEG"
+    },
+    {
+      "name": "25-employee-flow.txt",
+      "sha256": "237c2e0125a395cf6aa47e4fbf5e3eb08bc64ad0048ff45e5aa8e15f06a2e549",
+      "bytes": 9770,
+      "format": "UTF-8"
+    },
+    {
+      "name": "26-employee-flow-readonly.png",
+      "sha256": "f2fd1ec2580a785baaef65422306801960468bd80d6f4767bf6d4e822274123f",
+      "bytes": 278489,
+      "format": "JPEG"
+    },
+    {
+      "name": "26-employee-flow-readonly.txt",
+      "sha256": "ffd8d49ea4fcb1e207efa139c8e3515c220554fbbc444b3c18612f5b5cf9779b",
+      "bytes": 10352,
+      "format": "UTF-8"
+    },
+    {
+      "name": "27-employee-role-page-denied.png",
+      "sha256": "b59213bc402be6124b7e043ef9ab523a58fe048524044c113ca9f868575549c9",
+      "bytes": 235075,
+      "format": "JPEG"
+    },
+    {
+      "name": "27-employee-role-page-denied.txt",
+      "sha256": "e30cb59dcca2ec680bde8fbcaf79a0ef8104a37ed0fafe48265855f4360d5cea",
+      "bytes": 9176,
+      "format": "UTF-8"
+    },
+    {
+      "name": "28-final-employee-training-records.png",
+      "sha256": "a79979137582089bd799c6114d3e10e93af1e94a61e146c5a2e66e19124bbfa7",
+      "bytes": 288300,
+      "format": "JPEG"
+    },
+    {
+      "name": "28-final-employee-training-records.txt",
+      "sha256": "c70ec3afa43b7ab3a6fe6ce471b94d04a4665ef25aed141bc19aa943a8567b1c",
+      "bytes": 8181,
+      "format": "UTF-8"
+    },
+    {
+      "name": "29-final-employee-payroll-scope.png",
+      "sha256": "595393422e46810467db74e0ddc440bd6f16cbe0858487bf43db0423bbad41eb",
+      "bytes": 340101,
+      "format": "JPEG"
+    },
+    {
+      "name": "29-final-employee-payroll-scope.txt",
+      "sha256": "ad8d58e6aa8b454356b5e88b6ee27b183a8ba98e98cf0aa23b501470837690f6",
+      "bytes": 11031,
+      "format": "UTF-8"
+    },
+    {
+      "name": "30-final-employee-flow-readonly.png",
+      "sha256": "3c2b781e8076e4134da757104136802e973b043dde62284903f2a491fc8cba77",
+      "bytes": 272679,
+      "format": "JPEG"
+    },
+    {
+      "name": "30-final-employee-flow-readonly.txt",
+      "sha256": "12d3eba6c1f47c706bbede8e539e615dad5e69c64c0ebd49a9b8d563b4a2fb51",
+      "bytes": 10153,
+      "format": "UTF-8"
+    },
+    {
+      "name": "31-new-user-role-home.png",
+      "sha256": "f2a76281873e403469b6b14ccd227ff270cf02099c5135e0e13543534a8c195d",
+      "bytes": 248778,
+      "format": "JPEG"
+    },
+    {
+      "name": "31-new-user-role-home.txt",
+      "sha256": "dc672490ade131af691e33d532a6334df9dd40f7c3f10e77751ea45d8c53c2b6",
+      "bytes": 9522,
+      "format": "UTF-8"
+    },
+    {
+      "name": "32-new-user-contract-self.png",
+      "sha256": "83c0b64eb7f69a179456bdfcde369feccbc35d1f20aa6f9b9d28219681ea2175",
+      "bytes": 258656,
+      "format": "JPEG"
+    },
+    {
+      "name": "32-new-user-contract-self.txt",
+      "sha256": "d451343f0551f5d626bfbb99f22bfef0aeed4c7a49b5fa60a19a840abaac0015",
+      "bytes": 10246,
+      "format": "UTF-8"
+    },
+    {
+      "name": "33-new-user-payroll-self.png",
+      "sha256": "0cbf051d797edefe9b2157d1ecf9cfdc0f6a2b0fa374f44a78b704817bc9db5f",
+      "bytes": 342827,
+      "format": "JPEG"
+    },
+    {
+      "name": "33-new-user-payroll-self.txt",
+      "sha256": "ee03e4fee09512f09eb0b969c9e46783da642ae555386be6f56e272a8e4601d7",
+      "bytes": 11086,
+      "format": "UTF-8"
+    },
+    {
+      "name": "34-actual-size.txt",
+      "sha256": "c106dc61bd22bd7a46f5162a3df058155be92125ae451e56c63e43ed848dbd51",
+      "bytes": 3434,
+      "format": "UTF-8"
+    },
+    {
+      "name": "35-role-change-old-login-expired.png",
+      "sha256": "93e1e6ce63731243ed90152270364ea0b83c1bb7a18f2c40736ee5ad062647d4",
+      "bytes": 193079,
+      "format": "JPEG"
+    },
+    {
+      "name": "35-role-change-old-login-expired.txt",
+      "sha256": "cd00c0f466c18e2fd3ff713a7545c7c061caa5b7ccd6080d95a531cab8c583a4",
+      "bytes": 8423,
+      "format": "UTF-8"
+    },
+    {
+      "name": "36-employee-training-write-enabled.png",
+      "sha256": "775dea6f81b734862e928b7cec9ce99d004f290d4440fbdf82396804375a7e76",
+      "bytes": 337740,
+      "format": "JPEG"
+    },
+    {
+      "name": "36-employee-training-write-enabled.txt",
+      "sha256": "c59e68fb3175b9bc1b31e024ab09143c13337327a1ed354ea8e9063c9e9f5957",
+      "bytes": 10984,
+      "format": "UTF-8"
+    },
+    {
+      "name": "37-employee-role-write-saved.png",
+      "sha256": "b241ac092e7c93c26c5e1012eb26ea3235ac33282a20d0cac9f7b747de00056e",
+      "bytes": 339029,
+      "format": "JPEG"
+    },
+    {
+      "name": "37-employee-role-write-saved.txt",
+      "sha256": "3b1933e7e254bd0ad9af371431e061c0b9aab431621b12c5d9329997f18ac33a",
+      "bytes": 10944,
+      "format": "UTF-8"
+    },
+    {
+      "name": "38-old-form-before-revoke.png",
+      "sha256": "08b555a80cc1b08285f9336e5c145f4f1537449e82e7311a0aa69f11a1fa9774",
+      "bytes": 316176,
+      "format": "JPEG"
+    },
+    {
+      "name": "38-old-form-before-revoke.txt",
+      "sha256": "2250c162576e043e6801b42467675d29f9e48fb6046b9325776d0fc23b6a1ff1",
+      "bytes": 9260,
+      "format": "UTF-8"
+    },
+    {
+      "name": "39-stale-save-rejected-login.png",
+      "sha256": "2e98fb47dac4bed508ca04393c472dc95bdb65abfb7cc94d42f981475da05f5b",
+      "bytes": 193068,
+      "format": "JPEG"
+    },
+    {
+      "name": "39-stale-save-rejected-login.txt",
+      "sha256": "54e94d7c8a40c44bffe7f3a9b68115a77e934aa37d3d44b6d7e584fe6c95efaf",
+      "bytes": 8377,
+      "format": "UTF-8"
+    },
+    {
+      "name": "40-revoked-write-hidden-value-preserved.png",
+      "sha256": "6f9bfaa6f2edb2ceec336c3ac9130c654f8b00ead7a4d30003932ab436373737",
+      "bytes": 313403,
+      "format": "JPEG"
+    },
+    {
+      "name": "40-revoked-write-hidden-value-preserved.txt",
+      "sha256": "6eaa8ac3f33c8d8aa95e2ed27d808228f6cb31b9800415d6071add961f21416e",
+      "bytes": 10839,
+      "format": "UTF-8"
+    },
+    {
+      "name": "41-final-api-employee-training.png",
+      "sha256": "eb00255aa2d1b7c89e4c906c81876c8a4abbcf6f8b152cd7b0e3cc743d307591",
+      "bytes": 313710,
+      "format": "JPEG"
+    },
+    {
+      "name": "41-final-api-employee-training.txt",
+      "sha256": "c05b0485b4347de394c9deab6b856a2e422a107c6ae6f7d7516db24c40210fd7",
+      "bytes": 10889,
+      "format": "UTF-8"
+    },
+    {
+      "name": "42-final-api-employee-flow.png",
+      "sha256": "223f641d561db9b6b1bcc971fcecd14e19a4d3bfcb63a28dbf345325b1a01e7d",
+      "bytes": 239565,
+      "format": "JPEG"
+    },
+    {
+      "name": "42-final-api-employee-flow.txt",
+      "sha256": "b4998b8d195ff41c2fd99cf5b2fb5463cfd2cb06c6aff5f59926b6c6c83f08a4",
+      "bytes": 9446,
+      "format": "UTF-8"
+    },
+    {
+      "name": "43-final-api-admin-role-read.png",
+      "sha256": "3d77429a9c3c6af9f611df33712c60f61e983b536f026eb8166725d4897e3213",
+      "bytes": 380258,
+      "format": "JPEG"
+    },
+    {
+      "name": "43-final-api-admin-role-read.txt",
+      "sha256": "1c62585250291b5e781a6b26723db6d87cdd278b96a577c0948d3471b2683466",
+      "bytes": 15295,
+      "format": "UTF-8"
+    },
+    {
+      "name": "44-final-api-admin-flow.png",
+      "sha256": "147f90d45a2880bccbafc2c6cc2a88452257d4e7bf15c6f332d75af709deb174",
+      "bytes": 254713,
+      "format": "JPEG"
+    },
+    {
+      "name": "44-final-api-admin-flow.txt",
+      "sha256": "d616d8a0ec6d43f3e9d46139750bdd9880ea7acb0e32e1d0bac2748ffbf562f9",
+      "bytes": 9608,
+      "format": "UTF-8"
+    },
+    {
+      "name": "45-formal-employee-fresh-home.png",
+      "sha256": "3f847e162b67467f7f22162611346e3ce669e3bc7e06f05b52ead2fd9a59a23e",
+      "bytes": 230678,
+      "format": "JPEG"
+    },
+    {
+      "name": "45-formal-employee-fresh-home.txt",
+      "sha256": "cff577b424b5f9df86f92de70836c4a770fd076b3d362ac28fe5fe341176e1d2",
+      "bytes": 9181,
+      "format": "UTF-8"
+    },
+    {
+      "name": "46-formal-employee-portal.png",
+      "sha256": "03871b82629e8441420add11db5b5aaee34143c6c841710a01014ac194ae0a77",
+      "bytes": 257615,
+      "format": "JPEG"
+    },
+    {
+      "name": "46-formal-employee-portal.txt",
+      "sha256": "d33cc0ecf0ba7e40090120f1337ad35427eff24351252f15037f59f57dacf527",
+      "bytes": 9709,
+      "format": "UTF-8"
+    },
+    {
+      "name": "47-formal-employee-training-denied.png",
+      "sha256": "52b794dce198ff4dfc79d1f4cc505e8fb97c7c8bd961232be684ef6e5529de1b",
+      "bytes": 229626,
+      "format": "JPEG"
+    },
+    {
+      "name": "47-formal-employee-training-denied.txt",
+      "sha256": "d9469519222546fe6aa1b4a66344f133d9a3a6326857971bb80526426c02238b",
+      "bytes": 8979,
+      "format": "UTF-8"
+    },
+    {
+      "name": "48-formal-actual-size.txt",
+      "sha256": "08cd779f2c097ace11f6b95f13762d09df74608314d1698ad0dd10a27c8c2c2d",
+      "bytes": 3445,
+      "format": "UTF-8"
+    },
+    {
+      "name": "49-formal-admin-fresh-home.png",
+      "sha256": "e3a086f9204845c6142b47d2c9a0bf04438b063a067c6af529effaa0575ca6f7",
+      "bytes": 288825,
+      "format": "JPEG"
+    },
+    {
+      "name": "49-formal-admin-fresh-home.txt",
+      "sha256": "cea84725a1f36dec3b3990fce9fc81a01f47b325dc7161f5c26574f835ffb5dd",
+      "bytes": 10321,
+      "format": "UTF-8"
+    },
+    {
+      "name": "50-formal-admin-role-read.png",
+      "sha256": "d6a6e2dff48cb9a4bbca6e0b7eb627dee8400da5806fef035084798218e61b9e",
+      "bytes": 379819,
+      "format": "JPEG"
+    },
+    {
+      "name": "50-formal-admin-role-read.txt",
+      "sha256": "44ec31a1d4df16e9b261a6c211aa8e26e4f7fe99b1589fe8dcdb9b01c0ff5abb",
+      "bytes": 15648,
+      "format": "UTF-8"
+    },
+    {
+      "name": "51-formal-admin-user-read.png",
+      "sha256": "63fa4a422aa29188507612c14a82ad00a7de8ad14850c6d6aad5f21db24c9e9e",
+      "bytes": 405968,
+      "format": "JPEG"
+    },
+    {
+      "name": "51-formal-admin-user-read.txt",
+      "sha256": "3f8f369d875e259538c84eebd7030b250e59c7a77eccade742378eda630bece3",
+      "bytes": 11801,
+      "format": "UTF-8"
+    },
+    {
+      "name": "52-formal-admin-roster.png",
+      "sha256": "a23f0ae46c8e1c561e08e7ebd6a2e4b8240674891de8ac09ca5beb74ab416025",
+      "bytes": 327043,
+      "format": "JPEG"
+    },
+    {
+      "name": "52-formal-admin-roster.txt",
+      "sha256": "2d0e10d19ea760b68e4fc51ca7bf6f1dd53c0b009a65b5da0fbf22866f70dc81",
+      "bytes": 11572,
+      "format": "UTF-8"
+    },
+    {
+      "name": "53-formal-admin-contracts.png",
+      "sha256": "2dca88609f7f1080c9d3834969a84e289891bab1b8d46418641bd29495907cb6",
+      "bytes": 250297,
+      "format": "JPEG"
+    },
+    {
+      "name": "53-formal-admin-contracts.txt",
+      "sha256": "4365539129c5f61cb774c5820a007c18a09cdd34dda1e4e6f4f39bfbc6d204c8",
+      "bytes": 9707,
+      "format": "UTF-8"
+    },
+    {
+      "name": "54-formal-admin-payroll.png",
+      "sha256": "925ebfea91a840a216eac662b6717b45be5f8e611baa604f37cdb5597616ebfc",
+      "bytes": 408244,
+      "format": "JPEG"
+    },
+    {
+      "name": "54-formal-admin-payroll.txt",
+      "sha256": "2219e2ab20370572224f66b4af1e69aa4e253d490b1c747c78d0dae6b498e698",
+      "bytes": 9409,
+      "format": "UTF-8"
+    },
+    {
+      "name": "55-formal-admin-insurance.png",
+      "sha256": "0dc212de4f2329e29e8fa0753cc46bf43858c616f173209aa78b3c7a873ccf1a",
+      "bytes": 347364,
+      "format": "JPEG"
+    },
+    {
+      "name": "55-formal-admin-insurance.txt",
+      "sha256": "4c250f16475c42420577c6b89e55ba08ceaf33d884d5b5395306a0ede7448afc",
+      "bytes": 11770,
+      "format": "UTF-8"
+    },
+    {
+      "name": "56-formal-admin-training.png",
+      "sha256": "506155fc131fb4fdbe2362d242d437ae07571918795f085bceb777d793ab515c",
+      "bytes": 426078,
+      "format": "JPEG"
+    },
+    {
+      "name": "56-formal-admin-training.txt",
+      "sha256": "05ee67b8e3edc47fbb77cd14b6ea2dd531ea3cda883d9e9c1d34c73676b15fff",
+      "bytes": 13209,
+      "format": "UTF-8"
+    },
+    {
+      "name": "57-formal-admin-flow.png",
+      "sha256": "00645ea725d6ef0cdf67b1058434647797a87b1077bc6a5c648c944d1a65b5b6",
+      "bytes": 264633,
+      "format": "JPEG"
+    },
+    {
+      "name": "57-formal-admin-flow.txt",
+      "sha256": "698b6dcb9d504f76bb07236286bb1a22fec77b43532d071f31b07c9465517ae9",
+      "bytes": 9620,
+      "format": "UTF-8"
+    },
+    {
+      "name": "58-formal-admin-departments.png",
+      "sha256": "a758088894734c1fd1fba9cf7a5eae6d55bb2e8e2ec2c8cff3ec050e93a58c62",
+      "bytes": 308585,
+      "format": "JPEG"
+    },
+    {
+      "name": "58-formal-admin-departments.txt",
+      "sha256": "baf53f79b939d82ad3a0be98f48f66afe9774d802e49fa2986a75b5de85959b8",
+      "bytes": 11044,
+      "format": "UTF-8"
+    },
+    {
+      "name": "59-formal-admin-logged-out.png",
+      "sha256": "26513994b63e87d98944a5e46cde62503213d3bdfa9fa8903e65ca2840248b99",
+      "bytes": 195308,
+      "format": "JPEG"
+    },
+    {
+      "name": "59-formal-admin-logged-out.txt",
+      "sha256": "3eae88666cd4ec85a661a928459a5ef2aa7991681830b6d658562391c3869b78",
+      "bytes": 8384,
+      "format": "UTF-8"
+    }
+  ]
+}

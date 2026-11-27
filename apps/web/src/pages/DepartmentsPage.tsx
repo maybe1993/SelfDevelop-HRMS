@@ -1,3 +1,5 @@
+import { RoleAccessProvider } from '../components/RoleAccess'
+import { canAccess } from '../utils/role-access'
 /**
  * 组织架构页：部门树 + 新建部门。
  * 建部门时若挂到自己的下级会失败，后端返回可读文案，此处直接展示。
@@ -15,11 +17,12 @@ import {
 } from '../components/States'
 
 export default function DepartmentsPage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} read="department:read" permission="department:create"><DepartmentsContent user={user} /></RoleAccessProvider>
+}
+function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
   // W13 反馈⑪：员工角色只有 department:read 时不得新建/维护部门。
   // 此前按钮对所有人可见，员工点了才报 403——入口与权限必须一致。
-  const isSuper = !!user && (user.roles.includes('super_admin') || user.roles.includes('system_admin'))
-  const perms = user?.permissions ?? []
-  const canCreate = isSuper || perms.includes('department:create')
+  const canCreate = canAccess(user, 'department:create')
   const [rows, setRows] = useState<Department[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)

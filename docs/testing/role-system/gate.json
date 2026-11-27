@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "release": "roles-22da51b-20261127-r7",
+  "migration": "0046_exempt_daily_basis",
+  "images": {
+    "api": "sha256:e12aaa4d582ef31a260ee25148572963eaea2f0fb96581d8eaed22aa882f8514",
+    "web": "sha256:e95da0cd9c778d60e34c85836115f49ac0cb12fd9c8bf9df5851fbc876f1dcd6"
+  },
+  "runtime_files": 281,
+  "test_files": 138,
+  "backend_full": 1850,
+  "backend_modes": [
+    "development",
+    "production"
+  ],
+  "backend_role_specific": 46,
+  "frontend_full": 439,
+  "frontend_files": 51,
+  "frontend_role_specific": 33,
+  "static_files": 5,
+  "same_full_images_tested": true,
+  "backend_report_origin": "roles-22da51b-20261127-r6",
+  "frontend_report_origin": "roles-22da51b-20261127-r7"
+}

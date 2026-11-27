@@ -139,7 +139,7 @@ export const payrollApi = {
     }>(`/v1/payroll/schemes/${schemeId}/unpublish`),
 
   /* ---- 算薪任务 ---- */
-  calculate: (body: { scheme_id: number; period: string }) =>
+  calculate: (body: { scheme_id: number; period: string; employee_ids?: number[] }) =>
     api.post<{
       task_id: number
       period: string

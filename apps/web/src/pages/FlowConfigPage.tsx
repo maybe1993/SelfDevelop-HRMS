@@ -1,3 +1,5 @@
+import type { CurrentUser } from '../api/client'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess, RoleOnly } from '../components/RoleAccess'
 /**
  * 审批流程配置页（flow:read / flow:write 权限）—— P6 可视化配置。
  *
@@ -13,7 +15,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Alert, App, Button, Card, Drawer, Form, Input, InputNumber, Modal, Radio,
+  Alert, App, Card, Drawer, Form, Input, InputNumber, Radio,
   Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
@@ -86,9 +88,7 @@ const flowApi = {
   publish: (id: number) =>
     api.post<{ message: string }>(`/v1/flow/templates/${id}/publish`, {}),
   remove: (id: number) => api.delete<{ message: string }>(`/v1/flow/templates/${id}`),
-  employees: () => api.get<{ items: UserOption[] }>(
-    '/v1/rbac/users?page=1&page_size=100',
-  ),
+
 }
 
 const NODE_TYPE_LABEL: Record<string, { text: string; color: string }> = {
@@ -110,6 +110,7 @@ const STATUS_TAG: Record<string, { text: string; color: string }> = {
 function DesignerDrawer({
   templateId, onClose, onSaved,
 }: { templateId: number | null; onClose: () => void; onSaved: () => void }) {
+  const access = useRoleAccess()
   const [detail, setDetail] = useState<TemplateDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [nodes, setNodes] = useState<FlowNode[]>([])
@@ -145,15 +146,11 @@ function DesignerDrawer({
   useEffect(() => {
     if (templateId != null) {
       void load(templateId)
-      void (async () => {
+      if (access.can()) void (async () => {
         try {
-          const u = await flowApi.employees()
-          setUserOptions(u.items)
-          const r = await api.get<{ id: number; name: string; is_super: boolean }[]>('/v1/rbac/roles')
-          setRoleOptions(r.filter((x) => !x.is_super))
-          const pos = await api.get<{ id: number; name: string }[]>('/v1/hr/positions')
-          setPositionOptions(pos)
-        } catch { /* 下拉数据失败不阻塞 */ }
+          const options = await api.get<{users: UserOption[]; roles:{id:number;name:string}[];positions:{id:number;name:string}[]}>('/v1/flow/designer-options')
+          setUserOptions(options.users); setRoleOptions(options.roles); setPositionOptions(options.positions)
+        } catch { setUserOptions([]); setRoleOptions([]); setPositionOptions([]); toast.error('审批人员选项未读完整，请关闭后重试。') }
       })()
     }
   }, [templateId, load])
@@ -308,18 +305,18 @@ function DesignerDrawer({
 
   return (
     <Drawer
-      title={`流程设计：${detail?.name ?? ''}`}
+      title={`${access.can() ? '流程设计' : '查看流程'}：${detail?.name ?? ''}`}
       open={templateId != null}
       onClose={onClose}
       width={760}
       destroyOnClose
       extra={
         <Space>
-          <Button onClick={() => void saveDraft()}>保存草稿</Button>
-          <Button onClick={() => void validate()}>校验</Button>
-          <Button type="primary" icon={<RocketOutlined />} onClick={() => void publish()}>
+          <RoleButton onClick={() => void saveDraft()}>保存草稿</RoleButton>
+          <RoleButton onClick={() => void validate()}>校验</RoleButton>
+          <RoleButton type="primary" icon={<RocketOutlined />} onClick={() => void publish()}>
             发布
-          </Button>
+          </RoleButton>
         </Space>
       }
     >
@@ -337,7 +334,7 @@ function DesignerDrawer({
             />
           )}
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
+            <Input readOnly={!access.can()} value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
           </Space>
           {/* W12 用户反馈⑨：画布上直接新建/编辑/移动/删除，不再有下方列表 */}
           <FlowCanvas
@@ -352,14 +349,14 @@ function DesignerDrawer({
             }}
           />
           <div style={{ marginBottom: 12 }}>
-            <Button type="primary" ghost icon={<PlusOutlined />} onClick={() => { insertAtRef.current = nodes.length; openNewNode() }}>
+            <RoleButton type="primary" ghost icon={<PlusOutlined />} onClick={() => { insertAtRef.current = nodes.length; openNewNode() }}>
               添加节点
-            </Button>
+            </RoleButton>
           </div>
         </>
       )}
 
-      <Modal
+      <RoleModal
         title={editingNode ? '编辑节点' : '添加节点'}
         open={nodeModalOpen}
         onOk={() => void saveNode()}
@@ -543,15 +540,15 @@ function DesignerDrawer({
                                   options={branchTargetOptions}
                                 />
                               </Form.Item>
-                              <Button size="small" type="text" danger icon={<DeleteOutlined />}
+                              <RoleButton size="small" type="text" danger icon={<DeleteOutlined />}
                                 onClick={() => remove(field.name)} />
                             </Space>
                           ))}
-                          <Button size="small" icon={<PlusOutlined />}
+                          <RoleButton size="small" icon={<PlusOutlined />}
                             onClick={() => add({ expr: '', targets: [] })}
                             style={{ marginTop: 6 }}>
                             添加分支条件
-                          </Button>
+                          </RoleButton>
                         </div>
                       )}
                     </Form.List>
@@ -570,7 +567,7 @@ function DesignerDrawer({
             }}
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
     </Drawer>
   )
 }
@@ -758,7 +755,7 @@ function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr
                   size="small"
                   placeholder="值"
                 />
-                <Button
+                <RoleButton
                   size="small" type="text" danger icon={<DeleteOutlined />}
                   disabled={groups.length === 1 && g.rows.length === 1}
                   onClick={() => {
@@ -774,7 +771,7 @@ function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr
                 />
               </Space>
             ))}
-            <Button
+            <RoleButton
               size="small" icon={<PlusOutlined />}
               onClick={() => update(
                 groups.map((gg, i) => i === gi
@@ -784,11 +781,11 @@ function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr
               )}
             >
               添加条件（且）
-            </Button>
+            </RoleButton>
           </div>
         </div>
       ))}
-      <Button
+      <RoleButton
         size="small" icon={<PlusOutlined />}
         onClick={() => {
           update(
@@ -798,7 +795,7 @@ function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr
         }}
       >
         添加分组（默认或）
-      </Button>
+      </RoleButton>
     </div>
   )
 }
@@ -838,6 +835,7 @@ function NodeCard({
   onDelete: (id: string) => void
   onMove: (idx: number, dir: -1 | 1) => void
 }) {
+  const access = useRoleAccess()
   const meta = NODE_TYPE_LABEL[node.type] ?? { text: node.type, color: 'default' }
   const color = NODE_COLOR[node.type] ?? '#1677ff'
   const isBranch = node.type === 'condition'
@@ -861,7 +859,7 @@ function NodeCard({
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
       {/* 节点卡片 */}
       <div
-        onClick={() => onEdit(node)}
+        onClick={() => { if (access.can()) onEdit(node) }}
         style={{
           cursor: 'pointer',
           width: 300,
@@ -899,13 +897,13 @@ function NodeCard({
         {/* 操作条（hover 才出现） */}
         <div className="flow-node-actions" style={{ marginTop: 6, paddingLeft: 32 }}>
           <Space size={0}>
-            <Button size="small" type="text" icon={<EditOutlined />}
+            <RoleButton size="small" type="text" icon={<EditOutlined />}
               onClick={(e) => { e.stopPropagation(); onEdit(node) }} />
-            <Button size="small" type="text" icon={<ArrowUpOutlined />} disabled={idx === 0}
+            <RoleButton size="small" type="text" icon={<ArrowUpOutlined />} disabled={idx === 0}
               onClick={(e) => { e.stopPropagation(); onMove(idx, -1) }} />
-            <Button size="small" type="text" icon={<ArrowDownOutlined />} disabled={idx === total - 1}
+            <RoleButton size="small" type="text" icon={<ArrowDownOutlined />} disabled={idx === total - 1}
               onClick={(e) => { e.stopPropagation(); onMove(idx, 1) }} />
-            <Button size="small" type="text" danger icon={<DeleteOutlined />}
+            <RoleButton size="small" type="text" danger icon={<DeleteOutlined />}
               onClick={(e) => { e.stopPropagation(); onDelete(node.id) }} />
           </Space>
         </div>
@@ -1091,11 +1089,11 @@ function TreeCanvas({
                               : '无节点，直接结束'}
                           </Text>
                         )}
-                        <PlusCircleOutlined
+                        <RoleOnly><PlusCircleOutlined
                           title="在此分支添加节点（插入到条件节点之后）"
                           onClick={() => onInsertAfter(nodes.findIndex((x) => x.id === n.id))}
                           style={{ color: '#1677ff', cursor: 'pointer', fontSize: 16, marginTop: 6 }}
-                        />
+                        /></RoleOnly>
                       </div>
                     )
                   })}
@@ -1137,6 +1135,7 @@ function FlowCanvas({
   onInsertAfter: (idx: number) => void
 }) {
   const hideIds = inlinedIdsOf(nodes)
+  const access = useRoleAccess()
   return (
     <div
       className="flow-canvas"
@@ -1146,7 +1145,7 @@ function FlowCanvas({
       }}
     >
       <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        点节点编辑 · 节点间「＋」插入 · 条件分支按树状并列展示 · 结束节点自动生成
+        {access.can() ? '点节点编辑 · 节点间「＋」插入 · 条件分支按树状并列展示 · 结束节点自动生成' : '仅供查看审批步骤；如需修改，请联系审批流程管理员。'}
       </Text>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         {/* 发起节点（固定） */}
@@ -1189,7 +1188,7 @@ function ConnectorWithPlus({
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: 34, position: 'relative' }}
     >
       <div style={{ width: 2, flex: 1, background: '#d9d9d9' }} />
-      <PlusCircleOutlined
+      <RoleOnly><PlusCircleOutlined
         title="在此插入节点"
         onClick={onInsert}
         style={{
@@ -1197,7 +1196,7 @@ function ConnectorWithPlus({
           color: '#1677ff', cursor: 'pointer', fontSize: 17,
           background: '#fff', borderRadius: '50%', zIndex: 1,
         }}
-      />
+      /></RoleOnly>
     </div>
   )
 }
@@ -1219,7 +1218,13 @@ function AlertNote({ text, type = 'warning' }: { text: string; type?: 'warning' 
 
 /* ---------------- 页面 ---------------- */
 
-export default function FlowConfigPage() {
+export default function FlowConfigPage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} permission="flow:write" read="flow:read"><FlowConfigContent /></RoleAccessProvider>
+}
+
+function FlowConfigContent() {
+  const access = useRoleAccess()
+  const confirmations = useRoleConfirm()
   const [rows, setRows] = useState<TemplateItem[]>([])
   const [businessTypes, setBusinessTypes] = useState<{ value: string; label: string }[]>([])
   const [loading, setLoading] = useState(true)
@@ -1263,7 +1268,7 @@ export default function FlowConfigPage() {
   }
 
   const remove = async (t: TemplateItem) => {
-    Modal.confirm({
+    confirmations.confirm({
       title: `删除模板「${t.name}」？`,
       content: '仅草稿可删除；已发布模板请停用。',
       okText: '删除', okType: 'danger', cancelText: '取消',
@@ -1312,11 +1317,11 @@ export default function FlowConfigPage() {
       title: '操作', key: 'act', width: 230, fixed: 'right',
       render: (_, r) => (
         <Space size={4}>
-          <Button size="small" type="primary" icon={<EditOutlined />} onClick={() => setDesignId(r.id)}>
-            设计
-          </Button>
+          <RoleButton permission="flow:read" size="small" type="primary" icon={<EditOutlined />} onClick={() => setDesignId(r.id)}>
+            {access.can() ? '设计' : '查看'}
+          </RoleButton>
           {r.status !== 'published' && (
-            <Button size="small" danger onClick={() => void remove(r)}>删除</Button>
+            <RoleButton size="small" danger onClick={() => void remove(r)}>删除</RoleButton>
           )}
         </Space>
       ),
@@ -1330,10 +1335,10 @@ export default function FlowConfigPage() {
         description="为请假/加班/补卡/转正等 10 类业务配置可视化审批流。发布后员工发起申请即按流程流转。"
         extra={
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setCreateOpen(true) }}>
+            <RoleButton permission="flow:read" icon={<ReloadOutlined />} onClick={load}>刷新</RoleButton>
+            <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setCreateOpen(true) }}>
               新建流程模板
-            </Button>
+            </RoleButton>
           </Space>
         }
       />
@@ -1348,7 +1353,7 @@ export default function FlowConfigPage() {
             columns={columns}
             dataSource={rows}
             pagination={false}
-            locale={{ emptyText: '还没有流程模板，点击「新建流程模板」创建第一个审批流' }}
+            locale={{ emptyText: '还没有流程模板，请联系审批流程管理员配置。' }}
           />
         )}
       </Card>
@@ -1359,7 +1364,7 @@ export default function FlowConfigPage() {
         onClose={() => setCreateOpen(false)}
         width={460}
         destroyOnClose
-        extra={<Button type="primary" onClick={() => void submitCreate()}>创建</Button>}
+        extra={<RoleButton type="primary" onClick={() => void submitCreate()}>创建</RoleButton>}
       >
         <Alert
           type="info" showIcon style={{ marginBottom: 12 }}

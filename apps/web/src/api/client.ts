@@ -139,6 +139,7 @@ export interface LoginResult {
 }
 
 export interface CurrentUser {
+  is_super?: boolean
   must_change_password?: boolean
   user_id: number
   username: string

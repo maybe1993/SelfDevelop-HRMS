@@ -1,3 +1,4 @@
+import { canAccess } from '../utils/role-access'
 import type { CurrentUser } from '../api/client'
 import { SchedulePeriodWarnings } from '../components/SchedulePeriodWarnings'
 /**
@@ -944,8 +945,8 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
 }
 
 export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
-  const canCreateLeave = !!user && (user.roles.some(r => ['super_admin', 'system_admin'].includes(r)) || user.permissions.includes('leave:write'))
-  const canManageAttendance = !!user && (user.roles.some(r => ['super_admin', 'system_admin'].includes(r)) || user.permissions.includes('attendance:write'))
+  const canCreateLeave = canAccess(user, 'leave:write')
+  const canManageAttendance = canAccess(user, 'attendance:write')
   const [reloadKey, setReloadKey] = useState(0)
   const bump = () => setReloadKey((k) => k + 1)
 

@@ -1,3 +1,6 @@
+import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
+import type { CurrentUser } from '../api/client'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 培训管理页：课程 → 计划 → 报名 → 题库 → 组卷。
  *
@@ -9,8 +12,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Form, Input, InputNumber, Modal,
-  Radio, Segmented, Select, Space, Table, Tag, Typography,
+  Alert, App, Card, DatePicker, Form, Input, InputNumber, Radio, Segmented, Select, Space, Table, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined, FileTextOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -23,7 +25,7 @@ import {
   type TrainingEnrollment,
   type TrainingPlanList,
 } from '../api/training'
-import { orgApi, type Employee } from '../api/client'
+
 import {
   ErrorState, LoadingSkeleton, PageHeader,
 } from '../components/States'
@@ -38,7 +40,13 @@ const KINDS = [
   { value: 'true_false', label: '判断题', hasOptions: false },
 ]
 
-export default function TrainingPage() {
+export default function TrainingPage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} permission="training:write" read="training:read"><TrainingContent /></RoleAccessProvider>
+}
+
+function TrainingContent() {
+  const access = useRoleAccess()
+  const confirmations = useRoleConfirm()
   const [tab, setTab] = useState<string>('plans')
   const [courses, setCourses] = useState<TrainingCourse[]>([])
   const [plans, setPlans] = useState<TrainingPlanList[]>([])
@@ -71,13 +79,13 @@ export default function TrainingPage() {
   const [editingQuestion, setEditingQuestion] = useState<ExamQuestionItem | null>(null)
   const [enrollPlanId, setEnrollPlanId] = useState<number | null>(null)
   const [enrollments, setEnrollments] = useState<TrainingEnrollment[]>([])
-  const [employees, setEmployees] = useState<Employee[]>([])
+  const [employees, setEmployees] = useState<StaffOption[]>([])
   const [courseForm] = Form.useForm()
   const [planForm] = Form.useForm()
   const [questionForm] = Form.useForm()
   const [paperForm] = Form.useForm()
   const [enrollForm] = Form.useForm()
-  const { message: toast, modal } = App.useApp()
+  const { message: toast } = App.useApp()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -105,12 +113,10 @@ export default function TrainingPage() {
   }, [load])
 
   useEffect(() => {
-    if (enrollModal && employees.length === 0) {
-      orgApi.listEmployees({ page_size: 200 }).then((res) => {
-        setEmployees(res.items)
-      }).catch(() => undefined)
+    if (enrollModal && access.can() && employees.length === 0) {
+      loadStaffOptions('training').then(setEmployees).catch(() => { setEmployees([]); toast.error('人员名单未读完整，请关闭表单后重试。') })
     }
-  }, [enrollModal, employees.length])
+  }, [enrollModal, employees.length, toast])
 
   /* ---- 课程 ---- */
   const createCourse = async (values: Record<string, unknown>) => {
@@ -150,7 +156,7 @@ export default function TrainingPage() {
   }
 
   const publishCourse = (course: TrainingCourse) => {
-    modal.confirm({
+    confirmations.confirm({
       title: `发布课程「${course.name}」？`,
       content: '发布后才能创建培训计划。',
       okText: '发布',
@@ -257,7 +263,7 @@ export default function TrainingPage() {
   const recordResult = (enrollmentId: number, status: string) => {
     const needScore = status === 'completed'
     let scoreValue = 0
-    modal.confirm({
+    confirmations.confirm({
       title: needScore ? '记录成绩' : '确认记录？',
       content: needScore ? (
         <InputNumber
@@ -302,7 +308,7 @@ export default function TrainingPage() {
   }
 
   const removeCourse = (c: TrainingCourse) => {
-    modal.confirm({
+    confirmations.confirm({
       title: `删除课程「${c.name}」？`,
       content: '已有培训计划引用时将归档而非删除。',
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
@@ -330,7 +336,7 @@ export default function TrainingPage() {
   }
 
   const removePlan = (p: TrainingPlan) => {
-    modal.confirm({
+    confirmations.confirm({
       title: `删除计划「${p.title}」？`,
       content: '已有报名时将取消（cancelled）而非删除，报名历史保留。',
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
@@ -366,7 +372,7 @@ export default function TrainingPage() {
   }
 
   const removeQuestion = (q: ExamQuestionItem) => {
-    modal.confirm({
+    confirmations.confirm({
       title: '停用该题目？',
       content: '停用后不再进入新试卷；已有试卷保存时的内容不受影响。',
       okText: '停用', okButtonProps: { danger: true }, cancelText: '取消',
@@ -543,19 +549,19 @@ export default function TrainingPage() {
       title: '操作', width: 220,
       render: (_, c) => (
         <Space size={4}>
-          <Button size="small" type="link" onClick={() => openCourseEdit(c)}>编辑</Button>
+          <RoleButton size="small" type="link" onClick={() => openCourseEdit(c)}>编辑</RoleButton>
           {c.status === 'draft' && (
-            <Button size="small" onClick={() => publishCourse(c)}>发布</Button>
+            <RoleButton size="small" onClick={() => publishCourse(c)}>发布</RoleButton>
           )}
           {c.status === 'published' && (
-            <Button size="small" onClick={() => {
+            <RoleButton size="small" onClick={() => {
               setTab('plans')
               void openEnrollments(c.id)
             }}>
               报名管理
-            </Button>
+            </RoleButton>
           )}
-          <Button size="small" type="link" danger onClick={() => removeCourse(c)}>删除</Button>
+          <RoleButton size="small" type="link" danger onClick={() => removeCourse(c)}>删除</RoleButton>
         </Space>
       ),
     },
@@ -595,8 +601,8 @@ export default function TrainingPage() {
       title: '操作', key: 'actions', width: 120,
       render: (_, q) => (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => openQuestionEdit(q)}>编辑</Button>
-          <Button size="small" type="link" danger onClick={() => removeQuestion(q)}>停用</Button>
+          <RoleButton size="small" type="link" onClick={() => openQuestionEdit(q)}>编辑</RoleButton>
+          <RoleButton size="small" type="link" danger onClick={() => removeQuestion(q)}>停用</RoleButton>
         </Space>
       ),
     },
@@ -611,9 +617,9 @@ export default function TrainingPage() {
       title: '操作', width: 220,
       render: (_, e) => (
         <Space size={4}>
-          <Button size="small" onClick={() => recordResult(e.enrollment_id, 'attended')}>出勤</Button>
-          <Button size="small" type="primary" onClick={() => recordResult(e.enrollment_id, 'completed')}>完成+成绩</Button>
-          <Button size="small" danger onClick={() => recordResult(e.enrollment_id, 'absent')}>缺勤</Button>
+          <RoleButton size="small" onClick={() => recordResult(e.enrollment_id, 'attended')}>出勤</RoleButton>
+          <RoleButton size="small" type="primary" onClick={() => recordResult(e.enrollment_id, 'completed')}>完成+成绩</RoleButton>
+          <RoleButton size="small" danger onClick={() => recordResult(e.enrollment_id, 'absent')}>缺勤</RoleButton>
         </Space>
       ),
     },
@@ -664,15 +670,15 @@ export default function TrainingPage() {
       title: '操作', key: 'actions', width: 200,
       render: (_, p) => (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => openPlanEdit(p)}>编辑</Button>
+          <RoleButton size="small" type="link" onClick={() => openPlanEdit(p)}>编辑</RoleButton>
           {p.status === 'draft' && (
-            <Button size="small" type="link" onClick={() => void publishPlanApi(p.id)}>发布</Button>
+            <RoleButton size="small" type="link" onClick={() => void publishPlanApi(p.id)}>发布</RoleButton>
           )}
           {p.status === 'published' && (
-            <Button size="small" type="link" onClick={() => void openEnrollments(p.id)}>报名管理</Button>
+            <RoleButton permission="training:read" size="small" type="link" onClick={() => void openEnrollments(p.id)}>报名管理</RoleButton>
           )}
-          <Button size="small" type="link" onClick={() => openPaperLink(p)}>挂考试</Button>
-          <Button size="small" type="link" danger onClick={() => removePlan(p)}>删除</Button>
+          <RoleButton size="small" type="link" onClick={() => openPaperLink(p)}>挂考试</RoleButton>
+          <RoleButton size="small" type="link" danger onClick={() => removePlan(p)}>删除</RoleButton>
         </Space>
       ),
     },
@@ -726,31 +732,31 @@ export default function TrainingPage() {
         />
         {tab === 'plans' && (
           <>
-            <Button icon={<PlusOutlined />} onClick={() => setCourseModal(true)}>新建课程</Button>
-            <Button
+            <RoleButton icon={<PlusOutlined />} onClick={() => setCourseModal(true)}>新建课程</RoleButton>
+            <RoleButton
               icon={<PlusOutlined />}
               disabled={publishedCourses.length === 0}
               onClick={() => setPlanModal(true)}
             >
               排培训计划
-            </Button>
+            </RoleButton>
           </>
         )}
         {tab === 'questions' && (
           <>
-            <Button icon={<PlusOutlined />} onClick={() => setQuestionModal(true)}>录入题目</Button>
-            <Button
+            <RoleButton icon={<PlusOutlined />} onClick={() => setQuestionModal(true)}>录入题目</RoleButton>
+            <RoleButton
               icon={<FileTextOutlined />}
               disabled={questions.length === 0}
               onClick={() => setPaperModal(true)}
             >
               随机组卷
-            </Button>
+            </RoleButton>
           </>
         )}
         {tab === 'papers' && (
           <>
-            <Button
+            <RoleButton
               icon={<PlusOutlined />}
               disabled={questions.length === 0}
               onClick={() => {
@@ -759,17 +765,17 @@ export default function TrainingPage() {
               }}
             >
               新建固定试卷
-            </Button>
-            <Button
+            </RoleButton>
+            <RoleButton
               icon={<FileTextOutlined />}
               disabled={questions.length === 0}
               onClick={() => setPaperModal(true)}
             >
               随机组卷
-            </Button>
+            </RoleButton>
           </>
         )}
-        <Button icon={<ReloadOutlined />} onClick={load} />
+        <RoleButton permission="training:read" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
       {tab === 'plans' && (
@@ -834,7 +840,7 @@ export default function TrainingPage() {
                 title: '操作', key: 'act', width: 190,
                 render: (_, p: PaperListItem) => (
                   <Space size={0}>
-                    <Button
+                    <RoleButton permission="training:read"
                       size="small" type="link"
                       icon={<FileTextOutlined />}
                       onClick={async () => {
@@ -847,10 +853,10 @@ export default function TrainingPage() {
                       }}
                     >
                       查看
-                    </Button>
-                    <Button size="small" type="link" onClick={() => void openPaperEdit(p)}>
+                    </RoleButton>
+                    <RoleButton size="small" type="link" onClick={() => void openPaperEdit(p)}>
                       编辑
-                    </Button>
+                    </RoleButton>
                   </Space>
                 ),
               },
@@ -860,11 +866,11 @@ export default function TrainingPage() {
       )}
 
       {/* 试卷明细 Modal */}
-      <Modal
+      <RoleModal permission="training:read"
         title={paperDetail ? `试卷：${paperDetail.title}（组卷参考号：${paperDetail.seed}）` : '试卷'}
         open={paperDetail != null}
         onCancel={() => setPaperDetail(null)}
-        footer={<Button onClick={() => setPaperDetail(null)}>关闭</Button>}
+        footer={<RoleButton permission="training:read" onClick={() => setPaperDetail(null)}>关闭</RoleButton>}
         width={720}
       >
         {paperDetail && (
@@ -890,10 +896,10 @@ export default function TrainingPage() {
             )}
           </div>
         )}
-      </Modal>
+      </RoleModal>
 
       {/* 课程 Modal */}
-      <Modal
+      <RoleModal
         title={editingCourse ? `修改课程：${editingCourse.name}` : '新建课程'}
         open={courseModal}
         onCancel={() => { setCourseModal(false); setEditingCourse(null); courseForm.resetFields() }}
@@ -936,10 +942,10 @@ export default function TrainingPage() {
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* 计划 Modal */}
-      <Modal
+      <RoleModal
         title={editingPlan ? `修改计划：${editingPlan.title}` : '排培训计划'}
         open={planModal}
         onCancel={() => { setPlanModal(false); setEditingPlan(null); planForm.resetFields() }}
@@ -987,10 +993,10 @@ export default function TrainingPage() {
             </Form.Item>
           </Space>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* W13 反馈⑫：计划关联考试试卷 */}
-      <Modal
+      <RoleModal
         title={paperLinkPlan ? `为「${paperLinkPlan.title}」关联考试试卷` : '关联试卷'}
         open={paperLinkModal}
         onCancel={() => { setPaperLinkModal(false); setPaperLinkPlan(null) }}
@@ -1014,10 +1020,10 @@ export default function TrainingPage() {
             }))}
           />
         </Space>
-      </Modal>
+      </RoleModal>
 
       {/* 题目录入 */}
-      <Modal
+      <RoleModal
         title={editingQuestion ? `修改题目 #${editingQuestion.id}` : '录入题目'}
         open={questionModal}
         onCancel={() => { setQuestionModal(false); setEditingQuestion(null); questionForm.resetFields() }}
@@ -1100,10 +1106,10 @@ export default function TrainingPage() {
             />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* 组卷 */}
-      <Modal
+      <RoleModal
         title="随机组卷"
         open={paperModal}
         onCancel={() => setPaperModal(false)}
@@ -1136,10 +1142,10 @@ export default function TrainingPage() {
             </Form.Item>
           </Space>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* W14 反馈⑧：手动创建固定试卷（自选题单） */}
-      <Modal
+      <RoleModal
         title="新建固定试卷（自选题目）"
         open={paperManualModal}
         onCancel={() => setPaperManualModal(false)}
@@ -1172,10 +1178,10 @@ export default function TrainingPage() {
             />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* W14 反馈⑧：编辑试卷（改标题/换题，随机卷也可编辑） */}
-      <Modal
+      <RoleModal
         title={editingPaper ? `编辑试卷：${editingPaper.title}` : '编辑试卷'}
         open={paperEditModal}
         onCancel={() => { setPaperEditModal(false); setEditingPaper(null) }}
@@ -1206,17 +1212,17 @@ export default function TrainingPage() {
             />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* 报名管理 */}
-      <Modal
+      <RoleModal permission="training:read"
         title="报名与培训记录"
         open={enrollModal}
         onCancel={() => setEnrollModal(false)}
         footer={null}
         width={640}
       >
-        <Form form={enrollForm} layout="inline" onFinish={enrollEmployee} style={{ marginBottom: 12 }}>
+        {access.can() && <Form form={enrollForm} layout="inline" onFinish={enrollEmployee} style={{ marginBottom: 12 }}>
           <Form.Item name="employee_id" rules={[{ required: true, message: '选员工' }]}>
             <Select
               showSearch
@@ -1226,8 +1232,8 @@ export default function TrainingPage() {
               placeholder="选择员工报名"
             />
           </Form.Item>
-          <Button type="primary" htmlType="submit" loading={busy}>报名</Button>
-        </Form>
+          <RoleButton type="primary" htmlType="submit" loading={busy}>报名</RoleButton>
+        </Form>}
         <Table
           rowKey="enrollment_id"
           size="small"
@@ -1236,7 +1242,7 @@ export default function TrainingPage() {
           pagination={false}
           locale={{ emptyText: '还没有人报名' }}
         />
-      </Modal>
+      </RoleModal>
     </div>
   )
 }

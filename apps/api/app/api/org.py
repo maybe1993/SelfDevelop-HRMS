@@ -22,10 +22,11 @@ from app.api.deps import (
     Forbidden,
     NotFound,
     visible_departments,
+    load_subtree_department_ids,
 )
 from app.services.employee_access import employee_access
 from app.models.system import Department, Employee
-from app.services.org_tree import build_path, compute_level, would_create_cycle
+from app.services.org_tree import build_path, compute_level
 
 router = APIRouter(prefix="/api/v1", tags=["org"])
 
@@ -79,6 +80,8 @@ async def list_departments(db: DbSession, principal: CurrentPrincipal) -> list[D
     数据范围：无部门可见权限的用户只能看到自己的部门及下级；
     全公司范围/超级管理员看到全部。
     """
+    if not principal.has_permission("department:read"):
+        raise Forbidden("department:read")
     visible = await visible_departments(db, principal)
     stmt = select(Department).order_by(Department.level, Department.sort_no, Department.id)
     if visible is not None:
@@ -97,6 +100,9 @@ async def create_department(
     if not principal.has_permission("department:create"):
         raise Forbidden("department:create")
 
+    visible = await visible_departments(db, principal)
+    if visible is not None and (payload.parent_id is None or payload.parent_id not in visible):
+        raise NotFound("上级部门不存在或无权处理")
     parent = None
     level = 1
     parent_path = None
@@ -136,10 +142,22 @@ async def update_department(
     if not principal.has_permission("department:update"):
         raise Forbidden("department:update")
 
+    visible = await visible_departments(db, principal)
+    if visible is not None and department_id not in visible:
+        raise NotFound("部门不存在或无权访问")
     dept = await db.get(Department, department_id)
     if dept is None:
         raise NotFound("部门不存在或无权访问")
 
+    moving = payload.parent_id is not None and payload.parent_id != dept.parent_id
+    descendants = await load_subtree_department_ids(db, department_id) if moving else frozenset()
+    if moving:
+        if visible is not None and (payload.parent_id not in visible or not descendants.issubset(visible)):
+            raise NotFound("目标部门或下级部门不存在或无权处理")
+        if payload.parent_id in descendants:
+            raise NotFound("不能将部门移动到其下级部门中（会形成循环）")
+        if await db.get(Department, payload.parent_id) is None:
+            raise NotFound("目标上级部门不存在或无权处理")
     if payload.name is not None:
         dept.name = payload.name
     if payload.sort_no is not None:
@@ -153,10 +171,6 @@ async def update_department(
         if new_parent is None:
             raise NotFound("目标上级部门不存在")
 
-        # INV-001：把部门挂到自己的后代下会成环
-        descendants = await _load_descendant_ids(db, dept)
-        if would_create_cycle(dept.id, new_parent.id, descendants):
-            raise NotFound("不能将部门移动到其下级部门中（会形成循环）")
 
         dept.parent_id = new_parent.id
         dept.level = compute_level(new_parent.level)
@@ -169,38 +183,25 @@ async def update_department(
     return dept
 
 
-async def _load_descendant_ids(db, dept: Department) -> dict[int, set[int]]:
-    """取出某部门的所有后代 id（用于成环检测）。"""
-    if not dept.path:
-        return {}
-    from sqlalchemy import text
-
-    rows = await db.execute(
-        text("SELECT id FROM department WHERE path LIKE :p AND id <> :self_id"),
-        {"p": f"{dept.path}%", "self_id": dept.id},
-    )
-    return {dept.id: {r[0] for r in rows}}
-
-
 async def _cascade_path(db, dept: Department) -> None:
-    """移动部门后，级联更新其后代的 path/level。"""
-    from sqlalchemy import text
-
-    old_prefix_guess = dept.path
-    rows = (
-        await db.execute(
-            text("SELECT id, path, level FROM department WHERE path LIKE :p AND id <> :self_id"),
-            {"p": f"{old_prefix_guess}%", "self_id": dept.id},
-        )
-    ).all()
-    new_root_path = dept.path or ""
-    new_root_level = dept.level
-    for did, old_path, _lvl in rows:
-        suffix = (old_path or "")[len(old_prefix_guess or ""):]
-        await db.execute(
-            text("UPDATE department SET path = :p, level = :l WHERE id = :id"),
-            {"p": new_root_path + suffix, "l": new_root_level + suffix.count("/"), "id": did},
-        )
+    # 按真实的上下级关系更新，不能先改路径再按新路径寻找旧下级。
+    ids = await load_subtree_department_ids(db, dept.id)
+    rows = (await db.execute(select(Department).where(Department.id.in_(ids - {dept.id})))).scalars().all()
+    ready = {dept.id: dept}
+    pending = {row.id: row for row in rows}
+    while pending:
+        progress = False
+        for did, child in list(pending.items()):
+            parent = ready.get(child.parent_id)
+            if parent is None:
+                continue
+            child.path = build_path(child.id, parent.path)
+            child.level = compute_level(parent.level)
+            ready[did] = child
+            del pending[did]
+            progress = True
+        if not progress:
+            raise NotFound("部门上下级关系有误，请先核对组织架构")
 
 
 # ---------- 员工 ----------
@@ -278,3 +279,24 @@ async def get_employee(
     from app.services.permissions import filter_sensitive_fields
 
     return filter_sensitive_fields(data, principal)
+
+@router.get("/staff-options/{purpose}")
+async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal,
+                        page: int = Query(default=1, ge=1),
+                        page_size: int = Query(default=200, ge=1, le=200)) -> dict:
+    permissions = {"insurance": "insurance:write", "training": "training:write",
+                   "payroll": "payroll:calculate", "attendance": "attendance:write",
+                   "leave": "leave:write"}
+    permission = permissions.get(purpose)
+    if permission is None:
+        raise NotFound("人员选择用途不存在")
+    allowed = [permission]
+    if purpose == "attendance":
+        allowed = ["attendance:read", "attendance:write", "leave:read", "leave:write"]
+    if not any(principal.has_permission(code) for code in allowed):
+        raise Forbidden(permission)
+    access = await employee_access(db, principal)
+    query = select(Employee).where(access.predicate()).order_by(Employee.id)
+    total = (await db.execute(select(func.count(Employee.id)).where(access.predicate()))).scalar_one()
+    employees = (await db.execute(query.offset((page-1)*page_size).limit(page_size))).scalars().all()
+    return {"total": total, "items": [{"id": e.id, "employee_no": e.employee_no, "name": e.name} for e in employees]}

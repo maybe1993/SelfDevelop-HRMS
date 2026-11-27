@@ -2,15 +2,16 @@ import { createContext, useContext, useEffect, useMemo, useRef, type PropsWithCh
 import { App, Button, Modal, type ButtonProps, type ModalProps, type ModalFuncProps } from 'antd'
 import type { CurrentUser } from '../api/client'
 
+import { accessSignature } from '../utils/role-access'
+
 type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview'
 type Access = { can: (operation: Operation) => boolean }
 const Context = createContext<Access>({ can: () => false })
 
 export function AttendanceAccessProvider({ user, children }: PropsWithChildren<{ user?: CurrentUser | null }>) {
-  const signature = JSON.stringify([user?.user_id ?? null, [...(user?.roles ?? [])].sort(), [...(user?.permissions ?? [])].sort()])
+  const signature = accessSignature(user)
   const access = useMemo(() => {
-    const [, roles, permissions] = JSON.parse(signature) as [number | null, string[], string[]]
-    const admin = roles.some(r => ['super_admin', 'system_admin'].includes(r))
+    const [, admin, , permissions] = JSON.parse(signature) as [number | null, boolean, string[], string[]]
     const write = admin || permissions.includes('attendance:write')
     const calculate = write && (admin || permissions.includes('attendance:calculate'))
     const importData = admin || permissions.includes('attendance:import')

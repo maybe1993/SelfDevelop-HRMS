@@ -7,7 +7,7 @@ import { schedulingApi, type Shift } from '../api/scheduling'
 import { attendanceImportApi, type PrecheckResult } from '../api/attendance'
 import type { CurrentUser } from '../api/client'
 vi.mock('../components/AttendanceCapabilityNotice',()=>({AttendanceCapabilityNotice:()=>null}))
-const user=(permissions:string[],roles:string[]=[]):CurrentUser=>({user_id:1,username:'合成账号',employee_id:null,permissions,roles})
+const user=(permissions:string[],roles:string[]=[]):CurrentUser=>({is_super: roles.length > 0, user_id:1,username:'合成账号',employee_id:null,permissions,roles})
 const writer=user(['attendance:read','attendance:write'])
 const importer=user(['attendance:import'])
 const reader=user(['attendance:read'])

@@ -1,3 +1,5 @@
+import type { CurrentUser } from '../api/client'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
 /**
  * 人事花名册页（增强版）。
  *
@@ -11,8 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Descriptions, Drawer, Form, Input, Modal,
-  Select, Space, Spin, Table, Tag, Tooltip, Typography,
+  Alert, App, Card, DatePicker, Descriptions, Drawer, Form, Input, Select, Space, Spin, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import {
   ExclamationCircleOutlined, ReloadOutlined, UserAddOutlined,
@@ -110,11 +111,11 @@ function EmployeeDetailDrawer({
       destroyOnClose
       extra={
         detail && !editing ? (
-          <Button type="primary" onClick={startEdit}>编辑档案</Button>
+          <RoleButton type="primary" onClick={startEdit}>编辑档案</RoleButton>
         ) : detail ? (
           <Space>
-            <Button onClick={() => setEditing(false)}>取消</Button>
-            <Button type="primary" onClick={() => void submitProfile()}>保存</Button>
+            <RoleButton onClick={() => setEditing(false)}>取消</RoleButton>
+            <RoleButton type="primary" onClick={() => void submitProfile()}>保存</RoleButton>
           </Space>
         ) : null
       }
@@ -202,7 +203,12 @@ function EmployeeDetailDrawer({
 
 /* ---------------- 花名册页 ---------------- */
 
-export default function HrRosterPage() {
+export default function HrRosterPage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} permission="employee:write" read="employee:read"><HrRosterContent /></RoleAccessProvider>
+}
+
+function HrRosterContent() {
+  const confirmations = useRoleConfirm()
   const [rows, setRows] = useState<RosterItem[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -221,7 +227,7 @@ export default function HrRosterPage() {
   const [detailId, setDetailId] = useState<number | null>(null)
   const [lifeForm] = Form.useForm()
   const [hireForm] = Form.useForm()
-  const { message, modal } = App.useApp()
+  const { message } = App.useApp()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -284,7 +290,7 @@ export default function HrRosterPage() {
   const openLifecycle = (row: RosterItem, action: LifecycleAction) => {
     const meta = ACTION_META[action]
     if (meta.danger) {
-      modal.confirm({
+      confirmations.confirm({
         ...confirmDanger({
           title: `确认办理${meta.text}？`,
           content: `该操作会变更「${row.name}」的在职状态，且不可撤销。如为误操作请联系管理员恢复。`,
@@ -414,14 +420,14 @@ export default function HrRosterPage() {
         const actions = availableActions(r.status)
         return (
           <Space size={0} wrap>
-            <Button
+            <RoleButton permission="employee:read"
               size="small" type="link" icon={<EyeOutlined />}
               onClick={() => setDetailId(r.id)}
             >
               详情
-            </Button>
+            </RoleButton>
             {actions.map((a) => (
-              <Button
+              <RoleButton
                 key={a}
                 size="small"
                 type="link"
@@ -429,7 +435,7 @@ export default function HrRosterPage() {
                 onClick={() => openLifecycle(r, a)}
               >
                 {ACTION_META[a].text}
-              </Button>
+              </RoleButton>
             ))}
           </Space>
         )
@@ -444,12 +450,12 @@ export default function HrRosterPage() {
         description="显示司龄与合同剩余天数等常用信息。转正、调动和离职操作会记入员工档案，提交后不能直接撤销。"
         extra={
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={() => void load()}>
+            <RoleButton permission="employee:read" icon={<ReloadOutlined />} onClick={() => void load()}>
               刷新
-            </Button>
-            <Button type="primary" icon={<UserAddOutlined />} onClick={() => setHireModal(true)}>
+            </RoleButton>
+            <RoleButton type="primary" icon={<UserAddOutlined />} onClick={() => setHireModal(true)}>
               办理入职
-            </Button>
+            </RoleButton>
           </Space>
         }
       />
@@ -507,7 +513,7 @@ export default function HrRosterPage() {
             style={{ width: 180 }}
             options={departments.map((d) => ({ value: d.id, label: d.name }))}
           />
-          <Button onClick={resetFilters}>重置</Button>
+          <RoleButton permission="employee:read" onClick={resetFilters}>重置</RoleButton>
         </Space>
       </Card>
 
@@ -542,7 +548,7 @@ export default function HrRosterPage() {
       />
 
       {/* 生命周期操作 */}
-      <Modal
+      <RoleModal
         title={lifecycleTarget ? `${ACTION_META[lifecycleTarget.action]}：${lifecycleTarget.row.name}` : ''}
         open={lifecycleTarget !== null}
         onCancel={() => setLifecycleTarget(null)}
@@ -604,10 +610,10 @@ export default function HrRosterPage() {
             <Input.TextArea rows={3} maxLength={500} showCount placeholder="将记入员工档案" />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* 入职 */}
-      <Modal
+      <RoleModal
         title="办理入职"
         open={hireModal}
         onCancel={() => setHireModal(false)}
@@ -650,7 +656,7 @@ export default function HrRosterPage() {
             <Select allowClear options={positions.map((p) => ({ value: p.id, label: p.name }))} />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
     </Space>
   )
 }

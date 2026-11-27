@@ -1,3 +1,6 @@
+import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
+import type { CurrentUser } from '../api/client'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
 /**
  * 社保福利页（HR 端）：参保地政策 → 员工参保 → 月度预览。
  *
@@ -8,8 +11,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, App, Button, Card, DatePicker, Form, Input, InputNumber,
-  Modal, Segmented, Select, Space, Table, Tag, Typography,
+  Alert, App, Card, DatePicker, Form, Input, InputNumber,
+  Segmented, Select, Space, Table, Tag, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -20,7 +23,7 @@ import {
   type InsurancePreviewRow,
   type SiPolicy,
 } from '../api/insurance'
-import { orgApi, type Employee } from '../api/client'
+
 import {
   ErrorState, LoadingSkeleton, PageHeader,
 } from '../components/States'
@@ -36,11 +39,16 @@ const KINDS = [
   { kind: 'housing', label: '公积金', er: '0.07', erp: '0.07' },
 ]
 
-export default function InsurancePage() {
+export default function InsurancePage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} permission="insurance:write" read="insurance:read"><InsuranceContent /></RoleAccessProvider>
+}
+
+function InsuranceContent() {
+  const confirmations = useRoleConfirm()
   const [tab, setTab] = useState<string>('preview')
   const [policies, setPolicies] = useState<SiPolicy[]>([])
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
-  const [employees, setEmployees] = useState<Employee[]>([])
+  const [employees, setEmployees] = useState<StaffOption[]>([])
   const [preview, setPreview] = useState<InsurancePreviewRow[]>([])
   const [period, setPeriod] = useState<string>(() => {
     const d = new Date()
@@ -54,7 +62,7 @@ export default function InsurancePage() {
   const [enrollModal, setEnrollModal] = useState(false)
   const [policyForm] = Form.useForm()
   const [enrollForm] = Form.useForm()
-  const { message: toast, modal } = App.useApp()
+  const { message: toast } = App.useApp()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -82,11 +90,9 @@ export default function InsurancePage() {
 
   useEffect(() => {
     if (enrollModal && employees.length === 0) {
-      orgApi.listEmployees({ page_size: 200 }).then((res) => {
-        setEmployees(res.items)
-      }).catch(() => undefined)
+      loadStaffOptions('insurance').then(setEmployees).catch(() => { setEmployees([]); toast.error('人员名单未读完整，请关闭表单后重试。') })
     }
-  }, [enrollModal, employees.length])
+  }, [enrollModal, employees.length, toast])
 
   /* ---- 政策创建：模板起底 ---- */
   const openPolicyModal = () => {
@@ -119,7 +125,7 @@ export default function InsurancePage() {
   }
 
   const removePolicy = (p: SiPolicy) => {
-    modal.confirm({
+    confirmations.confirm({
       title: `删除政策「${p.name}」？`,
       content: '被员工参保引用时无法删除，可改为停用。',
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
@@ -201,7 +207,7 @@ export default function InsurancePage() {
   }
 
   const closeEnrollment = (row: Enrollment) => {
-    modal.confirm({
+    confirmations.confirm({
       title: `结束「${row.employee_name}」的参保？`,
       content: (
         <Space direction="vertical" size={4}>
@@ -252,8 +258,8 @@ export default function InsurancePage() {
       title: '操作', key: 'actions', width: 140,
       render: (_, r) => (
         <Space size={0}>
-          <Button size="small" type="link" onClick={() => openPolicyEdit(r)}>编辑</Button>
-          <Button size="small" type="link" danger onClick={() => removePolicy(r)}>删除</Button>
+          <RoleButton size="small" type="link" onClick={() => openPolicyEdit(r)}>编辑</RoleButton>
+          <RoleButton size="small" type="link" danger onClick={() => removePolicy(r)}>删除</RoleButton>
         </Space>
       ),
     },
@@ -273,9 +279,9 @@ export default function InsurancePage() {
       title: '操作', width: 100,
       render: (_, r) =>
         r.effective_to === null ? (
-          <Button size="small" danger onClick={() => closeEnrollment(r)}>
+          <RoleButton size="small" danger onClick={() => closeEnrollment(r)}>
             结束参保
-          </Button>
+          </RoleButton>
         ) : (
           <Text type="secondary">已结束</Text>
         ),
@@ -364,13 +370,13 @@ export default function InsurancePage() {
             { value: 'policies', label: '参保地政策' },
           ]}
         />
-        <Button icon={<PlusOutlined />} onClick={openPolicyModal}>
+        <RoleButton icon={<PlusOutlined />} onClick={openPolicyModal}>
           新建政策版本
-        </Button>
-        <Button icon={<PlusOutlined />} onClick={() => setEnrollModal(true)}>
+        </RoleButton>
+        <RoleButton icon={<PlusOutlined />} onClick={() => setEnrollModal(true)}>
           员工参保
-        </Button>
-        <Button icon={<ReloadOutlined />} onClick={load} />
+        </RoleButton>
+        <RoleButton permission="insurance:read" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
       {tab === 'preview' && (
@@ -455,7 +461,7 @@ export default function InsurancePage() {
         </Card>
       )}
 
-      <Modal
+      <RoleModal
         title={editingPolicy ? `修改政策：${editingPolicy.name}` : '新建参保地政策版本'}
         open={policyModal}
         onCancel={() => { setPolicyModal(false); setEditingPolicy(null); policyForm.resetFields() }}
@@ -539,9 +545,9 @@ export default function InsurancePage() {
             )}
           </Form.List>
         </Form>
-      </Modal>
+      </RoleModal>
 
-      <Modal
+      <RoleModal
         title="员工参保"
         open={enrollModal}
         onCancel={() => setEnrollModal(false)}
@@ -594,7 +600,7 @@ export default function InsurancePage() {
             <InputNumber min={1} style={{ width: '100%' }} placeholder="如 8000" />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
     </div>
   )
 }

@@ -1,0 +1,1224 @@
+{
+  "scope": "remaining modules and existing role/login/self-service gates",
+  "review": "static inventory plus full regression and targeted real-login tests; not a substitute for real business acceptance",
+  "endpoints": [
+    {
+      "module": "org",
+      "function": "list_departments",
+      "method": "GET",
+      "path": "/departments",
+      "direct_checks": [
+        "department:read"
+      ],
+      "helpers": [
+        "visible_departments"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "create_department",
+      "method": "POST",
+      "path": "/departments",
+      "direct_checks": [
+        "department:create"
+      ],
+      "helpers": [
+        "visible_departments"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "update_department",
+      "method": "PATCH",
+      "path": "/departments/{department_id}",
+      "direct_checks": [
+        "department:update"
+      ],
+      "helpers": [
+        "visible_departments"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "list_employees",
+      "method": "GET",
+      "path": "/employees",
+      "direct_checks": [
+        "employee:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "get_employee",
+      "method": "GET",
+      "path": "/employees/{employee_id}",
+      "direct_checks": [
+        "employee:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "staff_options",
+      "method": "GET",
+      "path": "/staff-options/{purpose}",
+      "direct_checks": [],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "list_positions",
+      "method": "GET",
+      "path": "/hr/positions",
+      "direct_checks": [
+        "employee:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "hr",
+      "function": "create_position",
+      "method": "POST",
+      "path": "/hr/positions",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "roster",
+      "method": "GET",
+      "path": "/hr/roster",
+      "direct_checks": [
+        "employee:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "create_employee",
+      "method": "POST",
+      "path": "/hr/employees",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "employee_detail",
+      "method": "GET",
+      "path": "/hr/employees/{employee_id}",
+      "direct_checks": [
+        "employee:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "upsert_profile",
+      "method": "PUT",
+      "path": "/hr/employees/{employee_id}/profile",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "employee_lifecycle",
+      "method": "POST",
+      "path": "/hr/employees/{employee_id}/lifecycle",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "list_expiring_contracts",
+      "method": "GET",
+      "path": "/hr/contracts/expiring",
+      "direct_checks": [
+        "employee:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "create_contract",
+      "method": "POST",
+      "path": "/hr/contracts",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "list_contracts",
+      "method": "GET",
+      "path": "/hr/contracts",
+      "direct_checks": [
+        "employee:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "update_contract",
+      "method": "PUT",
+      "path": "/hr/contracts/{contract_id}",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "renew_contract",
+      "method": "POST",
+      "path": "/hr/contracts/{contract_id}/renew",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "terminate_contract",
+      "method": "POST",
+      "path": "/hr/contracts/{contract_id}/terminate",
+      "direct_checks": [
+        "employee:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "upsert_salary_profile",
+      "method": "PUT",
+      "path": "/hr/employees/{employee_id}/salary-profile",
+      "direct_checks": [
+        "salary:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "list_schemes",
+      "method": "GET",
+      "path": "/payroll/schemes",
+      "direct_checks": [
+        "payroll:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "list_scheme_items",
+      "method": "GET",
+      "path": "/payroll/schemes/{scheme_id}/items",
+      "direct_checks": [
+        "payroll:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "validate_scheme",
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/validate",
+      "direct_checks": [
+        "payroll:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "publish_scheme",
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/publish",
+      "direct_checks": [
+        "payroll:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "unpublish_scheme",
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/unpublish",
+      "direct_checks": [
+        "payroll:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "create_scheme",
+      "method": "POST",
+      "path": "/payroll/schemes",
+      "direct_checks": [
+        "payroll:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "create_salary_item",
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/items",
+      "direct_checks": [
+        "payroll:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "variable_catalog",
+      "method": "GET",
+      "path": "/payroll/variable-catalog",
+      "direct_checks": [
+        "payroll:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "update_salary_item",
+      "method": "PUT",
+      "path": "/payroll/schemes/{scheme_id}/items/{item_id}",
+      "direct_checks": [
+        "payroll:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "delete_salary_item",
+      "method": "DELETE",
+      "path": "/payroll/schemes/{scheme_id}/items/{item_id}",
+      "direct_checks": [
+        "payroll:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "calculate",
+      "method": "POST",
+      "path": "/payroll/calculate",
+      "direct_checks": [
+        "payroll:calculate"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "lock_task",
+      "method": "POST",
+      "path": "/payroll/tasks/{task_id}/lock",
+      "direct_checks": [
+        "payroll:lock"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "create_adjustment",
+      "method": "POST",
+      "path": "/payroll/details/{detail_id}/adjustments",
+      "direct_checks": [
+        "payroll:adjust"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "get_detail",
+      "method": "GET",
+      "path": "/payroll/details/{detail_id}",
+      "direct_checks": [
+        "payroll:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "list_tasks",
+      "method": "GET",
+      "path": "/payroll/tasks",
+      "direct_checks": [
+        "payroll:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "issue_payslip",
+      "method": "POST",
+      "path": "/payroll/details/{detail_id}/payslip",
+      "direct_checks": [
+        "payroll:issue_payslip"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "issue_task_payslips",
+      "method": "POST",
+      "path": "/payroll/tasks/{task_id}/issue-payslips",
+      "direct_checks": [
+        "payroll:issue_payslip"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "my_payslips",
+      "method": "GET",
+      "path": "/payroll/my/payslips",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "my_payslip_detail",
+      "method": "GET",
+      "path": "/payroll/my/payslips/{detail_id}",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "acknowledge_payslip",
+      "method": "POST",
+      "path": "/payroll/my/payslips/{detail_id}/acknowledge",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "list_policies",
+      "method": "GET",
+      "path": "/insurance/policies",
+      "direct_checks": [
+        "insurance:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "create_policy",
+      "method": "POST",
+      "path": "/insurance/policies",
+      "direct_checks": [
+        "insurance:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "update_policy",
+      "method": "PUT",
+      "path": "/insurance/policies/{policy_id}",
+      "direct_checks": [
+        "insurance:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "delete_policy",
+      "method": "DELETE",
+      "path": "/insurance/policies/{policy_id}",
+      "direct_checks": [
+        "insurance:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "list_enrollments",
+      "method": "GET",
+      "path": "/insurance/enrollments",
+      "direct_checks": [
+        "insurance:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "insurance",
+      "function": "create_enrollment",
+      "method": "POST",
+      "path": "/insurance/enrollments",
+      "direct_checks": [
+        "insurance:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "insurance",
+      "function": "close_enrollment",
+      "method": "POST",
+      "path": "/insurance/enrollments/{enrollment_id}/close",
+      "direct_checks": [
+        "insurance:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "insurance",
+      "function": "preview_month",
+      "method": "POST",
+      "path": "/insurance/preview",
+      "direct_checks": [
+        "insurance:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "list_courses",
+      "method": "GET",
+      "path": "/training/courses",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "list_plans",
+      "method": "GET",
+      "path": "/training/plans",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "create_course",
+      "method": "POST",
+      "path": "/training/courses",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "publish_course",
+      "method": "POST",
+      "path": "/training/courses/{course_id}/publish",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_course",
+      "method": "PUT",
+      "path": "/training/courses/{course_id}",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "delete_course",
+      "method": "DELETE",
+      "path": "/training/courses/{course_id}",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_plan",
+      "method": "PUT",
+      "path": "/training/plans/{plan_id}",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "delete_plan",
+      "method": "DELETE",
+      "path": "/training/plans/{plan_id}",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_question",
+      "method": "PUT",
+      "path": "/training/questions/{question_id}",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "delete_question",
+      "method": "DELETE",
+      "path": "/training/questions/{question_id}",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "create_plan",
+      "method": "POST",
+      "path": "/training/plans",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "publish_plan",
+      "method": "POST",
+      "path": "/training/plans/{plan_id}/publish",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "enroll",
+      "method": "POST",
+      "path": "/training/plans/{plan_id}/enroll",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "list_enrollments",
+      "method": "GET",
+      "path": "/training/plans/{plan_id}/enrollments",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "record_result",
+      "method": "POST",
+      "path": "/training/enrollments/{enrollment_id}/record",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "create_question",
+      "method": "POST",
+      "path": "/training/questions",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "list_questions",
+      "method": "GET",
+      "path": "/training/questions",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "generate_paper_api",
+      "method": "POST",
+      "path": "/training/papers/generate",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "create_paper_manual",
+      "method": "POST",
+      "path": "/training/papers/manual",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_paper",
+      "method": "PUT",
+      "path": "/training/papers/{paper_id}",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "get_paper",
+      "method": "GET",
+      "path": "/training/papers/{paper_id}",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "list_papers",
+      "method": "GET",
+      "path": "/training/papers",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "set_plan_paper",
+      "method": "PUT",
+      "path": "/training/plans/{plan_id}/paper",
+      "direct_checks": [
+        "training:write"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "training",
+      "function": "get_plan_paper",
+      "method": "GET",
+      "path": "/training/plans/{plan_id}/exam-paper",
+      "direct_checks": [
+        "training:read"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "flow",
+      "function": "list_business_types",
+      "method": "GET",
+      "path": "/business-types",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_read"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "list_templates",
+      "method": "GET",
+      "path": "/templates",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_read"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "create_template",
+      "method": "POST",
+      "path": "/templates",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "get_template",
+      "method": "GET",
+      "path": "/templates/{template_id}",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_read"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "update_template",
+      "method": "PUT",
+      "path": "/templates/{template_id}",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "validate_template",
+      "method": "POST",
+      "path": "/templates/{template_id}/validate",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "publish_template",
+      "method": "POST",
+      "path": "/templates/{template_id}/publish",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "delete_template",
+      "method": "DELETE",
+      "path": "/templates/{template_id}",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "list_instances",
+      "method": "GET",
+      "path": "/instances",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_read",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "terminate_instance",
+      "method": "POST",
+      "path": "/instances/{instance_id}/terminate",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_write",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "designer_options",
+      "method": "GET",
+      "path": "/designer-options",
+      "direct_checks": [],
+      "helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_permission_catalog",
+      "method": "GET",
+      "path": "/rbac/permissions",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_roles",
+      "method": "GET",
+      "path": "/rbac/roles",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "create_role",
+      "method": "POST",
+      "path": "/rbac/roles",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "update_role",
+      "method": "PATCH",
+      "path": "/rbac/roles/{role_id}",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "grant_role_permissions",
+      "method": "POST",
+      "path": "/rbac/roles/{role_id}/permissions",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_users",
+      "method": "GET",
+      "path": "/rbac/users",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "create_user",
+      "method": "POST",
+      "path": "/rbac/users",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "update_user",
+      "method": "PATCH",
+      "path": "/rbac/users/{user_id}",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "match_employee_accounts",
+      "method": "POST",
+      "path": "/rbac/users/match-employees",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_data_scopes",
+      "method": "GET",
+      "path": "/rbac/data-scopes",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "account_employee_options",
+      "method": "GET",
+      "path": "/rbac/employees",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "role_department_options",
+      "method": "GET",
+      "path": "/rbac/departments",
+      "direct_checks": [],
+      "helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "auth",
+      "function": "login",
+      "method": "POST",
+      "path": "/login",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "logout",
+      "method": "POST",
+      "path": "/logout",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "change_password",
+      "method": "POST",
+      "path": "/change-password",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "me",
+      "method": "GET",
+      "path": "/me",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "employee",
+      "function": "my_attendance_summary",
+      "method": "GET",
+      "path": "/attendance/summary",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_makeup_hints",
+      "method": "GET",
+      "path": "/makeup-hints",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "create_request",
+      "method": "POST",
+      "path": "/requests",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_requests",
+      "method": "GET",
+      "path": "/requests",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_request_detail",
+      "method": "GET",
+      "path": "/requests/{instance_id}",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_todo",
+      "method": "GET",
+      "path": "/todo",
+      "direct_checks": [
+        "portal:access"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "employee",
+      "function": "act_on_todo",
+      "method": "POST",
+      "path": "/todo/{node_id}/act",
+      "direct_checks": [
+        "portal:access"
+      ],
+      "helpers": []
+    },
+    {
+      "module": "employee",
+      "function": "withdraw_request",
+      "method": "POST",
+      "path": "/requests/{instance_id}/withdraw",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "employee",
+      "function": "urge_request",
+      "method": "POST",
+      "path": "/requests/{instance_id}/urge",
+      "direct_checks": [],
+      "helpers": []
+    },
+    {
+      "module": "employee",
+      "function": "resubmit_request",
+      "method": "POST",
+      "path": "/requests/{instance_id}/resubmit",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_contracts",
+      "method": "GET",
+      "path": "/contracts",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_training",
+      "method": "GET",
+      "path": "/training",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "training_catalog",
+      "method": "GET",
+      "path": "/training/catalog",
+      "direct_checks": [
+        "portal:access"
+      ],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "self_enroll",
+      "method": "POST",
+      "path": "/training/catalog/{plan_id}/self-enroll",
+      "direct_checks": [
+        "portal:access"
+      ],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "get_my_exam",
+      "method": "GET",
+      "path": "/training/catalog/{plan_id}/exam",
+      "direct_checks": [
+        "portal:access"
+      ],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "submit_my_exam",
+      "method": "POST",
+      "path": "/training/catalog/{plan_id}/exam/submit",
+      "direct_checks": [
+        "portal:access"
+      ],
+      "helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_public_outing_source",
+      "method": "GET",
+      "path": "/requests/{instance_id}/public-outing-source",
+      "direct_checks": [],
+      "helpers": [
+        "_require_employee"
+      ]
+    }
+  ]
+}

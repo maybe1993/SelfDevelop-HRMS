@@ -6,7 +6,7 @@ import { scheduleApi } from '../api/schedule'
 import type { CurrentUser } from '../api/client'
 vi.mock('../components/SchedulePeriodWarnings', () => ({ SchedulePeriodWarnings: () => null }))
 vi.mock('../components/ScheduleWeeklyWarnings', () => ({ ScheduleWeeklyWarnings: () => null }))
-const user = (permissions: string[], roles: string[] = []): CurrentUser => ({user_id: 1, username: 'test', employee_id: 3, roles, permissions})
+const user = (permissions: string[], roles: string[] = []): CurrentUser => ({is_super: roles.length > 0, user_id: 1, username: 'test', employee_id: 3, roles, permissions})
 beforeEach(() => {
   vi.spyOn(scheduleApi, 'listSchedule').mockResolvedValue({items: []})
   vi.spyOn(scheduleApi, 'employees').mockResolvedValue({total: 0, items: []})

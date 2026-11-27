@@ -463,3 +463,17 @@ def _instance_scope(access):
     # 只信创建申请时由服务器写入的员工快照；历史缺失身份时不猜测。
     return FlowInstance.form_snapshot['applicant_employee_id'].as_string().in_(
         select(cast(Employee.id, String)).where(access.predicate()))
+
+
+@router.get("/designer-options")
+async def designer_options(db: DbSession, principal: CurrentPrincipal) -> dict:
+    """流程配置所需的选项，不返回账号权限、登录记录或人事档案。"""
+    _require_flow_write(principal)
+    from app.models.system import User, Role
+    from app.models.hr import Position
+    users = (await db.execute(select(User).where(User.status == "active").order_by(User.id))).scalars().all()
+    roles = (await db.execute(select(Role).where(Role.status == "active", Role.is_super.is_(False)).order_by(Role.id))).scalars().all()
+    positions = (await db.execute(select(Position).order_by(Position.id))).scalars().all()
+    return {"users": [{"id": u.id, "username": u.username, "display_name": u.display_name} for u in users],
+            "roles": [{"id": r.id, "name": r.name} for r in roles],
+            "positions": [{"id": p.id, "name": p.name} for p in positions]}

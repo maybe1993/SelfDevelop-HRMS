@@ -36,7 +36,7 @@ it.each([
  ['管理员',[],['super_admin'],true,true],
 ] as const)('加班规则存档权限分别核对：%s',async(_,permissions,roles,save,execute)=>{
  vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离规则存档',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64),consumer_state:'preview_only',execution_event_id:0}])
- render(<App><AttendanceAccessProvider user={{...writer,permissions:[...permissions],roles:[...roles]}}><RuleVersionPanel sources={[]} employees={[]}/></AttendanceAccessProvider></App>)
+ render(<App><AttendanceAccessProvider user={{...writer,permissions:[...permissions],roles:[...roles],is_super:roles.length > 0}}><RuleVersionPanel sources={[]} employees={[]}/></AttendanceAccessProvider></App>)
  await screen.findByText('隔离规则存档')
  expect(!!screen.queryByRole('button',{name:'保存规则存档'})).toBe(save)
  expect(!!screen.queryByRole('button',{name:'用于重算'})).toBe(execute)

@@ -1,3 +1,6 @@
+import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
+import type { CurrentUser } from '../api/client'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 薪资管理页（HR 端）：方案配置 → 校验 → 发布 → 试算 → 锁定。
  *
@@ -10,8 +13,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import {
-  Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
-  Modal, Select, Space, Steps, Table, Tag, Tooltip, Typography,
+  Alert, App, Card, DatePicker, Descriptions, Form, Input, InputNumber,
+  Select, Space, Steps, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import {
   CheckCircleOutlined, DeleteOutlined, EditOutlined,
@@ -57,7 +60,24 @@ function currentStep(scheme: SalaryScheme | null, tasks: PayrollTask[]): number 
   return calculated ? 2 : 1
 }
 
-export default function PayrollPage() {
+export default function PayrollPage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} permission="payroll:write" read="payroll:read"><PayrollContent /></RoleAccessProvider>
+}
+
+function PayrollContent() {
+  const access = useRoleAccess()
+  const canCalculate = access.can('payroll:calculate')
+  const [people, setPeople] = useState<StaffOption[]>([])
+  const [employeeIds, setEmployeeIds] = useState<number[]>([])
+  const [peopleError, setPeopleError] = useState(false)
+  const [peopleLoading, setPeopleLoading] = useState(false)
+  const loadPeople = useCallback(async () => {
+    setPeople([]); setEmployeeIds([]); setPeopleError(false); setPeopleLoading(true)
+    try { setPeople(await loadStaffOptions('payroll')) } catch { setPeopleError(true) }
+    finally { setPeopleLoading(false) }
+  }, [])
+  useEffect(() => { if (canCalculate) void loadPeople() }, [canCalculate, loadPeople])
+  const confirmations = useRoleConfirm()
   const [schemes, setSchemes] = useState<SalaryScheme[]>([])
   const [selected, setSelected] = useState<SalaryScheme | null>(null)
   const [items, setItems] = useState<SalaryItem[]>([])
@@ -76,7 +96,7 @@ export default function PayrollPage() {
   })
   const [schemeForm] = Form.useForm()
   const [itemForm] = Form.useForm()
-  const { message: toast, modal } = App.useApp()
+  const { message: toast } = App.useApp()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -157,7 +177,7 @@ export default function PayrollPage() {
 
   const doUnpublish = () => {
     if (!selected) return
-    modal.confirm({
+    confirmations.confirm({
       title: `取消发布「${selected.name}」？`,
       content: '取消后回到草稿态，可修改薪资项与公式；修改后需重新发布才能算薪。',
       okText: '取消发布',
@@ -213,7 +233,7 @@ export default function PayrollPage() {
 
   const removeItem = async (r: SalaryItem) => {
     if (!selected) return
-    modal.confirm({
+    confirmations.confirm({
       title: `删除薪资项「${r.name}」？`,
       content: '其他工资计算公式正在使用此项目时不能删除，系统会提示需要先修改哪些公式。',
       okText: '删除',
@@ -297,8 +317,10 @@ export default function PayrollPage() {
     if (!selected) return
     setBusy(true)
     try {
+      if (peopleLoading || peopleError || employeeIds.length === 0) { toast.error('请先读取完整人员名单并选择需要试算的员工。'); return }
       const res = await payrollApi.calculate({
         scheme_id: selected.id,
+        employee_ids: employeeIds,
         period,
       })
       toast.success(res.message)
@@ -312,7 +334,7 @@ export default function PayrollPage() {
   }
 
   const doLock = (taskId: number) => {
-    modal.confirm({
+    confirmations.confirm({
       title: `锁定 ${period} 的工资？`,
       content: (
         <Space direction="vertical" size={4}>
@@ -336,7 +358,7 @@ export default function PayrollPage() {
           setBusy(false)
         }
       },
-    })
+    }, 'payroll:lock')
   }
 
   const itemColumns: ColumnsType<SalaryItem> = [
@@ -368,11 +390,11 @@ export default function PayrollPage() {
           <Text type="secondary" style={{ fontSize: 12 }}>已发布锁定</Text>
         ) : (
           <Space size={4}>
-            <Button
+            <RoleButton
               size="small" type="link" icon={<EditOutlined />}
               onClick={() => openItemEdit(r)}
             />
-            <Button
+            <RoleButton
               size="small" type="link" danger icon={<DeleteOutlined />}
               onClick={() => void removeItem(r)}
             />
@@ -400,9 +422,9 @@ export default function PayrollPage() {
       title: '操作', width: 120,
       render: (_, t) =>
         t.status === 'calculated' ? (
-          <Button size="small" danger onClick={() => doLock(t.id)}>
+          <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t.id)}>
             锁定
-          </Button>
+          </RoleButton>
         ) : t.status === 'locked' ? (
           <Text type="secondary">已锁定</Text>
         ) : null,
@@ -457,30 +479,30 @@ export default function PayrollPage() {
             label: `${s.name}（${s.version}）`,
           }))}
         />
-        <Button icon={<PlusOutlined />} onClick={() => setSchemeModal(true)}>
+        <RoleButton icon={<PlusOutlined />} onClick={() => setSchemeModal(true)}>
           新建方案
-        </Button>
+        </RoleButton>
         {selected && (
           <>
-            <Button icon={<PlusOutlined />} onClick={() => setItemModal(true)}>
+            <RoleButton icon={<PlusOutlined />} onClick={() => setItemModal(true)}>
               添加薪资项
-            </Button>
-            <Button onClick={doValidate} loading={busy}>
+            </RoleButton>
+            <RoleButton onClick={doValidate} loading={busy}>
               校验公式
-            </Button>
+            </RoleButton>
             {selected.status !== 'published' && (
-              <Button type="primary" onClick={doPublish} loading={busy}>
+              <RoleButton type="primary" onClick={doPublish} loading={busy}>
                 发布方案
-              </Button>
+              </RoleButton>
             )}
             {selected.status === 'published' && (
-              <Button danger onClick={doUnpublish} loading={busy}>
+              <RoleButton danger onClick={doUnpublish} loading={busy}>
                 取消发布
-              </Button>
+              </RoleButton>
             )}
           </>
         )}
-        <Button icon={<ReloadOutlined />} onClick={load} />
+        <RoleButton permission="payroll:read" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
       {problems && problems.length > 0 && (
@@ -518,7 +540,7 @@ export default function PayrollPage() {
               columns={itemColumns}
               dataSource={items}
               pagination={false}
-              locale={{ emptyText: '尚未配置薪资项——点上方「添加薪资项」开始' }}
+              locale={{ emptyText: '该方案尚未配置薪资项，请联系薪资管理员核对。' }}
             />
           </Card>
 
@@ -535,9 +557,13 @@ export default function PayrollPage() {
                     }}
                     allowClear={false}
                   />
-                  <Button type="primary" loading={busy} onClick={doCalculate}>
+                  {canCalculate && <Space direction="vertical">
+                    <Select mode="multiple" aria-label="选择试算员工" placeholder="选择需要试算的员工" style={{minWidth:220}} loading={peopleLoading} disabled={peopleLoading || peopleError} value={employeeIds} onChange={setEmployeeIds} options={people.map(p=>({value:p.id,label:`${p.employee_no} ${p.name}`}))} optionFilterProp="label" />
+                    {peopleError && <span>人员名单未读完整，<RoleButton permission="payroll:calculate" onClick={loadPeople}>重新读取人员</RoleButton></span>}
+                  </Space>}
+                  <RoleButton permission="payroll:calculate" disabled={peopleLoading || peopleError || employeeIds.length === 0} type="primary" loading={busy} onClick={doCalculate}>
                     试算 {period}
-                  </Button>
+                  </RoleButton>
                 </Space>
               )
             }
@@ -582,7 +608,7 @@ export default function PayrollPage() {
         </Card>
       )}
 
-      <Modal
+      <RoleModal
         title="新建薪资方案"
         open={schemeModal}
         onCancel={() => setSchemeModal(false)}
@@ -619,9 +645,9 @@ export default function PayrollPage() {
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
-      <Modal
+      <RoleModal
         title={editingItem ? `修改薪资项：${editingItem.name}` : `添加薪资项 → ${selected?.name ?? ''}`}
         open={itemModal}
         onCancel={() => { setItemModal(false); setEditingItem(null); itemForm.resetFields() }}
@@ -687,7 +713,7 @@ export default function PayrollPage() {
             </Form.Item>
           </Space>
         </Form>
-      </Modal>
+      </RoleModal>
 
       {/* W12：变量面板（左侧来源表 / 右侧变量列表 / 顶部搜索） */}
     </div>

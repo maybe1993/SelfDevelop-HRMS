@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.approval import FlowActionLog, FlowCC, FlowNodeInstance
@@ -98,7 +98,10 @@ async def _role_user_ids(db: AsyncSession, role_code: str) -> list[int]:
     if role_code.isdigit():
         conds.append(Role.id == int(role_code))
     rows = (await db.execute(
-        select(UserRole.user_id).join(Role, Role.id == UserRole.role_id).where(*conds)
+        select(UserRole.user_id)
+        .join(Role, Role.id == UserRole.role_id)
+        .join(User, User.id == UserRole.user_id)
+        .where(or_(*conds), Role.status == "active", User.status == "active")
     )).scalars().all()
     return list(rows)
 

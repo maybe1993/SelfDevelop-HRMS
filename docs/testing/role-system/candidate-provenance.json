@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "api_runtime_from": "roles-22da51b-20261127-r6",
+  "web_runtime_from": "roles-22da51b-20261127-r4",
+  "runtime_and_backend_tests_identical_to_r6": true,
+  "test_only_changes": [
+    "apps/web/src/test/role-system.test.tsx"
+  ],
+  "full_frontend_required": true,
+  "api_full_report_required_from_same_r6_image": true,
+  "formal_baseline_from": "roles-22da51b-20261127-r6"
+}

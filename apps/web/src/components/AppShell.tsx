@@ -1,3 +1,4 @@
+import { canAccess } from '../utils/role-access'
 /**
  * 应用外壳：导航 + 顶栏。
  * 菜单按角色隐藏（仅体验），真正的权限判定在服务端。
@@ -36,13 +37,13 @@ export function AppShell({ user, onLogout, children }: Props) {
   const navigate = useNavigate()
   const { token } = theme.useToken()
 
-  const isSuper = user.roles.includes('super_admin') || user.roles.includes('system_admin')
+  const isSuper = user.is_super === true
 
   // W14 反馈⑦：子菜单粒度的权限显隐（此前只要勾了一个考勤权限就露出全部 7 项）
-  const can = (code: string) => isSuper || user.permissions.includes(code)
+  const can = (code: string) => canAccess(user, code)
   const canPortal = can('portal:access')
   const items = [
-    ...(can('/') ? [{ key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> }] : []),
+    ...(true ? [{ key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> }] : []),
     ...(canPortal
       ? [{ key: '/portal', icon: <UserOutlined />, label: <Link to="/portal">员工中心</Link> }]
       : []),
@@ -85,7 +86,7 @@ export function AppShell({ user, onLogout, children }: Props) {
     ...(can('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
       : []),
-    ...(can('attendance:import') || can('attendance:read') || can('leave:read')
+    ...(can('attendance:import') || can('attendance:read') || can('attendance:write') || can('leave:read')
       ? [{
           key: '/attendance',
           icon: <CloudUploadOutlined />,
@@ -93,7 +94,7 @@ export function AppShell({ user, onLogout, children }: Props) {
           children: [
             ...(can('attendance:read')
               ? [{ key: '/attendance', label: <Link to="/attendance">考勤工作台</Link> }] : []),
-            ...(can('attendance:write')
+            ...(can('attendance:read')
               ? [{ key: '/attendance/shifts', label: <Link to="/attendance/shifts">班次设置</Link> }] : []),
             ...(can('attendance:write') || can('leave:read')
               ? [{ key: '/attendance/schedule', label: <Link to="/attendance/schedule">排班与请假</Link> }] : []),

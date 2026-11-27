@@ -1,3 +1,4 @@
+import { accessSignature } from './utils/role-access'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Spin } from 'antd'
@@ -104,7 +105,7 @@ export default function App() {
       <Route
         path="*"
         element={
-          <AppShell user={user} onLogout={() => setUser(null)}>
+          <AppShell key={accessSignature(user)} user={user} onLogout={() => setUser(null)}>
             <Routes>
               <Route path="/" element={<DashboardPage user={user} />} />
               <Route path="/employees" element={<EmployeesPage />} />
@@ -112,19 +113,19 @@ export default function App() {
               <Route path="/attendance/import" element={<AttendanceImportPage user={user} />} />
               <Route path="/attendance" element={<AttendanceWorkbenchPage user={user} />} />
               <Route path="/attendance/schedule" element={<SchedulePage user={user} />} />
-              <Route path="/hr/roster" element={<HrRosterPage />} />
-              <Route path="/hr/contracts" element={<ContractManagePage />} />
+              <Route path="/hr/roster" element={<HrRosterPage user={user} />} />
+              <Route path="/hr/contracts" element={<ContractManagePage user={user} />} />
               <Route path="/attendance/records" element={<AttendanceRecordsPage />} />
               <Route path="/attendance/shifts" element={<ShiftSettingsPage user={user} />} />
               <Route path="/attendance/reports" element={<AttendanceReportPage user={user} />} />
               <Route path="/attendance/overtime-rules" element={<OvertimeRulePage user={user} />} />
               <Route path="/attendance/settings" element={<AttendanceSettingsPage user={user} />} />
-              <Route path="/payroll" element={<PayrollPage />} />
-              <Route path="/insurance" element={<InsurancePage />} />
-              <Route path="/training" element={<TrainingPage />} />
+              <Route path="/payroll" element={<PayrollPage user={user} />} />
+              <Route path="/insurance" element={<InsurancePage user={user} />} />
+              <Route path="/training" element={<TrainingPage user={user} />} />
               <Route path="/portal" element={<PortalPage />} />
-              <Route path="/rbac" element={<RbacPage />} />
-              <Route path="/flow" element={<FlowConfigPage />} />
+              <Route path="/rbac" element={<RbacPage user={user} />} />
+              <Route path="/flow" element={<FlowConfigPage user={user} />} />
               <Route path="/403" element={<ForbiddenPage />} />
             </Routes>
           </AppShell>

@@ -1,3 +1,4 @@
+import { canAccess } from '../utils/role-access'
 /**
  * 工作台：登录后的第一屏。
  * 目标是让人一眼看到「今天要处理什么」，而不是罗列所有菜单。
@@ -48,8 +49,8 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      orgApi.listEmployees({ page_size: 1 }),
-      orgApi.listDepartments(),
+      canAccess(user, 'employee:read') ? orgApi.listEmployees({ page_size: 1 }) : Promise.resolve({ total: 0 }),
+      canAccess(user, 'department:read') ? orgApi.listDepartments() : Promise.resolve([]),
     ])
       .then(([emp, dept]) => {
         if (!cancelled) setStats({ employees: emp.total, departments: dept.length })
@@ -62,7 +63,7 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
       })
     void loadTodos()
     return () => { cancelled = true }
-  }, [loadTodos])
+  }, [loadTodos, user])
 
   const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
     let comment = ''
@@ -93,7 +94,7 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
     })
   }
 
-  const isSuper = user.roles.includes('super_admin') || user.roles.includes('system_admin')
+  const isSuper = user.is_super === true
 
   return (
     <div>
@@ -110,7 +111,7 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
         <>
           <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
             <Col xs={12} sm={8}>
-              <Card hoverable onClick={() => navigate('/employees')} data-testid="stat-employees">
+              <Card hoverable onClick={() => { if (canAccess(user, 'employee:read')) navigate('/employees') }} data-testid="stat-employees">
                 <Statistic
                   title="可见员工"
                   value={stats?.employees ?? 0}
@@ -119,7 +120,7 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
               </Card>
             </Col>
             <Col xs={12} sm={8}>
-              <Card hoverable onClick={() => navigate('/departments')} data-testid="stat-departments">
+              <Card hoverable onClick={() => { if (canAccess(user, 'department:read')) navigate('/departments') }} data-testid="stat-departments">
                 <Statistic
                   title="部门数"
                   value={stats?.departments ?? 0}
@@ -136,12 +137,12 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
 
           <Card title="快捷入口" style={{ marginBottom: 16 }}>
             <Space wrap>
-              <Button icon={<TeamOutlined />} onClick={() => navigate('/employees')}>
+              {canAccess(user, 'employee:read') && <Button icon={<TeamOutlined />} onClick={() => navigate('/employees')}>
                 员工花名册
-              </Button>
-              <Button icon={<ApartmentOutlined />} onClick={() => navigate('/departments')}>
+              </Button>}
+              {canAccess(user, 'department:read') && <Button icon={<ApartmentOutlined />} onClick={() => navigate('/departments')}>
                 组织架构
-              </Button>
+              </Button>}
             </Space>
           </Card>
 

@@ -257,5 +257,6 @@ async def me(request: Request, db: AsyncSession = Depends(get_session)) -> dict:
         "employee_id": sess.get("employee_id"),
         "permissions": [] if user.must_change_password else sess.get("permission_codes", []),
         "roles": sess.get("role_codes", []),
+        "is_super": bool(sess.get("is_super", False)) and not user.must_change_password,
         "must_change_password": user.must_change_password,
     }

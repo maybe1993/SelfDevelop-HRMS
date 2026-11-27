@@ -1,3 +1,5 @@
+import type { CurrentUser } from '../api/client'
+import { RoleAccessProvider, RoleButton, RoleModal } from '../components/RoleAccess'
 /**
  * 角色权限管理页（system:rbac 权限）—— W10 补全版。
  *
@@ -10,7 +12,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Alert, App, Button, Card, Checkbox, Form, Input, Modal, Select,
+  Alert, App, Card, Checkbox, Form, Input, Select,
   Space, Table, Tabs, Tag, Tooltip, Typography,
 } from 'antd'
 import {
@@ -64,7 +66,7 @@ interface EmployeeOption { id: number; employee_no: string; name: string }
 const rbacApi = {
   permissions: () => api.get<PermissionItem[]>('/v1/rbac/permissions'),
   roles: () => api.get<RoleItem[]>('/v1/rbac/roles'),
-  departments: () => api.get<{ id: number; name: string }[]>('/v1/departments'),
+  departments: () => api.get<{ id: number; name: string }[]>('/v1/rbac/departments'),
   dataScopes: () => api.get<{ value: string; label: string }[]>('/v1/rbac/data-scopes'),
   grant: (roleId: number, codes: string[]) =>
     api.post<{ message: string }>(`/v1/rbac/roles/${roleId}/permissions`, {
@@ -75,7 +77,7 @@ const rbacApi = {
     data_scope_type: string; department_ids?: number[]; permission_codes: string[]
   }) => api.post<{ id: number; message: string }>('/v1/rbac/roles', body),
   updateRole: (roleId: number, body: {
-    name?: string; description?: string; data_scope_type?: string; department_ids?: number[]; status?: string
+    name?: string; description?: string; data_scope_type?: string; department_ids?: number[]; status?: string; permission_codes?: string[]
   }) => api.patch<{ message: string }>(`/v1/rbac/roles/${roleId}`, body),
   users: (params: Record<string, string | number>) => {
     const qs = new URLSearchParams()
@@ -88,13 +90,22 @@ const rbacApi = {
   }) => api.post<{ id: number; message: string }>('/v1/rbac/users', body),
   updateUser: (userId: number, body: Record<string, unknown>) =>
     api.patch<{ message: string }>(`/v1/rbac/users/${userId}`, body),
-  matchEmployees: (password: string) =>
+  matchEmployees: (password: string, role_ids: number[]) =>
     api.post<{ created: number; skipped: number; message: string }>(
-      '/v1/rbac/users/match-employees', { password },
+      '/v1/rbac/users/match-employees', { password, role_ids },
     ),
-  employees: () => api.get<{ total: number; items: EmployeeOption[] }>(
-    '/v1/hr/roster?page=1&page_size=200',
-  ),
+  employees: async () => {
+    const items: EmployeeOption[] = []
+    let expected: number | null = null
+    for (let page = 1; ; page++) {
+      const result = await api.get<{ total: number; items: EmployeeOption[] }>(`/v1/rbac/employees?page=${page}&page_size=200`)
+      if (expected === null) expected = result.total
+      if (expected !== result.total || (result.items.length === 0 && items.length < expected)) throw new Error('员工名单有变化，请重新打开表单。')
+      items.push(...result.items)
+      if (new Set(items.map(e => e.id)).size !== items.length || items.length > expected) throw new Error('员工名单未读完整，请重新打开表单。')
+      if (items.length === expected) return { total: expected, items }
+    }
+  },
 }
 
 const SCOPE_LABEL: Record<string, string> = {
@@ -161,16 +172,11 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
         toast.error('请至少选择一个部门')
         return
       }
-      if (scope !== role.data_scope_type ||
-          (scope === 'dept_custom' && [...departments].sort().join(',') !== [...(role.department_ids ?? [])].sort().join(','))) {
-        await rbacApi.updateRole(role.id, {
-          data_scope_type: scope,
-          ...(scope === 'dept_custom' ? { department_ids: departments } : {}),
-        })
-      }
-      if ([...(drafts[role.id] ?? [])].sort().join(',') !== [...role.permission_codes].sort().join(',')) {
-        await rbacApi.grant(role.id, drafts[role.id] ?? [])
-      }
+      await rbacApi.updateRole(role.id, {
+        data_scope_type: scope,
+        ...(scope === 'dept_custom' ? { department_ids: departments } : {}),
+        permission_codes: drafts[role.id] ?? [],
+      })
       toast.success('已保存，相关用户需要重新登录')
       await load()
     } catch (e) {
@@ -205,6 +211,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
       render: (v: string, r) => (
         <Space direction="vertical" size={0}>
           <Text strong>{v}</Text>
+          <Tag color={r.status === 'active' ? 'green' : 'default'}>{r.status === 'active' ? '启用' : '停用'}</Tag>
           <Text type="secondary" style={{ fontSize: 12 }}>{r.code}</Text>
           <Text type="secondary" style={{ fontSize: 11 }}>
             {r.user_count} 名成员 · 数据范围：{SCOPE_LABEL[r.data_scope_type] ?? r.data_scope_type}
@@ -281,16 +288,25 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
         ),
     },
     {
-      title: '操作', width: 100, fixed: 'right',
+      title: '操作', width: 150, fixed: 'right',
       render: (_, r) =>
         r.is_super ? null : (
-          <Button
+          <Space direction="vertical">
+          <RoleButton
             type="primary" size="small" icon={<SaveOutlined />}
             loading={busyRoleId === r.id}
             onClick={() => void save(r)}
           >
             保存
-          </Button>
+          </RoleButton>
+          <RoleButton size="small" danger={r.status === 'active'} onClick={async () => {
+            try {
+              const result = await rbacApi.updateRole(r.id, { status: r.status === 'active' ? 'disabled' : 'active' })
+              toast.success(result.message)
+              await load()
+            } catch (error) { toast.error(error instanceof Error ? error.message : '操作失败，请重试') }
+          }}>{r.status === 'active' ? '停用角色' : '启用角色'}</RoleButton>
+          </Space>
         ),
     },
   ]
@@ -301,9 +317,9 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
   return (
     <>
       <div style={{ marginBottom: 16 }}>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+        <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           新增角色
-        </Button>
+        </RoleButton>
       </div>
       <Table
         rowKey="id"
@@ -313,7 +329,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
         scroll={{ x: 900 }}
         locale={{ emptyText: '暂无可配置角色，点击「新增角色」创建' }}
       />
-      <Modal
+      <RoleModal
         title="新增角色"
         open={createOpen}
         onOk={() => void submitCreate()}
@@ -355,7 +371,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
             <Input.TextArea rows={2} placeholder="角色职责说明（可选）" />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
     </>
   )
 }
@@ -403,13 +419,17 @@ function UsersTab() {
       setRoleOptions(roleData
         .filter((r) => !r.is_super && r.status === 'active')
         .map((r) => ({ value: r.id, label: r.name })))
+      return true
     } catch {
-      // 下拉数据失败不阻塞主列表
+      setEmployees([])
+      setRoleOptions([])
+      toast.error('员工或角色名单未读完整，请重试。')
+      return false
     }
-  }, [])
+  }, [toast])
 
   const openCreate = async () => {
-    await loadOptions()
+    if (!await loadOptions()) return
     form.resetFields()
     setCreateOpen(true)
   }
@@ -435,7 +455,7 @@ function UsersTab() {
   const submitMatch = async () => {
     try {
       const values = await matchForm.validateFields()
-      const res = await rbacApi.matchEmployees(values.password)
+      const res = await rbacApi.matchEmployees(values.password, values.role_ids || [])
       toast.success(res.message)
       setMatchOpen(false)
       await load()
@@ -445,7 +465,7 @@ function UsersTab() {
   }
 
   const openEdit = async (u: UserItem) => {
-    await loadOptions()
+    if (!await loadOptions()) return
     editForm.setFieldsValue({
       display_name: u.display_name,
       employee_id: u.employee_id,
@@ -526,14 +546,14 @@ function UsersTab() {
       title: '操作', key: 'act', width: 210, fixed: 'right',
       render: (_, u) => (
         <Space size={4}>
-          <Button size="small" icon={<UserOutlined />} onClick={() => void openEdit(u)}>编辑</Button>
-          <Button
+          <RoleButton size="small" icon={<UserOutlined />} onClick={() => void openEdit(u)}>编辑</RoleButton>
+          <RoleButton
             size="small" danger={u.status === 'active'}
             icon={u.status === 'active' ? <StopOutlined /> : <PlayCircleOutlined />}
             onClick={() => void toggleStatus(u)}
           >
             {u.status === 'active' ? '停用' : '启用'}
-          </Button>
+          </RoleButton>
         </Space>
       ),
     },
@@ -545,15 +565,15 @@ function UsersTab() {
   return (
     <>
       <Space wrap style={{ marginBottom: 16 }}>
-        <Button type="primary" icon={<UserAddOutlined />} onClick={() => void openCreate()}>
+        <RoleButton type="primary" icon={<UserAddOutlined />} onClick={() => void openCreate()}>
           新建账号
-        </Button>
-        <Button
+        </RoleButton>
+        <RoleButton
           icon={<KeyOutlined />}
-          onClick={() => { matchForm.resetFields(); setMatchOpen(true) }}
+          onClick={async () => { if (!await loadOptions()) return; matchForm.resetFields(); setMatchOpen(true) }}
         >
           为无账号员工批量生成账号
-        </Button>
+        </RoleButton>
         <Input.Search
           allowClear placeholder="搜索用户名"
           style={{ width: 220 }}
@@ -573,7 +593,7 @@ function UsersTab() {
         }}
       />
 
-      <Modal
+      <RoleModal
         title="新建账号"
         open={createOpen}
         onOk={() => void submitCreate()}
@@ -612,9 +632,9 @@ function UsersTab() {
             />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
-      <Modal
+      <RoleModal
         title={`编辑账号：${editing?.username ?? ''}`}
         open={!!editing}
         onOk={() => void submitEdit()}
@@ -643,9 +663,9 @@ function UsersTab() {
             <Input.Password placeholder="留空表示不修改密码" />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
 
-      <Modal
+      <RoleModal
         title="为无账号员工批量生成账号"
         open={matchOpen}
         onOk={() => void submitMatch()}
@@ -659,6 +679,9 @@ function UsersTab() {
           description="已有账号或已关联登录账号的员工会自动跳过，可重复执行。"
         />
         <Form form={matchForm} layout="vertical">
+          <Form.Item name="role_ids" label="为新账号分配角色" extra="只影响本次新建账号；不选角色时，账号没有业务操作权限。已有账号保持原样。">
+            <Select mode="multiple" options={roleOptions} placeholder="选择这些员工适用的角色" />
+          </Form.Item>
           <Form.Item
             name="password" label="统一初始密码"
             rules={[{ required: true, message: '请输入初始密码' }, { min: 6, message: '至少 6 位' }]}
@@ -666,14 +689,18 @@ function UsersTab() {
             <Input.Password />
           </Form.Item>
         </Form>
-      </Modal>
+      </RoleModal>
     </>
   )
 }
 
 /* ---------------- 页面入口 ---------------- */
 
-export default function RbacPage() {
+export default function RbacPage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} permission="system:rbac" read="system:rbac"><RbacContent /></RoleAccessProvider>
+}
+
+function RbacContent() {
   const [perms, setPerms] = useState<PermissionItem[]>([])
   const [error, setError] = useState<unknown>(null)
 
@@ -700,8 +727,8 @@ export default function RbacPage() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="角色权限"
-        description="功能权限决定可以使用哪些功能，数据范围决定可以查看哪些员工。保存后，相关用户需重新登录。"
-        extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
+        description="先配置角色的功能和员工范围，再为新账号分配角色。多个角色的权限合并，停用角色不生效；修改后相关账号需重新登录。"
+        extra={<RoleButton permission="system:rbac" icon={<ReloadOutlined />} onClick={load}>刷新</RoleButton>}
       />
       <Alert
         type="info"

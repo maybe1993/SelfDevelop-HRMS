@@ -187,6 +187,8 @@ async def create_position(
 ) -> dict:
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
+    access = await employee_access(db, principal)
+    await access.require_department(db, payload.department_id)
     exists = (
         await db.execute(select(Position).where(Position.code == payload.code))
     ).scalar_one_or_none()

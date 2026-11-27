@@ -190,6 +190,7 @@ class RoleCreate(BaseModel):
 
 
 class RoleUpdate(BaseModel):
+    permission_codes: list[str] | None = Field(default=None, max_length=100)
     name: str | None = Field(default=None, min_length=1, max_length=64)
     description: str | None = Field(default=None, max_length=255)
     data_scope_type: str | None = None
@@ -248,6 +249,8 @@ async def update_role(
         raise NotFound("超级管理员角色不允许修改")
     if payload.data_scope_type is not None and payload.data_scope_type not in VALID_DATA_SCOPES:
         raise NotFound(f"数据范围「{payload.data_scope_type}」无效")
+    if payload.permission_codes is not None and any(code not in CATALOG_CODES for code in payload.permission_codes):
+        raise NotFound("所选功能不存在，请刷新后重新选择")
     chosen_scope = payload.data_scope_type or role.data_scope_type
     if chosen_scope == "dept_custom":
         chosen_ids = payload.department_ids
@@ -261,6 +264,8 @@ async def update_role(
         for department_id in sorted(set(payload.department_ids)):
             db.add(DataScopeRule(role_id=role.id, scope_type="dept_custom", target_department_id=department_id))
 
+    if payload.permission_codes is not None:
+        await _grant(db, role.id, set(payload.permission_codes))
     if payload.name is not None:
         role.name = payload.name
     if payload.description is not None:
@@ -436,8 +441,8 @@ async def create_user(
         roles = (await db.execute(
             select(Role).where(Role.id.in_(payload.role_ids))
         )).scalars().all()
-        if len(roles) != len(set(payload.role_ids)):
-            raise NotFound("存在无效的角色")
+        if len(roles) != len(set(payload.role_ids)) or any(r.status != "active" for r in roles):
+            raise NotFound("存在无效或已停用的角色，请重新选择")
 
     user = User(
         username=payload.username,
@@ -495,8 +500,8 @@ async def update_user(
             roles = (await db.execute(
                 select(Role).where(Role.id.in_(payload.role_ids))
             )).scalars().all()
-            if len(roles) != len(set(payload.role_ids)):
-                raise NotFound("存在无效的角色")
+            if len(roles) != len(set(payload.role_ids)) or any(r.status != "active" for r in roles):
+                raise NotFound("存在无效或已停用的角色，请重新选择")
         await db.execute(
             text("DELETE FROM user_role WHERE user_id = :u"), {"u": user_id})
         for r in roles:
@@ -513,6 +518,7 @@ async def update_user(
 
 
 class MatchAccountsRequest(BaseModel):
+    role_ids: list[int] = Field(default_factory=list, max_length=20)
     """批量建号参数。"""
 
     password: str = Field(min_length=6, max_length=64,
@@ -532,6 +538,9 @@ async def match_employee_accounts(
     已有账号的员工跳过；重复执行幂等。
     """
     _require_rbac(principal)
+    roles = (await db.execute(select(Role).where(Role.id.in_(payload.role_ids)))).scalars().all() if payload.role_ids else []
+    if len(roles) != len(set(payload.role_ids)) or any(r.status != "active" for r in roles):
+        raise NotFound("存在无效或已停用的角色，请重新选择")
     emps = (await db.execute(
         select(Employee).where(Employee.status != "left").order_by(Employee.id)
     )).scalars().all()
@@ -558,6 +567,9 @@ async def match_employee_accounts(
             status="active",
         )
         db.add(user)
+        await db.flush()
+        for role in roles:
+            db.add(UserRole(user_id=user.id, role_id=role.id))
         existing_usernames.add(e.employee_no)
         linked.add(e.id)
         created += 1
@@ -590,3 +602,20 @@ async def _validate_scope_departments(db, ids):
     found = set((await db.execute(select(Department.id).where(Department.id.in_(requested)))).scalars())
     if found != requested:
         raise NotFound("所选部门不存在，请刷新后重新选择")
+
+
+@router.get("/rbac/employees")
+async def account_employee_options(db: DbSession, principal: CurrentPrincipal,
+                                   page: int = Query(default=1, ge=1),
+                                   page_size: int = Query(default=200, ge=1, le=200)) -> dict:
+    _require_rbac(principal)
+    total = (await db.execute(select(func.count(Employee.id)))).scalar_one()
+    employees = (await db.execute(select(Employee).order_by(Employee.id).offset((page-1)*page_size).limit(page_size))).scalars().all()
+    return {"total": total, "items": [{"id": e.id, "employee_no": e.employee_no, "name": e.name} for e in employees]}
+
+
+@router.get("/rbac/departments")
+async def role_department_options(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    _require_rbac(principal)
+    departments = (await db.execute(select(Department).order_by(Department.id))).scalars().all()
+    return [{"id": d.id, "name": d.name} for d in departments]

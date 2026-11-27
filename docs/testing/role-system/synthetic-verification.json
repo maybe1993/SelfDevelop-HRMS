@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "tables_checked": 99,
+  "readonly_all_unchanged": true,
+  "rejected_stale_save_all_unchanged": true,
+  "final_expected_changed_tables": [
+    "app_user",
+    "permission",
+    "role_permission",
+    "training_course"
+  ],
+  "other_tables_unchanged": 95,
+  "login_time_fields_excluded": true,
+  "login_time_only_exclusions": [
+    "app_user.last_login_at",
+    "app_user.updated_at"
+  ],
+  "catalog_added_only_training_write": true,
+  "native_course_preserved": true,
+  "non_super_name_does_not_grant_admin": true,
+  "temporary_training_write_revoked": true
+}
