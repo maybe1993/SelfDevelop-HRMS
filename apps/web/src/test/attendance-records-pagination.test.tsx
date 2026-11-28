@@ -72,6 +72,17 @@ it.each(['success','failure'])('翻页后旧详情%s不打开抽屉或清除新�
 })
 
 const special = (page: number) => ({ total: 501, items: Array.from({ length: Math.max(0, Math.min(100, 501 - (page - 1) * 100)) }, (_, i) => ({ id: (page - 1) * 100 + i + 1 })) })
+it('公出详情说明采用的方案和重复时间，打卡来源使用中文',async()=>{
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue({record:{
+  id:1,employee_name:'合成员工',work_date:'2026-11-02',standard_minutes:480,actual_minutes:60,
+  public_basis:{execution_name:'合成公出核对',execution_version_id:7,day:{coverage:{public_minutes:60,punch_public_overlap_minutes:20}}},
+  punch_selection_basis:[{side:'punch_out',expected_minute:1080,selected_minute:1080,source:'csv'}],
+ },punches:[],leaves:[]} as unknown as Awaited<ReturnType<typeof schedulingApi.recordDetail>>)
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
+ await screen.findByText(/合成公出核对（方案编号7）/)
+ expect(screen.getByText(/公出有效覆盖60分钟，与打卡重复20分钟，重复部分只计一次/)).toBeInTheDocument()
+ expect(screen.getByText(/下班应打 18:00，采用 18:00（表格导入）/)).toBeInTheDocument()
+})
 it.each([['加班','overtime'],['出差','business_trip'],['外出','outing']])('专项%s可读取第501条，筛选保留类型并回首页', async (label,kind) => {
  vi.mocked(schedulingApi.specialRecords).mockImplementation(async qs => special(Number(new URLSearchParams(qs).get('page'))) as Awaited<ReturnType<typeof schedulingApi.specialRecords>>)
  open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText(label));await screen.findByText('当前页1')

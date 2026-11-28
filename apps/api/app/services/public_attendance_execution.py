@@ -200,3 +200,25 @@ async def protect_rule(db,source_id):
     for row,event in current(rows,latest):
         if row.outing_rule_id in ids or row.trip_rule_id in ids:
             await protect(db,row.employee_ids,row.start_date,row.end_date,neighbors=True)
+
+
+async def statistical_overlap(db,employee_ids,start,end):
+    """只有明确启用的双类型出勤方案，允许旧单列只统计自己那一类。
+
+    不放开两个旧单列方案的互斥，不跳过批准来源、旧计时参数或日期核对。
+    只读预览没有这项绑定，继续按原限制提示待核对。
+    """
+    rows,_,latest=await load(db);targets=set(employee_ids);result={}
+    for row,event in current(rows,latest):
+        if (event.action!='enabled' or row.outing_rule_id is None or row.trip_rule_id is None
+                or row.end_date<start or row.start_date>end or not targets.intersection(row.employee_ids)):
+            continue
+        await references(db,row)
+        token=digest([POLICY,row.id,row.digest,event.id,event.action])
+        for eid in targets.intersection(row.employee_ids):
+            for offset in range((row.end_date-row.start_date).days+1):
+                day=row.start_date+timedelta(days=offset)
+                if start<=day<=end:
+                    if (eid,day) in result:raise ValueError('同一日期命中多个公出出勤方案，请先核对')
+                    result[(eid,day)]=token
+    return result

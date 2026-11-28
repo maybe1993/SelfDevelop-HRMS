@@ -29,8 +29,12 @@ function selectionClock(minute: number) {
 }
 
 function formatPunchSelection(card: import('../api/scheduling').PunchSelection) {
-  const source = card.source === 'makeup_approval' ? '审批补卡' : card.source
+  const source = punchSourceLabel(card.source)
   return `${card.side === 'punch_in' ? '上班' : '下班'}应打 ${selectionClock(card.expected_minute)}，采用 ${selectionClock(card.selected_minute)}（${source}）`
+}
+
+function punchSourceLabel(source: string) {
+  return ({ csv: '表格导入', manual: '手工记录', makeup_approval: '审批补卡', device: '设备同步' } as Record<string, string>)[source] ?? (/[\u4e00-\u9fff]/.test(source) ? source : '外部系统')
 }
 
 const { Text } = Typography
@@ -372,6 +376,7 @@ export default function AttendanceRecordsPage() {
                 { key: 'leave', label: detail.record.attendance_result ? '仍扣出勤的请假' : '请假时长', children: fmtMin(detail.record.leave_minutes) },
                 ...(detail.record.attendance_result ? [{ key: 'exempt-full', label: detail.record.attendance_result.processing_kind === 'public' ? '公出处理后结果' : '豁免后结果', children: detail.record.attendance_result.rest_day ? '休息班，不补工时' : detail.record.attendance_result.is_full_attendance ? '按排班全勤' : '未达到排班全勤' }] : []),
                 ...(detail.record.attendance_result?.processing_kind === 'public' ? [{ key: 'unproved', label: '未计入出勤的工作时间', children: fmtMin(detail.record.attendance_result.unproved_minutes ?? 0) }] : []),
+                ...(detail.record.public_basis ? [{ key: 'public-basis', label: '公出出勤依据', children: `${detail.record.public_basis.execution_name}（方案编号${detail.record.public_basis.execution_version_id}），按所选排班日归属核对；公出有效覆盖${detail.record.public_basis.day.coverage.public_minutes}分钟，与打卡重复${detail.record.public_basis.day.coverage.punch_public_overlap_minutes}分钟，重复部分只计一次。` }] : []),
                 ...(detail.record.punch_selection_basis ?? []).map(card => ({
                   key: `normal-selection-${card.side}`, label: '普通出勤选卡',
                   children: formatPunchSelection(card),
@@ -400,7 +405,7 @@ export default function AttendanceRecordsPage() {
                 { title: '类型', dataIndex: 'punch_type', width: 70 },
                 { title: '时间', dataIndex: 'time', width: 90 },
                 { title: '来源', dataIndex: 'source_system', width: 100,
-                  render: (v: string) => v === 'makeup_approval' ? '审批补卡' : v },
+                  render: (v: string) => punchSourceLabel(v) },
                 { title: '备注', dataIndex: 'remark',
                   render: (v: string | null, r) => r.revoked_at
                     ? <Space direction="vertical" size={0}><Tag>已撤销</Tag><Text>{r.revoke_reason}</Text></Space>

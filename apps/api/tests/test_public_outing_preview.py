@@ -44,7 +44,7 @@ def day(r):assert r.status_code==200,r.text;return r.json()['items'][0]['days'][
 async def test_merge_break_leave_cancel_and_no_writes(preview_sample):
  s=preview_sample;ids=[await s.approved(),await s.approved(start_time='11:00',end_time='14:00')]
  capability=await s.client.get('/api/v1/attendance/settings/capabilities');assert capability.status_code==200
- caption=next(x for x in capability.json()['items'] if x['key']=='outing')['label'];assert caption=='来源、预览与公出单列分钟已接入' and '参与计算' not in caption
+ caption=next(x for x in capability.json()['items'] if x['key']=='outing')['label'];assert caption=='单列统计与实际出勤分开启用' and '参与计算' not in caption
  before=await s.db.scalar(select(func.count(AttendanceChange.id)));counts=[await s.db.scalar(select(func.count()).select_from(m)) for m in (DailyAttendance,PunchRecord,AttendanceDayEvent)]
  r=await s.preview();d=day(r);assert d['candidate_minutes']==240 and d['covered_minutes']==240 and d['deducted_leave_minutes']==0
  first=r.json()['input_digest'];assert (await s.preview()).json()['input_digest']==first

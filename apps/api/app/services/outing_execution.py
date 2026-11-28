@@ -99,7 +99,9 @@ async def action(db,*,version_id,checksum,expected_event_id,action,reason,actor)
         review,plan=await references(db,row)
         from app.services.public_outing_preview import evaluate
         people={e.id:e for e in (await db.scalars(select(Employee).where(Employee.id.in_(row.employee_ids)))).all()}
-        coverage=await evaluate(db,people,row.start_date,row.end_date,plan.id,plan.digest,review.source_id,review=review)
+        from app.services.public_attendance_execution import statistical_overlap
+        coexist=await statistical_overlap(db,row.employee_ids,row.start_date,row.end_date)
+        coverage=await evaluate(db,people,row.start_date,row.end_date,plan.id,plan.digest,review.source_id,review=review,coexist_keys=coexist)
         if any(item['status']!='ready' for item in coverage['items']):
             first=next(day for item in coverage['items'] for day in item['days'] if day['status']!='ready')
             raise ValueError(first['date']+'外出计时依据待核对：'+'；'.join(first['issues']))
@@ -126,7 +128,9 @@ async def context(db,employee_ids,start,end):
             await reject_other(db,'outing',row)
             review,plan=await references(db,row)
             people={e.id:e for e in (await db.scalars(select(Employee).where(Employee.id.in_(row.employee_ids)))).all()}
-            coverage=await evaluate(db,people,row.start_date,row.end_date,plan.id,plan.digest,review.source_id,review=review)
+            from app.services.public_attendance_execution import statistical_overlap
+            coexist=await statistical_overlap(db,row.employee_ids,row.start_date,row.end_date)
+            coverage=await evaluate(db,people,row.start_date,row.end_date,plan.id,plan.digest,review.source_id,review=review,coexist_keys=coexist)
             token=digest([POLICY,row.id,row.digest,event.id,event.action,row.day_event_id,coverage['input_digest']])
             by_key={(item['employee_id'],date.fromisoformat(day['date'])):day for item in coverage['items'] for day in item['days']}
             for key in keys:

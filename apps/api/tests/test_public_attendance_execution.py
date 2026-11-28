@@ -305,3 +305,38 @@ async def test_crossnight_public_uses_explicit_day_axis_and_neighbor_guard(publi
     await s.db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==date(2026,11,1)))
     await s.db.commit();assert (await s.precalc()).status_code==404
     assert before==[r.public_basis for r in await rows(s)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('legacy_kind',['outing','trip'])
+async def test_existing_single_statistic_keeps_its_rules_with_explicit_combined_attendance(public_calc,legacy_kind):
+    s=public_calc;s.outing.count_rest_days=False;s.outing.min_minutes=30;s.outing.step_minutes=30;s.outing.max_minutes=60
+    await s.db.commit();s.public_body['outing']=await s.bind(s.outing,'outing',s.public_body['outing']['day_id'])
+    b=s.public_body['outing']
+    trip=OutingRule(name='合成并存出差',kind='trip',scope_type='all',status='active',punch_required=False,count_rest_days=False,min_minutes=30,step_minutes=30,max_minutes=60)
+    s.db.add(trip);await s.db.commit();s.public_body['trip']=await s.bind(trip,'business_trip')
+    await s.approved(start_time='09:00',end_time='11:00')
+    if legacy_kind=='trip':
+        await s.approved('business_trip',time_mode='specified',start_date='2026-11-02',end_date='2026-11-02',start_time='10:00',end_time='15:00')
+        await enabled(s)
+        b=s.public_body['trip']
+    legacy_body=dict(name='旧单列统计',rule_version_id=b['rule_id'],expected_rule_digest=b['expected_rule_digest'],
+        day_version_id=b['day_id'],expected_day_digest=b['expected_day_digest'],day_event_id=b['event_id'],
+        employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03',replaces_id=None)
+    endpoint=f'/api/v1/attendance/{legacy_kind}-execution'
+    legacy=good(await s.client.post(endpoint,json=legacy_body),201)
+    good(await s.client.post(f"{endpoint}/{legacy['id']}/actions",json=dict(
+        checksum=legacy['digest'],expected_event_id=0,action='enabled',reason='合成原统计核对')))
+    if legacy_kind=='outing':
+        await s.approved('business_trip',time_mode='specified',start_date='2026-11-02',end_date='2026-11-02',start_time='10:00',end_time='15:00')
+        await enabled(s)
+    good(await s.precalc());r=(await rows(s))[0]
+    assert getattr(r,f'{legacy_kind}_minutes')==60 and r.public_result['actual_minutes']==300
+    assert getattr(r,f'{legacy_kind}_basis')['rule_version_id']==b['rule_id']
+    # 旧单列仍不能同时启用另一种单列；放开的是明确启用的实际出勤用途。
+    other_kind='trip' if legacy_kind=='outing' else 'outing'
+    tb=s.public_body[other_kind];other=good(await s.client.post(f'/api/v1/attendance/{other_kind}-execution',json=dict(
+        legacy_body,name='另一种旧单列',rule_version_id=tb['rule_id'],expected_rule_digest=tb['expected_rule_digest'],
+        day_version_id=tb['day_id'],expected_day_digest=tb['expected_day_digest'],day_event_id=tb['event_id'])),201)
+    assert (await s.client.post(f"/api/v1/attendance/{other_kind}-execution/{other['id']}/actions",json=dict(
+        checksum=other['digest'],expected_event_id=0,action='enabled',reason='不应同时开启旧单列'))).status_code==409

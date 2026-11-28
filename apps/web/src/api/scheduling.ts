@@ -144,7 +144,7 @@ export interface PunchSelection {
 }
 
 export interface RecordDetail {
-  record: RecordRow & { trip_basis?: PublicDailyBasis | null; outing_basis?: PublicDailyBasis | null; shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
+  record: RecordRow & { public_basis?: { execution_name: string; execution_version_id: number; day: { coverage: { public_minutes: number; punch_public_overlap_minutes: number } } } | null; trip_basis?: PublicDailyBasis | null; outing_basis?: PublicDailyBasis | null; shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
   punches: {
     id: number
     punch_type: string

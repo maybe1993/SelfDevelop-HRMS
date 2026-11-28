@@ -52,7 +52,8 @@ def rough(form):
         return a,b
     except (ValueError,TypeError,AttributeError):return None
 
-async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*,review=None,business_type='outing'):
+async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*,review=None,business_type='outing',coexist_keys=None):
+    coexist_keys=coexist_keys or {}
     if business_type not in ('outing','business_trip') or (business_type=='business_trip' and review is None):raise ValueError('请选择明确的出差核对版本，不能使用原规则代替')
     label='出差' if business_type=='business_trip' else '外出'
     message=TRIP_MESSAGE if business_type=='business_trip' else MESSAGE
@@ -114,7 +115,10 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
                     else:outing[key].append([(r.start_date-d).days*1440+r.start_minute,(r.end_date-d).days*1440+r.end_minute])
                 elif r.start_date!=r.end_date:v['issues'].append('相交日期的外出来源跨夜，暂不能确认是否重叠')
                 else:other_outing[key].append([r.start_minute,r.end_minute])
-            elif r.special_type=='business_trip':v['issues'].append('请使用独立出差预览入口，本外出入口不计算出差覆盖分钟' if effect.detail.get('time_mode')=='specified' else '出差原申请只有日期，尚未确定实际时刻')
+            elif r.special_type=='business_trip':
+                if effect.detail.get('time_mode')!='specified':v['issues'].append('出差原申请只有日期，尚未确定实际时刻')
+                elif (r.employee_id,date.fromisoformat(v['date'])) not in coexist_keys:
+                    v['issues'].append('请使用独立出差预览入口，本外出入口不计算出差覆盖分钟')
             elif r.start_date!=r.end_date:v['issues'].append('跨夜外出暂不支持本次预览')
             else:outing[(r.employee_id,date.fromisoformat(v['date']))].append([r.start_minute,r.end_minute])
     for r in leaves:
@@ -167,7 +171,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
                 intervals,covered,total,deducted=candidate(work,outing[key],leave_masks[key])
                 if business_type=='business_trip':
                     accepted=candidate(work,outing[key],[])[0]
-                    if any(max(a,x)<min(b,y) for a,b in accepted for x,y in other_outing[key]):v['issues'].append('出差覆盖工作段与有效外出重叠，请HR核对，本次不合并计入考勤')
+                    if key not in coexist_keys and any(max(a,x)<min(b,y) for a,b in accepted for x,y in other_outing[key]):v['issues'].append('出差覆盖工作段与有效外出重叠，请HR核对，本次不合并计入考勤')
                     v['outing_intervals']=merge(other_outing[key])
                 if not v['issues']:v.update(intervals=intervals,covered_minutes=covered,candidate_minutes=total,deducted_leave_minutes=deducted)
             except (ValueError,TypeError,KeyError,AttributeError) as exc:v['issues'].append(str(exc))
@@ -179,8 +183,10 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
     schedule_basis=[[r.employee_id,str(r.work_date),r.shift_id,{f:getattr(shifts[r.shift_id],f) for f in SHIFT_FIELDS} if r.shift_id in shifts else None] for r in schedules]
     token=digest(dict(plan=[plan.id,plan.version,plan.digest,str(plan.effective_from),str(plan.effective_to)],source=source_basis,employees=[[e.id,e.department_id,e.position_id,str(e.hire_date),e.status] for e in employees.values()],schedules=schedule_basis,holidays=sorted([[str(k),v] for k,v in holidays.items()]),calendars=[[r.id,r.digest,e.id,e.action,r.employee_ids,str(r.start_date),str(r.end_date)] for r,e in calendars],basis=basis,items=items))
     result=dict(preview_only=True,as_of=datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),input_digest=token,plan_name=plan.snapshot['name'],plan_version=plan.version,source_name=source.name,source_settings=source_basis,message=message,items=items)
+    if coexist_keys:
+        result['input_digest']=digest(dict(coverage=result['input_digest'],public_attendance=[[eid,str(day),value] for (eid,day),value in sorted(coexist_keys.items())]))
     if review is not None:
         selected=dict(id=review.id,version=review.version,digest=review.digest,source_id=review.source_id,employee_ids=review.employee_ids,effective_from=str(review.effective_from),effective_to=str(review.effective_to))
-        result.update(rule_version=selected,input_digest=digest(dict(coverage=token,rule_version=selected)),message=message+' 本次明确使用所选核对版本；固定参数仍仅展示，未启用版本。')
+        result.update(rule_version=selected,input_digest=digest(dict(coverage=result['input_digest'],rule_version=selected)),message=message+' 本次明确使用所选核对版本；固定参数仍仅展示，未启用版本。')
     if business_type=='business_trip':result['business_type']='business_trip'
     return result
