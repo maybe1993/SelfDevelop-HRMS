@@ -6,8 +6,8 @@ import { api,type CurrentUser } from '../api/client'
 
 const user=(id:number,permissions=['portal:access']):CurrentUser=>({user_id:id,username:'合成账号'+id,employee_id:id,roles:['custom-role'],permissions})
 beforeEach(()=>{
- vi.spyOn(api,'get').mockImplementation(async path=>path==='/v1/my/requests'
-  ? [{instance_id:91,business_type:'leave',title:'合成待批申请',status:'pending',submitted_at:'2026-11-28T09:00:00Z'}] as never
+ vi.spyOn(api,'get').mockImplementation(async path=>path.startsWith('/v1/my/requests/page?')
+  ? {total:1,page:1,page_size:50,items:[{instance_id:91,business_type:'leave',title:'合成待批申请',status:'pending',submitted_at:'2026-11-28T09:00:00Z'}]} as never
   : path.includes('/attendance/summary') ? {period:'2026-11',summary:{worked_days:0,absent_days:0,missing_punch_days:0,late_minutes:0,early_leave_minutes:0,ot_hours:0},days:[]} as never
   : path.includes('/capabilities') ? {items:[]} as never : [] as never)
  vi.spyOn(api,'post').mockResolvedValue({} as never)

@@ -405,6 +405,25 @@ async def my_requests(
             FlowInstance.applicant_id == principal.user_id)
         .order_by(FlowInstance.id.desc()).limit(50)
     )).scalars().all()
+    return await _request_items(db, emp, rows)
+
+
+@router.get('/requests/page', response_model=dict)
+async def my_requests_page(
+    db: DbSession, principal: CurrentPrincipal,
+    page: int = Query(default=1, ge=1, le=2147483647),
+    page_size: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    emp = await _require_employee(db, principal)
+    own = FlowInstance.applicant_id == principal.user_id
+    total = await db.scalar(select(func.count()).select_from(FlowInstance).where(own))
+    rows = (await db.scalars(select(FlowInstance).where(own)
+        .order_by(FlowInstance.id.desc()).offset((page-1)*page_size).limit(page_size))).all()
+    return dict(total=total, page=page, page_size=page_size,
+                items=await _request_items(db, emp, rows))
+
+
+async def _request_items(db, emp, rows):
     makeup_cards = {}
     for r in rows:
         if r.business_type == 'makeup':

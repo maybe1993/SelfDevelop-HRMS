@@ -161,6 +161,9 @@ export const portalApi = {
       body,
     ),
   myRequests: () => api.get<MyRequest[]>('/v1/my/requests'),
+  myRequestsPage: (page: number) => api.get<{
+    total: number; page: number; page_size: number; items: MyRequest[]
+  }>(`/v1/my/requests/page?page=${page}&page_size=50`),
   requestDetail: (instanceId: number) =>
     api.get<{
       instance_id: number

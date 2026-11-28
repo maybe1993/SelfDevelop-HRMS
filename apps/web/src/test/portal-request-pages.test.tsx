@@ -1,0 +1,69 @@
+import { App } from 'antd'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import PortalPage from '../pages/PortalPage'
+import { api, type CurrentUser } from '../api/client'
+import { portalApi, type MyRequest } from '../api/portal'
+
+const user=(id=3):CurrentUser=>({user_id:id,username:'合成员工',employee_id:id,roles:['custom-role'],permissions:['portal:access']})
+const page=(number:number,total=123,prefix='合成申请')=>({total,page:number,page_size:50,
+ items:Array.from({length:Math.max(0,Math.min(50,total-(number-1)*50))},(_,i)=>{
+  const id=total-(number-1)*50-i
+  return {instance_id:id,business_type:'leave',title:prefix+id,status:'withdrawn',submitted_at:null} as MyRequest
+ })})
+type Page=ReturnType<typeof page>
+beforeEach(()=>{
+ vi.spyOn(api,'get').mockImplementation(async path=>path.includes('/attendance/summary')
+  ? {period:'2026-11',summary:{worked_days:0,absent_days:0,missing_punch_days:0,late_minutes:0,early_leave_minutes:0,ot_hours:0},days:[]} as never
+  : path.includes('/capabilities')?{items:[]} as never:[] as never)
+ vi.spyOn(api,'post').mockResolvedValue({} as never)
+ vi.spyOn(portalApi,'myRequestsPage').mockImplementation(async n=>page(n))
+})
+afterEach(()=>{cleanup();vi.restoreAllMocks()})
+async function open(){const result=render(<App><PortalPage user={user()}/></App>);fireEvent.click(await screen.findByRole('tab',{name:'我的申请'}));return result}
+it('123条申请可翻到第3页和最后一条，不把前50条当作全部',async()=>{
+ await open();await screen.findByText('合成申请123');expect(screen.getByText('共 123 条申请')).toBeInTheDocument()
+ fireEvent.click(screen.getByTitle('2'));await screen.findByText('合成申请73');expect(screen.queryByText('合成申请123')).not.toBeInTheDocument()
+ fireEvent.click(screen.getByTitle('3'));await screen.findByText('合成申请1');expect(screen.queryByText('合成申请73')).not.toBeInTheDocument()
+ expect(portalApi.myRequestsPage).toHaveBeenCalledWith(3);expect(api.post).not.toHaveBeenCalled()
+})
+it('第2页失败清除旧申请，重试仍读取第2页',async()=>{
+ await open();await screen.findByText('合成申请123');vi.mocked(portalApi.myRequestsPage).mockRejectedValueOnce(new Error('503'))
+ fireEvent.click(screen.getByTitle('2'));await screen.findByText('申请记录暂时无法读取，原记录没有改变。')
+ expect(screen.queryByText('合成申请123')).not.toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));await screen.findByText('合成申请73')
+ expect(vi.mocked(portalApi.myRequestsPage).mock.calls.at(-1)).toEqual([2])
+})
+it.each(['success','failure'])('刷新后旧分页请求%s不能覆盖新的申请',async kind=>{
+ await open();await screen.findByText('合成申请123')
+ let resolve!:(v:Page)=>void;let reject!:(e:Error)=>void
+ vi.mocked(portalApi.myRequestsPage).mockImplementationOnce(()=>new Promise((a,b)=>{resolve=a;reject=b}))
+ fireEvent.click(screen.getByTitle('2'));await waitFor(()=>expect(portalApi.myRequestsPage).toHaveBeenCalledWith(2))
+ vi.mocked(portalApi.myRequestsPage).mockImplementation(async n=>page(n,123,'新申请'))
+ fireEvent.click(screen.getByRole('button',{name:/刷新/}));await screen.findByText('新申请73')
+ await act(async()=>{if(kind==='success')resolve(page(2));else reject(new Error('old failed'))})
+ expect(screen.getByText('新申请73')).toBeInTheDocument();expect(screen.queryByText('合成申请73')).not.toBeInTheDocument()
+ expect(screen.queryByText('申请记录暂时无法读取，原记录没有改变。')).not.toBeInTheDocument()
+})
+it('分页内容重复时暂停展示并允许重试，不显示可操作旧行',async()=>{
+ const bad=page(1);bad.items[1]=bad.items[0]
+ vi.mocked(portalApi.myRequestsPage).mockResolvedValueOnce(bad)
+ await open();await screen.findByText('申请记录暂时无法读取，原记录没有改变。');expect(screen.queryByText('合成申请123')).not.toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));await screen.findByText('合成申请123')
+})
+it('切换账号后旧申请响应不能恢复到新账号',async()=>{
+ let resolve!:(v:Page)=>void
+ vi.mocked(portalApi.myRequestsPage).mockImplementationOnce(()=>new Promise(a=>{resolve=a}))
+ const v=await open();vi.mocked(portalApi.myRequestsPage).mockImplementation(async n=>page(n,123,'新账号申请'))
+ v.rerender(<App><PortalPage user={user(4)}/></App>);fireEvent.click(await screen.findByRole('tab',{name:'我的申请'}));await screen.findByText('新账号申请123')
+ await act(async()=>resolve(page(1)));expect(screen.queryByText('合成申请123')).not.toBeInTheDocument();expect(screen.getByText('新账号申请123')).toBeInTheDocument()
+})
+it('旧申请空标题及未知状态采用通俗说明，保留原编号供操作',async()=>{
+ vi.mocked(portalApi.myRequestsPage).mockResolvedValueOnce({total:1,page:1,page_size:50,items:[{instance_id:7,business_type:'leave',title:'  ',status:'old_internal_state',submitted_at:null}]})
+ await open();await screen.findByText('请假申请');expect(screen.getByText('状态待核对')).toBeInTheDocument();expect(screen.queryByText('old_internal_state')).not.toBeInTheDocument()
+})
+it('当前页超出最新总数时重新读取实际末页，不误报没有申请',async()=>{
+ await open();await screen.findByText('合成申请123');fireEvent.click(screen.getByTitle('3'));await screen.findByText('合成申请1')
+ vi.mocked(portalApi.myRequestsPage).mockImplementation(async n=>page(n,1,'剩余申请'))
+ fireEvent.click(screen.getByRole('button',{name:/刷新/}));await screen.findByText('剩余申请1');expect(vi.mocked(portalApi.myRequestsPage).mock.calls.at(-1)).toEqual([1])
+})

@@ -1,4 +1,5 @@
-import { canAccess } from '../utils/role-access'
+import { accessSignature, canAccess } from '../utils/role-access'
+import { requestTitle, requestTypeLabel } from '../utils/request-labels'
 /**
  * 工作台：登录后的第一屏。
  * 目标是让人一眼看到「今天要处理什么」，而不是罗列所有菜单。
@@ -6,12 +7,12 @@ import { canAccess } from '../utils/role-access'
  * W10：待办事项卡接通真实数据（/my/todo）——审批人（含未关联员工的
  * 管理员账号）在工作台即可看到并处理待办，不再依赖员工中心。
  */
-import { Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag, App, Input, Modal } from 'antd'
+import { Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag, App, Input } from 'antd'
 import {
   TeamOutlined, ApartmentOutlined, ClockCircleOutlined, FileTextOutlined,
   CheckOutlined, CloseOutlined,
 } from '@ant-design/icons'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { orgApi } from '../api/client'
 import { makeupTargetText, portalApi, type TodoItem } from '../api/portal'
@@ -30,21 +31,38 @@ const FLOW_TAG: Record<string, { color: string; text: string }> = {
 }
 
 export default function DashboardPage({ user }: { user: CurrentUser }) {
+  return <DashboardContent key={accessSignature(user)} user={user} />
+}
+
+function DashboardContent({ user }: { user: CurrentUser }) {
   const [stats, setStats] = useState<{ employees: number; departments: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [todos, setTodos] = useState<TodoItem[]>([])
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
-  const { message: toast } = App.useApp()
+  const { message: toast, modal } = App.useApp()
+  const latestUser = useRef(user); latestUser.current = user
+  const generation = useRef(0)
+  const confirmations = useRef(new Set<{ destroy: () => void }>())
+  const signature = accessSignature(user)
+
+  useEffect(() => () => {
+    generation.current += 1
+    confirmations.current.forEach(handle => handle.destroy())
+    confirmations.current.clear()
+  }, [signature])
 
   const loadTodos = useCallback(async () => {
+    const request = ++generation.current
+    setTodos([])
+    if (!canAccess(user, 'portal:access')) return
     try {
-      setTodos(await portalApi.todo())
+      const result = await portalApi.todo()
+      if (request === generation.current) setTodos(result)
     } catch {
-      // 无 portal:access 的账号拿不到待办，正常
-      setTodos([])
+      if (request === generation.current) setTodos([])
     }
-  }, [])
+  }, [signature])
 
   useEffect(() => {
     let cancelled = false
@@ -66,8 +84,10 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
   }, [loadTodos, user])
 
   const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
+    if (!canAccess(latestUser.current, 'portal:access')) return
+    const owner = accessSignature(latestUser.current)
     let comment = ''
-    Modal.confirm({
+    const handle = modal.confirm({
       title: action === 'approve' ? '通过该申请？' : '驳回该申请？',
       content: (
         <Input.TextArea
@@ -80,18 +100,21 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
       okText: action === 'approve' ? '通过' : '驳回',
       okButtonProps: { danger: action === 'reject' },
       onOk: async () => {
+        if (accessSignature(latestUser.current) !== owner || !canAccess(latestUser.current, 'portal:access')) return
         setBusy(true)
         try {
           const res = await portalApi.actTodo(nodeId, { action, comment: comment || undefined })
+          if (accessSignature(latestUser.current) !== owner) return
           toast.success(res.message)
           await loadTodos()
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : '操作失败')
+          if (accessSignature(latestUser.current) === owner) toast.error(e instanceof Error ? e.message : '操作失败')
         } finally {
           setBusy(false)
         }
       },
     })
+    confirmations.current.add(handle)
   }
 
   const isSuper = user.is_super === true
@@ -166,9 +189,9 @@ export default function DashboardPage({ user }: { user: CurrentUser }) {
                     <Space direction="vertical" size={4} style={{ width: '100%' }}>
                       <Space wrap>
                         <Tag color={FLOW_TAG[t.business_type]?.color ?? 'default'}>
-                          {FLOW_TAG[t.business_type]?.text ?? t.business_type}
+                          {requestTypeLabel(t.business_type)}
                         </Tag>
-                        <Text strong>{typeof t.form?.title === "string" ? t.form.title : t.business_type}</Text>
+                        <Text strong>{requestTitle(t.business_type, t.form?.title)}</Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>{t.node_name}</Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           申请人：{typeof t.form?.applicant_name === "string" ? t.form.applicant_name : `#${t.applicant_id}`}

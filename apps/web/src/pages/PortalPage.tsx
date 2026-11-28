@@ -1,4 +1,5 @@
 import { attendanceDisplay } from '../utils/attendance'
+import { requestTitle, requestTypeLabel } from '../utils/request-labels'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
 /**
@@ -148,6 +149,35 @@ function PortalContent() {
   const [att, setAtt] = useState<MyAttendanceSummary | null>(null)
   const [todos, setTodos] = useState<TodoItem[]>([])
   const [requests, setRequests] = useState<MyRequest[]>([])
+  const [requestPage, setRequestPage] = useState(1)
+  const [requestTotal, setRequestTotal] = useState(0)
+  const [requestLoading, setRequestLoading] = useState(false)
+  const [requestError, setRequestError] = useState(false)
+  const [requestReload, setRequestReload] = useState(0)
+  const reloadRequests = (firstPage = false) => {
+    if (firstPage) setRequestPage(1)
+    setRequestReload(value => value + 1)
+  }
+  useEffect(() => {
+    let current = true
+    setRequests([]); setRequestTotal(0); setRequestLoading(true); setRequestError(false)
+    void portalApi.myRequestsPage(requestPage).then(result => {
+      if (!current) return
+      const expected = Math.min(50, Math.max(0, result.total - (requestPage - 1) * 50))
+      if (!Number.isSafeInteger(result.total) || result.total < 0 || result.page !== requestPage
+        || result.page_size !== 50 || !Array.isArray(result.items)
+        || result.items.length !== expected
+        || result.items.some((item, i) => !Number.isSafeInteger(item.instance_id) || item.instance_id <= 0
+          || i > 0 && item.instance_id >= result.items[i - 1].instance_id)) {
+        throw new Error('申请记录暂时无法核对，请重试')
+      }
+      const lastPage = Math.max(1, Math.ceil(result.total / 50))
+      if (requestPage > lastPage) { setRequestPage(lastPage); return }
+      setRequests(result.items); setRequestTotal(result.total)
+    }).catch(() => { if (current) { setRequests([]); setRequestTotal(0); setRequestError(true) } })
+      .finally(() => { if (current) setRequestLoading(false) })
+    return () => { current = false }
+  }, [requestPage, requestReload])
   const [payslips, setPayslips] = useState<MyPayslip[]>([])
   const [contracts, setContracts] = useState<MyContract[]>([])
   const [training, setTraining] = useState<MyTraining[]>([])
@@ -209,10 +239,9 @@ function PortalContent() {
     setLoading(true)
     setError(null)
     try {
-      const [a, td, rq, ps, ct, tr, cat] = await Promise.all([
+      const [a, td, ps, ct, tr, cat] = await Promise.all([
         portalApi.attendanceSummary(period),
         portalApi.todo(),
-        portalApi.myRequests(),
         payrollApi.myPayslips(),
         portalApi.contracts(),
         portalApi.training(),
@@ -220,7 +249,6 @@ function PortalContent() {
       ])
       setAtt({ ...a, days: a.days.map(attendanceDisplay) })
       setTodos(td)
-      setRequests(rq)
       setPayslips(ps)
       setContracts(ct)
       setTraining(tr)
@@ -384,6 +412,7 @@ function PortalContent() {
       setApplyModal(false)
       applyForm.resetFields()
       applyRequestId.current = null
+      reloadRequests(true)
       await load()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '提交失败')
@@ -451,7 +480,7 @@ function PortalContent() {
       render: (_, t) => (
         <Space direction="vertical" size={0}>
           <Text strong>
-            {String(t.form?.title ?? t.business_type)}
+            {requestTitle(t.business_type, t.form?.title)}
             <Text type="secondary" style={{ fontSize: 12 }}> · {String(t.form?.applicant_name ?? '')}</Text>
           </Text>
           <Text type="secondary" style={{ fontSize: 12 }}>
@@ -488,6 +517,7 @@ function PortalContent() {
         try {
           const res = await portalApi.withdrawRequest(r.instance_id)
           toast.success(res.message)
+          reloadRequests()
           await load()
         } catch (e) {
           toast.error(e instanceof Error ? e.message : '操作失败')
@@ -515,6 +545,7 @@ function PortalContent() {
         try {
           const res = await portalApi.resubmitRequest(r.instance_id)
           toast.success(res.message)
+          reloadRequests()
           await load()
         } catch (e) {
           toast.error(e instanceof Error ? e.message : '操作失败')
@@ -525,11 +556,10 @@ function PortalContent() {
 
   const requestColumns: ColumnsType<MyRequest> = [
     { title: '请假天数', dataIndex: 'leave_days', width: 100, render: (v?: string | null) => v == null ? '-' : `${v} 天` },
-    { title: '标题', dataIndex: 'title' },
+    { title: '标题', dataIndex: 'title', render: (title: unknown, row) => requestTitle(row.business_type, title) },
     {
       title: '类型', dataIndex: 'business_type', width: 90,
-      render: (t: string) =>
-        ({ leave: '请假', overtime: '加班', makeup: '补卡', business_trip: '出差', outing: '外出', compensatory: '调休' } as Record<string, string>)[t] ?? t,
+      render: requestTypeLabel,
     },
     {
       title: '状态', dataIndex: 'status', width: 90,
@@ -538,7 +568,7 @@ function PortalContent() {
           if (r.makeup_revoked) return <Tag>补卡已撤销</Tag>
           return r.makeup_applied ? <Tag color="green">已补入打卡</Tag> : <Tag color="orange">已通过，待 HR 核对</Tag>
         }
-        const m = FLOW_TAG[s] ?? { color: 'default', text: s }
+        const m = FLOW_TAG[s] ?? { color: 'default', text: '状态待核对' }
         return <Tag color={m.color}>{m.text}</Tag>
       },
     },
@@ -656,7 +686,7 @@ function PortalContent() {
                 >
                   去关联账号
                 </Button>
-                <Button onClick={load}>重新加载</Button>
+                <Button onClick={() => { reloadRequests(); void load() }}>重新加载</Button>
               </Space>
             </div>
           </Card>
@@ -678,7 +708,7 @@ function PortalContent() {
       <PageHeader
         title="员工中心"
         description="我的考勤、申请、工资条与培训记录。待办需要你处理的会显示在首页。"
-        extra={<Button icon={<ReloadOutlined />} onClick={load}>刷新</Button>}
+        extra={<Button icon={<ReloadOutlined />} onClick={() => { reloadRequests(); void load() }}>刷新</Button>}
       />
 
       <MyAttendanceLockNotice periods={att?.locked_periods} />
@@ -784,9 +814,13 @@ function PortalContent() {
                   </Button>
                 }
               >
+                {requestError && <Alert type="error" showIcon message="申请记录暂时无法读取，原记录没有改变。"
+                  action={<Button onClick={() => reloadRequests()}>重试</Button>} />}
                 <Table rowKey="instance_id" size="small" columns={requestColumns}
-                       dataSource={requests} pagination={false}
-                       locale={{ emptyText: '还没有提交过申请' }} />
+                       dataSource={requests} loading={requestLoading}
+                       pagination={{ current: requestPage, total: requestTotal, pageSize: 50,
+                         showSizeChanger: false, showTotal: total => `共 ${total} 条申请`, onChange: setRequestPage }}
+                       locale={{ emptyText: requestError ? '请重试后查看申请' : requestLoading ? '正在读取申请' : '还没有提交过申请' }} />
               </Card>
             ),
           },
@@ -1003,7 +1037,7 @@ function PortalContent() {
       />
 
       {publicSourceRequest != null && <PublicOutingSourceModal requestId={publicSourceRequest} onClose={() => setPublicSourceRequest(null)} />}
-      <OvertimeResubmitModal requestId={overtimeResubmit} onClose={() => setOvertimeResubmit(null)} onSubmitted={load} />
+      <OvertimeResubmitModal requestId={overtimeResubmit} onClose={() => setOvertimeResubmit(null)} onSubmitted={async () => { reloadRequests(); await load() }} />
 
       {/* 申请 Modal */}
       <Modal

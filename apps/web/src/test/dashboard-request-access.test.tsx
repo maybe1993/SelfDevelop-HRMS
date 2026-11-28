@@ -1,0 +1,42 @@
+import { App } from 'antd'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
+import DashboardPage from '../pages/DashboardPage'
+import { api, type CurrentUser } from '../api/client'
+import { portalApi, type TodoItem } from '../api/portal'
+
+const user=(id=3,permissions=['portal:access']):CurrentUser=>({user_id:id,username:'合成账号',employee_id:id,roles:['custom-role'],permissions})
+const todo=(kind='leave',title?:unknown):TodoItem=>({node_id:7,instance_id:9,business_type:kind,node_name:'合成审批',applicant_id:3,form:{title},submitted_at:null})
+const view=(who=user())=><MemoryRouter><App><DashboardPage user={who}/></App></MemoryRouter>
+beforeEach(()=>{
+ vi.spyOn(api,'get').mockResolvedValue([] as never)
+ vi.spyOn(portalApi,'todo').mockResolvedValue([todo()])
+ vi.spyOn(portalApi,'actTodo').mockResolvedValue({message:'合成处理成功'} as never)
+})
+afterEach(()=>{cleanup();vi.restoreAllMocks()})
+it.each([undefined,null,'','  '])('旧申请标题%j显示中文申请名',async title=>{
+ vi.mocked(portalApi.todo).mockResolvedValue([todo('leave',title)])
+ render(view());expect(await screen.findByText('请假申请')).toBeInTheDocument();expect(screen.queryByText('leave')).not.toBeInTheDocument()
+})
+it('保留实际标题，未知类型也不显示内部代码',async()=>{
+ vi.mocked(portalApi.todo).mockResolvedValue([todo('leave','员工填写的标题'),{...todo('internal_unrecognized_code'),node_id:8}])
+ render(view());expect(await screen.findByText('员工填写的标题')).toBeInTheDocument();expect(screen.getByText('待核对的申请')).toBeInTheDocument();expect(screen.queryByText('internal_unrecognized_code')).not.toBeInTheDocument()
+})
+it('没有员工中心权限不读取待办，也不显示审批按钮',async()=>{
+ render(view(user(3,['department:read'])));await screen.findByText('暂无待处理事项')
+ expect(portalApi.todo).not.toHaveBeenCalled();expect(screen.queryByRole('button',{name:/通\s*过/})).not.toBeInTheDocument()
+})
+it.each(['revoke','switch','unmount'])('审批确认打开后%s销毁旧确认，不发请求',async mode=>{
+ const v=render(view());fireEvent.click(await screen.findByRole('button',{name:/通\s*过/}));await screen.findByRole('dialog')
+ if(mode==='unmount')v.unmount();else v.rerender(view(mode==='revoke'?user(3,[]):user(4)))
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());expect(portalApi.actTodo).not.toHaveBeenCalled()
+})
+it.each(['success','failure'])('收回权限后旧待办%s不能恢复或显示审批按钮',async mode=>{
+ let resolve!:(items:TodoItem[])=>void;let reject!:(e:Error)=>void
+ vi.mocked(portalApi.todo).mockImplementationOnce(()=>new Promise((a,b)=>{resolve=a;reject=b}))
+ const v=render(view());await waitFor(()=>expect(portalApi.todo).toHaveBeenCalled())
+ v.rerender(view(user(3,[])))
+ await act(async()=>{if(mode==='success')resolve([todo()]);else reject(new Error('old response'))})
+ expect(screen.queryByText('请假申请')).not.toBeInTheDocument();expect(screen.queryByRole('button',{name:/通\s*过/})).not.toBeInTheDocument()
+})
