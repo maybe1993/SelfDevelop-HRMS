@@ -1339,9 +1339,15 @@ async def issue_task_payslips(
     }
 
 
+def _require_payslip_access(principal: CurrentPrincipal) -> None:
+    if not principal.has_permission("portal:access"):
+        raise Forbidden("portal:access", "当前账号尚未开通员工中心，请联系人事管理员。")
+
+
 @router.get("/payroll/my/payslips", response_model=list[dict])
 async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     """员工端：我的工资条（只看自己的，数据权限收紧到本人）。"""
+    _require_payslip_access(principal)
     if principal.employee_id is None:
         raise Forbidden("portal:access", "未关联员工，无法查看工资条")
 
@@ -1390,6 +1396,7 @@ async def my_payslip_detail(
     detail_id: int, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """员工端：工资条明细（含每个薪资项与公式——工资要可解释）。"""
+    _require_payslip_access(principal)
     if principal.employee_id is None:
         raise Forbidden("portal:access", "未关联员工，无法查看工资条")
 
@@ -1456,8 +1463,9 @@ async def acknowledge_payslip(
     detail_id: int, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """员工确认已读（单向：确认后不可撤销，作为凭证）。"""
+    _require_payslip_access(principal)
     if principal.employee_id is None:
-        raise Forbidden("未关联员工，无法确认工资条")
+        raise Forbidden("portal:access", "未关联员工，无法确认工资条")
 
     issue = (
         await db.execute(

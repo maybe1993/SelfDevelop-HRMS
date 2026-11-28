@@ -123,7 +123,7 @@ export default function App() {
               <Route path="/payroll" element={<PayrollPage user={user} />} />
               <Route path="/insurance" element={<InsurancePage user={user} />} />
               <Route path="/training" element={<TrainingPage user={user} />} />
-              <Route path="/portal" element={<PortalPage />} />
+              <Route path="/portal" element={<PortalPage user={user} />} />
               <Route path="/rbac" element={<RbacPage user={user} />} />
               <Route path="/flow" element={<FlowConfigPage user={user} />} />
               <Route path="/403" element={<ForbiddenPage />} />

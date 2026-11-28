@@ -10,7 +10,7 @@ beforeEach(() => {
  vi.mocked(api.get).mockImplementation(async path => path.includes('/attendance/summary') ? { period: '2026-11', summary: { worked_days: 1, absent_days: 0, missing_punch_days: 0, late_minutes: 0, early_leave_minutes: 180, ot_hours: 0 }, days: [day] } : path.includes('/capabilities') ? { items: [] } : [])
 })
 afterEach(() => { cleanup(); vi.resetAllMocks() })
-async function openAttendance() { render(<App><PortalPage /></App>); fireEvent.click(await screen.findByRole('tab', { name: '我的考勤' })) }
+async function openAttendance() { render(<App><PortalPage user={{user_id:3,username:"合成员工",employee_id:3,roles:["custom-role"],permissions:["portal:access"]}} /></App>); fireEvent.click(await screen.findByRole('tab', { name: '我的考勤' })) }
 it('出差单列90分钟与出勤5小时分别显示，仍显示早退180分', async () => {
  await openAttendance(); expect(await screen.findByText('早退180分')).toBeInTheDocument(); expect(screen.getByText('5.0')).toBeInTheDocument(); expect(screen.getByText(/90分钟/)).toBeInTheDocument(); expect(screen.queryByText('正常')).not.toBeInTheDocument()
 })

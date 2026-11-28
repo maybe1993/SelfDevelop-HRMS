@@ -123,3 +123,24 @@ async def test_processed_payslip_readonly_self_and_foreign_scope(wage):
     # 已锁定旧单没有被补写豁免说明。
     historical=next(x for x in s.details if x.employee_id==s.eid)
     old=good(await s.client.get(f'/api/v1/payroll/details/{historical.id}'));assert old['attendance_explanation'] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('permissions',[frozenset(),frozenset({'payroll:read'})])
+@pytest.mark.parametrize('operation',['list','detail','acknowledge'])
+async def test_without_portal_permission_cannot_read_or_acknowledge_own_wage(wage,permissions,operation):
+    from app.main import app
+    from app.api.deps import get_current_principal
+    from app.services.permissions import Principal
+    from app.models.payroll import PayslipIssue
+    s=wage;await enabled(s);good(await s.wrecalc());r=good(await s.wcalc());tid=r['task_id'];did=(await detail(s,tid)).id
+    good(await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={}))
+    good(await s.client.post(f'/api/v1/payroll/tasks/{tid}/issue-payslips',json={}))
+    app.dependency_overrides[get_current_principal]=lambda:Principal(s.actor,'custom-role',s.eid,permissions,scopes=(('self',frozenset()),))
+    path='/api/v1/payroll/my/payslips'
+    if operation!='list':path+=f'/{did}'
+    response=await s.client.post(path+'/acknowledge',json={}) if operation=='acknowledge' else await s.client.get(path)
+    assert response.status_code==403,response.text
+    assert response.json()['permission']=='portal:access'
+    issue=await s.db.scalar(select(PayslipIssue).where(PayslipIssue.detail_id==did).execution_options(populate_existing=True))
+    assert not issue.acknowledged

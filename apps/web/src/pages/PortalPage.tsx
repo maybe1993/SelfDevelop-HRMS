@@ -37,6 +37,8 @@ import {
 } from '../api/payroll'
 import { insuranceApi } from '../api/insurance'
 import { ErrorState, PageHeader } from '../components/States'
+import { RoleAccessProvider } from '../components/RoleAccess'
+import type { CurrentUser } from '../api/client'
 
 const { Text, Title } = Typography
 
@@ -134,7 +136,11 @@ function fmtMoney(v: string | undefined): string {
   return Number.isFinite(n) ? n.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) : v
 }
 
-export default function PortalPage() {
+export default function PortalPage({ user }: { user?: CurrentUser | null }) {
+  return <RoleAccessProvider user={user} read="portal:access" permission="portal:access"><PortalContent /></RoleAccessProvider>
+}
+
+function PortalContent() {
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
