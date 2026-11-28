@@ -98,7 +98,7 @@ async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Emplo
     if not principal.has_permission("portal:access"):
         raise Forbidden(
             "portal:access",
-            "当前账号没有员工中心访问权限（portal:access）。"
+            "当前账号没有员工中心访问权限。"
             "请联系管理员在角色管理中开通。",
         )
     if principal.employee_id is None:
@@ -674,6 +674,7 @@ async def withdraw_request(
 
     仅当流程尚无任何审批动作（action_count==0）时可撤回；撤回后可重新发起。
     """
+    await _require_employee(db, principal)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id)
@@ -721,6 +722,7 @@ async def urge_request(
     提醒在前端待办列表以「催办」标记展示（FlowActionLog.action=urge）。
     频控：同一实例 1 小时内只允许 1 次。
     """
+    await _require_employee(db, principal)
     inst = await db.get(FlowInstance, instance_id)
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
