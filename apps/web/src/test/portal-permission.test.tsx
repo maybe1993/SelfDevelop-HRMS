@@ -10,7 +10,7 @@ beforeEach(()=>{
  vi.spyOn(api,'post').mockResolvedValue({} as never)
 })
 afterEach(()=>{cleanup();vi.restoreAllMocks()})
-it.each([[],['payroll:read']])('未开通员工中心时不读取资料、不显示申请或工资入口：%s',permissions=>{
+it.each([{permissions:[] as string[]},{permissions:['payroll:read']}])('未开通员工中心时不读取资料、不显示申请或工资入口：$permissions',({permissions})=>{
  render(<App><PortalPage user={user(permissions)} /></App>)
  expect(screen.getByTestId('forbidden-state')).toBeInTheDocument()
  expect(screen.queryByRole('button',{name:/发起申请/})).not.toBeInTheDocument()
