@@ -553,7 +553,7 @@ function PayrollContent() {
                 <Space>
                   <DatePicker
                     picker="month"
-                    defaultValue={dayjs()}
+                    value={dayjs(`${period}-01`)}
                     onChange={(d) => {
                       if (d) setPeriod(d.format('YYYY-MM'))
                     }}
