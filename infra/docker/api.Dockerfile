@@ -66,6 +66,10 @@ COPY apps/api/app ./app
 COPY apps/api/alembic.ini ./alembic.ini
 COPY apps/api/alembic ./alembic
 
+# 打包目录可能只允许所有者读取；运行账号仍须能读取代码和迁移。
+# 文件继续归 root 所有，不给运行账号写权限。
+RUN chmod -R a+rX /app/app /app/alembic && chmod a+r /app/alembic.ini
+
 USER app
 
 EXPOSE 8000
