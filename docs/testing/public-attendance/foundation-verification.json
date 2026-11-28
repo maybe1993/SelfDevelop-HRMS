@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "foundation_revision": "7f6a26a4718b1b22407c839cfcc37b9ab541bee1",
+  "source_validation_revision": "f080955",
+  "base_image": "sha256:ebb97a9bd46c3af270887b811c9436f64cc0e83a6bfb298f20f8f66673f71dfd",
+  "server_only": true,
+  "network": "none",
+  "readonly": true,
+  "pure_tests": 51,
+  "source_tests": 26,
+  "interval_tests": 25,
+  "sources": {
+    "apps/api/app/services/public_attendance_source.py": "902e03df67e46a2b89fc4ba028bf99a95d1675ebb86a1f3e6f859f5ff367e198",
+    "apps/api/tests/test_public_attendance_source.py": "82e71766e3974b3919cdd6ac79ec7f3656cdcfe2810228f6e40289a96e4904f3",
+    "apps/api/app/services/public_attendance_intervals.py": "959c67f40dd65d2dbdfc29b64924f4db55c5ac92a7fb747239c4accec854dcd7",
+    "apps/api/tests/test_public_attendance_intervals.py": "ef3cdb74b0e52975e6773ab940f235e3cef4f5a53d85350274e25d5ac022e892"
+  },
+  "initial_attempts": [
+    {
+      "attempt": 1,
+      "status": "NOT RUN",
+      "reason": "original test file was not mounted"
+    },
+    {
+      "attempt": 2,
+      "status": "COLLECTION ERROR",
+      "reason": "PYTHONPATH was not supplied"
+    }
+  ],
+  "scope": "Calculation and source validation foundations only; no daily, month, payroll, activation or final settlement consumer",
+  "formal_deployed": false
+}
