@@ -31,7 +31,8 @@ async def wage(execution):
         s.db.add(SiPolicyRate(policy_id=policy.id,kind=kind,employee_rate=M('0'),employer_rate=M('0'),base_floor=M('0'),base_ceiling=M('30000')))
     s.db.add(EmployeeInsurance(employee_id=s.eid,policy_id=policy.id,effective_from=date(2025,1,1),declared_base=M('9600'),status='active',base_year=2026))
     await s.db.commit()
-    s.wcalc=lambda: s.client.post('/api/v1/payroll/calculate',json=dict(period='2026-11',scheme_id=s.scheme.id,employee_ids=[s.eid]))
+    scheme_id=s.scheme.id
+    s.wcalc=lambda: s.client.post('/api/v1/payroll/calculate',json=dict(period='2026-11',scheme_id=scheme_id,employee_ids=[s.eid]))
     s.wrecalc=lambda: s.xrecalc(start_date='2026-11-01',end_date='2026-11-30')
     yield s
 
