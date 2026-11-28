@@ -71,6 +71,8 @@ revoke_logins_before_rollback() {
 }
 rollback() {
   [ -f "$state/rollback.json" ] && [ -f "$state/env.before" ] || { echo '缺少回退资料。' >&2; return 1; }
+  [ -f infra/scripts/check-payroll-tax-rollback.sql ] || { echo '缺少工资个税回退核对文件，已暂停回退。' >&2; return 1; }
+  docker exec -i hrms-postgres-1 sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < infra/scripts/check-payroll-tax-rollback.sql || return 1
   # 旧应用可能不识别具体期间锁定，存在有效锁定时保留当前版本等待核对。
   docker exec -i hrms-postgres-1 sh -ec 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQLLOCK' || return 1
 DO $$
