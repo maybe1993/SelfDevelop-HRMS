@@ -51,6 +51,8 @@ it.each(['success', 'failure'])('月份切换后旧请求%s迟到不覆盖当前
 })
 it('刷新时先隐藏旧月合计，后续页完成前不展示部分资料', async () => {
  open(); await screen.findByText('统计天数'); let resolve: (v: Awaited<ReturnType<typeof schedulingApi.listDaily>>) => void = () => undefined
+ // AntD 按钮的加载动画可能晚于统计出现结束；确认能点击后再模拟刷新。
+ await waitFor(() => expect(screen.getByRole('button', { name: /刷新/ })).not.toHaveClass('ant-btn-loading'))
  vi.mocked(schedulingApi.listDaily).mockImplementation(p => p.page === 2 ? new Promise(r => { resolve = r }) : Promise.resolve(page(p)))
  fireEvent.click(screen.getByRole('button', { name: /刷新/ })); await waitFor(() => expect(screen.queryByText('统计天数')).not.toBeInTheDocument())
  await waitFor(() => expect(vi.mocked(schedulingApi.listDaily).mock.calls.at(-1)![0].page).toBe(2))

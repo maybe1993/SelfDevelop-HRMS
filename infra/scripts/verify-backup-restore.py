@@ -171,7 +171,9 @@ def main():
         created_postgres = True
         run(['docker', 'start', postgres])
         for attempt in range(30):
-            ready = subprocess.run(['docker', 'exec', postgres, 'pg_isready', '-U', 'restorecheck', '-d', 'restorecheck'],
+            # 初始化时的临时服务也会响应 pg_isready；必须确认正式 TCP 服务和目标库均已就绪。
+            ready = subprocess.run(['docker', 'exec', postgres, 'sh', '-ec',
+                                    'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U restorecheck -d restorecheck -Atqc "SELECT 1"'],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode == 0
             if ready:
                 break
