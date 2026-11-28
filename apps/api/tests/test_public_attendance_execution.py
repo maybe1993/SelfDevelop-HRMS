@@ -16,6 +16,8 @@ from app.services.public_attendance_execution import context
 from app.services.attendance_freshness import status
 from tests.test_public_outing_preview import preview_sample, public, completion, requests_sample, sample
 from tests.test_approval_completion import act
+from tests.test_exempt_payroll import wage, execution, full, detail as wage_detail
+from tests.test_exempt_execution import enabled as exempt_enabled
 
 BASE='/api/v1/attendance/public-attendance'
 D=date(2026,11,2)
@@ -77,7 +79,7 @@ async def test_first_hour_only_with_one_card_and_result_used_everywhere(public_c
     s=public_calc
     await s.approved(start_time='09:00',end_time='10:00')
     s.db.add(PunchRecord(employee_id=s.eid,work_date=D,punch_type='punch_out',punch_minute=1080,
-        source_system='csv',external_id=s.prefix+'end'));await s.db.commit()
+        source_system='csv',external_id=s.prefix+'end',content_hash='c'*64));await s.db.commit()
     good(await s.precalc());before=deepcopy(raw(await rows(s)))
     x=await enabled(s);assert x['state']=='enabled'
     good(await s.precalc());data=await rows(s);v=data[0].public_result
@@ -143,7 +145,7 @@ async def test_required_punch_does_not_invent_attendance(public_calc):
     await s.approved(start_time='09:00',end_time='10:00');await enabled(s);good(await s.precalc())
     assert (await rows(s))[0].public_result['actual_minutes']==0
     s.db.add_all([PunchRecord(employee_id=s.eid,work_date=D,punch_type=side,punch_minute=n,source_system='csv',
-        external_id=s.prefix+side) for side,n in [('punch_in',570),('punch_out',1080)]])
+        external_id=s.prefix+side,content_hash='c'*64) for side,n in [('punch_in',570),('punch_out',1080)]])
     await s.db.commit();good(await s.precalc());r=(await rows(s))[0]
     assert r.public_result['actual_minutes']==450 and r.public_result['late_minutes']==30
 
@@ -186,10 +188,11 @@ async def test_period_lock_blocks_state_change_and_source_update(public_calc):
     s=public_calc;x=await enabled(s)
     lock=AttendanceLock(name='合成锁定',employee_ids=[s.eid],start_date=D,end_date=D,reason='核对',created_by=1)
     s.db.add(lock);await s.db.flush();s.db.add(AttendanceLockEvent(lock_id=lock.id,action='locked',reason='核对',actor_id=1));await s.db.commit()
+    source_id=s.outing.id;source_name=s.outing.name
     assert (await s.paction(x,'stopped')).status_code==409
-    body=dict(name=s.outing.name,kind='outing',scope_type='employee',scope_values=[s.eid],min_minutes=10,
+    body=dict(name=source_name,kind='outing',scope_type='employee',scope_values=[s.eid],min_minutes=10,
               step_minutes=15,max_minutes=60,punch_required=False,count_rest_days=True)
-    assert (await s.client.put(f'/api/v1/attendance/settings/outing-rules/{s.outing.id}',json=body)).status_code==409
+    assert (await s.client.put(f'/api/v1/attendance/settings/outing-rules/{source_id}',json=body)).status_code==409
 
 
 @pytest.mark.asyncio
@@ -209,3 +212,96 @@ async def test_management_read_and_write_require_existing_roles(public_calc,scop
     assert (await s.client.get(BASE)).status_code==expected
     assert (await s.pcreate()).status_code==expected
     assert not (await s.db.scalars(select(PublicAttendanceVersion))).all()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('punch,keys,expected,deducted',[(False,['personal'],120,0),
+    (False,[],60,60),(True,[],420,60),(True,['personal'],480,0)])
+async def test_public_and_enabled_exemption_merge_without_changing_leave(public_calc,execution,punch,keys,expected,deducted):
+    s=public_calc
+    await s.approved(start_time='09:00',end_time='10:00')
+    await s.approved('leave',start_time='14:00',end_time='15:00',days='.125')
+    body=deepcopy(s.full_save);body['policy'].update(punch_exempt=punch,leave_type_keys=keys)
+    review=good(await s.client.post('/api/v1/attendance/exempt-review-versions',json=body),201)
+    await exempt_enabled(s,rule_version_id=review['id'],expected_rule_digest=review['digest'])
+    from app.models.attendance import LeaveRecord,LeaveUsage
+    leaves=(await s.db.scalars(select(LeaveRecord))).all();usages=(await s.db.scalars(select(LeaveUsage))).all()
+    before=deepcopy([[{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in data] for data in [leaves,usages]])
+    await enabled(s);good(await s.precalc());r=(await rows(s))[0]
+    assert r.public_result['actual_minutes']==expected and r.public_result['leave_minutes']==deducted
+    assert r.leave_minutes==60 and r.exempt_result is not None
+    leaves=(await s.db.scalars(select(LeaveRecord).execution_options(populate_existing=True))).all()
+    usages=(await s.db.scalars(select(LeaveUsage).execution_options(populate_existing=True))).all()
+    after=[[{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in data] for data in [leaves,usages]]
+    assert before==after
+
+
+@pytest.mark.asyncio
+async def test_actual_payroll_uses_public_minutes_and_stopped_plan_preserves_draft(public_calc,wage):
+    s=public_calc;assert s is wage
+    await s.approved(start_time='09:00',end_time='10:00');x=await enabled(s)
+    good(await s.wrecalc());r=good(await s.wcalc());d=await wage_detail(s,r['task_id'])
+    assert d.gross_pay==600 and d.net_pay==600
+    explanation=d.attendance_snapshot['public_attendance']
+    assert explanation['actual_minutes']==explanation['public_minutes']==60
+    assert explanation['unproved_minutes']==900 and explanation['processing_kind']=='public'
+    before=deepcopy({c.name:getattr(d,c.name) for c in d.__table__.columns});tid=d.task_id
+    good(await s.paction(x,'stopped'))
+    assert (await s.wcalc()).status_code==409
+    assert (await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={})).status_code==409
+    d=await wage_detail(s,tid)
+    assert {c.name:getattr(d,c.name) for c in d.__table__.columns}==before
+
+
+@pytest.mark.asyncio
+async def test_public_actual_wage_lock_and_employee_payslip_scope(public_calc,wage):
+    s=public_calc
+    for day in ['2026-11-02','2026-11-03']:
+        await s.approved(date=day,start_time='09:00',end_time='18:00')
+    await enabled(s);good(await s.wrecalc());r=good(await s.wcalc());tid=r['task_id'];d=await wage_detail(s,tid);did=d.id
+    assert d.gross_pay==9600 and d.net_pay==9600
+    original=deepcopy([{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in s.details])
+    good(await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={}))
+    good(await s.client.post(f'/api/v1/payroll/tasks/{tid}/issue-payslips',json={}))
+    from app.main import app
+    from app.api.deps import get_current_principal
+    from app.services.permissions import Principal
+    app.dependency_overrides[get_current_principal]=lambda:Principal(s.actor,'synthetic',s.eid,frozenset({'portal:access'}),scopes=(('self',frozenset()),))
+    own=good(await s.client.get(f'/api/v1/payroll/my/payslips/{did}'))
+    assert own['attendance_explanation']['processing_kind']=='public'
+    assert own['attendance_explanation']['actual_minutes']==960
+    foreign=next(r for r in s.details if r.employee_id!=s.eid)
+    assert (await s.client.get(f'/api/v1/payroll/my/payslips/{foreign.id}')).status_code==404
+    assert (await s.wcalc()).status_code==403
+    assert original==[{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in s.details]
+
+
+@pytest.mark.asyncio
+async def test_writer_without_calculate_cannot_enable_or_stop(public_calc):
+    s=public_calc;x=good(await s.pcreate(),201)
+    s.set_scope('company',permissions=frozenset({'attendance:write'}))
+    assert (await s.client.get(BASE)).status_code==200
+    assert (await s.paction(x)).status_code==403
+    assert not (await s.db.scalars(select(PublicAttendanceEvent))).all()
+
+
+@pytest.mark.asyncio
+async def test_crossnight_public_uses_explicit_day_axis_and_neighbor_guard(public_calc):
+    s=public_calc
+    trip=OutingRule(name='合成跨夜出差',kind='trip',scope_type='all',status='active',punch_required=False,count_rest_days=False)
+    s.db.add(trip)
+    night=AttendanceShift(code=s.prefix+'night',name='跨夜排班',start_minute=1320,end_minute=360,end_day_offset=1,status='active')
+    s.db.add(night);await s.db.flush()
+    schedule=await s.db.scalar(select(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==D))
+    schedule.shift_id=night.id
+    s.db.add_all([PunchRecord(employee_id=s.eid,work_date=D,punch_type=side,punch_minute=n,source_system='csv',
+        external_id=s.prefix+'night'+side,content_hash='d'*64) for side,n in [('punch_in',1380),('punch_out',1800)]])
+    await s.db.commit();s.public_body['trip']=await s.bind(trip,'business_trip')
+    await s.approved('business_trip',time_mode='specified',start_date='2026-11-02',end_date='2026-11-03',start_time='22:00',end_time='02:00')
+    await enabled(s);good(await s.precalc());r=(await rows(s))[0]
+    assert r.public_result['actual_minutes']==480 and r.public_result['late_minutes']==0
+    assert r.public_basis['day']['coverage']['public_minutes']==240
+    before=deepcopy([r.public_basis for r in await rows(s)])
+    await s.db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==date(2026,11,1)))
+    await s.db.commit();assert (await s.precalc()).status_code==404
+    assert before==[r.public_basis for r in await rows(s)]

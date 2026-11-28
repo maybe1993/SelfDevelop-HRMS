@@ -18,3 +18,8 @@ it('原始打卡0小时和缺卡保留，显示豁免后8小时与处理标记',
 it('豁免待重算仍提示待更新，保留上次结果供核对',async()=>{
  day.needs_recalculation=true;day.attendance_result={standard_minutes:480,actual_minutes:480,late_minutes:0,early_leave_minutes:0,is_absent:false,is_missing_punch:false,exceptions:null,leave_minutes:0,is_full_attendance:true};await openAttendance();expect(await screen.findByText('考勤待更新')).toBeInTheDocument();expect(screen.queryByText('正常')).not.toBeInTheDocument()
 })
+it('公出结果显示实际1小时并保留其余缺卡，不标成豁免全勤',async()=>{
+ day.actual_minutes=0;day.is_missing_punch=true;day.exceptions='missing_punch';day.early_leave_minutes=0
+ day.attendance_result={processing_kind:'public',standard_minutes:480,actual_minutes:60,late_minutes:0,early_leave_minutes:0,is_absent:false,is_missing_punch:true,exceptions:'missing_punch',leave_minutes:0,unproved_minutes:420}
+ await openAttendance();expect(await screen.findByText('1.0')).toBeInTheDocument();expect(screen.getByText('已核对公出出勤')).toBeInTheDocument();expect(screen.getByText('缺卡')).toBeInTheDocument();expect(screen.queryByText('已按豁免处理')).not.toBeInTheDocument()
+})
