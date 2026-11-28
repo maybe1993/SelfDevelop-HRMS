@@ -76,6 +76,10 @@ async def sample(monkeypatch):
             db.add(d); await db.flush(); details.append(d)
     await db.flush()
 
+    # 旧范围用例也明确准备新要求的个税资料；不能为兼容测试恢复“缺资料默认零税”。
+    from tests.payroll_tax_fixtures import seed_tax_configuration
+    await seed_tax_configuration(db,[e.id for e in people],periods=[f'2026-{m:02}' for m in range(1,13)])
+
     async def session():
         yield db
 

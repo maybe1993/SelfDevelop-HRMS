@@ -57,17 +57,17 @@ TAX_BRACKETS: tuple[TaxBracket, ...] = (
 
 # 专项附加扣除标准（月度）
 SPECIAL_DEDUCTION_MONTHLY = {
-    "children_education": Decimal("1000"),      # 子女教育
+    "children_education": Decimal("2000"),      # 2023年起每孩月度标准；实际分摊由HR核对，不自动套给员工
     "continuing_education": Decimal("400"),     # 继续教育
     "serious_illness": Decimal("0"),            # 大病医疗（年度汇算，此处不按月扣）
     "housing_loan_interest": Decimal("1000"),   # 住房贷款利息
     "housing_rent": Decimal("1500"),            # 住房租金
     "elderly_support": Decimal("3000"),         # 赡养老人
-    "infant_care": Decimal("1000"),             # 3 岁以下婴幼儿照护
+    "infant_care": Decimal("2000"),             # 2023年起每孩月度标准；实际扣除仍须明确填报
 }
 
 
-def find_bracket(taxable: Decimal) -> TaxBracket:
+def find_bracket(taxable: Decimal, brackets: tuple[TaxBracket, ...] = TAX_BRACKETS) -> TaxBracket:
     """按累计应纳税所得额定位税率区间。
 
     必须唯一命中；否则报错（fail-safe）。
@@ -76,7 +76,7 @@ def find_bracket(taxable: Decimal) -> TaxBracket:
         raise TaxRuleError(f"累计应纳税所得额不能为负：{taxable}")
 
     hits = [
-        b for b in TAX_BRACKETS
+        b for b in brackets
         if taxable >= b.lower and (b.upper is None or taxable < b.upper)
     ]
     if len(hits) == 0:
@@ -89,11 +89,11 @@ def find_bracket(taxable: Decimal) -> TaxBracket:
     return hits[0]
 
 
-def cumulative_tax(taxable: Decimal) -> Decimal:
+def cumulative_tax(taxable: Decimal, brackets: tuple[TaxBracket, ...] = TAX_BRACKETS) -> Decimal:
     """累计应纳税额 = 累计应纳税所得额 × 税率 − 速算扣除数。"""
     if taxable <= 0:
         return Decimal("0")
-    bracket = find_bracket(taxable)
+    bracket = find_bracket(taxable, brackets)
     return q2(taxable * bracket.rate - bracket.quick_deduction)
 
 
@@ -179,7 +179,9 @@ class TaxResult:
         }
 
 
-def compute_tax(inp: TaxInput, ledger: TaxLedgerState) -> TaxResult:
+def compute_tax(inp: TaxInput, ledger: TaxLedgerState, *,
+                monthly_threshold: Decimal = MONTHLY_THRESHOLD,
+                brackets: tuple[TaxBracket, ...] = TAX_BRACKETS) -> TaxResult:
     """累计预扣法计算本月个税。
 
     只返回结果，**不修改**传入的 ledger——由调用方在锁定时才落库（P3/P4）。
@@ -198,7 +200,7 @@ def compute_tax(inp: TaxInput, ledger: TaxLedgerState) -> TaxResult:
     new.cumulative_other_deduction += Decimal(str(inp.other_deduction))
 
     # 累计减除费用 = 5000 × 已发薪月份数（含本月）
-    threshold = MONTHLY_THRESHOLD * Decimal(inp.month_index)
+    threshold = monthly_threshold * Decimal(inp.month_index)
 
     taxable = (
         new.cumulative_income
@@ -211,8 +213,8 @@ def compute_tax(inp: TaxInput, ledger: TaxLedgerState) -> TaxResult:
     if taxable < 0:
         taxable = Decimal("0")
 
-    due = cumulative_tax(taxable)
-    bracket = find_bracket(taxable) if taxable > 0 else TAX_BRACKETS[0]
+    due = cumulative_tax(taxable, brackets)
+    bracket = find_bracket(taxable, brackets) if taxable > 0 else brackets[0]
 
     month_tax = q2(due - new.cumulative_tax_paid)
     if month_tax < 0:

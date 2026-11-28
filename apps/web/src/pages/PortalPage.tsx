@@ -1321,6 +1321,16 @@ export default function PortalPage() {
               <Descriptions.Item label="公积金个人">-¥ {fmtMoney(slipDetail.hf_employee)}</Descriptions.Item>
               <Descriptions.Item label="个税">-¥ {fmtMoney(slipDetail.tax)}</Descriptions.Item>
             </Descriptions>
+            {slipDetail.tax_explanation && <>
+              <Title level={5}>本月个税怎么算</Title>
+              <Descriptions bordered size="small" column={1}>
+                <Descriptions.Item label="本年累计应纳税所得额">¥ {fmtMoney(slipDetail.tax_explanation.cumulative_taxable)}</Descriptions.Item>
+                <Descriptions.Item label="本年累计应扣税额">¥ {fmtMoney(slipDetail.tax_explanation.cumulative_tax_due)}</Descriptions.Item>
+                <Descriptions.Item label="本月之前累计已扣个税">¥ {fmtMoney(slipDetail.tax_explanation.cumulative_tax_paid_before)}</Descriptions.Item>
+                <Descriptions.Item label="本月应扣个税">¥ {fmtMoney(slipDetail.tax_explanation.month_tax)}</Descriptions.Item>
+              </Descriptions>
+              <Text type="secondary">按本年累计应扣税额减去此前已扣个税计算本月税额；差额小于0时本月扣0，留待后续依法处理。</Text>
+            </>}
             <Title level={5}>分项（含计算公式——工资可解释）</Title>
             <Table
               rowKey="code"

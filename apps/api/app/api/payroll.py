@@ -77,7 +77,7 @@ class CalculateRequest(BaseModel):
     period: str = Field(pattern=r"^\d{4}-\d{2}$", description="算薪期间 YYYY-MM")
     scheme_id: int
     employee_ids: list[int] | None = Field(
-        default=None, description="为空表示该方案下全部在职员工"
+        default=None, description="为空表示全部所选期间有任职的员工，仍须有相应人员范围权限"
     )
 
 
@@ -637,17 +637,28 @@ async def calculate(
     if not principal.has_permission("payroll:calculate"):
         raise Forbidden("payroll:calculate")
 
+    try:
+        start, end = period_bounds(payload.period)
+    except (ValueError, ArithmeticError):
+        raise NotFound("工资期间无效，请按年月重新选择")
     access = await employee_access(db, principal)
-    target_stmt = select(Employee).where(Employee.status != "left")
+    target_stmt = select(Employee)
     if payload.employee_ids is not None:
         if not payload.employee_ids:
             raise NotFound("请选择需要试算的员工")
         await access.require_ids(db, payload.employee_ids, "员工不存在或无权处理本次试算")
         target_stmt = target_stmt.where(Employee.id.in_(payload.employee_ids))
-    employees = (await db.execute(target_stmt)).scalars().all()
+    candidates = (await db.execute(target_stmt)).scalars().all()
+    await access.require_ids(db, [e.id for e in candidates], "员工不存在或无权处理本次试算")
+    uncertain = [e.employee_no for e in candidates if not e.hire_date or (e.status == "left" and not e.leave_date)]
+    if uncertain:
+        raise NotFound(f"以下员工的任职日期不完整，请先补齐入职、离职日期再试算：{uncertain}")
+    employees = [e for e in candidates if e.hire_date.date() <= end and (not e.leave_date or e.leave_date.date() >= start)]
+    if payload.employee_ids is not None and len(employees) != len(candidates):
+        raise NotFound("所选员工的任职日期与工资期间不符，本次未覆盖工资，请核对员工和月份")
     await access.require_ids(db, [e.id for e in employees], "员工不存在或无权处理本次试算")
     if not employees:
-        raise NotFound("没有符合条件的在职员工，无法算薪")
+        raise NotFound("所选工资期间没有符合任职日期的员工，无法试算")
 
     scheme = await db.get(SalaryScheme, payload.scheme_id)
     if scheme is None:
@@ -719,6 +730,7 @@ async def calculate(
             select(SalaryProfile).where(
                 SalaryProfile.employee_id.in_([e.id for e in employees]),
                 SalaryProfile.status == "active",
+                SalaryProfile.effective_from <= end,
             )
         )
     ).scalars().all()
@@ -726,7 +738,7 @@ async def calculate(
     for p in profiles:
         # 取生效日期最新的一条
         cur = profile_map.get(p.employee_id)
-        if cur is None or (p.effective_from or date.min) > (cur.effective_from or date.min):
+        if cur is None or (p.effective_from, p.id) > (cur.effective_from, cur.id):
             profile_map[p.employee_id] = p
 
     missing_profile = [e.employee_no for e in employees if e.id not in profile_map]
@@ -737,7 +749,6 @@ async def calculate(
         )
 
     # 取当月考勤（算薪联动考勤的真实来源）
-    start, end = period_bounds(payload.period)
     attendance_rows = (
         await db.execute(
             select(DailyAttendance).where(
@@ -839,12 +850,15 @@ async def calculate(
 
         try:
             summary = run_payroll(calc_items, fields, tax=None)
-        except PayrollRuleError as e:
+            from app.services.payroll_tax_settlement import calculate as calculate_tax, TaxSettlementError
+            month_tax, tax_snapshot = await calculate_tax(db, emp, payload.period, summary)
+            summary = run_payroll(calc_items, fields, tax=month_tax)
+        except (PayrollRuleError, TaxSettlementError) as e:
             raise NotFound(f"员工「{emp.name}」算薪失败：{e}")
 
         stmt_detail = pg_insert(PayrollDetail).values(
             task_id=task.id, employee_id=emp.id, period=payload.period,
-            attendance_snapshot=attendance_snapshots[emp.id],
+            attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             gross_pay=summary.gross_pay, si_employee=summary.si_employee,
             hf_employee=summary.hf_employee, taxable_income=summary.taxable_income,
             tax=summary.tax, net_pay=summary.net_pay, status="draft",
@@ -853,6 +867,7 @@ async def calculate(
             constraint="uq_payroll_detail_task_emp",
             set_={
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
+                "tax_snapshot": stmt_detail.excluded.tax_snapshot,
                 "gross_pay": stmt_detail.excluded.gross_pay,
                 "si_employee": stmt_detail.excluded.si_employee,
                 "hf_employee": stmt_detail.excluded.hf_employee,
@@ -929,38 +944,9 @@ async def calculate(
 
 
 async def _accumulate_tax_ledger(db, task: PayrollTask, details: list) -> None:
-    """把本次工资累加进个税台账（仅在锁定时调用）。
-
-    - 用 ON CONFLICT DO UPDATE 保持每人每年一行
-    - months_paid 自增，决定减除费用 5000×N
-    - 乐观锁：并发锁定同一员工时靠 version 防止丢更新
-    """
-    year = int(task.period[:4])
-    month = int(task.period[5:7])
-
-    for d in details:
-        stmt = pg_insert(TaxLedger).values(
-            employee_id=d.employee_id,
-            tax_year=year,
-            cumulative_income=d.gross_pay,
-            cumulative_special_deduction=Decimal(
-                str(Decimal(d.si_employee or 0) + Decimal(d.hf_employee or 0))
-            ),
-            cumulative_tax_paid=d.tax,
-            months_paid=month,
-        )
-        stmt = stmt.on_conflict_do_update(
-            constraint="uq_tax_ledger_emp_year",
-            set_={
-                "cumulative_income": TaxLedger.cumulative_income + d.gross_pay,
-                "cumulative_special_deduction": TaxLedger.cumulative_special_deduction
-                + Decimal(str(Decimal(d.si_employee or 0) + Decimal(d.hf_employee or 0))),
-                "cumulative_tax_paid": TaxLedger.cumulative_tax_paid + d.tax,
-                "months_paid": month,
-                "version": TaxLedger.version + 1,
-            },
-        )
-        await db.execute(stmt)
+    """锁定时按已经复核的个税依据更新累计，原任务重复锁定不进入这里。"""
+    from app.services.payroll_tax_settlement import accumulate
+    await accumulate(db, task, details)
 
 
 def datetime_now_iso() -> str:
@@ -1040,6 +1026,16 @@ async def lock_task(
             await db.rollback()
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_ATTENDANCE_CHANGED', message, status=409)
+
+    from app.services.payroll_tax_settlement import validate_locked_basis, TaxSettlementError
+    try:
+        for detail in details:
+            employee = await db.get(Employee, detail.employee_id)
+            await validate_locked_basis(db, employee, detail, task.period)
+    except TaxSettlementError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_TAX_CHANGED', str(exc), status=409)
 
     # 个税台账只在锁定时累加（P3/P4）——试算绝不写入。
     # 否则反复试算会让累计收入虚高，次月个税被多扣。
@@ -1152,6 +1148,7 @@ async def get_detail(
         "si_employee": str(detail.si_employee),
         "hf_employee": str(detail.hf_employee),
         "tax": str(detail.tax),
+        "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(final_net),
         "items": [
@@ -1376,6 +1373,7 @@ async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             "si_employee": str(detail.si_employee),
             "hf_employee": str(detail.hf_employee),
             "tax": str(detail.tax),
+        "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
             "net_pay": str(detail.net_pay),
             "final_net_pay": str(final_net),
         })
@@ -1427,6 +1425,7 @@ async def my_payslip_detail(
         "si_employee": str(detail.si_employee),
         "hf_employee": str(detail.hf_employee),
         "tax": str(detail.tax),
+        "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(net_after_adjustments(
             detail.net_pay, [a.amount for a in adjustments]

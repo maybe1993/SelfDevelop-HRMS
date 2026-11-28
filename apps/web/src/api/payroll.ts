@@ -75,6 +75,7 @@ export interface PayslipItem {
 }
 
 export interface MyPayslipDetail extends MyPayslip {
+  tax_explanation?: { month_tax: string; cumulative_taxable: string; cumulative_tax_due: string; cumulative_tax_paid_before: string; tax_rate: string; quick_deduction: string } | null
   items: PayslipItem[]
   adjustments: { type: string; amount: string; reason: string | null }[]
 }

@@ -1,6 +1,7 @@
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
+import PayrollTaxPanel from '../components/PayrollTaxPanel'
 /**
  * 薪资管理页（HR 端）：方案配置 → 校验 → 发布 → 试算 → 锁定。
  *
@@ -454,6 +455,7 @@ function PayrollContent() {
         title="薪资管理"
         description="配置薪资方案 → 校验发布 → 按月试算 → 确认锁定。锁定后金额不可改，修正走调整单。"
       />
+      <PayrollTaxPanel />
 
       <Card style={{ marginBottom: 16 }}>
         <Steps

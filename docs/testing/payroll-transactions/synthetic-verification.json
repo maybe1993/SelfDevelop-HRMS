@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "tables": 99,
+  "native_lock_changed_only": [
+    "payroll_detail",
+    "payroll_task",
+    "tax_ledger"
+  ],
+  "other96_unchanged": true,
+  "issue_and_ack_changed_only": [
+    "payslip_issue"
+  ],
+  "other98_unchanged": true,
+  "login_time_exclusions": [
+    "app_user.last_login_at",
+    "app_user.updated_at"
+  ],
+  "lock_and_issue_checks": {
+    "status": "PASS",
+    "native_lock_repeat_idempotent": true,
+    "ledger_rows": 3,
+    "each_income": "10000",
+    "each_tax": "300",
+    "ledger_versions_all_one": true,
+    "issued": 3,
+    "repeat_issue_added": 0,
+    "employee_lock_and_issue_403": true,
+    "foreign_detail_404": true,
+    "own_payslips": 1,
+    "synthetic_tax_not_real_calculation": true
+  },
+  "original_logs_preserved": true
+}

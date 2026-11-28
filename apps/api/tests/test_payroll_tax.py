@@ -303,7 +303,8 @@ class TestThresholdConstant:
         assert MONTHLY_THRESHOLD == D("5000")
 
     def test_special_deduction_standards(self):
-        assert SPECIAL_DEDUCTION_MONTHLY["children_education"] == D("1000")
+        assert SPECIAL_DEDUCTION_MONTHLY["children_education"] == D("2000")
+        assert SPECIAL_DEDUCTION_MONTHLY["infant_care"] == D("2000")
         assert SPECIAL_DEDUCTION_MONTHLY["elderly_support"] == D("3000")
 
 

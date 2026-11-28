@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "backend_modes": [
+    "development",
+    "production"
+  ],
+  "backend_specific_each": 30,
+  "frontend_specific": 39,
+  "frontend_specific_files": 2,
+  "static_files": 5,
+  "full_regression_not_yet_complete": true
+}

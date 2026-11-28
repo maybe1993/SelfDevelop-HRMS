@@ -1,0 +1,870 @@
+{
+  "status": "PASS",
+  "tests_per_mode": [
+    7,
+    7
+  ],
+  "modes": [
+    "development",
+    "production"
+  ],
+  "lock_waits": [
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 97,
+      "waiter_pid": 99,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 113,
+      "waiter_pid": 115,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 130,
+      "waiter_pid": 132,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 210,
+      "waiter_pid": 212,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 226,
+      "waiter_pid": 228,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 244,
+      "waiter_pid": 246,
+      "wait_event": "advisory"
+    }
+  ],
+  "tests_use_real_logins_and_independent_connections": true,
+  "rollback_stages": [
+    "tax write",
+    "all lock writes before commit"
+  ],
+  "synthetic_nonzero_tax_not_tax_calculation": true,
+  "formal_runtime_unchanged": true,
+  "proofs": [
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 97,
+      "waiter_pid": 99,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "SAME_TASK_SINGLE_ACCUMULATION",
+      "result": {
+        "tasks": [
+          {
+            "id": 1,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:24.176739+00:00"
+          },
+          {
+            "id": 2,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 1,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "d5d769e89472d5737e03e345fe32e27443c55a4f2a03bb8ad536ac696094aecb",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 2,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "d5d769e89472d5737e03e345fe32e27443c55a4f2a03bb8ad536ac696094aecb",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "100000.0000",
+          "tax": "300.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 1
+        }
+      }
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 113,
+      "waiter_pid": 115,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "DISTINCT_TASKS_NO_LOST_UPDATE",
+      "existing": false,
+      "result": {
+        "tasks": [
+          {
+            "id": 3,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:26.974361+00:00"
+          },
+          {
+            "id": 4,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:27.021315+00:00"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 3,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "09c3a67aaba84b4ed0997aa6eebd1cbc0ebb787b1b3ffc6db4871d68447c1980",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 4,
+            "status": "locked",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "09c3a67aaba84b4ed0997aa6eebd1cbc0ebb787b1b3ffc6db4871d68447c1980",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "220000.0000",
+          "tax": "800.0000",
+          "deduction": "1200.0000",
+          "months": 11,
+          "version": 2
+        }
+      }
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 130,
+      "waiter_pid": 132,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "DISTINCT_TASKS_NO_LOST_UPDATE",
+      "existing": true,
+      "result": {
+        "tasks": [
+          {
+            "id": 5,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:29.706581+00:00"
+          },
+          {
+            "id": 6,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:29.792334+00:00"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 5,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "bba8d2c1a1f4101d4b5f92b0e750769aaf763e043cf19ec1586474c911b724ce",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 6,
+            "status": "locked",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "bba8d2c1a1f4101d4b5f92b0e750769aaf763e043cf19ec1586474c911b724ce",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "235000.0000",
+          "tax": "1100.0000",
+          "deduction": "2200.0000",
+          "months": 11,
+          "version": 3
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": false,
+      "stage": "tax",
+      "result": {
+        "tasks": [
+          {
+            "id": 7,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:32.523540+00:00"
+          },
+          {
+            "id": 8,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 7,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "ee29fdf19f2bd2b82226aea87a619dee419974d05778a1998de346cd9cf75d90",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 8,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "ee29fdf19f2bd2b82226aea87a619dee419974d05778a1998de346cd9cf75d90",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "100000.0000",
+          "tax": "300.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 1
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": true,
+      "stage": "tax",
+      "result": {
+        "tasks": [
+          {
+            "id": 9,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:35.258178+00:00"
+          },
+          {
+            "id": 10,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 9,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "b3091938f523a2d4a37ee0228666e44d2c97cf5bfc95e14fe365f60c95ebb48c",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 10,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "b3091938f523a2d4a37ee0228666e44d2c97cf5bfc95e14fe365f60c95ebb48c",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "115000.0000",
+          "tax": "600.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 2
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": false,
+      "stage": "all",
+      "result": {
+        "tasks": [
+          {
+            "id": 11,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:38.209781+00:00"
+          },
+          {
+            "id": 12,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 11,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "b5179982db6eba0b20cfad1098abf74d42a7634715406cdb1d2625c103cacfd5",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 12,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "b5179982db6eba0b20cfad1098abf74d42a7634715406cdb1d2625c103cacfd5",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "100000.0000",
+          "tax": "300.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 1
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": true,
+      "stage": "all",
+      "result": {
+        "tasks": [
+          {
+            "id": 13,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:41.162382+00:00"
+          },
+          {
+            "id": 14,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 13,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "7859a64b691d3cd14604fadf89cb3f3bbed9fe406f4c1449ac3dbf31ac8df1a4",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 14,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "7859a64b691d3cd14604fadf89cb3f3bbed9fe406f4c1449ac3dbf31ac8df1a4",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "115000.0000",
+          "tax": "600.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 2
+        }
+      }
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 210,
+      "waiter_pid": 212,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "SAME_TASK_SINGLE_ACCUMULATION",
+      "result": {
+        "tasks": [
+          {
+            "id": 15,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:56.389070+00:00"
+          },
+          {
+            "id": 16,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 15,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "952bc191fa0458c66312a0a0568c6e1c57567582dc1b37c25e2e5696f5c75d5c",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 16,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "952bc191fa0458c66312a0a0568c6e1c57567582dc1b37c25e2e5696f5c75d5c",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "100000.0000",
+          "tax": "300.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 1
+        }
+      }
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 226,
+      "waiter_pid": 228,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "DISTINCT_TASKS_NO_LOST_UPDATE",
+      "existing": false,
+      "result": {
+        "tasks": [
+          {
+            "id": 17,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:59.331104+00:00"
+          },
+          {
+            "id": 18,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:29:59.389852+00:00"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 17,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "789c529b743db45e91597bd8b728c37bd7d00b710549684101fca50b5cba1a9d",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 18,
+            "status": "locked",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "789c529b743db45e91597bd8b728c37bd7d00b710549684101fca50b5cba1a9d",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "220000.0000",
+          "tax": "800.0000",
+          "deduction": "1200.0000",
+          "months": 11,
+          "version": 2
+        }
+      }
+    },
+    {
+      "proof": "PAYROLL_POSTGRES_LOCK_WAIT",
+      "holder_pid": 244,
+      "waiter_pid": 246,
+      "wait_event": "advisory"
+    },
+    {
+      "proof": "DISTINCT_TASKS_NO_LOST_UPDATE",
+      "existing": true,
+      "result": {
+        "tasks": [
+          {
+            "id": 19,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:30:02.533633+00:00"
+          },
+          {
+            "id": 20,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:30:02.602881+00:00"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 19,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "7602ec96a65222b1904d8f17dc6845b9cf26c0e0dde3875cf62f9e9e88a405e2",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 20,
+            "status": "locked",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "7602ec96a65222b1904d8f17dc6845b9cf26c0e0dde3875cf62f9e9e88a405e2",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "235000.0000",
+          "tax": "1100.0000",
+          "deduction": "2200.0000",
+          "months": 11,
+          "version": 3
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": false,
+      "stage": "tax",
+      "result": {
+        "tasks": [
+          {
+            "id": 21,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:30:05.574947+00:00"
+          },
+          {
+            "id": 22,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 21,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "58f44a1f9fbfdc046188d8ba2174003ce424fed530367075ce06e7799478a527",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 22,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "58f44a1f9fbfdc046188d8ba2174003ce424fed530367075ce06e7799478a527",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "100000.0000",
+          "tax": "300.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 1
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": true,
+      "stage": "tax",
+      "result": {
+        "tasks": [
+          {
+            "id": 23,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:30:08.516671+00:00"
+          },
+          {
+            "id": 24,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 23,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "be7c0071333a680fabae4be0595fddacbbc7562cf030c59171973dc75c00e423",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 24,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "be7c0071333a680fabae4be0595fddacbbc7562cf030c59171973dc75c00e423",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "115000.0000",
+          "tax": "600.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 2
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": false,
+      "stage": "all",
+      "result": {
+        "tasks": [
+          {
+            "id": 25,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:30:11.529373+00:00"
+          },
+          {
+            "id": 26,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 25,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "a7673ce61b13efcc2005d5b82cb76cdfcc13f4a32c5a52c5e4433ee6e222acf3",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 26,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "a7673ce61b13efcc2005d5b82cb76cdfcc13f4a32c5a52c5e4433ee6e222acf3",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "100000.0000",
+          "tax": "300.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 1
+        }
+      }
+    },
+    {
+      "proof": "FAILED_LOCK_FULL_ROLLBACK_RETRY",
+      "existing": true,
+      "stage": "all",
+      "result": {
+        "tasks": [
+          {
+            "id": 27,
+            "status": "locked",
+            "locked_at": "2026-11-28 06:30:14.429095+00:00"
+          },
+          {
+            "id": 28,
+            "status": "calculated",
+            "locked_at": "None"
+          }
+        ],
+        "details": [
+          {
+            "task_id": 27,
+            "status": "locked",
+            "gross": "100000.0000",
+            "tax": "300.0000",
+            "net": "99700.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "a79a9246e7f85d6b206fd53f6e2049f8e65343f1e1aa617789945779daca4e0d",
+              "days": 30
+            }
+          },
+          {
+            "task_id": 28,
+            "status": "draft",
+            "gross": "120000.0000",
+            "tax": "500.0000",
+            "net": "119500.0000",
+            "si": "500.0000",
+            "hf": "100.0000",
+            "snapshot": {
+              "version": 2,
+              "digest": "a79a9246e7f85d6b206fd53f6e2049f8e65343f1e1aa617789945779daca4e0d",
+              "days": 30
+            }
+          }
+        ],
+        "ledger": {
+          "income": "115000.0000",
+          "tax": "600.0000",
+          "deduction": "600.0000",
+          "months": 11,
+          "version": 2
+        }
+      }
+    }
+  ]
+}

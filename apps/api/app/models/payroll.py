@@ -148,6 +148,7 @@ class PayrollDetail(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", server_default="draft")
 
     attendance_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    tax_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     # 调整后指向原单（P3：不覆盖，只追加）
     original_detail_id: Mapped[int | None] = mapped_column(
@@ -195,6 +196,8 @@ class TaxLedger(Base, TimestampMixin):
     tax_year: Mapped[int] = mapped_column(Integer, nullable=False)
 
     cumulative_income: Mapped[MONEY] = mapped_column(MONEY, nullable=False, default=Decimal("0"))
+    cumulative_tax_free: Mapped[Decimal | None] = mapped_column(MONEY, nullable=True)
+    tax_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     cumulative_special_deduction: Mapped[MONEY] = mapped_column(MONEY, nullable=False, default=Decimal("0"))
     cumulative_special_additional: Mapped[MONEY] = mapped_column(MONEY, nullable=False, default=Decimal("0"))
     cumulative_other_deduction: Mapped[MONEY] = mapped_column(MONEY, nullable=False, default=Decimal("0"))

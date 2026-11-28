@@ -134,6 +134,8 @@ async def concurrent_requests(accounts):
   from datetime import date,timedelta
   shift=AttendanceShift(code=e.employee_no,name='八小时班',start_minute=540,end_minute=1080,break_start_minute=720,break_end_minute=780,status='active');db.add(shift);await db.flush()
   for n in range(8):db.add(ShiftSchedule(employee_id=e.id,work_date=date(2026,11,1)+timedelta(days=n),shift_id=shift.id))
+  from tests.payroll_tax_fixtures import seed_tax_configuration
+  tax_pid=await seed_tax_configuration(db,[e.id],actor=s.aid)
   await db.commit();eid,tid,vid=e.id,t.id,v.id;shiftid=shift.id
  try:yield s
  finally:
@@ -156,6 +158,9 @@ async def concurrent_requests(accounts):
    await db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==eid));await db.execute(delete(AttendanceShift).where(AttendanceShift.id==shiftid))
    from app.models.attendance import LeaveQuotaReview, LeaveQuota
    await db.execute(delete(LeaveQuotaReview).where(LeaveQuotaReview.quota_id.in_(select(LeaveQuota.id).where(LeaveQuota.employee_id==eid))))
+   from app.models.payroll_tax_config import PayrollTaxInput,PayrollTaxPolicy
+   await db.execute(delete(PayrollTaxInput).where(PayrollTaxInput.employee_id==eid))
+   await db.execute(delete(PayrollTaxPolicy).where(PayrollTaxPolicy.id==tax_pid))
    user=await db.get(User,s.uid);user.employee_id=None;await db.flush();await db.execute(delete(Employee).where(Employee.id==eid));await db.commit()
 
 from tests.test_hs02_sessions import accounts

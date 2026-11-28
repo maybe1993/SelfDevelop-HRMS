@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "old_tables": 99,
+  "old_tables_unchanged": 98,
+  "only_revision_table_changed": true,
+  "new_tables_empty": true,
+  "old_locked_payroll_preserved": true
+}

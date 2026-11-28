@@ -229,6 +229,8 @@ app.include_router(attendance_settings_router)
 app.include_router(scheduling_router)
 app.include_router(hr_router)
 app.include_router(payroll_router)
+from app.api.payroll_tax import router as payroll_tax_router
+app.include_router(payroll_tax_router)
 app.include_router(insurance_router)
 app.include_router(training_router)
 app.include_router(employee_router)
