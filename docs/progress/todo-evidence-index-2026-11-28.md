@@ -1,0 +1,81 @@
+# 待办与交付记录对照
+
+整理日期：2026-11-28。以[统一待办清单](project-todo.md)的47个编号为准，编号不变。本表方便找到代码、已有检查记录和下一步，不能代替业务验收。
+
+原工作包及完成条件见[接手开发计划](../planning/takeover-development-plan-2026-10-28.md)；必交付范围和明确排除项见[项目主计划](../project-master-plan.md)。各项原工作包编号仍在统一待办表中保留，不重新编号，也不把可选扩展直接写成已确定的公司制度。
+
+“已有记录”可能是此前的专项检查，只对记录中写明的版本、数据和场景有效。存在代码或测试文件，均不代表本项已完成。本轮候选与正式发布分开记，测试在服务器运行；本地Safari只访问服务器。缺少真实资料或公司规则的事项继续保留，不填假定的通过日期。
+
+## 页面、权限和资料核对
+
+| 待办 | 从哪里继续 | 已有记录与尚缺内容 |
+|---|---|---|
+| UX-01 | [页面](../../apps/web/src/pages)、[共用组件](../../apps/web/src/components) | 文字已分批修订；新增个税页面继续按HR能看懂的语言复查，并收集实际使用反馈。 |
+| DOC-01 | [主计划](../project-master-plan.md)、[接手计划](../planning/takeover-development-plan-2026-10-28.md)、本表 | 已把47个待办关联到继续处理的入口；原始需求逐条追溯、最终验收意见仍须补齐，不能把索引写成整项完成。 |
+| SEC-01 | [角色权限](../../apps/api/app/api/rbac.py)、[人员范围](../../apps/api/app/services/employee_access.py) | [角色体系交付](../operations/role-system-2026-11-27.md)和[配置说明](../operations/role-permissions-guide.md)；本轮新个税入口另验，真实使用验收未完成。 |
+| SEC-02 | [改密页面](../../apps/web/src/pages/ChangePasswordPage.tsx)、[登录接口](../../apps/api/app/api/auth.py) | [登录保护记录](../operations/hs02-login-security-completion-2026-10-29.md)；真实浏览器改密的最后输入和提交需用户亲自完成，不能用接口结果替代。 |
+| SEC-03 | [外部导入](../../apps/api/app/services/attendance_import.py) | [外部导入检查](../operations/hs03-external-import-2026-10-29.md)；仍缺指定外部系统、批准使用的测试资料及双侧对账。 |
+| SEC-04 | [工资锁定](../../apps/api/app/api/payroll.py)、[独立事务测试](../../apps/api/tests/test_payroll_transactions.py) | [本轮事务记录](../operations/payroll-transactions-2026-11-28.md)；旧镜像专项及完整检查与新个税候选分开记录，新候选仍验证中。 |
+| SEC-05 | [发布脚本](../../infra/scripts/deploy.sh)、[登录接口](../../apps/api/app/api/auth.py) | 历史凭据失效及服务器访问方式需有实际证据；文档和报告不保存口令。本轮未更改正式认证方式。 |
+
+## 考勤、申请与额度
+
+| 待办 | 从哪里继续 | 已有记录与尚缺内容 |
+|---|---|---|
+| ATT-01 | [考勤计算](../../apps/api/app/services/scheduling.py)、[期间锁定](../../apps/api/app/services/attendance_locks.py) | [已确认业务决定](../design/attendance-payroll-decisions-2026-11-28.md)：先缺卡待补，HR最终结账后仅未被有效依据覆盖的应出勤时段记旷工。仍须开发结账、重开及工资采用结果。 |
+| REQ-01 | [申请填写检查](../../apps/api/app/services/request_contract.py)、[员工申请页面](../../apps/web/src/pages/PortalPage.tsx) | 逐类核对其余七类申请的必填内容、申请人、重提与重复提交，不能以通用表单存在代替完成。 |
+| LEAVE-01 | [请假额度](../../apps/api/app/services/leave_quota.py)、[请假计额](../../apps/api/app/services/leave_charge.py) | 普通额度和跨年已有分批证据；证明材料、适用人员、到期和特殊来源仍需明确并接入。 |
+| LEAVE-02 | [请假对账](../../apps/api/app/services/leave_reconciliation.py) | 历史已用额度须由HR依据原申请核对；合成数据正确不能证明正式余额正确。 |
+| FLOW-01 | [审批运行](../../apps/api/app/services/approval_runtime.py)、[会签判定](../../apps/api/app/services/approval_quorum.py) | 原引擎已有实现与测试；需逐项核对公司对会签、退回、空审批人和负责人的规则，再补实际场景。 |
+| SHIFT-01 | [班次定义](../../apps/api/app/services/shift_definition.py) | 固定、休息和跨夜班已有支持；弹性、不定时及可选打卡须先明确本期范围与工时规则。 |
+| RULE-01 | [考勤能力说明](../../apps/api/app/services/attendance_capabilities.py)、[规则版本](../../apps/api/app/services/rule_versions.py) | 继续逐项对应设置与实际计算；尚未接入的参数不可因页面可保存就称为生效。 |
+| PUNCH-01 | [考勤设置](../../apps/api/app/api/attendance_settings.py)、[打卡来源](../../apps/api/app/services/punch_import.py) | 地点、网络和拍照限制须有真实采集和核验入口；CSV导入检查不能替代，手机App和硬件协议仍按原排除范围。 |
+| OT-01 | [加班计算](../../apps/api/app/services/overtime_engine.py)、[已批时段](../../apps/api/app/services/overtime_intervals.py) | [审批交集计时](../operations/overtime-approved-interval-2026-11-02.md)已有；其余时长方式和跨天归属另补，不能扩大原通过范围。 |
+| OT-02 | [加班执行](../../apps/api/app/services/overtime_execution.py)、[工资输入](../../apps/api/app/services/payroll_inputs.py) | 工资、调休能否并用及比例、结转时间待明确；现行默认倍率不因此自动改变。 |
+| OT-03 | [周期加班上限](../../apps/api/app/services/overtime_cap.py) | [完整周期上限](../operations/overtime-cap-enforcement-2026-11-16.md)已有；周、月等其他控制仍须分别核对。 |
+| MAKEUP-01 | [补卡批准生效](../../apps/api/app/services/makeup_completion.py)、[选卡](../../apps/api/app/services/punch_selection.py) | [补卡事务记录](../operations/makeup-transactions-2026-11-06.md)等专项已有；公司真实组合、设备补报和完整工资链路仍待验收。 |
+| OUT-01 | [外出执行](../../apps/api/app/services/outing_execution.py)、[出差执行](../../apps/api/app/services/trip_execution.py) | [外出打卡重叠核对](../operations/outing-punch-overlap-preview-2026-11-23.md)、[出差单列分钟](../operations/business-trip-daily-basis-2026-11-23.md)已有；按已确认规则并入出勤、消除相应异常仍待开发。 |
+| OUT-02 | [公出预览](../../apps/api/app/services/public_outing_preview.py)、[出差执行](../../apps/api/app/services/trip_execution.py) | 跨夜班、需要打卡和休息日场景仍受当前限制，须逐项明确并实现。 |
+| OUT-03 | [公出执行保护](../../apps/api/app/services/public_execution_guard.py) | 当前同人同日外出与出差执行方案互斥；是否支持并存及合并规则仍需确认。 |
+| EXEMPT-01 | [豁免处理结果](../../apps/api/app/services/exempt_attendance_result.py)、[工资输入](../../apps/api/app/services/payroll_inputs.py) | [豁免日报交付](../operations/attendance-exempt-daily-basis-2026-11-25.md)已有；采用处理后出勤算工资的规则已确认，实际工资接入仍待完成。 |
+| SCHED-01 | [排班入口](../../apps/api/app/api/attendance_schedule.py) | 已有重叠、期限、周及周期预警；排班审批和强制上限须明确待批、驳回等行为。 |
+| CAL-01 | [日历限制](../../apps/api/app/services/schedule_calendar.py) | [日历限制交付](../operations/schedule-calendar-restriction-2026-11-12.md)不包含自动节假日同步或自动排班，后两项仍待范围确认。 |
+| PERIOD-01 | [期间锁定](../../apps/api/app/api/attendance_locks.py)、[月报](../../apps/web/src/pages/AttendanceReportPage.tsx) | 已能锁定明确人员和日期；非自然月报表与工资周期另做，不能把锁定期间当作已实现的工资周期。 |
+| PERIOD-02 | [期间锁定](../../apps/api/app/services/attendance_locks.py)、[员工中心](../../apps/web/src/pages/PortalPage.tsx) | 自动锁定、员工确认、主动通知仍缺明确期限、通知方式及失败处理。 |
+| HOURS-01 | [考勤设置](../../apps/api/app/api/attendance_settings.py) | 综合工时设置不等于结算台账；跨周期、超欠、挂账、迟到资料及重复结算仍须落实。 |
+| COMP-01 | [请假额度](../../apps/api/app/services/leave_quota.py)、[加班执行](../../apps/api/app/services/overtime_execution.py) | 普通请假额度不能代替加班转调休台账；转入比例、可用期、释放和到期规则待明确。 |
+
+## 工资及其他业务
+
+| 待办 | 从哪里继续 | 已有记录与尚缺内容 |
+|---|---|---|
+| PAY-01 | [工资参数基数](../../apps/api/app/services/payroll_basis.py)、[工资公式](../../apps/api/app/services/payroll_calc.py) | 21.75基数已有核对；允许修改的参数、发布版本及加班补偿来源仍须补齐。 |
+| PAY-02 | [工资入口](../../apps/api/app/api/payroll.py)、[个税接入](../../apps/api/app/services/payroll_tax_settlement.py) | [本轮修复记录](../design/payroll-tax-pipeline-2026-11-28.md)包含已复现问题、失败和候选；完整工资形式及真实业务人工对账仍未完成。 |
+| PAY-03 | [请假生效](../../apps/api/app/services/approval_completion.py)、[考勤依据](../../apps/api/app/services/attendance_freshness.py)、[工资入口](../../apps/api/app/api/payroll.py) | 继续串起申请、额度、日报、月报、工资锁定和本人查看；本轮已确认新增结账、公出及豁免工资规则，不能沿用旧链路结论覆盖新规则。 |
+| PAY-04 | [员工工资条](../../apps/web/src/pages/PortalPage.tsx) | 2026-11-28隔离Safari已回读非零个税及中文说明，接口他人工资404；新候选最终检查、正式双账号只读和交付封存仍进行中。 |
+| BIZ-01 | [审批完成处理](../../apps/api/app/services/approval_completion.py)、[人事变动](../../apps/api/app/services/hr_lifecycle.py) | 转正、调动、离职、合同、调薪、参保及培训报名须按类型核对生效时间、未来生效和重复执行，不能以审批状态“通过”代替业务已更新。 |
+| BIZ-02 | [人事](../../apps/api/app/api/hr.py)、[社保福利](../../apps/api/app/api/insurance.py)、[员工中心](../../apps/web/src/pages/PortalPage.tsx) | 按原始必交付需求继续逐条核对附件、导出、档案、合同、福利等；本表入口索引不替代原需求验收。 |
+
+## 运维、规模和最终验收
+
+| 待办 | 从哪里继续 | 已有记录与尚缺内容 |
+|---|---|---|
+| OPS-01 | [发布脚本](../../infra/scripts/deploy.sh)、[镜像核对](../../infra/scripts/audit-image.py) | [发布记录](../operations/deployment-release-2026-10-28.md)等历史保留；构建、迁移、健康失败及回退仍需隔离演练。 |
+| OPS-02 | [服务编排](../../infra/docker-compose.yml)、[人事变动](../../apps/api/app/services/hr_lifecycle.py) | 不能把已声明的依赖当作定时任务已运行；需明确任务、频率、接收人、失败查询和重试，再验证单一调度。 |
+| OPS-03 | [服务器测试脚本](../../infra/scripts/run-tests.sh)、[镜像核对](../../infra/scripts/audit-image.py) | 当前按版本构建并留证；持续自动运行、依赖锁定和归档完整性仍需补齐。用户已明确新候选同步GitHub并保留可回退记录。 |
+| OPS-04 | [发布脚本](../../infra/scripts/deploy.sh)、[运行基线](../design/runtime-and-delivery-baseline.md) | 备份文件存在不等于恢复成功；须明确恢复目标、保存期和隔离目标，再实际恢复对账。 |
+| UAT-01 | [统一待办](project-todo.md)、各业务交付记录 | 需获准使用的脱敏业务资料与负责人；合成测试不能替代。 |
+| UAT-02 | [主计划测试目标](../project-master-plan.md)、[服务器编排](../../infra/docker-compose.yml) | 200人浏览器、5000人月算薪、10万行导入及响应目标分别验证，记录资源、时间窗口和达标标准；专项通过数不代替性能。 |
+| UAT-03 | [HR页面](../../apps/web/src/pages)、[员工中心](../../apps/web/src/pages/PortalPage.tsx) | 需窄屏、表单和错误恢复检查，代表性用户与常用设备仍待明确；桌面Safari不等于手机验收。 |
+| UAT-04 | [主计划验收门槛](../project-master-plan.md)、[统一待办](project-todo.md) | 每项必交付需求有实现和证据或明确排除，并由用户作最终验收；代理不能自行认定公司已验收。 |
+| TRAIN-01 | [考试生成](../../apps/api/app/services/exam_generator.py)、[培训接口](../../apps/api/app/api/training.py) | [培训改进计划](w14-training-benchmark-plan.md)；及格线、补考、成绩查看仍待范围和规则确认。 |
+| TRAIN-02 | [培训接口](../../apps/api/app/api/training.py)、[培训页面](../../apps/web/src/pages/TrainingPage.tsx) | 学习进度、签到、课件和证书属待确认扩展；基础课程存在不表示这些已完成。 |
+| TRAIN-03 | [培训接口](../../apps/api/app/api/training.py) | 看板和绩效联动需统计定义、来源和范围；不能先创造公司考核制度。 |
+| EXT-01 | [人事变动](../../apps/api/app/services/hr_lifecycle.py)、[考勤设置](../../apps/api/app/api/attendance_settings.py) | 借调和员工端考勤设置先核对原需求与公司使用场景，保留待确认状态。 |
+
+## 本轮版本与剩余工作
+
+- 正式系统仍为角色体系R7、迁移0046；本表未宣称个税新候选已正式发布。
+- `c72eb35`：个税接入及期间选择修复；`a61daae`：月份显示修复；`7d8021f`：年度与旧累计补验；`a21ad20`：按薪资项计税标记计算及HR选项。均已同步GitHub，服务器按各轮独立目录留原件。
+- 最新候选R8仍在服务器验证。此前通过、失败、中止及脚本自身错误均分别保留；不把运行中的测试写成通过。
+- 明确确认的结账、公出并入出勤和豁免工资规则继续开发；历史213份待重算日报保持原样，不为测试改写正式资料。

@@ -399,7 +399,7 @@ def run_payroll(
     )
     # 应税收入：income 中 taxable 为真的部分（statistical 项永不计入）
     taxable_income = sum(
-        (r.amount for r in results if r.item_type == "income"), Decimal("0")
+        (ctx.items[item.code] for item in ordered if item.item_type == "income" and item.taxable), Decimal("0")
     )
     si_employee = Decimal(str(fields.get("si_employee", 0)))
     hf_employee = Decimal(str(fields.get("hf_employee", 0)))

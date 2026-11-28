@@ -26,6 +26,18 @@ def item(code, formula, **kw):
     return SalaryItem(code=code, formula=formula, **kw)
 
 
+def test_taxable_income_respects_flags_without_changing_gross_or_double_counting_totals():
+    summary = run_payroll([
+        item("BASE", "100000", taxable=True),
+        item("FREE", "20000", taxable=False),
+        item("TOTAL", "BASE + FREE", item_type="statistical", taxable=True),
+        item("SIHF", "600", item_type="deduction"),
+    ], {}, tax=D("6920"))
+    assert summary.gross_pay == D("120000")
+    assert summary.taxable_income == D("100000")
+    assert summary.deduction == D("600") and summary.net_pay == D("112480")
+
+
 FIELDS = {
     "base_salary": D("20000"),
     "si_employee": D("1750"),
