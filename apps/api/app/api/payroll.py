@@ -74,7 +74,7 @@ router = APIRouter(prefix="/api/v1", tags=["payroll"])
 
 # ---------- Schemas ----------
 class CalculateRequest(BaseModel):
-    period: str = Field(pattern=r"^\d{4}-\d{2}$", description="算薪期间 YYYY-MM")
+    period: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$", description="算薪期间 YYYY-MM")
     scheme_id: int
     employee_ids: list[int] | None = Field(
         default=None, description="为空表示全部所选期间有任职的员工，仍须有相应人员范围权限"
@@ -667,6 +667,8 @@ async def calculate(
         raise NotFound(
             f"方案「{scheme.name}」当前为{scheme.status}，只有「已发布」的方案才能算薪"
         )
+    if scheme.effective_from > end:
+        raise NotFound(f"方案「{scheme.name}」在所选工资期间尚未生效，请核对方案和月份")
 
     item_rows = (
         await db.execute(

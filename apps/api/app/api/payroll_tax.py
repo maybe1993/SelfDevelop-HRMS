@@ -31,7 +31,8 @@ class InputCreate(BaseModel):
 
 def checked(call,*args):
     try:return call(*args)
-    except (TaxSettlementError,ValueError) as exc:raise NotFound(str(exc))
+    except TaxSettlementError as exc:raise NotFound(str(exc))
+    except ValueError:raise NotFound('所填日期或金额无效，请重新核对')
 
 
 def policy_view(row):
