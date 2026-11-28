@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "package_revision": "717f14c0af2f49074ca80a0e34e84b78d6c73446",
+  "api_source": "d02542ff40422aa313efbd34250b94b0b151b89d",
+  "web_source": "717f14c0af2f49074ca80a0e34e84b78d6c73446",
+  "api_image": "sha256:82e14fb39a0e9e863f8f0e43e6a736b9835793bc111ae82189ec287d52497337",
+  "web_image": "sha256:45f3285356da90c514435dfadc40bd717ba1b3d546a0fd601aa6655464ef3937",
+  "builder_image": "sha256:f42ac2466c1bdf5f7b048b30df00bf7fe6c6da979f63823870004895c4478012",
+  "api_sources_match": true,
+  "web_sources_match": true,
+  "all_tested_static_files_match": true,
+  "source_files": 453,
+  "api_original_audit_manifest": "portal-pages-d02542f-20261128-r1",
+  "api_tests_same_immutable_image": true,
+  "public_attendance_foundations_only": true,
+  "public_daily_or_payroll_consumer_enabled": false,
+  "previous_images": {
+    "api": "sha256:960b942beb5b9e9e961c6402606f7b145d8a8e73d71d09fdb6cc50dd869a1b09",
+    "web": "sha256:5ae2e518a14242ab2b5b920b021fa79fb598ba52785efdd2cb2f9c64c7a006f2"
+  }
+}

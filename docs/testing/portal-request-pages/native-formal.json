@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "release": "portal-pages-717f14c-20261128-r2",
+  "browser": "local Safari",
+  "url": "http://47.103.70.98:8080",
+  "accounts": [
+    "administrator_test_account",
+    "employee_test_account"
+  ],
+  "admin_fresh_login": true,
+  "admin_five_tasks_chinese_titles": true,
+  "admin_role_page_read": true,
+  "employee_fresh_login": true,
+  "employee_todo_empty_no_approval_buttons": true,
+  "employee_own_requests": 12,
+  "employee_chinese_titles_and_statuses": true,
+  "employee_role_page_denied": true,
+  "actual_size_both_accounts": true,
+  "formal_business_mutations": false,
+  "first_admin_capture_before_new_bundle_not_counted": true,
+  "raw_evidence_local_only": "tmp/portal-pages-20261128/24..31",
+  "employee_existing_payslip_unchanged": true,
+  "sensitive_details_omitted_from_git": true
+}

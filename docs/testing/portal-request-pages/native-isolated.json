@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "candidate": "portal-pages-717f14c-20261128-r2",
+  "current_web_image": "sha256:45f3285356da90c514435dfadc40bd717ba1b3d546a0fd601aa6655464ef3937",
+  "r1_native_preparation": [
+    "123 own records pages1,2,3,last row",
+    "page2 503 and original-page retry",
+    "portal role revoked and restored",
+    "old login ended after refresh",
+    "no access after re-login",
+    "approval confirmation open and cancel"
+  ],
+  "r2_native": [
+    "dashboard503 shows needs-review instead of empty",
+    "dashboard original-place retry fully restored",
+    "last page and oldest own request reached",
+    "normal assigned other-person approval completed once"
+  ],
+  "first_r2_retry_loading_capture_not_counted": true,
+  "r2_readonly_all101_unchanged": true,
+  "role_phase_changed_tables": [
+    "app_user",
+    "role_permission"
+  ],
+  "role_phase_other99_unchanged": true,
+  "original_permissions_restored": true,
+  "password_and_employee_links_preserved": true,
+  "positive_approval_changed_tables": [
+    "approval_business_effect",
+    "attendance_change",
+    "flow_action_log",
+    "flow_instance",
+    "flow_node_instance",
+    "leave_record",
+    "leave_usage"
+  ],
+  "positive_approval_other94_unchanged": true,
+  "original126_requests_preserved": true,
+  "positive_result": {
+    "status": "PASS",
+    "source": "Normal authenticated request API followed by native Safari approval on R2",
+    "approved_instance": 127,
+    "approval_actor_is_assigned_other_person": true,
+    "approval_count": 1,
+    "trusted_leave_effect_once": true,
+    "original126_requests_preserved": true,
+    "legacy_pending_todo_preserved": true,
+    "leave_usage": "used",
+    "formal_unchanged": true
+  },
+  "raw_browser_evidence_local_only": true,
+  "formal_unchanged": true,
+  "source_of_legacy_data": "ORM synthetic history, not native application submission"
+}

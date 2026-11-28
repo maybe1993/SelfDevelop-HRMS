@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "image": "sha256:82e14fb39a0e9e863f8f0e43e6a736b9835793bc111ae82189ec287d52497337",
+  "full_each_mode": 1981,
+  "specific_each_mode": 237,
+  "modes": [
+    "development",
+    "production"
+  ],
+  "new_page_tests": 10,
+  "public_foundation_tests": 51,
+  "original_test_source": "d02542ff40422aa313efbd34250b94b0b151b89d",
+  "all_api_source_and_test_files_match": true
+}
