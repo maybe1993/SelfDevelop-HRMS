@@ -740,10 +740,13 @@ function VariablePanel({
   const [search, setSearch] = useState('')
 
   useEffect(() => {
-    if (variables.length === 0) void ensureLoaded()
-    else if (!selectedGroup) setSelectedGroup(variables[0].group)
+    void ensureLoaded()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variables])
+  }, [])
+
+  useEffect(() => {
+    if (variables.length && !selectedGroup) setSelectedGroup(variables[0].group)
+  }, [variables, selectedGroup])
 
   const flat = useMemo(
     () => variables.flatMap((g) => g.items.map((v) => ({ ...v, group: g.group }))),

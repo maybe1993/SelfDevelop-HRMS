@@ -45,3 +45,12 @@ it('取消新增不保留未保存的免税选择', async () => {
   expect(await screen.findByRole('checkbox', { name: '计入工资个税' })).toBeChecked()
   expect(api.post).not.toHaveBeenCalled(); expect(api.put).not.toHaveBeenCalled()
 })
+
+it('变量目录为空仍可填写公式，不反复请求拖住页面', async () => {
+  page(); fireEvent.click(await screen.findByRole('button', { name: /添加薪资项/ }))
+  const formula = await screen.findByLabelText('公式（点击右侧变量直接写入）')
+  fireEvent.change(formula, { target: { value: '10000' } })
+  expect(formula).toHaveValue('10000')
+  expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === '/v1/payroll/variable-catalog').length).toBeLessThanOrEqual(4)
+  expect(api.post).not.toHaveBeenCalled()
+})
