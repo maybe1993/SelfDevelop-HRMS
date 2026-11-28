@@ -1,4 +1,4 @@
-"""豁免后的考勤展示与原卡结果分开保存；工资仍读原字段。"""
+"""豁免后的考勤与原卡分开保存；核对有效后用于新工资试算。"""
 import json
 from app.services.rule_versions import digest
 from app.services.overtime_intervals import subtract,merge
@@ -33,6 +33,10 @@ def display(row):
 
 def payload(row):
     return None if invalid(row) else getattr(row,'exempt_result',None)
+
+def payroll_explanation(detail):
+    snapshot=getattr(detail,'attendance_snapshot',None)
+    return snapshot.get('exempt_attendance') if isinstance(snapshot,dict) else None
 
 def month_summary(rows):
     if not any(getattr(r,'exempt_result',None) is not None for r in rows):return None

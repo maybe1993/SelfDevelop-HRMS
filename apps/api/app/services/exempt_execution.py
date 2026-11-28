@@ -1,4 +1,4 @@
-"""当天无需打卡的外出单列分钟；不修改出勤、异常或工资算法。"""
+"""明确启用豁免方案；处理后的出勤供新工资试算采用。"""
 import json
 from datetime import date,timedelta
 from sqlalchemy import select
@@ -10,7 +10,7 @@ from app.services import exempt_versions as reviews,day_policies,day_policy_rule
 from app.services.rule_versions import digest
 
 POLICY='exempt-daily-v1'
-NOTICE='按明确豁免参数处理考勤，原卡和原始异常保留；申请、额度、工资和加班算法不改'
+NOTICE='按已启用方案处理考勤并用于新工资试算；原卡、原始异常、申请和额度保留，不增加加班，已锁定工资不改'
 
 def basis(row):
     return {k:(str(getattr(row,k)) if k in ('start_date','end_date') else getattr(row,k)) for k in ('name','replaces_id','rule_version_id','day_version_id','day_event_id','employee_ids','start_date','end_date','snapshot','created_by')}

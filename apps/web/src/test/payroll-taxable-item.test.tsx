@@ -31,6 +31,8 @@ it('新增收入默认计税，明确取消后按不计税提交', async () => {
 it('修改已有不计税收入时保留原选择，不自动改为计税', async () => {
   page(); fireEvent.click(await screen.findByRole('button', { name: 'edit' }))
   const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByLabelText('编码')).toHaveValue('FREE')
+  expect(within(dialog).getByLabelText('编码')).toBeDisabled()
   expect(within(dialog).getByRole('checkbox', { name: '计入工资个税' })).not.toBeChecked()
   fireEvent.change(within(dialog).getByLabelText('名称'), { target: { value: '只改名称' } })
   fireEvent.click(within(dialog).getByRole('button', { name: /^保\s*存$/ }))

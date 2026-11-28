@@ -1321,6 +1321,9 @@ export default function PortalPage() {
               <Descriptions.Item label="公积金个人">-¥ {fmtMoney(slipDetail.hf_employee)}</Descriptions.Item>
               <Descriptions.Item label="个税">-¥ {fmtMoney(slipDetail.tax)}</Descriptions.Item>
             </Descriptions>
+            {slipDetail.attendance_explanation && <Alert type="info" showIcon style={{ marginBottom: 12 }}
+              message="本次工资已采用考勤豁免结果"
+              description={`方案覆盖${slipDetail.attendance_explanation.days}天，这些日期计入出勤${slipDetail.attendance_explanation.actual_minutes}分钟；其中豁免请假${slipDetail.attendance_explanation.exempt_leave_minutes}分钟，仍按正常规则处理的请假${slipDetail.attendance_explanation.deducted_leave_minutes}分钟。请假申请和假期额度照常保留，豁免不会增加加班。`} />}
             {slipDetail.tax_explanation && <>
               <Title level={5}>本月个税怎么算</Title>
               <Descriptions bordered size="small" column={1}>

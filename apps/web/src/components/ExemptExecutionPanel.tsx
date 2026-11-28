@@ -4,7 +4,7 @@ import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Ta
 import { api } from '../api/client'
 import { ErrorState } from './States'
 const base = '/v1/attendance/exempt-execution'
-const notice = '选择带全勤参数的规则存档、已启用的考勤豁免排班日归属及员工日期。保存后另行启用，再正常重算。原始打卡及原始异常保留，按豁免处理后的考勤另行展示；请假申请和额度保留，休息班不补工时，不生成加班，不改工资。暂停或资料不明时整批重算暂停，旧结果保留。'
+const notice = '选择带全勤参数的规则存档、已启用的考勤豁免排班日归属及员工日期。保存后另行启用，再正常重算。处理后的出勤用于新工资试算，勾选的假别不再扣考勤工资，未勾选的假别照常处理。原始打卡、原始异常、请假申请和额度保留，休息班不补工时，不生成加班，已锁定工资不改。暂停或资料不明时先核对重算，旧结果保留。'
 type Event = { id: number; action: string; reason: string; actor_id: number; created_at: string }
 type Row = { id: number; name: string; replaces_id: number | null; rule_version_id: number; day_version_id: number; day_event_id: number; employee_ids: number[]; start_date: string; end_date: string; digest: string; state: string; message: string; last_event_id: number; events: Event[] }
 type Review = { id: number; version: number; state: string; digest: string; source_id: number; attendance_policy: { punch_exempt: boolean; leave_type_keys: string[]; catalog: { key: string; name: string }[] } | null }

@@ -24,6 +24,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.services.employee_access import employee_access
+from app.services.exempt_attendance_result import payroll_explanation
 from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
@@ -769,7 +770,7 @@ async def calculate(
     missing_attendance = [
         e.employee_no
         for e in employees
-        if aggregate_attendance(att_map.get(e.id, [])).scheduled_days == 0
+        if not any(int(r.standard_minutes or 0)>0 for r in att_map.get(e.id, []))
     ]
     if missing_attendance:
         raise NotFound(
@@ -1151,6 +1152,7 @@ async def get_detail(
         "hf_employee": str(detail.hf_employee),
         "tax": str(detail.tax),
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
+        "attendance_explanation": payroll_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(final_net),
         "items": [
@@ -1375,7 +1377,8 @@ async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             "si_employee": str(detail.si_employee),
             "hf_employee": str(detail.hf_employee),
             "tax": str(detail.tax),
-        "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
+            "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
+            "attendance_explanation": payroll_explanation(detail),
             "net_pay": str(detail.net_pay),
             "final_net_pay": str(final_net),
         })
@@ -1428,6 +1431,7 @@ async def my_payslip_detail(
         "hf_employee": str(detail.hf_employee),
         "tax": str(detail.tax),
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
+        "attendance_explanation": payroll_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(net_after_adjustments(
             detail.net_pay, [a.amount for a in adjustments]

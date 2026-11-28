@@ -15,7 +15,7 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
 
 
-async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False, with_trip=False):
+async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False, with_trip=False, with_exempt=False):
     from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
     schedules=(await db.execute(select(ShiftSchedule).where(
@@ -79,6 +79,9 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
             if key in exempt_tokens:parts.append(exempt_tokens[key])
             out[key]=digest(parts)
         day+=timedelta(days=1)
+    if with_exempt:
+        if not with_assignments or not with_outing or not with_trip:raise ValueError('Exemption context requires all attendance contexts')
+        return out,active,assignments,public_context,trips,exempts
     if with_trip:
         if not with_assignments or not with_outing:raise ValueError("Trip context requires both attendance contexts")
         return out,active,assignments,public_context,trips

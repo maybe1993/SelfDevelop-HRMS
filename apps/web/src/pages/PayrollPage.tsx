@@ -171,7 +171,7 @@ function PayrollContent() {
   const openItemEdit = (r: SalaryItem) => {
     setEditingItem(r)
     itemForm.setFieldsValue({
-      name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order, taxable: r.taxable,
+      code: r.code, name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order, taxable: r.taxable,
     })
     setItemModal(true)
   }

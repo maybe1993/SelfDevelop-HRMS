@@ -68,22 +68,29 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
     """
     agg = MonthlyAttendance()
     for r in rows:
+        processed=getattr(r,'exempt_result',None)
+        if processed is not None or getattr(r,'exempt_basis',None) is not None:
+            from app.services.exempt_attendance_result import invalid
+            if invalid(r):raise PayrollBasisError('豁免后的考勤结果无法核对，请先重算考勤再试算工资')
+        # 调用方先核对当前启用方案；有豁免结果时统一采用，不能混用原请假或原异常。
+        def value(key):
+            return processed[key] if processed is not None else getattr(r,key)
         agg.days_with_record += 1
-        agg.actual_minutes += int(r.actual_minutes or 0)
+        agg.actual_minutes += int(value('actual_minutes') or 0)
         agg.workday_ot_minutes += int(r.workday_ot_minutes or 0)
         agg.restday_ot_minutes += int(r.restday_ot_minutes or 0)
         agg.holiday_ot_minutes += int(r.holiday_ot_minutes or 0)
-        agg.late_minutes += int(r.late_minutes or 0)
-        agg.early_leave_minutes += int(r.early_leave_minutes or 0)
-        agg.leave_minutes += int(r.leave_minutes or 0)
-        if r.is_absent:
+        agg.late_minutes += int(value('late_minutes') or 0)
+        agg.early_leave_minutes += int(value('early_leave_minutes') or 0)
+        agg.leave_minutes += int(value('leave_minutes') or 0)
+        if value('is_absent'):
             agg.absent_days += 1
-        if r.is_missing_punch:
+        if value('is_missing_punch'):
             agg.missing_punch_days += 1
         # standard_minutes > 0 表示当天有排班（工作日/休息日排班）
-        if int(r.standard_minutes or 0) > 0:
+        if int(value('standard_minutes') or 0) > 0:
             agg.scheduled_days += 1
-            agg.standard_minutes += int(r.standard_minutes or 0)
+            agg.standard_minutes += int(value('standard_minutes') or 0)
     return agg
 
 
