@@ -37,18 +37,29 @@ async def main():
    result={}
    for name in names:
     if not name.replace('_','').isalnum():raise ValueError('Unexpected table identifier')
-    columns=(await connection.execute(text("SELECT column_name,data_type,is_nullable,column_default,numeric_precision,numeric_scale FROM information_schema.columns WHERE table_schema='public' AND table_name=:name ORDER BY ordinal_position"),{'name':name})).all()
+    columns=(await connection.execute(text("SELECT column_name,data_type,is_nullable,column_default,numeric_precision,numeric_scale,collation_name FROM information_schema.columns WHERE table_schema='public' AND table_name=:name ORDER BY ordinal_position"),{'name':name})).all()
     rows=(await connection.execute(text(f'SELECT to_jsonb(t)::text FROM "{name}" t'))).scalars().all()
     result[name]={'count':len(rows),'columns':[list(row) for row in columns],'sha256':hashlib.sha256('\n'.join(sorted(rows)).encode()).hexdigest()}
    constraints=(await connection.execute(text("SELECT c.relname,k.conname,pg_get_constraintdef(k.oid) FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' ORDER BY c.relname,k.conname"))).all()
    indexes=(await connection.execute(text("SELECT tablename,indexname,indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY tablename,indexname"))).all()
+   properties=(await connection.execute(text("SELECT pg_encoding_to_char(encoding),datcollate,datctype,datlocprovider,daticulocale FROM pg_database WHERE datname=current_database()"))).one()
    snapshot=(await connection.execute(text('SELECT pg_export_snapshot()'))).scalar_one()
    stamp=(await connection.execute(text('SELECT transaction_timestamp()'))).scalar_one().isoformat()
-   print(json.dumps({'snapshot':snapshot,'time_utc':stamp,'tables':result,'constraints':[list(x) for x in constraints],'indexes':[list(x) for x in indexes]},sort_keys=True),flush=True)
+   print(json.dumps({'snapshot':snapshot,'time_utc':stamp,'tables':result,'constraints':[list(x) for x in constraints],'indexes':[list(x) for x in indexes],'database_properties':list(properties)},sort_keys=True),flush=True)
    if os.environ.get('HOLD_SNAPSHOT')=='1':await asyncio.to_thread(sys.stdin.readline)
  await engine.dispose()
 asyncio.run(main())
 '''
+
+
+def canonical_constraint(definition):
+    """只统一常量varchar数组转text的两种等价写法，不忽略字段、运算符或常量。"""
+    literal = r"'(?:[^']|'')*'::character varying"
+    pattern = r'\(ARRAY\[(' + literal + r'(?:,\s*' + literal + r')*)\]\)::text\[\]'
+    def expand(match):
+        return 'ARRAY[' + ', '.join('(' + x.group() + ')::text'
+                                   for x in re.finditer(literal, match.group(1))) + ']'
+    return re.sub(pattern, expand, definition)
 
 
 def run(args, *, stdout=subprocess.PIPE, stdin=None, stderr=None, timeout=180):
@@ -177,13 +188,22 @@ def main():
                  '--env-file', str(env), '--entrypoint', 'python', api_image, '-u', '-c', SNAPSHOT_CODE],
                 stdout=result, stderr=errors)
         restored = json.loads((output / 'restored-fingerprints.json').read_text())
-        for section in ('tables', 'constraints', 'indexes'):
-            if original[section] != restored[section]:
+        normalizations = 0
+        for section in ('database_properties', 'tables', 'constraints', 'indexes'):
+            left, right = original[section], restored[section]
+            if section == 'constraints':
+                normalizations = sum(row[2] != canonical_constraint(row[2]) for row in left + right)
+                left = sorted([*row[:2], canonical_constraint(row[2])] for row in left)
+                right = sorted([*row[:2], canonical_constraint(row[2])] for row in right)
+            elif section == 'indexes':
+                left, right = sorted(left), sorted(right)
+            if left != right:
                 raise ValueError('恢复后的资料或结构与备份时点不一致：' + section)
         report.update(verify_seconds=round(time.monotonic() - begin, 3),
                       tables_checked=len(original['tables']),
                       rows_checked=sum(t['count'] for t in original['tables'].values()),
                       all_table_fields_and_rows_match=True, constraints_match=True, indexes_match=True,
+                      database_properties_match=True, constraint_text_normalizations=normalizations,
                       cluster_owners_and_acl_not_verified=True)
     except Exception as exc:
         error = exc
