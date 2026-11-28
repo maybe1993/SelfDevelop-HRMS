@@ -1,4 +1,4 @@
-import { App } from 'antd'
+import { App, Modal } from 'antd'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -14,7 +14,7 @@ beforeEach(()=>{
  vi.spyOn(portalApi,'todo').mockResolvedValue([todo()])
  vi.spyOn(portalApi,'actTodo').mockResolvedValue({message:'合成处理成功'} as never)
 })
-afterEach(()=>{cleanup();vi.restoreAllMocks()})
+afterEach(async()=>{cleanup();Modal.destroyAll();await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());vi.restoreAllMocks()})
 it.each([undefined,null,'','  '])('旧申请标题%j显示中文申请名',async title=>{
  vi.mocked(portalApi.todo).mockResolvedValue([todo('leave',title)])
  render(view());expect(await screen.findByText('请假申请')).toBeInTheDocument();expect(screen.queryByText('leave')).not.toBeInTheDocument()
