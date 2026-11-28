@@ -97,6 +97,7 @@ async def test_old_raw_only_draft_cannot_lock_and_locked_wage_stays_frozen(wage)
     r=await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={});assert r.status_code==409,r.text
     good(await s.wcalc());d=await detail(s,tid);assert d.attendance_snapshot==saved and d.gross_pay==9600
     good(await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={}))
+    d=await detail(s,tid)
     before=deepcopy({c.name:getattr(d,c.name) for c in PayrollDetail.__table__.columns})
     s.full_source.reason='后续来源变化不覆盖锁定工资';await s.db.commit()
     r=good(await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={}));assert r['idempotent']
