@@ -14,7 +14,7 @@ import PayrollTaxPanel from '../components/PayrollTaxPanel'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import dayjs from 'dayjs'
 import {
-  Alert, App, Card, DatePicker, Descriptions, Form, Input, InputNumber,
+  Alert, App, Card, Checkbox, DatePicker, Descriptions, Form, Input, InputNumber,
   Select, Space, Steps, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import {
@@ -171,7 +171,7 @@ function PayrollContent() {
   const openItemEdit = (r: SalaryItem) => {
     setEditingItem(r)
     itemForm.setFieldsValue({
-      name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order,
+      name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order, taxable: r.taxable,
     })
     setItemModal(true)
   }
@@ -209,6 +209,7 @@ function PayrollContent() {
           formula: String(values.formula),
           item_type: String(values.item_type),
           calc_order: Number(values.calc_order ?? 0),
+          taxable: values.taxable === true,
         })
         toast.success(res.message)
       } else {
@@ -218,6 +219,7 @@ function PayrollContent() {
           formula: String(values.formula),
           item_type: String(values.item_type),
           calc_order: Number(values.calc_order ?? 0),
+          taxable: values.taxable === true,
         })
         toast.success('薪资项已添加并即时校验通过')
       }
@@ -714,6 +716,9 @@ function PayrollContent() {
               <InputNumber min={0} max={9999} style={{ width: 100 }} />
             </Form.Item>
           </Space>
+          <Form.Item name="taxable" valuePropName="checked" initialValue={true} extra="只影响收入项的个税计算。需按已核对的政策决定是否计税，系统不会自动认定免税资格。">
+            <Checkbox>计入工资个税</Checkbox>
+          </Form.Item>
         </Form>
       </RoleModal>
 

@@ -99,6 +99,7 @@ export const payrollApi = {
       formula: string
       item_type: string
       calc_order: number
+      taxable?: boolean
     },
   ) => api.post<SalaryItem>(`/v1/payroll/schemes/${schemeId}/items`, body),
   /** W11：修改薪资项（草稿方案） */

@@ -156,7 +156,7 @@ async def validate_scheme(
         CalcItem(
             code=r.code, name=r.name, formula=r.formula,
             item_type=r.item_type, calc_order=r.calc_order,
-            allow_negative=r.allow_negative,
+            taxable=r.taxable, allow_negative=r.allow_negative,
         )
         for r in rows
     ]
@@ -235,7 +235,7 @@ async def publish_scheme(
         CalcItem(
             code=r.code, name=r.name, formula=r.formula,
             item_type=r.item_type, calc_order=r.calc_order,
-            allow_negative=r.allow_negative,
+            taxable=r.taxable, allow_negative=r.allow_negative,
         )
         for r in rows
     ]
@@ -390,7 +390,7 @@ async def create_salary_item(
     candidate = CalcItem(
         code=payload.code, name=payload.name, formula=payload.formula,
         item_type=payload.item_type, calc_order=payload.calc_order,
-        allow_negative=payload.allow_negative,
+        taxable=payload.taxable, allow_negative=payload.allow_negative,
     )
     # 先判定"引用的薪资项是否尚未创建"——这是**正常的操作顺序问题**
     # （HR 可能想先建汇总项），必须明确告诉他先建哪个，
@@ -568,7 +568,7 @@ async def update_salary_item(
     candidate = CalcItem(
         code=row.code, name=row.name, formula=row.formula,
         item_type=row.item_type, calc_order=row.calc_order,
-        allow_negative=row.allow_negative,
+        taxable=row.taxable, allow_negative=row.allow_negative,
     )
     try:
         validate_fields(candidate, sibling_codes)
@@ -682,7 +682,7 @@ async def calculate(
         CalcItem(
             code=r.code, name=r.name, formula=r.formula,
             item_type=r.item_type, calc_order=r.calc_order,
-            allow_negative=r.allow_negative,
+            taxable=r.taxable, allow_negative=r.allow_negative,
         )
         for r in item_rows
     ]
