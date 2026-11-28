@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import Mock
 
 spec = importlib.util.spec_from_file_location('restore_check', Path(__file__).parents[1] / 'scripts/verify-backup-restore.py')
 module = importlib.util.module_from_spec(spec)
@@ -33,6 +34,25 @@ class RestoreConstraintComparison(unittest.TestCase):
         source = "(ARRAY['it''s'::character varying, 'a,b'::character varying])::text[]"
         expected = "ARRAY[('it''s'::character varying)::text, ('a,b'::character varying)::text]"
         self.assertEqual(normalize(source), expected)
+
+
+class RestoreExportCleanup(unittest.TestCase):
+    def test_reader_exited_and_pipe_broken_still_completes_cleanup(self):
+        stream = Mock(closed=False)
+        stream.write.side_effect = BrokenPipeError()
+        stream.close.side_effect = BrokenPipeError()
+        process = Mock(stdin=stream)
+        process.wait.return_value = 1
+        module.stop_export(process)
+        process.wait.assert_called_once_with(timeout=30)
+
+    def test_already_closed_pipe_is_not_written_again(self):
+        stream = Mock(closed=True)
+        process = Mock(stdin=stream)
+        process.wait.return_value = 0
+        module.stop_export(process)
+        stream.write.assert_not_called()
+        process.wait.assert_called_once_with(timeout=30)
 
 
 if __name__ == '__main__':

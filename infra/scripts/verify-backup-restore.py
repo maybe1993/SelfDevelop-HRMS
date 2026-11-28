@@ -42,7 +42,7 @@ async def main():
     result[name]={'count':len(rows),'columns':[list(row) for row in columns],'sha256':hashlib.sha256('\n'.join(sorted(rows)).encode()).hexdigest()}
    constraints=(await connection.execute(text("SELECT c.relname,k.conname,pg_get_constraintdef(k.oid) FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' ORDER BY c.relname,k.conname"))).all()
    indexes=(await connection.execute(text("SELECT tablename,indexname,indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY tablename,indexname"))).all()
-   properties=(await connection.execute(text("SELECT pg_encoding_to_char(encoding),datcollate,datctype,datlocprovider,daticulocale FROM pg_database WHERE datname=current_database()"))).one()
+   properties=(await connection.execute(text("SELECT pg_encoding_to_char(encoding),datcollate,datctype,datlocprovider::text,daticulocale FROM pg_database WHERE datname=current_database()"))).one()
    snapshot=(await connection.execute(text('SELECT pg_export_snapshot()'))).scalar_one()
    stamp=(await connection.execute(text('SELECT transaction_timestamp()'))).scalar_one().isoformat()
    print(json.dumps({'snapshot':snapshot,'time_utc':stamp,'tables':result,'constraints':[list(x) for x in constraints],'indexes':[list(x) for x in indexes],'database_properties':list(properties)},sort_keys=True),flush=True)
@@ -74,13 +74,16 @@ def image_id(container):
 def stop_export(process):
     if process is None:
         return
-    if process.stdin:
+    if process.stdin and not process.stdin.closed:
         try:
             process.stdin.write(b'\n')
             process.stdin.flush()
         except (BrokenPipeError, OSError):
             pass
-        process.stdin.close()
+        try:
+            process.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
     try:
         process.wait(timeout=30)
     except subprocess.TimeoutExpired:
@@ -209,12 +212,21 @@ def main():
         error = exc
         (output / 'execution-error.txt').write_text(type(exc).__name__ + ': ' + str(exc) + '\n')
     finally:
-        stop_export(export)
         cleanup = True
+        try:
+            stop_export(export)
+        except Exception as exc:
+            cleanup = False
+            report['source_reader_cleanup_failed'] = True
+            if error is None:
+                error = exc
         for command, needed in [(['docker', 'rm', '-f', postgres], created_postgres),
                                 (['docker', 'network', 'rm', network], created_network)]:
             if needed:
-                cleanup &= subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+                try:
+                    cleanup &= subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30).returncode == 0
+                except (OSError, subprocess.TimeoutExpired):
+                    cleanup = False
         (output / 'temporary.env').unlink(missing_ok=True)
         report.update(temporary_resources_cleaned=bool(cleanup), total_seconds=round(time.monotonic() - started, 3))
         if error is None and cleanup:
