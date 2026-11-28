@@ -453,6 +453,11 @@ async def recalculate(
     except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound(f'豁免考勤无法核对：{exc}。本次整批未重算') from None
     for (eid,day),value in exempt_results.items():
         if value.get('error'):raise NotFound(f'{day}员工#{eid}豁免考勤待核对：{value["error"]}。本次整批未重算')
+    from app.services.public_attendance_execution import context as public_context
+    try:public_results=await public_context(db,employee_ids,payload.start_date,payload.end_date)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound(f'公出出勤无法核对：{exc}。本次整批未重算') from None
+    for (eid,day),value in public_results.items():
+        if value.get('error'):raise NotFound(f'{day}员工#{eid}公出出勤待核对：{value["error"]}。本次整批未重算')
     computed = 0
     calculations = []
     for emp in employees:
@@ -498,12 +503,16 @@ async def recalculate(
                 ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day,approved_inputs,ownership)
             except (ValueError, TypeError, KeyError) as exc:
                 raise NotFound(f"{emp.employee_no} {day}加班无法计算：{exc}。本次整批未重算")
-            calculations.append((emp, day, shift_row, result, ot_basis, assignment_basis, selection))
+            from app.services.public_attendance_result import calculate as public_calculate
+            try:public_result,public_basis=public_calculate(result,public_results.get((emp.id,day)))
+            except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound(f'{day}公出出勤待核对：{exc}。本次整批未重算') from None
+            calculations.append((emp, day, shift_row, result, ot_basis, assignment_basis, selection,public_result,public_basis))
 
-    for emp, day, shift_row, result, ot_basis, assignment_basis, selection in calculations:
+    for emp, day, shift_row, result, ot_basis, assignment_basis, selection,public_result,public_basis in calculations:
         from app.services.exempt_attendance_result import calculate as exempt_calculate
         exempt_result,exempt_basis=exempt_calculate(result,exempt_results.get((emp.id,day)))
         stmt = pg_insert(DailyAttendance).values(
+            public_result=public_result,public_basis=public_basis,
             exempt_result=exempt_result,exempt_basis=exempt_basis,
             basis_event_id=revision(basis_changes, emp.id, day),
             input_signature=input_signatures[(emp.id,day)],
@@ -535,6 +544,8 @@ async def recalculate(
         stmt = stmt.on_conflict_do_update(
             index_elements=["employee_id", "work_date"],
             set_={
+                "public_result": stmt.excluded.public_result,
+                "public_basis": stmt.excluded.public_basis,
                 "exempt_result": stmt.excluded.exempt_result,
                 "exempt_basis": stmt.excluded.exempt_basis,
                 "trip_minutes": stmt.excluded.trip_minutes,
@@ -679,7 +690,7 @@ async def list_all_records(
         cond.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
 
     if exception_only:
-        value=DailyAttendance.exempt_result
+        value=case((DailyAttendance.public_result.is_not(None),DailyAttendance.public_result),else_=DailyAttendance.exempt_result)
         cond.append(or_(func.coalesce(value['is_absent'].as_boolean(),DailyAttendance.is_absent),func.coalesce(value['is_missing_punch'].as_boolean(),DailyAttendance.is_missing_punch),func.coalesce(value['late_minutes'].as_integer(),DailyAttendance.late_minutes)>0,func.coalesce(value['early_leave_minutes'].as_integer(),DailyAttendance.early_leave_minutes)>0,case((value.is_not(None),func.coalesce(value['exceptions'].as_string(),'')),else_=func.coalesce(DailyAttendance.exceptions,''))!=''))
 
     total = (
@@ -903,6 +914,7 @@ async def daily_record_detail(
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
             "exempt_basis": r.exempt_basis,
+            "public_basis": r.public_basis,
             "outing_basis": r.outing_basis,
             "trip_basis": r.trip_basis,
             "overtime_basis": r.overtime_basis,

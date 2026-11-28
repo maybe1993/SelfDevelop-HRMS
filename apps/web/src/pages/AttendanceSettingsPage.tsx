@@ -1,6 +1,7 @@
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
 import { ExemptExecutionPanel } from '../components/ExemptExecutionPanel'
+import { PublicAttendancePanel } from '../components/PublicAttendancePanel'
 import { ExemptFullPreviewPanel } from '../components/ExemptFullPreviewPanel'
 import { ExemptReviewVersionsPanel } from '../components/ExemptReviewVersionsPanel'
 import { OvertimeCapVersionPanel } from '../components/OvertimeCapVersionPanel'
@@ -901,6 +902,7 @@ function AttendanceSettingsPageContent() {
                   <PublicOutingPreviewPanel byVersion trial employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                   <OutingExecutionPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
                   <TripExecutionPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
+                  <PublicAttendancePanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
                   <OutingPunchOverlapPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} />
           <PublicOutingRuleVersionsPanel employees={employees} candidatesReady={employeeCandidatesState === 'ready'} sources={outingRules} />
                 </>

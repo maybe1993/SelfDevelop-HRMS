@@ -66,9 +66,9 @@ def revision(changes, employee_id, day):
     return max((c.id for c in changes if c.employee_id == employee_id and c.start_date <= day <= c.end_date), default=0)
 
 
-def row_status(row, changes, inputs=None, assignments=None, outings=None, trips=None, exempts=None):
+def row_status(row, changes, inputs=None, assignments=None, outings=None, trips=None, exempts=None, public=None):
     from app.services.exempt_attendance_result import invalid
-    if invalid(row):return '豁免处理后的考勤结果或依据无法核对，请重新计算'
+    if invalid(row):return '处理后的考勤结果或依据无法核对，请重新计算'
     if row.basis_event_id is None:
         return '旧考勤尚未核对计算依据，请重新计算'
     if row.basis_event_id != revision(changes, row.employee_id, row.work_date):
@@ -110,6 +110,16 @@ def row_status(row, changes, inputs=None, assignments=None, outings=None, trips=
                 return '豁免后的考勤结果或采用方案已变化，请重新计算'
         elif getattr(row,'exempt_result',None) is not None or getattr(row,'exempt_basis',None) is not None:
             return '该日豁免结果缺少当前启用方案，请重新核对'
+    if public is not None:
+        expected=public.get((row.employee_id,row.work_date))
+        if expected:
+            if expected.get('error'):return '公出出勤方案需要重新核对，请补齐资料后重新计算'
+            from app.services.public_attendance_result import calculate
+            try:value,basis=calculate(row,expected)
+            except (ValueError,TypeError,KeyError,AttributeError):return '公出出勤依据无法核对，请重新计算'
+            if row.public_result!=value or row.public_basis!=basis:return '公出处理后的出勤或采用方案已变化，请重新计算'
+        elif getattr(row,'public_result',None) is not None or getattr(row,'public_basis',None) is not None:
+            return '该日公出出勤缺少当前启用方案，请重新核对'
     return None
 
 
@@ -119,10 +129,10 @@ async def status(db, ids, start, end):
         DailyAttendance.work_date <= end).execution_options(populate_existing=True))).scalars().all()
     changes = await events(db, ids, start, end)
     from app.services.attendance_inputs import signatures
-    inputs,active,assignments,outings,trips,exempts=await signatures(db,ids,start,end,with_assignments=True,with_outing=True,with_trip=True,with_exempt=True)
+    inputs,active,assignments,outings,trips,exempts,public=await signatures(db,ids,start,end,with_assignments=True,with_outing=True,with_trip=True,with_exempt=True,with_public=True)
     pending = {}
     for r in rows:
-        reason=row_status(r,changes,inputs,assignments,outings,trips,exempts)
+        reason=row_status(r,changes,inputs,assignments,outings,trips,exempts,public)
         if reason:pending[(r.employee_id,r.work_date)]=reason
     present = {(r.employee_id,r.work_date) for r in rows}
     for key in active-present:
@@ -171,6 +181,8 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
             value.append(json.dumps([row.trip_minutes,row.trip_basis],sort_keys=True,ensure_ascii=False))
         if row.exempt_result is not None or row.exempt_basis is not None:
             value.append(json.dumps([row.exempt_result,row.exempt_basis],sort_keys=True,ensure_ascii=False))
+        if row.public_result is not None or row.public_basis is not None:
+            value.append(json.dumps([row.public_result,row.public_basis],sort_keys=True,ensure_ascii=False))
     result={'version':2,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
     exempt_rows=[row for row in rows if row.exempt_result is not None]
     if exempt_rows:
@@ -180,6 +192,14 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
             'exempt_leave_minutes':sum(row.exempt_basis['coverage']['exempt_leave_minutes'] for row in exempt_rows),
             'deducted_leave_minutes':sum(row.exempt_result['leave_minutes'] for row in exempt_rows),
         }
+    public_rows=[row for row in rows if row.public_result is not None]
+    if public_rows:
+        result['public_attendance']=dict(version=1,processing_kind='public',days=len(public_rows),
+            actual_minutes=sum(row.public_result['actual_minutes'] for row in public_rows),
+            public_minutes=sum(row.public_basis['day']['coverage']['public_minutes'] for row in public_rows),
+            exempt_leave_minutes=sum(row.public_basis['day']['coverage']['exempt_leave_minutes'] for row in public_rows),
+            deducted_leave_minutes=sum(row.public_result['leave_minutes'] for row in public_rows),
+            unproved_minutes=sum(row.public_result['unproved_minutes'] for row in public_rows))
     return result
 
 

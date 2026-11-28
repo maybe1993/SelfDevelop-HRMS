@@ -637,7 +637,7 @@ function PortalContent() {
       title: '异常', key: 'exc',
       render: (_, d) => d.needs_recalculation ? <Tag color="orange">考勤待更新</Tag> : (
         <Space size={4} wrap>
-          {d.attendance_result && <Tag color="blue">已按豁免处理</Tag>}
+          {d.attendance_result && <Tag color="blue">{d.attendance_result.processing_kind === 'public' ? '已核对公出出勤' : '已按豁免处理'}</Tag>}
           {d.is_absent && <Tag color="red">旷工</Tag>}
           {d.is_missing_punch && <Tag color="orange">缺卡</Tag>}
           {(d.late_minutes ?? 0) > 0 && <Tag color="orange">迟到{d.late_minutes}分</Tag>}
@@ -1362,8 +1362,8 @@ function PortalContent() {
               <Descriptions.Item label="个税">-¥ {fmtMoney(slipDetail.tax)}</Descriptions.Item>
             </Descriptions>
             {slipDetail.attendance_explanation && <Alert type="info" showIcon style={{ marginBottom: 12 }}
-              message="本次工资已采用考勤豁免结果"
-              description={`方案覆盖${slipDetail.attendance_explanation.days}天，这些日期计入出勤${slipDetail.attendance_explanation.actual_minutes}分钟；其中豁免请假${slipDetail.attendance_explanation.exempt_leave_minutes}分钟，仍按正常规则处理的请假${slipDetail.attendance_explanation.deducted_leave_minutes}分钟。请假申请和假期额度照常保留，豁免不会增加加班。`} />}
+              message={slipDetail.attendance_explanation.processing_kind === 'public' ? '本次工资已采用核对后的公出出勤' : '本次工资已采用考勤豁免结果'}
+              description={`方案覆盖${slipDetail.attendance_explanation.days}天，这些日期计入出勤${slipDetail.attendance_explanation.actual_minutes}分钟；${slipDetail.attendance_explanation.processing_kind === 'public' ? `公出有效覆盖${slipDetail.attendance_explanation.public_minutes ?? 0}分钟，与打卡重复的时间只算一次；` : ''}其中豁免请假${slipDetail.attendance_explanation.exempt_leave_minutes}分钟，仍按正常规则处理的请假${slipDetail.attendance_explanation.deducted_leave_minutes}分钟。请假申请和假期额度照常保留，不会因此增加加班。`} />}
             {slipDetail.tax_explanation && <>
               <Title level={5}>本月个税怎么算</Title>
               <Descriptions bordered size="small" column={1}>

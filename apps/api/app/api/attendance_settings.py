@@ -1119,6 +1119,10 @@ async def update_outing_rule(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     await validate_settings_people(db, principal, payload)
+    from app.services.public_attendance_execution import protect_rule
+    from app.api.auth import ApiError
+    try:await protect_rule(db,rule_id)
+    except ValueError as exc:raise ApiError('PUBLIC_ATTENDANCE_INVALID',str(exc),409) from None
     row.name = payload.name
     row.kind = payload.kind
     row.scope_type = payload.scope_type

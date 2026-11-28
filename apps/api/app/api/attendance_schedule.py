@@ -1045,6 +1045,8 @@ async def generate_monthly_report(
 
     from app.services.exempt_attendance_result import month_summary
     effective_summaries={eid:month_summary([r for r in day_rows if r.employee_id==eid]) for eid in target_ids}
+    from app.services.public_attendance_result import month_summary as public_summary
+    public_summaries={eid:public_summary([r for r in day_rows if r.employee_id==eid]) for eid in target_ids}
     # 按假别请假天数
     leave_days: dict[int, dict[str, float]] = {}
     for lv in leave_rows:
@@ -1074,6 +1076,7 @@ async def generate_monthly_report(
         stmt = pg_insert(AttendanceMonthSummary).values(
             input_snapshot=report_snapshots[emp_id],
             exempt_summary=effective_summaries.get(emp_id),
+            public_summary=public_summaries.get(emp_id),
             employee_id=emp_id, period=period,
             should_come_days=Decimal(str(a.get("should", 0))),
             actual_days=Decimal(str(a.get("actual_days", 0))),
@@ -1090,6 +1093,7 @@ async def generate_monthly_report(
             index_elements=["employee_id", "period"],
             set_={
                 "exempt_summary": pg_insert(AttendanceMonthSummary).excluded.exempt_summary,
+                "public_summary": pg_insert(AttendanceMonthSummary).excluded.public_summary,
                 "input_snapshot": pg_insert(AttendanceMonthSummary).excluded.input_snapshot,
                 "calculated_at": pg_insert(AttendanceMonthSummary).excluded.calculated_at,
                 "should_come_days": pg_insert(AttendanceMonthSummary).excluded.should_come_days,

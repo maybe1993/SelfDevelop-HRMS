@@ -24,19 +24,23 @@ def calculate(row,entry):
     return value,basis
 
 def invalid(row):
+    from app.services.public_attendance_result import invalid as public_invalid
+    if public_invalid(row):return True
     value=getattr(row,'exempt_result',None);basis=getattr(row,'exempt_basis',None)
     if value is None and basis is None:return False
     return not isinstance(value,dict) or not isinstance(basis,dict) or basis.get('result')!=value or basis.get('raw_result')!=original(row) or basis.get('digest')!=digest({k:v for k,v in basis.items() if k!='digest'})
 
 def display(row):
+    if getattr(row,'public_result',None) is not None and not invalid(row):return row.public_result
     return row.exempt_result if getattr(row,'exempt_result',None) is not None and not invalid(row) else original(row)
 
 def payload(row):
-    return None if invalid(row) else getattr(row,'exempt_result',None)
+    if invalid(row):return None
+    return getattr(row,'public_result',None) or getattr(row,'exempt_result',None)
 
 def payroll_explanation(detail):
     snapshot=getattr(detail,'attendance_snapshot',None)
-    return snapshot.get('exempt_attendance') if isinstance(snapshot,dict) else None
+    return (snapshot.get('public_attendance') or snapshot.get('exempt_attendance')) if isinstance(snapshot,dict) else None
 
 def month_summary(rows):
     if not any(getattr(r,'exempt_result',None) is not None for r in rows):return None
@@ -46,5 +50,8 @@ def month_summary(rows):
 
 def month_payload(row):
     from app.services.attendance_inputs import digest as month_digest
+    public=getattr(row,'public_summary',None);snapshot=getattr(row,'input_snapshot',None)
+    if public is not None:
+        return public if isinstance(public,dict) and isinstance(snapshot,dict) and snapshot.get('public_summary_digest')==month_digest(public) else None
     value=getattr(row,'exempt_summary',None);snapshot=getattr(row,'input_snapshot',None)
     return value if isinstance(value,dict) and isinstance(snapshot,dict) and snapshot.get('exempt_summary_digest')==month_digest(value) else None

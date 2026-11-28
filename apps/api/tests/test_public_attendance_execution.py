@@ -1,0 +1,211 @@
+"""公出实际出勤：完整隔离数据库、来源、权限和旧资料保护。"""
+from copy import deepcopy
+from datetime import date
+import pytest
+import pytest_asyncio
+from sqlalchemy import select, delete
+
+from app.models.attendance import (AttendanceSpecial, OutingRule, PunchRecord, DailyAttendance,
+                                   ShiftSchedule, AttendanceMonthSummary, AttendanceShift)
+from app.models.approval import FlowInstance, PublicOutingApprovalEffect
+from app.models.public_attendance import PublicAttendanceVersion, PublicAttendanceEvent
+from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
+from app.models.day_policy import AttendanceDayVersion
+from app.services import public_outing_versions as reviews
+from app.services.public_attendance_execution import context
+from app.services.attendance_freshness import status
+from tests.test_public_outing_preview import preview_sample, public, completion, requests_sample, sample
+from tests.test_approval_completion import act
+
+BASE='/api/v1/attendance/public-attendance'
+D=date(2026,11,2)
+
+
+def good(response,code=200):
+    assert response.status_code==code,response.text
+    return response.json()
+
+
+@pytest_asyncio.fixture
+async def public_calc(preview_sample):
+    s=preview_sample;s.eid=s.people[0].id
+    s.outing=await s.db.get(OutingRule,s.preview_body['source_id'])
+    s.outing.punch_required=False
+    await s.db.commit()
+    async def binding(source,scene,plan_id=None):
+        r=good(await s.client.post('/api/v1/attendance/public-outing-rule-versions',json=dict(
+            source_id=source.id,expected_digest=reviews.digest(reviews.snapshot(source)),employee_ids=[s.eid],
+            effective_from='2026-11-01',effective_to='2026-11-30')),201)
+        if plan_id is None:
+            from app.services.day_policy_rules import DEFAULTS
+            p=good(await s.client.post('/api/v1/attendance/settings/day-policies',json=dict(DEFAULTS,
+                name='合成公出排班日',scenario=scene,method='schedule_day',scope_type='employee',scope_values=[s.eid],
+                effective_from='2026-11-01',effective_to='2026-11-30')),201)
+        else:
+            row=await s.db.get(AttendanceDayVersion,plan_id);p=dict(id=row.id,digest=row.digest)
+        event=good(await s.client.post(f"/api/v1/attendance/settings/day-policies/{p['id']}/enabled",
+            json=dict(expected_digest=p['digest'],expected_event_id=0)))
+        return dict(rule_id=r['id'],expected_rule_digest=r['digest'],day_id=p['id'],expected_day_digest=p['digest'],event_id=event['event_id'])
+    s.bind=binding
+    s.public_body=dict(name='合成公出实际出勤',replaces_id=None,outing=await binding(s.outing,'outing',s.preview_body['version_id']),
+        trip=None,employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03')
+    async def create(**kw):return await s.client.post(BASE,json=s.public_body|kw)
+    async def action(row,kind='enabled',**kw):return await s.client.post(f"{BASE}/{row['id']}/actions",json=dict(
+        checksum=row['digest'],expected_event_id=row['last_event_id'],action=kind,reason='合成核对操作')|kw)
+    async def recalc(**kw):return await s.client.post('/api/v1/attendance/calculate',json=dict(
+        employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03',use_schedule=True)|kw)
+    s.pcreate=create;s.paction=action;s.precalc=recalc
+    yield s
+
+
+async def enabled(s,**kw):return good(await s.paction(good(await s.pcreate(**kw),201)))
+
+
+async def rows(s):
+    return (await s.db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid,
+        DailyAttendance.work_date.between(D,date(2026,11,3))).order_by(DailyAttendance.work_date)
+        .execution_options(populate_existing=True))).all()
+
+
+def raw(data):
+    omitted={'public_result','public_basis','input_signature','updated_at','calculated_at'}
+    return [{c.name:getattr(r,c.name) for c in r.__table__.columns if c.name not in omitted} for r in data]
+
+
+@pytest.mark.asyncio
+async def test_first_hour_only_with_one_card_and_result_used_everywhere(public_calc):
+    s=public_calc
+    await s.approved(start_time='09:00',end_time='10:00')
+    s.db.add(PunchRecord(employee_id=s.eid,work_date=D,punch_type='punch_out',punch_minute=1080,
+        source_system='csv',external_id=s.prefix+'end'));await s.db.commit()
+    good(await s.precalc());before=deepcopy(raw(await rows(s)))
+    x=await enabled(s);assert x['state']=='enabled'
+    good(await s.precalc());data=await rows(s);v=data[0].public_result
+    assert raw(data)==before and data[0].actual_minutes==0 and v['actual_minutes']==60
+    assert v['unproved_minutes']==420 and v['is_missing_punch'] and not v['is_absent']
+    assert not (await status(s.db,[s.eid],D,date(2026,11,3)))[1]
+    own=good(await s.client.get('/api/v1/my/attendance/summary?period=2026-11'))
+    assert own['summary']['worked_days']==1 and own['days'][0]['actual_minutes']==0
+    assert own['days'][0]['attendance_result']['actual_minutes']==60
+    listing=good(await s.client.get('/api/v1/attendance/records?start_date=2026-11-02&end_date=2026-11-03&exception_only=true'))
+    assert listing['total']==2 and listing['items'][-1]['attendance_result']['actual_minutes']==60
+    from app.services.payroll_inputs import aggregate_attendance
+    wage=aggregate_attendance(data)
+    assert wage.actual_minutes==60 and wage.missing_punch_days==2 and wage.absent_days==0
+    basis=deepcopy([r.public_basis for r in data]);good(await s.precalc())
+    assert basis==[r.public_basis for r in await rows(s)]
+
+
+@pytest.mark.asyncio
+async def test_outing_and_trip_coexist_union_cancel_and_source_refresh(public_calc):
+    s=public_calc
+    trip=OutingRule(name='合成出差',kind='trip',scope_type='all',status='active',punch_required=False,count_rest_days=False)
+    s.db.add(trip);await s.db.commit();s.public_body['trip']=await s.bind(trip,'business_trip')
+    await s.approved(start_time='09:00',end_time='11:00')
+    iid=await s.approved('business_trip',time_mode='specified',start_date='2026-11-02',end_date='2026-11-02',start_time='10:00',end_time='15:00')
+    await enabled(s);good(await s.precalc());r=(await rows(s))[0]
+    assert r.public_result['actual_minutes']==300 and r.public_basis['day']['coverage']['outing_trip_overlap_minutes']==60
+    a=await context(s.db,[s.eid],D,D);b=await context(s.db,[s.eid],D,date(2026,11,3));assert a[(s.eid,D)]==b[(s.eid,D)]
+    rec=await s.db.scalar(select(AttendanceSpecial).where(AttendanceSpecial.approval_instance_id==iid))
+    good(await s.client.post(f'/api/v1/attendance/public-outing-records/{rec.id}/cancel',json={'reason':'合成取消'}))
+    assert (await status(s.db,[s.eid],D,D))[1];assert (await rows(s))[0].public_result['actual_minutes']==300
+    good(await s.precalc());assert (await rows(s))[0].public_result['actual_minutes']==120
+
+
+@pytest.mark.asyncio
+async def test_whole_day_public_removes_missing_and_month_keeps_raw(public_calc):
+    s=public_calc;await s.approved(start_time='09:00',end_time='18:00')
+    await enabled(s);good(await s.precalc());r=(await rows(s))[0]
+    assert r.actual_minutes==0 and r.is_missing_punch and r.public_result['actual_minutes']==480
+    assert not r.public_result['is_missing_punch']
+    listing=good(await s.client.get('/api/v1/attendance/records?start_date=2026-11-02&end_date=2026-11-02&exception_only=true'))
+    assert listing['total']==0
+    shift_id=await s.db.scalar(select(ShiftSchedule.shift_id).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==D))
+    s.db.add_all([ShiftSchedule(employee_id=s.eid,work_date=date(2026,11,n),shift_id=shift_id) for n in range(9,31)])
+    await s.db.commit();good(await s.precalc(start_date='2026-11-01',end_date='2026-11-30'))
+    good(await s.client.post('/api/v1/attendance/monthly-report/generate?period=2026-11'))
+    m=await s.db.scalar(select(AttendanceMonthSummary).where(AttendanceMonthSummary.employee_id==s.eid))
+    assert float(m.actual_days)==0 and m.public_summary['actual_days']==1
+    assert m.public_summary['missing_punch_days']==29 and m.missing_punch_days==30
+    from app.services.exempt_attendance_result import month_payload
+    assert month_payload(m)==m.public_summary
+    from app.services.attendance_freshness import snapshot
+    wage_basis=await snapshot(s.db,s.eid,date(2026,11,1),date(2026,11,30))
+    assert wage_basis['public_attendance']['actual_minutes']==480
+
+
+@pytest.mark.asyncio
+async def test_required_punch_does_not_invent_attendance(public_calc):
+    s=public_calc;s.outing.punch_required=True;await s.db.commit()
+    binding=await s.bind(s.outing,'outing',s.public_body['outing']['day_id'])
+    # 同一归属已启用，重复启用需使用当前事件；另存参数不改变原归属。
+    s.public_body['outing']=binding
+    await s.approved(start_time='09:00',end_time='10:00');await enabled(s);good(await s.precalc())
+    assert (await rows(s))[0].public_result['actual_minutes']==0
+    s.db.add_all([PunchRecord(employee_id=s.eid,work_date=D,punch_type=side,punch_minute=n,source_system='csv',
+        external_id=s.prefix+side) for side,n in [('punch_in',570),('punch_out',1080)]])
+    await s.db.commit();good(await s.precalc());r=(await rows(s))[0]
+    assert r.public_result['actual_minutes']==450 and r.public_result['late_minutes']==30
+
+
+@pytest.mark.asyncio
+async def test_stop_conflict_explicit_replacement_and_stale_event(public_calc):
+    s=public_calc;await s.approved(start_time='09:00',end_time='10:00')
+    old=await enabled(s);good(await s.precalc());before=deepcopy([r.public_basis for r in await rows(s)])
+    stopped=good(await s.paction(old,'stopped'));assert (await s.precalc()).status_code==404
+    assert before==[r.public_basis for r in await rows(s)]
+    other=good(await s.pcreate(name='并列草稿'),201);assert (await s.paction(other)).status_code==409
+    new=await enabled(s,name='明确接替',replaces_id=old['id'])
+    assert (await s.paction(stopped)).status_code==409
+    good(await s.precalc());assert all(r.public_basis['execution_version_id']==new['id'] for r in await rows(s))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('bad',['missing_schedule','bad_source','old_source','missing_record','stopped_day','bad_result'])
+async def test_bad_sources_whole_batch_preservation_and_repair(public_calc,bad):
+    s=public_calc;iid=await s.approved(start_time='09:00',end_time='10:00');await enabled(s);good(await s.precalc())
+    if bad=='missing_schedule':await s.db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==D))
+    elif bad=='bad_source':r=await s.db.scalar(select(AttendanceSpecial));r.end_minute=660
+    elif bad=='old_source':await s.db.execute(delete(PublicOutingApprovalEffect))
+    elif bad=='missing_record':
+        await s.db.execute(delete(PublicOutingApprovalEffect));await s.db.execute(delete(AttendanceSpecial))
+    elif bad=='stopped_day':
+        b=s.public_body['outing'];good(await s.client.post(f"/api/v1/attendance/settings/day-policies/{b['day_id']}/stopped",
+            json=dict(expected_digest=b['expected_day_digest'],expected_event_id=b['event_id'])))
+    else:
+        r=(await rows(s))[0];r.public_result=dict(r.public_result,actual_minutes=999)
+        await s.db.commit();assert (await status(s.db,[s.eid],D,D))[1]
+        good(await s.precalc());assert (await rows(s))[0].public_result['actual_minutes']==60;return
+    await s.db.commit();before=deepcopy([r.public_basis for r in await rows(s)])
+    assert (await status(s.db,[s.eid],D,D))[1];assert (await s.precalc()).status_code==404
+    assert before==[r.public_basis for r in await rows(s)]
+
+
+@pytest.mark.asyncio
+async def test_period_lock_blocks_state_change_and_source_update(public_calc):
+    s=public_calc;x=await enabled(s)
+    lock=AttendanceLock(name='合成锁定',employee_ids=[s.eid],start_date=D,end_date=D,reason='核对',created_by=1)
+    s.db.add(lock);await s.db.flush();s.db.add(AttendanceLockEvent(lock_id=lock.id,action='locked',reason='核对',actor_id=1));await s.db.commit()
+    assert (await s.paction(x,'stopped')).status_code==409
+    body=dict(name=s.outing.name,kind='outing',scope_type='employee',scope_values=[s.eid],min_minutes=10,
+              step_minutes=15,max_minutes=60,punch_required=False,count_rest_days=True)
+    assert (await s.client.put(f'/api/v1/attendance/settings/outing-rules/{s.outing.id}',json=body)).status_code==409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('patch',[{'outing':None},{'employee_ids':[]},{'employee_ids':[True]},
+    {'end_date':'2026-12-31'},{'name':'   '}])
+async def test_bad_save_never_creates_version(public_calc,patch):
+    s=public_calc;assert (await s.pcreate(**patch)).status_code==422
+    assert not (await s.db.scalars(select(PublicAttendanceVersion))).all()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('scope,permissions',[('company',frozenset({'attendance:read'})),
+    ('self',frozenset({'attendance:write','attendance:calculate'})),('company',frozenset({'portal:access'}))])
+async def test_management_read_and_write_require_existing_roles(public_calc,scope,permissions):
+    s=public_calc;s.set_scope(scope,permissions=permissions)
+    expected=404 if scope=='self' else 403
+    assert (await s.client.get(BASE)).status_code==expected
+    assert (await s.pcreate()).status_code==expected
+    assert not (await s.db.scalars(select(PublicAttendanceVersion))).all()

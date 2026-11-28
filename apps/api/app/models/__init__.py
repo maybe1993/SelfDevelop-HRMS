@@ -79,3 +79,4 @@ from .exempt_version import AttendanceExemptVersion
 
 from .exempt_execution import ExemptExecutionVersion,ExemptExecutionEvent
 from .payroll_tax_config import PayrollTaxPolicy, PayrollTaxInput
+from .public_attendance import PublicAttendanceVersion, PublicAttendanceEvent

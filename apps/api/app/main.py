@@ -311,3 +311,6 @@ app.include_router(exempt_versions_router)
 
 from app.api.exempt_execution import router as exempt_execution_router
 app.include_router(exempt_execution_router)
+
+from app.api.public_attendance import router as public_attendance_router
+app.include_router(public_attendance_router)

@@ -15,7 +15,7 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
 
 
-async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False, with_trip=False, with_exempt=False):
+async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False, with_trip=False, with_exempt=False, with_public=False):
     from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
     schedules=(await db.execute(select(ShiftSchedule).where(
@@ -63,7 +63,12 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
     except (ValueError,TypeError,KeyError,AttributeError) as exc:
         exempts={(eid,start+timedelta(days=i)):{'error':'豁免考勤方案无法核对','token':digest([EXEMPT_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
     exempt_tokens={key:[EXEMPT_POLICY,value['token']] for key,value in exempts.items()}
-    active=set(schedule_map)|set(punch_map)|set(public_tokens)|set(trip_tokens)|set(exempt_tokens)
+    from app.services.public_attendance_execution import context as combined_context,POLICY as PUBLIC_POLICY
+    try:combined=await combined_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        combined={(eid,start+timedelta(days=i)):{'error':'公出出勤方案无法核对','token':digest([PUBLIC_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    combined_tokens={key:[PUBLIC_POLICY,value['token']] for key,value in combined.items()}
+    active=set(schedule_map)|set(punch_map)|set(public_tokens)|set(trip_tokens)|set(exempt_tokens)|set(combined_tokens)
     out={}
     day=start
     while day<=end:
@@ -77,8 +82,12 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
             if key in public_tokens:parts.append(public_tokens[key])
             if key in trip_tokens:parts.append(trip_tokens[key])
             if key in exempt_tokens:parts.append(exempt_tokens[key])
+            if key in combined_tokens:parts.append(combined_tokens[key])
             out[key]=digest(parts)
         day+=timedelta(days=1)
+    if with_public:
+        if not all((with_assignments,with_outing,with_trip,with_exempt)):raise ValueError('Public context requires all attendance contexts')
+        return out,active,assignments,public_context,trips,exempts,combined
     if with_exempt:
         if not with_assignments or not with_outing or not with_trip:raise ValueError('Exemption context requires all attendance contexts')
         return out,active,assignments,public_context,trips,exempts
@@ -102,6 +111,9 @@ async def month_snapshot(db, employee_id, start, end):
     rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==employee_id,DailyAttendance.work_date.between(start,end)))).all()
     value=month_summary(rows)
     if value is not None:result['exempt_summary_digest']=digest(value)
+    from app.services.public_attendance_result import month_summary as public_summary
+    value=public_summary(rows)
+    if value is not None:result['public_summary_digest']=digest(value)
     return result
 
 

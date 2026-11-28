@@ -362,7 +362,7 @@ export default function AttendanceRecordsPage() {
               items={[
                 { key: 'shift', label: '班次', children: detail.record.shift_name ?? '-' },
                 { key: 'dept', label: '部门', children: detail.record.department_name ?? '-' },
-                ...(detail.record.raw_attendance ? [{ key: 'raw', label: '原打卡工时与异常', children: `${formatDuration(detail.record.raw_attendance.actual_minutes)}；${attendanceExceptionText(detail.record.raw_attendance)}。已按明确豁免方案另算考勤，工资口径不变。` }] : []),
+                ...(detail.record.raw_attendance ? [{ key: 'raw', label: '原打卡工时与异常', children: `${formatDuration(detail.record.raw_attendance.actual_minutes)}；${attendanceExceptionText(detail.record.raw_attendance)}。原卡保留；新工资试算采用已启用方案处理后的出勤，已锁定工资不改。` }] : []),
                 { key: 'std', label: '标准工时', children: formatDuration(detail.record.standard_minutes) },
                 { key: 'act', label: '考勤出勤', children: formatDuration(detail.record.actual_minutes) },
                 { key: 'ot', label: '加班合计', children: formatDuration(
@@ -370,7 +370,8 @@ export default function AttendanceRecordsPage() {
                     + detail.record.restday_ot_minutes
                     + detail.record.holiday_ot_minutes) },
                 { key: 'leave', label: detail.record.attendance_result ? '仍扣出勤的请假' : '请假时长', children: fmtMin(detail.record.leave_minutes) },
-                ...(detail.record.attendance_result ? [{ key: 'exempt-full', label: '豁免后结果', children: detail.record.attendance_result.rest_day ? '休息班，不补工时' : detail.record.attendance_result.is_full_attendance ? '按排班全勤' : '未达到排班全勤' }] : []),
+                ...(detail.record.attendance_result ? [{ key: 'exempt-full', label: detail.record.attendance_result.processing_kind === 'public' ? '公出处理后结果' : '豁免后结果', children: detail.record.attendance_result.rest_day ? '休息班，不补工时' : detail.record.attendance_result.is_full_attendance ? '按排班全勤' : '未达到排班全勤' }] : []),
+                ...(detail.record.attendance_result?.processing_kind === 'public' ? [{ key: 'unproved', label: '未计入出勤的工作时间', children: fmtMin(detail.record.attendance_result.unproved_minutes ?? 0) }] : []),
                 ...(detail.record.punch_selection_basis ?? []).map(card => ({
                   key: `normal-selection-${card.side}`, label: '普通出勤选卡',
                   children: formatPunchSelection(card),

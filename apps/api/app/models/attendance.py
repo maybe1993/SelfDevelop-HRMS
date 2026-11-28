@@ -154,6 +154,8 @@ class DailyAttendance(Base, TimestampMixin):
     outing_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     exempt_result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     exempt_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    public_result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    public_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     trip_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     trip_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     overtime_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -651,6 +653,7 @@ class AttendanceMonthSummary(Base, TimestampMixin):
         Text, nullable=True, comment='按假别请假天数字典 JSON {"annual":1.5,...}'
     )
     exempt_summary: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    public_summary: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     input_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     calculated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
