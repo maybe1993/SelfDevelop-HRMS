@@ -7,7 +7,7 @@ import { requestTitle, requestTypeLabel } from '../utils/request-labels'
  * W10：待办事项卡接通真实数据（/my/todo）——审批人（含未关联员工的
  * 管理员账号）在工作台即可看到并处理待办，不再依赖员工中心。
  */
-import { Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag, App, Input } from 'antd'
+import { Alert, Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag, App, Input } from 'antd'
 import {
   TeamOutlined, ApartmentOutlined, ClockCircleOutlined, FileTextOutlined,
   CheckOutlined, CloseOutlined,
@@ -38,6 +38,8 @@ function DashboardContent({ user }: { user: CurrentUser }) {
   const [stats, setStats] = useState<{ employees: number; departments: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [todos, setTodos] = useState<TodoItem[]>([])
+  const [todoLoading, setTodoLoading] = useState(false)
+  const [todoError, setTodoError] = useState(false)
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const { message: toast, modal } = App.useApp()
@@ -54,13 +56,15 @@ function DashboardContent({ user }: { user: CurrentUser }) {
 
   const loadTodos = useCallback(async () => {
     const request = ++generation.current
-    setTodos([])
+    setTodos([]); setTodoError(false); setTodoLoading(canAccess(user, 'portal:access'))
     if (!canAccess(user, 'portal:access')) return
     try {
       const result = await portalApi.todo()
       if (request === generation.current) setTodos(result)
     } catch {
-      if (request === generation.current) setTodos([])
+      if (request === generation.current) { setTodos([]); setTodoError(true) }
+    } finally {
+      if (request === generation.current) setTodoLoading(false)
     }
   }, [signature])
 
@@ -153,7 +157,7 @@ function DashboardContent({ user }: { user: CurrentUser }) {
             </Col>
             <Col xs={12} sm={8}>
               <Card>
-                <Statistic title="我的待办" value={todos.length} prefix={<ClockCircleOutlined />} />
+                <Statistic title="我的待办" value={todoError || todoLoading ? '待核对' : todos.length} prefix={<ClockCircleOutlined />} />
               </Card>
             </Col>
           </Row>
@@ -170,7 +174,9 @@ function DashboardContent({ user }: { user: CurrentUser }) {
           </Card>
 
           <Card title="待办事项" data-testid="todo-section">
-            {todos.length === 0 ? (
+            {todoError ? <Alert type="error" showIcon message="待办暂时无法读取，请重试后再确认是否有待处理申请。"
+              action={<Button onClick={() => void loadTodos()}>重试</Button>} />
+              : todoLoading ? <LoadingSkeleton rows={2} /> : todos.length === 0 ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={

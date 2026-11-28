@@ -27,6 +27,13 @@ it('没有员工中心权限不读取待办，也不显示审批按钮',async()=
  render(view(user(3,['department:read'])));await screen.findByText('暂无待处理事项')
  expect(portalApi.todo).not.toHaveBeenCalled();expect(screen.queryByRole('button',{name:/通\s*过/})).not.toBeInTheDocument()
 })
+it('待办读取失败不显示为没有待办，重试可恢复',async()=>{
+ vi.mocked(portalApi.todo).mockRejectedValueOnce(new Error('503'))
+ render(view());await screen.findByText('待办暂时无法读取，请重试后再确认是否有待处理申请。')
+ expect(screen.queryByText('暂无待处理事项')).not.toBeInTheDocument();expect(screen.getByText('待核对')).toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));await screen.findByText('请假申请')
+ expect(screen.queryByText('待办暂时无法读取，请重试后再确认是否有待处理申请。')).not.toBeInTheDocument()
+})
 it.each(['revoke','switch','unmount'])('审批确认打开后%s销毁旧确认，不发请求',async mode=>{
  const v=render(view());fireEvent.click(await screen.findByRole('button',{name:/通\s*过/}));await screen.findByRole('dialog')
  if(mode==='unmount')v.unmount();else v.rerender(view(mode==='revoke'?user(3,[]):user(4)))
