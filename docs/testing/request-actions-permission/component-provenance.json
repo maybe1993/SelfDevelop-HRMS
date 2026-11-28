@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "package_revision": "d541eb605e6683d7ddc66453e43f06c1f028e38a",
+  "api_source": "2b187f6e21c4f2405403f4031abfe5546c3391a2",
+  "api_image": "sha256:960b942beb5b9e9e961c6402606f7b145d8a8e73d71d09fdb6cc50dd869a1b09",
+  "web_image": "sha256:5ae2e518a14242ab2b5b920b021fa79fb598ba52785efdd2cb2f9c64c7a006f2",
+  "web_source": "f008270e5fe4447972b2945afea0116c32fc7e7c",
+  "builder_image": "sha256:a6e503c80c27e7301f0f72b0af9541abaa370739edc047ca964a3d1afa6c097c",
+  "api_sources_match": true,
+  "web_runtime_source_unchanged": true,
+  "frontend_full_reused": 464,
+  "current_extra_targeted": 2,
+  "public_attendance_foundation_excluded": true,
+  "formal_source_files": 445,
+  "api_audit_manifest_source": "portal-actions-2b187f6-20261128-r1",
+  "web_audit_manifest_source": "exempt-payroll-f008270-20261128-r11",
+  "audits_use_original_component_manifests": true,
+  "previous_images": {
+    "api": "sha256:1e15f33ba63fc3a4ac7625b95302b725d546b1943eeab2b780bef16724d0de2f",
+    "web": "sha256:5ae2e518a14242ab2b5b920b021fa79fb598ba52785efdd2cb2f9c64c7a006f2"
+  }
+}

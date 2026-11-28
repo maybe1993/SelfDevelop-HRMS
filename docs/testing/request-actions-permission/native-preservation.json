@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "tables": 101,
+  "changed_tables": [
+    "flow_action_log",
+    "flow_instance",
+    "flow_node_instance",
+    "leave_quota",
+    "leave_usage"
+  ],
+  "unchanged_tables": 96,
+  "only_synthetic_own_request_actions": true,
+  "permission_denials_all101_unchanged": true
+}

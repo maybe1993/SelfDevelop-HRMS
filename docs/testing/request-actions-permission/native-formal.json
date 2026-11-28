@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "native_browser": "local Safari",
+  "formal_url": "http://47.103.70.98:8080",
+  "admin_fresh_login": true,
+  "admin_readonly_pages": [
+    "/attendance/records",
+    "/rbac"
+  ],
+  "employee_fresh_login": true,
+  "employee_readonly_views": [
+    "my requests",
+    "own payslip list",
+    "portal home"
+  ],
+  "employee_role_management_denied": true,
+  "original_payslip_net": "6054.40",
+  "no_business_form_submitted": true,
+  "no_payslip_acknowledged": true,
+  "actual_size_menu_disabled": true,
+  "actual_size_text_evidence": true,
+  "raw_screenshots_kept_local": true,
+  "intermediate_navigation_not_counted": true
+}

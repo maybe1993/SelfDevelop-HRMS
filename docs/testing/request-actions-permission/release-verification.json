@@ -1,0 +1,83 @@
+{
+  "status": "PASS",
+  "release": "portal-actions-d541eb6-20261128-final",
+  "migration": "0047_payroll_tax_basis",
+  "api_image": "sha256:960b942beb5b9e9e961c6402606f7b145d8a8e73d71d09fdb6cc50dd869a1b09",
+  "web_image": "sha256:5ae2e518a14242ab2b5b920b021fa79fb598ba52785efdd2cb2f9c64c7a006f2",
+  "backend_full_each_mode": 1920,
+  "backend_specific_each_mode": 176,
+  "new_backend_tests": 10,
+  "frontend_full_reused_files": 56,
+  "frontend_full_reused_tests": 464,
+  "current_frontend_additional_targeted_tests": 2,
+  "frontend_runtime_unchanged": true,
+  "source_files": 445,
+  "public_attendance_foundation_excluded": true,
+  "formal_safari": {
+    "status": "PASS",
+    "native_browser": "local Safari",
+    "formal_url": "http://47.103.70.98:8080",
+    "admin_fresh_login": true,
+    "admin_readonly_pages": [
+      "/attendance/records",
+      "/rbac"
+    ],
+    "employee_fresh_login": true,
+    "employee_readonly_views": [
+      "my requests",
+      "own payslip list",
+      "portal home"
+    ],
+    "employee_role_management_denied": true,
+    "original_payslip_net": "6054.40",
+    "no_business_form_submitted": true,
+    "no_payslip_acknowledged": true,
+    "actual_size_menu_disabled": true,
+    "actual_size_text_evidence": true,
+    "raw_screenshots_kept_local": true,
+    "intermediate_navigation_not_counted": true
+  },
+  "formal_tables": 101,
+  "all101_tables_unchanged": true,
+  "account_login_timestamps_only_excluded": true,
+  "formal_business_preservation": {
+    "status": "PASS",
+    "original_business_tables": 39,
+    "extra_settings_tables": 12,
+    "report_ledger_tables": 4,
+    "accounts_unchanged": true,
+    "legacy_exempt_unchanged": true,
+    "settings_unchanged": true,
+    "daily_total": 213,
+    "pending_recalculation": 213,
+    "pending_by_month": {
+      "2026-09": 90,
+      "2026-10": 93,
+      "2026-11": 30
+    },
+    "new_controls_zero": true,
+    "new_exempt_fields_empty": true
+  },
+  "isolated_preservation": {
+    "status": "PASS",
+    "tables": 101,
+    "changed_tables": [
+      "flow_action_log",
+      "flow_instance",
+      "flow_node_instance",
+      "leave_quota",
+      "leave_usage"
+    ],
+    "unchanged_tables": 96,
+    "only_synthetic_own_request_actions": true,
+    "permission_denials_all101_unchanged": true
+  },
+  "permission_denials_all101_unchanged": true,
+  "original_pending_recalculation": 213,
+  "isolated_resources_cleaned": true,
+  "demo_final_backup_retained_on_server": true,
+  "existing_other_applications_healthy": true,
+  "scope": "PASS / LIMITED-SCOPE",
+  "h204": "PARTIAL",
+  "real_business_uat_complete": false
+}
