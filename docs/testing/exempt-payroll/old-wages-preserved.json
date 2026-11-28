@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "prior_locked_details": 4,
+  "old_october_and_november_all_fields_preserved": true,
+  "old_payroll_tables": [
+    "payroll_task",
+    "payroll_detail",
+    "payroll_detail_item",
+    "payslip_issue"
+  ]
+}
