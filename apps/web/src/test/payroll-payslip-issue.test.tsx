@@ -22,7 +22,7 @@ const page=(permissions=issue)=>render(<ConfigProvider locale={zhCN}><App><Payro
 it('有独立发放权限时按所选记录的月份人数确认，取消不提交',async()=>{
  page();fireEvent.click(await screen.findByRole('button',{name:'发放工资条'}))
  const dialog=await screen.findByRole('dialog')
- expect(within(dialog).getByText('发放 2026-10 的工资条？')).toBeInTheDocument()
+ expect(dialog).toHaveAccessibleName('发放 2026-10 的工资条？')
  expect(within(dialog).getByText(/2人/)).toBeInTheDocument()
  expect(within(dialog).getByText(/19200/)).toBeInTheDocument()
  fireEvent.click(within(dialog).getByRole('button',{name:/取\s*消/}))
@@ -58,6 +58,6 @@ it('发放失败保留工资记录，明确再次发放后显示此前已发人�
  expect(api.post).toHaveBeenCalledTimes(2)
 })
 it('锁定确认也使用该条记录的月份，不使用当前试算月份',async()=>{
- status='calculated';page([...read,'payroll:lock']);fireEvent.click(await screen.findByRole('button',{name:'锁定'}))
- expect(await screen.findByText('锁定 2026-10 的工资？')).toBeInTheDocument()
+ status='calculated';page([...read,'payroll:lock']);fireEvent.click(await screen.findByRole('button',{name:/^锁\s*定$/}))
+ expect(await screen.findByRole('dialog')).toHaveAccessibleName('锁定 2026-10 的工资？')
 })
