@@ -166,6 +166,10 @@ export const payrollApi = {
   },
 
   /* ---- 工资条（HR 发放 / 员工自查）---- */
+  issueTaskPayslips: (taskId: number) =>
+    api.post<{ issued: number; skipped: number; message: string }>(
+      `/v1/payroll/tasks/${taskId}/issue-payslips`,
+    ),
   issuePayslip: (detailId: number) =>
     api.post<{ message: string; already_issued: boolean }>(
       `/v1/payroll/details/${detailId}/payslip`,

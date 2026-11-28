@@ -336,9 +336,31 @@ function PayrollContent() {
     }
   }
 
-  const doLock = (taskId: number) => {
+  const doIssuePayslips = (task: PayrollTask) => {
     confirmations.confirm({
-      title: `锁定 ${period} 的工资？`,
+      title: `发放 ${task.period} 的工资条？`,
+      content: <Space direction="vertical" size={4}>
+        <Text>这条记录共{task.employee_count}人，实发合计¥ {task.total_net ?? '-'}。</Text>
+        <Text>确认后，员工可在员工中心查看自己的工资条。已经发过的不会重复发放。</Text>
+      </Space>,
+      okText: '确认发放',
+      onOk: async () => {
+        setBusy(true)
+        try {
+          const result = await payrollApi.issueTaskPayslips(task.id)
+          toast.success(result.message)
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : '工资条发放未完成，请稍后重试')
+        } finally {
+          setBusy(false)
+        }
+      },
+    }, 'payroll:issue_payslip')
+  }
+
+  const doLock = (task: PayrollTask) => {
+    confirmations.confirm({
+      title: `锁定 ${task.period} 的工资？`,
       content: (
         <Space direction="vertical" size={4}>
           <Text>锁定后金额不可修改，个税台账将正式累加。</Text>
@@ -352,7 +374,7 @@ function PayrollContent() {
       onOk: async () => {
         setBusy(true)
         try {
-          const res = await payrollApi.lock(taskId)
+          const res = await payrollApi.lock(task.id)
           toast.success(res.message)
           await load()
         } catch (e) {
@@ -422,14 +444,19 @@ function PayrollContent() {
       render: (v: string | null) => (v == null ? '-' : `¥ ${v}`),
     },
     {
-      title: '操作', width: 120,
+      title: '操作', width: 170,
       render: (_, t) =>
         t.status === 'calculated' ? (
-          <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t.id)}>
+          <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t)}>
             锁定
           </RoleButton>
         ) : t.status === 'locked' ? (
-          <Text type="secondary">已锁定</Text>
+          <Space direction="vertical" size={4}>
+            <Text type="secondary">已锁定</Text>
+            <RoleButton permission="payroll:issue_payslip" size="small" disabled={busy} onClick={() => doIssuePayslips(t)}>
+              发放工资条
+            </RoleButton>
+          </Space>
         ) : null,
     },
   ]
