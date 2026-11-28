@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "package_revision": "9dccb17edb7477010db36d1329ddd87d24a120a7",
+  "api_source": "7201895735aa6acc632ea8f55888279ac4edbe64",
+  "web_source": "976fb652b972d7560b7a47cd2b235bf983cbe77b",
+  "api_image": "sha256:d99510688a4ea285036ed7908689300aa0e7e0ec9ef059f621334ecfe5adb969",
+  "web_image": "sha256:e6736b680695979f7bac6a3408e7d7a85c5ca950f3b29a93888914c524710963",
+  "runtime_sources_match_components": true,
+  "test_only_overlay_revision": "5f53518",
+  "previous_images": {
+    "api": "sha256:e12aaa4d582ef31a260ee25148572963eaea2f0fb96581d8eaed22aa882f8514",
+    "web": "sha256:e95da0cd9c778d60e34c85836115f49ac0cb12fd9c8bf9df5851fbc876f1dcd6"
+  },
+  "rollback_does_not_downgrade_database": true
+}

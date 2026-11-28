@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "release": "payroll-tax-9dccb17-20261128-final",
+  "migration": "0047_payroll_tax_basis",
+  "api_image": "sha256:d99510688a4ea285036ed7908689300aa0e7e0ec9ef059f621334ecfe5adb969",
+  "web_image": "sha256:e6736b680695979f7bac6a3408e7d7a85c5ca950f3b29a93888914c524710963",
+  "formal_safari_admin_readonly": true,
+  "formal_safari_employee_readonly": true,
+  "safari_actual_size": true,
+  "original_tables": 99,
+  "unchanged_original_tables": 98,
+  "migration_marker_only_changed": true,
+  "account_login_times_only_excluded": true,
+  "new_tax_data_empty": true,
+  "original_pending_recalculation": 213,
+  "isolated_resources_cleaned": true,
+  "existing_other_applications_untouched": true
+}
