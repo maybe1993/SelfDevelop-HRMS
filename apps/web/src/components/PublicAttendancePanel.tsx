@@ -64,7 +64,8 @@ export function PublicAttendancePanel({ employees, candidatesReady }: { employee
   }
   const act = async () => {
     const v = await actionForm.validateFields().catch(() => null)
-    if (!v || !operation || busy || !access.can('calculate')) return
+    if (!v || typeof v.reason !== 'string' || !v.reason.trim()) { setActionError('请填写操作原因后再保存'); return }
+    if (!operation || busy || !access.can('calculate')) return
     setBusy(true); setActionError(null); const seq = generation.current
     try {
       await api.post(`${base}/${operation.row.id}/actions`, { checksum: operation.row.digest, expected_event_id: operation.row.last_event_id, action: operation.action, reason: v.reason })

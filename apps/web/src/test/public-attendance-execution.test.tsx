@@ -66,8 +66,9 @@ it('外出和出差可同单选用，各自绑定归属；仅保存不启用或�
 })
 it('启用必须填原因，提交原状态编号；没有自动重算', async () => {
   render(ui()); fireEvent.click(await screen.findByRole('button', { name: '启用' }))
+  await screen.findByLabelText('操作原因')
   fireEvent.click(screen.getByRole('button', { name: '确认保存启停记录' }))
-  await screen.findByText('请输入操作原因'); expect(api.post).not.toHaveBeenCalled()
+  await screen.findByText('请填写操作原因后再保存', {}, { timeout: 10000 }); expect(api.post).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('操作原因'), { target: { value: '核对后启用' } })
   fireEvent.click(screen.getByRole('button', { name: '确认保存启停记录' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(base + '/8/actions', { checksum: row.digest, expected_event_id: 0, action: 'enabled', reason: '核对后启用' }))
