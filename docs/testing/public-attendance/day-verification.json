@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "server_only": true,
+  "network": "none",
+  "readonly": true,
+  "release": "public-attendance-day-efb8b89-20261128-r2",
+  "base_image": "sha256:82e14fb39a0e9e863f8f0e43e6a736b9835793bc111ae82189ec287d52497337",
+  "tests": 82,
+  "new_day_and_result_tests": 31,
+  "previous_foundation_tests": 51,
+  "source_files": {
+    "apps/api/app/services/public_attendance_day.py": "7b30d355f773f7bd528d3bdf589c65e825a8d72b7c0c3f1a3c448a399e708ef0",
+    "apps/api/app/services/public_attendance_result.py": "57962c82b104fd4508f49a0b084490a791906a3500625b5eab3a54573febac0a",
+    "apps/api/tests/test_public_attendance_day.py": "93b424cc4fa83624be56fad1516ddfad5abaee3eecb44b09371104dfb17c1f49"
+  },
+  "initial_attempt": {
+    "status": "COLLECTION ERROR",
+    "exit_code": 2,
+    "reason": "Two pre-existing test files were not readable by the container app user; no application assertions ran"
+  },
+  "formal_consumer_enabled": false,
+  "database_schema_changed": false,
+  "scope": "Day calculation and processed exception foundations; no version activation, persistence, daily/month/payroll consumer or final settlement",
+  "server_source_fingerprints_verified": true,
+  "temporary_test_container_removed": true
+}
