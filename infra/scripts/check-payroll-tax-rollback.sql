@@ -1,6 +1,26 @@
--- 只读检查：旧程序不认识新的个税依据，已有新记录时暂停自动回退。
+-- 只读检查：旧程序不认识新的个税或公出出勤依据，已有新记录时暂停自动回退。
 DO $$
 BEGIN
+  IF to_regclass('public.public_attendance_version') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public_attendance_version) THEN
+      RAISE EXCEPTION '已保存公出出勤方案，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
+  IF to_regclass('public.public_attendance_event') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public_attendance_event) THEN
+      RAISE EXCEPTION '已有公出出勤启停记录，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='daily_attendance' AND column_name='public_result') THEN
+    IF EXISTS (SELECT 1 FROM daily_attendance WHERE public_result IS NOT NULL OR public_basis IS NOT NULL) THEN
+      RAISE EXCEPTION '已有公出处理后的日报或依据，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='attendance_month_summary' AND column_name='public_summary') THEN
+    IF EXISTS (SELECT 1 FROM attendance_month_summary WHERE public_summary IS NOT NULL) THEN
+      RAISE EXCEPTION '已有公出处理后的月报，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
   IF to_regclass('public.payroll_tax_policy') IS NOT NULL THEN
     IF EXISTS (SELECT 1 FROM payroll_tax_policy) THEN
       RAISE EXCEPTION '已保存个税规则，请先核对旧版本兼容性；自动回退已暂停';

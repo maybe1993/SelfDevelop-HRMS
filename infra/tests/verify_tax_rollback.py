@@ -1,4 +1,4 @@
-"""仅在服务器运行：在无端口临时库实测工资个税回退保护。"""
+"""仅在服务器运行：在无端口临时库实测工资个税及公出出勤回退保护。"""
 from pathlib import Path
 import json
 import platform
@@ -25,6 +25,13 @@ def main():
         ('已有免税累计', 'CREATE TABLE tax_ledger(cumulative_tax_free numeric); INSERT INTO tax_ledger VALUES(100);', False),
         ('零元累计也是新记录', 'CREATE TABLE tax_ledger(cumulative_tax_free numeric); INSERT INTO tax_ledger VALUES(0);', False),
         ('旧记录新增字段为空', 'CREATE TABLE payroll_detail(tax_snapshot json); INSERT INTO payroll_detail VALUES(NULL); CREATE TABLE tax_ledger(tax_basis json,cumulative_tax_free numeric); INSERT INTO tax_ledger VALUES(NULL,NULL);', True),
+        ('空公出出勤表', 'CREATE TABLE public_attendance_version(id int); CREATE TABLE public_attendance_event(id int);', True),
+        ('公出出勤草稿也需保留', 'CREATE TABLE public_attendance_version(id int); INSERT INTO public_attendance_version VALUES(1);', False),
+        ('公出出勤启停历史', 'CREATE TABLE public_attendance_event(id int); INSERT INTO public_attendance_event VALUES(1);', False),
+        ('公出处理后的日报', "CREATE TABLE daily_attendance(public_result json,public_basis json); INSERT INTO daily_attendance VALUES('{}',NULL);", False),
+        ('仅有公出依据也拒绝', "CREATE TABLE daily_attendance(public_result json,public_basis json); INSERT INTO daily_attendance VALUES(NULL,'{}');", False),
+        ('公出处理后的月报', "CREATE TABLE attendance_month_summary(public_summary json); INSERT INTO attendance_month_summary VALUES('{}');", False),
+        ('原日报月报新字段为空', 'CREATE TABLE daily_attendance(public_result json,public_basis json); INSERT INTO daily_attendance VALUES(NULL,NULL); CREATE TABLE attendance_month_summary(public_summary json); INSERT INTO attendance_month_summary VALUES(NULL);', True),
     ]
     checked = []
     try:
