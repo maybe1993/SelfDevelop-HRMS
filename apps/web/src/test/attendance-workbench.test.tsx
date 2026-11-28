@@ -28,6 +28,7 @@ it('整月统计和月末人数包含后续页，加班不漏月末最后一人'
 })
 it('后续页失败清空旧统计，明确提示并可完整重试', async () => {
  open(); await screen.findByText('统计天数')
+ await waitFor(() => expect(screen.getByRole('button', { name: /刷新/ })).not.toHaveClass('ant-btn-loading'))
  vi.mocked(schedulingApi.listDaily).mockImplementation(async p => { if (p.page === 2) throw new Error('offline'); return page(p) })
  fireEvent.click(screen.getByRole('button', { name: /刷新/ }))
  await screen.findByText('本月考勤资料未完整读取'); expect(screen.queryByText('统计天数')).not.toBeInTheDocument(); expect(screen.queryByText('20 人')).not.toBeInTheDocument()
