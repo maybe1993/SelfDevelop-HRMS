@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "api_image": "sha256:96d6306b03b723239d62e86493ae558f3e40c82d3ccf66f33c1eff31c4666c92",
+  "web_image": "sha256:069b1c25278e6b6903116f5d14909bfccf02ade1cb020790b765c3ea6e69cfb7",
+  "all_103_tables_preserved": true,
+  "roles_and_passwords_preserved": true,
+  "no_migration": true,
+  "formal_not_changed": true,
+  "source_ip_restriction_unchanged": true,
+  "unset_and_empty_default_user_equivalent": true
+}

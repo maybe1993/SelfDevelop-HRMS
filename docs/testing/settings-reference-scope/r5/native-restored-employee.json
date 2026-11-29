@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "original_roles_restored": true,
+  "test_role_disabled": true,
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "native_browser": "Safari",
+  "fresh_employee_login": true,
+  "period_locks_company_notice_no_load_failure": true,
+  "no_setting_write_entries": true,
+  "payslip_readonly_detail": true,
+  "payslip_acknowledgment_not_clicked": true,
+  "absence_minutes": 480,
+  "scheme_deduction": "1000.00",
+  "income_tax": "472.50",
+  "net_pay": "20277.50",
+  "native_actual_size_disabled_100_percent": true,
+  "all_103_tables_unchanged": true,
+  "accounts_protected_fields_unchanged": true,
+  "formal_not_used": true
+}

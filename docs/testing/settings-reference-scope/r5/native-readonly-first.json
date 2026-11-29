@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scope": "EXISTING EMPLOYEE LOGIN HARD REFRESH READONLY",
+  "native_browser": "Safari",
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "lock_permission_notice_no_load_error": true,
+  "outing_write_entries_hidden": true,
+  "actual_size_observed": true,
+  "all_103_tables_unchanged": true,
+  "fresh_login_pending": true,
+  "full_acceptance": false
+}

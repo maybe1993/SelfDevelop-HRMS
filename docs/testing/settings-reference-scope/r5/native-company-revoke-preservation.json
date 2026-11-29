@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "native_old_form_refused_and_login_expired": true,
+  "fresh_department_list_hides_global": true,
+  "requests": [
+    {
+      "target": "global",
+      "scope": "position",
+      "status": 404
+    },
+    {
+      "target": "owned",
+      "scope": "position",
+      "status": 404
+    },
+    {
+      "target": "owned",
+      "scope": "all",
+      "status": 404
+    }
+  ],
+  "all_103_tables_unchanged_by_rejections": true,
+  "company_native_save_only_changed_outing_rule": true,
+  "unchanged_tables_company_save": 102,
+  "formal_not_used": true
+}

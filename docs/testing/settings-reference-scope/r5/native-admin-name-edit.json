@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "changed_fields_only_name_and_updated_at": true,
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "native_browser": "Safari",
+  "fresh_admin_login": true,
+  "save_and_reopen": true,
+  "original_position_scope_and_all_parameters_preserved": true,
+  "native_actual_size_disabled_100_percent": true,
+  "changed_tables": [
+    "outing_rule"
+  ],
+  "unchanged_tables": 102,
+  "attendance_manual_adjustment_months_locked_wages_tax_preserved": true,
+  "formal_not_used": true
+}

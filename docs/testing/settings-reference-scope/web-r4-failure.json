@@ -1,0 +1,11 @@
+{
+  "status": "FAIL",
+  "candidate": "settings-web-be17c4a-20261129-r4",
+  "passed": 126,
+  "failed": 8,
+  "unhandled_errors": 1,
+  "test_files": 3,
+  "exit_code": 1,
+  "remaining_full_not_started": true,
+  "original_logs_retained": true
+}

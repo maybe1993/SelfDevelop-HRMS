@@ -1,0 +1,17 @@
+{
+  "status": "FAIL",
+  "candidate": "settings-scope-372a4a7-20261129-r2",
+  "mode": "development",
+  "passed": 2157,
+  "failed": 5,
+  "production_not_started": true,
+  "exit_code": 1,
+  "scope": "GLOBAL PERIOD AUTHORIZATION EXPECTATIONS",
+  "legacy_periods_are_company_wide": true,
+  "exclusion_does_not_narrow_scope": true,
+  "corrected_six_checks_each_mode": [
+    6,
+    6
+  ],
+  "original_logs_retained": true
+}

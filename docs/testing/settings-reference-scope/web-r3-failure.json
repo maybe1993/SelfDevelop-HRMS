@@ -1,0 +1,11 @@
+{
+  "status": "FAIL",
+  "candidate": "settings-web-ddb9395-20261129-r3",
+  "passed": 126,
+  "failed": 8,
+  "unhandled_errors": 2,
+  "test_files": 3,
+  "exit_code": 1,
+  "remaining_full_not_started": true,
+  "original_logs_retained": true
+}

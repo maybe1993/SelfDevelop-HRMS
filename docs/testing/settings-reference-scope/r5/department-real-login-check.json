@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "scope": "REAL LOGIN DEPARTMENT ACTOR",
+  "non_superuser": true,
+  "role_scope_department": true,
+  "selector_inside_only": true,
+  "forbidden_requests": [
+    {
+      "method": "POST",
+      "scope_type": "department",
+      "empty_scope": false,
+      "status": 404
+    },
+    {
+      "method": "POST",
+      "scope_type": "position",
+      "empty_scope": false,
+      "status": 404
+    },
+    {
+      "method": "POST",
+      "scope_type": "all",
+      "empty_scope": true,
+      "status": 404
+    },
+    {
+      "method": "POST",
+      "scope_type": "department",
+      "empty_scope": true,
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "status": 404
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/rule-versions",
+      "status": 404
+    }
+  ],
+  "all_103_tables_unchanged": true,
+  "native_empty_scope_attempt_before_this_also_unchanged": true,
+  "formal_not_used": true
+}

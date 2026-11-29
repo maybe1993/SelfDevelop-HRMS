@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "native_browser": "Safari",
+  "same_lock_form": true,
+  "per_employee_skip_explanation": true,
+  "absence_confirmation_checkbox_default_off": true,
+  "checked_requires_preview_and_disables_confirmation": true,
+  "cancelled_without_saving": true,
+  "existing_two_unlocked_records_visible": true,
+  "all_103_tables_unchanged": true,
+  "formal_not_used": true
+}

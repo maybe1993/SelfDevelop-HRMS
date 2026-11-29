@@ -1,0 +1,1 @@
+{"status": "PASS", "action": "company", "synthetic_only": true, "changed_tables": ["app_user", "role"], "unchanged_tables": 101, "business_data_unchanged": true}

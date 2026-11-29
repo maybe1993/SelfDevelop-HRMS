@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "scope": "SAME PRODUCT IMAGE DIAGNOSTIC ONLY",
+  "image_component": "settings-web-be17c4a-20261129-r4",
+  "passed": 1,
+  "skipped": 30,
+  "actual_scope_error_after_wait": true,
+  "no_business_api_mutation": true,
+  "does_not_replace_full_tests": true
+}

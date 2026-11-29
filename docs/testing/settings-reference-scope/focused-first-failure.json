@@ -1,0 +1,11 @@
+{
+  "status": "FAIL",
+  "scope": "TEST WAIT AND FIXTURE CORRECTION FIRST REVIEW",
+  "passed": 7,
+  "failed": 1,
+  "skipped": 22,
+  "unhandled_errors": 1,
+  "fixture_missing_independent_public_panel_response_shape": true,
+  "independent_panel_mock_corrected": true,
+  "does_not_replace_final_image_tests": true
+}

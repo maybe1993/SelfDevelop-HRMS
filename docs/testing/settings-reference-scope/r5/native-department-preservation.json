@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "native_browser": "Safari",
+  "fresh_department_actor_login": true,
+  "empty_scope_refused": true,
+  "company_scope_option_not_selectable": true,
+  "department_options_inside_only": true,
+  "position_options_inside_only": true,
+  "changing_scope_cleared_visible_selection": true,
+  "native_selected_ids_overlap_so_unit_distinct_ids_used_too": true,
+  "outing_saved_and_reopened": true,
+  "department_period_saved": true,
+  "changed_tables": [
+    "attendance_period",
+    "outing_rule"
+  ],
+  "unchanged_tables": 101,
+  "attendance_manual_adjustment_months_locked_wages_and_tax_preserved": true,
+  "formal_not_used": true
+}

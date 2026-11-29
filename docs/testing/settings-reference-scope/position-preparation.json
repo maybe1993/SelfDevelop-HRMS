@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC POSITION FIXTURE PREPARATION",
+  "normal_api_create_statuses": [
+    201,
+    201
+  ],
+  "changed_tables": [
+    "position"
+  ],
+  "unchanged_tables": 102,
+  "roles_unchanged": true,
+  "passwords_unchanged": true,
+  "attendance_and_payroll_unchanged": true
+}
