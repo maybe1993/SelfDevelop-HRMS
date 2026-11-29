@@ -1,3 +1,4 @@
+import { attendanceOptionsApi } from '../api/attendanceOptions'
 import { candidateApi } from '../api/employeeCandidates'
 import { App } from 'antd'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -21,6 +22,7 @@ vi.mock('antd',async()=>{
 const people=(start:number,count:number):RosterItem[]=>Array.from({length:count},(_,i)=>({id:start+i,employee_no:`E${start+i}`,name:start+i===201?'末位员工':'合成员工'} as RosterItem))
 const open=(kind:'schedule'|'rule')=>render(<App>{kind==='schedule'?<SchedulePage user={{user_id:1,username:'writer',employee_id:null,roles:[],permissions:['leave:write','attendance:write']}}/>:<OvertimeRulePage user={attendanceTestWriter}/>}</App>)
 beforeEach(()=>{
+ vi.spyOn(attendanceOptionsApi,'load').mockResolvedValue({departments:[],positions:[]})
  vi.spyOn(candidateApi,'list').mockImplementation(async p=>({total:201,items:p.page===1?people(1,200):people(201,1)}))
  vi.spyOn(scheduleApi,'listSchedule').mockResolvedValue({items:[]});vi.spyOn(scheduleApi,'shifts').mockResolvedValue([]);vi.spyOn(scheduleApi,'leaves').mockResolvedValue({items:[],total:0})
  vi.spyOn(schedulingApi,'overtimeRules').mockResolvedValue([]);vi.spyOn(orgApi,'listDepartments').mockResolvedValue([]);vi.spyOn(hrApi,'listPositions').mockResolvedValue([])

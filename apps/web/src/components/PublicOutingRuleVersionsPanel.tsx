@@ -54,7 +54,7 @@ function PublicOutingRuleVersionsPanelContent({ employees, candidatesReady, sour
   }
   const employeeText = (ids: number[]) => Array.isArray(ids) && ids.length && ids.every(id => Number.isInteger(id) && id > 0) ? ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') : '名单待核对'
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
-    <Alert type="info" showIcon message="公出规则规则存档" description={info} />
+    <Alert type="info" showIcon message="公出规则存档" description={info} />
     <Space><AttendanceWriteButton disabled={!candidatesReady || saving} onClick={() => { clear(); form.resetFields(); setOpen(true) }}>保存公出规则存档</AttendanceWriteButton><Button onClick={() => void load()}>刷新规则存档</Button></Space>
     {!candidatesReady && <Alert type="warning" message="员工名单尚未完整读取，请先重试员工名单，再保存规则存档。" />}
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
@@ -64,7 +64,7 @@ function PublicOutingRuleVersionsPanelContent({ employees, candidatesReady, sour
       { title: '核对状态', render: (_, r) => <Tag color={r.state === 'needs_review' ? 'orange' : 'blue'}>{r.state === 'needs_review' ? '需要重新核对' : '仅核对，未启用'}</Tag> },
       { title: '操作', render: (_, r) => <Button onClick={() => setView(r)}>查看已保存内容</Button> },
     ]} />}
-    <AttendanceWriteModal title="保存公出规则规则存档" open={open} onCancel={() => { if (!saving) close() }} onOk={() => void save()} okText="保存规则存档" cancelText="返回" confirmLoading={saving} okButtonProps={{ disabled: !source || !candidatesReady || busy }} cancelButtonProps={{ disabled: saving }}>
+    <AttendanceWriteModal title="保存公出规则存档" open={open} onCancel={() => { if (!saving) close() }} onOk={() => void save()} okText="保存规则存档" cancelText="返回" confirmLoading={saving} okButtonProps={{ disabled: !source || !candidatesReady || busy }} cancelButtonProps={{ disabled: saving }}>
       <Alert type="info" showIcon message={info} />
       <Form form={form} layout="vertical" onValuesChange={changed => { if ('source_id' in changed) clear() }}>
         <Form.Item name="source_id" label="原公出规则" rules={[{ required: true }]}><Select options={sources.filter(s => s.status === 'active').map(s => ({ value: s.id, label: s.name }))} /></Form.Item>

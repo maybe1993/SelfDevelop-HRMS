@@ -33,6 +33,27 @@ from app.services.settings_access import MESSAGE, visible_settings, require_sett
 router = APIRouter(prefix="/api/v1/attendance/settings", tags=["attendance-settings"])
 
 
+@router.get('/selector-options')
+async def selector_options(db: DbSession, principal: CurrentPrincipal) -> dict:
+    """仅提供考勤选用的部门、职位名称，不借选项接口开放人事档案。"""
+    if not (principal.has_permission('attendance:read') or principal.has_permission('attendance:write')):
+        raise Forbidden('attendance:read')
+    from sqlalchemy import or_
+    from app.models.system import Department, Position
+    access = await employee_access(db, principal)
+    departments_query = select(Department).where(Department.status == 'active')
+    if not access.unrestricted:
+        departments_query = departments_query.where(Department.id.in_(access.departments))
+    departments = (await db.scalars(departments_query.order_by(Department.id))).all()
+    department_ids = [d.id for d in departments]
+    positions_query = select(Position).where(Position.status == 'active')
+    positions_query = positions_query.where(or_(Position.department_id.in_(department_ids), Position.department_id.is_(None))
+        if access.unrestricted else Position.department_id.in_(department_ids))
+    positions = (await db.scalars(positions_query.order_by(Position.id))).all()
+    return { 'departments': [{'id': d.id, 'name': d.name} for d in departments],
+             'positions': [{'id': p.id, 'name': p.name} for p in positions] }
+
+
 class PublicOutingPreviewIn(BaseModel):
     model_config={'extra':'forbid'}
     source_id:StrictInt=Field(gt=0)

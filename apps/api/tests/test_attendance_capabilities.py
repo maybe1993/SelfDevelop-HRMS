@@ -33,3 +33,9 @@ async def test_period_marker_message_uses_same_capability_and_preserves_state(sa
         r=await s.client.post(f'/api/v1/attendance/settings/periods/{row.id}/{action}',json={})
         assert r.status_code==200 and notice('period') in r.json()['message'],r.text
         await s.db.refresh(row);assert row.locked is expected
+
+
+def test_final_missing_card_description_uses_existing_lock_and_preserves_final_wages():
+    assert '最终考勤结账功能暂未提供' not in notice('outing')
+    assert '期间锁定' in notice('outing') and '普通锁定只保留现有结果' in notice('outing')
+    assert '已锁定工资走调整单' in notice('period')

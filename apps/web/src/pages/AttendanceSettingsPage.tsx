@@ -35,8 +35,8 @@ import {
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { api, orgApi } from '../api/client'
-import { hrApi } from '../api/hr'
+import { api } from '../api/client'
+import { attendanceOptionsApi } from '../api/attendanceOptions'
 import { loadEmployeeCandidates } from '../api/employeeCandidates'
 import { schedulingApi } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
@@ -266,16 +266,15 @@ function AttendanceSettingsPageContent() {
   useEffect(() => {
     void (async () => {
       try {
-        const [sh, dept, sp, pos] = await Promise.all([
+        const [sh, choices, sp] = await Promise.all([
           schedulingApi.listShifts(),
-          orgApi.listDepartments(),
+          attendanceOptionsApi.load(),
           settingsApi.specialistCandidates(),
-          hrApi.listPositions().catch(() => []),
         ])
         setShifts(sh.map((s) => ({ id: s.id, name: s.name })))
-        setDepartments(dept.map((d) => ({ id: d.id, name: d.name })))
+        setDepartments(choices.departments)
         setSpecialists(sp)
-        setPositions(pos.map((p) => ({ id: p.id, name: p.name })))
+        setPositions(choices.positions)
       } catch { /* 候选失败不阻塞 */ }
     })()
   }, [])

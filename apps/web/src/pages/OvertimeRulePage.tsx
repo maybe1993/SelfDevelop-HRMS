@@ -1,5 +1,5 @@
 import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
-import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceConfirm } from '../components/AttendanceAccess'
+import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceConfirm, useAttendanceAccess } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
 /**
  * 加班规则管理页（W15 复刻 iHR360《加班规则》文档）。
@@ -25,8 +25,7 @@ import type { ColumnsType } from 'antd/es/table'
 import {
   schedulingApi, type OvertimeRuleRow,
 } from '../api/scheduling'
-import { orgApi } from '../api/client'
-import { hrApi } from '../api/hr'
+import { attendanceOptionsApi } from '../api/attendanceOptions'
 import { loadEmployeeCandidates } from '../api/employeeCandidates'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
@@ -82,6 +81,8 @@ export default function OvertimeRulePage({ user }: { user?: CurrentUser | null }
 }
 
 function OvertimeRulePageContent() {
+  const access = useAttendanceAccess()
+  const canMaintain = access.can('write')
   const [rows, setRows] = useState<OvertimeRuleRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -115,22 +116,22 @@ function OvertimeRulePageContent() {
   useEffect(() => { void load() }, [load])
 
   const loadCandidates = useCallback(async () => {
+      if (!canMaintain) return
       const sequence = ++candidateSequence.current
       setCandidatesReady(false); setCandidateError(null)
       setEmployees([]); setDepartments([]); setPositions([])
       try {
-        const [d, p, r] = await Promise.all([
-          orgApi.listDepartments(),
-          hrApi.listPositions(),
+        const [choices, r] = await Promise.all([
+          attendanceOptionsApi.load(),
           loadEmployeeCandidates(),
         ])
         if (sequence !== candidateSequence.current) return
-        setDepartments(d.map((x) => ({ id: x.id, name: x.name })))
-        setPositions(p.map((x) => ({ id: x.id, name: x.name })))
+        setDepartments(choices.departments)
+        setPositions(choices.positions)
         setEmployees(r)
         setCandidatesReady(true)
       } catch (e) { if (sequence === candidateSequence.current) setCandidateError(e) }
-  }, [])
+  }, [canMaintain])
   useEffect(() => { void loadCandidates(); return () => { candidateSequence.current++ } }, [loadCandidates])
 
   const openCreate = () => {
@@ -335,7 +336,7 @@ function OvertimeRulePageContent() {
         }
       />
       <AttendanceCapabilityNotice capabilityKey="overtime" />
-      {!candidatesReady && (candidateError ? <><Alert type="warning" showIcon message="员工、部门或职位名单未读全，重新加载后才能新增、编辑或核对规则。" /><ErrorState error={candidateError} onRetry={loadCandidates} /></> : <Text>正在读取完整员工、部门和职位名单，请稍候。</Text>)}
+      {canMaintain && !candidatesReady && (candidateError ? <><Alert type="warning" showIcon message="员工、部门或职位名单未读全，重新加载后才能新增、编辑或核对规则。" /><ErrorState error={candidateError} onRetry={loadCandidates} /></> : <Text>正在读取完整员工、部门和职位名单，请稍候。</Text>)}
       <Card>
         {loading ? (
           <LoadingSkeleton />
@@ -349,12 +350,12 @@ function OvertimeRulePageContent() {
             columns={columns}
             dataSource={rows}
             pagination={false}
-            locale={{ emptyText: '还没有加班规则——点「新增规则」为工作日/休息日/节假日分别定义加班政策' }}
+            locale={{ emptyText: '还没有加班规则；如需维护，请联系考勤经办人' }}
           />
         )}
       </Card>
 
-      {candidatesReady && <CompanyAttendanceNotice><RuleVersionPanel sources={rows} employees={employees} /></CompanyAttendanceNotice>}
+      <CompanyAttendanceNotice>{candidatesReady && <RuleVersionPanel sources={rows} employees={employees} />}</CompanyAttendanceNotice>
 
       <AttendanceWriteModal
         title={editing ? `修改规则：${editing.name}` : '新增加班规则'}

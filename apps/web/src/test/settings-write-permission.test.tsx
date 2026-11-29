@@ -1,3 +1,4 @@
+import { attendanceOptionsApi } from '../api/attendanceOptions'
 import { App, Modal } from 'antd'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -31,6 +32,7 @@ vi.mock('../components/TripExecutionPanel',()=>({TripExecutionPanel:()=>null}))
 const readonly:CurrentUser={...writer,permissions:['attendance:read']}
 const row={id:1,name:'可读设置',status:'active',target_name:'隔离员工',target_type:'employee',target_id:1,scope_type:'employee',scope_values:[],rest_kind:'weekly',kind:'outing',start_day:1,end_day:31,enabled:true,locked:false}
 beforeEach(()=>{
+ vi.spyOn(attendanceOptionsApi,'load').mockResolvedValue({departments:[],positions:[]})
  vi.mocked(loadEmployeeCandidates).mockResolvedValue([])
  vi.spyOn(api,'get').mockResolvedValue([row])
  vi.spyOn(api,'post');vi.spyOn(api,'put');vi.spyOn(api,'delete')
@@ -72,4 +74,22 @@ it('移除权限会关闭加班停用确认，旧确认不能继续提交',async
  fireEvent.click(screen.getByRole('button',{name:'停用'}));expect(await screen.findByRole('dialog')).toBeInTheDocument()
  r.rerender(page('overtime',readonly));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
  expect(schedulingApi.disableOvertimeRule).not.toHaveBeenCalled()
+})
+
+it.each([undefined,readonly,{...writer,permissions:['leave:write','attendance:read']}])('加班只读账号不读取维护名单，不显示多余的权限错误',async user=>{
+ vi.mocked(loadEmployeeCandidates).mockRejectedValue(new Error('不该读取员工维护名单'))
+ vi.mocked(attendanceOptionsApi.load).mockRejectedValue(new Error('不该读取维护范围选项'))
+ render(page('overtime',user));await screen.findByText('可读设置')
+ expect(loadEmployeeCandidates).not.toHaveBeenCalled();expect(attendanceOptionsApi.load).not.toHaveBeenCalled()
+ expect(orgApi.listDepartments).not.toHaveBeenCalled();expect(hrApi.listPositions).not.toHaveBeenCalled()
+ expect(screen.queryByText('加载失败')).not.toBeInTheDocument()
+ expect(screen.queryByText(/员工、部门或职位名单未读全/)).not.toBeInTheDocument()
+ expect(screen.getByText('全公司考勤方案由获授权的经办人维护')).toBeInTheDocument()
+})
+it('只有考勤权限也可用考勤选项打开维护表单，不依赖人事管理权限',async()=>{
+ vi.mocked(attendanceOptionsApi.load).mockResolvedValue({departments:[{id:1,name:'可管理部门'}],positions:[{id:2,name:'可管理职位'}]})
+ render(page('overtime',writer));await screen.findByText('可读设置')
+ await waitFor(()=>expect(screen.getByRole('button',{name:/新增规则/})).toBeEnabled())
+ fireEvent.click(screen.getByRole('button',{name:/新增规则/}));expect(await screen.findByRole('dialog')).toBeInTheDocument()
+ expect(attendanceOptionsApi.load).toHaveBeenCalled();expect(orgApi.listDepartments).not.toHaveBeenCalled();expect(hrApi.listPositions).not.toHaveBeenCalled()
 })
