@@ -25,6 +25,7 @@ from app.api.deps import (
     load_subtree_department_ids,
 )
 from app.services.employee_access import employee_access
+from app.services.field_visibility import personnel_view
 from app.models.system import Department, Employee
 from app.services.org_tree import build_path, compute_level
 
@@ -252,7 +253,7 @@ async def list_employees(
         ).model_dump()
         for e in rows
     ]
-    return PageOut(total=total, items=items)
+    return PageOut(total=total, items=personnel_view({'items': items}, principal, context='organization')['items'])
 
 
 @router.get("/employees/{employee_id}", response_model=dict)
@@ -275,10 +276,7 @@ async def get_employee(
         manager_id=emp.manager_id, status=emp.status, hire_date=emp.hire_date,
     ).model_dump()
 
-    # 字段级脱敏：后续接入薪资/证件字段后自动生效（INV-043）
-    from app.services.permissions import filter_sensitive_fields
-
-    return filter_sensitive_fields(data, principal)
+    return personnel_view(data, principal, context='organization')
 
 @router.get("/staff-options/{purpose}")
 async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal,

@@ -18,6 +18,8 @@ FIELD_CATALOG = (
          modes=['hidden', 'visible']),
     dict(code='employee:view_bank', name='审批资料中的银行账号',
          contexts={'approval': '审批表单'}, modes=['hidden', 'masked', 'visible']),
+    dict(code='employee:view_other_sensitive', name='其他人员填写内容',
+         contexts={'personnel': '人员备注、过往单位和人事变动说明'}, modes=['hidden', 'visible']),
     dict(code='flow:view_other_sensitive', name='其他审批填写内容',
          contexts={'approval': '审批表单'}, modes=['hidden', 'visible']),
 )
@@ -57,6 +59,7 @@ def legacy_policy(permission_codes, *, is_super=False):
         allow('employee:view_identity', 'personnel', 'masked')
         allow('employee:view_dates', 'personnel')
         allow('employee:view_dates', 'organization')
+        allow('employee:view_other_sensitive', 'personnel')
     if is_super or codes & {'payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock',
                             'payroll:adjust', 'payroll:issue_payslip', 'salary:write'}:
         allow('payroll:view_amount', 'payroll')
@@ -217,3 +220,63 @@ def payroll_management_view(value, principal):
     for row in result if isinstance(result, list) else [result]:
         row['amounts_hidden'] = True
     return result
+
+
+CONTACT_FIELDS = {'phone', 'email', 'address', 'emergency_contact', 'emergency_phone'}
+PERSONAL_DATE_FIELDS = {'hire_date', 'leave_date', 'birth_date'}
+OTHER_PERSONAL_FIELDS = {'remark', 'previous_employer'}
+
+
+def personnel_view(value, principal, *, context='personnel'):
+    """只返回该入口允许的个人内容，原档案和计算依据保持不变。"""
+    result = deepcopy(value)
+    dates = field_mode(principal, 'employee:view_dates', context)
+    if context == 'organization':
+        rows = result['items'] if 'items' in result else [result]
+        for row in rows:
+            if 'hire_date' in row:
+                row['hire_date'] = display_value(row['hire_date'], dates)
+        return result
+    contact = field_mode(principal, 'employee:view_contact', context)
+    identity = field_mode(principal, 'employee:view_identity', context)
+    other = field_mode(principal, 'employee:view_other_sensitive', context)
+    def hide(row):
+        for key in CONTACT_FIELDS & row.keys():
+            kind = 'email' if key == 'email' else 'phone' if key in {'phone', 'emergency_phone'} else 'text'
+            row[key] = display_value(row[key], contact, kind=kind)
+        for key in PERSONAL_DATE_FIELDS & row.keys():
+            row[key] = display_value(row[key], dates)
+        for key in OTHER_PERSONAL_FIELDS & row.keys():
+            row[key] = display_value(row[key], other)
+        if 'id_card_masked' in row:
+            raw = row['id_card_masked']
+            row['id_card_masked'] = (None if identity == 'masked' and raw and len(raw) < 10
+                                     else display_value(raw, identity, kind='identity'))
+        if isinstance(row.get('tenure'), dict) and dates != 'visible':
+            row['tenure'] = {key: '***' for key in row['tenure']}
+        if isinstance(row.get('profile'), dict):
+            hide(row['profile'])
+        for event in row.get('lifecycle', []):
+            event['effective_date'] = display_value(event.get('effective_date'), dates)
+            event['reason'] = display_value(event.get('reason'), other)
+    for row in result.get('items', []) if 'items' in result else [result]:
+        hide(row)
+    return result
+
+
+def require_personnel_fields(principal, data):
+    """未传的字段保持原值；遮挡符不能当成新资料保存。"""
+    from app.api.deps import Forbidden, NotFound
+    groups = [(CONTACT_FIELDS, 'employee:view_contact'),
+              (PERSONAL_DATE_FIELDS | {'effective_date'}, 'employee:view_dates'),
+              ({'id_card'}, 'employee:view_identity'),
+              (OTHER_PERSONAL_FIELDS, 'employee:view_other_sensitive')]
+    for keys, code in groups:
+        if keys & data.keys() and not principal.is_super:
+            if field_mode(principal, code, 'personnel') != 'visible':
+                raise Forbidden(code, f'当前账号不能完整查看{RULES[code]["name"]}，请保留原内容或交由有权限的经办处理')
+    for key, val in data.items():
+        if not isinstance(val, str):
+            continue
+        if val.strip() == '***' or (key in {'id_card', 'phone', 'email', 'emergency_phone'} and '*' in val):
+            raise NotFound('不能把遮挡后的内容保存为新资料，请保留原内容，或填写核对后的完整内容')

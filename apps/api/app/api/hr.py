@@ -25,6 +25,7 @@ from app.api.deps import (
     NotFound,
 )
 from app.services.employee_access import employee_access
+from app.services.field_visibility import personnel_view, require_personnel_fields
 from app.models.hr import (
     Contract,
     LifecycleEvent,
@@ -289,8 +290,7 @@ async def roster(
         for p in profiles:
             profile_map[p.employee_id] = {
                 "phone": p.phone, "email": p.email, "gender": p.gender,
-                "id_card_masked": (p.id_card[:6] + "********" + p.id_card[-4:])
-                if p.id_card and len(p.id_card) >= 10 else None,
+                "id_card_masked": p.id_card,
                 "emergency_contact": p.emergency_contact,
                 "emergency_phone": p.emergency_phone,
                 "entry_mode": p.previous_employer,
@@ -342,7 +342,7 @@ async def roster(
             }
         )
 
-    return {"total": total, "items": items}
+    return personnel_view({"total": total, "items": items}, principal)
 
 
 # ---------- 生命周期 ----------
@@ -353,6 +353,7 @@ async def create_employee(
     """入职。可选带手机号/证件号，直接建人事档案。"""
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
+    require_personnel_fields(principal, payload.model_dump(exclude_unset=True))
 
     access = await employee_access(db, principal)
     await access.require_department(db, payload.department_id)
@@ -436,7 +437,7 @@ async def employee_detail(
 
     today = date.today()
     hire = emp.hire_date.date() if emp.hire_date else None
-    return {
+    return personnel_view({
         "id": emp.id, "employee_no": emp.employee_no, "name": emp.name,
         "department_id": emp.department_id, "department_name": dept_name,
         "position_id": emp.position_id, "position_name": pos_name,
@@ -452,8 +453,7 @@ async def employee_detail(
             "address": prof.address if prof else None,
             "emergency_contact": prof.emergency_contact if prof else None,
             "emergency_phone": prof.emergency_phone if prof else None,
-            "id_card_masked": (prof.id_card[:6] + "********" + prof.id_card[-4:])
-            if prof and prof.id_card and len(prof.id_card) >= 10 else None,
+            "id_card_masked": prof.id_card if prof else None,
             "previous_employer": prof.previous_employer if prof else None,
             "remark": prof.remark if prof else None,
         },
@@ -471,7 +471,7 @@ async def employee_detail(
             "effective_date": ev.effective_date.isoformat(),
             "reason": ev.reason,
         } for ev in events],
-    }
+    }, principal)
 
 
 @router.put("/hr/employees/{employee_id}/profile")
@@ -487,13 +487,14 @@ async def upsert_profile(
 
     from app.models.hr import PersonnelProfile
 
+    data = payload.model_dump(exclude_unset=True)
+    require_personnel_fields(principal, data)
     prof = (await db.execute(
         select(PersonnelProfile).where(PersonnelProfile.employee_id == employee_id)
     )).scalars().first()
     if prof is None:
         prof = PersonnelProfile(employee_id=employee_id)
         db.add(prof)
-    data = payload.model_dump(exclude_unset=True)
     for k, v in data.items():
         setattr(prof, k, v)
     await db.commit()
@@ -510,6 +511,7 @@ async def employee_lifecycle(
     """转正/调动/离职/返聘。"""
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
+    require_personnel_fields(principal, {'effective_date': payload.effective_date})
 
     access = await employee_access(db, principal)
     emp = await access.employee(db, employee_id)

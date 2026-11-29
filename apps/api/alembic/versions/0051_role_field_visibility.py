@@ -19,6 +19,7 @@ def _legacy(codes, is_super):
         allow('employee:view_identity', 'personnel', 'masked')
         allow('employee:view_dates', 'personnel')
         allow('employee:view_dates', 'organization')
+        allow('employee:view_other_sensitive', 'personnel')
     if is_super or codes & {'payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock',
                             'payroll:adjust', 'payroll:issue_payslip', 'salary:write'}:
         allow('payroll:view_amount', 'payroll')
