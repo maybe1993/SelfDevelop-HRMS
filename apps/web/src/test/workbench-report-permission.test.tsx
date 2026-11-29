@@ -83,6 +83,16 @@ it.each(['成功','失败'] as const)('旧账号刷新月报%s不写回新页面
 const skippedReceipt = {computed_days: 1, message:'已重算1条；跳过1位已锁定员工', skipped_locked_employees:[
  {employee_id:1,employee_no:'LOCK001',employee_name:'保留考勤员工',locked_periods:[{start_date:'2026-11-01',end_date:'2026-11-30',reason:'已锁定'}]},
 ]}
+it.each([true,false])('锁定核定汇总与原月报分开说明，原月报存在：%s',async(stored)=>{
+ vi.mocked(schedulingApi.monthlyReport).mockResolvedValue({period:'2026-11',items:[{...monthRow,
+   actual_days:7.5,uses_daily_closing:true,stored_summary_available:stored,
+   attendance_result:{actual_days:0.1,late_minutes:0,early_leave_minutes:0,absent_days:0.875,missing_punch_days:1}}]})
+ render(view('report',reader));await screen.findByText('按锁定核定的日报汇总')
+ expect(screen.getByText('0.1')).toBeInTheDocument()
+ expect(screen.queryByText('已按当前资料刷新')).not.toBeInTheDocument()
+ expect(screen.getByText(stored?'7.5':'未保存过月报')).toBeInTheDocument()
+ expect(schedulingApi.generateMonthlyReport).not.toHaveBeenCalled()
+})
 it('批量重算明确显示跳过名单和保留说明，切月后清除',async()=>{
  vi.mocked(schedulingApi.recalculate).mockResolvedValue(skippedReceipt as never)
  render(view('workbench',calculator));await waitFor(()=>expect(recalcButton()).toBeEnabled());fireEvent.click(recalcButton()!)

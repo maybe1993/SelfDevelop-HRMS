@@ -5,6 +5,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
+from app.models.attendance import AttendanceMonthSummary
 from app.models.system import Employee
 from app.models.attendance_lock import AttendanceLockEvent
 from app.services.attendance_closing_execution import source_state, binding_status
@@ -99,3 +100,47 @@ def test_aggregation_refuses_confirmed_minutes_without_verifiable_proof():
     # 独立聚合先验证有效性；缺少依据绝不能用于算薪。
     from app.services.payroll_insurance import PayrollBasisError
     with pytest.raises(PayrollBasisError):aggregate_attendance([row])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('stored',[True,False])
+async def test_locked_month_reads_current_daily_result_without_overwriting_stored_report(final_lock,stored):
+    s=final_lock
+    existing=await s.db.scalar(select(AttendanceMonthSummary).where(
+        AttendanceMonthSummary.employee_id==s.eid,AttendanceMonthSummary.period=='2026-10'))
+    if existing is not None:
+        await s.db.delete(existing);await s.db.commit()
+    saved=None
+    if stored:
+        saved=AttendanceMonthSummary(employee_id=s.eid,period='2026-10',should_come_days=31,
+            actual_days=Decimal('7.5'),absent_days=Decimal('3'),missing_punch_days=5,
+            leave_days_by_type='{"manual": 2}')
+        s.db.add(saved);await s.db.commit();await s.db.refresh(saved)
+        before={c.name:deepcopy(getattr(saved,c.name)) for c in saved.__table__.columns}
+    good(await s.close(dates=MONTH),201)
+    item=good(await s.client.get('/api/v1/attendance/monthly-report',params=dict(period='2026-10')))['items'][0]
+    assert item['uses_daily_closing'] and item['stored_summary_available'] is stored
+    assert not item['needs_refresh'] and item['attendance_result']['actual_minutes']==0
+    assert item['attendance_result']['confirmed_absent_minutes']==31*480
+    assert item['attendance_result']['leave_days_by_type']=={}
+    assert (await s.client.post('/api/v1/attendance/monthly-report/generate?period=2026-10',json={})).status_code==409
+    if saved:
+        await s.db.refresh(saved)
+        assert {c.name:getattr(saved,c.name) for c in saved.__table__.columns}==before
+    else:
+        assert await s.db.scalar(select(AttendanceMonthSummary.id).where(
+            AttendanceMonthSummary.employee_id==s.eid,AttendanceMonthSummary.period=='2026-10')) is None
+
+
+@pytest.mark.asyncio
+async def test_month_rejects_unverifiable_closing_basis_and_respects_staff_scope(final_lock):
+    s=final_lock;good(await s.close(dates=MONTH),201)
+    person=await s.db.get(Employee,s.eid);old=person.leave_date
+    try:
+        person.leave_date=datetime(2026,10,20,tzinfo=timezone.utc);await s.db.commit()
+        item=good(await s.client.get('/api/v1/attendance/monthly-report',params=dict(period='2026-10')))['items'][0]
+        assert item['needs_refresh'] and item['attendance_result'] is None and not item['uses_daily_closing']
+        s.set_scope('self',own=False,permissions=frozenset({'attendance:read'}))
+        assert good(await s.client.get('/api/v1/attendance/monthly-report',params=dict(period='2026-10')))['items']==[]
+    finally:
+        person.leave_date=old;await s.db.commit()

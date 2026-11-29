@@ -60,19 +60,23 @@ async def binding_status(db, rows):
     people={p.id:p for p in (await db.scalars(select(Employee).where(Employee.id.in_(
         {r.employee_id for r in selected})).execution_options(populate_existing=True))).all()}
     errors={}
+    checked_events={}
     for row in selected:
         try:
             if invalid(row):raise ValueError()
             proof=row.closing_basis;lock,event=locks[proof['lock_id']]
             saved=event.closing_basis
+            if event.id not in checked_events:
+                valid=(saved['algorithm']==ALGORITHM and saved['digest']==digest({k:v for k,v in saved.items() if k!='digest'}))
+                checked_events[event.id]=(valid,dict((x['daily_id'],x['digest']) for x in saved['rows']))
+            valid,saved_rows=checked_events[event.id]
             if (event.id!=proof['event_id'] or row.employee_id not in lock.employee_ids
                     or not lock.start_date<=row.work_date<=lock.end_date
-                    or saved['algorithm']!=ALGORITHM
-                    or saved['digest']!=digest({k:v for k,v in saved.items() if k!='digest'})
+                    or not valid
                     or saved['preview_token']!=proof['preview_token']
                     or saved['review']['employees'][str(row.employee_id)]!=employee_context(people[row.employee_id])
                     or saved['review']['employees'][str(row.employee_id)]!=proof['employee']
-                    or dict((x['daily_id'],x['digest']) for x in saved['rows']).get(row.id)!=proof['digest']):
+                    or saved_rows.get(row.id)!=proof['digest']):
                 raise ValueError()
         except (KeyError,TypeError,ValueError,AttributeError):
             errors[(row.employee_id,row.work_date)]='缺卡核定的锁定记录或人员资料已变化，请先核对并有原因解锁，重新计算后再锁定'

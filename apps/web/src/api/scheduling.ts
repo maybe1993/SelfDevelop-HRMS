@@ -311,6 +311,8 @@ export interface OvertimeRuleWriteBody {
 }
 
 export interface MonthlyReportRow {
+  uses_daily_closing?: boolean
+  stored_summary_available?: boolean
   attendance_result?: { actual_days: number; late_minutes: number; early_leave_minutes: number; absent_days: number; missing_punch_days: number } | null
   raw_actual_days?: number
   needs_refresh?: boolean

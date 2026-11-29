@@ -117,7 +117,7 @@ function AttendanceReportPageContent() {
   }
 
   const monthlyColumns: ColumnsType<MonthlyReportRow> = [
-    { title: '资料状态', key: 'freshness', width: 180, render: (_, r) => r.needs_refresh ? <Text type="danger">{r.refresh_message}</Text> : <Tag color="green">已按当前资料刷新</Tag> },
+    { title: '资料状态', key: 'freshness', width: 180, render: (_, r) => r.needs_refresh ? <Text type="danger">{r.refresh_message}</Text> : <Tag color="green">{r.uses_daily_closing ? '按锁定核定的日报汇总' : '已按当前资料刷新'}</Tag> },
     { title: '员工', key: 'emp', width: 140,
       render: (_, r) => (
         <Space size={4}>
@@ -128,7 +128,7 @@ function AttendanceReportPageContent() {
     { title: '部门', dataIndex: 'department_name', width: 100,
       render: (v: string | null) => v ?? '-' },
     { title: '应出勤(天)', dataIndex: 'should_come_days', width: 90, align: 'right' },
-    { title: '处理前折算出勤(天)', key: 'raw', width: 140, render: (_, r) => r.raw_actual_days == null ? '—' : r.raw_actual_days.toFixed(1) },
+    { title: '处理前折算出勤(天)', key: 'raw', width: 140, render: (_, r) => r.stored_summary_available === false ? '未保存过月报' : r.raw_actual_days == null ? '—' : r.raw_actual_days.toFixed(1) },
     { title: '折算出勤(天)', dataIndex: 'actual_days', width: 110, align: 'right',
       render: (v: number) => <Text strong>{v}</Text> },
     { title: '工作日加班', key: 'wdot', width: 100, align: 'right',

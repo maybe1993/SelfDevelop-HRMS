@@ -935,10 +935,37 @@ async def monthly_report(
     from app.services.attendance_inputs import month_status
     from app.services.leave_quota import period_bounds
     start,end=period_bounds(period)
+    from app.services.attendance_closing_month import current as closing_month
+    from app.services.attendance_freshness import AttendanceInputError
+    closed_ids=set((await db.scalars(select(DailyAttendance.employee_id).where(
+        DailyAttendance.employee_id.in_(access.employee_ids()),DailyAttendance.work_date.between(start,end),
+        or_(DailyAttendance.closing_result.is_not(None),DailyAttendance.closing_basis.is_not(None))).distinct())).all())
+    # 未保存过月报也能读到核定后的汇总，不为了展示而改写锁定期间资料。
+    present={s.employee_id for s,_,_ in rows}
+    extra=select(Employee,Department).outerjoin(Department,Department.id==Employee.department_id).where(
+        Employee.id.in_(closed_ids-present))
+    if keyword:extra=extra.where(or_(Employee.name.ilike(like),Employee.employee_no.ilike(like)))
+    from types import SimpleNamespace
+    for employee,department in (await db.execute(extra)).all():
+        empty=SimpleNamespace(employee_id=employee.id,period=period,should_come_days=0,actual_days=0,
+            workday_ot_minutes=0,restday_ot_minutes=0,holiday_ot_minutes=0,late_minutes=0,
+            early_leave_minutes=0,absent_days=0,missing_punch_days=0,leave_days_by_type=None)
+        rows.append((empty,employee,department))
+    rows.sort(key=lambda r:r[1].employee_no)
     items = []
     for s, e, d in rows:
-        needs_refresh=await month_status(db,s,start,end)
+        verified=None
+        if s.employee_id in closed_ids:
+            try:
+                verified=await closing_month(db,s.employee_id,start,end)
+                needs_refresh=None
+            except AttendanceInputError as exc:
+                needs_refresh=str(exc)
+        else:
+            needs_refresh=await month_status(db,s,start,end)
         items.append({
+            "uses_daily_closing": verified is not None,
+            "stored_summary_available": s.employee_id in present,
             "needs_refresh": bool(needs_refresh), "refresh_message": needs_refresh,
             "employee_id": s.employee_id,
             "employee_name": e.name,
@@ -947,7 +974,7 @@ async def monthly_report(
             "period": s.period,
             "should_come_days": float(s.should_come_days),
             "actual_days": float(s.actual_days),
-            "attendance_result": month_exempt_payload(s),
+            "attendance_result": verified if s.employee_id in closed_ids else month_exempt_payload(s),
             "workday_ot_minutes": s.workday_ot_minutes,
             "restday_ot_minutes": s.restday_ot_minutes,
             "holiday_ot_minutes": s.holiday_ot_minutes,
