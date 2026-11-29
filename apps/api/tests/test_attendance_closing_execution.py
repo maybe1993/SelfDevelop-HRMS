@@ -117,3 +117,36 @@ async def test_confirmation_failure_rolls_back_lock_and_all_daily_writes(final_l
     assert (await s.close()).status_code==409
     assert before==await snapshot(s)
     assert not (await s.db.scalars(select(AttendanceLock).where(AttendanceLock.name=='合成缺卡核定'))).all()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind', ['outing', 'leave'])
+async def test_confirmed_public_or_leave_hour_is_not_counted_again_as_absence(public_calc,kind):
+    s=public_calc
+    if kind=='outing':
+        await s.approved(start_time='09:00',end_time='10:00')
+        from app.models.attendance import PunchRecord
+        s.db.add(PunchRecord(employee_id=s.eid,work_date=date(2026,11,2),punch_type='punch_out',
+            punch_minute=1080,source_system='csv',external_id=s.prefix+'final-out',content_hash='f'*64))
+        await s.db.commit();await public_enabled(s)
+    else:
+        await s.approved('leave',start_time='09:00',end_time='10:00',days='0.125')
+    good(await s.precalc())
+    body=dict(employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03')
+    token=good(await s.client.post(BASE+'/preview',json=body))['preview_token']
+    rows=(await s.db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid)
+          .execution_options(populate_existing=True))).all()
+    before={r.id:source_state(r) for r in rows}
+    lock=good(await s.client.post(BASE,json=body|dict(name='合成来源核定',reason='仅核定未证明部分',preview_token=token)),201)
+    try:
+        row=await s.db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid,
+            DailyAttendance.work_date==date(2026,11,2)).execution_options(populate_existing=True))
+        assert not invalid(row) and source_state(row)==before[row.id]
+        assert row.closing_result['absent_minutes']==420
+        assert row.closing_result['actual_minutes']==(60 if kind=='outing' else 0)
+        assert row.closing_result['leave_minutes']==(60 if kind=='leave' else 0)
+        assert row.closing_result['is_missing_punch']
+    finally:
+        await s.db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id==lock['id']))
+        await s.db.execute(delete(AttendanceLock).where(AttendanceLock.id==lock['id']))
+        await s.db.commit()

@@ -48,16 +48,16 @@ export function AttendanceLocksPanel({ employees }: { employees: { id: number; n
     <Alert type="info" showIcon message="锁定具体考勤期间"
       description="可选择一位或多位员工及日期。批量重算时，所选期间内有锁定记录的员工会整人跳过，保留全部原考勤结果，其他员工照常计算。锁定期间仍禁止排班、打卡导入、请假加班补卡的生效或撤销及月报刷新。跨夜按已启用归属方案核对。解锁须填写原因；员工名单按锁定时保存。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
-    <AttendanceWriteButton type="primary" onClick={() => setOpen(true)}>锁定具体期间</AttendanceWriteButton>
+    <AttendanceWriteButton operation="companyWrite" type="primary" onClick={() => setOpen(true)}>锁定具体期间</AttendanceWriteButton>
     <Table<LockRow> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '名称', dataIndex: 'name' },
       { title: '日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
       { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Tag color={r.state === 'locked' ? 'red' : 'green'}>{r.state === 'locked' ? '已锁定' : '已解锁'}</Tag> },
-      { title: '操作', render: (_, r) => r.state === 'locked' ? <AttendanceWriteButton onClick={() => { setReason(''); setUnlocking(r) }}>解锁</AttendanceWriteButton> : null },
+      { title: '操作', render: (_, r) => r.state === 'locked' ? <AttendanceWriteButton operation="companyWrite" onClick={() => { setReason(''); setUnlocking(r) }}>解锁</AttendanceWriteButton> : null },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map(e =>
       <span key={e.id}>{e.action === 'locked' ? '锁定' : '解锁'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
-    <AttendanceWriteModal title="锁定具体考勤期间" open={open} onCancel={() => setOpen(false)} onOk={() => void save()}
+    <AttendanceWriteModal operation="companyWrite" title="锁定具体考勤期间" open={open} onCancel={() => setOpen(false)} onOk={() => void save()}
       confirmLoading={saving} okText="确认锁定" cancelText="返回">
       <Form form={form} layout="vertical">
         <Form.Item name="name" label="名称" rules={[{ required: true, whitespace: true }]}><Input maxLength={64} /></Form.Item>
@@ -69,7 +69,7 @@ export function AttendanceLocksPanel({ employees }: { employees: { id: number; n
         <Form.Item name="reason" label="锁定原因" rules={[{ required: true, whitespace: true }]}><Input.TextArea maxLength={300} /></Form.Item>
       </Form>
     </AttendanceWriteModal>
-    <AttendanceWriteModal title="解锁考勤期间" open={!!unlocking} onCancel={() => setUnlocking(null)}
+    <AttendanceWriteModal operation="companyWrite" title="解锁考勤期间" open={!!unlocking} onCancel={() => setUnlocking(null)}
       onOk={() => void unlock()} confirmLoading={saving} okText="确认解锁" cancelText="返回">
       <p>{unlocking?.name} · {unlocking?.start_date} 至 {unlocking?.end_date}</p>
       <Input.TextArea aria-label="解锁原因" placeholder="请填写解锁原因" value={reason} onChange={e => setReason(e.target.value)} maxLength={300} />

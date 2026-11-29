@@ -51,3 +51,19 @@ it('撤销重算权限关闭确认弹窗，恢复权限不沿用旧确认',async
  r.rerender(view(['attendance:write']));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
  r.rerender(view(writer.permissions));await screen.findByRole('button',{name:'用于重算'});expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
 })
+it.each([true,false,undefined])('期间锁定入口只对服务器确认的公司范围开放：%s',async(company)=>{
+ render(<App><AttendanceAccessProvider user={{...writer,data_scope_unrestricted:company}}><AttendanceLocksPanel employees={[]}/></AttendanceAccessProvider></App>)
+ await waitFor(()=>expect(api.get).toHaveBeenCalled())
+ expect(!!screen.queryByRole('button',{name:'锁定具体期间'})).toBe(company===true)
+ expect(api.post).not.toHaveBeenCalled()
+})
+it('仅收窄人员范围也会关闭旧锁定表单，恢复后不沿用旧输入',async()=>{
+ const view=(company:boolean)=><App><AttendanceAccessProvider user={{...writer,data_scope_unrestricted:company}}><AttendanceLocksPanel employees={[]}/></AttendanceAccessProvider></App>
+ const r=render(view(true));fireEvent.click(await screen.findByRole('button',{name:'锁定具体期间'}))
+ await screen.findByRole('dialog')
+ fireEvent.change(screen.getByLabelText('名称'),{target:{value:'不能带回的旧表单'}})
+ r.rerender(view(false));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+ expect(screen.queryByRole('button',{name:'锁定具体期间'})).not.toBeInTheDocument()
+ r.rerender(view(true));fireEvent.click(await screen.findByRole('button',{name:'锁定具体期间'}))
+ expect(await screen.findByLabelText('名称')).toHaveValue('');expect(api.post).not.toHaveBeenCalled()
+})

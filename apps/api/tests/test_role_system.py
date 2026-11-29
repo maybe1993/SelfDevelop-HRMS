@@ -48,6 +48,28 @@ async def create_role(s, permissions, scope='self'):
     assert r.status_code == 201, r.text
     return r.json()['id']
 
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('scope,expected', [('company', True), ('dept', False), ('self', False)])
+async def test_real_login_reports_company_scope_and_password_change_blocks_it(sample, scope, expected):
+    s=sample;s.set_scope('company',superuser=True)
+    rid=await create_role(s,['attendance:write'],scope)
+    password=secrets.token_hex(12)
+    response=await s.client.post('/api/v1/rbac/users',json=dict(
+        username='scope_'+secrets.token_hex(6),password=password,employee_id=s.people[0].id,role_ids=[rid]))
+    assert response.status_code==201,response.text
+    user=await s.db.get(User,response.json()['id'])
+    app.dependency_overrides.pop(get_current_principal)
+    async def login():
+        response=await s.client.post('/api/v1/auth/login',json=dict(username=user.username,password=password))
+        assert response.status_code==200,response.text
+        s.session_ids=getattr(s,'session_ids',[])+[s.client.cookies.get('session_id')]
+        return (await s.client.get('/api/v1/auth/me')).json()
+    assert (await login())['data_scope_unrestricted'] is False
+    user.must_change_password=False;await s.db.flush()
+    me=await login()
+    assert me['data_scope_unrestricted'] is expected and me['is_super'] is False
+
 @pytest.mark.asyncio
 async def test_combined_role_save_is_atomic(sample):
     s=sample; s.set_scope('company', superuser=True)
@@ -105,7 +127,7 @@ async def test_new_account_role_changes_and_disabled_role_revoke_real_login(samp
         s.session_ids=getattr(s,'session_ids',[])+[s.client.cookies.get('session_id')]
         s.client.headers['X-CSRF-Token']=s.client.cookies.get('csrf_token')
         return (await s.client.get('/api/v1/auth/me')).json()
-    me=await login();assert not me['is_super'] and set(me['permissions'])=={'employee:read','insurance:read'}
+    me=await login();assert not me['is_super'] and not me['data_scope_unrestricted'] and set(me['permissions'])=={'employee:read','insurance:read'}
     r=await s.client.get('/api/v1/employees');assert {v['id'] for v in r.json()['items']}=={s.people[i].id for i in [0,1]}
     assert (await s.client.put(f'/api/v1/hr/employees/{s.people[0].id}/profile',json={'phone':'13800000000'})).status_code == 403
     app.dependency_overrides[get_current_principal]=lambda:Principal(1,'isolated-admin',None,is_super=True)

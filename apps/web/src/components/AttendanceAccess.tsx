@@ -4,21 +4,23 @@ import type { CurrentUser } from '../api/client'
 
 import { accessSignature } from '../utils/role-access'
 
-type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview'
+type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview' | 'companyWrite' | 'companyCalculate'
 type Access = { can: (operation: Operation) => boolean }
 const Context = createContext<Access>({ can: () => false })
 
 export function AttendanceAccessProvider({ user, children }: PropsWithChildren<{ user?: CurrentUser | null }>) {
   const signature = accessSignature(user)
   const access = useMemo(() => {
-    const [, admin, , permissions] = JSON.parse(signature) as [number | null, boolean, string[], string[]]
+    const [, admin, , permissions, company] = JSON.parse(signature) as [number | null, boolean, string[], string[], boolean]
     const write = admin || permissions.includes('attendance:write')
     const calculate = write && (admin || permissions.includes('attendance:calculate'))
     const importData = admin || permissions.includes('attendance:import')
     const recalculate = admin || permissions.includes('attendance:calculate')
     const quota = admin || permissions.includes('leave:write')
     const quotaReview = quota && (admin || permissions.includes('leave:read'))
-    return { can: (operation: Operation) => ({ write, calculate, import: importData, recalculate, quota, quotaReview })[operation] }
+    const companyWrite = write && (admin || company)
+    const companyCalculate = calculate && (admin || company)
+    return { can: (operation: Operation) => ({ write, calculate, import: importData, recalculate, quota, quotaReview, companyWrite, companyCalculate })[operation] }
   }, [signature])
   // 账号或权限变化时重建页面内的表单，旧弹窗和选人结果不带入下一账号。
   return <Context.Provider key={signature} value={access}>{children}</Context.Provider>
