@@ -70,7 +70,7 @@ it.each(['dashboard','portal'])('%s同账号更换员工关联时清旧确认',a
 
 it.each(['dashboard','portal'])('%s旧审批结果迟到时不显示旧提示，也不再刷新旧账号',async page=>{
   let finish!:(value:unknown)=>void
-  vi.mocked(api.post).mockImplementationOnce(async()=>await new Promise(resolve=>{finish=resolve}) as never)
+  vi.mocked(api.post).mockImplementationOnce(async()=>await new Promise<unknown>(resolve=>{finish=resolve}) as never)
   const result=render(view(page));fireEvent.click(await screen.findByRole('button',{name:/通\s*过/},{timeout:90000}))
   await screen.findByRole('dialog',{name:'通过该申请？'},{timeout:90000})
   const buttons=screen.getAllByRole('button',{name:/通\s*过/});fireEvent.click(buttons[buttons.length-1]!)
