@@ -23,3 +23,4 @@ class AttendanceLockEvent(Base, TimestampMixin):
     action: Mapped[str] = mapped_column(String(16))
     actor_id: Mapped[int] = mapped_column(Integer)
     reason: Mapped[str] = mapped_column(Text)
+    closing_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)

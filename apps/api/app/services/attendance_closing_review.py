@@ -8,7 +8,7 @@ from app.services.attendance_closing_result import calculate
 from app.services.exempt_attendance_result import original, display
 from app.services.rule_versions import digest
 
-POLICY = 'attendance-lock-closing-review-v1'
+POLICY = 'attendance-lock-closing-review-v2'
 
 
 def expected_original(day, raw_shift, cards, leaves, day_type=None):
@@ -101,6 +101,8 @@ async def prepare(db, employee_ids, start, end):
             else:
                 message = row_status(row,changes,inputs,assignments,outings,trips,exempts,public)
                 if message:issues.append(message)
+                if getattr(row,'closing_result',None) is not None or getattr(row,'closing_basis',None) is not None:
+                    issues.append('该日仍有原锁定的核定结果，请先核对并有原因解锁，不能重复覆盖')
             if any(eid in locked.employee_ids and locked.start_date <= day <= locked.end_date for locked,_ in locks):
                 issues.append('该日已锁定，原结果保留；如需重新核定，请先填写原因解锁')
             entry = public.get((eid,day))
@@ -134,7 +136,8 @@ async def prepare(db, employee_ids, start, end):
                 projected_absent_minutes=value['absent_minutes'] if value else None,
                 current_result=current))
             basis_days.append(dict(employee_id=eid,date=str(day),original=_raw(row) if row is not None else None,
-                input_signature=inputs.get((eid,day)),source=source,projected_result=value))
+                input_signature=inputs.get((eid,day)),source=source,
+                tolerances=entry.get('tolerances') if entry else None,projected_result=value))
     complete = all(not r['issues'] for r in details)
     basis = dict(policy=POLICY,employee_ids=ids,start_date=str(start),end_date=str(end),
         ordinary_digest=ordinary_digest,days=basis_days,rows=details)

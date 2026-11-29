@@ -1,5 +1,6 @@
 """考勤设置中的具体期间锁定。"""
 from datetime import date
+from hmac import compare_digest
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select
@@ -30,6 +31,7 @@ class CreateIn(BaseModel):
     end_date: date
     employee_ids: list[StrictInt] = Field(min_length=1, max_length=2000)
     reason: str = Field(min_length=1, max_length=300)
+    preview_token: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
 
 
 class PreviewIn(BaseModel):
@@ -81,12 +83,33 @@ async def create(payload: CreateIn, db: DbSession, principal: CurrentPrincipal):
     for row, _ in await active(db):
         if set(ids).intersection(row.employee_ids) and payload.start_date <= row.end_date and payload.end_date >= row.start_date:
             raise ApiError('ATTENDANCE_LOCK_OVERLAP', '选定员工的日期已有锁定，请核对现有记录；本次未保存', 409)
-    row = AttendanceLock(name=payload.name.strip(), start_date=payload.start_date, end_date=payload.end_date,
-                         employee_ids=ids, created_by=principal.user_id, reason=payload.reason.strip())
-    db.add(row)
-    await db.flush()
-    event = AttendanceLockEvent(lock_id=row.id, action='locked', actor_id=principal.user_id, reason=row.reason)
-    db.add(event)
+    review = basis = None
+    if payload.preview_token is not None:
+        if not principal.has_permission('attendance:calculate'):
+            raise Forbidden('attendance:calculate')
+        from app.services.attendance_closing_review import prepare
+        try:
+            review, basis = await prepare(db, ids, payload.start_date, payload.end_date)
+            if not review['complete'] or not compare_digest(review['preview_token'], payload.preview_token):
+                raise ValueError('考勤资料或核对范围已变化，请重新核对；本次未锁定')
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise ApiError('ATTENDANCE_CLOSING_REVIEW_REQUIRED', str(exc) if isinstance(exc, ValueError)
+                           else '考勤依据不完整，请重新核对；本次未锁定', 409) from None
+    try:
+        async with db.begin_nested():
+            row = AttendanceLock(name=payload.name.strip(), start_date=payload.start_date, end_date=payload.end_date,
+                                 employee_ids=ids, created_by=principal.user_id, reason=payload.reason.strip())
+            db.add(row)
+            await db.flush()
+            event = AttendanceLockEvent(lock_id=row.id, action='locked', actor_id=principal.user_id, reason=row.reason)
+            db.add(event)
+            if review is not None:
+                await db.flush()
+                from app.services.attendance_closing_execution import confirm
+                await confirm(db, row, event, review, basis)
+    except (ValueError, TypeError, KeyError, AttributeError) as exc:
+        raise ApiError('ATTENDANCE_CLOSING_REVIEW_REQUIRED', str(exc) if isinstance(exc, ValueError)
+                       else '核定依据不完整，请重新核对；本次未锁定', 409) from None
     await db.commit()
     return out(row, [event])
 
@@ -111,6 +134,11 @@ async def unlock(lock_id: int, payload: UnlockIn, db: DbSession, principal: Curr
         return out(row, events)
     if events[-1].id != payload.expected_event_id:
         raise ApiError('ATTENDANCE_LOCK_CHANGED', '锁定记录已变化，请刷新后核对', 409)
+    from app.services.attendance_closing_execution import reopen
+    try:
+        await reopen(db, row, events[-1])
+    except ValueError as exc:
+        raise ApiError('ATTENDANCE_CLOSING_REVIEW_REQUIRED', str(exc), 409) from None
     event = AttendanceLockEvent(lock_id=row.id, action='unlocked', actor_id=principal.user_id, reason=payload.reason.strip())
     db.add(event)
     await db.commit()

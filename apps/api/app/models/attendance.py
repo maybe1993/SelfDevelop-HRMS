@@ -156,6 +156,8 @@ class DailyAttendance(Base, TimestampMixin):
     exempt_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     public_result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     public_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    closing_result: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    closing_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     trip_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     trip_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     overtime_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
