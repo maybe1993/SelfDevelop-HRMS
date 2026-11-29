@@ -1,0 +1,15 @@
+{
+  "status": "NEEDS-FIX",
+  "synthetic_only": true,
+  "admin_company_forms_accessible": true,
+  "admin_open_cancel_without_save": true,
+  "readonly_company_forms_and_previews_hidden": true,
+  "readonly_public_catalog_retained": true,
+  "all103_tables_unchanged": true,
+  "readonly_overtime_unneeded_candidate_lookup_refused": true,
+  "old_capability_notice_incorrect": true,
+  "no_department_or_company_assignment_performed": true,
+  "original_role_ids_retained": true,
+  "raw_native_artifacts_local_only": true,
+  "followup_candidate": "company-scope-3921b59-20261129-r2"
+}

@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "changed_tables": [
+    "permission",
+    "role",
+    "role_permission"
+  ],
+  "other_tables_unchanged": 100,
+  "original_user_roles_unchanged": true,
+  "existing_passwords_preserved": true,
+  "no_attendance_payroll_settings_changed": true
+}

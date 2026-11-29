@@ -1,0 +1,18 @@
+{
+  "status": "NEEDS-FIX",
+  "candidate": "company-scope-6a5e190-20261129-r1",
+  "specific_files": 2,
+  "specific_passed": 100,
+  "remaining_files": 60,
+  "remaining_passed": 435,
+  "remaining_failed": 55,
+  "remaining_failed_files": 7,
+  "total_files": 62,
+  "total_passed": 535,
+  "total_failed": 55,
+  "original_failure_retained": true,
+  "failed_positive_fixtures_missing_company_actor": true,
+  "corrected_in_candidate": "company-scope-3921b59-20261129-r2",
+  "product_permission_not_relaxed": true,
+  "not_formally_deployed": true
+}
