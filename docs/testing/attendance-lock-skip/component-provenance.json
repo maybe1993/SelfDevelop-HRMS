@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "web_and_tests_identical": true,
+  "web_component": "lock-skip-79b5991-20261129-r1",
+  "api_component": "lock-skip-1ba7571-20261129-r3",
+  "final_revision": "1ba7571ad4a50141fd62f467c61e57a3923edb9c",
+  "changes_from_r1": [
+    "apps/api/app/services/attendance_capabilities.py",
+    "apps/api/tests/test_attendance_locks.py"
+  ]
+}

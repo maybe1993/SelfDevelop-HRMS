@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "synthetic_backup_saved": true,
+  "temporary_services_removed": 6,
+  "temporary_networks_removed": 2,
+  "temporary_configuration_removed": true,
+  "formal_services_healthy": true,
+  "other_application_running": true,
+  "full_checks_not_interrupted": true
+}

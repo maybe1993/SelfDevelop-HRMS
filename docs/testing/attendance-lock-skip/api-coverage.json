@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "image": "sha256:c910a5d2a419d61d616b9a07bf578bc415df82fe393f28a31e62a2ecdae37242",
+  "backend_full_each_mode": [
+    2073,
+    2073
+  ],
+  "backend_specific_each_mode": [
+    172,
+    172
+  ],
+  "source_revision": "1ba7571ad4a50141fd62f467c61e57a3923edb9c",
+  "frontend_component": "lock-skip-79b5991-20261129-r1"
+}

@@ -22,7 +22,7 @@
 
 | 待办 | 从哪里继续 | 已有记录与尚缺内容 |
 |---|---|---|
-| ATT-01 | [考勤计算](../../apps/api/app/services/scheduling.py)、[期间锁定](../../apps/api/app/services/attendance_locks.py) | [统一锁定设计](../design/attendance-final-closing-2026-11-29.md)：结账即锁定，不另建入口或记录。28项纯计算基础已在服务器核对；[按人跳过保护](../operations/attendance-lock-skip-2026-11-29.md)正在完成发布核对。仍须在同一入口补最终缺卡预览、确认、来源保护、解锁和工资采用结果，不能把纯计算通过当作完成。 |
+| ATT-01 | [考勤计算](../../apps/api/app/services/scheduling.py)、[期间锁定](../../apps/api/app/services/attendance_locks.py) | [统一锁定设计](../design/attendance-final-closing-2026-11-29.md)：结账即锁定，不另建入口或记录。28项纯计算基础已在服务器核对；[按人跳过保护](../operations/attendance-lock-skip-2026-11-29.md)已部署，服务器完整、Safari及正式双账号只读通过。仍须在同一入口补最终缺卡预览、确认、来源保护、解锁和工资采用结果，不能把纯计算通过当作完成。 |
 | REQ-01 | [申请填写检查](../../apps/api/app/services/request_contract.py)、[员工申请页面](../../apps/web/src/pages/PortalPage.tsx) | 逐类核对其余七类申请的必填内容、申请人、重提与重复提交，不能以通用表单存在代替完成。 |
 | LEAVE-01 | [请假额度](../../apps/api/app/services/leave_quota.py)、[请假计额](../../apps/api/app/services/leave_charge.py) | 普通额度和跨年已有分批证据；证明材料、适用人员、到期和特殊来源仍需明确并接入。 |
 | LEAVE-02 | [请假对账](../../apps/api/app/services/leave_reconciliation.py) | 历史已用额度须由HR依据原申请核对；合成数据正确不能证明正式余额正确。 |

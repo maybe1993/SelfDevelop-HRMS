@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "stage": "after",
+  "original_tables_preserved": 103,
+  "login_timestamps_excluded_only": true,
+  "migration_unchanged": "0048_public_attendance",
+  "no_formal_recalculation_or_lock_or_unlock": true,
+  "source_files_checked": 466,
+  "live_images_match_verified": true,
+  "live_static_files_match_tested": 5,
+  "original_pending_recalculation_retained": 213,
+  "formal_services_healthy": true,
+  "other_application_running": true
+}

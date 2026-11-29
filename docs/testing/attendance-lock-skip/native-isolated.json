@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "native_lock_employee_count": 1,
+  "lock_dates": [
+    "2026-11-02",
+    "2026-11-02"
+  ],
+  "recalculation_range": [
+    "2026-11-01",
+    "2026-11-30"
+  ],
+  "partial_month_lock_skips_whole_employee": true,
+  "repeat_skip": {
+    "status": "PASS",
+    "locked_employee_days_all_fields_preserved": 30,
+    "other_employee_days_recalculated": 60,
+    "manual_result_preserved": true
+  },
+  "native_empty_unlock_reason_refused": true,
+  "native_reasoned_unlock_and_history": true,
+  "native_recalculation_after_unlock": 90,
+  "changed_tables": [
+    "attendance_lock",
+    "attendance_lock_event",
+    "daily_attendance"
+  ],
+  "unchanged_tables": 100,
+  "initial_native_chinese_input_did_not_fill_as_expected": true,
+  "first_synthetic_lock_reason_punctuation_preserved": true,
+  "unlock_reason_full_chinese_verified": true,
+  "first_lock_not_final_settlement": true,
+  "raw_browser_evidence_local_only": true,
+  "final_api_same_recalculation_and_lock_code": true,
+  "final_api_only_capability_explanation_changed": true,
+  "native_employee_checked_final_api": true,
+  "admin_and_employee_actual_size_observed": true
+}

@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "fresh_logins": [
+    "administrator",
+    "employee"
+  ],
+  "formal_read_only": true,
+  "actual_size_both": true,
+  "admin_new_lock_explanation": true,
+  "admin_original_lock_list_empty": true,
+  "admin_original_november_rows": 30,
+  "employee_original_november_rows": 30,
+  "employee_no_recalculation_or_lock_write_buttons": true,
+  "employee_lock_list_denied": true,
+  "formal103_tables_preserved": true,
+  "no_formal_recalculation_or_lock_or_unlock": true,
+  "raw_browser_evidence_local_only": true
+}
