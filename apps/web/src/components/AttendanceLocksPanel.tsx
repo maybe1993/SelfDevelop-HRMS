@@ -73,7 +73,7 @@ export function AttendanceLocksPanel({ employees }: { employees: { id: number; n
     try {
       await api.post(`${base}/${unlocking.id}/unlock`, { expected_event_id: unlocking.event_id, reason })
       if (!active.current) return
-      setUnlocking(null); await load(); if (active.current) message.success('已解锁，操作记录已保留；如需改工资，请重新试算')
+      setUnlocking(null); await load(); if (active.current) message.success('已解锁，操作记录已保留；未锁定的工资请重新试算，已锁定的工资请使用调整单')
     } catch (e) { if (active.current) message.error(e instanceof Error ? e.message : '解锁失败，请核对') }
     finally { if (active.current) setSaving(false) }
   }
