@@ -7,7 +7,8 @@ import PieceworkPage from '../pages/PieceworkPage'
 
 const READ='payroll:piecework_read', WRITE='payroll:piecework_write', REVIEW='payroll:piecework_review'
 configure({ asyncUtilTimeout: 90000 })
-const who=(permissions:string[], id=2):CurrentUser=>({ user_id:id, username:'合成计件经办', employee_id:11, roles:['configured'], permissions, data_scope_unrestricted:true })
+const who=(permissions:string[], id=2):CurrentUser=>({ user_id:id, username:'合成计件经办', employee_id:11, roles:['configured'], permissions, data_scope_unrestricted:true,
+  field_visibility: {'payroll:view_amount': {piecework:'visible'}} })
 let row:PieceworkVersion
 beforeEach(() => {
   row={ id:21, sheet_id:31, version:1, employee_id:11, employee_no:'PW11', employee_name:'合成员工', period:'2026-11',
@@ -87,4 +88,29 @@ it('撤权后的旧明细响应不能重新打开或恢复旧资料',async()=>{
   const view=await ready(who([WRITE]));fireEvent.click(screen.getByRole('button',{name:'查看明细'}));await screen.findByText('正在读取明细…')
   view.rerender(page(who([READ])));await act(async()=>finish({...row,lines:[{project:'旧响应不得恢复',quantity:'1',unit:'件',unit_price:'1',source:'旧来源'}]}))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(screen.queryByText('旧响应不得恢复')).not.toBeInTheDocument()
+})
+
+it('没有金额显示许可时只看状态，不开放录入导入和审核',async()=>{
+  row={...row,amount:'***',reason:'***',lines:row.lines?.map(line=>Object.fromEntries(Object.keys(line).map(k=>[k,'***'])) as unknown as NonNullable<PieceworkVersion['lines']>[number])}
+  await ready({...who([READ,WRITE,REVIEW]),field_visibility:{}})
+  expect(screen.queryByRole('button',{name:'录入计件资料'})).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'导入计件CSV'})).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button',{name:'查看明细'}));await screen.findByText('提交说明：***',{}, {timeout:90000})
+  expect(screen.queryByRole('button',{name:'通过审核'})).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'退回更正'})).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'更正并重新提交'})).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.some(([p])=>p.includes('staff-options'))).toBe(false)
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('只收回金额显示许可也会关闭旧表单，未改变功能权限',async()=>{
+  const user=who([READ,WRITE,REVIEW]);const view=await ready(user)
+  await waitFor(()=>expect(screen.getByRole('button',{name:'录入计件资料'})).toBeEnabled(),{timeout:90000})
+  fireEvent.click(screen.getByRole('button',{name:'录入计件资料'}));await screen.findByRole('dialog')
+  row={...row,amount:'***',reason:'***',lines:[]}
+  view.rerender(page({...user,field_visibility:{}}))
+  await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),{timeout:90000})
+  expect(screen.queryByRole('button',{name:'录入计件资料'})).not.toBeInTheDocument()
+  view.rerender(page(user));await screen.findByText('合成员工（PW11）',{}, {timeout:90000})
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
 })

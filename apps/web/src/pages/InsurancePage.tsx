@@ -1,4 +1,5 @@
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
+import { canViewField } from '../utils/role-access'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
 /**
@@ -40,10 +41,10 @@ const KINDS = [
 ]
 
 export default function InsurancePage({ user }: { user?: CurrentUser | null }) {
-  return <RoleAccessProvider user={user} permission="insurance:write" read="insurance:read"><InsuranceContent /></RoleAccessProvider>
+  return <RoleAccessProvider user={user} permission="insurance:write" read="insurance:read"><InsuranceContent amountsVisible={canViewField(user, 'insurance:view_base', 'insurance')} /></RoleAccessProvider>
 }
 
-function InsuranceContent() {
+function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
   const confirmations = useRoleConfirm()
   const [tab, setTab] = useState<string>('preview')
   const [policies, setPolicies] = useState<SiPolicy[]>([])
@@ -186,6 +187,7 @@ function InsuranceContent() {
   }
 
   const createEnrollment = async (values: Record<string, unknown>) => {
+    if (!amountsVisible) return
     setBusy(true)
     try {
       const d = values.effective_from as unknown as { format: (f: string) => string }
@@ -329,12 +331,13 @@ function InsuranceContent() {
     let erTotal = 0
     for (const r of preview) {
       if (!r.ok) continue
+      if (!amountsVisible || [r.si_employee, r.hf_employee, r.employer_total].some(v => v === '***')) return null
       siE += Number(r.si_employee ?? 0)
       hfE += Number(r.hf_employee ?? 0)
       erTotal += Number(r.employer_total ?? 0)
     }
     return { siE, hfE, erTotal }
-  }, [preview])
+  }, [preview, amountsVisible])
 
   if (loading) {
     return (
@@ -373,9 +376,9 @@ function InsuranceContent() {
         <RoleButton icon={<PlusOutlined />} onClick={openPolicyModal}>
           新建政策版本
         </RoleButton>
-        <RoleButton icon={<PlusOutlined />} onClick={() => setEnrollModal(true)}>
+        {amountsVisible && <RoleButton icon={<PlusOutlined />} onClick={() => setEnrollModal(true)}>
           员工参保
-        </RoleButton>
+        </RoleButton>}
         <RoleButton permission="insurance:read" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
@@ -396,6 +399,7 @@ function InsuranceContent() {
             />
           }
         >
+          {!amountsVisible && <Alert type="info" showIcon message="当前账号可查看参保情况，个人基数和金额以“***”显示。如需核对金额，请联系管理员调整角色设置。" style={{ marginBottom: 12 }} />}
           {problemCount > 0 && (
             <Alert
               type="warning"
@@ -412,7 +416,7 @@ function InsuranceContent() {
             dataSource={preview}
             pagination={false}
             summary={() =>
-              totals.siE + totals.hfE + totals.erTotal > 0 ? (
+              totals === null ? <Table.Summary.Row><Table.Summary.Cell index={0} colSpan={8}>合计金额：***（当前账号不能查看）</Table.Summary.Cell></Table.Summary.Row> : totals.siE + totals.hfE + totals.erTotal > 0 ? (
                 <Table.Summary.Row>
                   <Table.Summary.Cell index={0} colSpan={3}>
                     <Text strong>合计（配置正常的员工）</Text>
@@ -549,7 +553,7 @@ function InsuranceContent() {
 
       <RoleModal
         title="员工参保"
-        open={enrollModal}
+        open={enrollModal && amountsVisible}
         onCancel={() => setEnrollModal(false)}
         onOk={() => enrollForm.submit()}
         confirmLoading={busy}

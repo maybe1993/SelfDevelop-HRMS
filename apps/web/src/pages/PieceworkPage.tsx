@@ -6,7 +6,7 @@ import { pieceworkApi, pieceworkInputError, loadPieceworkLatest, type PieceworkE
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleAccess } from '../components/RoleAccess'
 import { ErrorState, PageHeader } from '../components/States'
 import { PieceworkLines } from '../components/PieceworkLines'
-import { canAccess } from '../utils/role-access'
+import { canAccess, canViewField } from '../utils/role-access'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { newRequestId } from '../utils/request-id'
 import { pieceworkImport, PIECEWORK_HEADERS } from '../utils/piecework-import'
@@ -22,11 +22,11 @@ interface ManualValues { employee_id: number; reason: string; lines: PieceworkLi
 
 export default function PieceworkPage({ user }: { user?: CurrentUser | null }) {
   const read = [READ, WRITE, REVIEW].find(p => canAccess(user, p)) ?? READ
-  return <RoleAccessProvider user={user} read={read} permission={WRITE}><PieceworkContent actorId={user?.user_id} /></RoleAccessProvider>
+  return <RoleAccessProvider user={user} read={read} permission={WRITE}><PieceworkContent actorId={user?.user_id} amountsVisible={canViewField(user, 'payroll:view_amount', 'piecework')} /></RoleAccessProvider>
 }
 
-function PieceworkContent({ actorId }: { actorId?: number }) {
-  const access = useRoleAccess(), canWrite = access.can(WRITE), canReview = access.can(REVIEW)
+function PieceworkContent({ actorId, amountsVisible }: { actorId?: number; amountsVisible: boolean }) {
+  const access = useRoleAccess(), canWrite = access.can(WRITE) && amountsVisible, canReview = access.can(REVIEW) && amountsVisible
   const { message } = App.useApp()
   const alive = useRef(true), nameSerial = useRef(0), detailSerial = useRef(0), baselineSerial = useRef(0), fileSerial = useRef(0)
   useEffect(() => {
@@ -164,10 +164,11 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
       <DatePicker aria-label="计件月份" picker="month" allowClear={false} value={dayjs(period+'-01')}
         disabled={busy || manualOpen || importOpen} onChange={d => { if (d) { setPeriod(d.format('YYYY-MM')); setPage(1); setDetailOpen(false); setHistory(null) } }} />
       <Button onClick={() => setReload(v => v+1)} disabled={busy}>刷新计件资料</Button>
-      <RoleButton disabled={writeDisabled} onClick={() => openManual()}>录入计件资料</RoleButton>
-      <RoleButton disabled={writeDisabled} onClick={openImport}>导入计件CSV</RoleButton>
+      {canWrite && <RoleButton disabled={writeDisabled} onClick={() => openManual()}>录入计件资料</RoleButton>}
+      {canWrite && <RoleButton disabled={writeDisabled} onClick={openImport}>导入计件CSV</RoleButton>}
       <RoleButton onClick={template}>下载计件模板</RoleButton>
     </Space>
+    {!amountsVisible && <Alert type="info" showIcon message="当前账号可查看提交和审核状态，计件金额及填写明细以“***”显示。如需录入或审核，请联系管理员调整角色设置。" />}
     {peopleError && <Alert type="error" showIcon message="可管理人员名单未读完整，暂不能录入或导入。" action={<RoleButton onClick={() => void loadPeople()}>重读人员名单</RoleButton>} />}
     {canWrite && !peopleLoading && !peopleError && !people.length && <Alert type="info" message="当前没有可管理的员工，请先核对角色员工范围及员工档案。" />}
     {error ? <ErrorState error={error} onRetry={() => setReload(v => v+1)} /> : <Table rowKey="sheet_id" loading={loading} dataSource={rows}
@@ -227,8 +228,8 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
         <Status row={detail} /><PieceworkLines lines={detail.lines ?? []} />
         <Typography.Text>提交说明：{detail.reason}</Typography.Text>
         {detail.review && <Typography.Text>审核说明：{detail.review.reason}</Typography.Text>}
-        {detail.is_latest && <Space><RoleButton onClick={() => { setDetailOpen(false); openManual(detail) }}>更正并重新提交</RoleButton>
-          {detail.status === 'pending' && typeof actorId === 'number' && detail.created_by !== actorId && <>
+        {detail.is_latest && <Space>{canWrite && <RoleButton onClick={() => { setDetailOpen(false); openManual(detail) }}>更正并重新提交</RoleButton>}
+          {canReview && detail.status === 'pending' && typeof actorId === 'number' && detail.created_by !== actorId && <>
             <RoleButton permission={REVIEW} onClick={() => { setReviewAction('approved'); setReviewReason(''); setReviewError(null); setReviewOpen(true) }}>通过审核</RoleButton>
             <RoleButton permission={REVIEW} danger onClick={() => { setReviewAction('rejected'); setReviewReason(''); setReviewError(null); setReviewOpen(true) }}>退回更正</RoleButton>
           </>}</Space>}

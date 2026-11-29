@@ -139,6 +139,7 @@ export interface LoginResult {
 }
 
 export interface CurrentUser {
+  field_visibility?: Record<string, Record<string, 'hidden' | 'masked' | 'visible'>>
   is_super?: boolean
   data_scope_unrestricted?: boolean
   must_change_password?: boolean
