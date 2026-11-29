@@ -122,8 +122,8 @@ async def main(stage):
             if created_permissions:
                 await db.execute(text('DELETE FROM permission WHERE id=ANY(:ids)'),{'ids':created_permissions})
             assert list((await db.execute(text('SELECT id FROM permission ORDER BY id'))).scalars())==original_permissions
-            assert all(await db.scalar(text('SELECT count(*) FROM '+name))==0
-                       for name in ['role','app_user','role_permission','user_role'])
+            for name in ['role','app_user','role_permission','user_role']:
+                assert await db.scalar(text('SELECT count(*) FROM '+name))==0
             await db.execute(text('DROP TABLE field_visibility_probe'))
             print(json.dumps(dict(proof='FIELD_VISIBILITY_PROBE_CLEANED',status='PASS',
                 roles_removed=9,users_removed=10,original_permission_rows_preserved=True,
