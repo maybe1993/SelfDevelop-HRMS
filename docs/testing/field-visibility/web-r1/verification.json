@@ -1,0 +1,28 @@
+{
+  "status": "FAILED",
+  "scope": "WEB_SPECIFIC_CHECKS",
+  "candidate": "field-web-e42c10e-20261129-r1",
+  "exit_code": 1,
+  "passed_files": {
+    "src/test/piecework-page.test.tsx": 14,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/my-piecework.test.tsx": 4,
+    "src/test/piecework-import.test.ts": 11
+  },
+  "passed_tests": 62,
+  "failed_tests": 2,
+  "unhandled_errors": false,
+  "failed_source_positions": [
+    "src/test/insurance-display.test.tsx:32:94",
+    "src/test/insurance-display.test.tsx:38:31"
+  ],
+  "reason": "新增社保测试未包含请求的月份参数，按钮检查未计入图标名称；保留失败，R2只修检查方式后重新验证",
+  "next_candidate": "field-web-3a19207-20261129-r2",
+  "changed_files": [
+    "apps/web/src/test/insurance-display.test.tsx"
+  ],
+  "all_other_503_source_files_equal": true,
+  "application_runtime_sources_unchanged": true,
+  "log_sha256": "0a133d46e99b034e90b238144e170c7f600f5a2a4f87181bbffffdf04d60edfa",
+  "formal_untouched": true
+}
