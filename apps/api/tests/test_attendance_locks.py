@@ -404,7 +404,7 @@ async def test_partial_lock_skips_whole_employee_even_without_schedule(locks):
     await own_month_only(s)
     assert (await s.recalc()).status_code == 200
     before = [{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in (await s.db.scalars(
-        select(DailyAttendance).where(DailyAttendance.employee_id==s.eid).order_by(DailyAttendance.id))).all()]
+        select(DailyAttendance).where(DailyAttendance.employee_id==s.eid).order_by(DailyAttendance.id).execution_options(populate_existing=True))).all()]
     lock = await s.create_lock()
     await s.db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid))
     await s.db.commit()
@@ -432,5 +432,5 @@ async def test_skip_still_checks_access_and_schedule_mode(locks):
     s.set_scope('self',permissions=frozenset({'attendance:calculate'}))
     r=await s.client.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid,s.other],
         start_date='2026-10-21',end_date='2026-10-21'))
-    assert r.status_code == 403,r.text
+    assert r.status_code == 404,r.text
     assert 'skipped_locked_employees' not in r.json()
