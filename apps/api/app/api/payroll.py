@@ -483,6 +483,9 @@ def _variable_catalog() -> list[dict]:
             ("position_salary", "岗位工资"), ("meal_allowance", "餐补"),
             ("performance_bonus", "绩效奖金"),
         ],
+        "计件资料": [
+            ("piecework_pay", "已审核计件金额"),
+        ],
         "社保公积金": [
             ("si_employee", "社保个人合计"), ("hf_employee", "公积金个人合计"),
             ("si_employer", "社保单位合计"), ("hf_employer", "公积金单位合计"),

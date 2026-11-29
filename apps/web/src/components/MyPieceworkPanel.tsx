@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import dayjs from 'dayjs'
 import { Alert, Button, Card, DatePicker, Space, Typography } from 'antd'
 import { pieceworkApi, type PieceworkVersion } from '../api/piecework'
+import { ApiError } from '../api/client'
 import { ErrorState } from './States'
 import { PieceworkLines } from './PieceworkLines'
 
@@ -13,7 +14,9 @@ export default function MyPieceworkPanel() {
     let current = true
     setItem(null); setError(null); setLoading(true)
     pieceworkApi.mine(period).then(value => {
-      if (value.period !== period || !Object.prototype.hasOwnProperty.call(value, 'item')) throw new Error('本月计件资料无法核对，请重新读取。')
+      if (value.period !== period || !Object.prototype.hasOwnProperty.call(value, 'item')) throw new ApiError(409, {
+        code: 'PIECEWORK_REVIEW_REQUIRED', message: '本月计件资料无法核对，请重新读取。',
+      })
       if (current) setItem(value.item)
     }).catch(e => { if (current) setError(e) }).finally(() => { if (current) setLoading(false) })
     return () => { current = false }
