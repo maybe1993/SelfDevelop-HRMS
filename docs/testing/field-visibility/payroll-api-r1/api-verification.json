@@ -1,0 +1,66 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_INSURANCE_PIECEWORK_FIELD_VISIBILITY_API_ONLY",
+  "candidate": "field-payroll-8874a85-20261129-r1",
+  "image": "sha256:5f4a03d0fcf718298be8cc4584b922d4f65052a5eb55941dc5fd117be7230c93",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "files": [
+    "test_role_field_visibility.py",
+    "test_permissions.py",
+    "test_hs02_sessions.py",
+    "test_insurance_piecework_visibility.py",
+    "test_piecework.py",
+    "test_piecework_race.py",
+    "test_insurance_service.py",
+    "test_payroll_field_visibility.py",
+    "test_payroll_transactions.py",
+    "test_payroll_tax_pipeline.py",
+    "test_payroll_tax_access.py",
+    "test_hs01_scope.py"
+  ],
+  "tests_each_mode": [
+    184,
+    184
+  ],
+  "migration_proofs": [
+    {
+      "proof": "FIELD_VISIBILITY_BEFORE_MIGRATION",
+      "original_tables": 106,
+      "roles": 9,
+      "users": 10,
+      "synthetic_only": true
+    },
+    {
+      "proof": "FIELD_VISIBILITY_AFTER_MIGRATION",
+      "status": "PASS",
+      "original_tables": 106,
+      "unchanged_original_fields_except_migration_marker": 105,
+      "session_version_checked_separately": true,
+      "changed_login_versions": 8,
+      "unchanged_login_versions": 2,
+      "multi_role_single_increment": true,
+      "identity_partial_not_upgraded": true,
+      "approval_visibility_not_copied_to_personnel": true,
+      "old_function_grants_scopes_passwords_and_business_rows_preserved": true,
+      "new_business_records_created": false
+    }
+  ],
+  "separate_isolated_database_and_cache": true,
+  "health_and_payroll_basis_probes": true,
+  "original_legacy_role_function_grants_scopes_passwords_and_business_fields_preserved": true,
+  "ordinary_new_role_default_hidden": true,
+  "display_setting_does_not_grant_function": true,
+  "changed_setting_revokes_old_login": true,
+  "corrupt_setting_blocks_new_login": true,
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "not_a_full_api_regression": true,
+  "insurance_and_piecework_masking_connected": true,
+  "payroll_masking_connected": true,
+  "web_not_connected": true,
+  "whole_permission_objective_still_active": true,
+  "log_sha256": "16450df44a229d1a5472b312bd67fd15c793ae8ad8f5815b6f355a402cb3b832"
+}

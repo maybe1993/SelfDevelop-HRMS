@@ -1,0 +1,45 @@
+{
+  "status": "FAILED",
+  "scope": "PERSONNEL_ROLE_API_SPECIFIC_CHECKS",
+  "candidate": "field-personnel-fe05cc4-20261129-r1",
+  "exit_code": 1,
+  "modes_completed": [
+    "development"
+  ],
+  "production_not_run": true,
+  "passed_tests": 224,
+  "failed_tests": 16,
+  "failed_names": [
+    "tests/test_role_system.py::test_batch_accounts_receive_only_selected_roles_and_preserve_existing",
+    "tests/test_role_system.py::test_disabled_roles_cannot_be_assigned[create]",
+    "tests/test_role_system.py::test_disabled_roles_cannot_be_assigned[update]",
+    "tests/test_role_system.py::test_disabled_roles_cannot_be_assigned[batch]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[profile]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[contract]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[insurance]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[training]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[flow]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[department]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[calculate]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[lock]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[adjust]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[payslip]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[role]",
+    "tests/test_role_system.py::test_readonly_cannot_write_across_modules[account]"
+  ],
+  "failed_source_positions": [
+    "tests/test_role_system.py:111",
+    "tests/test_role_system.py:181",
+    "tests/test_role_system.py:94"
+  ],
+  "identified_cause": "迁移核对留下9角色10账号，后续角色检查按空库核对数量和成员关系，因此失败；R2先清理迁移样本再重验，业务断言不放宽",
+  "next_candidate": "field-personnel-api-c2572d2-20261129-r2",
+  "only_changed_api_test_inputs": [
+    "apps/api/tests/field_visibility_migration_probe.py"
+  ],
+  "api_runtime_and_migration_files_equal": 218,
+  "api_application_and_migration_sources_unchanged": true,
+  "next_result_not_yet_passed": true,
+  "log_sha256": "4ae0add45a7980978d96c2201d441aa46b09b5a987b5e2be63f17756d47ccd39",
+  "formal_business_not_used": true
+}

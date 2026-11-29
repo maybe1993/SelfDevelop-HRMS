@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "kind": "SOURCE_MATCH_ONLY",
+  "api_component": "field-payroll-8874a85-20261129-r1",
+  "api_image": "sha256:5f4a03d0fcf718298be8cc4584b922d4f65052a5eb55941dc5fd117be7230c93",
+  "api_source_revision": "8874a8500dbc56d24d6600e1a22a9cdc7d85f329",
+  "web_source_revision": "a073c25904764c0482f67e191f6e0d0f35d22b5e",
+  "api_tests_infrastructure_and_root_inputs_checked": 350,
+  "api_runtime_and_test_sources_unchanged": true,
+  "not_a_new_full_api_test": true
+}
