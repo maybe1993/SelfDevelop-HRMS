@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "owned_temporary_containers_and_networks_remaining": 0,
+  "formal_five_services_healthy": true,
+  "other_application_running": true,
+  "other_application_healthcheck_configured": false,
+  "other_application_business_functions_not_tested": true
+}
