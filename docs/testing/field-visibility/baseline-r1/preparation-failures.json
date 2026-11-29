@@ -1,0 +1,15 @@
+{
+  "status": "PREPARATION_FAILED",
+  "first_attempt": "existing_evidence_directory_before_test_start",
+  "second_attempt_exit_code": 2,
+  "second_attempt": "extra_test_file_mode_0600_unreadable_by_nonroot_test_container",
+  "test_assertions_not_run": true,
+  "not_a_permission_business_counterexample": true,
+  "original_scripts_and_logs_retained": true,
+  "temporary_resources_cleaned": true,
+  "raw_log_not_exported": true,
+  "raw_log_export_rejected_by_automatic_review": true,
+  "safe_server_side_boolean_diagnostic_used": true,
+  "diagnostic_optional_missing_file_error_not_business": true,
+  "temporary_resources_cleanup_independently_verified": true
+}

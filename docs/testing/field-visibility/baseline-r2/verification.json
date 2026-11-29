@@ -1,0 +1,45 @@
+{
+  "status": "REPRODUCED",
+  "tests_failed_as_expected": 2,
+  "mode": "development",
+  "normal_roles_and_real_login": true,
+  "api_component": "piecework-34687ec-20261129-r5",
+  "api_image": "sha256:0ea0a24bc7b60a9c14e60bcd835d4bd3d877e06bf11f3acdd9c5b2de1d178df6",
+  "original_component_sources_unchanged": true,
+  "separate_extra_test_tree": true,
+  "formal_and_synthetic_demo_not_used": true,
+  "temporary_resources_cleaned": true,
+  "raw_personal_amounts_not_in_public_report": true,
+  "proofs": [
+    {
+      "proof": "SENSITIVE_FIELD_VISIBILITY_BASELINE",
+      "domain": "payroll",
+      "normal_login": true,
+      "role_permissions": [
+        "payroll:read"
+      ],
+      "masked": {
+        "detail_gross": false,
+        "detail_net": false,
+        "detail_tax": false,
+        "task_total_net": false,
+        "item_amounts": false
+      }
+    },
+    {
+      "proof": "SENSITIVE_FIELD_VISIBILITY_BASELINE",
+      "domain": "insurance",
+      "normal_login": true,
+      "role_permissions": [
+        "insurance:read"
+      ],
+      "masked": {
+        "personal_declared_base": false
+      }
+    }
+  ],
+  "log_sha256": "5c733f02a70968ee702339f09364d8fcf483310ff45938177a3716810b0b20b6",
+  "not_a_new_full_api_test": true,
+  "extra_test_file_sha256": "d26dc792aa4446d887d1a41b8ef153e6e65af4a7a219eb3ef8857d8761bc51a1",
+  "temporary_cleanup_independently_verified": true
+}
