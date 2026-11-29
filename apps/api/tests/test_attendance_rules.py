@@ -167,11 +167,13 @@ class TestOvertimeThreeWay:
 
 
 class TestAbsenceAndMissing:
-    def test_absent_when_no_punch(self):
+    def test_no_punch_waits_for_makeup_before_final_confirmation(self):
         r = compute_attendance(
             work_date=D, shift=day_shift(), punch=None, rule=PunchRule(),
         )
-        assert r.absent is True
+        assert r.absent is False
+        assert r.missing_punch is True
+        assert 'missing_punch' in r.exception_flags and 'absent' not in r.exception_flags
         assert r.actual_minutes == 0
 
     def test_absent_not_flagged_when_on_leave(self):
