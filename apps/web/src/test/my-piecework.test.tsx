@@ -32,7 +32,9 @@ it('工资采用的计件明细单独展示，不重新按出勤比例折减',()
 it('实际员工工资条把计件公式显示成中文，查看明细不确认收到',async()=>{
   const slip={payslip_id:1,detail_id:41,period:'2026-12',status:'locked',issued_at:null,acknowledged:false,
     gross_pay:'22350.69',si_employee:'0',hf_employee:'0',tax:'520.52',net_pay:'21830.17',final_net_pay:'21830.17'}
-  vi.spyOn(api,'get').mockResolvedValue([] as never)
+  vi.spyOn(api,'get').mockImplementation(async path=>path.includes('/attendance/summary')
+    ? {period:'2026-11',summary:{worked_days:0,absent_days:0,missing_punch_days:0,late_minutes:0,early_leave_minutes:0,ot_hours:0},days:[]} as never
+    : path.includes('/capabilities') ? {items:[]} as never : [] as never)
   vi.spyOn(api,'post').mockResolvedValue({} as never)
   vi.spyOn(payrollApi,'myPayslips').mockResolvedValue([slip])
   vi.spyOn(payrollApi,'myPayslipDetail').mockResolvedValue({...slip,items:[{code:'PIECE',name:'已审核计件收入',amount:'600.69',item_type:'income',formula:'piecework_pay'}],adjustments:[]})
