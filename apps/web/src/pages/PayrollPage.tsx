@@ -62,11 +62,13 @@ function currentStep(scheme: SalaryScheme | null, tasks: PayrollTask[]): number 
 }
 
 export default function PayrollPage({ user }: { user?: CurrentUser | null }) {
-  return <RoleAccessProvider user={user} permission="payroll:write" read="payroll:read"><PayrollContent /></RoleAccessProvider>
+  return <RoleAccessProvider user={user} permission="payroll:write" read="payroll:read"
+    writeField={{ code: 'payroll:view_amount', context: 'payroll', permissions: ['payroll:write', 'payroll:calculate', 'payroll:lock', 'payroll:adjust', 'payroll:issue_payslip'] }}><PayrollContent /></RoleAccessProvider>
 }
 
 function PayrollContent() {
   const access = useRoleAccess()
+  const amountsVisible = access.canView('payroll:view_amount', 'payroll')
   const canCalculate = access.can('payroll:calculate')
   const [people, setPeople] = useState<StaffOption[]>([])
   const [employeeIds, setEmployeeIds] = useState<number[]>([])
@@ -485,6 +487,8 @@ function PayrollContent() {
         description="配置薪资方案 → 校验发布 → 按月试算 → 确认锁定。锁定后金额不可改，修正走调整单。"
       />
       <PayrollTaxPanel />
+      {!amountsVisible && <Alert type="info" showIcon style={{ marginBottom: 16 }}
+        message="当前账号可查看工资处理情况，金额、公式和个人计算依据以“***”显示。如需试算、锁定或发放，请联系管理员调整角色设置。" />}
 
       <Card style={{ marginBottom: 16 }}>
         <Steps

@@ -5,9 +5,9 @@ import { beforeEach,afterEach,expect,it,vi } from 'vitest'
 import PayrollTaxPanel from '../components/PayrollTaxPanel'
 import { RoleAccessProvider } from '../components/RoleAccess'
 import { api,type CurrentUser } from '../api/client'
-const who=(write=false):CurrentUser=>({user_id:7,username:'合成账号',employee_id:1,roles:['custom'],permissions:['payroll:read',...(write?['payroll:write']:[])]})
+const who=(write=false):CurrentUser=>({user_id:7,username:'合成账号',employee_id:1,roles:['custom'],permissions:['payroll:read',...(write?['payroll:write']:[])],field_visibility:{'payroll:view_amount':{payroll:'visible'}}})
 const policy={id:1,name:'已核对政策',effective_from:'2026-01-01',source:'合成政策依据',parameters:{monthly_threshold:'5000',brackets:[{lower:'0',upper:null,rate:'0.03',quick_deduction:'0'}]}}
-const view=(write=false)=><ConfigProvider locale={zhCN}><App><RoleAccessProvider user={who(write)} permission="payroll:write" read="payroll:read"><PayrollTaxPanel/></RoleAccessProvider></App></ConfigProvider>
+const view=(write=false)=><ConfigProvider locale={zhCN}><App><RoleAccessProvider user={who(write)} permission="payroll:write" read="payroll:read" writeField={{code:"payroll:view_amount",context:"payroll"}}><PayrollTaxPanel/></RoleAccessProvider></App></ConfigProvider>
 beforeEach(()=>{
  vi.spyOn(api,'get').mockImplementation(async path=>path.includes('/policies?')?{total:1,items:[policy]} as never:{total:0,items:[]} as never)
  vi.spyOn(api,'post').mockResolvedValue({} as never)

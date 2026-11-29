@@ -1,21 +1,30 @@
 import { createContext, useContext, useEffect, useRef, type PropsWithChildren } from 'react'
 import { App, Button, Modal, type ButtonProps, type ModalProps, type ModalFuncProps } from 'antd'
 import type { CurrentUser } from '../api/client'
-import { accessSignature, canAccess } from '../utils/role-access'
+import { accessSignature, canAccess, canViewField } from '../utils/role-access'
 import { ForbiddenState } from './States'
 
-const Context = createContext<{ user?: CurrentUser | null; permission: string }>({ permission: '' })
-export function RoleAccessProvider({ user, permission, read, children }: PropsWithChildren<{
+type WriteField = { code: string; context: string; permissions?: string[] }
+const Context = createContext<{ user?: CurrentUser | null; permission: string; writeField?: WriteField }>({ permission: '' })
+export function RoleAccessProvider({ user, permission, read, writeField, children }: PropsWithChildren<{
   user?: CurrentUser | null; permission: string; read: string
+  writeField?: WriteField
 }>) {
   if (!canAccess(user, read)) return <ForbiddenState permission={read} />
-  return <Context.Provider key={accessSignature(user)} value={{ user, permission }}>
+  return <Context.Provider key={accessSignature(user)} value={{ user, permission, writeField }}>
     <App>{children}</App>
   </Context.Provider>
 }
 export function useRoleAccess() {
   const context = useContext(Context)
-  return { can: (permission = context.permission) => canAccess(context.user, permission) }
+  return {
+    canView: (code: string, entry: string) => canViewField(context.user, code, entry),
+    can: (permission = context.permission) => {
+      const field = context.writeField
+      const needsField = field && (field.permissions ?? [context.permission]).includes(permission)
+      return canAccess(context.user, permission) && (!field || !needsField || canViewField(context.user, field.code, field.context))
+    },
+  }
 }
 export function RoleOnly({ children }: PropsWithChildren) {
   return useRoleAccess().can() ? <>{children}</> : null

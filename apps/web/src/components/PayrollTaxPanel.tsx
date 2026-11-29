@@ -8,7 +8,7 @@ import { RoleButton, RoleModal, useRoleAccess } from './RoleAccess'
 type Bracket = { lower: string; upper: string | null; rate: string; quick_deduction: string }
 type Policy = { id: number; name: string; effective_from: string; source: string; parameters: { monthly_threshold: string; brackets: Bracket[] } }
 type InputRow = { id: number; employee_id: number; employee_name?: string; employee_no?: string; period: string; version: number; policy_id: number; reason: string }
-type Basis = { employed_months: number; hire_date: string; ledger: (Record<string, string | number | null> & { verified: boolean }) | null }
+type Basis = { employed_months: number | '***'; hire_date: string; ledger: (Record<string, string | number | null> & { verified: boolean }) | null }
 const additional = [['children_education', '子女教育'], ['continuing_education', '继续教育'], ['serious_illness', '大病医疗（年度汇算，本月填0）'], ['housing_loan_interest', '住房贷款利息'], ['housing_rent', '住房租金'], ['elderly_support', '赡养老人'], ['infant_care', '3岁以下婴幼儿照护']]
 const balances = [['cumulative_income', '本年累计收入'], ['cumulative_tax_free', '其中累计免税收入'], ['cumulative_special_deduction', '累计个人社保公积金'], ['cumulative_special_additional', '累计专项附加扣除'], ['cumulative_other_deduction', '累计其他依法扣除'], ['cumulative_tax_paid', '累计已扣个税']]
 const moneyRule = { required: true, pattern: /^\d+(\.\d{1,4})?$/, message: '请填写金额，没有请明确填0，最多4位小数' }
@@ -99,6 +99,7 @@ export default function PayrollTaxPanel() {
     <Button style={{ marginBottom: 16 }} onClick={() => setOpen(true)}>个税资料</Button>
     <Modal title="工资个税资料" width={1080} open={open} onCancel={closePanel} footer={<Button onClick={closePanel}>关闭</Button>} destroyOnClose>
       <Space direction="vertical" style={{ width: '100%' }}>
+        {!access.canView('payroll:view_amount', 'payroll') && <Alert type="info" showIcon message="当前账号不能查看员工个税金额和填写说明，这些内容以“***”显示；公司统一税档参数仍可查看。" />}
         <Alert type="info" showIcon message="先核对政策、员工扣除及历史累计，再试算工资" description="试算不记入年度累计，锁定才记账。资料或其他工资任务改变累计后，旧草稿需重新试算；已锁定工资保持原样。这里只处理居民个人工资薪金累计预扣。" />
         <Space wrap><DatePicker picker="month" allowClear={false} value={dayjs(period)} onChange={v => { if (v) { closeInput(); setPage(1); setPeriod(v.format('YYYY-MM')) } }} />
           <Button onClick={() => void load()} loading={loading}>重读个税资料</Button>

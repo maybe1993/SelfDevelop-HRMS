@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import PayrollPage from '../pages/PayrollPage'
 
-const who: CurrentUser = { user_id: 1, username: '合成薪资维护', employee_id: 1, roles: ['custom'], permissions: ['payroll:read', 'payroll:write'] }
+const who: CurrentUser = { user_id: 1, username: '合成薪资维护', employee_id: 1, roles: ['custom'], permissions: ['payroll:read', 'payroll:write'], field_visibility: {'payroll:view_amount': {payroll: 'visible'}} }
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async path => {
     if (path === '/v1/payroll/schemes') return [{ id: 1, code: 'TAX', name: '计税选项核对', version: 'v1', status: 'draft', effective_from: '2026-01-01' }] as never

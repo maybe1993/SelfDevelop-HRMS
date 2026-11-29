@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import PayrollPage from '../pages/PayrollPage'
 
-const user=(permissions:string[]):CurrentUser=>({user_id:7,username:'合成自定义薪资账号',employee_id:3,roles:['custom'],permissions})
+const user=(permissions:string[]):CurrentUser=>({user_id:7,username:'合成自定义薪资账号',employee_id:3,roles:['custom'],permissions,field_visibility:{'payroll:view_amount':{payroll:'visible'}}})
 const read=['payroll:read'], issue=[...read,'payroll:issue_payslip']
 let status:string
 beforeEach(()=>{

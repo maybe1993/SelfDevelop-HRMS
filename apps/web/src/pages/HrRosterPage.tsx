@@ -204,7 +204,8 @@ function EmployeeDetailDrawer({
 /* ---------------- 花名册页 ---------------- */
 
 export default function HrRosterPage({ user }: { user?: CurrentUser | null }) {
-  return <RoleAccessProvider user={user} permission="employee:write" read="employee:read"><HrRosterContent /></RoleAccessProvider>
+  return <RoleAccessProvider user={user} permission="employee:write" read="employee:read"
+    writeField={{ code: 'payroll:view_amount', context: 'payroll', permissions: ['salary:write'] }}><HrRosterContent /></RoleAccessProvider>
 }
 
 function HrRosterContent() {

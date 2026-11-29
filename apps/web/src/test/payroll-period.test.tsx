@@ -13,7 +13,7 @@ it('刷新工资资料后仍显示所选月份，与试算按钮保持一致', a
     if (path.startsWith('/v1/staff-options/')) return { total: 0, items: [] } as never
     return [] as never
   })
-  const who: CurrentUser = { user_id: 1, username: '隔离月份核对', employee_id: 1, roles: ['custom'], permissions: ['payroll:read', 'payroll:calculate'] }
+  const who: CurrentUser = { user_id: 1, username: '隔离月份核对', employee_id: 1, roles: ['custom'], permissions: ['payroll:read', 'payroll:calculate'], field_visibility: {'payroll:view_amount': {payroll: 'visible'}} }
   render(<ConfigProvider locale={zhCN}><App><PayrollPage user={who} /></App></ConfigProvider>)
   await screen.findByText('方案：月份核对', {}, { timeout: 10000 })
   const next = dayjs().add(1, 'month')
