@@ -14,6 +14,7 @@ import ContractManagePage from './pages/ContractManagePage'
 import AttendanceRecordsPage from './pages/AttendanceRecordsPage'
 import ShiftSettingsPage from './pages/ShiftSettingsPage'
 import PayrollPage from './pages/PayrollPage'
+import PieceworkPage from './pages/PieceworkPage'
 import InsurancePage from './pages/InsurancePage'
 import TrainingPage from './pages/TrainingPage'
 import PortalPage from './pages/PortalPage'
@@ -121,6 +122,7 @@ export default function App() {
               <Route path="/attendance/overtime-rules" element={<OvertimeRulePage user={user} />} />
               <Route path="/attendance/settings" element={<AttendanceSettingsPage user={user} />} />
               <Route path="/payroll" element={<PayrollPage user={user} />} />
+              <Route path="/payroll/piecework" element={<PieceworkPage user={user} />} />
               <Route path="/insurance" element={<InsurancePage user={user} />} />
               <Route path="/training" element={<TrainingPage user={user} />} />
               <Route path="/portal" element={<PortalPage user={user} />} />

@@ -12,6 +12,8 @@ import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
  * - 审批待办出现在首页顶部，员工同时可能是审批人
  */
 import { MyAttendanceLockNotice } from '../components/MyAttendanceLockNotice'
+import MyPieceworkPanel from '../components/MyPieceworkPanel'
+import { PieceworkExplanationView } from '../components/PieceworkLines'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import {
@@ -940,6 +942,7 @@ function PortalContent() {
             label: '更多',
             children: (
               <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <MyPieceworkPanel />
                 <Card title="我的合同" size="small">
                   {contracts.length === 0 ? (
                     <Text type="secondary">暂无合同记录</Text>
@@ -1150,7 +1153,7 @@ function PortalContent() {
                     </Form.Item>
                     <Form.Item name="trip_start_time" label="申报开始时间" rules={[{ required: true, message: '请填写申报开始时间' }]}><Input type="time" /></Form.Item>
                     <Form.Item name="trip_end_time" label="申报结束时间" rules={[{ required: true, message: '请填写申报结束时间' }]}><Input type="time" /></Form.Item>
-                    <span>按上海时间填写；跨午夜请明确填次日日期。申报时刻尚不用于考勤或工资。</span>
+                      <span>按上海时间填写，跨午夜请明确填次日。批准后保留申报时刻；计入出勤须由HR启用公出方案并重算考勤，休息日不自动增加出勤或加班。</span>
                   </Space>
                 )
               }
@@ -1365,6 +1368,7 @@ function PortalContent() {
             {slipDetail.attendance_explanation && <Alert type="info" showIcon style={{ marginBottom: 12 }}
               message={slipDetail.attendance_explanation.processing_kind === 'closing' ? '本次工资已采用锁定时核定的考勤' : slipDetail.attendance_explanation.processing_kind === 'public' ? '本次工资已采用核对后的公出出勤' : '本次工资已采用考勤豁免结果'}
               description={`方案覆盖${slipDetail.attendance_explanation.days}天，这些日期计入出勤${slipDetail.attendance_explanation.actual_minutes}分钟；${slipDetail.attendance_explanation.processing_kind === 'closing' ? `已核定旷工${slipDetail.attendance_explanation.absent_minutes ?? 0}分钟，已计入出勤的时间不会重复扣减；${slipDetail.attendance_explanation.absence_payroll_effect != null ? `工资方案已因此减少税前可发工资${slipDetail.attendance_explanation.absence_payroll_effect}元，未另加自动扣款；` : ''}` : ''}${slipDetail.attendance_explanation.processing_kind === 'public' ? `公出有效覆盖${slipDetail.attendance_explanation.public_minutes ?? 0}分钟，与打卡重复的时间只算一次；` : ''}其中豁免请假${slipDetail.attendance_explanation.exempt_leave_minutes}分钟，仍按正常规则处理的请假${slipDetail.attendance_explanation.deducted_leave_minutes}分钟。请假申请和假期额度照常保留，不会因此增加加班。`} />}
+            <PieceworkExplanationView value={slipDetail.piecework_explanation} />
             {slipDetail.tax_explanation && <>
               <Title level={5}>本月个税怎么算</Title>
               <Descriptions bordered size="small" column={1}>

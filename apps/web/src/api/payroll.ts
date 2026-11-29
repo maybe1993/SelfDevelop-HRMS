@@ -6,6 +6,7 @@
  */
 
 import { api } from './client'
+import type { PieceworkExplanation } from './piecework'
 
 export interface SalaryScheme {
   id: number
@@ -75,6 +76,7 @@ export interface PayslipItem {
 }
 
 export interface MyPayslipDetail extends MyPayslip {
+  piecework_explanation?: PieceworkExplanation | null
   attendance_explanation?: { processing_kind?: 'public' | 'closing'; absent_minutes?: number; absence_payroll_effect?: string | null; absence_tax_income_reduction?: string | null; public_minutes?: number; unproved_minutes?: number; version: number; days: number; actual_minutes: number; exempt_leave_minutes: number; deducted_leave_minutes: number } | null
   tax_explanation?: { month_tax: string; cumulative_taxable: string; cumulative_tax_due: string; cumulative_tax_paid_before: string; tax_rate: string; quick_deduction: string } | null
   items: PayslipItem[]

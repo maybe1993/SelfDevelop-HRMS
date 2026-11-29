@@ -1,0 +1,28 @@
+import { App } from 'antd'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { api } from '../api/client'
+import MyPieceworkPanel from '../components/MyPieceworkPanel'
+import { PieceworkExplanationView } from '../components/PieceworkLines'
+
+afterEach(()=>{cleanup();vi.restoreAllMocks()})
+it('本人明确零数量显示审核金额0，缺资料不能假称0',async()=>{
+  vi.spyOn(api,'get').mockImplementation(async path=>({period:new URL('https://example.test'+path).searchParams.get('period'),item:null}) as never)
+  render(<App><MyPieceworkPanel/></App>);await screen.findByText(/本月暂无计件明细/,{}, {timeout:90000})
+  vi.mocked(api.get).mockImplementation(async path=>({period:new URL('https://example.test'+path).searchParams.get('period'),item:{status:'approved',amount:'0.00',review:{reason:'已审核零产量'},lines:[{project:'零产量项目',quantity:'0.0000',unit:'件',unit_price:'2.0000',source:'明确零产量',amount:'0.00'}]}}) as never)
+  fireEvent.click(screen.getByRole('button',{name:'刷新本人计件明细'}));await screen.findByText('已通过审核，计件合计0.00元',{}, {timeout:90000})
+  expect(screen.getByText('零产量项目')).toBeInTheDocument();expect(screen.queryByRole('button',{name:/保存|审核通过|录入/})).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.every(([p])=>p.startsWith('/v1/payroll/piecework/my?'))).toBe(true)
+})
+it('失败和错误月份清掉原结果，不继续显示旧金额',async()=>{
+  vi.spyOn(api,'get').mockImplementation(async path=>({period:new URL('https://example.test'+path).searchParams.get('period'),item:{status:'approved',amount:'586.69',review:{reason:'已核对'},lines:[]}}) as never)
+  render(<App><MyPieceworkPanel/></App>);await screen.findByText('已通过审核，计件合计586.69元',{}, {timeout:90000})
+  vi.mocked(api.get).mockResolvedValue({period:'1999-01',item:{status:'approved',amount:'999'}} as never)
+  fireEvent.click(screen.getByRole('button',{name:'刷新本人计件明细'}))
+  await waitFor(()=>expect(screen.queryByText(/计件合计586.69/)).not.toBeInTheDocument(),{timeout:90000})
+  await screen.findByText(/本月计件资料无法核对/,{}, {timeout:90000});expect(screen.queryByText(/计件合计999/)).not.toBeInTheDocument()
+})
+it('工资采用的计件明细单独展示，不重新按出勤比例折减',()=>{
+  render(<PieceworkExplanationView value={{period:'2026-11',amount:'600.69',submitted_at:'2026-11-01',reviewed_at:'2026-11-02',message:'按已审核数量乘单价，未再次按出勤比例折减。',lines:[{project:'工资采用的原项目',quantity:'250.1250',unit:'件',unit_price:'2.3456',source:'审核来源',amount:'586.69'}]}}/>)
+  expect(screen.getByText('已采用2026-11计件收入 600.69 元')).toBeInTheDocument();expect(screen.getByText('工资采用的原项目')).toBeInTheDocument()
+})
