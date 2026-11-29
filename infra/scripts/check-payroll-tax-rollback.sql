@@ -1,6 +1,21 @@
 -- 只读检查：旧程序不认识新的个税或公出出勤依据，已有新记录时暂停自动回退。
 DO $$
 BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='attendance_lock_event' AND column_name='closing_basis') THEN
+    IF EXISTS (SELECT 1 FROM attendance_lock_event WHERE closing_basis IS NOT NULL) THEN
+      RAISE EXCEPTION '已有缺卡核定历史（包括已解锁记录），请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='daily_attendance' AND column_name='closing_result') THEN
+    IF EXISTS (SELECT 1 FROM daily_attendance WHERE closing_result IS NOT NULL OR closing_basis IS NOT NULL) THEN
+      RAISE EXCEPTION '已有缺卡核定日报或依据，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='payroll_detail' AND column_name='absence_payroll_basis') THEN
+    IF EXISTS (SELECT 1 FROM payroll_detail WHERE absence_payroll_basis IS NOT NULL) THEN
+      RAISE EXCEPTION '已有核定旷工的工资依据，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
   IF to_regclass('public.public_attendance_version') IS NOT NULL THEN
     IF EXISTS (SELECT 1 FROM public_attendance_version) THEN
       RAISE EXCEPTION '已保存公出出勤方案，请先核对旧版本兼容性；自动回退已暂停';

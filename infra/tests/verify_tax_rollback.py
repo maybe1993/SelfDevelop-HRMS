@@ -16,6 +16,11 @@ def main():
     def query(sql):
         return subprocess.run(['docker', 'exec', '-i', name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'test', '-d', 'test', '-Atq'], input=sql, text=True, capture_output=True)
     cases = [
+        ('核定新字段为空可兼容', 'CREATE TABLE attendance_lock_event(closing_basis json); INSERT INTO attendance_lock_event VALUES(NULL); CREATE TABLE daily_attendance(closing_result json,closing_basis json); INSERT INTO daily_attendance VALUES(NULL,NULL); CREATE TABLE payroll_detail(absence_payroll_basis json); INSERT INTO payroll_detail VALUES(NULL);', True),
+        ('核定历史即使解锁也保留', "CREATE TABLE attendance_lock_event(closing_basis json,action text); INSERT INTO attendance_lock_event VALUES('{}','unlocked');", False),
+        ('核定日报拒绝回退', "CREATE TABLE daily_attendance(closing_result json,closing_basis json); INSERT INTO daily_attendance VALUES('{}',NULL);", False),
+        ('仅有核定日报依据也拒绝', "CREATE TABLE daily_attendance(closing_result json,closing_basis json); INSERT INTO daily_attendance VALUES(NULL,'{}');", False),
+        ('核定旷工工资依据拒绝', "CREATE TABLE payroll_detail(absence_payroll_basis json); INSERT INTO payroll_detail VALUES('{}');", False),
         ('旧库无新增表', '', True),
         ('空规则和空资料', 'CREATE TABLE payroll_tax_policy(id int); CREATE TABLE payroll_tax_input(id int);', True),
         ('已保存规则', 'CREATE TABLE payroll_tax_policy(id int); INSERT INTO payroll_tax_policy VALUES(1);', False),
