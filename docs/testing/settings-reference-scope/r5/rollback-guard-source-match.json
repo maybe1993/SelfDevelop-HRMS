@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "kind": "UNCHANGED_GUARD_SOURCE_CARRY_FORWARD",
+  "original_evidence": "closing-form-7c9dd32-20261129-r6",
+  "original_report_status": "PASS",
+  "files": {
+    "infra/scripts/check-payroll-tax-rollback.sql": "e92eb1463c2049a562eebfb9487a3d2a058b5a54e46d70a779c4b804201d541c",
+    "infra/scripts/deploy.sh": "57f23784a11a272c1775c7741472a4413ea133ee22999c6272fbc9d00216d1f4"
+  },
+  "not_a_new_failure_drill": true,
+  "no_database_downgrade": true
+}

@@ -1,0 +1,302 @@
+{
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "raw_evidence_local_only": true,
+  "local_ignored_folder": "tmp/settings-final-native-r5",
+  "screenshots_not_uploaded": true,
+  "artifacts": [
+    {
+      "name": "admin-actual-size.txt",
+      "sha256": "23b80d5eb652c9c35de1071736ebe1e054314b3cab613ed29489ae4a19e2a0a5",
+      "bytes": 3445,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "admin-final-settings.png",
+      "sha256": "09c2b05916b63917731bbdabde9a72f37b36602b338a99f84dad1bd8cf56ea48",
+      "bytes": 597220,
+      "media_type": "image/jpeg"
+    },
+    {
+      "name": "admin-name-reopened.txt",
+      "sha256": "052ff57d92c5ed650b9a7ae4a6be76b5237fbe777ae540c0d8cb32d2d9018cd3",
+      "bytes": 11666,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "admin-name-save.txt",
+      "sha256": "47fb6084436fa9789e8d0d3d2a3e8b592abbe9a2481ea7626559aec0fcf628d6",
+      "bytes": 549,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "admin-unified-lock-cancelled.txt",
+      "sha256": "459febacfc8f9baeb8ed542ace893acd970770c5a02168a128ae3a85be6794a9",
+      "bytes": 2045,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "admin-unified-lock-check-enabled.txt",
+      "sha256": "25a5c170cc9f3f3c93b1ffbff21482db3642014f1a35cc68270d4bbd038e3844",
+      "bytes": 2255,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "admin-unified-lock-form.txt",
+      "sha256": "cca2ec874d576cb7039d6da7016ff3d4623313db1b534517aa6b43ec7cadf84f",
+      "bytes": 6774,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "company-day-entries.txt",
+      "sha256": "4cf862a6149c70fc4d58325081e638fe2c4aa8d5e13035faf8362713d2c188b9",
+      "bytes": 8601,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "company-rule-save.txt",
+      "sha256": "c704c2341b0b30b8205849e3044dea09acbcc9dda2a3b9ffe28c05c711005dd4",
+      "bytes": 507,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "company-unsaved-before-revoke.txt",
+      "sha256": "f97a01186ca206de8ccb9ec16f3df0f2075438f81db01529495db2469cc8590f",
+      "bytes": 3393,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-after-company-revoke.txt",
+      "sha256": "8245d9d0065adab7593578e35f0104e9cff0b7ec6cc5a57954ea32355490a4a9",
+      "bytes": 4620,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-company-option-refused.txt",
+      "sha256": "a1e4b1ec148590b5018962234094ad760b2a4a5b10cadfdb2c1c61fd44b959bc",
+      "bytes": 3992,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-edit-readback-open.txt",
+      "sha256": "0a8351f8c35472bfe6bf746ac793ab26d64d91fa1cc8a209cfdc786583759a22",
+      "bytes": 7854,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-edit-readback.txt",
+      "sha256": "df4b0e1145b62cbdfb03bac2c8d1013d6c3b60d180c606ca0f2c4ffb71a540af",
+      "bytes": 4576,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-empty-scope-refused.txt",
+      "sha256": "513a5c064a154875f269895e846eb6e3f558f802c6ba660bb9528f92072ac6b1",
+      "bytes": 3706,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-options.txt",
+      "sha256": "d071317644dc070fa0e303dab6577824be716b7bbdb54940b0ce222c365babe7",
+      "bytes": 4001,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-outing.txt",
+      "sha256": "0074d4b78e520a041de600d9fc5f1ff320b24af58edb071cd4ffc3311450e7c1",
+      "bytes": 4444,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-period-empty-refused.txt",
+      "sha256": "e8e37fe473c68c50a4c8f27afc09a5a4dce2b8c3bef8150a80ae192b8ed660ed",
+      "bytes": 3388,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-period-form.txt",
+      "sha256": "b0721bc7201ea5cecd2da9cadd75dcbb29cb7819904fb0618f33a10aefd2a5f1",
+      "bytes": 3287,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-period-row.txt",
+      "sha256": "15767e121b26a7072001d5b8e5afbb7d6a3e00fe549c80111c8d06089f284356",
+      "bytes": 3814,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-period-save.txt",
+      "sha256": "eb718f09000e75c3e4194b365e2af1913b0cde5801f59e7f6aea4a7453f03fbc",
+      "bytes": 1766,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-picked-department.txt",
+      "sha256": "7c03bdf50145e9bc71d71f112c2bb62de03d4f2d407e86b94c0e8a4624ad8734",
+      "bytes": 3942,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-position-cleared.txt",
+      "sha256": "30d64a78ce6b268ea95e345d0d622f62506c1dd32eb9584b65f17e0cba7dc9b9",
+      "bytes": 3945,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-position-options.txt",
+      "sha256": "d946f21778c659f94ee43996303510e27409c1d4967d884f20f73076eb962604",
+      "bytes": 3957,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-save-result.txt",
+      "sha256": "f8670db04b799b361b0cb0bcca738446426a67f7232ef07fadb0ad686865b037",
+      "bytes": 1766,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-saved-row.txt",
+      "sha256": "df4b0e1145b62cbdfb03bac2c8d1013d6c3b60d180c606ca0f2c4ffb71a540af",
+      "bytes": 4576,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "department-saved-rule.png",
+      "sha256": "f7682580fb23f8df1eaf381b39dfd840e5e069878990d71f16571aa3fa062ee5",
+      "bytes": 565677,
+      "media_type": "image/jpeg"
+    },
+    {
+      "name": "department-scope-types.txt",
+      "sha256": "a1e4b1ec148590b5018962234094ad760b2a4a5b10cadfdb2c1c61fd44b959bc",
+      "bytes": 3992,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-admin-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-admin-locks.txt",
+      "sha256": "16938ad9c24fce53f2417fdc1d9fa33f57f2fdc98ee90ddf02e44a270affacb6",
+      "bytes": 4540,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-admin-outing.txt",
+      "sha256": "a1f5ec1f3b7e104eb36b0d417a9668c04a90fb5b77c6105a0e890d20efe0f29b",
+      "bytes": 9261,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-admin-settings.png",
+      "sha256": "5839a1eb89d34c2437cf8ab0b178da05e964ad5dd77d305b614abe4d4e7a6789",
+      "bytes": 579141,
+      "media_type": "image/jpeg"
+    },
+    {
+      "name": "formal-employee-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-employee-locks.txt",
+      "sha256": "51ff2641c5e83d8d10401641e1819dcb5afd25ffbd32cf8451d82c880a2eea1a",
+      "bytes": 3541,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-employee-outing.txt",
+      "sha256": "1864dd86d5d8d901cf95aa0dcc4c067088a35b542253a7e308232fd974dc919f",
+      "bytes": 4505,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-employee-payslip.png",
+      "sha256": "daa9b062a956de9b9624eade4cfed647642c46efcfc55d9c8413acf7d41d4daa",
+      "bytes": 232075,
+      "media_type": "image/jpeg"
+    },
+    {
+      "name": "formal-employee-payslips.txt",
+      "sha256": "c4680e22630bd65c293816916ab2fd0477e70833066bfafdb3a797ca4ae06ae7",
+      "bytes": 2651,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "formal-employee-requests.txt",
+      "sha256": "250f99c5a887bd719559351dcffb636344814f75a8577ec83fdf32faa9ec8061",
+      "bytes": 6040,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "readonly-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "readonly-lock-notice.txt",
+      "sha256": "c57204449840c3853cd325661a98f4051ddd03233c5ea66e66c5b490bc3668aa",
+      "bytes": 3526,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "readonly-outing.png",
+      "sha256": "830dd7dc2de5a624595af0111cac2758ec142fd91de567353dc18c0f75b4c484",
+      "bytes": 548881,
+      "media_type": "image/jpeg"
+    },
+    {
+      "name": "readonly-outing.txt",
+      "sha256": "d92485a0590061a051e3e9de54c8b7667fb04c57ced2ff3c26e64ef712f9900f",
+      "bytes": 4325,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "restored-employee-actual-size.txt",
+      "sha256": "4432f0b78f53c1b52b83caa853085939e8991a215c8e79c991e36d596453b3fc",
+      "bytes": 3456,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "restored-employee-locks.txt",
+      "sha256": "c57204449840c3853cd325661a98f4051ddd03233c5ea66e66c5b490bc3668aa",
+      "bytes": 3526,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "restored-employee-outing.txt",
+      "sha256": "d92485a0590061a051e3e9de54c8b7667fb04c57ced2ff3c26e64ef712f9900f",
+      "bytes": 4325,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "restored-employee-payslip-detail.txt",
+      "sha256": "f3e9f3e1c6b73d8c6ffad1628004b867d450bf909fddf64a8518393de546bd3d",
+      "bytes": 5316,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "restored-employee-payslip-list.png",
+      "sha256": "8e6c7f8cd57456846727d21bb368d58e4f139f4730c48a98da22da5c98ebc1cc",
+      "bytes": 231783,
+      "media_type": "image/jpeg"
+    },
+    {
+      "name": "restored-employee-payslip-list.txt",
+      "sha256": "011f73d56a52baadf7933c783d04274bfd67cb0d9bf04ce4654cf2e6ab183253",
+      "bytes": 2636,
+      "media_type": "text/plain"
+    },
+    {
+      "name": "revoked-old-form-submit.txt",
+      "sha256": "2bca30563b18eccd76a76a4bff1beb06fc65b28d402eae1b008dadf0c47b1e57",
+      "bytes": 1472,
+      "media_type": "text/plain"
+    }
+  ]
+}

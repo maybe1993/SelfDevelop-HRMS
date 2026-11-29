@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "image": "sha256:96d6306b03b723239d62e86493ae558f3e40c82d3ccf66f33c1eff31c4666c92",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    7,
+    7
+  ],
+  "same_task_not_double_counted": true,
+  "different_tasks_refresh_stale_tax_then_no_lost_update": true,
+  "empty_and_existing_ledger": true,
+  "tax_and_all_write_failure_rollbacks_and_retry": true,
+  "separate_real_logins_and_connections": true,
+  "observed_database_waits": [
+    {
+      "holder_pid": 89,
+      "waiter_pid": 91,
+      "wait_event": "advisory"
+    },
+    {
+      "holder_pid": 104,
+      "waiter_pid": 106,
+      "wait_event": "advisory"
+    },
+    {
+      "holder_pid": 124,
+      "waiter_pid": 126,
+      "wait_event": "advisory"
+    },
+    {
+      "holder_pid": 204,
+      "waiter_pid": 206,
+      "wait_event": "advisory"
+    },
+    {
+      "holder_pid": 219,
+      "waiter_pid": 221,
+      "wait_event": "advisory"
+    },
+    {
+      "holder_pid": 239,
+      "waiter_pid": 241,
+      "wait_event": "advisory"
+    }
+  ],
+  "proof_counts": {
+    "PAYROLL_POSTGRES_LOCK_WAIT": 6,
+    "SAME_TASK_SINGLE_ACCUMULATION": 2,
+    "DISTINCT_TASKS_NO_LOST_UPDATE": 4,
+    "FAILED_LOCK_FULL_ROLLBACK_RETRY": 8
+  },
+  "actual_calculated_nonzero_tax": true,
+  "temporary_resources_cleaned": true,
+  "formal_and_synthetic_demo_not_used": true,
+  "full_payroll_business_acceptance": false
+}

@@ -1,5 +1,5 @@
 {
-  "status": "IN_PROGRESS",
+  "status": "PASS",
   "candidate": "settings-final-684ce64-20261129-r5",
   "source_revision": "684ce64",
   "source_files": 484,
@@ -14,12 +14,19 @@
   "backend_full_exit": 0,
   "web_specific_files": 3,
   "web_specific_tests": 134,
-  "web_remaining_session": 78702,
-  "web_full_status": "RUNNING",
+  "web_full_status": "PASS",
   "native_safari_department_company_revoke_restore_and_admin_edit": "PASS",
-  "formal_release": "NOT_DEPLOYED",
-  "formal_version": "lock-skip-1ba7571-20261129-r3",
-  "formal_migration": "0048",
+  "formal_release": "DEPLOYED",
+  "formal_version": "settings-final-684ce64-20261129-r5",
+  "formal_migration": "0049_lock_closing_basis",
   "all_47_todos_status": "active",
-  "local_services": false
+  "local_services": false,
+  "scope": "LIMITED-SCOPE",
+  "web_full_files": 62,
+  "web_full_tests": 606,
+  "web_remaining_exit": 0,
+  "frontend_static_files_match": 5,
+  "formal_safari_readonly": "PASS",
+  "temporary_cleanup": "PASS",
+  "all_project_acceptance": false
 }

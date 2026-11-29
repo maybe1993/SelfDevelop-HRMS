@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "first_check_sandbox_process_read_denied": true,
+  "second_check_non_utf8_process_metadata_decode_failed": true,
+  "third_check_readonly_metadata_succeeded": true,
+  "unrelated_process_details_not_published": true,
+  "local_project_services": 0,
+  "local_project_test_processes": 0,
+  "local_18091_18092_forwarding": 0,
+  "all_builds_and_application_checks_server_only": true
+}

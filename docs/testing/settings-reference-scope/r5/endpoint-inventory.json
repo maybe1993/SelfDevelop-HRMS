@@ -1,0 +1,4074 @@
+{
+  "status": "INVENTORY_ONLY",
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "source_revision": "684ce64119dc58faedd8e03ff6ed1fcc3b7bd3e2",
+  "note": "静态目录只帮助逐项核对，不单独证明权限通过；动态角色、人员范围和拒绝后资料保护另见服务器测试与Safari记录。",
+  "endpoint_count": 274,
+  "modules": 30,
+  "without_explicit_current_principal": [
+    {
+      "module": "attendance",
+      "function": "external_import_punches",
+      "line": 229,
+      "method": "POST",
+      "path": "/external/v1/attendance/import/punches",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "login",
+      "line": 83,
+      "method": "POST",
+      "path": "/login",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "scopes_for_roles"
+      ]
+    },
+    {
+      "module": "auth",
+      "function": "logout",
+      "line": 208,
+      "method": "POST",
+      "path": "/logout",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "change_password",
+      "line": 219,
+      "method": "POST",
+      "path": "/change-password",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "me",
+      "line": 253,
+      "method": "GET",
+      "path": "/me",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    }
+  ],
+  "endpoints": [
+    {
+      "module": "attendance",
+      "function": "precheck_import",
+      "line": 126,
+      "method": "POST",
+      "path": "/attendance/import/precheck",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:import"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance",
+      "function": "import_punches",
+      "line": 155,
+      "method": "POST",
+      "path": "/attendance/import/punches",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:import"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance",
+      "function": "get_batch_status",
+      "line": 169,
+      "method": "GET",
+      "path": "/attendance/import/batches/{batch_no}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:import"
+      ],
+      "scope_or_auth_helpers": [
+        "_batch_scope",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance",
+      "function": "list_batches",
+      "line": 197,
+      "method": "GET",
+      "path": "/attendance/import/batches",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:import"
+      ],
+      "scope_or_auth_helpers": [
+        "_batch_scope",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance",
+      "function": "external_import_punches",
+      "line": 229,
+      "method": "POST",
+      "path": "/external/v1/attendance/import/punches",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance",
+      "function": "reconciliation",
+      "line": 260,
+      "method": "GET",
+      "path": "/attendance/reconciliation/{work_date}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:import"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_locks",
+      "function": "preview",
+      "line": 48,
+      "method": "POST",
+      "path": "/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access",
+        "require_manager"
+      ]
+    },
+    {
+      "module": "attendance_locks",
+      "function": "listing",
+      "line": 66,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "attendance_locks",
+      "function": "create",
+      "line": 74,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access",
+        "require_manager"
+      ]
+    },
+    {
+      "module": "attendance_locks",
+      "function": "unlock",
+      "line": 125,
+      "method": "POST",
+      "path": "/{lock_id}/unlock",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "list_schedule",
+      "line": 78,
+      "method": "GET",
+      "path": "/attendance/schedule",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "assign_schedule",
+      "line": 112,
+      "method": "POST",
+      "path": "/attendance/schedule/assign",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access",
+        "require_assignable"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "cycle_schedule",
+      "line": 178,
+      "method": "POST",
+      "path": "/attendance/schedule/cycle",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access",
+        "require_assignable"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "clear_schedule",
+      "line": 246,
+      "method": "DELETE",
+      "path": "/attendance/schedule",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "list_holidays",
+      "line": 295,
+      "method": "GET",
+      "path": "/attendance/holidays",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "upsert_holidays",
+      "line": 312,
+      "method": "POST",
+      "path": "/attendance/holidays",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "list_leaves",
+      "line": 353,
+      "method": "GET",
+      "path": "/attendance/leaves",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "leave:read",
+        "leave:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "create_leave",
+      "line": 411,
+      "method": "POST",
+      "path": "/attendance/leaves",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "leave:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "update_leave_status",
+      "line": 480,
+      "method": "PATCH",
+      "path": "/attendance/leaves/{leave_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "leave:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "list_leave_types",
+      "line": 550,
+      "method": "GET",
+      "path": "/attendance/leave-types",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "create_leave_type",
+      "line": 583,
+      "method": "POST",
+      "path": "/attendance/leave-types",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "update_leave_type",
+      "line": 622,
+      "method": "PUT",
+      "path": "/attendance/leave-types/{type_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "delete_leave_type",
+      "line": 673,
+      "method": "DELETE",
+      "path": "/attendance/leave-types/{type_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "list_leave_quotas",
+      "line": 777,
+      "method": "GET",
+      "path": "/attendance/leave-quotas",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "leave:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "preview_quota_review",
+      "line": 817,
+      "method": "GET",
+      "path": "/attendance/leave-quotas/{quota_id}/review",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "confirm_quota_review",
+      "line": 827,
+      "method": "POST",
+      "path": "/attendance/leave-quotas/{quota_id}/review",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "grant_leave_quotas",
+      "line": 842,
+      "method": "POST",
+      "path": "/attendance/leave-quotas/grant",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "leave:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "calculate_annual_quota",
+      "line": 864,
+      "method": "POST",
+      "path": "/attendance/leave-quotas/calculate-annual",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "leave:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "monthly_report",
+      "line": 911,
+      "method": "GET",
+      "path": "/attendance/monthly-report",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "generate_monthly_report",
+      "line": 993,
+      "method": "POST",
+      "path": "/attendance/monthly-report/generate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "list_overtime_rules",
+      "line": 1290,
+      "method": "GET",
+      "path": "/attendance/overtime-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "create_overtime_rule",
+      "line": 1300,
+      "method": "POST",
+      "path": "/attendance/overtime-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "update_overtime_rule",
+      "line": 1325,
+      "method": "PUT",
+      "path": "/attendance/overtime-rules/{rule_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "disable_overtime_rule",
+      "line": 1356,
+      "method": "DELETE",
+      "path": "/attendance/overtime-rules/{rule_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "enable_overtime_rule",
+      "line": 1370,
+      "method": "POST",
+      "path": "/attendance/overtime-rules/{rule_id}/enable",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "weekly_warnings",
+      "line": 1387,
+      "method": "GET",
+      "path": "/attendance/schedule/weekly-warnings",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access",
+        "verify_scope"
+      ]
+    },
+    {
+      "module": "attendance_schedule",
+      "function": "period_warnings",
+      "line": 1411,
+      "method": "GET",
+      "path": "/attendance/schedule/period-warnings",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access",
+        "verify_scope"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "selector_options",
+      "line": 37,
+      "method": "GET",
+      "path": "/selector-options",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read",
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "public_outing_preview",
+      "line": 68,
+      "method": "POST",
+      "path": "/public-outing-preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "specialist_candidates",
+      "line": 85,
+      "method": "GET",
+      "path": "/specialist-candidates",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_capabilities",
+      "line": 113,
+      "method": "GET",
+      "path": "/capabilities",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read",
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_calendars",
+      "line": 149,
+      "method": "GET",
+      "path": "/calendars",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_calendar",
+      "line": 156,
+      "method": "POST",
+      "path": "/calendars",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_calendar",
+      "line": 182,
+      "method": "PUT",
+      "path": "/calendars/{cal_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_punch_methods",
+      "line": 226,
+      "method": "GET",
+      "path": "/punch-methods",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_punch_method",
+      "line": 241,
+      "method": "POST",
+      "path": "/punch-methods",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_punch_method",
+      "line": 260,
+      "method": "PUT",
+      "path": "/punch-methods/{pm_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_groups",
+      "line": 307,
+      "method": "GET",
+      "path": "/groups",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "visible_settings"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_group",
+      "line": 348,
+      "method": "POST",
+      "path": "/groups",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_group",
+      "line": 376,
+      "method": "PUT",
+      "path": "/groups/{group_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_makeup_rules",
+      "line": 436,
+      "method": "GET",
+      "path": "/makeup-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "visible_settings"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_makeup_rule",
+      "line": 459,
+      "method": "POST",
+      "path": "/makeup-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_makeup_rule",
+      "line": 489,
+      "method": "PUT",
+      "path": "/makeup-rules/{rule_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "employee_access",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_periods",
+      "line": 552,
+      "method": "GET",
+      "path": "/periods",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "visible_settings"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_period",
+      "line": 571,
+      "method": "POST",
+      "path": "/periods",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_period",
+      "line": 594,
+      "method": "PUT",
+      "path": "/periods/{period_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "lock_period",
+      "line": 625,
+      "method": "POST",
+      "path": "/periods/{period_id}/lock",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "unlock_period",
+      "line": 643,
+      "method": "POST",
+      "path": "/periods/{period_id}/unlock",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_alert_rules",
+      "line": 680,
+      "method": "GET",
+      "path": "/alert-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_alert_rule",
+      "line": 693,
+      "method": "POST",
+      "path": "/alert-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_alert_rule",
+      "line": 710,
+      "method": "PUT",
+      "path": "/alert-rules/{rule_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_compliances",
+      "line": 762,
+      "method": "GET",
+      "path": "/compliances",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "visible_settings"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_compliance",
+      "line": 785,
+      "method": "POST",
+      "path": "/compliances",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_compliance",
+      "line": 813,
+      "method": "PUT",
+      "path": "/compliances/{rule_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_exempts",
+      "line": 853,
+      "method": "GET",
+      "path": "/exempts",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "visible_settings"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_exempt",
+      "line": 871,
+      "method": "POST",
+      "path": "/exempts",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_exempt",
+      "line": 891,
+      "method": "PUT",
+      "path": "/exempts/{exempt_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "delete_exempt",
+      "line": 922,
+      "method": "DELETE",
+      "path": "/exempts/{exempt_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_comprehensive_hours",
+      "line": 987,
+      "method": "GET",
+      "path": "/comprehensive-hours",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "visible_settings"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_comprehensive_hours",
+      "line": 997,
+      "method": "POST",
+      "path": "/comprehensive-hours",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_comprehensive_hours",
+      "line": 1028,
+      "method": "PUT",
+      "path": "/comprehensive-hours/{rule_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "enable_comprehensive_hours",
+      "line": 1062,
+      "method": "POST",
+      "path": "/comprehensive-hours/{rule_id}/enable",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "list_outing_rules",
+      "line": 1103,
+      "method": "GET",
+      "path": "/outing-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_read",
+        "visible_settings"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "create_outing_rule",
+      "line": 1111,
+      "method": "POST",
+      "path": "/outing-rules",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write"
+      ]
+    },
+    {
+      "module": "attendance_settings",
+      "function": "update_outing_rule",
+      "line": 1132,
+      "method": "PUT",
+      "path": "/outing-rules/{rule_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_write",
+        "require_settings_access"
+      ]
+    },
+    {
+      "module": "auth",
+      "function": "login",
+      "line": 83,
+      "method": "POST",
+      "path": "/login",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "scopes_for_roles"
+      ]
+    },
+    {
+      "module": "auth",
+      "function": "logout",
+      "line": 208,
+      "method": "POST",
+      "path": "/logout",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "change_password",
+      "line": 219,
+      "method": "POST",
+      "path": "/change-password",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "auth",
+      "function": "me",
+      "line": 253,
+      "method": "GET",
+      "path": "/me",
+      "principal_arguments": [],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "day_policies",
+      "function": "catalog",
+      "line": 17,
+      "method": "GET",
+      "path": "/catalog",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate",
+        "attendance:read",
+        "attendance:write",
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "day_policies",
+      "function": "listing",
+      "line": 24,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "day_policies",
+      "function": "save",
+      "line": 55,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "day_policies",
+      "function": "action",
+      "line": 68,
+      "method": "POST",
+      "path": "/{version_id}/{kind}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "day_policies",
+      "function": "preview",
+      "line": 82,
+      "method": "POST",
+      "path": "/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_attendance_summary",
+      "line": 118,
+      "method": "GET",
+      "path": "/attendance/summary",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_makeup_hints",
+      "line": 194,
+      "method": "GET",
+      "path": "/makeup-hints",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "create_request",
+      "line": 273,
+      "method": "POST",
+      "path": "/requests",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_requests",
+      "line": 396,
+      "method": "GET",
+      "path": "/requests",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_requests_page",
+      "line": 409,
+      "method": "GET",
+      "path": "/requests/page",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_request_detail",
+      "line": 448,
+      "method": "GET",
+      "path": "/requests/{instance_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_todo",
+      "line": 486,
+      "method": "GET",
+      "path": "/todo",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "employee",
+      "function": "act_on_todo",
+      "line": 541,
+      "method": "POST",
+      "path": "/todo/{node_id}/act",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "employee",
+      "function": "withdraw_request",
+      "line": 685,
+      "method": "POST",
+      "path": "/requests/{instance_id}/withdraw",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "urge_request",
+      "line": 732,
+      "method": "POST",
+      "path": "/requests/{instance_id}/urge",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "resubmit_request",
+      "line": 773,
+      "method": "POST",
+      "path": "/requests/{instance_id}/resubmit",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_contracts",
+      "line": 920,
+      "method": "GET",
+      "path": "/contracts",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_training",
+      "line": 942,
+      "method": "GET",
+      "path": "/training",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "training_catalog",
+      "line": 963,
+      "method": "GET",
+      "path": "/training/catalog",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "self_enroll",
+      "line": 1025,
+      "method": "POST",
+      "path": "/training/catalog/{plan_id}/self-enroll",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "get_my_exam",
+      "line": 1080,
+      "method": "GET",
+      "path": "/training/catalog/{plan_id}/exam",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "submit_my_exam",
+      "line": 1167,
+      "method": "POST",
+      "path": "/training/catalog/{plan_id}/exam/submit",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "portal:access"
+      ],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "employee",
+      "function": "my_public_outing_source",
+      "line": 1272,
+      "method": "GET",
+      "path": "/requests/{instance_id}/public-outing-source",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_employee"
+      ]
+    },
+    {
+      "module": "exempt_execution",
+      "function": "listing",
+      "line": 33,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "exempt_execution",
+      "function": "create",
+      "line": 41,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "exempt_execution",
+      "function": "action",
+      "line": 49,
+      "method": "POST",
+      "path": "/{version_id}/actions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "exempt_versions",
+      "function": "listing",
+      "line": 26,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "exempt_versions",
+      "function": "source",
+      "line": 31,
+      "method": "GET",
+      "path": "/sources/{source_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "exempt_versions",
+      "function": "create",
+      "line": 57,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "exempt_versions",
+      "function": "full_preview",
+      "line": 75,
+      "method": "POST",
+      "path": "/full-preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "list_business_types",
+      "line": 76,
+      "method": "GET",
+      "path": "/business-types",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_read"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "list_templates",
+      "line": 86,
+      "method": "GET",
+      "path": "/templates",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_read"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "create_template",
+      "line": 115,
+      "method": "POST",
+      "path": "/templates",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "get_template",
+      "line": 177,
+      "method": "GET",
+      "path": "/templates/{template_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_read"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "update_template",
+      "line": 207,
+      "method": "PUT",
+      "path": "/templates/{template_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "validate_template",
+      "line": 256,
+      "method": "POST",
+      "path": "/templates/{template_id}/validate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "publish_template",
+      "line": 280,
+      "method": "POST",
+      "path": "/templates/{template_id}/publish",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "delete_template",
+      "line": 326,
+      "method": "DELETE",
+      "path": "/templates/{template_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "list_instances",
+      "line": 355,
+      "method": "GET",
+      "path": "/instances",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_instance_scope",
+        "_require_flow_read",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "terminate_instance",
+      "line": 422,
+      "method": "POST",
+      "path": "/instances/{instance_id}/terminate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_instance_scope",
+        "_require_flow_write",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "flow",
+      "function": "designer_options",
+      "line": 469,
+      "method": "GET",
+      "path": "/designer-options",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_flow_write"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "list_positions",
+      "line": 171,
+      "method": "GET",
+      "path": "/hr/positions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "hr",
+      "function": "create_position",
+      "line": 185,
+      "method": "POST",
+      "path": "/hr/positions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "roster",
+      "line": 210,
+      "method": "GET",
+      "path": "/hr/roster",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "create_employee",
+      "line": 350,
+      "method": "POST",
+      "path": "/hr/employees",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "employee_detail",
+      "line": 401,
+      "method": "GET",
+      "path": "/hr/employees/{employee_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "upsert_profile",
+      "line": 478,
+      "method": "PUT",
+      "path": "/hr/employees/{employee_id}/profile",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "employee_lifecycle",
+      "line": 504,
+      "method": "POST",
+      "path": "/hr/employees/{employee_id}/lifecycle",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "list_expiring_contracts",
+      "line": 566,
+      "method": "GET",
+      "path": "/hr/contracts/expiring",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "create_contract",
+      "line": 613,
+      "method": "POST",
+      "path": "/hr/contracts",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "list_contracts",
+      "line": 657,
+      "method": "GET",
+      "path": "/hr/contracts",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "update_contract",
+      "line": 732,
+      "method": "PUT",
+      "path": "/hr/contracts/{contract_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "renew_contract",
+      "line": 770,
+      "method": "POST",
+      "path": "/hr/contracts/{contract_id}/renew",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "terminate_contract",
+      "line": 826,
+      "method": "POST",
+      "path": "/hr/contracts/{contract_id}/terminate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "hr",
+      "function": "upsert_salary_profile",
+      "line": 853,
+      "method": "PUT",
+      "path": "/hr/employees/{employee_id}/salary-profile",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "salary:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "insurance",
+      "function": "list_policies",
+      "line": 66,
+      "method": "GET",
+      "path": "/insurance/policies",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "create_policy",
+      "line": 103,
+      "method": "POST",
+      "path": "/insurance/policies",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "update_policy",
+      "line": 189,
+      "method": "PUT",
+      "path": "/insurance/policies/{policy_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "delete_policy",
+      "line": 252,
+      "method": "DELETE",
+      "path": "/insurance/policies/{policy_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "insurance",
+      "function": "list_enrollments",
+      "line": 283,
+      "method": "GET",
+      "path": "/insurance/enrollments",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "insurance",
+      "function": "create_enrollment",
+      "line": 321,
+      "method": "POST",
+      "path": "/insurance/enrollments",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "insurance",
+      "function": "close_enrollment",
+      "line": 372,
+      "method": "POST",
+      "path": "/insurance/enrollments/{enrollment_id}/close",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "insurance",
+      "function": "preview_month",
+      "line": 401,
+      "method": "POST",
+      "path": "/insurance/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "insurance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "list_departments",
+      "line": 77,
+      "method": "GET",
+      "path": "/departments",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "department:read"
+      ],
+      "scope_or_auth_helpers": [
+        "visible_departments"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "create_department",
+      "line": 97,
+      "method": "POST",
+      "path": "/departments",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "department:create"
+      ],
+      "scope_or_auth_helpers": [
+        "visible_departments"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "update_department",
+      "line": 135,
+      "method": "PATCH",
+      "path": "/departments/{department_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "department:update"
+      ],
+      "scope_or_auth_helpers": [
+        "visible_departments"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "list_employees",
+      "line": 209,
+      "method": "GET",
+      "path": "/employees",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "get_employee",
+      "line": 259,
+      "method": "GET",
+      "path": "/employees/{employee_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "employee:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "org",
+      "function": "staff_options",
+      "line": 284,
+      "method": "GET",
+      "path": "/staff-options/{purpose}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "outing_execution",
+      "function": "listing",
+      "line": 33,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "outing_execution",
+      "function": "create",
+      "line": 41,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "outing_execution",
+      "function": "action",
+      "line": 49,
+      "method": "POST",
+      "path": "/{version_id}/actions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "outing_execution",
+      "function": "punch_overlap",
+      "line": 69,
+      "method": "POST",
+      "path": "/punch-overlap-preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "overtime_cap",
+      "function": "listing",
+      "line": 41,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "overtime_cap",
+      "function": "preview",
+      "line": 57,
+      "method": "POST",
+      "path": "/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "overtime_cap",
+      "function": "create",
+      "line": 67,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "overtime_cap",
+      "function": "version_preview",
+      "line": 84,
+      "method": "POST",
+      "path": "/{version_id}/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "overtime_cap",
+      "function": "action",
+      "line": 99,
+      "method": "POST",
+      "path": "/{version_id}/action",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "overtime_cap_preview",
+      "function": "preview",
+      "line": 26,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "list_schemes",
+      "line": 94,
+      "method": "GET",
+      "path": "/payroll/schemes",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "list_scheme_items",
+      "line": 114,
+      "method": "GET",
+      "path": "/payroll/schemes/{scheme_id}/items",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "validate_scheme",
+      "line": 138,
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/validate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "publish_scheme",
+      "line": 206,
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/publish",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "unpublish_scheme",
+      "line": 273,
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/unpublish",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "create_scheme",
+      "line": 332,
+      "method": "POST",
+      "path": "/payroll/schemes",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "create_salary_item",
+      "line": 366,
+      "method": "POST",
+      "path": "/payroll/schemes/{scheme_id}/items",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "variable_catalog",
+      "line": 523,
+      "method": "GET",
+      "path": "/payroll/variable-catalog",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "update_salary_item",
+      "line": 531,
+      "method": "PUT",
+      "path": "/payroll/schemes/{scheme_id}/items/{item_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "delete_salary_item",
+      "line": 591,
+      "method": "DELETE",
+      "path": "/payroll/schemes/{scheme_id}/items/{item_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll",
+      "function": "calculate",
+      "line": 632,
+      "method": "POST",
+      "path": "/payroll/calculate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "_accessible_task",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "lock_task",
+      "line": 997,
+      "method": "POST",
+      "path": "/payroll/tasks/{task_id}/lock",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:lock"
+      ],
+      "scope_or_auth_helpers": [
+        "_accessible_task",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "create_adjustment",
+      "line": 1091,
+      "method": "POST",
+      "path": "/payroll/details/{detail_id}/adjustments",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:adjust"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "get_detail",
+      "line": 1140,
+      "method": "GET",
+      "path": "/payroll/details/{detail_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "list_tasks",
+      "line": 1200,
+      "method": "GET",
+      "path": "/payroll/tasks",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "issue_payslip",
+      "line": 1263,
+      "method": "POST",
+      "path": "/payroll/details/{detail_id}/payslip",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:issue_payslip"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "issue_task_payslips",
+      "line": 1313,
+      "method": "POST",
+      "path": "/payroll/tasks/{task_id}/issue-payslips",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:issue_payslip"
+      ],
+      "scope_or_auth_helpers": [
+        "_accessible_task",
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "my_payslips",
+      "line": 1375,
+      "method": "GET",
+      "path": "/payroll/my/payslips",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_payslip_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "my_payslip_detail",
+      "line": 1422,
+      "method": "GET",
+      "path": "/payroll/my/payslips/{detail_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_payslip_access"
+      ]
+    },
+    {
+      "module": "payroll",
+      "function": "acknowledge_payslip",
+      "line": 1489,
+      "method": "POST",
+      "path": "/payroll/my/payslips/{detail_id}/acknowledge",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_payslip_access"
+      ]
+    },
+    {
+      "module": "payroll_tax",
+      "function": "policies",
+      "line": 48,
+      "method": "GET",
+      "path": "/policies",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll_tax",
+      "function": "create_policy",
+      "line": 56,
+      "method": "POST",
+      "path": "/policies",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "payroll_tax",
+      "function": "inputs",
+      "line": 66,
+      "method": "GET",
+      "path": "/inputs",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll_tax",
+      "function": "create_input",
+      "line": 82,
+      "method": "POST",
+      "path": "/inputs",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "payroll_tax",
+      "function": "employee_basis",
+      "line": 103,
+      "method": "GET",
+      "path": "/employees/{employee_id}/basis",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "payroll:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "public_attendance",
+      "function": "listing",
+      "line": 43,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "public_attendance",
+      "function": "create",
+      "line": 53,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "public_attendance",
+      "function": "action",
+      "line": 63,
+      "method": "POST",
+      "path": "/{version_id}/actions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "public_outing_versions",
+      "function": "listing",
+      "line": 28,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "public_outing_versions",
+      "function": "source",
+      "line": 33,
+      "method": "GET",
+      "path": "/sources/{source_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "public_outing_versions",
+      "function": "create",
+      "line": 51,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "public_outing_versions",
+      "function": "preview",
+      "line": 75,
+      "method": "POST",
+      "path": "/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "public_outing_versions",
+      "function": "trip_preview",
+      "line": 79,
+      "method": "POST",
+      "path": "/trip-preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "public_outing_versions",
+      "function": "minute_trial",
+      "line": 87,
+      "method": "POST",
+      "path": "/minute-trial",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_permission_catalog",
+      "line": 134,
+      "method": "GET",
+      "path": "/rbac/permissions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_roles",
+      "line": 152,
+      "method": "GET",
+      "path": "/rbac/roles",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "create_role",
+      "line": 202,
+      "method": "POST",
+      "path": "/rbac/roles",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac",
+        "_validate_scope_departments"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "update_role",
+      "line": 239,
+      "method": "PATCH",
+      "path": "/rbac/roles/{role_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac",
+        "_validate_scope_departments"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "grant_role_permissions",
+      "line": 294,
+      "method": "POST",
+      "path": "/rbac/roles/{role_id}/permissions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_users",
+      "line": 339,
+      "method": "GET",
+      "path": "/rbac/users",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "create_user",
+      "line": 422,
+      "method": "POST",
+      "path": "/rbac/users",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "update_user",
+      "line": 466,
+      "method": "PATCH",
+      "path": "/rbac/users/{user_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "match_employee_accounts",
+      "line": 529,
+      "method": "POST",
+      "path": "/rbac/users/match-employees",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "list_data_scopes",
+      "line": 586,
+      "method": "GET",
+      "path": "/rbac/data-scopes",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "account_employee_options",
+      "line": 608,
+      "method": "GET",
+      "path": "/rbac/employees",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rbac",
+      "function": "role_department_options",
+      "line": 618,
+      "method": "GET",
+      "path": "/rbac/departments",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "_require_rbac"
+      ]
+    },
+    {
+      "module": "rule_versions",
+      "function": "list_versions",
+      "line": 32,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "rule_versions",
+      "function": "source_digest",
+      "line": 39,
+      "method": "GET",
+      "path": "/sources/{source_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "rule_versions",
+      "function": "create_version",
+      "line": 54,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "rule_versions",
+      "function": "preview",
+      "line": 71,
+      "method": "POST",
+      "path": "/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "rule_versions",
+      "function": "execution",
+      "line": 96,
+      "method": "POST",
+      "path": "/{version_id}/execution/{action}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_calendar",
+      "function": "listing",
+      "line": 75,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_calendar",
+      "function": "preview",
+      "line": 83,
+      "method": "POST",
+      "path": "/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_calendar",
+      "function": "create",
+      "line": 91,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_calendar",
+      "function": "saved_preview",
+      "line": 107,
+      "method": "GET",
+      "path": "/{version_id}/preview",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_calendar",
+      "function": "action",
+      "line": 123,
+      "method": "POST",
+      "path": "/{version_id}/action",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_edit",
+      "function": "listing",
+      "line": 43,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_edit",
+      "function": "source",
+      "line": 51,
+      "method": "GET",
+      "path": "/sources/{source_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_edit",
+      "function": "create",
+      "line": 67,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_edit",
+      "function": "action",
+      "line": 99,
+      "method": "POST",
+      "path": "/{version_id}/action",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_overlap",
+      "function": "listing",
+      "line": 38,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_overlap",
+      "function": "source",
+      "line": 46,
+      "method": "GET",
+      "path": "/sources/{source_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_overlap",
+      "function": "create",
+      "line": 62,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_overlap",
+      "function": "action",
+      "line": 92,
+      "method": "POST",
+      "path": "/{version_id}/action",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_period",
+      "function": "listing",
+      "line": 42,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_period",
+      "function": "source",
+      "line": 50,
+      "method": "GET",
+      "path": "/sources/{source_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_period",
+      "function": "period_source",
+      "line": 59,
+      "method": "GET",
+      "path": "/periods/{period_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_period",
+      "function": "create",
+      "line": 78,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_period",
+      "function": "action",
+      "line": 121,
+      "method": "POST",
+      "path": "/{version_id}/action",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_week",
+      "function": "listing",
+      "line": 40,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_week",
+      "function": "source",
+      "line": 48,
+      "method": "GET",
+      "path": "/sources/{source_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_week",
+      "function": "create",
+      "line": 64,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "schedule_week",
+      "function": "action",
+      "line": 98,
+      "method": "POST",
+      "path": "/{version_id}/action",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "list_shifts",
+      "line": 131,
+      "method": "GET",
+      "path": "/attendance/shifts",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "scheduling",
+      "function": "create_shift",
+      "line": 141,
+      "method": "POST",
+      "path": "/attendance/shifts",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "scheduling",
+      "function": "update_shift",
+      "line": 244,
+      "method": "PUT",
+      "path": "/attendance/shifts/{shift_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "scheduling",
+      "function": "delete_shift",
+      "line": 252,
+      "method": "DELETE",
+      "path": "/attendance/shifts/{shift_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "scheduling",
+      "function": "enable_shift",
+      "line": 279,
+      "method": "POST",
+      "path": "/attendance/shifts/{shift_id}/enable",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "scheduling",
+      "function": "recalculate",
+      "line": 317,
+      "method": "POST",
+      "path": "/attendance/calculate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access",
+        "required_schedule_gaps"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "list_daily",
+      "line": 599,
+      "method": "GET",
+      "path": "/attendance/daily",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "list_all_records",
+      "line": 665,
+      "method": "GET",
+      "path": "/attendance/records",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "list_special_records",
+      "line": 780,
+      "method": "GET",
+      "path": "/attendance/special-records",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "daily_record_detail",
+      "line": 841,
+      "method": "GET",
+      "path": "/attendance/records/{record_id}/detail",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read",
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "recalculation_status",
+      "line": 1000,
+      "method": "GET",
+      "path": "/attendance/recalculation-status",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "overtime_source",
+      "line": 1022,
+      "method": "GET",
+      "path": "/attendance/overtime-records/{record_id}/source",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read",
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "revoke_makeup_punch",
+      "line": 1047,
+      "method": "POST",
+      "path": "/attendance/punch-records/{record_id}/revoke-makeup",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "cancel_overtime",
+      "line": 1069,
+      "method": "POST",
+      "path": "/attendance/overtime-records/{record_id}/cancel",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "public_outing_source",
+      "line": 1086,
+      "method": "GET",
+      "path": "/attendance/public-outing-records/{record_id}/source",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:read",
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "scheduling",
+      "function": "cancel_public_outing",
+      "line": 1097,
+      "method": "POST",
+      "path": "/attendance/public-outing-records/{record_id}/cancel",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "list_courses",
+      "line": 94,
+      "method": "GET",
+      "path": "/training/courses",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "list_plans",
+      "line": 110,
+      "method": "GET",
+      "path": "/training/plans",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "create_course",
+      "line": 161,
+      "method": "POST",
+      "path": "/training/courses",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "publish_course",
+      "line": 183,
+      "method": "POST",
+      "path": "/training/courses/{course_id}/publish",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_course",
+      "line": 228,
+      "method": "PUT",
+      "path": "/training/courses/{course_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "delete_course",
+      "line": 253,
+      "method": "DELETE",
+      "path": "/training/courses/{course_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_plan",
+      "line": 277,
+      "method": "PUT",
+      "path": "/training/plans/{plan_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "delete_plan",
+      "line": 302,
+      "method": "DELETE",
+      "path": "/training/plans/{plan_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_question",
+      "line": 327,
+      "method": "PUT",
+      "path": "/training/questions/{question_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "delete_question",
+      "line": 368,
+      "method": "DELETE",
+      "path": "/training/questions/{question_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "create_plan",
+      "line": 420,
+      "method": "POST",
+      "path": "/training/plans",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "publish_plan",
+      "line": 455,
+      "method": "POST",
+      "path": "/training/plans/{plan_id}/publish",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "enroll",
+      "line": 471,
+      "method": "POST",
+      "path": "/training/plans/{plan_id}/enroll",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "list_enrollments",
+      "line": 510,
+      "method": "GET",
+      "path": "/training/plans/{plan_id}/enrollments",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "record_result",
+      "line": 530,
+      "method": "POST",
+      "path": "/training/enrollments/{enrollment_id}/record",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": [
+        "employee_access"
+      ]
+    },
+    {
+      "module": "training",
+      "function": "create_question",
+      "line": 561,
+      "method": "POST",
+      "path": "/training/questions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "list_questions",
+      "line": 587,
+      "method": "GET",
+      "path": "/training/questions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "generate_paper_api",
+      "line": 627,
+      "method": "POST",
+      "path": "/training/papers/generate",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "create_paper_manual",
+      "line": 698,
+      "method": "POST",
+      "path": "/training/papers/manual",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "update_paper",
+      "line": 730,
+      "method": "PUT",
+      "path": "/training/papers/{paper_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "get_paper",
+      "line": 762,
+      "method": "GET",
+      "path": "/training/papers/{paper_id}",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "list_papers",
+      "line": 794,
+      "method": "GET",
+      "path": "/training/papers",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "set_plan_paper",
+      "line": 832,
+      "method": "PUT",
+      "path": "/training/plans/{plan_id}/paper",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:write"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "training",
+      "function": "get_plan_paper",
+      "line": 877,
+      "method": "GET",
+      "path": "/training/plans/{plan_id}/exam-paper",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "training:read"
+      ],
+      "scope_or_auth_helpers": []
+    },
+    {
+      "module": "trip_execution",
+      "function": "listing",
+      "line": 33,
+      "method": "GET",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "trip_execution",
+      "function": "create",
+      "line": 41,
+      "method": "POST",
+      "path": "",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    },
+    {
+      "module": "trip_execution",
+      "function": "action",
+      "line": 49,
+      "method": "POST",
+      "path": "/{version_id}/actions",
+      "principal_arguments": [
+        "principal"
+      ],
+      "direct_permission_strings": [
+        "attendance:calculate"
+      ],
+      "scope_or_auth_helpers": [
+        "require_manager"
+      ]
+    }
+  ]
+}

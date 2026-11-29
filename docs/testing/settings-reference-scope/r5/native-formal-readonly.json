@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "native_browser": "Safari",
+  "formal_url": "http://47.103.70.98:8080",
+  "fresh_admin_and_employee_login": true,
+  "source_reload_before_login": true,
+  "first_old_cached_page_not_counted": true,
+  "admin_lock_and_rule_entries_visible": true,
+  "employee_lock_and_rule_write_entries_hidden": true,
+  "employee_plain_company_scope_notice": true,
+  "employee_own_original_12_requests_visible": true,
+  "employee_original_payslip_visible": true,
+  "payslip_acknowledgment_not_clicked": true,
+  "both_actual_size_disabled_100_percent": true,
+  "formal_readonly_only": true,
+  "all_103_tables_unchanged_during_browser_phase": true,
+  "original_102_business_tables_preserved_across_migration": true,
+  "raw_screenshots_local_only": true,
+  "all_project_acceptance": false
+}

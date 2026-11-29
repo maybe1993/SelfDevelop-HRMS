@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "formal_service_not_switched": true,
+  "source_files": 484,
+  "previous_source_files": 466,
+  "backend_full_each_mode": [
+    2162,
+    2162
+  ],
+  "backend_specific_each_mode": [
+    45,
+    45
+  ],
+  "frontend_full_files": 62,
+  "frontend_full_tests": 606,
+  "existing_source_edits_preserved": true,
+  "fresh_source_config_database_backups": true,
+  "rollback_guards_same_as_verified_r6": true,
+  "formal_tables": 103
+}

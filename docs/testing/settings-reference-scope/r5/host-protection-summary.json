@@ -1,0 +1,17 @@
+{
+  "status": "LIMITED_SCOPE_VERIFIED",
+  "first_check_exit": 1,
+  "first_check_reason": "Candidate directory 755 within an already protected 700 parent",
+  "parent_backup_directory_originally_admin_only": true,
+  "candidate_directory_before": "0o755",
+  "candidate_directory_after": "0o700",
+  "formal_env_admin_only": true,
+  "formal_health": {
+    "healthz": "200",
+    "readyz": "200"
+  },
+  "internal_services_no_published_host_ports": true,
+  "formal_business_not_changed": true,
+  "ssh_policy_and_historical_credential_review_pending": true,
+  "authentication_firewall_other_applications_and_running_tests_not_changed": true
+}

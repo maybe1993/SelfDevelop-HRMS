@@ -15,7 +15,7 @@
 | SEC-01 | [角色权限](../../apps/api/app/api/rbac.py)、[人员范围](../../apps/api/app/services/employee_access.py)、[页面权限](../../apps/web/src/utils/role-access.ts) | [角色体系交付](../operations/role-system-2026-11-27.md)和[配置说明](../operations/role-permissions-guide.md)；另发现公司级考勤入口前端缺人员范围能力，部门经办可能见到服务端会拒绝的按钮，须随统一锁定表单补齐并清理角色范围变化后的旧核对，不能只靠接口拒绝。真实使用验收仍未完成。 |
 | SEC-02 | [改密页面](../../apps/web/src/pages/ChangePasswordPage.tsx)、[登录接口](../../apps/api/app/api/auth.py) | [登录保护记录](../operations/hs02-login-security-completion-2026-10-29.md)；真实浏览器改密的最后输入和提交需用户亲自完成，不能用接口结果替代。 |
 | SEC-03 | [外部导入](../../apps/api/app/services/attendance_import.py) | [外部导入检查](../operations/hs03-external-import-2026-10-29.md)；仍缺指定外部系统、批准使用的测试资料及双侧对账。 |
-| SEC-04 | [工资锁定](../../apps/api/app/api/payroll.py)、[独立事务测试](../../apps/api/tests/test_payroll_transactions.py) | [本轮事务记录](../operations/payroll-transactions-2026-11-28.md)；旧镜像专项及完整检查与新个税候选分开记录，新候选仍验证中。 |
+| SEC-04 | [工资锁定](../../apps/api/app/api/payroll.py)、[独立事务测试](../../apps/api/tests/test_payroll_transactions.py) | [本轮事务记录](../operations/payroll-transactions-2026-11-28.md)；旧镜像记录保留；R5同一镜像完整两模式各2162，另做独立并发各7项、6次真实等待及失败回滚通过，见[本版证据](../testing/settings-reference-scope/r5/payroll-concurrency-verification.json)。工资全业务及规模验收另列。 |
 | SEC-05 | [发布脚本](../../infra/scripts/deploy.sh)、[登录接口](../../apps/api/app/api/auth.py) | 历史凭据失效及服务器访问方式需有实际证据；文档和报告不保存口令。本轮未更改正式认证方式。 |
 
 ## 考勤、申请与额度

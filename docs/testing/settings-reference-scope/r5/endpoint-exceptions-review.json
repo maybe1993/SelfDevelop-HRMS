@@ -1,0 +1,30 @@
+{
+  "status": "STATIC_REVIEW",
+  "candidate": "settings-final-684ce64-20261129-r5",
+  "endpoint_inventory_count": 274,
+  "explicit_principal_endpoints": 269,
+  "exceptions_reviewed": [
+    {
+      "function": "auth.login",
+      "protection": "账号口令、失败次数限制；不依赖已有登录"
+    },
+    {
+      "function": "auth.logout",
+      "protection": "只撤销请求自身Cookie指向的会话并清除自身Cookie；受写请求来源检查"
+    },
+    {
+      "function": "auth.change_password",
+      "protection": "current_login校验和加锁，核对原密码，改后撤销全部旧登录"
+    },
+    {
+      "function": "auth.me",
+      "protection": "current_login核对当前登录；待首次改密时不开放业务权限"
+    },
+    {
+      "function": "attendance.external_import_punches",
+      "protection": "默认关闭，来源和密钥编号匹配，校验时间和正文签名，拒绝混用浏览器身份"
+    }
+  ],
+  "dynamic_checks": "同一R5后台完整两配置各2162通过，含登录、来源检查、外部报送和角色范围用例；实际公司外部联调未完成",
+  "all_system_permission_acceptance": false
+}

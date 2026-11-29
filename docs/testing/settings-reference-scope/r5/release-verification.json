@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "scope": "LIMITED-SCOPE",
+  "version": "settings-final-684ce64-20261129-r5",
+  "source_revision": "684ce64119dc58faedd8e03ff6ed1fcc3b7bd3e2",
+  "source_files": 484,
+  "migration": "0049_lock_closing_basis",
+  "deployed": true,
+  "backend_full_each_mode": [
+    2162,
+    2162
+  ],
+  "backend_specific_each_mode": [
+    45,
+    45
+  ],
+  "frontend_full_files": 62,
+  "frontend_full_tests": 606,
+  "frontend_specific_tests": 134,
+  "static_files_match": 5,
+  "native_isolated_role_scope_and_form_checks": true,
+  "native_formal_admin_employee_fresh_login_readonly": true,
+  "formal_103_tables_checked": true,
+  "original_business_tables_unchanged": 102,
+  "only_migration_marker_changed": true,
+  "new_fields_all_null": true,
+  "original_pending_recalculation": 213,
+  "original_wages_and_tax_unchanged": true,
+  "temporary_services_removed": 6,
+  "temporary_networks_removed": 2,
+  "original_failures_preserved": true,
+  "payroll_concurrency_each_mode": [
+    7,
+    7
+  ],
+  "piecework_rule_confirmed_but_not_implemented": true,
+  "all_project_acceptance": false,
+  "overall_goal_status": "active",
+  "h204_status": "PARTIAL",
+  "checked_at_utc": "2026-11-29T11:21:22.302861+00:00"
+}

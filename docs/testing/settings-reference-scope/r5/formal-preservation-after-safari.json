@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "stage": "after-safari",
+  "original_tables": 103,
+  "unchanged_original_field_tables": 102,
+  "only_migration_marker_changed": true,
+  "all_four_new_fields_null": true,
+  "no_new_tables": true,
+  "login_timestamps_excluded_only": true,
+  "migration": "0049_lock_closing_basis",
+  "no_formal_recalculation_or_lock_or_unlock": true,
+  "source_files_checked": 484,
+  "live_images_match_verified": true,
+  "live_static_files_match_tested": 5,
+  "original_pending_recalculation_retained": 213,
+  "accounts_roles_passwords_attendance_months_wages_and_tax_preserved": true,
+  "formal_services_healthy": true,
+  "other_application_running": true
+}
