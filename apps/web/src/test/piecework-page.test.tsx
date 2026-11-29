@@ -30,6 +30,7 @@ async function ready(user:CurrentUser){ const view=render(page(user));await scre
 
 it.each([undefined,null,who([]),who(['payroll:write']),who(['payroll:read'])])('未开通计件功能时不读取资料：%s',user=>{
   render(page(user));expect(screen.getByTestId('forbidden-state')).toBeInTheDocument();expect(api.get).not.toHaveBeenCalled();expect(api.post).not.toHaveBeenCalled()
+  expect(screen.getByText('需要开通：计件资料的查看权限')).toBeInTheDocument()
 })
 it('只读可查看明细，不显示录入导入审核，也不请求维护名单',async()=>{
   await ready(who([READ]));expect(screen.queryByRole('button',{name:'录入计件资料'})).not.toBeInTheDocument()

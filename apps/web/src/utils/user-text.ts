@@ -8,6 +8,12 @@ const PERMISSION_GROUPS: Record<string, string> = {
 
 export function permissionText(code?: string): string {
   if (!code) return '这项功能'
+  const piecework: Record<string, string> = {
+    'payroll:piecework_read': '计件资料的查看权限',
+    'payroll:piecework_write': '计件资料的录入权限',
+    'payroll:piecework_review': '计件资料的审核权限',
+  }
+  if (piecework[code]) return piecework[code]
   const [group, action] = code.split(':')
   const name = PERMISSION_GROUPS[group]
   if (!name) return '这项功能'
