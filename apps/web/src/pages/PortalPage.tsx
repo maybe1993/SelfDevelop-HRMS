@@ -25,7 +25,7 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { newRequestId } from '../utils/request-id'
 import {
-  portalApi, makeupTargetText,
+  portalApi,
   type MakeupHints,
   type MyAttendanceSummary,
   type MyContract,
@@ -40,7 +40,8 @@ import {
 } from '../api/payroll'
 import { insuranceApi } from '../api/insurance'
 import { ErrorState, PageHeader } from '../components/States'
-import { RoleAccessProvider } from '../components/RoleAccess'
+import { RoleAccessProvider, useRoleConfirm } from '../components/RoleAccess'
+import { ApprovalContent } from '../components/ApprovalContent'
 import type { CurrentUser } from '../api/client'
 
 const { Text, Title } = Typography
@@ -152,6 +153,9 @@ function PortalContent() {
   const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
   const [att, setAtt] = useState<MyAttendanceSummary | null>(null)
   const [todos, setTodos] = useState<TodoItem[]>([])
+  const latestTodos = useRef(todos); latestTodos.current = todos
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const [requests, setRequests] = useState<MyRequest[]>([])
   const [requestPage, setRequestPage] = useState(1)
   const [requestTotal, setRequestTotal] = useState(0)
@@ -214,7 +218,8 @@ function PortalContent() {
   const makeupHints = useMakeupHints(applyModal && applyType === 'punch_correction')
   const correctingPunch = applyType === 'punch_correction' && (punchType === 'correct_in' || punchType === 'correct_out')
   const bothPunches = punchType === 'both' && makeupHints.hints?.allow_both === true
-  const { message: toast, modal } = App.useApp()
+  const { message: toast } = App.useApp()
+  const confirmations = useRoleConfirm()
 
   /* W14 反馈⑩：预取考试状态（在 catalog 加载后调用） */
   const prefetchExamStates = useCallback(async (planIds: number[]) => {
@@ -426,8 +431,9 @@ function PortalContent() {
   }
 
   const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
+    if (latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
     let comment = ''
-    modal.confirm({
+    confirmations.confirm({
       title: action === 'approve' ? '通过该申请？' : '驳回该申请？',
       content: (
         <Input.TextArea
@@ -442,18 +448,20 @@ function PortalContent() {
       okText: action === 'approve' ? '通过' : '驳回',
       okButtonProps: { danger: action === 'reject' },
       onOk: async () => {
+        if (!alive.current || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
         setBusy(true)
         try {
           const res = await portalApi.actTodo(nodeId, {
             action,
             comment: comment || undefined,
           })
+          if (!alive.current) return
           toast.success(res.message)
           await load()
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : '操作失败')
+          if (alive.current) toast.error(e instanceof Error ? e.message : '操作失败')
         } finally {
-          setBusy(false)
+          if (alive.current) setBusy(false)
         }
       },
     })
@@ -494,26 +502,25 @@ function PortalContent() {
               ? ` · ${((t as unknown as { need_all_or?: string }).need_all_or === 'all' ? '会签' : '多人')}${(t as unknown as { group_pending?: number }).group_pending} 人待审`
               : ''}
           </Text>
-          {t.business_type === 'business_trip' && <Text type="secondary">目的地：{String(t.form?.destination ?? '待核对')}；{t.form?.time_mode === 'specified' ? `申报时段：${t.form.start_date} ${t.form.start_time} 至 ${t.form.end_date} ${t.form.end_time}（上海时间，单列分钟以日报核对为准）` : `旧单仅日期：${t.form?.start_date} 至 ${t.form?.end_date}；如需申报时刻请另发新单`}</Text>}
-          {t.business_type === 'makeup' && <Text type="secondary">{makeupTargetText(t.form)}</Text>}
+          <ApprovalContent item={t}/>
         </Space>
       ),
     },
     {
       title: '操作', width: 130,
-      render: (_, t) => (
+      render: (_, t) => t.can_act === true ? (
         <Space size={4}>
           <Button size="small" type="primary" icon={<CheckOutlined />}
                   onClick={() => actTodo(t.node_id, 'approve')}>通过</Button>
           <Button size="small" danger icon={<CloseOutlined />}
                   onClick={() => actTodo(t.node_id, 'reject')}>驳回</Button>
         </Space>
-      ),
+      ) : <Text type="secondary">需核对查看权限</Text>,
     },
   ]
 
   const withdrawReq = (r: MyRequest) => {
-    modal.confirm({
+    confirmations.confirm({
       title: '撤回该申请？',
       content: '仅限尚无审批人处理过的申请；撤回后可重新发起。',
       okText: '撤回',
@@ -541,7 +548,7 @@ function PortalContent() {
 
   const resubmitReq = (r: MyRequest) => {
     if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
-    modal.confirm({
+    confirmations.confirm({
       title: '重新提交该申请？',
       content: '按审批模板的驳回策略重新进入流程（表单内容不变）。',
       okText: '重新提交',

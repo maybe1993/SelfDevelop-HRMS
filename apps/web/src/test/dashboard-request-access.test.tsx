@@ -7,7 +7,7 @@ import { api, type CurrentUser } from '../api/client'
 import { portalApi, type TodoItem } from '../api/portal'
 
 const user=(id=3,permissions=['portal:access']):CurrentUser=>({user_id:id,username:'合成账号',employee_id:id,roles:['custom-role'],permissions})
-const todo=(kind='leave',title?:unknown):TodoItem=>({node_id:7,instance_id:9,business_type:kind,node_name:'合成审批',applicant_id:3,form:{title},submitted_at:null})
+const todo=(kind='leave',title?:unknown):TodoItem=>({node_id:7,instance_id:9,business_type:kind,node_name:'合成审批',applicant_id:3,can_act:true,form:{title},submitted_at:null})
 const view=(who=user())=><MemoryRouter><App><DashboardPage user={who}/></App></MemoryRouter>
 beforeEach(()=>{
  vi.spyOn(api,'get').mockResolvedValue([] as never)

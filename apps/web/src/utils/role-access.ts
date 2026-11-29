@@ -5,7 +5,7 @@ export function canAccess(user: CurrentUser | null | undefined, permission: stri
   return !!user && (user.is_super === true || user.permissions.includes(permission))
 }
 export function accessSignature(user: CurrentUser | null | undefined): string {
-  return JSON.stringify([user?.user_id ?? null, user?.is_super === true,
+  return JSON.stringify([user?.user_id ?? null, user?.employee_id ?? null, user?.is_super === true,
     [...(user?.roles ?? [])].sort(), [...(user?.permissions ?? [])].sort(), user?.data_scope_unrestricted === true,
     user?.field_visibility ?? {}])
 }

@@ -15,7 +15,8 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { orgApi } from '../api/client'
-import { makeupTargetText, portalApi, type TodoItem } from '../api/portal'
+import { portalApi, type TodoItem } from '../api/portal'
+import { ApprovalContent } from '../components/ApprovalContent'
 import { LoadingSkeleton, PageHeader } from '../components/States'
 import type { CurrentUser } from '../api/client'
 
@@ -38,6 +39,7 @@ function DashboardContent({ user }: { user: CurrentUser }) {
   const [stats, setStats] = useState<{ employees: number; departments: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [todos, setTodos] = useState<TodoItem[]>([])
+  const latestTodos = useRef(todos); latestTodos.current = todos
   const [todoLoading, setTodoLoading] = useState(false)
   const [todoError, setTodoError] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -88,7 +90,7 @@ function DashboardContent({ user }: { user: CurrentUser }) {
   }, [loadTodos, user])
 
   const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
-    if (!canAccess(latestUser.current, 'portal:access')) return
+    if (!canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
     const owner = accessSignature(latestUser.current)
     let comment = ''
     const handle = modal.confirm({
@@ -104,7 +106,7 @@ function DashboardContent({ user }: { user: CurrentUser }) {
       okText: action === 'approve' ? '通过' : '驳回',
       okButtonProps: { danger: action === 'reject' },
       onOk: async () => {
-        if (accessSignature(latestUser.current) !== owner || !canAccess(latestUser.current, 'portal:access')) return
+        if (accessSignature(latestUser.current) !== owner || !canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
         setBusy(true)
         try {
           const res = await portalApi.actTodo(nodeId, { action, comment: comment || undefined })
@@ -203,19 +205,8 @@ function DashboardContent({ user }: { user: CurrentUser }) {
                           申请人：{typeof t.form?.applicant_name === "string" ? t.form.applicant_name : `#${t.applicant_id}`}
                         </Text>
                       </Space>
-                      {t.business_type === 'business_trip' && <Text type="secondary" style={{ fontSize: 12 }}>目的地：{String(t.form?.destination ?? '待核对')}；{t.form?.time_mode === 'specified' ? `申报时段：${t.form.start_date} ${t.form.start_time} 至 ${t.form.end_date} ${t.form.end_time}（上海时间，单列分钟以日报核对为准）` : `旧单仅日期：${t.form?.start_date} 至 ${t.form?.end_date}；如需申报时刻请另发新单`}</Text>}
-                      {t.business_type === 'leave' && typeof t.form?.days === 'string' && (
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                          起止：{String(t.form.start_date ?? '')} {String(t.form.start_time ?? '')} 至 {String(t.form.end_date ?? '')} {String(t.form.end_time ?? '')}；按规则计算 {t.form.days} 天
-                        </Text>
-                      )}
-                      {t.business_type === 'makeup' && (
-                        <Text type="secondary" style={{ fontSize: 12 }}>{makeupTargetText(t.form)}</Text>
-                      )}
-                      {typeof t.form?.note === 'string' && (
-                        <Text type="secondary" style={{ fontSize: 12 }}>说明：{t.form.note}</Text>
-                      )}
-                      <Space>
+                      <ApprovalContent item={t}/>
+                      {t.can_act === true && <Space>
                         <Button
                           size="small" type="primary" icon={<CheckOutlined />}
                           disabled={busy}
@@ -230,7 +221,7 @@ function DashboardContent({ user }: { user: CurrentUser }) {
                         >
                           驳回
                         </Button>
-                      </Space>
+                      </Space>}
                     </Space>
                   </Card>
                 ))}

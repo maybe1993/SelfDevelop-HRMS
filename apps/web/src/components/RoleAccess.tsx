@@ -47,11 +47,12 @@ export function useRoleConfirm() {
   const access = useRoleAccess()
   const current = useRef(access); current.current = access
   const handles = useRef(new Set<{ destroy: () => void }>())
-  useEffect(() => () => { handles.current.forEach(h => h.destroy()); handles.current.clear() }, [])
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => { alive.current = false; handles.current.forEach(h => h.destroy()); handles.current.clear() } }, [])
   return { confirm: (config: ModalFuncProps, permission?: string) => {
-    if (!current.current.can(permission)) return
+    if (!alive.current || !current.current.can(permission)) return
     const handle = modal.confirm({ ...config, onOk: () => {
-      if (current.current.can(permission)) return config.onOk?.()
+      if (alive.current && current.current.can(permission)) return config.onOk?.()
     } })
     handles.current.add(handle)
     return handle

@@ -47,6 +47,10 @@ export interface MyRequest {
 }
 
 export interface TodoItemW16 {
+  can_act?: boolean
+  content_hidden?: boolean
+  hidden_content_labels?: string[]
+  review_message?: string | null
   node_id: number
   instance_id: number
   business_type: string
@@ -59,15 +63,7 @@ export interface TodoItemW16 {
   submitted_at: string | null
 }
 
-export interface TodoItem {
-  node_id: number
-  instance_id: number
-  business_type: string
-  node_name: string
-  applicant_id: number
-  form: Record<string, unknown>
-  submitted_at: string | null
-}
+export type TodoItem = TodoItemW16
 
 export function makeupTargetText(form: TodoItem['form']): string {
   if (typeof form.work_date !== 'string') return '旧申请缺少排班日期，请由 HR 核对'
