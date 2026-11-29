@@ -19,6 +19,7 @@ def upgrade():
         sa.Column('id', sa.Integer(), primary_key=True),
         sa.Column('sheet_id', sa.Integer(), sa.ForeignKey('payroll_piecework_sheet.id', ondelete='RESTRICT'), nullable=False),
         sa.Column('version', sa.Integer(), nullable=False),
+        sa.Column('previous_version_id', sa.Integer(), sa.ForeignKey('payroll_piecework_version.id', ondelete='RESTRICT'), nullable=True),
         sa.Column('request_key', sa.String(100), nullable=False),
         sa.Column('created_by', sa.Integer(), sa.ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False),
         sa.Column('source_type', sa.String(16), nullable=False),

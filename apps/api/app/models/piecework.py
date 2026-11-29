@@ -24,6 +24,7 @@ class PieceworkVersion(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sheet_id: Mapped[int] = mapped_column(ForeignKey('payroll_piecework_sheet.id', ondelete='RESTRICT'), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
+    previous_version_id: Mapped[int | None] = mapped_column(ForeignKey('payroll_piecework_version.id', ondelete='RESTRICT'), nullable=True)
     request_key: Mapped[str] = mapped_column(String(100), nullable=False)
     created_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False)
     source_type: Mapped[str] = mapped_column(String(16), nullable=False)

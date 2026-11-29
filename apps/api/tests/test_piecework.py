@@ -58,7 +58,11 @@ async def piecework_state(payroll_transactions):
             sheets = select(PieceworkSheet.id).where(PieceworkSheet.employee_id.in_([s.eid, s.other_eid]))
             versions = select(PieceworkVersion.id).where(PieceworkVersion.sheet_id.in_(sheets))
             await db.execute(delete(PieceworkReview).where(PieceworkReview.version_id.in_(versions)))
-            await db.execute(delete(PieceworkVersion).where(PieceworkVersion.sheet_id.in_(sheets)))
+            ordered = (await db.scalars(select(PieceworkVersion).where(PieceworkVersion.sheet_id.in_(sheets))
+                                       .order_by(PieceworkVersion.id.desc()))).all()
+            for version in ordered:
+                await db.delete(version)
+                await db.flush()
             await db.execute(delete(PieceworkSheet).where(PieceworkSheet.employee_id.in_([s.eid, s.other_eid])))
             user = await db.get(User, s.uid); user.employee_id = None
             person = await db.get(Employee, s.eid); person.department_id = None
@@ -76,7 +80,13 @@ async def counts(s):
 
 
 async def submit(s, body=None, client=None):
-    r = await (client or s.admin).post(ROOT+'/batches', json=body or payload(s))
+    body = body or payload(s)
+    for entry in body['entries']:
+        if 'expected_version_id' not in entry:
+            current = await (client or s.admin).get(ROOT+'/sheets', params=dict(period=body['period'],employee_id=entry['employee_id']))
+            assert current.status_code == 200, current.text
+            entry['expected_version_id'] = current.json()['items'][0]['id'] if current.json()['items'] else None
+    r = await (client or s.admin).post(ROOT+'/batches', json=body)
     assert r.status_code == 201, r.text
     return r.json()['version_ids'][0]
 
@@ -183,7 +193,8 @@ async def test_normal_login_role_scope_controls_lists_details_and_entire_batch(p
     choices = (await s.worker.get('/api/v1/staff-options/piecework')).json()
     assert {p['id'] for p in choices['items']} == ({s.eid,s.other_eid} if visible else {s.eid})
     before = await counts(s); batch = payload(s)
-    batch['entries'].append(dict(employee_id=s.other_eid, lines=[line('1')]))
+    batch['entries'][0]['expected_version_id'] = own
+    batch['entries'].append(dict(employee_id=s.other_eid, expected_version_id=other, lines=[line('1')]))
     r = await s.worker.post(ROOT+'/batches', json=batch)
     assert r.status_code == (201 if visible else 404), r.text
     if not visible: assert await counts(s) == before

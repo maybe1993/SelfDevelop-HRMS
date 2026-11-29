@@ -69,7 +69,7 @@ def check_employment(employee, period):
 
 
 def version_payload(row):
-    return dict(sheet_id=row.sheet_id, version=row.version, request_key=row.request_key,
+    return dict(sheet_id=row.sheet_id, version=row.version, previous_version_id=row.previous_version_id, request_key=row.request_key,
                 created_by=row.created_by, source_type=row.source_type, reason=row.reason,
                 lines=row.lines, amount=format(row.amount, '.2f'))
 

@@ -37,7 +37,8 @@ def require_read(principal):
 
 
 class Entry(BaseModel):
-    employee_id: int = Field(gt=0)
+    employee_id: int = Field(gt=0, strict=True)
+    expected_version_id: int | None = Field(default=None, gt=0, strict=True)
     lines: list[dict] = Field(min_length=1, max_length=200)
 
 
@@ -127,7 +128,8 @@ async def create_batch(payload: BatchCreate, db: DbSession, principal: CurrentPr
                     raise PieceworkError('原提交记录无法完整核对，请联系HR检查')
                 lines, amount = values[sheet.employee_id]
                 if (v.created_by != principal.user_id or sheet.period != payload.period or v.lines != lines
-                        or v.amount != amount or v.reason != reason or v.source_type != payload.source_type):
+                        or v.amount != amount or v.reason != reason or v.source_type != payload.source_type
+                        or v.previous_version_id != next(e.expected_version_id for e in payload.entries if e.employee_id == sheet.employee_id)):
                     raise PieceworkError('本次提交编号已使用，不能用来保存不同的资料，请重新打开表单')
             return dict(unchanged=True, version_ids=[v.id for v in previous], message='这批资料已提交，本次没有重复录入。')
         for eid in ids:
@@ -140,8 +142,11 @@ async def create_batch(payload: BatchCreate, db: DbSession, principal: CurrentPr
                 sheet = PieceworkSheet(employee_id=entry.employee_id, period=payload.period)
                 db.add(sheet); await db.flush()
             latest = await latest_version(db, sheet.id)
+            if entry.expected_version_id != (latest.id if latest else None):
+                raise PieceworkError('这位员工本月的计件资料已有变化，请重新读取最新提交后再更正；本批未保存')
             lines, amount = values[entry.employee_id]
             row = PieceworkVersion(sheet_id=sheet.id, version=latest.version+1 if latest else 1,
+                previous_version_id=latest.id if latest else None,
                 request_key=prefix+str(entry.employee_id), created_by=principal.user_id,
                 source_type=payload.source_type, reason=reason, lines=lines, amount=amount)
             row.digest = digest(version_payload(row))
