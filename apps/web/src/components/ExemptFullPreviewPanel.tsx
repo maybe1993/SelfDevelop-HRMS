@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Form, Input, Select, Space, Table, Typography } from 'antd'
 import { api, ApiError } from '../api/client'
@@ -6,7 +7,7 @@ type Version = { id: number; version: number; source_id: number; attendance_poli
 type Plan = { id: number; digest: string; snapshot: { scenario: string; method: string; name: string } }
 type Result = { basis_digest: string; message: string; complete: boolean; total_candidate_minutes: number | null; rows: { employee_id: number; date: string; issues: string[]; scheduled_minutes?: number; exempt_leave_minutes?: number; deducted_leave_minutes?: number; punch_work_minutes?: number | null; candidate_minutes: number | null; full_attendance_candidate: boolean | null; rest_day?: boolean }[] }
 const base = '/v1/attendance/exempt-review-versions'
-export function ExemptFullPreviewPanel({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
+function ExemptFullPreviewPanelContent({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
  const [form] = Form.useForm(); const [versions, setVersions] = useState<Version[]>([]); const [plans, setPlans] = useState<Plan[]>([])
  const [ready, setReady] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(null); const [result, setResult] = useState<Result | null>(null)
  const serial = useRef(0); const listSerial = useRef(0); const current = useRef<{ body: object; result: Result; generation: number } | null>(null)
@@ -55,3 +56,5 @@ export function ExemptFullPreviewPanel({ employees, candidatesReady }: { employe
   </>}
  </Space>
 }
+
+export const ExemptFullPreviewPanel = withCompanyAttendanceScope(ExemptFullPreviewPanelContent)

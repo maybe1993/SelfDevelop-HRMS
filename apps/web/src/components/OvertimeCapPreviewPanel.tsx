@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { useRef, useState } from 'react'
 import { Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
 import { api } from '../api/client'
@@ -5,7 +6,7 @@ import { ErrorState } from './States'
 type Day = { date: string; actual_minutes: number | null; application_minutes: number; merged_minutes: number; actual_state: string; issues: string[] }
 type Row = { employee_id: number; employee_name: string; employee_no: string; status: string; actual_minutes: number; application_minutes: number; overlap_minutes: number; known_minutes: number; total_minutes: number | null; threshold_minutes: number; known_hours: string; threshold_hours: string; known_exceeded: boolean; issues: string[]; days: Day[] }
 type Result = { preview_only: boolean; as_of: string; source_name: string; period_name: string; input_digest: string; items: Row[]; message: string }
-export function OvertimeCapPreviewPanel({ employees, sources, periods }: {
+function OvertimeCapPreviewPanelContent({ employees, sources, periods }: {
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; ot_block_hours: number | null }[]
   periods: { id: number; name: string; status: string }[]
@@ -62,3 +63,5 @@ export function OvertimeCapPreviewPanel({ employees, sources, periods }: {
     </Modal>
   </Space>
 }
+
+export const OvertimeCapPreviewPanel = withCompanyAttendanceScope(OvertimeCapPreviewPanelContent)

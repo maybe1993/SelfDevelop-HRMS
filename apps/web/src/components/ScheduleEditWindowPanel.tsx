@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useState } from 'react'
 import { Alert, App, Form, Input, Select, Space, Table, Tag } from 'antd'
@@ -12,7 +13,7 @@ type Row = {
   state: string; event_id: number; history: { action: string; at: string; actor_id: number; reason: string }[]
 }
 const base = '/v1/attendance/settings/edit-window-versions'
-export function ScheduleEditWindowPanel({ employees, sources }: {
+function ScheduleEditWindowPanelContent({ employees, sources }: {
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; edit_window: string }[]
 }) {
@@ -74,3 +75,5 @@ export function ScheduleEditWindowPanel({ employees, sources }: {
     </AttendanceWriteModal>
   </Space>
 }
+
+export const ScheduleEditWindowPanel = withCompanyAttendanceScope(ScheduleEditWindowPanelContent)

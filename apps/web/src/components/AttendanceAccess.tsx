@@ -4,7 +4,7 @@ import type { CurrentUser } from '../api/client'
 
 import { accessSignature } from '../utils/role-access'
 
-type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview' | 'companyWrite' | 'companyCalculate'
+type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview' | 'companyWrite' | 'companyCalculate' | 'catalog'
 type Access = { can: (operation: Operation) => boolean }
 const Context = createContext<Access>({ can: () => false })
 
@@ -20,7 +20,8 @@ export function AttendanceAccessProvider({ user, children }: PropsWithChildren<{
     const quotaReview = quota && (admin || permissions.includes('leave:read'))
     const companyWrite = write && (admin || company)
     const companyCalculate = calculate && (admin || company)
-    return { can: (operation: Operation) => ({ write, calculate, import: importData, recalculate, quota, quotaReview, companyWrite, companyCalculate })[operation] }
+    const catalog = admin || permissions.includes('attendance:read') || permissions.includes('portal:access')
+    return { can: (operation: Operation) => ({ write, calculate, import: importData, recalculate, quota, quotaReview, companyWrite, companyCalculate, catalog })[operation] }
   }, [signature])
   // 账号或权限变化时重建页面内的表单，旧弹窗和选人结果不带入下一账号。
   return <Context.Provider key={signature} value={access}>{children}</Context.Provider>

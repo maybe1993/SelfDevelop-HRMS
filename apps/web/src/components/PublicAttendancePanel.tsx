@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
 import { api } from '../api/client'
@@ -14,7 +15,7 @@ type Plan = { id: number; version: number; digest: string; event_id: number; sta
 const labels: Record<Kind, string> = { outing: '外出', trip: '出差' }
 const states: Record<string, string> = { draft: '仅保存', enabled: '已用于公出出勤', stopped: '已暂停', replaced: '已接替', needs_review: '待核对' }
 
-export function PublicAttendancePanel({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
+function PublicAttendancePanelContent({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
   const access = useAttendanceAccess()
   const [rows, setRows] = useState<Row[]>([])
   const [reviews, setReviews] = useState<Review[]>([])
@@ -122,3 +123,5 @@ export function PublicAttendancePanel({ employees, candidatesReady }: { employee
     </Modal>
   </Space>
 }
+
+export const PublicAttendancePanel = withCompanyAttendanceScope(PublicAttendancePanelContent)

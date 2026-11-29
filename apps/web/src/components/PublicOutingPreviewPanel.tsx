@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
 import { api, ApiError } from '../api/client'
@@ -11,7 +12,7 @@ type Row = { trial_total_minutes?: number | null; employee_id: number; employee_
 type Result = { trial_only?: boolean; algorithm?: string; business_type?: string; preview_only: boolean; as_of: string; input_digest: string; message: string; plan_name: string; plan_version: number; source_name: string; source_settings: { min_minutes: number | null; step_minutes: number | null; max_minutes: number | null; punch_required: boolean; count_rest_days: boolean }; rule_version?: { id: number; version: number; digest: string; employee_ids: number[]; effective_from: string; effective_to: string }; items: Row[] }
 const clock = (m: number) => `${Math.floor(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}`
 const spans = (v?: number[][]) => v?.length ? v.map(([a, b]) => `${clock(a)}至${clock(b)}`).join('、') : '无'
-export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, byVersion: requestedByVersion = false, trip: requestedTrip = false, trial = false }: { trial?: boolean; trip?: boolean; byVersion?: boolean; employees: { id: number; name: string }[]; candidatesReady: boolean; sources: Source[] }) {
+function PublicOutingPreviewPanelContent({ employees, candidatesReady, sources, byVersion: requestedByVersion = false, trip: requestedTrip = false, trial = false }: { trial?: boolean; trip?: boolean; byVersion?: boolean; employees: { id: number; name: string }[]; candidatesReady: boolean; sources: Source[] }) {
   const [trialType, setTrialType] = useState<string | null>(null)
   const trip = trial ? trialType === 'business_trip' : requestedTrip
   const byVersion = requestedByVersion || trip || trial
@@ -93,3 +94,5 @@ export function PublicOutingPreviewPanel({ employees, candidatesReady, sources, 
     </Modal>
   </Space>
 }
+
+export const PublicOutingPreviewPanel = withCompanyAttendanceScope(PublicOutingPreviewPanelContent)

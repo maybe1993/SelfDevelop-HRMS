@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useState } from 'react'
 import { Alert, App, Form, Input, Select, Space, Table, Tag } from 'antd'
@@ -11,7 +12,7 @@ type Row = {
   state: string; event_id: number; history: { action: string; at: string; actor_id: number; reason: string }[]
 }
 const base = '/v1/attendance/settings/weekly-warning-versions'
-export function ScheduleWeekVersionPanel({ employees, sources }: {
+function ScheduleWeekVersionPanelContent({ employees, sources }: {
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; weekly_warn_hours: number | null }[]
 }) {
@@ -73,3 +74,5 @@ export function ScheduleWeekVersionPanel({ employees, sources }: {
     </AttendanceWriteModal>
   </Space>
 }
+
+export const ScheduleWeekVersionPanel = withCompanyAttendanceScope(ScheduleWeekVersionPanelContent)

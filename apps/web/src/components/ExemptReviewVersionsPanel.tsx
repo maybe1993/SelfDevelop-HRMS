@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Descriptions, Checkbox, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
@@ -19,7 +20,7 @@ function Parameters({ value }: { value: Snapshot }) {
     { key: 'flag', label: '原隐藏标记', children: `${value.no_punch_display ? '是' : '否'}；仅保留原值，不代表免打卡、隐藏原始打卡或免异常` },
   ]} />
 }
-export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources, sourceRevision }: {
+function ExemptReviewVersionsPanelContent({ employees, candidatesReady, sources, sourceRevision }: {
   employees: { id: number; name: string }[]; candidatesReady: boolean; sources: { id: number; name: string; }[]; sourceRevision?: string
 }) {
   const [listReady, setListReady] = useState(false); const [rows, setRows] = useState<Row[]>([]); const [error, setError] = useState<unknown>(null)
@@ -85,3 +86,5 @@ export function ExemptReviewVersionsPanel({ employees, candidatesReady, sources,
     </Modal>
   </Space>
 }
+
+export const ExemptReviewVersionsPanel = withCompanyAttendanceScope(ExemptReviewVersionsPanelContent)

@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useState } from 'react'
 import { Alert, App, Form, Input, Select, Space, Table, Tag } from 'antd'
@@ -12,7 +13,7 @@ type Row = {
   state: string; event_id: number; history: { action: string; at: string; actor_id: number; reason: string }[]
 }
 const base = '/v1/attendance/settings/period-warning-versions'
-export function SchedulePeriodVersionPanel({ employees, sources, periods }: {
+function SchedulePeriodVersionPanelContent({ employees, sources, periods }: {
   periods: { id: number; name: string; status: string }[]
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; period_warn_hours: number | null }[]
@@ -78,3 +79,5 @@ export function SchedulePeriodVersionPanel({ employees, sources, periods }: {
     </AttendanceWriteModal>
   </Space>
 }
+
+export const SchedulePeriodVersionPanel = withCompanyAttendanceScope(SchedulePeriodVersionPanelContent)

@@ -1,3 +1,4 @@
+import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
 import { ExemptExecutionPanel } from '../components/ExemptExecutionPanel'
@@ -797,6 +798,7 @@ function AttendanceSettingsPageContent() {
         action={employeeCandidatesState === 'error' ? <Button size="small" onClick={() => setEmployeeCandidatesAttempt(n => n + 1)}>重新加载员工名单</Button> : undefined}
       />}
       <AttendanceCapabilityNotice capabilityKey={activeCapability === 'periodLocks' ? 'period' : activeCapability} />
+      {['dayOwnership', 'compliance', 'outing', 'exempt'].includes(activeCapability) && <CompanyAttendanceNotice />}
       <Card>
         <Tabs activeKey={activeCapability} onChange={setActiveCapability}
           items={[

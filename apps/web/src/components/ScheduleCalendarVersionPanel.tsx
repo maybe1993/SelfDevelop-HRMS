@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
@@ -19,7 +20,7 @@ const dayColumns = [
   { title: '依据', render: (_: unknown, d: Day) => ({ maintained: '已维护节假日/调休', special: '日历特殊日期', weekly: '每周安排', monthly: '每月安排', none: '无固定休息' }[d.source] ?? '待核对') },
   { title: '本版本限制', render: (_: unknown, d: Day) => d.restricted ? '禁止排工作班；可排休息班' : d.overtime_rest_only ? '有已批准加班时只能排休息班' : '本项不限制' },
 ]
-export function ScheduleCalendarVersionPanel({ employees, sources, calendars }: {
+function ScheduleCalendarVersionPanelContent({ employees, sources, calendars }: {
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; rest_day_no_rest_shift: boolean; holiday_no_rest_shift: boolean; ot_day_rest_only?: boolean }[]
   calendars: { id: number; name: string }[]
@@ -100,3 +101,5 @@ export function ScheduleCalendarVersionPanel({ employees, sources, calendars }: 
     </AttendanceWriteModal>
   </Space>
 }
+
+export const ScheduleCalendarVersionPanel = withCompanyAttendanceScope(ScheduleCalendarVersionPanelContent)

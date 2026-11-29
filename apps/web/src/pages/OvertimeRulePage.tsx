@@ -1,3 +1,4 @@
+import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceConfirm } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
 /**
@@ -353,7 +354,7 @@ function OvertimeRulePageContent() {
         )}
       </Card>
 
-      {candidatesReady && <RuleVersionPanel sources={rows} employees={employees} />}
+      {candidatesReady && <CompanyAttendanceNotice><RuleVersionPanel sources={rows} employees={employees} /></CompanyAttendanceNotice>}
 
       <AttendanceWriteModal
         title={editing ? `修改规则：${editing.name}` : '新增加班规则'}

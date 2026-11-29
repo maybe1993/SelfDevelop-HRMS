@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Form, Input, Select, Space, Table, Tag } from 'antd'
@@ -17,7 +18,7 @@ function Results({ value }: { value: Review }) {
     ]} />
   </Space>
 }
-export function OvertimeCapVersionPanel({ employees, sources, periods }: {
+function OvertimeCapVersionPanelContent({ employees, sources, periods }: {
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; ot_block_hours: number | null }[]
   periods: { id: number; name: string; status: string }[]
@@ -98,3 +99,5 @@ export function OvertimeCapVersionPanel({ employees, sources, periods }: {
     </AttendanceWriteModal>
   </Space>
 }
+
+export const OvertimeCapVersionPanel = withCompanyAttendanceScope(OvertimeCapVersionPanelContent)

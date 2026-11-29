@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
@@ -23,7 +24,7 @@ function Parameters({ value }: { value: Snapshot }) {
     { key: 'status', label: '保存时原规则状态', children: value.status === 'active' ? '启用' : '待核对' },
   ]} />
 }
-export function PublicOutingRuleVersionsPanel({ employees, candidatesReady, sources }: {
+function PublicOutingRuleVersionsPanelContent({ employees, candidatesReady, sources }: {
   employees: { id: number; name: string }[]; candidatesReady: boolean; sources: { id: number; name: string; status: string }[]
 }) {
   const [rows, setRows] = useState<Row[]>([]); const [error, setError] = useState<unknown>(null)
@@ -83,3 +84,5 @@ export function PublicOutingRuleVersionsPanel({ employees, candidatesReady, sour
     </Modal>
   </Space>
 }
+
+export const PublicOutingRuleVersionsPanel = withCompanyAttendanceScope(PublicOutingRuleVersionsPanelContent)

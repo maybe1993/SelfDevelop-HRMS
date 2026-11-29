@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, useAttendanceConfirm } from './AttendanceAccess'
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, App, Button, Card, Form, Input, Select, Space, Table } from 'antd'
@@ -11,7 +12,7 @@ type Result = { selected: Version | null; message: string; basis: string; reason
 const base = '/v1/attendance/rule-versions'
 const scopeNames: Record<string, string> = { employee: '人员', position: '职位', department: '直属部门' }
 
-export function RuleVersionPanel({ sources, employees }: { sources: Source[]; employees: { id: number; name: string }[] }) {
+function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; employees: { id: number; name: string }[] }) {
   const [rows, setRows] = useState<Version[]>([])
   const [error, setError] = useState<unknown>(null)
   const [result, setResult] = useState<Result | null>(null)
@@ -99,3 +100,5 @@ export function RuleVersionPanel({ sources, employees }: { sources: Source[]; em
     </>}
   </Card>
 }
+
+export const RuleVersionPanel = withCompanyAttendanceScope(RuleVersionPanelContent)

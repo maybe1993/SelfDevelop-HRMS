@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
 import { api, ApiError } from '../api/client'
@@ -25,7 +26,7 @@ function matches(value: Result, body: Body) {
     && /^[a-f0-9]{64}$/.test(value.input_digest)
 }
 
-export function OutingPunchOverlapPanel({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
+function OutingPunchOverlapPanelContent({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
   const [open, setOpen] = useState(false); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false)
   const [schemes, setSchemes] = useState<Scheme[]>([]); const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState<unknown>(null); const [hint, setHint] = useState<string | null>(null)
@@ -112,3 +113,5 @@ export function OutingPunchOverlapPanel({ employees, candidatesReady }: { employ
     </Modal>
   </Space>
 }
+
+export const OutingPunchOverlapPanel = withCompanyAttendanceScope(OutingPunchOverlapPanelContent)

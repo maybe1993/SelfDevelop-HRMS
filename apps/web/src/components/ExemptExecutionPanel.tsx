@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
@@ -10,7 +11,7 @@ type Row = { id: number; name: string; replaces_id: number | null; rule_version_
 type Review = { id: number; version: number; state: string; digest: string; source_id: number; attendance_policy: { punch_exempt: boolean; leave_type_keys: string[]; catalog: { key: string; name: string }[] } | null }
 type Plan = { id: number; version: number; digest: string; event_id: number; state: string; snapshot: { name: string; scenario: string; method: string } }
 const states: Record<string, string> = { draft: '仅保存', enabled: '已用于豁免考勤', stopped: '已暂停', replaced: '已接替', needs_review: '待核对' }
-export function ExemptExecutionPanel({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
+function ExemptExecutionPanelContent({ employees, candidatesReady }: { employees: { id: number; name: string }[]; candidatesReady: boolean }) {
   const [rows, setRows] = useState<Row[]>([]); const [reviews, setReviews] = useState<Review[]>([]); const [plans, setPlans] = useState<Plan[]>([])
   const [error, setError] = useState<unknown>(null); const [ready, setReady] = useState(false); const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false)
   const [operation, setOperation] = useState<{ row: Row; action: 'enabled' | 'stopped' } | null>(null); const [view, setView] = useState<Row | null>(null)
@@ -89,3 +90,5 @@ export function ExemptExecutionPanel({ employees, candidatesReady }: { employees
     </Modal>
   </Space>
 }
+
+export const ExemptExecutionPanel = withCompanyAttendanceScope(ExemptExecutionPanelContent)

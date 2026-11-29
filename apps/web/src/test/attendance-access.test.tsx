@@ -24,7 +24,8 @@ afterEach(()=>{cleanup();Modal.destroyAll();vi.restoreAllMocks()})
 const panels=[AttendanceLocksPanel,ScheduleOverlapPanel,ScheduleEditWindowPanel,ScheduleWeekVersionPanel,SchedulePeriodVersionPanel,ScheduleCalendarVersionPanel,OvertimeCapVersionPanel,PublicOutingRuleVersionsPanel,ExemptReviewVersionsPanel,OutingExecutionPanel,TripExecutionPanel,ExemptExecutionPanel,DayOwnershipPanel,RuleVersionPanel] as ComponentType<any>[]
 it.each(panels.map((Panel,i)=>[i,Panel] as const))('只读子面板%s即使列表成功也不显示写入入口',async(_,Panel)=>{
  render(<App><AttendanceAccessProvider user={{...writer,permissions:['attendance:read']}}><Panel employees={[]} sources={[]} positions={[]} departments={[]} periods={[]} calendars={[]} candidatesReady sourceRevision="empty" /></AttendanceAccessProvider></App>)
- await waitFor(()=>expect(api.get).toHaveBeenCalled())
+ if (Panel === AttendanceLocksPanel || Panel === DayOwnershipPanel) await waitFor(()=>expect(api.get).toHaveBeenCalled())
+ else expect(api.get).not.toHaveBeenCalled()
  expect(screen.queryAllByRole('button',{name:/保存|另存|新建|新增|创建|锁定选|添加|用于重算|暂停|启用|解锁/})).toHaveLength(0)
  expect(api.post).not.toHaveBeenCalled()
 })
@@ -37,11 +38,12 @@ it.each([
 ] as const)('加班规则存档权限分别核对：%s',async(_,permissions,roles,save,execute)=>{
  vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离规则存档',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64),consumer_state:'preview_only',execution_event_id:0}])
  render(<App><AttendanceAccessProvider user={{...writer,permissions:[...permissions],roles:[...roles],is_super:roles.length > 0}}><RuleVersionPanel sources={[]} employees={[]}/></AttendanceAccessProvider></App>)
- await screen.findByText('隔离规则存档')
+ if (save) await screen.findByText('隔离规则存档')
+ else { expect(screen.queryByText('隔离规则存档')).not.toBeInTheDocument(); expect(api.get).not.toHaveBeenCalled() }
  expect(!!screen.queryByRole('button',{name:'保存规则存档'})).toBe(save)
  expect(!!screen.queryByRole('button',{name:'用于重算'})).toBe(execute)
- expect(screen.getByRole('button',{name:'核对选用依据'})).toBeInTheDocument()
- expect(screen.getByRole('button',{name:'刷新版本'})).toBeInTheDocument()
+ expect(!!screen.queryByRole('button',{name:'核对选用依据'})).toBe(save)
+ expect(!!screen.queryByRole('button',{name:'刷新版本'})).toBe(save)
  expect(api.post).not.toHaveBeenCalled()
 })
 it('撤销重算权限关闭确认弹窗，恢复权限不沿用旧确认',async()=>{

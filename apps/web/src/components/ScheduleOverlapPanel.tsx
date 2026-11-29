@@ -1,3 +1,4 @@
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
 import { useEffect, useState } from 'react'
 import { Alert, App, Form, Input, Select, Space, Table, Tag } from 'antd'
@@ -12,7 +13,7 @@ type Row = {
   state: string; event_id: number; history: { action: string; at: string; actor_id: number; reason: string }[]
 }
 const base = '/v1/attendance/settings/overlap-versions'
-export function ScheduleOverlapPanel({ employees, sources }: {
+function ScheduleOverlapPanelContent({ employees, sources }: {
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; no_overlap_consecutive_days: boolean }[]
 }) {
@@ -73,3 +74,5 @@ export function ScheduleOverlapPanel({ employees, sources }: {
     </AttendanceWriteModal>
   </Space>
 }
+
+export const ScheduleOverlapPanel = withCompanyAttendanceScope(ScheduleOverlapPanelContent)
