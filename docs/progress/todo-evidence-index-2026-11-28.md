@@ -1,5 +1,7 @@
 # 待办与交付记录对照
 
+2026-11-29当前接续：正式为统一核定与设置范围R5、0049，见[正式记录](../operations/settings-reference-scope-2026-11-29.md)。计件R5后台完整各2191及最终网页R9专项32通过，Safari合成录入、CSV、他人审核、零值、过期锁定拒绝、新工资锁定发放及本人中文明细通过，旧资料保留。R9完整仍在服务器继续，尚未正式部署，见[计件接入](../operations/piecework-payroll-2026-11-29.md)。下方早期“当前版本”属于历史，不代表正式现状；47个待办编号和原工作包保持。
+
 整理日期：2026-11-28。以[统一待办清单](project-todo.md)的47个编号为准，编号不变。本表方便找到代码、已有检查记录和下一步，不能代替业务验收。
 
 原工作包及完成条件见[接手开发计划](../planning/takeover-development-plan-2026-10-28.md)；必交付范围和明确排除项见[项目主计划](../project-master-plan.md)。各项原工作包编号仍在统一待办表中保留，不重新编号，也不把可选扩展直接写成已确定的公司制度。
@@ -50,7 +52,7 @@
 | 待办 | 从哪里继续 | 已有记录与尚缺内容 |
 |---|---|---|
 | PAY-01 | [工资参数基数](../../apps/api/app/services/payroll_basis.py)、[工资公式](../../apps/api/app/services/payroll_calc.py) | 21.75基数已有核对；允许修改的参数、发布版本及加班补偿来源仍须补齐。 |
-| PAY-02 | [工资入口](../../apps/api/app/api/payroll.py)、[个税接入](../../apps/api/app/services/payroll_tax_settlement.py) | [本轮修复记录](../design/payroll-tax-pipeline-2026-11-28.md)包含已复现问题、失败和候选；完整工资形式及真实业务人工对账仍未完成。 |
+| PAY-02 | [工资入口](../../apps/api/app/api/payroll.py)、[个税接入](../../apps/api/app/services/payroll_tax_settlement.py) | [本轮修复记录](../design/payroll-tax-pipeline-2026-11-28.md)包含已复现问题、失败和候选；计件实际录入、他人审核与工资接入见[本批记录](../operations/piecework-payroll-2026-11-29.md)，原需求对应主计划W5及接手计划H3-02。完整工资形式及真实业务人工对账仍未完成。 |
 | PAY-03 | [请假生效](../../apps/api/app/services/approval_completion.py)、[考勤依据](../../apps/api/app/services/attendance_freshness.py)、[工资入口](../../apps/api/app/api/payroll.py) | 继续串起申请、额度、日报、月报、工资锁定和本人查看；公出与豁免工资已有独立交付，最新缺卡核定候选补工资引用、未核定缺卡拒绝锁定和解锁旧试算失效。尚未完成旷工扣款的实际工资接口、方案间接引用及避免重复扣款检查，不能用引用聚合通过替代金额验收。 |
 | PAY-04 | [员工工资条](../../apps/web/src/pages/PortalPage.tsx) | 2026-11-28隔离Safari已回读非零个税及中文说明，接口他人工资404；新候选最终检查、正式双账号只读和交付封存仍进行中。 |
 | BIZ-01 | [审批完成处理](../../apps/api/app/services/approval_completion.py)、[人事变动](../../apps/api/app/services/hr_lifecycle.py) | 转正、调动、离职、合同、调薪、参保及培训报名须按类型核对生效时间、未来生效和重复执行，不能以审批状态“通过”代替业务已更新。 |

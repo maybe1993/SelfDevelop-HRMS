@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scope": "LOCAL_RESOURCE_CHECK_ONLY",
+  "project_service_or_test_processes_found": 0,
+  "known_project_ports_checked": [3000, 5173, 8000, 8080, 18091],
+  "listeners_found_on_checked_ports": 0,
+  "no_local_build_or_application_test_started": true,
+  "initial_sandbox_process_inventory_denied": true,
+  "authorized_readonly_inventory_completed": true,
+  "unrelated_application_details_not_reported": true,
+  "not_a_server_or_browser_test": true
+}
