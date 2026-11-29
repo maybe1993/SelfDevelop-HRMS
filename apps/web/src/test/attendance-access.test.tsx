@@ -24,7 +24,7 @@ afterEach(()=>{cleanup();Modal.destroyAll();vi.restoreAllMocks()})
 const panels=[AttendanceLocksPanel,ScheduleOverlapPanel,ScheduleEditWindowPanel,ScheduleWeekVersionPanel,SchedulePeriodVersionPanel,ScheduleCalendarVersionPanel,OvertimeCapVersionPanel,PublicOutingRuleVersionsPanel,ExemptReviewVersionsPanel,OutingExecutionPanel,TripExecutionPanel,ExemptExecutionPanel,DayOwnershipPanel,RuleVersionPanel] as ComponentType<any>[]
 it.each(panels.map((Panel,i)=>[i,Panel] as const))('只读子面板%s即使列表成功也不显示写入入口',async(_,Panel)=>{
  render(<App><AttendanceAccessProvider user={{...writer,permissions:['attendance:read']}}><Panel employees={[]} sources={[]} positions={[]} departments={[]} periods={[]} calendars={[]} candidatesReady sourceRevision="empty" /></AttendanceAccessProvider></App>)
- if (Panel === AttendanceLocksPanel || Panel === DayOwnershipPanel) await waitFor(()=>expect(api.get).toHaveBeenCalled())
+ if (Panel === DayOwnershipPanel) await waitFor(()=>expect(api.get).toHaveBeenCalled())
  else expect(api.get).not.toHaveBeenCalled()
  expect(screen.queryAllByRole('button',{name:/保存|另存|新建|新增|创建|锁定选|添加|用于重算|暂停|启用|解锁/})).toHaveLength(0)
  expect(api.post).not.toHaveBeenCalled()
@@ -55,7 +55,8 @@ it('撤销重算权限关闭确认弹窗，恢复权限不沿用旧确认',async
 })
 it.each([true,false,undefined])('期间锁定入口只对服务器确认的公司范围开放：%s',async(company)=>{
  render(<App><AttendanceAccessProvider user={{...writer,data_scope_unrestricted:company}}><AttendanceLocksPanel employees={[]}/></AttendanceAccessProvider></App>)
- await waitFor(()=>expect(api.get).toHaveBeenCalled())
+ if (company === true) await waitFor(()=>expect(api.get).toHaveBeenCalled())
+ else expect(api.get).not.toHaveBeenCalled()
  expect(!!screen.queryByRole('button',{name:'锁定具体期间'})).toBe(company===true)
  expect(api.post).not.toHaveBeenCalled()
 })

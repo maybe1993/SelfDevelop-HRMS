@@ -6,6 +6,7 @@ import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { api, type CurrentUser } from '../api/client'
 import { attendanceTestWriter as writer } from './attendanceTestRender'
 import { DayOwnershipPanel } from '../components/DayOwnershipPanel'
+import { AttendanceLocksPanel } from '../components/AttendanceLocksPanel'
 import { ExemptExecutionPanel } from '../components/ExemptExecutionPanel'
 import { TripExecutionPanel } from '../components/TripExecutionPanel'
 import { ExemptReviewVersionsPanel } from '../components/ExemptReviewVersionsPanel'
@@ -23,7 +24,7 @@ import { PublicOutingPreviewPanel } from '../components/PublicOutingPreviewPanel
 import { ExemptFullPreviewPanel } from '../components/ExemptFullPreviewPanel'
 import { OutingPunchOverlapPanel } from '../components/OutingPunchOverlapPanel'
 import { OvertimeCapPreviewPanel } from '../components/OvertimeCapPreviewPanel'
-const panels = [DayOwnershipPanel, ExemptExecutionPanel, TripExecutionPanel, ExemptReviewVersionsPanel, PublicAttendancePanel, SchedulePeriodVersionPanel, ScheduleOverlapPanel, PublicOutingRuleVersionsPanel, ScheduleWeekVersionPanel, OutingExecutionPanel, OvertimeCapVersionPanel, RuleVersionPanel, ScheduleEditWindowPanel, ScheduleCalendarVersionPanel, PublicOutingPreviewPanel, ExemptFullPreviewPanel, OutingPunchOverlapPanel, OvertimeCapPreviewPanel]
+const panels = [DayOwnershipPanel, ExemptExecutionPanel, TripExecutionPanel, ExemptReviewVersionsPanel, PublicAttendancePanel, SchedulePeriodVersionPanel, ScheduleOverlapPanel, PublicOutingRuleVersionsPanel, ScheduleWeekVersionPanel, OutingExecutionPanel, OvertimeCapVersionPanel, RuleVersionPanel, ScheduleEditWindowPanel, ScheduleCalendarVersionPanel, PublicOutingPreviewPanel, ExemptFullPreviewPanel, OutingPunchOverlapPanel, OvertimeCapPreviewPanel, AttendanceLocksPanel]
 const props = { employees: [], sources: [], positions: [], departments: [], periods: [], calendars: [], candidatesReady: true, sourceRevision: 'empty' }
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async path => path.endsWith('/catalog') ? { scenes: [], can_manage: true, can_publish: true } : [] as never)

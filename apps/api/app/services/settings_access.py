@@ -19,8 +19,16 @@ def _ids(value):
 def _refs(row):
     people = _ids(getattr(row, 'exclude_employee_ids', None))
     users, departments = set(), set()
-    if getattr(row, 'scope_type', None) == 'employee':
-        people |= _ids(getattr(row, 'scope_values', None))
+    positions = _ids(getattr(row, 'position_ids', None))
+    scope = getattr(row, 'scope_type', None)
+    values = _ids(getattr(row, 'scope_values', None))
+    company_only = scope is not None and (scope not in ('employee', 'department', 'position') or not values)
+    if scope == 'employee':
+        people |= values
+    elif scope == 'department':
+        departments |= values
+    elif scope == 'position':
+        positions |= values
     uid = getattr(row, 'specialist_user_id', None)
     if uid is not None:
         if type(uid) is not int or uid < 1:
@@ -31,7 +39,7 @@ def _refs(row):
         people |= _ids([row.target_id])
     elif kind == 'department':
         departments |= _ids([row.target_id])
-    return people, users, departments
+    return people, users, departments, positions, company_only
 
 async def visible_settings(db, principal, rows):
     """全公司范围保留原完整结果；受限范围必须能核清整条配置的人员。"""
@@ -49,7 +57,12 @@ async def visible_settings(db, principal, rows):
     allowed = set((await db.execute(select(Employee.id).where(Employee.id.in_(requested), access.predicate()))).scalars()) if requested else set()
     user_ids = set().union(*(r[1] for r in refs if r is not None))
     users = set((await db.execute(select(User.id).where(User.id.in_(user_ids), User.employee_id.in_(access.employee_ids())))).scalars()) if user_ids else set()
-    return [row for row, r in zip(rows, refs) if r is not None and r[0] <= allowed and r[1] <= users and r[2] <= access.departments]
+    from app.models.system import Position
+    position_ids = set().union(*(r[3] for r in refs if r is not None))
+    positions = set((await db.scalars(select(Position.id).where(
+        Position.id.in_(position_ids), Position.department_id.in_(access.departments)))).all()) if position_ids else set()
+    return [row for row, r in zip(rows, refs) if r is not None and not r[4]
+            and r[0] <= allowed and r[1] <= users and r[2] <= access.departments and r[3] <= positions]
 
 async def require_settings_access(db, principal, row):
     if not await visible_settings(db, principal, [row]):
@@ -59,8 +72,10 @@ async def validate_settings_people(db, principal, payload):
     """写入前核对所有人员及账号，未知与越界使用相同提示。"""
     access = await employee_access(db, principal)
     try:
-        people, users, departments = _refs(payload)
+        people, users, departments, positions, company_only = _refs(payload)
     except (ValueError, TypeError, json.JSONDecodeError):
+        raise NotFound(MESSAGE)
+    if company_only and not access.unrestricted:
         raise NotFound(MESSAGE)
     await access.require_ids(db, people, MESSAGE)
     if users:
@@ -71,3 +86,10 @@ async def validate_settings_people(db, principal, payload):
             raise NotFound(MESSAGE)
     for dept in departments:
         await access.require_department(db, dept)
+    if positions:
+        from app.models.system import Position
+        query = select(Position.id).where(Position.id.in_(positions))
+        if not access.unrestricted:
+            query = query.where(Position.department_id.in_(access.departments))
+        if set((await db.scalars(query)).all()) != positions:
+            raise NotFound(MESSAGE)

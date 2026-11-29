@@ -1,4 +1,5 @@
 import { AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess } from './AttendanceAccess'
+import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Checkbox, Form, Input, Select, Space, Table, Tag } from 'antd'
 import { api } from '../api/client'
@@ -16,7 +17,7 @@ type Review = { complete: boolean; preview_token: string | null; total: number; 
   total_projected_absent_minutes: number | null; rows: ReviewDay[] }
 const base = '/v1/attendance/settings/period-locks'
 
-export function AttendanceLocksPanel({ employees }: { employees: { id: number; name: string }[] }) {
+function AttendanceLocksPanelContent({ employees }: { employees: { id: number; name: string }[] }) {
   const [rows, setRows] = useState<LockRow[]>([])
   const [error, setError] = useState<unknown>(null)
   const [open, setOpen] = useState(false)
@@ -130,3 +131,5 @@ export function AttendanceLocksPanel({ employees }: { employees: { id: number; n
     </AttendanceWriteModal>
   </Space>
 }
+
+export const AttendanceLocksPanel = withCompanyAttendanceScope(AttendanceLocksPanelContent)

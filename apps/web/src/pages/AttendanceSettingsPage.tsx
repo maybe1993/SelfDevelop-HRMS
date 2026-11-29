@@ -1,5 +1,5 @@
 import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
-import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal } from '../components/AttendanceAccess'
+import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
 import { ExemptExecutionPanel } from '../components/ExemptExecutionPanel'
 import { PublicAttendancePanel } from '../components/PublicAttendancePanel'
@@ -194,6 +194,7 @@ export default function AttendanceSettingsPage({ user }: { user?: CurrentUser | 
 
 function AttendanceSettingsPageContent() {
   const { message: toast } = App.useApp()
+  const companyScope = useAttendanceAccess().can('companyWrite')
   const [activeCapability, setActiveCapability] = useState('calendar')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -288,12 +289,12 @@ function AttendanceSettingsPageContent() {
       punch: { kind: 'location', radius_meters: 200, enabled: true },
       group: { scope_type: 'department', status: 'active', outside_policy: 'outing', timezone: 'UTC+8', scope_relation: 'or' },
       makeup: { belong_mode: 'schedule_day', monthly_limit: 3, defer_days_limit: 7, allow_makeup: true, scope_type: 'department', deadline_mode: 'natural_days', hint_mode: 'none' },
-      period: { start_day: 1, end_day: 31, lock_mode: 'manual', scope_type: 'all', pending_doc_action: 'keep' },
+      period: { start_day: 1, end_day: 31, lock_mode: 'manual', scope_type: companyScope ? 'all' : 'department', pending_doc_action: 'keep' },
       alert: { target: 'employee', alert_type: 'attendance', cycle: 'week', weekdays: ['1', '5'], scope: 'this_week', channels: 'app', enabled: true },
-      compliance: { edit_window: 'this_month', scope_type: 'all', notify_employee: true },
+      compliance: { edit_window: 'this_month', scope_type: companyScope ? 'all' : 'department', notify_employee: true },
       exempt: { target_type: 'employee' },
       comprehensiveHours: { scope_type: 'position', scope_relation: 'or', cycle_months: 1, standard_hours_mode: 'fixed', settle_mode: 'current', overtime_out_mode: 'to_salary', under_hours_mode: 'ignore', holiday_hours_mode: 'natural_day', prorate_mode: 'natural_day' },
-      outing: { kind: 'trip', scope_type: 'all' },
+      outing: { kind: 'trip', scope_type: companyScope ? 'all' : 'department' },
     }
     if (defaults[type]) form.setFieldsValue(defaults[type])
     setModalType(type)
@@ -355,7 +356,8 @@ function AttendanceSettingsPageContent() {
           punch_method_ids: ((v.punch_method_ids as number[] | null) ?? []).length ? v.punch_method_ids : null,
           specialist_user_id: v.specialist_user_id ?? null,
           scope_type: v.scope_type ?? 'department',
-          scope_relation: v.scope_relation ?? 'or',
+          scope_relation: v.scope_relation ?? form.getFieldValue('scope_relation') ?? 'or',
+          position_ids: form.getFieldValue('position_ids') ?? null,
           scope_values: ((v.scope_values as number[] | null) ?? []).map(Number),
         }
       case 'makeup':
@@ -394,6 +396,7 @@ function AttendanceSettingsPageContent() {
           pending_doc_action: v.pending_doc_action ?? 'keep',
           lock_restrict: !!v.lock_restrict,
           locked_types: v.lock_restrict ? (v.locked_types ?? null) : null,
+          exclude_employee_ids: form.getFieldValue('exclude_employee_ids') ?? null,
           scope_type: v.scope_type ?? 'all',
           scope_values: ((v.scope_values as number[] | null) ?? []).map(Number),
           is_default: !!v.is_default,
@@ -435,7 +438,7 @@ function AttendanceSettingsPageContent() {
       case 'comprehensiveHours':
         return {
           name: v.name, scope_type: v.scope_type ?? 'position',
-          scope_relation: v.scope_relation ?? 'or',
+          scope_relation: v.scope_relation ?? form.getFieldValue('scope_relation') ?? 'or',
           scope_values: ((v.scope_values as number[] | null) ?? []).map(Number),
           cycle_months: v.cycle_months ?? 1,
           standard_hours_mode: v.standard_hours_mode ?? 'fixed',
@@ -731,27 +734,39 @@ function AttendanceSettingsPageContent() {
 
   const scopeFields = (types: string[]) => (
     <>
-      <Form.Item name="scope_type" label="适用范围">
-        <Select options={types.map((t) => ({ value: t, label: SCOPE_LABEL[t] ?? t }))} />
+      <Form.Item name="scope_type" label="适用范围"
+        extra={companyScope ? undefined : '请明确选择可管理的部门、职位或员工；空名单不代表全公司。'}>
+        <Select onChange={() => form.setFieldValue('scope_values', [])}
+          options={types.map((t) => ({ value: t, label: SCOPE_LABEL[t] ?? t,
+            disabled: !companyScope && (t === 'all' || t === 'employee_type') }))} />
       </Form.Item>
       <Form.Item noStyle shouldUpdate={(p, c2) => p.scope_type !== c2.scope_type}>
         {({ getFieldValue }) => {
           const st = getFieldValue('scope_type')
           if (st === 'department') {
             return (
-              <Form.Item name="scope_values" label="适用部门">
+              <Form.Item name="scope_values" label="适用部门" rules={companyScope ? [] : [{ required: true, message: '请选择可管理的部门' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
-                  placeholder="留空 = 全体部门"
+                  placeholder={companyScope ? '留空 = 全体部门' : '请选择可管理的部门'}
                   options={departments.map((d) => ({ value: d.id, label: d.name }))} />
               </Form.Item>
             )
           }
           if (st === 'employee') {
             return (
-              <Form.Item name="scope_values" label="适用员工">
+              <Form.Item name="scope_values" label="适用员工" rules={companyScope ? [] : [{ required: true, message: '请选择可管理的员工' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
-                  placeholder="留空 = 全体员工"
+                  placeholder={companyScope ? '留空 = 全体员工' : '请选择可管理的员工'}
                   options={employees.map((e) => ({ value: e.id, label: e.name }))} />
+              </Form.Item>
+            )
+          }
+          if (st === 'position') {
+            return (
+              <Form.Item name="scope_values" label="适用职位" rules={companyScope ? [] : [{ required: true, message: '请选择可管理的职位' }]}>
+                <Select mode="multiple" showSearch optionFilterProp="label"
+                  placeholder={companyScope ? '留空 = 全部职位' : '请选择可管理的职位'}
+                  options={positions.map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
             )
           }
@@ -797,7 +812,7 @@ function AttendanceSettingsPageContent() {
         action={employeeCandidatesState === 'error' ? <Button size="small" onClick={() => setEmployeeCandidatesAttempt(n => n + 1)}>重新加载员工名单</Button> : undefined}
       />}
       <AttendanceCapabilityNotice capabilityKey={activeCapability === 'periodLocks' ? 'period' : activeCapability} />
-      {['dayOwnership', 'compliance', 'outing', 'exempt'].includes(activeCapability) && <CompanyAttendanceNotice />}
+      {['periodLocks', 'dayOwnership', 'compliance', 'outing', 'exempt'].includes(activeCapability) && <CompanyAttendanceNotice />}
       <Card>
         <Tabs activeKey={activeCapability} onChange={setActiveCapability}
           items={[
@@ -1274,15 +1289,7 @@ function AttendanceSettingsPageContent() {
                   </>
                 )}
               </Form.Item>
-              <Form.Item name="scope_type" label="适用范围"
-                extra="各周期适用范围不可重叠">
-                <Select options={[
-                  { value: 'all', label: '全体' },
-                  { value: 'department', label: '按部门' },
-                  { value: 'position', label: '按职位' },
-                  { value: 'employee_type', label: '按员工类型' },
-                ]} />
-              </Form.Item>
+              {scopeFields(['all', 'department', 'position', 'employee_type'])}
               <Form.Item name="is_default" label="设为默认周期" valuePropName="checked">
                 <Switch />
               </Form.Item>
@@ -1358,6 +1365,7 @@ function AttendanceSettingsPageContent() {
               <Form.Item name="name" label="规则名称" rules={[{ required: true, message: '必填' }]}>
                 <Input placeholder="如 36小时合规" />
               </Form.Item>
+              {scopeFields(['all', 'department', 'position', 'employee'])}
               <Form.Item noStyle shouldUpdate={(p, c2) => p.edit_window !== c2.edit_window}>
                 {({ getFieldValue }) => (
                   <>
@@ -1419,30 +1427,7 @@ function AttendanceSettingsPageContent() {
               <Form.Item name="name" label="规则名称" rules={[{ required: true, message: '必填' }]}>
                 <Input placeholder="如 生产部综合工时（季度）" />
               </Form.Item>
-              <Form.Item name="scope_type" label="适用对象"
-                extra="仅可选择已确定为综合工时制的职位/员工">
-                <Select options={[
-                  { value: 'position', label: '按职位' },
-                  { value: 'employee', label: '按员工' },
-                ]} />
-              </Form.Item>
-              <Form.Item noStyle shouldUpdate={(p, c2) => p.scope_type !== c2.scope_type}>
-                {({ getFieldValue }) => (
-                  getFieldValue('scope_type') === 'employee' ? (
-                    <Form.Item name="scope_values" label="适用员工">
-                      <Select mode="multiple" showSearch optionFilterProp="label"
-                        placeholder="留空 = 全体员工"
-                        options={employees.map((e) => ({ value: e.id, label: e.name }))} />
-                    </Form.Item>
-                  ) : (
-                    <Form.Item name="scope_values" label="适用职位">
-                      <Select mode="multiple" showSearch optionFilterProp="label"
-                        placeholder="留空 = 全部职位"
-                        options={positions.map((p) => ({ value: p.id, label: p.name }))} />
-                    </Form.Item>
-                  )
-                )}
-              </Form.Item>
+              {scopeFields(['position', 'employee'])}
               <Form.Item name="cycle_months" label="综合工时周期（月）"
                 extra="以 N 个自然月为一个核算周期">
                 <InputNumber min={1} max={12} style={{ width: '100%' }} />
@@ -1569,38 +1554,7 @@ function AttendanceSettingsPageContent() {
               <Form.Item name="count_rest_days" label="时长计算包含休息日" valuePropName="checked">
                 <Switch />
               </Form.Item>
-              <Form.Item name="scope_type" label="适用范围">
-                <Select options={[
-                  { value: 'all', label: '全体员工' },
-                  { value: 'department', label: '按部门' },
-                  { value: 'position', label: '按职位' },
-                  { value: 'employee', label: '指定员工' },
-                ]} />
-              </Form.Item>
-              <Form.Item noStyle shouldUpdate={(p, c2) => p.scope_type !== c2.scope_type}>
-                {({ getFieldValue }) => {
-                  const st = getFieldValue('scope_type')
-                  if (st === 'department') {
-                    return (
-                      <Form.Item name="scope_values" label="适用部门">
-                        <Select mode="multiple" showSearch optionFilterProp="label"
-                          placeholder="留空 = 全体部门"
-                          options={departments.map((d) => ({ value: d.id, label: d.name }))} />
-                      </Form.Item>
-                    )
-                  }
-                  if (st === 'employee') {
-                    return (
-                      <Form.Item name="scope_values" label="适用员工">
-                        <Select mode="multiple" showSearch optionFilterProp="label"
-                          placeholder="留空 = 全体员工"
-                          options={employees.map((e) => ({ value: e.id, label: e.name }))} />
-                      </Form.Item>
-                    )
-                  }
-                  return null
-                }}
-              </Form.Item>
+              {scopeFields(['all', 'department', 'position', 'employee'])}
             </>
           )}
           {modalType === 'exempt' && (

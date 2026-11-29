@@ -1,6 +1,6 @@
 import { attendanceOptionsApi } from '../api/attendanceOptions'
 import { App, Modal } from 'antd'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AttendanceSettingsPage from '../pages/AttendanceSettingsPage'
 import OvertimeRulePage from '../pages/OvertimeRulePage'
@@ -92,4 +92,51 @@ it('只有考勤权限也可用考勤选项打开维护表单，不依赖人事�
  await waitFor(()=>expect(screen.getByRole('button',{name:/新增规则/})).toBeEnabled())
  fireEvent.click(screen.getByRole('button',{name:/新增规则/}));expect(await screen.findByRole('dialog')).toBeInTheDocument()
  expect(attendanceOptionsApi.load).toHaveBeenCalled();expect(orgApi.listDepartments).not.toHaveBeenCalled();expect(hrApi.listPositions).not.toHaveBeenCalled()
+})
+
+it.each([
+ ['排班分组','创建排班分组','部门'],['补卡规则','创建补卡规则','部门'],
+ ['考勤周期','创建周期','部门'],['排班合规','创建合规规则','部门'],
+ ['综合工时','创建综合工时规则','职位'],['公出规则','创建公出规则','部门'],
+])('部门经办的%s必须明确范围，空名单不能保存为全公司',async(tab,button,target)=>{
+ render(page('settings',{...writer,data_scope_unrestricted:false}));await screen.findByText('可读设置')
+ fireEvent.click(screen.getByRole('tab',{name:tab}))
+ fireEvent.click(screen.getByRole('button',{name:button}))
+ const dialog=await screen.findByRole('dialog')
+ fireEvent.change(within(dialog).getByRole('textbox',{name:/名称/}),{target:{value:'部门规则'}})
+ fireEvent.click(within(dialog).getByRole('button',{name:'保存'}))
+ await waitFor(()=>expect(within(dialog).getAllByText('请选择可管理的'+target).length).toBeGreaterThan(0))
+ expect(api.post).not.toHaveBeenCalled()
+ expect(within(dialog).queryByText(/留空 = 全体|留空 = 全部/)).not.toBeInTheDocument()
+})
+
+it('公出按职位有明确名单，切换范围会清除旧部门编号',async()=>{
+ vi.mocked(attendanceOptionsApi.load).mockResolvedValue({departments:[{id:11,name:'部门甲'}],positions:[{id:22,name:'职位甲'}]})
+ vi.mocked(api.post).mockResolvedValue({id:2,message:'已保存'})
+ render(page('settings',writer));await screen.findByText('可读设置')
+ fireEvent.click(screen.getByRole('tab',{name:'公出规则'}));fireEvent.click(screen.getByRole('button',{name:'创建公出规则'}))
+ const dialog=await screen.findByRole('dialog')
+ fireEvent.change(within(dialog).getByRole('textbox',{name:'规则名称'}),{target:{value:'职位公出规则'}})
+ fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'适用范围'}))
+ fireEvent.click(screen.getByText('按部门',{selector:'.ant-select-item-option-content'}))
+ fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'适用部门'}))
+ fireEvent.click(screen.getByText('部门甲',{selector:'.ant-select-item-option-content'}))
+ fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'适用范围'}))
+ fireEvent.click(screen.getByText('按职位',{selector:'.ant-select-item-option-content'}))
+ expect(within(dialog).queryByText('部门甲')).not.toBeInTheDocument()
+ fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'适用职位'}))
+ fireEvent.click(screen.getByText('职位甲',{selector:'.ant-select-item-option-content'}))
+ fireEvent.click(within(dialog).getByRole('button',{name:'保存'}))
+ await waitFor(()=>expect(api.post).toHaveBeenCalledWith('/v1/attendance/settings/outing-rules',expect.objectContaining({scope_type:'position',scope_values:[22]})))
+})
+
+it('只改分组名称保留原附加职位和条件关系',async()=>{
+ vi.mocked(api.get).mockResolvedValue([{...row,scope_type:'employee',scope_values:[1],position_ids:[22],scope_relation:'and'}])
+ vi.mocked(api.put).mockResolvedValue({id:1,message:'已保存'})
+ render(page('settings',writer));await screen.findByText('可读设置')
+ fireEvent.click(screen.getByRole('tab',{name:'排班分组'}));fireEvent.click(screen.getByRole('button',{name:'编辑'}))
+ const dialog=await screen.findByRole('dialog')
+ fireEvent.change(within(dialog).getByRole('textbox',{name:'分组名称'}),{target:{value:'改名后的分组'}})
+ fireEvent.click(within(dialog).getByRole('button',{name:'保存'}))
+ await waitFor(()=>expect(api.put).toHaveBeenCalledWith('/v1/attendance/settings/groups/1',expect.objectContaining({name:'改名后的分组',scope_values:[1],position_ids:[22],scope_relation:'and'})))
 })
