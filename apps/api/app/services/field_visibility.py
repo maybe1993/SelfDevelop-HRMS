@@ -14,7 +14,7 @@ FIELD_CATALOG = (
     dict(code='employee:view_identity', name='身份证件',
          contexts={'personnel': '人员资料', 'approval': '审批表单'}, modes=['hidden', 'masked', 'visible']),
     dict(code='employee:view_dates', name='个人日期和工龄',
-         contexts={'personnel': '人员资料', 'organization': '基本员工资料', 'approval': '审批表单'},
+         contexts={'personnel': '人员资料', 'organization': '基本员工资料', 'payroll': '工资个税任职依据', 'approval': '审批表单'},
          modes=['hidden', 'visible']),
     dict(code='employee:view_bank', name='审批资料中的银行账号',
          contexts={'approval': '审批表单'}, modes=['hidden', 'masked', 'visible']),
@@ -60,6 +60,7 @@ def legacy_policy(permission_codes, *, is_super=False):
     if is_super or codes & {'payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock',
                             'payroll:adjust', 'payroll:issue_payslip', 'salary:write'}:
         allow('payroll:view_amount', 'payroll')
+        allow('employee:view_dates', 'payroll')
     if is_super or codes & {'payroll:piecework_read', 'payroll:piecework_write', 'payroll:piecework_review'}:
         allow('payroll:view_amount', 'piecework')
     if is_super or codes & {'insurance:read', 'insurance:write'}:
@@ -177,4 +178,42 @@ def piecework_management_view(value, principal):
             hide(row)
     else:
         hide(result)
+    return result
+
+
+def payroll_management_view(value, principal):
+    """金额、公式和嵌套计算依据一起隐藏；不改变记录、状态或员工范围。"""
+    result = deepcopy(value)
+    if field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible':
+        return result
+    financial = {'gross_pay', 'si_employee', 'hf_employee', 'tax', 'net_pay',
+                 'final_net_pay', 'total_net', 'total_tax', 'amount', 'formula',
+                 'monthly_salary', 'annual_salary', 'absence_payroll_effect',
+                 'absence_tax_income_reduction', 'description', 'reason'}
+    opaque = {'tax_explanation', 'piecework_explanation', 'parameters', 'ledger'}
+    def leaves(item):
+        if isinstance(item, dict):
+            return {key: leaves(val) for key, val in item.items()}
+        if isinstance(item, list):
+            return [leaves(val) for val in item]
+        return display_value(item, 'hidden')
+    def hide(item):
+        if isinstance(item, list):
+            return [hide(row) for row in item]
+        if not isinstance(item, dict):
+            return item
+        row = {}
+        for key, val in item.items():
+            if key in opaque:
+                row[key] = leaves(val)
+            elif key in financial:
+                row[key] = display_value(val, 'hidden')
+            elif key == 'attendance_message' and val:
+                row[key] = '工资依据有变化，请由能查看金额的经办核对后处理'
+            else:
+                row[key] = hide(val)
+        return row
+    result = hide(result)
+    for row in result if isinstance(result, list) else [result]:
+        row['amounts_hidden'] = True
     return result

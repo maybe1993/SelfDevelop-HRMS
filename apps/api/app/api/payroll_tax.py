@@ -8,6 +8,7 @@ from app.models.payroll import TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput,PayrollTaxPolicy
 from app.models.system import Employee
 from app.services.employee_access import employee_access
+from app.services.field_visibility import payroll_management_view, require_visible, field_mode, display_value
 from app.services.attendance_freshness import lock_sources,lock_employees
 from app.services.payroll_tax_settlement import policy_parameters,input_parameters,employment_months,TaxSettlementError,BALANCES
 
@@ -55,6 +56,7 @@ async def policies(db:DbSession,principal:CurrentPrincipal,page:int=Query(1,ge=1
 @router.post('/policies',status_code=201)
 async def create_policy(payload:PolicyCreate,db:DbSession,principal:CurrentPrincipal):
     if not principal.has_permission('payroll:write'):raise Forbidden('payroll:write')
+    require_visible(principal, 'payroll:view_amount', 'payroll')
     if not payload.name.strip() or not payload.source.strip():raise NotFound('请填写个税参数名称和政策依据')
     parameters=checked(policy_parameters,payload.parameters)
     row=PayrollTaxPolicy(name=payload.name.strip(),effective_from=payload.effective_from,parameters=parameters,
@@ -74,13 +76,14 @@ async def inputs(db:DbSession,principal:CurrentPrincipal,period:str=Query(patter
     rows=(await db.execute(select(PayrollTaxInput).where(*conditions).order_by(PayrollTaxInput.id.desc()).offset((page-1)*page_size).limit(page_size))).scalars().all()
     people=(await db.execute(select(Employee).where(Employee.id.in_([r.employee_id for r in rows])))).scalars().all()
     names={x.id:x for x in people}
-    return dict(total=total,items=[{**input_view(r),'employee_name':names[r.employee_id].name,
-        'employee_no':names[r.employee_id].employee_no} for r in rows])
+    return payroll_management_view(dict(total=total,items=[{**input_view(r),'employee_name':names[r.employee_id].name,
+        'employee_no':names[r.employee_id].employee_no} for r in rows]), principal)
 
 
 @router.post('/inputs',status_code=201)
 async def create_input(payload:InputCreate,db:DbSession,principal:CurrentPrincipal):
     if not principal.has_permission('payroll:write'):raise Forbidden('payroll:write')
+    require_visible(principal, 'payroll:view_amount', 'payroll')
     access=await employee_access(db,principal);employee=await access.employee(db,payload.employee_id)
     if not payload.reason.strip():raise NotFound('请填写本次核对说明')
     parameters=checked(input_parameters,payload.parameters)
@@ -106,7 +109,8 @@ async def employee_basis(employee_id:int,db:DbSession,principal:CurrentPrincipal
     employee=await (await employee_access(db,principal)).employee(db,employee_id)
     checked(date.fromisoformat,period+'-01');months=checked(employment_months,employee,period)
     ledger=(await db.execute(select(TaxLedger).where(TaxLedger.employee_id==employee.id,TaxLedger.tax_year==int(period[:4])))).scalar_one_or_none()
-    return dict(employee_id=employee.id,employee_no=employee.employee_no,name=employee.name,period=period,
-        employed_months=months,hire_date=employee.hire_date.date().isoformat(),
+    return payroll_management_view(dict(employee_id=employee.id,employee_no=employee.employee_no,name=employee.name,period=period,
+        employed_months=display_value(months,field_mode(principal,'employee:view_dates','payroll')),
+        hire_date=display_value(employee.hire_date.date().isoformat(),field_mode(principal,'employee:view_dates','payroll')),
         ledger=None if ledger is None else dict(**{k:str(getattr(ledger,k)) if getattr(ledger,k) is not None else None for k in BALANCES},
-            months_paid=ledger.months_paid,verified=isinstance(ledger.tax_basis,dict) and ledger.tax_basis.get('version')==1 and ledger.cumulative_tax_free is not None))
+            months_paid=ledger.months_paid,verified=isinstance(ledger.tax_basis,dict) and ledger.tax_basis.get('version')==1 and ledger.cumulative_tax_free is not None)), principal)

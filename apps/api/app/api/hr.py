@@ -859,6 +859,8 @@ async def upsert_salary_profile(
     """配置员工薪资档案（年薪逐人配置）。"""
     if not principal.has_permission("salary:write"):
         raise Forbidden("salary:write")
+    from app.services.field_visibility import require_visible
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     access = await employee_access(db, principal)
     emp = await access.employee(db, employee_id)

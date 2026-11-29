@@ -84,14 +84,18 @@ async def sample(monkeypatch):
         yield db
 
     app.dependency_overrides[get_session] = session
-    current = Principal(1, 'isolated', people[0].id, PERMISSIONS, scopes=(('dept', frozenset()),))
+    from app.services.field_visibility import legacy_policy, policy_pairs
+    # 这份人员范围样本代表迁移前的旧角色；新建默认隐藏另用正常登录核对。
+    current = Principal(1, 'isolated', people[0].id, PERMISSIONS, scopes=(('dept', frozenset()),),
+                        field_visibility=policy_pairs(legacy_policy(PERMISSIONS)))
     app.dependency_overrides[get_current_principal] = lambda: current
     client = AsyncClient(transport=ASGITransport(app=app), base_url='https://scope.test', headers={'Origin': 'https://scope.test'})
 
     def set_scope(scope, custom=(), own=True, superuser=False, permissions=PERMISSIONS):
         nonlocal current
         current = Principal(1, 'isolated', people[0].id if own else None, permissions,
-                            is_super=superuser, scopes=((scope, frozenset(custom)),) if scope else ())
+                            is_super=superuser, scopes=((scope, frozenset(custom)),) if scope else (),
+                            field_visibility=policy_pairs(legacy_policy(permissions, is_super=superuser)))
 
     data = SimpleNamespace(db=db, client=client, people=people, tasks=tasks, details=details,
                            scheme=scheme, contracts=contracts, departments=departments, child=child,

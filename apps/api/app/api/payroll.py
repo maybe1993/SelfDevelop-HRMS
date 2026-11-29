@@ -25,6 +25,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.services.employee_access import employee_access
+from app.services.field_visibility import payroll_management_view, require_visible
 from app.services.exempt_attendance_result import payroll_explanation
 from app.services.piecework import explanation as piecework_explanation
 from app.models.attendance import DailyAttendance
@@ -100,7 +101,7 @@ async def list_schemes(db: DbSession, principal: CurrentPrincipal) -> list[dict]
             select(SalaryScheme).order_by(SalaryScheme.code, SalaryScheme.version)
         )
     ).scalars().all()
-    return [
+    return payroll_management_view([
         {
             "id": s.id, "code": s.code, "name": s.name, "version": s.version,
             "status": s.status,
@@ -108,7 +109,7 @@ async def list_schemes(db: DbSession, principal: CurrentPrincipal) -> list[dict]
             "description": s.description,
         }
         for s in rows
-    ]
+    ], principal)
 
 
 @router.get("/payroll/schemes/{scheme_id}/items", response_model=list[dict])
@@ -125,14 +126,14 @@ async def list_scheme_items(
             .order_by(SalaryItem.calc_order, SalaryItem.code)
         )
     ).scalars().all()
-    return [
+    return payroll_management_view([
         {
             "id": i.id, "code": i.code, "name": i.name, "formula": i.formula,
             "item_type": i.item_type, "calc_order": i.calc_order,
             "taxable": i.taxable, "allow_negative": i.allow_negative,
         }
         for i in rows
-    ]
+    ], principal)
 
 
 @router.post("/payroll/schemes/{scheme_id}/validate", response_model=dict)
@@ -146,6 +147,7 @@ async def validate_scheme(
     """
     if not principal.has_permission("payroll:write"):
         raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     rows = (
         await db.execute(
@@ -214,6 +216,7 @@ async def publish_scheme(
     """
     if not principal.has_permission("payroll:write"):
         raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     scheme = await db.get(SalaryScheme, scheme_id)
     if scheme is None:
@@ -282,6 +285,7 @@ async def unpublish_scheme(
     """
     if not principal.has_permission("payroll:write"):
         raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     scheme = await db.get(SalaryScheme, scheme_id)
     if scheme is None:
@@ -336,6 +340,7 @@ async def create_scheme(
     """新建薪资方案（草稿状态，需校验通过后发布）。"""
     if not principal.has_permission("payroll:write"):
         raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     exists = (
         await db.execute(
@@ -370,6 +375,7 @@ async def create_salary_item(
     """新增薪资项。保存时即时校验语法与字段，避免攒一堆错误再改。"""
     if not principal.has_permission("payroll:write"):
         raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     scheme = await db.get(SalaryScheme, scheme_id)
     if scheme is None:
@@ -539,6 +545,7 @@ async def update_salary_item(
     """修改薪资项（仅草稿方案）。保存时重新校验公式。"""
     if not principal.has_permission("payroll:write"):
         raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     scheme = await db.get(SalaryScheme, scheme_id)
     if scheme is None:
@@ -598,6 +605,7 @@ async def delete_salary_item(
     """删除薪资项（仅草稿方案）。被其他公式引用时拒绝并指出引用方。"""
     if not principal.has_permission("payroll:write"):
         raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     scheme = await db.get(SalaryScheme, scheme_id)
     if scheme is None:
@@ -643,6 +651,7 @@ async def calculate(
     """
     if not principal.has_permission("payroll:calculate"):
         raise Forbidden("payroll:calculate")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     try:
         start, end = period_bounds(payload.period)
@@ -1025,6 +1034,7 @@ async def lock_task(
     """
     if not principal.has_permission("payroll:lock"):
         raise Forbidden("payroll:lock")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     access = await employee_access(db, principal)
     task = await _accessible_task(db, principal, access, task_id)
@@ -1129,6 +1139,7 @@ async def create_adjustment(
     """追加调整单（P3：锁定后只增不改）。"""
     if not principal.has_permission("payroll:adjust"):
         raise Forbidden("payroll:adjust")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     access = await employee_access(db, principal)
     detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
@@ -1196,7 +1207,7 @@ async def get_detail(
     adj_amounts = [a.amount for a in adjustments]
     final_net = net_after_adjustments(detail.net_pay, adj_amounts)
 
-    return {
+    return payroll_management_view({
         "id": detail.id,
         "employee_id": detail.employee_id,
         "employee_name": emp.name if emp else "",
@@ -1226,7 +1237,7 @@ async def get_detail(
             }
             for a in adjustments
         ],
-    }
+    }, principal)
 
 
 @router.get("/payroll/tasks", response_model=list[dict])
@@ -1275,7 +1286,7 @@ async def list_tasks(
         TASK_DRAFT: "草稿", TASK_CALCULATED: "试算完成",
         TASK_LOCKED: "已锁定", "void": "已作废",
     }
-    return [
+    return payroll_management_view([
         {
             "attendance_needs_refresh": t.id in freshness,
             "attendance_message": freshness.get(t.id),
@@ -1287,7 +1298,7 @@ async def list_tasks(
             "locked_at": t.locked_at.isoformat() if t.locked_at else None,
         }
         for t in rows
-    ]
+    ], principal)
 
 # ---------- 工资条发放 ----------
 
@@ -1303,6 +1314,7 @@ async def issue_payslip(
     """
     if not principal.has_permission("payroll:issue_payslip"):
         raise Forbidden("payroll:issue_payslip")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     access = await employee_access(db, principal)
     detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
@@ -1353,6 +1365,7 @@ async def issue_task_payslips(
     """
     if not principal.has_permission("payroll:issue_payslip"):
         raise Forbidden("payroll:issue_payslip")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
 
     access = await employee_access(db, principal)
     task = await _accessible_task(db, principal, access, task_id)

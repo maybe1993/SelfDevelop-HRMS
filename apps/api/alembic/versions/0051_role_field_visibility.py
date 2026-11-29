@@ -22,6 +22,7 @@ def _legacy(codes, is_super):
     if is_super or codes & {'payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock',
                             'payroll:adjust', 'payroll:issue_payslip', 'salary:write'}:
         allow('payroll:view_amount', 'payroll')
+        allow('employee:view_dates', 'payroll')
     if is_super or codes & {'payroll:piecework_read', 'payroll:piecework_write', 'payroll:piecework_review'}:
         allow('payroll:view_amount', 'piecework')
     if is_super or codes & {'insurance:read', 'insurance:write'}:
