@@ -122,7 +122,7 @@ it('公出按职位有明确名单，切换范围会清除旧部门编号',async
  fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'适用部门'}))
  fireEvent.click(screen.getByText('部门甲',{selector:'.ant-select-item-option-content'}))
  fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'适用范围'}))
- fireEvent.click(screen.getByText('按职位',{selector:'.ant-select-item-option-content'}))
+ fireEvent.click(screen.getByText('指定职位',{selector:'.ant-select-item-option-content'}))
  expect(within(dialog).queryByText('部门甲')).not.toBeInTheDocument()
  fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'适用职位'}))
  fireEvent.click(screen.getByText('职位甲',{selector:'.ant-select-item-option-content'}))

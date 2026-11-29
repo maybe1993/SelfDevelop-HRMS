@@ -147,7 +147,7 @@ const EDIT_WINDOW: Record<string, string> = {
   next_n_days: '最早可修改今天＋N天的排班', day_of_month: '每月 N 号后不可编辑上月',
 }
 const SCOPE_LABEL: Record<string, string> = {
-  employee: '指定员工', position: '指定职位', department: '按部门', all: '全体',
+  employee: '指定员工', position: '指定职位', department: '按部门', all: '全体', employee_type: '按员工类型',
 }
 
 const settingsApi = {
