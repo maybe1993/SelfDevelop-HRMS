@@ -1,0 +1,30 @@
+{
+  "status": "RECORDED",
+  "scope": "FORMAL_NATIVE_READONLY",
+  "browser": "Safari",
+  "raw_files_kept_local": true,
+  "raw_files_uploaded_to_git": false,
+  "files": {
+    "01-admin-piecework-readonly.png": "899de23d2cf19b7a348fc61f28f2794a0e46a8eeabc348c8066557b8abe5aea4",
+    "01-admin-piecework-readonly.txt": "fb3ae870ed580e21efd6087be103135c3c1aa9623a2595390a15ecb9d35b512c",
+    "02-admin-actual-size.txt": "bec5c1342b0e82cdbba5120ba1d60b3444759a2b715f6386f3ea2b6404088516",
+    "03-employee-own-piecework.png": "cb8a62c9e8b5e3deba24d2d661ba401e3ce14d4352933bad9383bc5ad29bea60",
+    "03-employee-own-piecework.txt": "dfde1a972b45923b65b977addcb2eeb1d4689d2d0c830c862de6329d004a8b94",
+    "04-employee-original-12-requests.txt": "ac9caef9858e25d422d8e7e4509d64e0f51a083a247aeb89bc92f92bfac24a9a",
+    "05-employee-original-payslip.png": "696ea21b66f4e5d490a33bd229e798925aebe3a37f989e688939a357fe2a56e3",
+    "05-employee-original-payslip.txt": "e56c71704c533c95ec65632da07a0e5abd98ab32cd99f5d4e88f3a95a8edd914",
+    "06-employee-actual-size.txt": "bec5c1342b0e82cdbba5120ba1d60b3444759a2b715f6386f3ea2b6404088516",
+    "07-employee-piecework-management-denied.png": "6b43af43ac27847461e59ba7c2fb87b0d694649c04f478d43750d61e744f229c",
+    "07-employee-piecework-management-denied.txt": "57601f5c7c853075236978f27c6cb103d314f5bf93134539f74d6a1826f487e2"
+  },
+  "raw_files_count": 11,
+  "fresh_admin_and_employee_login": true,
+  "admin_piecework_empty_page_and_entries_visible": true,
+  "employee_own_piecework_empty_notice": true,
+  "employee_original_12_requests_visible": true,
+  "employee_original_payslip_visible": true,
+  "payslip_acknowledgment_not_clicked": true,
+  "employee_piecework_management_denied": true,
+  "both_actual_size_disabled_100_percent": true,
+  "database_preservation_checked_separately": true
+}

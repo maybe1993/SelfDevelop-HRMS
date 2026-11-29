@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "formal_service_not_switched": true,
+  "source_files": 498,
+  "previous_source_files": 484,
+  "api_component": "piecework-34687ec-20261129-r5",
+  "api_image": "sha256:0ea0a24bc7b60a9c14e60bcd835d4bd3d877e06bf11f3acdd9c5b2de1d178df6",
+  "web_image": "sha256:6db00b9df4b2d190aeca8446bddec9baae563e8a22bc884d51054eac050bf142",
+  "backend_full_each_mode": [
+    2191,
+    2191
+  ],
+  "backend_specific_each_mode": [
+    29,
+    29
+  ],
+  "frontend_full_files": 65,
+  "frontend_full_tests": 633,
+  "frontend_specific_tests": 32,
+  "api_input_source_match": 344,
+  "existing_source_edits_preserved": true,
+  "fresh_source_config_database_backups": true,
+  "rollback_guards_verified_cases": 27,
+  "formal_original_tables": 103,
+  "no_database_downgrade": true
+}

@@ -1,0 +1,10 @@
+{
+  "status": "PREPARATION_FAILED",
+  "api_build_and_source_audit": "PASS",
+  "api_image": "sha256:595f5772648f50244b74a6df26f3444203e88ac7fe5f06b4282c42d074486b46",
+  "reason": "direct_script_entrypoint_did_not_include_app_package_root",
+  "migration_probe_assertions_not_run": true,
+  "pytest_not_started": true,
+  "raw_log_not_exported": true,
+  "original_source_and_log_retained": true
+}
