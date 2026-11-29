@@ -11,6 +11,7 @@ from app.core.config import get_settings
 CASES = {
     'hr': (['employee:read'], False, 'active'),
     'flow': (['flow:read'], False, 'active'),
+    'portal': (['portal:access'], False, 'active'),
     'pay': (['payroll:read'], False, 'active'),
     'si': (['insurance:read'], False, 'active'),
     'piece': (['payroll:piecework_review'], False, 'active'),
@@ -67,7 +68,7 @@ async def main(stage):
                     await db.execute(text('INSERT INTO user_role(user_id,role_id) VALUES(:u,:r)'),{'u':uid,'r':role_ids[role]})
             baseline=await snapshot(db)
             await db.execute(text("INSERT INTO field_visibility_probe(key,payload) VALUES('baseline',CAST(:v AS JSONB))"),{'v':json.dumps(baseline)})
-            print(json.dumps(dict(proof='FIELD_VISIBILITY_BEFORE_MIGRATION',original_tables=len(baseline),roles=8,users=9,synthetic_only=True)))
+            print(json.dumps(dict(proof='FIELD_VISIBILITY_BEFORE_MIGRATION',original_tables=len(baseline),roles=9,users=10,synthetic_only=True)))
         else:
             from app.services.field_visibility import legacy_policy, merge_policies
             assert await db.scalar(text('SELECT version_num FROM alembic_version'))=='0051_role_field_visibility'
@@ -76,7 +77,7 @@ async def main(stage):
             assert set(after)==set(baseline) and len(after)==106
             assert all(after[n]==baseline[n] for n in baseline if n!='alembic_version')
             rows=(await db.execute(text("SELECT code,field_visibility FROM role WHERE code LIKE 'fv_probe_%' ORDER BY code"))).all()
-            assert len(rows)==8
+            assert len(rows)==9
             policies={}
             for code,policy in rows:
                 name=code.removeprefix('fv_probe_');codes,superuser,_=CASES[name]
@@ -84,16 +85,17 @@ async def main(stage):
                 policies[name]=policy
             assert policies['hr']['employee:view_identity']=={'personnel':'masked'}
             assert policies['flow']['employee:view_identity']=={'approval':'visible'}
+            assert policies['portal']['payroll:view_amount']=={'approval':'visible'}
             assert 'payroll:view_amount' not in policies['hr'] and policies['att']=={}
             combined=merge_policies([policies['hr'],policies['flow']])
             assert combined['employee:view_identity']=={'personnel':'masked','approval':'visible'}
             versions=(await db.execute(text("SELECT username,session_version FROM app_user WHERE username LIKE 'fv_probe_%'"))).all()
-            assert len(versions)==9
+            assert len(versions)==10
             for name,version in versions:
                 assert version==(7 if name in {'fv_probe_att','fv_probe_disabled'} else 8)
             print(json.dumps(dict(proof='FIELD_VISIBILITY_AFTER_MIGRATION',status='PASS',original_tables=106,
                 unchanged_original_fields_except_migration_marker=105,session_version_checked_separately=True,
-                changed_login_versions=7,unchanged_login_versions=2,multi_role_single_increment=True,
+                changed_login_versions=8,unchanged_login_versions=2,multi_role_single_increment=True,
                 identity_partial_not_upgraded=True,approval_visibility_not_copied_to_personnel=True,
                 old_function_grants_scopes_passwords_and_business_rows_preserved=True,new_business_records_created=False)))
     await engine.dispose()

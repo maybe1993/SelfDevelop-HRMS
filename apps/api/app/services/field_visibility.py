@@ -64,7 +64,7 @@ def legacy_policy(permission_codes, *, is_super=False):
         allow('payroll:view_amount', 'piecework')
     if is_super or codes & {'insurance:read', 'insurance:write'}:
         allow('insurance:view_base', 'insurance')
-    if is_super or codes & {'flow:read', 'flow:write'}:
+    if is_super or codes & {'flow:read', 'flow:write', 'portal:access'}:
         for rule in FIELD_CATALOG:
             if 'approval' in rule['contexts']:
                 allow(rule['code'], 'approval')

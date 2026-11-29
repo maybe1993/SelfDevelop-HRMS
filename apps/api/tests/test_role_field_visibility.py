@@ -49,6 +49,17 @@ def test_disabled_role_does_not_restore_sensitive_fields():
     assert field_mode(superuser,'payroll:view_amount','payroll')=='visible'
 
 
+def test_legacy_employee_todo_keeps_assigned_form_visibility_without_payroll_page():
+    policy=legacy_policy(['portal:access'])
+    assert policy['payroll:view_amount']=={'approval':'visible'}
+    assert policy['employee:view_identity']=={'approval':'visible'}
+    principal=Principal(user_id=1,username='原员工待办角色',employee_id=1,
+                        permission_codes=frozenset({'portal:access'}),field_visibility=policy_pairs(policy))
+    assert field_mode(principal,'payroll:view_amount','payroll')=='hidden'
+    assert field_mode(principal,'employee:view_identity','personnel')=='hidden'
+    assert not principal.has_permission('payroll:read')
+
+
 @pytest.mark.asyncio
 async def test_role_policy_saved_reloaded_revoke_and_no_function_expansion(accounts):
     s=accounts;admin,r=await s.login(is_admin=True);assert r.status_code==200

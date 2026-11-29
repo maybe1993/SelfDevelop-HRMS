@@ -26,7 +26,7 @@ def _legacy(codes, is_super):
         allow('payroll:view_amount', 'piecework')
     if is_super or codes & {'insurance:read', 'insurance:write'}:
         allow('insurance:view_base', 'insurance')
-    if is_super or codes & {'flow:read', 'flow:write'}:
+    if is_super or codes & {'flow:read', 'flow:write', 'portal:access'}:
         for code in ['payroll:view_amount', 'insurance:view_base', 'employee:view_contact',
                      'employee:view_identity', 'employee:view_dates', 'employee:view_bank',
                      'flow:view_other_sensitive']:
