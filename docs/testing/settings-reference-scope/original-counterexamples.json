@@ -1,0 +1,10 @@
+{
+  "status": "FAIL",
+  "scope": "ISOLATED ORIGINAL API COUNTEREXAMPLES",
+  "tests_failed": 6,
+  "foreign_department_and_position_reads_were_visible": true,
+  "foreign_reference_create_returned_201": true,
+  "foreign_reference_update_returned_200": true,
+  "formal_not_used": true,
+  "original_log_retained_on_server": true
+}

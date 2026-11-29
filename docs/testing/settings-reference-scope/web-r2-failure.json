@@ -1,0 +1,17 @@
+{
+  "status": "FAIL",
+  "scope": "WEB R2 SPECIFIC",
+  "candidate": "settings-scope-372a4a7-20261129-r2",
+  "test_files": 3,
+  "passed": 126,
+  "failed": 8,
+  "unhandled_errors": 2,
+  "exit_code": 1,
+  "remaining_full_not_started": true,
+  "creation_buttons_include_icon_accessible_name": true,
+  "save_button_accessible_name_contains_space": true,
+  "new_form_behaviors_not_yet_verified": true,
+  "original_logs_retained_on_server": true,
+  "web_r3_still_running": true,
+  "web_r4_pending": true
+}

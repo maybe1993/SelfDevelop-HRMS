@@ -745,7 +745,7 @@ function AttendanceSettingsPageContent() {
           const st = getFieldValue('scope_type')
           if (st === 'department') {
             return (
-              <Form.Item name="scope_values" label="适用部门" rules={companyScope ? [] : [{ required: true, message: '请选择可管理的部门' }]}>
+              <Form.Item name="scope_values" label="适用部门" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的部门' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
                   placeholder={companyScope ? '留空 = 全体部门' : '请选择可管理的部门'}
                   options={departments.map((d) => ({ value: d.id, label: d.name }))} />
@@ -754,7 +754,7 @@ function AttendanceSettingsPageContent() {
           }
           if (st === 'employee') {
             return (
-              <Form.Item name="scope_values" label="适用员工" rules={companyScope ? [] : [{ required: true, message: '请选择可管理的员工' }]}>
+              <Form.Item name="scope_values" label="适用员工" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的员工' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
                   placeholder={companyScope ? '留空 = 全体员工' : '请选择可管理的员工'}
                   options={employees.map((e) => ({ value: e.id, label: e.name }))} />
@@ -763,7 +763,7 @@ function AttendanceSettingsPageContent() {
           }
           if (st === 'position') {
             return (
-              <Form.Item name="scope_values" label="适用职位" rules={companyScope ? [] : [{ required: true, message: '请选择可管理的职位' }]}>
+              <Form.Item name="scope_values" label="适用职位" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的职位' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
                   placeholder={companyScope ? '留空 = 全部职位' : '请选择可管理的职位'}
                   options={positions.map((p) => ({ value: p.id, label: p.name }))} />

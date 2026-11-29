@@ -1,0 +1,11 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "EXPANDED TEMPORARILY MOUNTED API TESTS",
+  "passed": 18,
+  "failed": 1,
+  "cause": "period test fixture omitted required start_day and end_day",
+  "response_status": 422,
+  "fixture_corrected": true,
+  "final_35_each_mode_passed_after_correction": true,
+  "does_not_replace_final_image_tests": true
+}
