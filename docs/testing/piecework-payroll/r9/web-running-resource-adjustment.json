@@ -1,0 +1,12 @@
+{
+  "status": "RECORDED",
+  "container_id": "1087cfa9bba8d89d904dad28af91b21b2b00585d996e0e487014d8f24ea71e55",
+  "old_cpus": 0.5,
+  "new_cpus": 1,
+  "started_at_unchanged": true,
+  "image_unchanged": true,
+  "no_restart": true,
+  "no_source_change": true,
+  "not_a_performance_benchmark": true,
+  "checked_at_utc": "2026-11-29T13:21:07.579101+00:00"
+}

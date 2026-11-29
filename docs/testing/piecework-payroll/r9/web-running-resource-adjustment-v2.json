@@ -1,0 +1,12 @@
+{
+  "status": "RECORDED",
+  "old_cpus": 1,
+  "new_cpus": 1.5,
+  "older_r6_finished": true,
+  "at_least_1_5_cpus_remaining_for_formal_and_other_services": true,
+  "no_restart": true,
+  "no_source_change": true,
+  "not_a_performance_benchmark": true,
+  "started_at_unchanged": true,
+  "checked_at_utc": "2026-11-29T13:24:30.073707+00:00"
+}

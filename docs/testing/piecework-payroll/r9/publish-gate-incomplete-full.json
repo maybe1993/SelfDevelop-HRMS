@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "case": "INCOMPLETE_FINAL_WEB_FULL_REJECTED",
+  "prepare_exit_code": 1,
+  "expected_rejection": true,
+  "no_formal_source_or_config_change": true,
+  "no_formal_service_switch": true,
+  "no_database_migration_or_business_write": true,
+  "not_an_application_failure": true
+}
