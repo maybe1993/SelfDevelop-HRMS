@@ -46,15 +46,17 @@ function DashboardContent({ user }: { user: CurrentUser }) {
   const navigate = useNavigate()
   const { message: toast, modal } = App.useApp()
   const latestUser = useRef(user); latestUser.current = user
+  const alive = useRef(true)
   const generation = useRef(0)
   const confirmations = useRef(new Set<{ destroy: () => void }>())
   const signature = accessSignature(user)
 
-  useEffect(() => () => {
+  useEffect(() => { alive.current = true; return () => {
+    alive.current = false
     generation.current += 1
     confirmations.current.forEach(handle => handle.destroy())
     confirmations.current.clear()
-  }, [signature])
+  } }, [signature])
 
   const loadTodos = useCallback(async () => {
     const request = ++generation.current
@@ -90,7 +92,7 @@ function DashboardContent({ user }: { user: CurrentUser }) {
   }, [loadTodos, user])
 
   const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
-    if (!canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
+    if (!alive.current || !canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
     const owner = accessSignature(latestUser.current)
     let comment = ''
     const handle = modal.confirm({
@@ -106,17 +108,17 @@ function DashboardContent({ user }: { user: CurrentUser }) {
       okText: action === 'approve' ? '通过' : '驳回',
       okButtonProps: { danger: action === 'reject' },
       onOk: async () => {
-        if (accessSignature(latestUser.current) !== owner || !canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
+        if (!alive.current || accessSignature(latestUser.current) !== owner || !canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
         setBusy(true)
         try {
           const res = await portalApi.actTodo(nodeId, { action, comment: comment || undefined })
-          if (accessSignature(latestUser.current) !== owner) return
+          if (!alive.current || accessSignature(latestUser.current) !== owner) return
           toast.success(res.message)
           await loadTodos()
         } catch (e) {
-          if (accessSignature(latestUser.current) === owner) toast.error(e instanceof Error ? e.message : '操作失败')
+          if (alive.current && accessSignature(latestUser.current) === owner) toast.error(e instanceof Error ? e.message : '操作失败')
         } finally {
-          setBusy(false)
+          if (alive.current) setBusy(false)
         }
       },
     })
