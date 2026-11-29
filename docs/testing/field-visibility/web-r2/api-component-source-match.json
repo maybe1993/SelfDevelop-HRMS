@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "kind": "SOURCE_MATCH_ONLY",
+  "api_component": "field-consumers-c67c826-20261129-r1",
+  "api_image": "sha256:3fb371fffe0f437c86d99bded3822008b1e90c35a2e9f47c53d9875d67c00857",
+  "api_source_revision": "c67c8263d0318e358954ce522e1d359aa53cf290",
+  "web_source_revision": "3a19207f9701bbe94473eee09cdd65bd7cc02ebf",
+  "api_tests_infrastructure_and_root_inputs_checked": 349,
+  "api_runtime_and_test_sources_unchanged": true,
+  "not_a_new_full_api_test": true
+}
