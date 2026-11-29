@@ -456,6 +456,12 @@ export const schedulingApi = {
       start_date: string
       end_date: string
       message: string
+      skipped_locked_employees?: {
+        employee_id: number
+        employee_no: string
+        employee_name: string
+        locked_periods: { start_date: string; end_date: string; reason: string }[]
+      }[]
     }>('/v1/attendance/calculate', body),
 
   listDaily: (params: {

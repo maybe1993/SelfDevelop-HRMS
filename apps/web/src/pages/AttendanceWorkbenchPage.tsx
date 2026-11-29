@@ -46,6 +46,7 @@ function AttendanceWorkbenchPageContent() {
   const [rows, setRows] = useState<DailyAttendance[]>([])
   const [loading, setLoading] = useState(true)
   const [calculating, setCalculating] = useState(false)
+  const [skipped, setSkipped] = useState<NonNullable<Awaited<ReturnType<typeof schedulingApi.recalculate>>['skipped_locked_employees']>>([])
   const [pendingCount, setPendingCount] = useState(0)
   const [error, setError] = useState<unknown>(null)
   const { message: toast } = App.useApp()
@@ -55,6 +56,7 @@ function AttendanceWorkbenchPageContent() {
   const rangeKey = `${range.start}:${range.end}`
   const currentRange = useRef(rangeKey)
   currentRange.current = rangeKey
+  useEffect(() => { setSkipped([]) }, [rangeKey])
   const loadSequence = useRef(0)
   const [loadedRange, setLoadedRange] = useState<string | null>(null)
 
@@ -106,16 +108,19 @@ function AttendanceWorkbenchPageContent() {
   const recalc = async () => {
     if (!active.current || !access.can('recalculate')) return
     setCalculating(true)
+    setSkipped([])
+    const isCurrent = () => active.current && currentRange.current === rangeKey && access.can('recalculate')
     try {
       const res = await schedulingApi.recalculate({
         start_date: range.start,
         end_date: range.end,
       })
-      if (!active.current) return
+      if (!isCurrent()) return
+      setSkipped(res.skipped_locked_employees ?? [])
       toast.success(res.message)
       await load()
     } catch (e) {
-      if (active.current) toast.error(e instanceof Error ? e.message : '重算失败，请稍后重试')
+      if (isCurrent()) toast.error(e instanceof Error ? e.message : '重算失败，请稍后重试')
     } finally {
       if (active.current) setCalculating(false)
     }
@@ -128,7 +133,7 @@ function AttendanceWorkbenchPageContent() {
         <Space direction="vertical" size={4}>
           <span>将根据已导入的打卡记录重算 {range.start} 至 {range.end}。</span>
           <Text type="secondary">
-            所有员工的目标日期都要有有效排班，休息日安排休息班。缺少排班时整批暂停，保留原结果；重复重算不会累加。
+            所选期间内有锁定记录的员工将整人跳过，保留该员工本次全部日期的考勤结果。其余员工都要有有效排班，休息日安排休息班；缺少排班时，本次其余员工也不保存。重复重算不会累加。
           </Text>
         </Space>
       ),
@@ -185,6 +190,17 @@ function AttendanceWorkbenchPageContent() {
         title="考勤工作台"
         description="考勤数据由外部系统导入。排班、班次、节假日、打卡或请假变化后先重算，再刷新月报或试算工资；工作日和休息日都要先排班。"
       />
+
+      {skipped.length > 0 && <Alert type="info" showIcon message={`已跳过 ${skipped.length} 位已锁定员工，原考勤结果保留`}
+        description={<>
+          <p>这些员工在所选期间内有锁定记录，本次全部日期均未重算，包括管理员已调整的结果。需要重算时，请先由 HR 填写原因解锁。</p>
+          <Table size="small" rowKey="employee_id" dataSource={skipped} pagination={{ pageSize: 10, showSizeChanger: true }} columns={[
+            { title: '工号', dataIndex: 'employee_no' },
+            { title: '姓名', dataIndex: 'employee_name' },
+            { title: '锁定日期', render: (_, row) => row.locked_periods.map(p => `${p.start_date} 至 ${p.end_date}`).join('；') },
+            { title: '跳过原因', render: () => '已锁定，保留原考勤结果' },
+          ]} />
+        </>} />}
 
       <Card size="small"
             title={

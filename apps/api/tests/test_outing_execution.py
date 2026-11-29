@@ -117,7 +117,7 @@ async def test_lock_protects_enable_pause_and_recalc(execution):
  data=lock.json();r=await s.client.post(f"/api/v1/attendance/settings/period-locks/{data['id']}/unlock",json=dict(expected_event_id=data['event_id'],reason='解锁验证'));assert r.status_code==200,r.text
  row=await acted(s,row)
  lock=await s.client.post('/api/v1/attendance/settings/period-locks',json=dict(name='再次锁定外出',employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-02',reason='验证暂停保护'));assert lock.status_code==201,lock.text
- assert (await s.eaction(row,'stopped')).status_code==409 and (await s.erecalc()).status_code==409
+ assert (await s.eaction(row,'stopped')).status_code==409 and (await s.erecalc()).json()["computed_days"]==0
 
 @pytest.mark.asyncio
 async def test_management_permission_and_required_reason(execution):

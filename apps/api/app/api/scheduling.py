@@ -346,8 +346,18 @@ async def recalculate(
         emp_stmt = emp_stmt.where(Employee.id.in_(payload.employee_ids))
     employees = (await db.execute(emp_stmt)).scalars().all()
     await access.require_ids(db, [e.id for e in employees])
-    from app.services.attendance_locks import protect
-    await protect(db, [e.id for e in employees], payload.start_date, payload.end_date)
+    if not payload.use_schedule:
+        raise NotFound("重算必须使用排班，请先为所有目标日期安排班次；休息日安排休息班。")
+    from app.services.attendance_locks import recalculation_exclusions
+    exclusions = await recalculation_exclusions(db, [e.id for e in employees], payload.start_date, payload.end_date)
+    skipped = [dict(employee_id=e.id, employee_no=e.employee_no, employee_name=e.name,
+                    locked_periods=exclusions[e.id]) for e in employees if e.id in exclusions]
+    employees = [e for e in employees if e.id not in exclusions]
+    if not employees:
+        await db.commit()
+        return dict(computed_days=0, start_date=str(payload.start_date), end_date=str(payload.end_date),
+                    scheduled_employees_days=0, skipped_locked_employees=skipped,
+                    message=f"本次未重算：已跳过 {len(skipped)} 位已锁定员工，原考勤结果保留。" if skipped else "没有需要重算的员工。")
 
     from app.services.attendance_freshness import lock_employees, events, revision
     employees = await lock_employees(db, [e.id for e in employees])
@@ -369,8 +379,6 @@ async def recalculate(
     shifts = {s.id: s for s in shift_rows}
 
     # 授权检查完成后再核对全批排班；任何缺失均在写入前拒绝。
-    if not payload.use_schedule:
-        raise NotFound("重算必须使用排班，请先为所有目标日期安排班次；休息日安排休息班。")
     dates = days_in_range(payload.start_date, payload.end_date)
     sched_rows = (await db.execute(select(ShiftSchedule).where(
         ShiftSchedule.employee_id.in_([e.id for e in employees]),
@@ -582,7 +590,8 @@ async def recalculate(
         "start_date": payload.start_date.isoformat(),
         "end_date": payload.end_date.isoformat(),
         "scheduled_employees_days": len(schedule_map),
-        "message": f"已重算 {computed} 条日考勤记录（重复执行结果一致）",
+        "skipped_locked_employees": skipped,
+        "message": f"已重算 {computed} 条日考勤记录" + (f"；跳过 {len(skipped)} 位已锁定员工，原考勤结果保留。" if skipped else "（重复执行结果一致）"),
     }
 
 

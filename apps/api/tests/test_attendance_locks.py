@@ -40,6 +40,35 @@ def blocked(r):
 
 
 @pytest.mark.asyncio
+async def test_batch_skips_locked_employee_and_preserves_manual_result(locks):
+    s = locks
+    await own_month_only(s)
+    assert (await s.recalc()).status_code == 200
+    row = await s.db.scalar(select(DailyAttendance).where(
+        DailyAttendance.employee_id == s.eid, DailyAttendance.work_date == date(2026,10,21)))
+    row.actual_minutes = 137
+    row.late_minutes = 9
+    row.exceptions = 'manual_check'
+    await s.db.commit()
+    await s.db.refresh(row)
+    before = {c.name:getattr(row,c.name) for c in row.__table__.columns}
+    other = s.other
+    s.db.add(ShiftSchedule(employee_id=other, work_date=date(2026,10,21), shift_id=s.shiftid))
+    await s.db.commit()
+    await s.create_lock()
+    response = await s.client.post('/api/v1/attendance/calculate', json=dict(
+        employee_ids=[s.eid, other], start_date='2026-10-21', end_date='2026-10-21', use_schedule=True))
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data['computed_days'] == 1
+    assert [r['employee_id'] for r in data['skipped_locked_employees']] == [s.eid]
+    await s.db.refresh(row)
+    assert before == {c.name:getattr(row,c.name) for c in row.__table__.columns}
+    assert await s.db.scalar(select(DailyAttendance.id).where(
+        DailyAttendance.employee_id==other, DailyAttendance.work_date==date(2026,10,21)))
+
+
+@pytest.mark.asyncio
 async def test_lock_blocks_batch_inputs_reports_and_unlock_recovers(locks):
     s = locks
     await own_month_only(s)
@@ -47,7 +76,10 @@ async def test_lock_blocks_batch_inputs_reports_and_unlock_recovers(locks):
     before = [(r.id, r.actual_minutes, r.calculated_at) for r in (await s.db.scalars(
         select(DailyAttendance).where(DailyAttendance.employee_id == s.eid).order_by(DailyAttendance.id).execution_options(populate_existing=True))).all()]
     lock = await s.create_lock()
-    blocked(await s.recalc())
+    skipped = await s.recalc()
+    assert skipped.status_code == 200, skipped.text
+    assert skipped.json()['computed_days'] == 0
+    assert [r['employee_id'] for r in skipped.json()['skipped_locked_employees']] == [s.eid]
     blocked(await s.client.post('/api/v1/attendance/schedule/assign', json={'items': [
         {'employee_id': s.eid, 'work_date': '2026-10-22', 'shift_id': s.shiftid},
         {'employee_id': s.eid, 'work_date': '2026-10-21', 'shift_id': s.shiftid}]}))
@@ -364,3 +396,41 @@ async def test_portal_lock_dates_require_portal_and_employee(locks,permission,ow
     r=await s.client.get('/api/v1/my/attendance/summary?period=2026-10')
     assert r.status_code==403,r.text
     assert 'locked_periods' not in r.json()
+
+
+@pytest.mark.asyncio
+async def test_partial_lock_skips_whole_employee_even_without_schedule(locks):
+    s = locks
+    await own_month_only(s)
+    assert (await s.recalc()).status_code == 200
+    before = [{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in (await s.db.scalars(
+        select(DailyAttendance).where(DailyAttendance.employee_id==s.eid).order_by(DailyAttendance.id))).all()]
+    lock = await s.create_lock()
+    await s.db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid))
+    await s.db.commit()
+    response = await s.recalc()
+    assert response.status_code == 200, response.text
+    assert response.json()['computed_days'] == 0
+    assert response.json()['skipped_locked_employees'][0]['locked_periods'] == [dict(
+        start_date='2026-10-21',end_date='2026-10-21',reason='该期间已锁定，保留原考勤结果')]
+    after = [{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in (await s.db.scalars(
+        select(DailyAttendance).where(DailyAttendance.employee_id==s.eid).order_by(DailyAttendance.id).execution_options(populate_existing=True))).all()]
+    assert before == after
+    # 解锁之后恢复原有排班校验，不能继续假报成功。
+    assert (await s.client.post(f"{BASE}/{lock['id']}/unlock",json=dict(
+        expected_event_id=lock['event_id'],reason='恢复重算核对'))).status_code == 200
+    assert (await s.recalc()).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_skip_still_checks_access_and_schedule_mode(locks):
+    s=locks
+    await s.create_lock()
+    r=await s.client.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid],
+        start_date='2026-10-21',end_date='2026-10-21',use_schedule=False))
+    assert r.status_code == 404,r.text
+    s.set_scope('self',permissions=frozenset({'attendance:calculate'}))
+    r=await s.client.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid,s.other],
+        start_date='2026-10-21',end_date='2026-10-21'))
+    assert r.status_code == 403,r.text
+    assert 'skipped_locked_employees' not in r.json()

@@ -46,7 +46,7 @@ export function AttendanceLocksPanel({ employees }: { employees: { id: number; n
   }
   return <Space direction="vertical" style={{ width: '100%' }}>
     <Alert type="info" showIcon message="锁定具体考勤期间"
-      description="请选择明确的员工和日期。锁定期间会暂停排班、打卡导入、请假加班补卡的生效或撤销、日报重算和月报刷新。跨夜及相邻排班资料按已启用归属方案核对。解锁请填写原因。员工名单按锁定时保存。" />
+      description="可选择一位或多位员工及日期。批量重算时，所选期间内有锁定记录的员工会整人跳过，保留全部原考勤结果，其他员工照常计算。锁定期间仍禁止排班、打卡导入、请假加班补卡的生效或撤销及月报刷新。跨夜按已启用归属方案核对。解锁须填写原因；员工名单按锁定时保存。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <AttendanceWriteButton type="primary" onClick={() => setOpen(true)}>锁定具体期间</AttendanceWriteButton>
     <Table<LockRow> rowKey="id" dataSource={rows} size="small" columns={[

@@ -98,7 +98,7 @@ async def test_locked_enable_stop_recalc_and_staff_forbidden(trip_execution):
  assert (await s.xaction(row)).status_code==409
  good(await s.client.post(f"/api/v1/attendance/settings/period-locks/{lock['id']}/unlock",json=dict(expected_event_id=lock['event_id'],reason='验证解锁')));row=await enabled(s,row)
  lock=good(await s.client.post('/api/v1/attendance/settings/period-locks',json=dict(name='锁定已启用出差',employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03',reason='保护')),201)
- assert (await s.xaction(row,'stopped')).status_code==409 and (await s.xrecalc()).status_code==409
+ assert (await s.xaction(row,'stopped')).status_code==409 and (await s.xrecalc()).json()["computed_days"]==0
  p=app.dependency_overrides[get_current_principal]();app.dependency_overrides[get_current_principal]=lambda:replace(p,is_super=False,permission_codes=frozenset({'portal:access','attendance:read'}),scopes=(('self',frozenset()),))
  assert (await s.client.get(BASE)).status_code==403 and (await s.xcreate()).status_code==403
 

@@ -84,7 +84,7 @@ async def test_locked_enable_pause_source_catalog_delete_recalc(execution):
  assert (await s.xaction(x,'stopped')).status_code==409
  r=await s.client.put(f'/api/v1/attendance/settings/exempts/{source_id}',json=dict(target_type='employee',target_id=s.eid,reason='变化'));assert r.status_code==409,r.text
  assert (await s.client.delete(f'/api/v1/attendance/settings/exempts/{source_id}')).status_code==404
- assert (await s.xrecalc()).status_code==409
+ assert (await s.xrecalc()).json()["computed_days"]==0
  r=await s.client.post('/api/v1/attendance/leave-types',json=dict(key='new_exempt',name='新假别'));assert r.status_code==409,r.text
  assert await business(s)==before
 @pytest.mark.asyncio

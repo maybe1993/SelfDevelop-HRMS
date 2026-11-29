@@ -22,6 +22,21 @@ async def _reject(db, row, detail=''):
     raise ApiError('ATTENDANCE_PERIOD_LOCKED', message, 409)
 
 
+async def recalculation_exclusions(db, employee_ids, start, end):
+    """任何一天相交即跳过该员工本次全部日期；事务锁持有至重算提交。"""
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
+    ids = set(employee_ids)
+    excluded = {}
+    for row, _ in await active(db):
+        if start <= row.end_date and end >= row.start_date:
+            for eid in ids.intersection(row.employee_ids):
+                excluded.setdefault(eid, []).append(dict(
+                    start_date=str(row.start_date), end_date=str(row.end_date),
+                    reason='该期间已锁定，保留原考勤结果'))
+    return excluded
+
+
 async def protect(db, employee_ids, start, end, *, neighbors=False):
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)

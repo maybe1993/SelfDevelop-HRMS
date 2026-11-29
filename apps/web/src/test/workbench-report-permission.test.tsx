@@ -79,3 +79,23 @@ it.each(['成功','失败'] as const)('旧账号刷新月报%s不写回新页面
  const r=render(view('report',calculator));await screen.findByText('合成月报');fireEvent.click(screen.getByRole('button',{name:/生成\/刷新月报/}));await waitFor(()=>expect(schedulingApi.generateMonthlyReport).toHaveBeenCalledTimes(1));r.rerender(view('report',reader));await screen.findByText('合成月报')
  await act(async()=>{if(kind==='成功')resolve({count:1,period:'2026-11',message:'旧月报刷新结果'});else reject(new Error('旧月报刷新结果'))});expect(screen.queryByText('旧月报刷新结果')).not.toBeInTheDocument();expect(screen.queryByRole('button',{name:/生成\/刷新月报/})).not.toBeInTheDocument()
 })
+
+const skippedReceipt = {computed_days: 1, message:'已重算1条；跳过1位已锁定员工', skipped_locked_employees:[
+ {employee_id:1,employee_no:'LOCK001',employee_name:'保留考勤员工',locked_periods:[{start_date:'2026-11-01',end_date:'2026-11-30',reason:'已锁定'}]},
+]}
+it('批量重算明确显示跳过名单和保留说明，切月后清除',async()=>{
+ vi.mocked(schedulingApi.recalculate).mockResolvedValue(skippedReceipt as never)
+ render(view('workbench',calculator));await waitFor(()=>expect(recalcButton()).toBeEnabled());fireEvent.click(recalcButton()!)
+ const dialog=await screen.findByRole('dialog');expect(within(dialog).getByText(/整人跳过/)).toBeInTheDocument()
+ fireEvent.click(within(dialog).getByRole('button',{name:'开始重算'}))
+ await screen.findByText('保留考勤员工');expect(screen.getByText('LOCK001')).toBeInTheDocument();expect(screen.getByText(/管理员已调整的结果/)).toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button',{name:/下\s*月/}));await waitFor(()=>expect(screen.queryByText('保留考勤员工')).not.toBeInTheDocument())
+})
+it.each(['切换月份','切换账号'])('旧重算名单不会带入%s后的页面',async kind=>{
+ let finish!:(v:typeof skippedReceipt)=>void
+ vi.mocked(schedulingApi.recalculate).mockImplementation(()=>new Promise(resolve=>{finish=resolve as typeof finish}))
+ const r=render(view('workbench',calculator));await waitFor(()=>expect(recalcButton()).toBeEnabled());fireEvent.click(recalcButton()!)
+ fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button',{name:'开始重算'}));await waitFor(()=>expect(schedulingApi.recalculate).toHaveBeenCalled())
+ if(kind==='切换月份')fireEvent.click(screen.getByRole('button',{name:/下\s*月/}));else r.rerender(view('workbench',{...calculator,user_id:2}))
+ await act(async()=>finish(skippedReceipt));expect(screen.queryByText('保留考勤员工')).not.toBeInTheDocument()
+})
