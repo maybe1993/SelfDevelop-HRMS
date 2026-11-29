@@ -40,7 +40,7 @@ async def snapshot(db, baseline=None):
 
 
 async def main(stage):
-    assert stage in {'before','after'}
+    assert stage in {'before','after','cleanup'}
     assert get_settings().DATABASE_URL.rsplit('/',1)[-1].startswith('isolated')
     engine=get_engine()
     async with engine.begin() as db:
@@ -48,6 +48,9 @@ async def main(stage):
         if stage=='before':
             assert await db.scalar(text('SELECT version_num FROM alembic_version'))=='0050_piecework_sources'
             await db.execute(text('CREATE TABLE field_visibility_probe (key text PRIMARY KEY, payload jsonb NOT NULL)'))
+            original_permissions = list((await db.execute(text('SELECT id FROM permission ORDER BY id'))).scalars())
+            await db.execute(text("INSERT INTO field_visibility_probe(key,payload) VALUES('permission_ids_before',CAST(:v AS JSONB))"),
+                             {'v':json.dumps(original_permissions)})
             role_ids={}
             for name,(codes,superuser,status) in CASES.items():
                 role_id=await db.scalar(text('''INSERT INTO role(code,name,is_super,data_scope_type,status)
@@ -69,7 +72,7 @@ async def main(stage):
             baseline=await snapshot(db)
             await db.execute(text("INSERT INTO field_visibility_probe(key,payload) VALUES('baseline',CAST(:v AS JSONB))"),{'v':json.dumps(baseline)})
             print(json.dumps(dict(proof='FIELD_VISIBILITY_BEFORE_MIGRATION',original_tables=len(baseline),roles=9,users=10,synthetic_only=True)))
-        else:
+        elif stage == 'after':
             from app.services.field_visibility import legacy_policy, merge_policies
             assert await db.scalar(text('SELECT version_num FROM alembic_version'))=='0051_role_field_visibility'
             baseline=await db.scalar(text("SELECT payload FROM field_visibility_probe WHERE key='baseline'"))
@@ -98,6 +101,33 @@ async def main(stage):
                 changed_login_versions=8,unchanged_login_versions=2,multi_role_single_increment=True,
                 identity_partial_not_upgraded=True,approval_visibility_not_copied_to_personnel=True,
                 old_function_grants_scopes_passwords_and_business_rows_preserved=True,new_business_records_created=False)))
+        else:
+            # 必须在迁移核对通过后、任何功能检查开始前清理；不改应用或放宽断言。
+            assert await db.scalar(text('SELECT version_num FROM alembic_version'))=='0051_role_field_visibility'
+            roles=(await db.execute(text("SELECT id,code FROM role ORDER BY id"))).all()
+            users=(await db.execute(text("SELECT id,username FROM app_user ORDER BY id"))).all()
+            assert {code for _,code in roles} == {'fv_probe_'+name for name in CASES}
+            assert {name for _,name in users} == {'fv_probe_'+name for name in [*CASES,'combined']}
+            assert len(roles)==9 and len(users)==10
+            original_permissions=await db.scalar(text("SELECT payload FROM field_visibility_probe WHERE key='permission_ids_before'"))
+            assert isinstance(original_permissions,list)
+            current_permissions=list((await db.execute(text('SELECT id FROM permission ORDER BY id'))).scalars())
+            assert set(original_permissions)<=set(current_permissions)
+            rids=[row[0] for row in roles];uids=[row[0] for row in users]
+            await db.execute(text('DELETE FROM user_role WHERE user_id=ANY(:ids)'),{'ids':uids})
+            await db.execute(text('DELETE FROM role_permission WHERE role_id=ANY(:ids)'),{'ids':rids})
+            await db.execute(text('DELETE FROM app_user WHERE id=ANY(:ids)'),{'ids':uids})
+            await db.execute(text('DELETE FROM role WHERE id=ANY(:ids)'),{'ids':rids})
+            created_permissions=sorted(set(current_permissions)-set(original_permissions))
+            if created_permissions:
+                await db.execute(text('DELETE FROM permission WHERE id=ANY(:ids)'),{'ids':created_permissions})
+            assert list((await db.execute(text('SELECT id FROM permission ORDER BY id'))).scalars())==original_permissions
+            assert all(await db.scalar(text('SELECT count(*) FROM '+name))==0
+                       for name in ['role','app_user','role_permission','user_role'])
+            await db.execute(text('DROP TABLE field_visibility_probe'))
+            print(json.dumps(dict(proof='FIELD_VISIBILITY_PROBE_CLEANED',status='PASS',
+                roles_removed=9,users_removed=10,original_permission_rows_preserved=True,
+                role_and_user_tables_empty_before_functional_tests=True,only_isolated_probe_rows_removed=True)))
     await engine.dispose()
 
 
