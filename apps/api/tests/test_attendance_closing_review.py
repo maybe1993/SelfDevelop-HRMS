@@ -143,11 +143,26 @@ async def test_public_one_hour_with_one_out_card_projects_only_seven_hours(publi
 
 @pytest.mark.asyncio
 async def test_enabled_full_exemption_produces_no_projected_absence(execution):
-    s=execution;await exempt_enabled(s);good(await s.xrecalc());before=await snapshot(s)
+    s=execution
+    await s.approved('leave',start_time='09:00',end_time='10:00',days='0.125')
+    await exempt_enabled(s);good(await s.xrecalc());before=await snapshot(s)
     r=good(await s.client.post(BASE,json=dict(employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03')))
     assert r['complete'],r
     assert r['total_projected_absent_minutes']==0
     assert all(d['actual_minutes']==d['scheduled_minutes'] for d in r['rows'])
+    assert before==await snapshot(s)
+
+
+@pytest.mark.asyncio
+async def test_credible_approved_leave_removed_once_before_missing_absence(public_calc):
+    s=public_calc
+    await s.approved('leave',start_time='09:00',end_time='10:00',days='0.125')
+    good(await s.precalc());before=await snapshot(s)
+    r=good(await s.client.post(BASE,json=dict(employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03')))
+    assert r['complete'],r
+    first=r['rows'][0]
+    assert first['actual_minutes']==0 and first['deducted_leave_minutes']==60
+    assert first['pending_makeup_minutes']==first['projected_absent_minutes']==420
     assert before==await snapshot(s)
 
 
