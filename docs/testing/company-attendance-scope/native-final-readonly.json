@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC FINAL R2 NATIVE READONLY",
+  "candidate": "company-scope-3921b59-20261129-r2",
+  "native_browser": "Safari",
+  "administrator_fresh_login": true,
+  "employee_fresh_login": true,
+  "administrator_same_lock_form_checkbox_unchecked": true,
+  "administrator_cancel_no_save": true,
+  "administrator_and_employee_actual_size_observed": true,
+  "employee_wage_detail_readonly": true,
+  "confirmed_absent_minutes": 480,
+  "scheme_pre_tax_deduction": "1000.00",
+  "tax": "472.50",
+  "net": "20277.50",
+  "payslip_not_acknowledged": true,
+  "all_103_tables_unchanged": true,
+  "financial_write_actions_previously_verified_component_specific": true,
+  "formal_not_switched": true,
+  "full_system_acceptance": false
+}

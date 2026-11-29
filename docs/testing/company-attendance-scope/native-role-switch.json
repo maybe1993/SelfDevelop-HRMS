@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC ROLE SWITCH AND REVOKED FORM",
+  "candidate": "company-scope-3921b59-20261129-r2",
+  "native_browser": "Safari",
+  "normal_api_role_updates": true,
+  "department_form_hidden": true,
+  "company_non_super_form_available": true,
+  "revoked_valid_form_forced_relogin": true,
+  "revoked_submit_all_103_tables_unchanged": true,
+  "restored_readonly_form_hidden": true,
+  "protected_account_columns_unchanged": true,
+  "role_link_semantics": {
+    "original_roles_restored": true,
+    "test_role_disabled": true
+  },
+  "changed_tables": [
+    "app_user",
+    "role",
+    "user_role"
+  ],
+  "other_tables_unchanged": 100,
+  "formal_not_switched": true,
+  "full_acceptance": false
+}
