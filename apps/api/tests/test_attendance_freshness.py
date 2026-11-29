@@ -7,7 +7,7 @@ import pytest_asyncio
 from sqlalchemy import select, delete, func
 from tests.test_hs01_extension import expanded
 from tests.test_hs01_scope import sample
-from app.models.attendance import DailyAttendance, ShiftSchedule, LeaveRecord, LeaveQuota, AttendanceChange
+from app.models.attendance import DailyAttendance, ShiftSchedule, LeaveRecord, LeaveQuota, AttendanceChange, PunchRecord
 from app.models.payroll import SalaryItem, PayrollDetail, PayrollTask, TaxLedger
 
 
@@ -40,9 +40,19 @@ async def detail(s,tid):
     return (await s.db.execute(select(PayrollDetail).where(PayrollDetail.task_id==tid).execution_options(populate_existing=True))).scalar_one()
 
 
+async def complete_month_punches(s):
+    """仅为正常工资锁定正例准备完整打卡，不改变共用缺卡夹具。"""
+    for n in range(31):
+        day=date(2026,10,1)+timedelta(days=n)
+        s.db.add_all([PunchRecord(employee_id=s.eid,work_date=day,punch_type=side,punch_minute=minute,
+            source_system='csv',external_id=f'fresh-wage-{s.eid}-{day}-{side}',content_hash='b'*64)
+            for side,minute in [('punch_in',540),('punch_out',1080)]])
+    await s.db.commit()
+
+
 @pytest.mark.asyncio
 async def test_leave_recalc_retrial_lock_and_frozen_amount(basis):
-    s=basis;assert (await s.recalc()).status_code==200
+    s=basis;await complete_month_punches(s);assert (await s.recalc()).status_code==200
     r=await s.calc();assert r.status_code==200,r.text;tid=r.json()['task_id']
     d=await detail(s,tid);assert d.net_pay==1000 and d.attendance_snapshot
     initial=dict(d.attendance_snapshot)
@@ -101,7 +111,7 @@ async def test_pending_without_daily_result_is_visible_and_scoped(basis):
 
 @pytest.mark.asyncio
 async def test_legacy_draft_refuses_lock_and_direct_result_change_invalidates(basis):
-    s=basis;await s.recalc();r=await s.calc();tid=r.json()['task_id'];d=await detail(s,tid);saved=dict(d.attendance_snapshot)
+    s=basis;await complete_month_punches(s);await s.recalc();r=await s.calc();tid=r.json()['task_id'];d=await detail(s,tid);saved=dict(d.attendance_snapshot)
     d.attendance_snapshot=None;await s.db.commit()
     r=await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={});assert r.status_code==409 and '旧工资草稿' in r.json()['message']
     d=await detail(s,tid);d.attendance_snapshot=saved

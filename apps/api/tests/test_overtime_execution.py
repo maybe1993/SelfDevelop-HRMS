@@ -12,7 +12,7 @@ from app.services.rule_versions import snapshot,digest
 from app.services.overtime_execution import supported,effective_minutes,FIXED
 from tests.test_hs01_scope import sample
 from tests.test_hs01_extension import expanded
-from tests.test_attendance_freshness import basis
+from tests.test_attendance_freshness import basis,complete_month_punches
 
 
 def values(**kw):
@@ -148,7 +148,7 @@ def test_three_scenes_remain_separate(day_type,scene,ratio,field):
 
 @pytest.mark.asyncio
 async def test_locked_salary_retained_when_version_is_enabled(basis):
-    s=basis;v=await setup(s);assert (await s.recalc()).status_code==200
+    s=basis;await complete_month_punches(s);v=await setup(s);assert (await s.recalc()).status_code==200
     r=await s.calc();assert r.status_code==200,r.text;tid=r.json()['task_id']
     locked=await s.client.post(f'/api/v1/payroll/tasks/{tid}/lock',json={});assert locked.status_code==200,locked.text
     d=(await s.db.execute(select(PayrollDetail).where(PayrollDetail.task_id==tid))).scalar_one()
