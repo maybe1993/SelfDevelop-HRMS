@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
 import type { CurrentUser } from '../api/client'
-import { pieceworkApi, loadPieceworkLatest, type PieceworkEntry, type PieceworkLine, type PieceworkVersion } from '../api/piecework'
+import { pieceworkApi, pieceworkInputError, loadPieceworkLatest, type PieceworkEntry, type PieceworkLine, type PieceworkVersion } from '../api/piecework'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleAccess } from '../components/RoleAccess'
 import { ErrorState, PageHeader } from '../components/States'
 import { PieceworkLines } from '../components/PieceworkLines'
@@ -82,7 +82,7 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
     setExpected(undefined); setBaselineError(null)
     try {
       const data = await pieceworkApi.list(period, 1, id)
-      if (!Number.isInteger(data.total) || data.total < 0 || data.total > 1 || !Array.isArray(data.items) || data.items.length !== data.total) throw new Error('本月原计件资料未读完整，请重试。')
+      if (!Number.isInteger(data.total) || data.total < 0 || data.total > 1 || !Array.isArray(data.items) || data.items.length !== data.total) throw pieceworkInputError('本月原计件资料未读完整，请重试。')
       if (alive.current && serial === baselineSerial.current) setExpected(data.items[0]?.id ?? null)
     } catch (e) { if (alive.current && serial === baselineSerial.current) setBaselineError(e) }
   }
@@ -118,7 +118,7 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
     if (!file) return
     setFileLoading(true)
     try {
-      if (!file.name.toLowerCase().endsWith('.csv') || file.size > 5*1024*1024) throw new Error('请选择不超过5MB的CSV文件，可在Excel中另存为UTF-8 CSV。')
+      if (!file.name.toLowerCase().endsWith('.csv') || file.size > 5*1024*1024) throw pieceworkInputError('请选择不超过5MB的CSV文件，可在Excel中另存为UTF-8 CSV。')
       const text = await file.text()
       if (!alive.current || serial !== fileSerial.current) return
       const latest = await loadPieceworkLatest(period)

@@ -1,4 +1,9 @@
-import { api } from './client'
+import { api, ApiError } from './client'
+
+/** 只用于本模块已明确写出的业务提示，未知错误仍由通用组件处理。 */
+export function pieceworkInputError(message: string) {
+  return new ApiError(409, { code: 'PIECEWORK_REVIEW_REQUIRED', message })
+}
 
 export interface PieceworkLine {
   project: string; quantity: string; unit: string; unit_price: string; source: string; amount?: string
@@ -36,11 +41,11 @@ export async function loadPieceworkLatest(period: string): Promise<PieceworkVers
   const result: PieceworkVersion[] = []
   for (let page = 1; ; page++) {
     const response = await pieceworkApi.list(period, page)
-    if (!Number.isInteger(response.total) || response.total < 0 || !Array.isArray(response.items)) throw new Error('计件资料未读完整，请重试。')
+    if (!Number.isInteger(response.total) || response.total < 0 || !Array.isArray(response.items)) throw pieceworkInputError('计件资料未读完整，请重试。')
     if (total === null) total = response.total
-    if (total !== response.total || (!response.items.length && result.length < total)) throw new Error('计件资料有变化，请重新读取后导入。')
+    if (total !== response.total || (!response.items.length && result.length < total)) throw pieceworkInputError('计件资料有变化，请重新读取后导入。')
     result.push(...response.items)
-    if (new Set(result.map(v => v.sheet_id)).size !== result.length || result.length > total) throw new Error('计件资料未读完整，请重试。')
+    if (new Set(result.map(v => v.sheet_id)).size !== result.length || result.length > total) throw pieceworkInputError('计件资料未读完整，请重试。')
     if (result.length === total) return result
   }
 }

@@ -48,6 +48,14 @@ it('即使有审核权限，也不显示审核自己提交资料的按钮',async
   await ready(who([REVIEW],9));fireEvent.click(screen.getByRole('button',{name:'查看明细'}));await screen.findByText('已保存计件项目',{}, {timeout:90000})
   expect(screen.queryByRole('button',{name:'通过审核'})).not.toBeInTheDocument();expect(screen.queryByRole('button',{name:'退回更正'})).not.toBeInTheDocument()
 })
+it('选错文件时显示处理方法，不把资料问题误报成网络故障',async()=>{
+  await ready(who([WRITE]));await waitFor(()=>expect(screen.getByRole('button',{name:'导入计件CSV'})).toBeEnabled(),{timeout:90000})
+  fireEvent.click(screen.getByRole('button',{name:'导入计件CSV'}))
+  fireEvent.change(await screen.findByLabelText('选择计件CSV文件'),{target:{files:[new File(['test'],'错误格式.xlsx')]}})
+  await screen.findByText('请选择不超过5MB的CSV文件，可在Excel中另存为UTF-8 CSV。',{}, {timeout:90000})
+  expect(screen.queryByText('加载失败，请检查网络后重试')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+  expect(screen.getByRole('button',{name:'整批提交审核'})).toBeDisabled()
+})
 it('真实表单保存零数量和准确单价，携带先前提交编号',async()=>{
   await ready(who([WRITE]));const create=await screen.findByRole('button',{name:'录入计件资料'});await waitFor(()=>expect(create).toBeEnabled(),{timeout:90000})
   fireEvent.click(create);const dialog=await screen.findByRole('dialog');fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'员工'}))

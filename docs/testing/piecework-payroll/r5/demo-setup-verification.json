@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "candidate": "piecework-34687ec-20261129-r5",
+  "restored_synthetic_tables": 103,
+  "unchanged_original_field_tables": 102,
+  "only_migration_marker_changed": true,
+  "new_empty_tables": 3,
+  "synthetic_tables": 106,
+  "restricted_entry": true,
+  "formal_not_changed": true
+}
