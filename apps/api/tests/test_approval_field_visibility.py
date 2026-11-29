@@ -95,9 +95,9 @@ async def approval_state(accounts):
             if uid == s.aid:
                 s.a, response = await s.login(is_admin=True);assert response.status_code == 200
         s.worker = await role_login(s,['portal:access','flow:read','flow:write'],{})
-        definition={'nodes':[{'id':'start','type':'start'},
-            {'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[s.uid]}},
-            {'id':'end','type':'end'}],'config':{'auto_pass_same_person':False,'auto_pass_approved':False}}
+        definition={'nodes':[
+            {'id':'review','name':'经办审核','type':'approval','approver_rule':{'type':'specified_user','user_ids':[s.uid]}},
+            {'id':'end','name':'结束','type':'end'}],'config':{'auto_pass_same_person':False,'auto_pass_approved':False}}
         for kind in ['salary_adjust','si_change','regular']:
             response=await s.a.post('/api/v1/flow/templates',json={'business_type':kind,
                 'name':'合成字段权限'+kind,'definition':definition})
