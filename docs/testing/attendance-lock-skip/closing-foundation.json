@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "scope": "Pure calculation foundation for the existing period-lock entry; no separate closing entity",
+  "revision": "5657f130bd5f2117b7c5948c28b45b277de48ca3",
+  "tests": 28,
+  "source_files_checked": 4,
+  "server_only": true,
+  "network_disabled": true,
+  "readonly_container": true,
+  "uses_formal_image_only_as_dependency_runtime": true,
+  "formal_program_and_database_unchanged": true,
+  "new_ui_or_endpoint": false,
+  "new_database_tables": false,
+  "final_payroll_connection": false
+}

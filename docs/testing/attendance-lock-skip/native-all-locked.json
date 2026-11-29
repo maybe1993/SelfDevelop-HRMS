@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "prepared_by_normal_admin_api": true,
+  "native_safari_recalculation": true,
+  "skipped_employees": 3,
+  "computed_days": 0,
+  "all103_tables_unchanged": true,
+  "all90_daily_records_preserved": true,
+  "final_api_image": true
+}

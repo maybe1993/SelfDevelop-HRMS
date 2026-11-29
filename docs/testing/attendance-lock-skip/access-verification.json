@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "normal_employee_login": true,
+  "valid_requests_denied": {
+    "calculate": 403,
+    "lock_list": 403,
+    "lock_create": 403,
+    "unlock": 403
+  },
+  "all103_tables_unchanged": true,
+  "native_employee_readonly": true,
+  "native_no_recalculation_button": true,
+  "native_no_lock_write_buttons": true
+}

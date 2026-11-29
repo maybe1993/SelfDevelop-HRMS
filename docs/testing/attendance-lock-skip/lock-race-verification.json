@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "database": "isolated synthetic only",
+  "real_http_recalculation": true,
+  "separate_database_transactions": true,
+  "lock_wait_observed": true,
+  "committed_lock_used_after_wait": true,
+  "computed_days": 0,
+  "skipped_employees": 1,
+  "changed_tables": [
+    "attendance_lock",
+    "attendance_lock_event"
+  ],
+  "unchanged_tables": 101,
+  "all_daily_results_preserved": true
+}
