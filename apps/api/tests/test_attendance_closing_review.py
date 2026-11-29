@@ -2,8 +2,8 @@
 from copy import deepcopy
 from datetime import date
 import pytest
-from sqlalchemy import select, func
-from app.models.attendance import DailyAttendance, PunchRecord, LeaveRecord
+from sqlalchemy import select, func, delete
+from app.models.attendance import DailyAttendance, PunchRecord, LeaveRecord, AttendanceSpecial
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from tests.test_attendance_locks import locks, basis, expanded, sample
 from tests.test_attendance_inputs import own_month_only
@@ -24,6 +24,9 @@ async def snapshot(s):
 
 async def prepare(s):
     await own_month_only(s)
+    # 通用范围夹具含无批准凭据的旧公出；普通考勤正例不使用这类来源。
+    await s.db.execute(delete(AttendanceSpecial).where(AttendanceSpecial.employee_id==s.eid))
+    await s.db.commit()
     good(await s.recalc())
 
 
@@ -33,7 +36,8 @@ async def test_preview_is_readonly_complete_and_paginated_with_stable_basis(lock
     count=await s.db.scalar(select(func.count()).select_from(AttendanceLockEvent))
     a=good(await s.client.post(BASE,json=BODY|dict(employee_ids=[s.eid],page_size=10)))
     b=good(await s.client.post(BASE,json=BODY|dict(employee_ids=[s.eid],page_size=10,page=2)))
-    assert a['complete'] and a['total']==31 and len(a['rows'])==len(b['rows'])==10
+    assert a['complete'],a
+    assert a['total']==31 and len(a['rows'])==len(b['rows'])==10
     assert a['preview_token']==b['preview_token'] and a['rows'][0]['date']!=b['rows'][0]['date']
     assert a['total_projected_absent_minutes']==31*480
     assert all(r['pending_makeup_minutes']==r['projected_absent_minutes']==480 for r in a['rows'])
@@ -130,7 +134,8 @@ async def test_public_one_hour_with_one_out_card_projects_only_seven_hours(publi
         punch_minute=1080,source_system='csv',external_id=s.prefix+'closing-out',content_hash='e'*64))
     await s.db.commit();await public_enabled(s);good(await s.precalc());before=await snapshot(s)
     r=good(await s.client.post(BASE,json=dict(employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03')))
-    assert r['complete'] and r['rows'][0]['actual_minutes']==60
+    assert r['complete'],r
+    assert r['rows'][0]['actual_minutes']==60
     assert r['rows'][0]['projected_absent_minutes']==420
     assert r['rows'][1]['projected_absent_minutes']==480
     assert before==await snapshot(s)
@@ -140,7 +145,8 @@ async def test_public_one_hour_with_one_out_card_projects_only_seven_hours(publi
 async def test_enabled_full_exemption_produces_no_projected_absence(execution):
     s=execution;await exempt_enabled(s);good(await s.xrecalc());before=await snapshot(s)
     r=good(await s.client.post(BASE,json=dict(employee_ids=[s.eid],start_date='2026-11-02',end_date='2026-11-03')))
-    assert r['complete'] and r['total_projected_absent_minutes']==0
+    assert r['complete'],r
+    assert r['total_projected_absent_minutes']==0
     assert all(d['actual_minutes']==d['scheduled_minutes'] for d in r['rows'])
     assert before==await snapshot(s)
 
@@ -180,3 +186,12 @@ async def test_rest_shift_does_not_project_absence(locks):
     r=good(await s.client.post(BASE,json=dict(employee_ids=[s.eid],start_date='2026-10-21',end_date='2026-10-21')))
     assert r['complete'] and r['rows'][0]['scheduled_minutes']==0
     assert r['total_projected_absent_minutes']==0
+
+
+@pytest.mark.asyncio
+async def test_unverified_old_public_record_keeps_review_incomplete(locks):
+    s=locks;await own_month_only(s);good(await s.recalc());before=await snapshot(s)
+    r=good(await s.client.post(BASE,json=BODY|dict(employee_ids=[s.eid])))
+    assert not r['complete'] and r['preview_token'] is None
+    assert any('公出缺少完整的批准依据' in issue for d in r['rows'] for issue in d['issues'])
+    assert before==await snapshot(s)
