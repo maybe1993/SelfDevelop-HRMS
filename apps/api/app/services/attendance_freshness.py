@@ -157,6 +157,8 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
     rows,pending = await status(db,[employee_id],start,end)
     if pending:
         first = min(day for _,day in pending)
+        if any(r.work_date==first and (r.closing_result is not None or r.closing_basis is not None) for r in rows):
+            raise AttendanceInputError(f'{first}：{pending[(employee_id,first)]}；之后{next_step}')
         raise AttendanceInputError(f'{first}的考勤需要重新计算。请先在考勤工作台重算，再{next_step}')
     if not rows:
         raise AttendanceInputError(f'本期间尚无考勤结果，请先完成考勤计算，再{next_step}')
