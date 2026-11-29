@@ -1,5 +1,7 @@
+import { renderAttendance as render } from './attendanceTestRender'
+// 预览不写考勤；本组明确使用全公司经办角色，权限反例另测。
 import { App } from 'antd'
-import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
+import { screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { OutingPunchOverlapPanel } from '../components/OutingPunchOverlapPanel'
 import { api, ApiError } from '../api/client'

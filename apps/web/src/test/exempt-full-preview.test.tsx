@@ -1,5 +1,7 @@
+import { renderAttendance as render } from './attendanceTestRender'
+// 预览不写考勤；本组明确使用全公司经办角色，权限反例另测。
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, act } from '@testing-library/react'
+import { fireEvent, screen, waitFor, act } from '@testing-library/react'
 import { App } from 'antd'
 import { api, ApiError } from '../api/client'
 import { ExemptFullPreviewPanel } from '../components/ExemptFullPreviewPanel'

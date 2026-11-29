@@ -1,5 +1,7 @@
+import { renderAttendance as render } from './attendanceTestRender'
+// 预览不写考勤；本组明确使用全公司经办角色，权限反例另测。
 import { App } from 'antd'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { OvertimeCapPreviewPanel } from '../components/OvertimeCapPreviewPanel'
