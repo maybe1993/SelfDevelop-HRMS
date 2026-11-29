@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "scope": "NATIVE READONLY FIX SUBSET",
+  "candidate": "company-scope-3921b59-20261129-r2",
+  "api_and_web_same_candidate": true,
+  "employee": "E002",
+  "existing_login_reloaded_new_app": true,
+  "native_readonly_overtime_unneeded_error_removed": true,
+  "native_outing_final_lock_notice_correct": true,
+  "native_period_wage_adjustment_notice_correct": true,
+  "company_write_entries_hidden": true,
+  "all103_tables_unchanged": true,
+  "original_role_ids_retained": true,
+  "test_role_not_assigned": true,
+  "department_company_role_switch_pending": true,
+  "native_full_acceptance_complete": false,
+  "formal_not_switched": true,
+  "raw_native_artifacts_local_only": true
+}
