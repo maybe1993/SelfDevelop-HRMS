@@ -108,7 +108,7 @@ export function DayOwnershipPanel({ employees, positions, departments }: { emplo
         {sceneKey === 'business_day' && <Form.Item name="boundary_time" label="业务日切时间（其他场景首批保持00:00）"><Input /></Form.Item>}
         <Form.Item name="conflict_action" label="归属不明或相邻班次冲突时"><Select options={[{ value: 'block', label: '暂停处理，保留旧结果' }]} /></Form.Item>
       </Form>
-      <Alert type="warning" message={sceneKey === 'leave_quota' ? '保存后请规则存档，再确认是否启用。审批时会核对申请预占时使用的版本。' : '保存后请规则存档，再确认是否用于重算。可启用的方式以各场景标注为准。重算须有前后相邻有效排班，跨日卡片需明确展开。'} />
+      <Alert type="warning" message={sceneKey === 'leave_quota' ? '保存后先核对方案内容，再决定是否启用。审批时会核对申请预留额度时采用的方案。' : '保存后先核对方案，再决定是否用于考勤重算。可用方式见各场景说明。重算前请补齐前后相邻日期的排班，跨天打卡须明确实际日期和所属排班日期。'} />
     </AttendanceWriteModal>
   </>
 }

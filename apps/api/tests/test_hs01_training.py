@@ -35,7 +35,9 @@ async def test_training_and_person_config_matrix(training_sample,scope,indices):
  assert {v['employee_id'] for v in r.json()}=={s.people[i].id for i in indices}
  for path,rows in list(s.configs.items())+[('periods',s.periods),('exempts',s.exempts)]:
   r=await s.client.get('/api/v1/attendance/settings/'+path);assert r.status_code==200
-  assert {v['id'] for v in r.json()}=={rows[i].id for i in indices},path
+  # 这些周期是全公司范围，“排除某员工”不能将其变成仅此员工的周期。
+  expected=set() if path=='periods' and scope!='company' else {rows[i].id for i in indices}
+  assert {v['id'] for v in r.json()}==expected,path
  r=await s.client.get('/api/v1/attendance/settings/specialist-candidates');assert r.status_code==200
  expected={s.users[i].id for i in indices}
  if scope=='company':expected.add(s.unbound.id)
@@ -72,12 +74,18 @@ async def test_person_rule_write_scope(training_sample,path,model):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('action',['create','update','lock','unlock'])
 async def test_period_foreign_refs_protected(training_sample,action):
- s=training_sample;base='/api/v1/attendance/settings/periods';payload={'name':'周期','start_day':1,'end_day':31,'exclude_employee_ids':[s.people[3].id]}
+ s=training_sample;base='/api/v1/attendance/settings/periods';payload={'name':'周期','start_day':1,'end_day':31,
+  'scope_type':'department','scope_values':[s.departments[0].id],'exclude_employee_ids':[s.people[3].id]}
+ row=s.periods[3];original_excluded=[s.people[3].id]
  method='POST';url=base
- if action=='update':method='PUT';url+='/'+str(s.periods[3].id);payload['exclude_employee_ids']=[]
- if action in ['lock','unlock']:url+='/'+str(s.periods[3].id)+'/'+action;payload={}
+ if action=='update':
+  original_excluded=[s.people[0].id]
+  row=AttendancePeriod(name=s.prefix+'-owned',start_day=1,end_day=31,scope_type='department',
+    scope_values=json.dumps([s.departments[0].id]),exclude_employee_ids=json.dumps(original_excluded));s.db.add(row);await s.db.flush()
+  method='PUT';url+='/'+str(row.id)
+ if action in ['lock','unlock']:url+='/'+str(row.id)+'/'+action;payload={}
  r=await s.client.request(method,url,json=payload);assert r.status_code==404
- await s.db.refresh(s.periods[3]);assert not s.periods[3].locked and json.loads(s.periods[3].exclude_employee_ids)==[s.people[3].id]
+ await s.db.refresh(row);assert not row.locked and json.loads(row.exclude_employee_ids)==original_excluded
 @pytest.mark.asyncio
 async def test_exempt_scope_before_duplicates_or_delete(training_sample):
  s=training_sample;base='/api/v1/attendance/settings/exempts'
@@ -116,8 +124,14 @@ async def test_without_employee_or_permission_cannot_gain_people(training_sample
 async def test_visible_period_and_department_exempt_writes(training_sample):
  s=training_sample;base='/api/v1/attendance/settings'
  for action in ['lock','unlock']:
-  r=await s.client.post(base+'/periods/'+str(s.periods[0].id)+'/'+action,json={});assert r.status_code==200
- r=await s.client.post(base+'/periods',json={'name':'本部周期','start_day':1,'end_day':31,'exclude_employee_ids':[s.people[1].id]});assert r.status_code==201
+  r=await s.client.post(base+'/periods/'+str(s.periods[0].id)+'/'+action,json={});assert r.status_code==404
+ await s.db.refresh(s.periods[0]);assert not s.periods[0].locked
+ # 合法用例明确限定本部门；范围外和全公司旧周期继续拒绝。
+ r=await s.client.post(base+'/periods',json={'name':'本部周期','start_day':1,'end_day':31,
+   'scope_type':'department','scope_values':[s.departments[0].id],'exclude_employee_ids':[s.people[1].id]});assert r.status_code==201
+ own_id=r.json()['id']
+ for action in ['lock','unlock']:
+  r=await s.client.post(base+'/periods/'+str(own_id)+'/'+action,json={});assert r.status_code==200
  r=await s.client.post(base+'/exempts',json={'target_type':'department','target_id':s.departments[0].id});assert r.status_code==201
  r=await s.client.get(base+'/exempts');assert any(v['target_type']=='department' and v['target_id']==s.departments[0].id for v in r.json())
  s.set_scope('self');r=await s.client.get(base+'/exempts');assert not any(v['target_type']=='department' for v in r.json())

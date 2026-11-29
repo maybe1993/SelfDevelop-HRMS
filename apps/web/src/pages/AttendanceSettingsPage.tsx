@@ -901,7 +901,7 @@ function AttendanceSettingsPageContent() {
                 <>
                   <Space style={{ marginBottom: 12 }}>{addBtn('comprehensiveHours', '创建综合工时规则')}</Space>
                   <Table rowKey="id" size="small" columns={compHoursCols} dataSource={comprehensiveHours} pagination={false}
-                    locale={{ emptyText: '暂无综合工时规则——按月/多月周期核算工时制员工在此配置（对标 iHR360 综合工时）' }} />
+                    locale={{ emptyText: '还没有综合工时规则。请先保存适用人员、周期和工时设置；是否参与计算以本页说明为准。' }} />
                 </>
               ),
             },
@@ -994,7 +994,7 @@ function AttendanceSettingsPageContent() {
                 {({ getFieldValue }) => (
                   getFieldValue('sync_legal_holiday') ? (
                     <Form.Item name="holiday_region" label="节假日地区"
-                      extra="同步该地区的国家节假日安排（对标 iHR360 日历模板）">
+                      extra="用于记录是否按法定节假日安排；节假日和调休日期仍需先维护，系统不会自动获取。">
                       <Select showSearch optionFilterProp="label" placeholder="中国大陆"
                         options={[{ value: '中国大陆', label: '中国大陆' }]} />
                     </Form.Item>
@@ -1046,7 +1046,7 @@ function AttendanceSettingsPageContent() {
                 )}
               </Form.Item>
               <Form.Item name="photo_required" label="拍照打卡" valuePropName="checked"
-                extra="打卡时需拍摄现场照片（对标 iHR360）">
+                extra="记录是否要求打卡时拍摄现场照片。">
                 <Switch />
               </Form.Item>
               <Form.Item name="is_default" label="设为默认方案" valuePropName="checked">
@@ -1076,7 +1076,7 @@ function AttendanceSettingsPageContent() {
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
               <Form.Item name="auto_default_shift_id" label="默认自动排班班次"
-                extra="自动排班取近30天排得最多的班次；不满足时取默认班次（对标 iHR360）">
+                extra="自动排班尚未提供；这里只保存计划采用的班次，不会自动生成排班。">
                 <Select allowClear placeholder="不指定"
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
