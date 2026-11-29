@@ -1,0 +1,53 @@
+{
+  "status": "PASS",
+  "scope_status": "LIMITED-SCOPE",
+  "project_status": "active",
+  "candidate": "closing-review-56f3798-20261129-r2",
+  "source_files": 468,
+  "application_component": "closing-review-2a8ea6d-20261129-r1",
+  "specific_each_mode": 190,
+  "new_review_cases_each_mode": 18,
+  "modes": [
+    "development",
+    "production"
+  ],
+  "prior_failure": {
+    "specific_passed": 181,
+    "specific_failed": 8,
+    "normal_fixture_had_unverified_legacy_public": true,
+    "diagnostic_plugin_load_error_preserved": true
+  },
+  "only_r2_test_data_changed": true,
+  "legacy_source_refusal_retained": true,
+  "preview_read_only": true,
+  "daily_rows_and_lock_events_preserved": true,
+  "checks": [
+    "complete-range-pagination-and-stable-token",
+    "manual-adjustments-preserved",
+    "existing-lock-blocks-review",
+    "changed-input-needs-recalculation",
+    "late-complete-cards-no-absence",
+    "unverified-leave-refused",
+    "permissions-and-company-scope",
+    "date-boundaries",
+    "one-hour-public-only-seven-hours-unproved",
+    "enabled-exemption",
+    "explicit-crossnight-ownership",
+    "rest-shift",
+    "legacy-public-refused"
+  ],
+  "temporary_test_databases_and_networks_cleaned": true,
+  "server_only": true,
+  "local_application_services_started": false,
+  "formal_release": "lock-skip-1ba7571-20261129-r3",
+  "formal_deployment_changed": false,
+  "formal_data_writes": false,
+  "new_tables_or_pages": false,
+  "final_confirmation_write_implemented": false,
+  "unlock_invalidation_implemented": false,
+  "daily_monthly_portal_payroll_consumers_connected": false,
+  "frontend_company_scope_capability_pending": true,
+  "full_regression_run_for_this_candidate": false,
+  "native_safari_for_this_candidate": false,
+  "ATT_01_complete": false
+}

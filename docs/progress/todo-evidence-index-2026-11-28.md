@@ -12,7 +12,7 @@
 |---|---|---|
 | UX-01 | [页面](../../apps/web/src/pages)、[共用组件](../../apps/web/src/components) | 文字已分批修订；新增个税页面继续按HR能看懂的语言复查，并收集实际使用反馈。 |
 | DOC-01 | [主计划](../project-master-plan.md)、[接手计划](../planning/takeover-development-plan-2026-10-28.md)、本表 | 已把47个待办关联到继续处理的入口；原始需求逐条追溯、最终验收意见仍须补齐，不能把索引写成整项完成。 |
-| SEC-01 | [角色权限](../../apps/api/app/api/rbac.py)、[人员范围](../../apps/api/app/services/employee_access.py) | [角色体系交付](../operations/role-system-2026-11-27.md)和[配置说明](../operations/role-permissions-guide.md)；本轮新个税入口另验，真实使用验收未完成。 |
+| SEC-01 | [角色权限](../../apps/api/app/api/rbac.py)、[人员范围](../../apps/api/app/services/employee_access.py)、[页面权限](../../apps/web/src/utils/role-access.ts) | [角色体系交付](../operations/role-system-2026-11-27.md)和[配置说明](../operations/role-permissions-guide.md)；另发现公司级考勤入口前端缺人员范围能力，部门经办可能见到服务端会拒绝的按钮，须随统一锁定表单补齐并清理角色范围变化后的旧核对，不能只靠接口拒绝。真实使用验收仍未完成。 |
 | SEC-02 | [改密页面](../../apps/web/src/pages/ChangePasswordPage.tsx)、[登录接口](../../apps/api/app/api/auth.py) | [登录保护记录](../operations/hs02-login-security-completion-2026-10-29.md)；真实浏览器改密的最后输入和提交需用户亲自完成，不能用接口结果替代。 |
 | SEC-03 | [外部导入](../../apps/api/app/services/attendance_import.py) | [外部导入检查](../operations/hs03-external-import-2026-10-29.md)；仍缺指定外部系统、批准使用的测试资料及双侧对账。 |
 | SEC-04 | [工资锁定](../../apps/api/app/api/payroll.py)、[独立事务测试](../../apps/api/tests/test_payroll_transactions.py) | [本轮事务记录](../operations/payroll-transactions-2026-11-28.md)；旧镜像专项及完整检查与新个税候选分开记录，新候选仍验证中。 |
@@ -22,7 +22,7 @@
 
 | 待办 | 从哪里继续 | 已有记录与尚缺内容 |
 |---|---|---|
-| ATT-01 | [考勤计算](../../apps/api/app/services/scheduling.py)、[期间锁定](../../apps/api/app/services/attendance_locks.py) | [统一锁定设计](../design/attendance-final-closing-2026-11-29.md)：结账即锁定，不另建入口或记录。28项纯计算基础已在服务器核对；[按人跳过保护](../operations/attendance-lock-skip-2026-11-29.md)已部署，服务器完整、Safari及正式双账号只读通过。仍须在同一入口补最终缺卡预览、确认、来源保护、解锁和工资采用结果，不能把纯计算通过当作完成。 |
+| ATT-01 | [考勤计算](../../apps/api/app/services/scheduling.py)、[期间锁定](../../apps/api/app/services/attendance_locks.py) | [统一锁定设计](../design/attendance-final-closing-2026-11-29.md)：结账即锁定，不另建入口或记录。[按人跳过保护](../operations/attendance-lock-skip-2026-11-29.md)已部署并完成完整及Safari检查；[最终缺卡核对准备](../operations/attendance-closing-integration-2026-11-29.md)已在服务器候选验证，包含真实批准请假和豁免。仍须接同一表单、确认保存、解锁失效、日月报员工和工资消费者；本候选未做完整或Safari，不能把核对准备通过当作ATT-01完成。 |
 | REQ-01 | [申请填写检查](../../apps/api/app/services/request_contract.py)、[员工申请页面](../../apps/web/src/pages/PortalPage.tsx) | 逐类核对其余七类申请的必填内容、申请人、重提与重复提交，不能以通用表单存在代替完成。 |
 | LEAVE-01 | [请假额度](../../apps/api/app/services/leave_quota.py)、[请假计额](../../apps/api/app/services/leave_charge.py) | 普通额度和跨年已有分批证据；证明材料、适用人员、到期和特殊来源仍需明确并接入。 |
 | LEAVE-02 | [请假对账](../../apps/api/app/services/leave_reconciliation.py) | 历史已用额度须由HR依据原申请核对；合成数据正确不能证明正式余额正确。 |

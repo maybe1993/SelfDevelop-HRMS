@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "api_source_identical": true,
+  "original_api_component": "closing-review-2a8ea6d-20261129-r1",
+  "related_test_component": "closing-review-56f3798-20261129-r2",
+  "all_other_test_files_identical": true,
+  "only_test_changes": [
+    "apps/api/tests/test_attendance_closing_review.py"
+  ],
+  "final_revision": "68e4cde2b007c3e8eaa5a3648e21fbb783485795"
+}

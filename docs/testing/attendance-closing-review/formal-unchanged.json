@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "formal_release": "lock-skip-1ba7571-20261129-r3",
+  "formal_source_files_checked": 466,
+  "formal_images_unchanged": true,
+  "formal_services_healthy": true,
+  "new_review_not_formally_deployed": true,
+  "no_formal_recalculation_or_closing_or_payroll_write": true
+}
