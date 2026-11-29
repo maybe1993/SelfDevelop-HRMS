@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scope": "API COMPONENT INPUT COMPARISON ONLY",
+  "component": "settings-scope-372a4a7-20261129-r2",
+  "same_api_and_infrastructure_inputs": 335,
+  "only_two_web_inputs_changed": [
+    "apps/web/src/pages/AttendanceSettingsPage.tsx",
+    "apps/web/src/test/settings-write-permission.test.tsx"
+  ],
+  "full_api_tests_still_running": true,
+  "does_not_replace_tests": true
+}

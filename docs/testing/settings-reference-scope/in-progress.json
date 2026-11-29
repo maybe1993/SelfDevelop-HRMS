@@ -25,5 +25,9 @@
     "failed": 8,
     "unhandled_errors": 2
   },
-  "web_r4_pending": true
+  "web_r4": "settings-web-be17c4a-20261129-r4",
+  "web_r4_build_source_audit": "PASS",
+  "web_r4_tests_pending_session": 13297,
+  "web_r3_is_previous_frozen_check": true,
+  "api_actual_component_unchanged": true
 }
