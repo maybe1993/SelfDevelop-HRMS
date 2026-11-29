@@ -16,6 +16,7 @@ from app.services.piecework import (
     check_version, check_review, latest_version, require_editable, review_of, version_payload,
 )
 from app.services.rule_versions import digest
+from app.services.field_visibility import piecework_management_view, require_visible
 
 router = APIRouter(prefix='/api/v1/payroll/piecework', tags=['payroll'])
 READ = 'payroll:piecework_read'
@@ -93,13 +94,14 @@ async def sheets(db: DbSession, principal: CurrentPrincipal,
             review = await review_of(db, version.id)
             items.append(dict(employee_id=sheet.employee_id, employee_no=employee.employee_no,
                 employee_name=employee.name, period=sheet.period, **version_view(version, review)))
-        return dict(total=total, items=items)
+        return piecework_management_view(dict(total=total, items=items), principal)
 
 
 @router.post('/batches', status_code=201)
 async def create_batch(payload: BatchCreate, db: DbSession, principal: CurrentPrincipal):
     if not principal.has_permission(WRITE):
         raise Forbidden(WRITE)
+    require_visible(principal, 'payroll:view_amount', 'piecework')
     with checked():
         checked_period(payload.period)
         reason = clean_text(payload.reason, '提交说明', 500)
@@ -166,8 +168,8 @@ async def version_detail(version_id: int, db: DbSession, principal: CurrentPrinc
         sheet = await (await employee_access(db, principal)).record(db, PieceworkSheet, row.sheet_id, '计件资料不存在或无权访问')
         latest = await latest_version(db, sheet.id)
         employee = await db.get(Employee, sheet.employee_id)
-        return dict(employee_id=employee.id, employee_name=employee.name, employee_no=employee.employee_no,
-                    period=sheet.period, **version_view(row, await review_of(db, row.id), lines=True, latest=row.id == latest.id))
+        return piecework_management_view(dict(employee_id=employee.id, employee_name=employee.name, employee_no=employee.employee_no,
+                    period=sheet.period, **version_view(row, await review_of(db, row.id), lines=True, latest=row.id == latest.id)), principal)
 
 
 @router.get('/sheets/{sheet_id}/versions')
@@ -180,13 +182,14 @@ async def versions(sheet_id: int, db: DbSession, principal: CurrentPrincipal,
         total = await db.scalar(select(func.count(PieceworkVersion.id)).where(PieceworkVersion.sheet_id == sheet.id))
         rows = (await db.scalars(select(PieceworkVersion).where(PieceworkVersion.sheet_id == sheet.id)
             .order_by(PieceworkVersion.version.desc()).offset((page-1)*page_size).limit(page_size))).all()
-        return dict(total=total, items=[version_view(v, await review_of(db, v.id), latest=v.id == latest.id) for v in rows])
+        return piecework_management_view(dict(total=total, items=[version_view(v, await review_of(db, v.id), latest=v.id == latest.id) for v in rows]), principal)
 
 
 @router.post('/versions/{version_id}/review')
 async def review_version(version_id: int, payload: ReviewCreate, db: DbSession, principal: CurrentPrincipal):
     if not principal.has_permission(REVIEW):
         raise Forbidden(REVIEW)
+    require_visible(principal, 'payroll:view_amount', 'piecework')
     with checked():
         reason = clean_text(payload.reason, '审核说明', 500)
         await lock_sources(db)

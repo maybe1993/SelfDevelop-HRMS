@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.services.employee_access import employee_access
+from app.services.field_visibility import insurance_personal_view, require_visible
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.system import Employee
@@ -299,7 +300,7 @@ async def list_enrollments(
         stmt = stmt.where(EmployeeInsurance.employee_id == employee_id)
     rows = (await db.execute(stmt)).all()
 
-    return [
+    return insurance_personal_view([
         {
             "id": ei.id,
             "employee_id": ei.employee_id,
@@ -314,7 +315,7 @@ async def list_enrollments(
             "status": ei.status,
         }
         for ei, emp, pol in rows
-    ]
+    ], principal)
 
 
 @router.post("/insurance/enrollments", status_code=201)
@@ -325,6 +326,7 @@ async def create_enrollment(
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
 
+    require_visible(principal, 'insurance:view_base', 'insurance')
     access = await employee_access(db, principal)
     emp = await access.employee(db, payload.employee_id)
     policy = await db.get(SiPolicy, payload.policy_id)
@@ -364,7 +366,7 @@ async def create_enrollment(
     await db.commit()
     return {
         "enrollment_id": ei.id,
-        "message": f"已为「{emp.name}」建立参保（{policy.name}，基数 {ei.declared_base}）。",
+        "message": f"已为「{emp.name}」建立参保（{policy.name}）。",
     }
 
 
@@ -482,4 +484,4 @@ async def preview_month(
             "policy_name": pol.name,
             **result,
         })
-    return out
+    return insurance_personal_view(out, principal)

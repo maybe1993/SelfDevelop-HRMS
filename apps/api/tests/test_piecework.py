@@ -43,7 +43,8 @@ async def piecework_state(payroll_transactions):
         db.add(SalaryItem(scheme_id=s.schemes[0], code='PIECE', name='已审核计件收入',
                           formula='piecework_pay', item_type='income', calc_order=2))
         await db.commit(); s.did, s.other_did, s.other_eid = a.id, b.id, foreign.id
-    r = await s.admin.patch(f'/api/v1/rbac/roles/{s.rid}', json=dict(permission_codes=PERMS))
+    r = await s.admin.patch(f'/api/v1/rbac/roles/{s.rid}', json=dict(permission_codes=PERMS,
+        field_visibility={'payroll:view_amount': {'piecework': 'visible'}}))
     assert r.status_code == 200, r.text
     r = await s.admin.patch(f'/api/v1/rbac/users/{s.uid}', json=dict(employee_id=s.eid))
     assert r.status_code == 200, r.text

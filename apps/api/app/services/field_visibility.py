@@ -131,3 +131,50 @@ def display_value(value, mode, *, kind='text'):
             local, domain = value.rsplit('@', 1)
             return local[:1] + '***@' + domain
     return '***'
+
+
+def require_visible(principal, code, context):
+    """更改或审核金额前，先确保经办能够核对该入口的原内容。"""
+    if field_mode(principal, code, context) != 'visible':
+        from app.api.deps import Forbidden
+        name = RULES[code]['name']
+        raise Forbidden(code, f'当前账号不能查看{name}，请由有查看权限的经办核对后处理')
+
+
+def insurance_personal_view(value, principal):
+    """只处理个人参保结果；公司统一政策费率不属于个人基数。"""
+    result = deepcopy(value)
+    if field_mode(principal, 'insurance:view_base', 'insurance') == 'visible':
+        return result
+    fields = {'declared_base', 'base_used', 'si_employee', 'si_employer',
+              'hf_employee', 'hf_employer', 'employee_total', 'employer_total'}
+    for row in result:
+        for key in fields & row.keys():
+            row[key] = display_value(row[key], 'hidden')
+        if 'items' in row:
+            row['items'] = {key: '***' for key in row['items']}
+        row['amounts_hidden'] = True
+    return result
+
+
+def piecework_management_view(value, principal):
+    """管理入口隐藏金额及可能写有金额的填写内容；本人入口单独校验身份。"""
+    result = deepcopy(value)
+    if field_mode(principal, 'payroll:view_amount', 'piecework') == 'visible':
+        return result
+    def hide(row):
+        row['amount'] = '***'
+        row['reason'] = '***'
+        if row.get('review'):
+            row['review']['reason'] = '***'
+        for line in row.get('lines', []):
+            # 项目和来源也是自由填写内容，可能含原金额或计算说明。
+            for key in line:
+                line[key] = '***'
+        row['amounts_hidden'] = True
+    if 'items' in result:
+        for row in result['items']:
+            hide(row)
+    else:
+        hide(result)
+    return result
