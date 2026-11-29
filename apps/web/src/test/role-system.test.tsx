@@ -13,7 +13,7 @@ import TrainingPage from '../pages/TrainingPage'
 import FlowConfigPage from '../pages/FlowConfigPage'
 import RbacPage from '../pages/RbacPage'
 import { AppShell } from '../components/AppShell'
-const user=(permissions:string[], extra:Partial<CurrentUser>={}):CurrentUser=>({user_id:9,username:'隔离账号',employee_id:1,roles:['custom_role'],permissions,field_visibility:{'payroll:view_amount':{payroll:'visible'}},...extra})
+const user=(permissions:string[], extra:Partial<CurrentUser>={}):CurrentUser=>({user_id:9,username:'隔离账号',employee_id:1,roles:['custom_role'],permissions,field_visibility:{'payroll:view_amount':{payroll:'visible'},'employee:view_dates':{personnel:'visible'},'employee:view_contact':{personnel:'visible'},'employee:view_other_sensitive':{personnel:'visible'}},...extra})
 const modules:[ComponentType<{user?:CurrentUser|null}>,string,string,string][]=[
  [HrRosterPage,'employee:read','employee:write','办理入职'],[ContractManagePage,'employee:read','employee:write','新建合同'],
  [PayrollPage,'payroll:read','payroll:write','新建方案'],[InsurancePage,'insurance:read','insurance:write','新建参保地政策'],

@@ -1,5 +1,5 @@
 import type { CurrentUser } from '../api/client'
-import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 人事花名册页（增强版）。
  *
@@ -11,7 +11,7 @@ import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../co
  * - 按状态只显示**合法**的操作按钮，减少提交后才被拒的挫败
  * - 离职是高风险操作，必须二次确认并要求填原因
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, App, Card, DatePicker, Descriptions, Drawer, Form, Input, Select, Space, Spin, Table, Tag, Tooltip, Typography,
 } from 'antd'
@@ -42,6 +42,11 @@ const CONTRACT_TYPE_LABEL: Record<string, string> = {
 function EmployeeDetailDrawer({
   employeeId, onClose, onSaved,
 }: { employeeId: number | null; onClose: () => void; onSaved: () => void }) {
+  const access = useRoleAccess()
+  const canContact = access.canView('employee:view_contact', 'personnel')
+  const canOther = access.canView('employee:view_other_sensitive', 'personnel')
+  const alive = useRef(true), sequence = useRef(0)
+  useEffect(() => { alive.current = true; return () => { alive.current = false; sequence.current++ } }, [])
   const [detail, setDetail] = useState<EmployeeDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -49,56 +54,67 @@ function EmployeeDetailDrawer({
   const { message: toast } = App.useApp()
 
   const load = useCallback(async (id: number) => {
+    const key = ++sequence.current
     setLoading(true)
     setDetail(null)
     setEditing(false)
     try {
       const d = await hrApi.employeeDetail(id)
-      setDetail(d)
+      if (alive.current && key === sequence.current) setDetail(d)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '加载失败')
+      if (alive.current && key === sequence.current) toast.error(e instanceof Error ? e.message : '加载失败')
     } finally {
-      setLoading(false)
+      if (alive.current && key === sequence.current) setLoading(false)
     }
   }, [toast])
 
   useEffect(() => {
     if (employeeId != null) void load(employeeId)
-  }, [employeeId, load])
+    else { setDetail(null); setEditing(false); form.resetFields() }
+    return () => { sequence.current++ }
+  }, [employeeId, load, form])
 
   const startEdit = () => {
     if (!detail) return
+    form.resetFields()
     form.setFieldsValue({
       gender: detail.profile.gender,
-      phone: detail.profile.phone,
-      email: detail.profile.email,
-      emergency_contact: detail.profile.emergency_contact,
-      emergency_phone: detail.profile.emergency_phone,
-      address: detail.profile.address,
-      remark: detail.profile.remark,
+      ...(canContact ? {
+        phone: detail.profile.phone,
+        email: detail.profile.email,
+        emergency_contact: detail.profile.emergency_contact,
+        emergency_phone: detail.profile.emergency_phone,
+        address: detail.profile.address,
+      } : {}),
+      ...(canOther ? { remark: detail.profile.remark } : {}),
     })
     setEditing(true)
   }
 
   const submitProfile = async () => {
-    if (!detail) return
+    if (!detail || !access.can()) return
+    const key = sequence.current
     try {
       const v = await form.validateFields()
+      if (!alive.current || key !== sequence.current) return
       const res = await hrApi.upsertProfile(detail.id, {
         gender: v.gender || null,
-        phone: v.phone || null,
-        email: v.email || null,
-        emergency_contact: v.emergency_contact || null,
-        emergency_phone: v.emergency_phone || null,
-        address: v.address || null,
-        remark: v.remark || null,
+        ...(canContact ? {
+          phone: v.phone || null,
+          email: v.email || null,
+          emergency_contact: v.emergency_contact || null,
+          emergency_phone: v.emergency_phone || null,
+          address: v.address || null,
+        } : {}),
+        ...(canOther ? { remark: v.remark || null } : {}),
       })
+      if (!alive.current || key !== sequence.current) return
       toast.success(res.message)
       setEditing(false)
       await load(detail.id)
-      onSaved()
+      if (alive.current) onSaved()
     } catch (e) {
-      if (e instanceof Error) toast.error(e.message)
+      if (alive.current && key === sequence.current && e instanceof Error) toast.error(e.message)
     }
   }
 
@@ -124,18 +140,19 @@ function EmployeeDetailDrawer({
         <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>
       ) : !detail ? null : editing ? (
         <Form form={form} layout="vertical">
+          {(!canContact || !canOther) && <Alert type="info" showIcon message="不能完整查看的内容已保留，不会随本次保存改动。需要修改时，请联系管理员调整角色设置。" />}
           <Form.Item name="gender" label="性别">
             <Select allowClear options={[
               { value: 'male', label: '男' }, { value: 'female', label: '女' },
               { value: 'other', label: '其他' },
             ]} />
           </Form.Item>
-          <Form.Item name="phone" label="手机号"><Input /></Form.Item>
+          {canContact && <><Form.Item name="phone" label="手机号"><Input /></Form.Item>
           <Form.Item name="email" label="邮箱"><Input /></Form.Item>
           <Form.Item name="emergency_contact" label="紧急联系人"><Input /></Form.Item>
           <Form.Item name="emergency_phone" label="紧急联系电话"><Input /></Form.Item>
-          <Form.Item name="address" label="住址"><Input.TextArea rows={2} /></Form.Item>
-          <Form.Item name="remark" label="备注"><Input.TextArea rows={2} /></Form.Item>
+          <Form.Item name="address" label="住址"><Input.TextArea rows={2} /></Form.Item></>}
+          {canOther && <Form.Item name="remark" label="备注"><Input.TextArea rows={2} /></Form.Item>}
         </Form>
       ) : (
         <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -209,6 +226,9 @@ export default function HrRosterPage({ user }: { user?: CurrentUser | null }) {
 }
 
 function HrRosterContent() {
+  const access = useRoleAccess()
+  const canDates = access.canView('employee:view_dates', 'personnel')
+  const canContact = access.canView('employee:view_contact', 'personnel')
   const confirmations = useRoleConfirm()
   const [rows, setRows] = useState<RosterItem[]>([])
   const [total, setTotal] = useState(0)
@@ -269,7 +289,7 @@ function HrRosterContent() {
     position_id?: number
     reason?: string
   }) => {
-    if (!lifecycleTarget) return
+    if (!lifecycleTarget || !canDates) return
     try {
       const res = await hrApi.lifecycle(lifecycleTarget.row.id, {
         action: lifecycleTarget.action,
@@ -316,6 +336,7 @@ function HrRosterContent() {
     position_id?: number
     phone?: string
   }) => {
+    if (!canDates) return
     try {
       await hrApi.createEmployee({
         employee_no: values.employee_no,
@@ -323,7 +344,7 @@ function HrRosterContent() {
         hire_date: values.hire_date.format('YYYY-MM-DD'),
         department_id: values.department_id ?? null,
         position_id: values.position_id ?? null,
-        phone: values.phone ?? null,
+        ...(canContact ? { phone: values.phone ?? null } : {}),
       })
       message.success('员工已入职，状态为试用期')
       setHireModal(false)
@@ -427,7 +448,7 @@ function HrRosterContent() {
             >
               详情
             </RoleButton>
-            {actions.map((a) => (
+            {canDates && actions.map((a) => (
               <RoleButton
                 key={a}
                 size="small"
@@ -454,13 +475,14 @@ function HrRosterContent() {
             <RoleButton permission="employee:read" icon={<ReloadOutlined />} onClick={() => void load()}>
               刷新
             </RoleButton>
-            <RoleButton type="primary" icon={<UserAddOutlined />} onClick={() => setHireModal(true)}>
+            {canDates && <RoleButton type="primary" icon={<UserAddOutlined />} onClick={() => setHireModal(true)}>
               办理入职
-            </RoleButton>
+            </RoleButton>}
           </Space>
         }
       />
 
+      {(!canDates || !canContact) && <Alert type="info" showIcon message="部分个人资料已按角色设置隐藏或部分显示；编辑其他资料时，这些原内容会保留。" />}
       {/* 合同预警：HR 最需要先处理的 */}
       {expiring.length > 0 && (
         <Alert
@@ -551,7 +573,7 @@ function HrRosterContent() {
       {/* 生命周期操作 */}
       <RoleModal
         title={lifecycleTarget ? `${ACTION_META[lifecycleTarget.action]}：${lifecycleTarget.row.name}` : ''}
-        open={lifecycleTarget !== null}
+        open={lifecycleTarget !== null && canDates}
         onCancel={() => setLifecycleTarget(null)}
         onOk={() => lifeForm.submit()}
         okText="确认"
@@ -616,7 +638,7 @@ function HrRosterContent() {
       {/* 入职 */}
       <RoleModal
         title="办理入职"
-        open={hireModal}
+        open={hireModal && canDates}
         onCancel={() => setHireModal(false)}
         onOk={() => hireForm.submit()}
         okText="确认入职"
@@ -640,9 +662,9 @@ function HrRosterContent() {
           <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="phone" label="手机号">
+          {canContact && <Form.Item name="phone" label="手机号">
             <Input maxLength={32} placeholder="选填，存入人事档案" />
-          </Form.Item>
+          </Form.Item>}
           <Form.Item
             name="hire_date"
             label="入职日期"

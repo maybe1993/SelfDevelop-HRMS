@@ -18,7 +18,7 @@ export interface RosterItem {
   status_label: string
   hire_date: string | null
   leave_date: string | null
-  tenure: { days: number; years: number; months: number; text: string } | null
+  tenure: { days: number | '***'; years: number | '***'; months: number | '***'; text: string } | null
   contract: {
     contract_no: string
     contract_type?: string

@@ -125,7 +125,7 @@ export default function EmployeesPage() {
         title: '入职日期',
         dataIndex: 'hire_date',
         width: 130,
-        render: (v: string | null) => (v ? new Date(v).toLocaleDateString('zh-CN') : '—'),
+        render: (v: string | null) => (v === '***' ? '***' : v ? new Date(v).toLocaleDateString('zh-CN') : '—'),
       },
     ],
     [],
