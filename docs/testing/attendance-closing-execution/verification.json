@@ -1,0 +1,35 @@
+{
+  "status": "PASS",
+  "scope": "LIMITED-SCOPE",
+  "candidate": "closing-save-dd3ecf3-20261129-r2",
+  "revision": "dd3ecf394ca2ab5347f488f57fe0cab197f09b70",
+  "source_files_checked": 471,
+  "migration": "0049_lock_closing_basis",
+  "formal_migration": "0048_public_attendance",
+  "formal_release": "lock-skip-1ba7571-20261129-r3",
+  "candidate_not_formally_deployed": true,
+  "backend_specific_each_mode": 248,
+  "modes": [
+    "development",
+    "production"
+  ],
+  "components": {
+    "related_existing": 172,
+    "review": 19,
+    "execution": 8,
+    "role_system": 49
+  },
+  "frontend_specific_files": 1,
+  "frontend_specific_tests": 24,
+  "static_files_checked": 5,
+  "first_candidate_each_mode": 197,
+  "first_helper_syntax_failure_preserved": true,
+  "complete_regression_run": false,
+  "safari_this_candidate": false,
+  "closing_consumers_and_payroll_connected": false,
+  "no_formal_writes": true,
+  "formal_original_tables_preserved": 103,
+  "original_pending_recalculation_retained": 213,
+  "temporary_resources_cleaned": true,
+  "checked_at_utc": "2026-11-29T06:41:06.490390+00:00"
+}

@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "image": "sha256:7d20f8df3c8f2bcdb476b920bde21ab33a82a7143d495ecd33af0a9fab3e586c",
+  "builder_image": "sha256:25ae8511760a1db03a80ec00d75bedb36d94a42ba6e63674e76629f09ef7c686",
+  "frontend_specific_files": 1,
+  "frontend_specific_tests": 24,
+  "specific_files": 1,
+  "specific_tests": 24,
+  "completed_files": {
+    "src/test/attendance-access.test.tsx": 24
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./index.html": "09d0bbc0eadab36d39b1bb5c71e6ba5e7475c2c6ea9f91ba8723d54fa61929be",
+    "./assets/antd-DPkhIU1o.js": "0dfaf8cc21d23c1771174b730933777dc556350d8b602020510f197ee14774cc",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/index-Dmgegi9e.js": "a9ea3fc0521bb1426f0b68a9eef77b0a67621cc45e6ba3434658d8e53855791c",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-29T06:36:20.284897+00:00"
+}
