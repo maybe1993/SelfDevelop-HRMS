@@ -34,10 +34,10 @@
 | OT-02 | [加班执行](../../apps/api/app/services/overtime_execution.py)、[工资输入](../../apps/api/app/services/payroll_inputs.py) | 工资、调休能否并用及比例、结转时间待明确；现行默认倍率不因此自动改变。 |
 | OT-03 | [周期加班上限](../../apps/api/app/services/overtime_cap.py) | [完整周期上限](../operations/overtime-cap-enforcement-2026-11-16.md)已有；周、月等其他控制仍须分别核对。 |
 | MAKEUP-01 | [补卡批准生效](../../apps/api/app/services/makeup_completion.py)、[选卡](../../apps/api/app/services/punch_selection.py) | [补卡事务记录](../operations/makeup-transactions-2026-11-06.md)等专项已有；公司真实组合、设备补报和完整工资链路仍待验收。 |
-| OUT-01 | [外出执行](../../apps/api/app/services/outing_execution.py)、[出差执行](../../apps/api/app/services/trip_execution.py) | [外出打卡重叠核对](../operations/outing-punch-overlap-preview-2026-11-23.md)、[出差单列分钟](../operations/business-trip-daily-basis-2026-11-23.md)已有；按已确认规则并入出勤、消除相应异常仍待开发。 |
-| OUT-02 | [公出预览](../../apps/api/app/services/public_outing_preview.py)、[出差执行](../../apps/api/app/services/trip_execution.py) | 跨夜班、需要打卡和休息日场景仍受当前限制，须逐项明确并实现。 |
-| OUT-03 | [公出执行保护](../../apps/api/app/services/public_execution_guard.py) | 当前同人同日外出与出差执行方案互斥；是否支持并存及合并规则仍需确认。 |
-| EXEMPT-01 | [豁免处理结果](../../apps/api/app/services/exempt_attendance_result.py)、[工资输入](../../apps/api/app/services/payroll_inputs.py) | [豁免日报交付](../operations/attendance-exempt-daily-basis-2026-11-25.md)已有；采用处理后出勤算工资的规则已确认，实际工资接入仍待完成。 |
+| OUT-01 | [公出出勤方案](../../apps/api/app/services/public_attendance_execution.py)、[逐日处理](../../apps/api/app/services/public_attendance_result.py) | [公出出勤交付](../operations/public-attendance-2026-11-29.md)已接日报、异常、月报、员工端及工资；继续跨月跨年、多人及真实业务验收。 |
+| OUT-02 | [逐用途选卡](../../apps/api/app/services/public_attendance_day.py)、[来源核对](../../apps/api/app/services/public_attendance_context.py) | 服务器已核对跨夜、需打卡交集、休息班与相邻排班保护；原生跨夜、多人、跨月跨年和业务样本仍待补。 |
+| OUT-03 | [公出出勤方案](../../apps/api/app/services/public_attendance_execution.py)、[覆盖合并](../../apps/api/app/services/public_attendance_intervals.py) | 新出勤用途已支持两类并存且不重复计时，Safari跨日合成链路已补；旧单列互斥保留，需继续多人和请假豁免组合验收。 |
+| EXEMPT-01 | [豁免处理结果](../../apps/api/app/services/exempt_attendance_result.py)、[工资输入](../../apps/api/app/services/payroll_inputs.py) | [豁免工资交付](../operations/exempt-payroll-2026-11-28.md)已接处理后出勤，保留申请额度与旧工资；继续真实业务验收，不沿用早期“未接入”的状态。 |
 | SCHED-01 | [排班入口](../../apps/api/app/api/attendance_schedule.py) | 已有重叠、期限、周及周期预警；排班审批和强制上限须明确待批、驳回等行为。 |
 | CAL-01 | [日历限制](../../apps/api/app/services/schedule_calendar.py) | [日历限制交付](../operations/schedule-calendar-restriction-2026-11-12.md)不包含自动节假日同步或自动排班，后两项仍待范围确认。 |
 | PERIOD-01 | [期间锁定](../../apps/api/app/api/attendance_locks.py)、[月报](../../apps/web/src/pages/AttendanceReportPage.tsx) | 已能锁定明确人员和日期；非自然月报表与工资周期另做，不能把锁定期间当作已实现的工资周期。 |

@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "original_tables": 101,
+  "original_field_tables_preserved": 100,
+  "only_migration_marker_changed": true,
+  "new_empty_tables": 2,
+  "all_new_public_fields_null": true,
+  "formal_attendance_not_recalculated": true,
+  "pending_recalculation": 213,
+  "source_files_checked": 464,
+  "runtime_matches_tested_images": true,
+  "formal_safari_pending": true
+}

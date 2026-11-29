@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "normal_employee_login": true,
+  "valid_write_requests_refused": {
+    "public_scheme_list": 403,
+    "public_scheme_save": 403,
+    "public_scheme_action": 403,
+    "recalculation": 403,
+    "monthly_refresh": 403,
+    "payroll_calculate": 403,
+    "payroll_lock": 403,
+    "foreign_daily": 404
+  },
+  "self_daily_rows": 30,
+  "other_employee_query_does_not_expand_scope": true,
+  "self_payslip_read": true,
+  "all103tables_preserved": true,
+  "initial_wrong_detail_path_not_counted": true
+}

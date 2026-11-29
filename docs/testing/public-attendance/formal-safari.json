@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "formal_browser_accounts": [
+    "administrator",
+    "employee"
+  ],
+  "fresh_logins": true,
+  "read_only": true,
+  "actual_size_both": true,
+  "new_public_scheme_list_empty": true,
+  "employee_no_public_maintenance": true,
+  "employee_system_management_denied": true,
+  "original_request_count": 12,
+  "original_payslip_preserved": true,
+  "all103_tables_preserved_except_login_timestamps": true,
+  "tested_static_files_match_live": 5,
+  "raw_browser_evidence_local_only": true,
+  "no_formal_recalculation_or_approval_or_salary_action": true
+}

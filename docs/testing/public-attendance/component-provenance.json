@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "api_image": "sha256:8cfd65ae1dfec098ba58a03d58934d43a4f2f9c195e188da5a6d6b2f098d5940",
+  "web_image": "sha256:9b5c4243961ed90a8cbae3b6e854f68af590ca2c75959fdb57cc0e8dd7e71ef9",
+  "api_component": "public-daily-58b4e33-20261129-r4",
+  "web_component": "public-daily-9a41355-20261129-r5",
+  "api_and_tests_identical": true,
+  "web_and_tests_identical": true,
+  "final_only_release_sql_and_its_check_changed": true,
+  "source_files": 464,
+  "final_revision": "435e31e80c82ebfe50326b49c19fb6b25142ff2d",
+  "previous_images": {
+    "api": "sha256:82e14fb39a0e9e863f8f0e43e6a736b9835793bc111ae82189ec287d52497337",
+    "web": "sha256:45f3285356da90c514435dfadc40bd717ba1b3d546a0fd601aa6655464ef3937"
+  }
+}

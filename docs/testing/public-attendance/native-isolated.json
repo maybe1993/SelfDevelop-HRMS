@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "scope": "Synthetic native Safari only; no formal business data",
+  "stages": [
+    {
+      "before": "demo-before-first-wage.json",
+      "after": "demo-after-first-wage.json",
+      "changed_tables": [
+        "payroll_detail",
+        "payroll_detail_item",
+        "payroll_task"
+      ],
+      "unchanged_tables": 100
+    },
+    {
+      "before": "demo-after-first-wage.json",
+      "after": "demo-after-stale-wage-refusal.json",
+      "changed_tables": [
+        "attendance_month_summary",
+        "attendance_special",
+        "daily_attendance",
+        "flow_action_log",
+        "flow_instance",
+        "flow_node_instance",
+        "public_outing_approval_effect"
+      ],
+      "unchanged_tables": 96
+    },
+    {
+      "before": "demo-after-stale-wage-refusal.json",
+      "after": "demo-after-native-wage-and-employee.json",
+      "changed_tables": [
+        "payroll_detail",
+        "payroll_detail_item",
+        "payroll_task",
+        "payslip_issue",
+        "tax_ledger"
+      ],
+      "unchanged_tables": 98
+    }
+  ],
+  "checks": {
+    "two_day_actual_matches_net_schedule": true,
+    "outing_trip_overlap_counted_once": true,
+    "raw_punch_fields_preserved": true,
+    "monthly_matches_daily": true,
+    "wage_matches_processed_attendance": true,
+    "wage_locked_once": true,
+    "normal_applications_approved_by_other_user": true
+  },
+  "native_receipt_acknowledgement": true,
+  "native_cell_clicked_ack_before_opening_detail": true,
+  "tax_preparation_via_api": true,
+  "initial_missing_tax_refusal_preserved": true,
+  "employee_actual_size": true,
+  "admin_actual_size": true,
+  "admin_final_read_all103_preserved": true,
+  "api_access_verification": "access-verification.json",
+  "native_web_component": "public-daily-9a41355-20261129-r5",
+  "backend_component": "public-daily-58b4e33-20261129-r4"
+}

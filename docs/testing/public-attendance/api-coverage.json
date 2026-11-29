@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "image": "sha256:8cfd65ae1dfec098ba58a03d58934d43a4f2f9c195e188da5a6d6b2f098d5940",
+  "full_each_mode": 2042,
+  "specific_each_mode": 251,
+  "api_component": "public-daily-58b4e33-20261129-r4",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "same_immutable_image": true
+}

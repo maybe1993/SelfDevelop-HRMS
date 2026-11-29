@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "source_readonly_backup": true,
+  "formal_database_not_migrated": true,
+  "isolated_copy_migrated": true,
+  "original_tables": 101,
+  "unchanged_original_field_tables": 100,
+  "only_migration_marker_changed": true,
+  "new_empty_tables": 2,
+  "new_daily_and_monthly_fields_all_null": true,
+  "accounts_roles_passwords_and_original_attendance_preserved": true,
+  "temporary_resources_cleaned": true
+}
