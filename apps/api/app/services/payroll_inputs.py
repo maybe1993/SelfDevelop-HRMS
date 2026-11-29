@@ -68,7 +68,7 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
     """
     agg = MonthlyAttendance()
     for r in rows:
-        processed=getattr(r,'public_result',None) or getattr(r,'exempt_result',None)
+        processed=getattr(r,'closing_result',None) or getattr(r,'public_result',None) or getattr(r,'exempt_result',None)
         if processed is not None or getattr(r,'exempt_basis',None) is not None or getattr(r,'public_basis',None) is not None:
             from app.services.exempt_attendance_result import invalid
             if invalid(r):raise PayrollBasisError('处理后的考勤结果无法核对，请先重算考勤再试算工资')
@@ -84,7 +84,11 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
         agg.early_leave_minutes += int(value('early_leave_minutes') or 0)
         agg.leave_minutes += int(value('leave_minutes') or 0)
         if value('is_absent'):
-            agg.absent_days += 1
+            if getattr(r,'closing_result',None) is not None:
+                scheduled=int(value('standard_minutes') or 0)
+                agg.absent_days += Decimal(processed['absent_minutes'])/Decimal(scheduled) if scheduled else Decimal(0)
+            else:
+                agg.absent_days += 1
         if value('is_missing_punch'):
             agg.missing_punch_days += 1
         # standard_minutes > 0 表示当天有排班（工作日/休息日排班）

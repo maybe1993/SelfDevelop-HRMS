@@ -1,5 +1,6 @@
 """统一锁定的核定保存与有原因解锁；仅服务器合成资料。"""
 from copy import deepcopy
+from decimal import Decimal
 from datetime import date
 import pytest
 import pytest_asyncio
@@ -21,8 +22,8 @@ async def final_lock(locks):
     s = locks
     await prepare(s)
     created = []
-    async def close(token=None):
-        body = DATES | dict(employee_ids=[s.eid])
+    async def close(token=None, dates=None):
+        body = (dates or DATES) | dict(employee_ids=[s.eid])
         if token is None:
             token = good(await s.client.post(BASE+'/preview', json=body))['preview_token']
         r = await s.client.post(BASE, json=body | dict(name='合成缺卡核定', reason='核对后确认', preview_token=token))
@@ -146,6 +147,10 @@ async def test_confirmed_public_or_leave_hour_is_not_counted_again_as_absence(pu
         assert row.closing_result['actual_minutes']==(60 if kind=='outing' else 0)
         assert row.closing_result['leave_minutes']==(60 if kind=='leave' else 0)
         assert row.closing_result['is_missing_punch']
+        from app.services.payroll_inputs import aggregate_attendance
+        totals=aggregate_attendance([row])
+        assert totals.absent_days==Decimal('0.875')
+        assert totals.actual_minutes==(60 if kind=='outing' else 0)
     finally:
         await s.db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id==lock['id']))
         await s.db.execute(delete(AttendanceLock).where(AttendanceLock.id==lock['id']))

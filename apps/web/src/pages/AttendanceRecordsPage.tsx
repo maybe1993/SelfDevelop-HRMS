@@ -374,7 +374,8 @@ export default function AttendanceRecordsPage() {
                     + detail.record.restday_ot_minutes
                     + detail.record.holiday_ot_minutes) },
                 { key: 'leave', label: detail.record.attendance_result ? '仍扣出勤的请假' : '请假时长', children: fmtMin(detail.record.leave_minutes) },
-                ...(detail.record.attendance_result ? [{ key: 'exempt-full', label: detail.record.attendance_result.processing_kind === 'public' ? '公出处理后结果' : '豁免后结果', children: detail.record.attendance_result.rest_day ? '休息班，不补工时' : detail.record.attendance_result.is_full_attendance ? '按排班全勤' : '未达到排班全勤' }] : []),
+                ...(detail.record.attendance_result ? [{ key: 'exempt-full', label: detail.record.attendance_result.processing_kind === 'closing' ? '锁定时核定结果' : detail.record.attendance_result.processing_kind === 'public' ? '公出处理后结果' : '豁免后结果', children: detail.record.attendance_result.rest_day ? '休息班，不补工时' : detail.record.attendance_result.is_full_attendance ? '按排班全勤' : '未达到排班全勤' }] : []),
+                ...(detail.record.attendance_result?.processing_kind === 'closing' ? [{ key: 'closed-absence', label: '已核定旷工时间', children: `${detail.record.attendance_result.absent_minutes ?? 0} 分钟（只计算仍无出勤依据的时间）` }] : []),
                 ...(detail.record.attendance_result?.processing_kind === 'public' ? [{ key: 'unproved', label: '未计入出勤的工作时间', children: fmtMin(detail.record.attendance_result.unproved_minutes ?? 0) }] : []),
                 ...(detail.record.public_basis ? [{ key: 'public-basis', label: '公出出勤依据', children: `${detail.record.public_basis.execution_name}（方案编号${detail.record.public_basis.execution_version_id}），按所选排班日归属核对；公出有效覆盖${detail.record.public_basis.day.coverage.public_minutes}分钟，与打卡重复${detail.record.public_basis.day.coverage.punch_public_overlap_minutes}分钟，重复部分只计一次。` }] : []),
                 ...(detail.record.punch_selection_basis ?? []).map(card => ({

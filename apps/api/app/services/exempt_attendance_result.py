@@ -24,6 +24,8 @@ def calculate(row,entry):
     return value,basis
 
 def invalid(row):
+    from app.services.attendance_closing_execution import invalid as closing_invalid
+    if closing_invalid(row):return True
     from app.services.public_attendance_result import invalid as public_invalid
     if public_invalid(row):return True
     value=getattr(row,'exempt_result',None);basis=getattr(row,'exempt_basis',None)
@@ -31,16 +33,17 @@ def invalid(row):
     return not isinstance(value,dict) or not isinstance(basis,dict) or basis.get('result')!=value or basis.get('raw_result')!=original(row) or basis.get('digest')!=digest({k:v for k,v in basis.items() if k!='digest'})
 
 def display(row):
+    if getattr(row,'closing_result',None) is not None and not invalid(row):return row.closing_result
     if getattr(row,'public_result',None) is not None and not invalid(row):return row.public_result
     return row.exempt_result if getattr(row,'exempt_result',None) is not None and not invalid(row) else original(row)
 
 def payload(row):
     if invalid(row):return None
-    return getattr(row,'public_result',None) or getattr(row,'exempt_result',None)
+    return getattr(row,'closing_result',None) or getattr(row,'public_result',None) or getattr(row,'exempt_result',None)
 
 def payroll_explanation(detail):
     snapshot=getattr(detail,'attendance_snapshot',None)
-    return (snapshot.get('public_attendance') or snapshot.get('exempt_attendance')) if isinstance(snapshot,dict) else None
+    return (snapshot.get('closing_attendance') or snapshot.get('public_attendance') or snapshot.get('exempt_attendance')) if isinstance(snapshot,dict) else None
 
 def month_summary(rows):
     if not any(getattr(r,'exempt_result',None) is not None for r in rows):return None

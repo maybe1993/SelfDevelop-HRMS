@@ -7,13 +7,18 @@ from app.services.attendance_closing_result import calculate
 from app.services.public_attendance_result import calculate as attendance_result
 from app.services.rule_versions import digest
 
-ALGORITHM = 'attendance-lock-closing-execution-v1'
+ALGORITHM = 'attendance-lock-closing-execution-v2'
 EXCLUDED = {'closing_result', 'closing_basis', 'created_at', 'updated_at'}
 
 
 def source_state(row):
     return json.loads(json.dumps({c.name: getattr(row, c.name) for c in row.__table__.columns
                                 if c.name not in EXCLUDED}, default=str))
+
+
+def employee_context(person):
+    return dict(employee_id=person.id, hire_date=str(person.hire_date) if person.hire_date else None,
+                leave_date=str(person.leave_date) if person.leave_date else None)
 
 
 def proposal(row, evidence):
@@ -32,7 +37,7 @@ def proposal(row, evidence):
 
 
 def invalid(row):
-    result, proof = row.closing_result, row.closing_basis
+    result, proof = getattr(row,'closing_result',None), getattr(row,'closing_basis',None)
     if result is None and proof is None:
         return False
     try:
@@ -43,6 +48,35 @@ def invalid(row):
                 or proof['digest'] != digest({k: v for k, v in proof.items() if k != 'digest'}))
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
         return True
+
+
+async def binding_status(db, rows):
+    """逐日核对原锁定仍生效、原事件留有相同依据及在职日期未变。"""
+    from app.services.attendance_locks import active
+    from app.models.system import Employee
+    selected=[r for r in rows if getattr(r,'closing_result',None) is not None or getattr(r,'closing_basis',None) is not None]
+    if not selected:return {}
+    locks={lock.id:(lock,event) for lock,event in await active(db)}
+    people={p.id:p for p in (await db.scalars(select(Employee).where(Employee.id.in_(
+        {r.employee_id for r in selected})).execution_options(populate_existing=True))).all()}
+    errors={}
+    for row in selected:
+        try:
+            if invalid(row):raise ValueError()
+            proof=row.closing_basis;lock,event=locks[proof['lock_id']]
+            saved=event.closing_basis
+            if (event.id!=proof['event_id'] or row.employee_id not in lock.employee_ids
+                    or not lock.start_date<=row.work_date<=lock.end_date
+                    or saved['algorithm']!=ALGORITHM
+                    or saved['digest']!=digest({k:v for k,v in saved.items() if k!='digest'})
+                    or saved['preview_token']!=proof['preview_token']
+                    or saved['review']['employees'][str(row.employee_id)]!=employee_context(people[row.employee_id])
+                    or saved['review']['employees'][str(row.employee_id)]!=proof['employee']
+                    or dict((x['daily_id'],x['digest']) for x in saved['rows']).get(row.id)!=proof['digest']):
+                raise ValueError()
+        except (KeyError,TypeError,ValueError,AttributeError):
+            errors[(row.employee_id,row.work_date)]='缺卡核定的锁定记录或人员资料已变化，请先核对并有原因解锁，重新计算后再锁定'
+    return errors
 
 
 async def confirm(db, lock, event, review, basis):
@@ -58,6 +92,7 @@ async def confirm(db, lock, event, review, basis):
             raise ValueError('原考勤已变化，请重新核对；本次未锁定')
         value = proposal(row, evidence)
         proof = dict(algorithm=ALGORITHM, lock_id=lock.id, event_id=event.id,
+                     employee=basis['employees'][str(row.employee_id)],
                      preview_token=review['preview_token'], source=source_state(row),
                      evidence=evidence, result=value)
         proof['digest'] = digest(proof)

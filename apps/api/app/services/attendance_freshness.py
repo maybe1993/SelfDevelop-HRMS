@@ -134,6 +134,8 @@ async def status(db, ids, start, end):
     for r in rows:
         reason=row_status(r,changes,inputs,assignments,outings,trips,exempts,public)
         if reason:pending[(r.employee_id,r.work_date)]=reason
+    from app.services.attendance_closing_execution import binding_status
+    pending.update(await binding_status(db, rows))
     present = {(r.employee_id,r.work_date) for r in rows}
     for key in active-present:
         pending[key]='已有排班或打卡，该日期尚无考勤结果，请重新计算'
@@ -183,6 +185,8 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
             value.append(json.dumps([row.exempt_result,row.exempt_basis],sort_keys=True,ensure_ascii=False))
         if row.public_result is not None or row.public_basis is not None:
             value.append(json.dumps([row.public_result,row.public_basis],sort_keys=True,ensure_ascii=False))
+        if row.closing_result is not None or row.closing_basis is not None:
+            value.append(json.dumps([row.closing_result,row.closing_basis],sort_keys=True,ensure_ascii=False))
     result={'version':2,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
     exempt_rows=[row for row in rows if row.exempt_result is not None]
     if exempt_rows:
@@ -200,6 +204,15 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
             exempt_leave_minutes=sum(row.public_basis['day']['coverage']['exempt_leave_minutes'] for row in public_rows),
             deducted_leave_minutes=sum(row.public_result['leave_minutes'] for row in public_rows),
             unproved_minutes=sum(row.public_result['unproved_minutes'] for row in public_rows))
+    closed=[r for r in rows if r.closing_result is not None]
+    if closed:
+        coverages=[r.closing_basis['evidence']['source']['coverage'] for r in closed]
+        result['closing_attendance']=dict(version=1,processing_kind='closing',days=len(closed),
+            actual_minutes=sum(r.closing_result['actual_minutes'] for r in closed),
+            absent_minutes=sum(r.closing_result['absent_minutes'] for r in closed),
+            public_minutes=sum(c['public_minutes'] for c in coverages),
+            exempt_leave_minutes=sum(c['exempt_leave_minutes'] for c in coverages),
+            deducted_leave_minutes=sum(r.closing_result['leave_minutes'] for r in closed))
     return result
 
 
@@ -210,6 +223,12 @@ async def detail_status(db, detail, start, end):
         current = await snapshot(db,detail.employee_id,start,end)
     except AttendanceInputError as exc:
         return str(exc)
+    rows,_ = await status(db,[detail.employee_id],start,end)
+    from app.services.exempt_attendance_result import display
+    unresolved=[r for r in rows if display(r)['is_missing_punch'] and getattr(r,'closing_result',None) is None]
+    if unresolved:
+        first=min(r.work_date for r in unresolved)
+        return f'{first}仍缺卡，请先补卡；最终仍无法补齐时，请在考勤锁定中核对缺卡时间并确认，再重新试算工资'
     if current != detail.attendance_snapshot:
         return '试算后考勤已变化，请重新试算工资，确认后再锁定'
     return None

@@ -136,11 +136,8 @@ async def my_attendance_summary(
         ).order_by(DailyAttendance.work_date)
     )).scalars().all()
 
-    from app.services.attendance_freshness import status, events, row_status
+    from app.services.attendance_freshness import status
     _,pending = await status(db, [emp.id], start, end)
-    changes = await events(db, [emp.id], start, end)
-    from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments,current_outings,current_trips=await signatures(db,[emp.id],start,end,with_assignments=True,with_outing=True,with_trip=True)
     from app.services.exempt_attendance_result import display,payload as exempt_payload
     attendance_values=[display(r) for r in rows]
     ot_minutes = (
@@ -170,7 +167,7 @@ async def my_attendance_summary(
             "ot_hours": round(ot_minutes / 60, 1),
         },
         "days": [{
-            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips)),
+            "needs_recalculation": bool(pending.get((r.employee_id,r.work_date))),
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,

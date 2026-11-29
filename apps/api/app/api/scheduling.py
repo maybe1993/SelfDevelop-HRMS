@@ -631,16 +631,14 @@ async def list_daily(
         )
     ).scalars().all()
 
-    from app.services.attendance_freshness import events, row_status
-    changes = await events(db, [r.employee_id for r in rows], start_date, end_date)
-    from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments,current_outings,current_trips=await signatures(db,[r.employee_id for r in rows],start_date,end_date,with_assignments=True,with_outing=True,with_trip=True)
+    from app.services.attendance_freshness import status
+    _,pending = await status(db, [r.employee_id for r in rows], start_date, end_date)
     return {
         "total": total,
         "items": [
             {
-                "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips)),
-                "recalculation_message": row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips),
+                "needs_recalculation": bool(pending.get((r.employee_id,r.work_date))),
+                "recalculation_message": pending.get((r.employee_id,r.work_date)),
                 "id": r.id,
                 "employee_id": r.employee_id,
                 "work_date": r.work_date.isoformat(),
@@ -699,7 +697,7 @@ async def list_all_records(
         cond.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
 
     if exception_only:
-        value=case((DailyAttendance.public_result.is_not(None),DailyAttendance.public_result),else_=DailyAttendance.exempt_result)
+        value=case((DailyAttendance.closing_result.is_not(None),DailyAttendance.closing_result),(DailyAttendance.public_result.is_not(None),DailyAttendance.public_result),else_=DailyAttendance.exempt_result)
         cond.append(or_(func.coalesce(value['is_absent'].as_boolean(),DailyAttendance.is_absent),func.coalesce(value['is_missing_punch'].as_boolean(),DailyAttendance.is_missing_punch),func.coalesce(value['late_minutes'].as_integer(),DailyAttendance.late_minutes)>0,func.coalesce(value['early_leave_minutes'].as_integer(),DailyAttendance.early_leave_minutes)>0,case((value.is_not(None),func.coalesce(value['exceptions'].as_string(),'')),else_=func.coalesce(DailyAttendance.exceptions,''))!=''))
 
     total = (
@@ -721,15 +719,13 @@ async def list_all_records(
     )
     rows = (await db.execute(stmt)).all()
 
-    from app.services.attendance_freshness import events, row_status
-    changes = await events(db, [r.employee_id for r, _, _ in rows], start_date, end_date)
-    from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments,current_outings,current_trips=await signatures(db,[r.employee_id for r, _, _ in rows],start_date,end_date,with_assignments=True,with_outing=True,with_trip=True)
+    from app.services.attendance_freshness import status
+    _,pending = await status(db, [r.employee_id for r, _, _ in rows], start_date, end_date)
     items = []
     for r, e, d in rows:
         items.append({
-            "needs_recalculation": bool(row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips)),
-            "recalculation_message": row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips),
+            "needs_recalculation": bool(pending.get((r.employee_id,r.work_date))),
+            "recalculation_message": pending.get((r.employee_id,r.work_date)),
             "id": r.id,
             "employee_id": r.employee_id,
             "employee_name": e.name,
@@ -892,16 +888,14 @@ async def daily_record_detail(
         )
     )).scalars().all()
 
-    from app.services.attendance_freshness import events, row_status
-    changes = await events(db, [r.employee_id], r.work_date, r.work_date)
-    from app.services.attendance_inputs import signatures
-    current_inputs,_,current_assignments,current_outings,current_trips=await signatures(db,[r.employee_id],r.work_date,r.work_date,with_assignments=True,with_outing=True,with_trip=True)
+    from app.services.attendance_freshness import status
+    _,pending = await status(db, [r.employee_id], r.work_date, r.work_date)
     paired_makeup_sources = {p.external_id.removesuffix(':out') for p in punches
                              if p.source_system == 'makeup_approval' and p.external_id.endswith(':out')}
     return {
         "record": {
-            "needs_recalculation": bool(shift_warning or row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips)),
-            "recalculation_message": shift_warning or row_status(r, changes, current_inputs, current_assignments, current_outings, current_trips),
+            "needs_recalculation": bool(shift_warning or pending.get((r.employee_id,r.work_date))),
+            "recalculation_message": shift_warning or pending.get((r.employee_id,r.work_date)),
             "id": r.id,
             "employee_name": emp.name if emp else None,
             "employee_no": emp.employee_no if emp else None,
@@ -924,6 +918,7 @@ async def daily_record_detail(
             "exceptions": r.exceptions,
             "exempt_basis": r.exempt_basis,
             "public_basis": r.public_basis,
+            "closing_basis": r.closing_basis,
             "outing_basis": r.outing_basis,
             "trip_basis": r.trip_basis,
             "overtime_basis": r.overtime_basis,

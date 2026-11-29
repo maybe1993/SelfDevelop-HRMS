@@ -8,7 +8,7 @@ from app.services.attendance_closing_result import calculate
 from app.services.exempt_attendance_result import original, display
 from app.services.rule_versions import digest
 
-POLICY = 'attendance-lock-closing-review-v2'
+POLICY = 'attendance-lock-closing-review-v3'
 
 
 def expected_original(day, raw_shift, cards, leaves, day_type=None):
@@ -55,6 +55,7 @@ async def prepare(db, employee_ids, start, end):
     from app.services.attendance_freshness import lock_sources, events, row_status
     await lock_sources(db)
     people = (await db.scalars(select(Employee).where(Employee.id.in_(ids)).order_by(Employee.id)
+                              .with_for_update()
                               .execution_options(populate_existing=True))).all()
     if [p.id for p in people] != ids:
         raise ValueError('选定员工不存在，请刷新名单')
@@ -139,7 +140,9 @@ async def prepare(db, employee_ids, start, end):
                 input_signature=inputs.get((eid,day)),source=source,
                 tolerances=entry.get('tolerances') if entry else None,projected_result=value))
     complete = all(not r['issues'] for r in details)
+    from app.services.attendance_closing_execution import employee_context
     basis = dict(policy=POLICY,employee_ids=ids,start_date=str(start),end_date=str(end),
+        employees={str(p.id):employee_context(p) for p in people},
         ordinary_digest=ordinary_digest,days=basis_days,rows=details)
     token = digest(basis) if complete else None
     preview = dict(policy=POLICY,complete=complete,preview_token=token,total=len(details),

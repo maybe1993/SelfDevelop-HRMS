@@ -137,7 +137,7 @@ export function summarize(rows: {
 }
 
 /** 展示豁免后的考勤，同时保留API原字段供详情核对。 */
-export type ExemptAttendanceResult = { processing_kind?: 'public'; unproved_minutes?: number; standard_minutes: number; actual_minutes: number; late_minutes: number; early_leave_minutes: number; is_absent: boolean; is_missing_punch: boolean; exceptions: string | null; leave_minutes: number; is_full_attendance?: boolean; rest_day?: boolean }
+export type ExemptAttendanceResult = { processing_kind?: 'public' | 'closing'; absent_minutes?: number; pending_makeup_minutes?: number; unproved_minutes?: number; standard_minutes: number; actual_minutes: number; late_minutes: number; early_leave_minutes: number; is_absent: boolean; is_missing_punch: boolean; exceptions: string | null; leave_minutes: number; is_full_attendance?: boolean; rest_day?: boolean }
 export function attendanceDisplay<T extends object>(row: T & { attendance_result?: ExemptAttendanceResult | null }): T & { raw_attendance?: ExemptAttendanceResult } {
   return row.attendance_result ? { ...row, ...row.attendance_result, raw_attendance: row as unknown as ExemptAttendanceResult } : row
 }

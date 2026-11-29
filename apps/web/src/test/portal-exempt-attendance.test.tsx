@@ -23,3 +23,12 @@ it('公出结果显示实际1小时并保留其余缺卡，不标成豁免全勤
  day.attendance_result={processing_kind:'public',standard_minutes:480,actual_minutes:60,late_minutes:0,early_leave_minutes:0,is_absent:false,is_missing_punch:true,exceptions:'missing_punch',leave_minutes:0,unproved_minutes:420}
  await openAttendance();expect(await screen.findByText('1.0')).toBeInTheDocument();expect(screen.getByText('已核对公出出勤')).toBeInTheDocument();expect(screen.getByText('缺卡')).toBeInTheDocument();expect(screen.queryByText('已按豁免处理')).not.toBeInTheDocument()
 })
+it('锁定核定只显示已确认的420分钟旷工，保留1小时出勤和缺卡',async()=>{
+ day.actual_minutes=0;day.is_missing_punch=true;day.early_leave_minutes=0
+ day.attendance_result={processing_kind:'closing',standard_minutes:480,actual_minutes:60,late_minutes:0,early_leave_minutes:0,is_absent:true,is_missing_punch:true,exceptions:'missing_punch,absent',leave_minutes:0,absent_minutes:420}
+ await openAttendance();expect(await screen.findByText('1.0')).toBeInTheDocument();expect(screen.getByText('锁定时核定旷工420分钟')).toBeInTheDocument();expect(screen.getByText('缺卡')).toBeInTheDocument();expect(screen.queryByText('已按豁免处理')).not.toBeInTheDocument()
+})
+it('锁定依据待核对时显示考勤待更新，不显示核定完成标记',async()=>{
+ day.needs_recalculation=true;day.attendance_result={processing_kind:'closing',standard_minutes:480,actual_minutes:60,late_minutes:0,early_leave_minutes:0,is_absent:true,is_missing_punch:true,exceptions:'missing_punch,absent',leave_minutes:0,absent_minutes:420}
+ await openAttendance();expect(await screen.findByText('考勤待更新')).toBeInTheDocument();expect(screen.queryByText('锁定时核定旷工420分钟')).not.toBeInTheDocument()
+})
