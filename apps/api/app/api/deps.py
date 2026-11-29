@@ -55,6 +55,7 @@ async def get_current_principal(request: Request, db: AsyncSession = Depends(get
     """
     from app.core.login_access import current_login
     sess, _ = await current_login(request, db)
+    from app.services.field_visibility import policy_pairs
 
     return Principal(
         user_id=sess["user_id"],
@@ -66,6 +67,7 @@ async def get_current_principal(request: Request, db: AsyncSession = Depends(get
         scopes=tuple(
             (scope, frozenset(ids)) for scope, ids in (sess.get("scopes") or {}).items()
         ),
+        field_visibility=policy_pairs(sess.get('field_visibility', {})),
     )
 
 

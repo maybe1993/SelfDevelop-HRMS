@@ -30,6 +30,10 @@ async def current_login(request: Request,db,*,allow_password_change=False,lock=F
         raise LoginAccessError()
     if user.must_change_password and not allow_password_change:
         raise LoginAccessError('PASSWORD_CHANGE_REQUIRED','请先修改初始密码，再使用其他功能',403)
+    from app.services.field_visibility import checked_policy, FieldVisibilityError
+    try:checked_policy(sess.get('field_visibility', {}))
+    except FieldVisibilityError:
+        raise LoginAccessError('FIELD_VISIBILITY_INVALID', '显示权限需要核对，请重新登录或联系系统管理员') from None
     return sess,user
 
 async def bump_session_versions(db,user_ids):

@@ -1,0 +1,133 @@
+"""角色的敏感内容显示规则；显示范围不授予页面或员工访问权限。"""
+from copy import deepcopy
+
+
+MODES = {'hidden': 0, 'masked': 1, 'visible': 2}
+FIELD_CATALOG = (
+    dict(code='payroll:view_amount', name='工资金额',
+         contexts={'payroll': '工资页面及计算说明', 'piecework': '计件资料', 'approval': '审批表单'},
+         modes=['hidden', 'visible']),
+    dict(code='insurance:view_base', name='个人参保基数和金额',
+         contexts={'insurance': '社保页面', 'approval': '审批表单'}, modes=['hidden', 'visible']),
+    dict(code='employee:view_contact', name='联系方式',
+         contexts={'personnel': '人员资料', 'approval': '审批表单'}, modes=['hidden', 'masked', 'visible']),
+    dict(code='employee:view_identity', name='身份证件',
+         contexts={'personnel': '人员资料', 'approval': '审批表单'}, modes=['hidden', 'masked', 'visible']),
+    dict(code='employee:view_dates', name='个人日期和工龄',
+         contexts={'personnel': '人员资料', 'organization': '基本员工资料', 'approval': '审批表单'},
+         modes=['hidden', 'visible']),
+    dict(code='employee:view_bank', name='审批资料中的银行账号',
+         contexts={'approval': '审批表单'}, modes=['hidden', 'masked', 'visible']),
+    dict(code='flow:view_other_sensitive', name='其他审批填写内容',
+         contexts={'approval': '审批表单'}, modes=['hidden', 'visible']),
+)
+RULES = {r['code']: r for r in FIELD_CATALOG}
+
+
+class FieldVisibilityError(ValueError):
+    pass
+
+
+def checked_policy(value):
+    """空设置表示全部隐藏，不把遗漏或未知字段解释为完整可见。"""
+    if value is None:
+        return {}
+    if not isinstance(value, dict) or set(value) - set(RULES):
+        raise FieldVisibilityError('敏感内容显示设置无效，请重新读取角色设置')
+    result = {}
+    for code, contexts in value.items():
+        rule = RULES[code]
+        if not isinstance(contexts, dict) or set(contexts) - set(rule['contexts']):
+            raise FieldVisibilityError('所选显示入口无效，请重新读取角色设置')
+        for context, mode in contexts.items():
+            if not isinstance(mode, str) or mode not in rule['modes']:
+                raise FieldVisibilityError('请选择隐藏、部分显示或完整显示，不要提交其他内容')
+            result.setdefault(code, {})[context] = mode
+    return result
+
+
+def legacy_policy(permission_codes, *, is_super=False):
+    """仅还原旧入口原本可见的内容；人员证件原来仍是部分显示。"""
+    codes = set(permission_codes)
+    result = {}
+    def allow(code, context, mode='visible'):
+        result.setdefault(code, {})[context] = mode
+    if is_super or codes & {'employee:read', 'employee:write'}:
+        allow('employee:view_contact', 'personnel')
+        allow('employee:view_identity', 'personnel', 'masked')
+        allow('employee:view_dates', 'personnel')
+        allow('employee:view_dates', 'organization')
+    if is_super or codes & {'payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock',
+                            'payroll:adjust', 'payroll:issue_payslip', 'salary:write'}:
+        allow('payroll:view_amount', 'payroll')
+    if is_super or codes & {'payroll:piecework_read', 'payroll:piecework_write', 'payroll:piecework_review'}:
+        allow('payroll:view_amount', 'piecework')
+    if is_super or codes & {'insurance:read', 'insurance:write'}:
+        allow('insurance:view_base', 'insurance')
+    if is_super or codes & {'flow:read', 'flow:write'}:
+        for rule in FIELD_CATALOG:
+            if 'approval' in rule['contexts']:
+                allow(rule['code'], 'approval')
+    return checked_policy(result)
+
+
+def merge_policies(policies):
+    """多角色仅合并同一类内容、同一入口；不串到其他页面。"""
+    result = {}
+    for policy in policies:
+        for code, contexts in checked_policy(policy).items():
+            for context, mode in contexts.items():
+                old = result.setdefault(code, {}).get(context, 'hidden')
+                if MODES[mode] >= MODES[old]:
+                    result[code][context] = mode
+    return result
+
+
+def policies_for_roles(roles):
+    return merge_policies(getattr(role, 'field_visibility', None)
+                          for role in roles if role.status == 'active')
+
+
+def policy_pairs(policy):
+    return tuple(sorted((code, context, mode) for code, contexts in checked_policy(policy).items()
+                        for context, mode in contexts.items()))
+
+
+def pairs_policy(pairs):
+    result = {}
+    try:
+        for code, context, mode in pairs:
+            if context in result.setdefault(code, {}):
+                raise FieldVisibilityError('显示权限重复，请重新登录')
+            result[code][context] = mode
+    except (TypeError, ValueError):
+        raise FieldVisibilityError('显示权限需要核对，请重新登录') from None
+    return checked_policy(result)
+
+
+def field_mode(principal, code, context):
+    if code not in RULES or context not in RULES[code]['contexts']:
+        raise FieldVisibilityError('显示内容或入口尚未登记，不能直接开放')
+    policy = pairs_policy(getattr(principal, 'field_visibility', ()))
+    if principal.is_super:
+        # 超管沿用旧管理入口；证件不会因新增设置自动改成完整号码。
+        policy = merge_policies([legacy_policy((), is_super=True), policy])
+    return policy.get(code, {}).get(context, 'hidden')
+
+
+def display_value(value, mode, *, kind='text'):
+    if mode not in MODES:
+        raise FieldVisibilityError('显示方式无效')
+    if value is None or value == '':
+        return value
+    if mode == 'visible':
+        return deepcopy(value)
+    if mode == 'masked' and isinstance(value, str):
+        if kind in {'identity', 'bank'} and len(value) >= 10:
+            return value[:6] + '********' + value[-4:]
+        if kind == 'phone' and len(value) >= 7:
+            return value[:3] + '****' + value[-4:]
+        if kind == 'email' and '@' in value:
+            local, domain = value.rsplit('@', 1)
+            return local[:1] + '***@' + domain
+    return '***'

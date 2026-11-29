@@ -153,6 +153,13 @@ async def list_permission_catalog(
     } for item in PERMISSION_CATALOG]
 
 
+@router.get('/rbac/field-visibility-catalog', response_model=list[dict])
+async def list_field_visibility_catalog(principal: CurrentPrincipal) -> list[dict]:
+    _require_rbac(principal)
+    from app.services.field_visibility import FIELD_CATALOG
+    return list(FIELD_CATALOG)
+
+
 # ---------- 角色 ----------
 @router.get("/rbac/roles", response_model=list[dict])
 async def list_roles(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
@@ -183,6 +190,7 @@ async def list_roles(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         "department_ids": sorted(set(custom_departments.get(r.id, []))),
         "user_count": counts.get(r.id, 0),
         "permission_codes": sorted(grants.get(r.id, [])),
+        "field_visibility": r.field_visibility,
     } for r in roles]
 
 
@@ -193,6 +201,7 @@ class RoleCreate(BaseModel):
     data_scope_type: str = Field(default="self")
     department_ids: list[int] = Field(default_factory=list, max_length=1000)
     permission_codes: list[str] = Field(default_factory=list, max_length=100)
+    field_visibility: dict = Field(default_factory=dict)
 
 
 class RoleUpdate(BaseModel):
@@ -202,6 +211,7 @@ class RoleUpdate(BaseModel):
     data_scope_type: str | None = None
     department_ids: list[int] | None = Field(default=None, max_length=1000)
     status: str | None = Field(default=None, pattern="^(active|disabled)$")
+    field_visibility: dict | None = None
 
 
 @router.post("/rbac/roles", status_code=201)
@@ -219,6 +229,12 @@ async def create_role(
     if unknown:
         raise NotFound(f"未知权限码：{unknown}")
 
+    from app.services.field_visibility import checked_policy, FieldVisibilityError
+    try:
+        field_visibility = checked_policy(payload.field_visibility)
+    except FieldVisibilityError as exc:
+        raise NotFound(str(exc)) from None
+
     if payload.data_scope_type == "dept_custom":
         await _validate_scope_departments(db, payload.department_ids)
     elif payload.department_ids:
@@ -229,6 +245,7 @@ async def create_role(
         description=payload.description,
         data_scope_type=payload.data_scope_type,
         is_super=False, status="active",
+        field_visibility=field_visibility,
     )
     db.add(role)
     await db.flush()
@@ -257,6 +274,12 @@ async def update_role(
         raise NotFound(f"数据范围「{payload.data_scope_type}」无效")
     if payload.permission_codes is not None and any(code not in CATALOG_CODES for code in payload.permission_codes):
         raise NotFound("所选功能不存在，请刷新后重新选择")
+    if payload.field_visibility is not None:
+        from app.services.field_visibility import checked_policy, FieldVisibilityError
+        try:
+            role.field_visibility = checked_policy(payload.field_visibility)
+        except FieldVisibilityError as exc:
+            raise NotFound(str(exc)) from None
     chosen_scope = payload.data_scope_type or role.data_scope_type
     if chosen_scope == "dept_custom":
         chosen_ids = payload.department_ids

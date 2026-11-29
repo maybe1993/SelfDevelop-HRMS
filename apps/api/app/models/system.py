@@ -13,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     String,
     UniqueConstraint,
     func,
@@ -157,6 +158,10 @@ class Role(Base, TimestampMixin):
     code: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     description: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    field_visibility: Mapped[dict] = mapped_column(
+        JSON(none_as_null=True), nullable=False, default=dict, server_default="{}",
+        comment="按内容与业务入口明确设置显示方式；新角色默认隐藏",
+    )
     is_super: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0",
         comment="超级管理员：拥有全部权限，但高危操作仍记审计",

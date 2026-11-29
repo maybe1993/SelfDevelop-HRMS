@@ -39,12 +39,14 @@ def build_session_payload(
     role_codes: list[str],
     is_super: bool,
     scopes: dict[str, list[int]],
+    field_visibility: dict | None = None,
 ) -> dict:
     """构造会话载荷。会话内缓存权限，避免每请求查库。
 
     注意：权限变更后需**主动失效会话**（见 invalidate_session），
     否则旧权限会残留到会话过期。
     """
+    from app.services.field_visibility import checked_policy
     return {
         "user_id": user_id,
         "username": username,
@@ -53,6 +55,7 @@ def build_session_payload(
         "role_codes": role_codes,
         "is_super": is_super,
         "scopes": scopes,
+        "field_visibility": checked_policy(field_visibility),
         "issued_at": datetime.now(timezone.utc).isoformat(),
     }
 

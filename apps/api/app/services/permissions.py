@@ -40,6 +40,7 @@ class Principal:
     is_super: bool = False
     # 数据范围：scope_type -> 部门 id 集合（self/dept 时为目标部门）
     scopes: tuple[tuple[str, frozenset[int]], ...] = ()
+    field_visibility: tuple[tuple[str, str, str], ...] = ()
 
     def has_permission(self, code: str) -> bool:
         if self.is_super:

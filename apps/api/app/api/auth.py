@@ -161,6 +161,11 @@ async def login(
 
     scope_rows = (await db.execute(select(DataScopeRule).where(DataScopeRule.role_id.in_(role_ids)))).scalars().all() if role_ids else []
     scopes = scopes_for_roles(role_rows, scope_rows)
+    from app.services.field_visibility import policies_for_roles, FieldVisibilityError
+    try:
+        field_visibility = policies_for_roles(role_rows)
+    except FieldVisibilityError:
+        raise ApiError('FIELD_VISIBILITY_INVALID', '角色的内容显示设置需要核对，请联系系统管理员', status=403) from None
 
     session_id = new_session_id()
     csrf = new_csrf_token()
@@ -172,6 +177,7 @@ async def login(
         role_codes=sorted(set(role_codes)),
         is_super=any(r.is_super for r in role_rows),
         scopes=scopes,
+        field_visibility=field_visibility,
     )
     payload_data["session_version"] = user.session_version
     await store_session(redis, session_id, payload_data, settings.SESSION_TTL_SECONDS)
@@ -256,6 +262,7 @@ async def me(request: Request, db: AsyncSession = Depends(get_session)) -> dict:
         "user_id": sess["user_id"], "username": sess["username"],
         "employee_id": sess.get("employee_id"),
         "permissions": [] if user.must_change_password else sess.get("permission_codes", []),
+        "field_visibility": {} if user.must_change_password else sess.get("field_visibility", {}),
         "roles": sess.get("role_codes", []),
         "is_super": bool(sess.get("is_super", False)) and not user.must_change_password,
         "data_scope_unrestricted": not user.must_change_password and (
