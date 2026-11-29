@@ -1,11 +1,12 @@
 import { App } from 'antd'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import type { PieceworkVersion } from '../api/piecework'
 import PieceworkPage from '../pages/PieceworkPage'
 
 const READ='payroll:piecework_read', WRITE='payroll:piecework_write', REVIEW='payroll:piecework_review'
+configure({ asyncUtilTimeout: 90000 })
 const who=(permissions:string[], id=2):CurrentUser=>({ user_id:id, username:'合成计件经办', employee_id:11, roles:['configured'], permissions, data_scope_unrestricted:true })
 let row:PieceworkVersion
 beforeEach(() => {

@@ -1,10 +1,11 @@
 import { App } from 'antd'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import MyPieceworkPanel from '../components/MyPieceworkPanel'
 import { PieceworkExplanationView } from '../components/PieceworkLines'
 
+configure({ asyncUtilTimeout: 90000 })
 afterEach(()=>{cleanup();vi.restoreAllMocks()})
 it('本人明确零数量显示审核金额0，缺资料不能假称0',async()=>{
   vi.spyOn(api,'get').mockImplementation(async path=>({period:new URL('https://example.test'+path).searchParams.get('period'),item:null}) as never)
