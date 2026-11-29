@@ -181,8 +181,8 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
     <RoleModal forceRender open={manualOpen} title={editing ? '更正计件资料并重新提交' : '录入计件资料'} width={1040}
       okText="保存并提交审核" onOk={() => void saveManual()} confirmLoading={busy}
       okButtonProps={{ disabled: expected === undefined || !!baselineError || writeDisabled }} cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy} onCancel={closeManual}>
-      {submitError && <ErrorState error={submitError} />}
-      {baselineError && <ErrorState error={baselineError} onRetry={() => void readBaseline(manualForm.getFieldValue('employee_id'))} />}
+      {!!submitError && <ErrorState error={submitError} />}
+      {!!baselineError && <ErrorState error={baselineError} onRetry={() => void readBaseline(manualForm.getFieldValue('employee_id'))} />}
       <Form form={manualForm} layout="vertical" onValuesChange={() => setRequestId(newRequestId())}>
         <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
           <Select disabled={editing || busy} showSearch optionFilterProp="label" options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))}
@@ -213,7 +213,7 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
         <label>选择计件CSV文件<input aria-label="选择计件CSV文件" type="file" accept=".csv" disabled={busy || fileLoading}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void readFile(file) }} /></label>
         {fileLoading && <Typography.Text>正在读取文件并核对现有资料，请稍候…</Typography.Text>}
-        {fileError && <ErrorState error={fileError} />}{submitError && <ErrorState error={submitError} />}
+        {!!fileError && <ErrorState error={fileError} />}{!!submitError && <ErrorState error={submitError} />}
         {!!imported.length && <><Typography.Text>{fileName}：共{imported.length}位员工、{imported.reduce((n, e) => n+e.lines.length, 0)}条明细</Typography.Text>
           {imported.map(entry => <Card size="small" key={entry.employee_id} title={people.find(p => p.id === entry.employee_id)?.name ?? '待核对员工'}>
             <PieceworkLines lines={entry.lines} /></Card>)}</>}
@@ -221,7 +221,7 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
       </Space>
     </RoleModal>
     <Modal open={detailOpen} title="计件资料明细" width={1000} onCancel={() => { detailSerial.current++; setDetailOpen(false); setDetail(null) }} footer={<Button onClick={() => { detailSerial.current++; setDetailOpen(false); setDetail(null) }}>关闭</Button>}>
-      {detailLoading && <Typography.Text>正在读取明细…</Typography.Text>}{detailError && <ErrorState error={detailError} />}
+      {detailLoading && <Typography.Text>正在读取明细…</Typography.Text>}{!!detailError && <ErrorState error={detailError} />}
       {detail && <Space direction="vertical" style={{ width: '100%' }}>
         <Typography.Text>{detail.employee_name}（{detail.employee_no}），{detail.period}，第{detail.version}次提交，合计{detail.amount}元</Typography.Text>
         <Status row={detail} /><PieceworkLines lines={detail.lines ?? []} />
@@ -238,7 +238,7 @@ function PieceworkContent({ actorId }: { actorId?: number }) {
       okText={reviewAction === 'approved' ? '确认通过' : '确认退回'} onOk={() => void review()} onCancel={() => setReviewOpen(false)}
       confirmLoading={busy} okButtonProps={{ disabled: !reviewReason.trim() }} cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy}>
       <Alert type="info" message={`请核对${detail?.employee_name ?? '员工'}的${detail?.period ?? ''}计件明细及合计${detail?.amount ?? ''}元。审核通过后可用于工资试算。`} />
-      {reviewError && <ErrorState error={reviewError} />}
+      {!!reviewError && <ErrorState error={reviewError} />}
       <label>审核说明<Input.TextArea aria-label="审核说明" value={reviewReason} maxLength={500} disabled={busy} onChange={e => setReviewReason(e.target.value)} /></label>
     </RoleModal>
     <Modal open={!!history} title="历次计件提交" width={800} onCancel={() => setHistory(null)} footer={<Button onClick={() => setHistory(null)}>关闭</Button>}>
