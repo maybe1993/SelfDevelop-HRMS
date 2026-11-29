@@ -10,7 +10,7 @@ import { RoleAccessProvider, RoleButton, RoleModal } from '../components/RoleAcc
  * 权限码目录与后端 rbac.py 的 PERMISSION_CATALOG 一一对应；
  * 保存后相关用户被强制下线，重新登录装载新权限。
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, App, Card, Checkbox, Form, Input, Select,
   Space, Table, Tabs, Tag, Tooltip, Typography,
@@ -46,7 +46,11 @@ interface RoleItem {
   department_ids: number[]
   user_count: number
   permission_codes: string[]
+  field_visibility: Record<string, Record<string, string>>
 }
+
+interface DisplayField { code: string; name: string; contexts: Record<string, string>; modes: string[] }
+const DISPLAY_LABELS: Record<string, string> = { hidden: '隐藏', masked: '部分显示', visible: '完整显示' }
 
 interface UserItem {
   id: number
@@ -78,6 +82,7 @@ const rbacApi = {
   }) => api.post<{ id: number; message: string }>('/v1/rbac/roles', body),
   updateRole: (roleId: number, body: {
     name?: string; description?: string; data_scope_type?: string; department_ids?: number[]; status?: string; permission_codes?: string[]
+    field_visibility?: RoleItem['field_visibility']; expected_field_visibility?: RoleItem['field_visibility']
   }) => api.patch<{ message: string }>(`/v1/rbac/roles/${roleId}`, body),
   users: (params: Record<string, string | number>) => {
     const qs = new URLSearchParams()
@@ -113,6 +118,65 @@ const SCOPE_LABEL: Record<string, string> = {
   dept: '仅本部门', dept_custom: '指定部门', self: '仅本人',
 }
 
+function DisplayEditor({ role, onClose, onSaved }: {
+  role: RoleItem; onClose: () => void; onSaved: (policy: RoleItem['field_visibility']) => void
+}) {
+  const [catalog, setCatalog] = useState<DisplayField[]>([])
+  const [original, setOriginal] = useState<RoleItem['field_visibility'] | null>(null)
+  const [draft, setDraft] = useState<RoleItem['field_visibility']>({})
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+  const mounted = useRef(true)
+  const { message: toast } = App.useApp()
+  useEffect(() => {
+    mounted.current = true
+    let alive = true
+    void Promise.all([api.get<DisplayField[]>('/v1/rbac/field-visibility-catalog'), rbacApi.roles()])
+      .then(([fields, roles]) => {
+        const fresh = roles.find(r => r.id === role.id)
+        if (!fields.length || !fresh || fresh.is_super || !fresh.field_visibility || typeof fresh.field_visibility !== 'object') {
+          throw new Error('角色显示设置未读完整，请关闭后重新打开。')
+        }
+        if (alive) {
+          setCatalog(fields); setOriginal(fresh.field_visibility)
+          setDraft(JSON.parse(JSON.stringify(fresh.field_visibility)) as RoleItem['field_visibility'])
+        }
+      }).catch(e => { if (alive) setError(e) })
+    return () => { alive = false; mounted.current = false }
+  }, [role.id])
+  const save = async () => {
+    if (!original || busy || error) return
+    setBusy(true)
+    try {
+      await rbacApi.updateRole(role.id, { field_visibility: draft, expected_field_visibility: original })
+      if (mounted.current) {
+        toast.success('显示设置已保存，相关账号需要重新登录。')
+        onSaved(draft)
+      }
+    } catch (e) { if (mounted.current) setError(e) }
+    finally { if (mounted.current) setBusy(false) }
+  }
+  return <RoleModal title={`${role.name}：敏感内容显示`} open onCancel={onClose}
+    onOk={() => void save()} okText="保存显示设置" confirmLoading={busy}
+    okButtonProps={{ disabled: !original || !!error }} width={700} destroyOnClose>
+    <Alert type="info" showIcon message="按内容和使用页面分别设置"
+      description="显示内容不等于开放功能或扩大员工范围。旧角色保留原来的显示方式，新角色默认隐藏；多个角色中，有一个允许查看即可查看。员工本人申请和已发工资条仍按本人入口核对。" />
+    {error ? <ErrorState error={error} /> : !original ? <LoadingSkeleton /> :
+      <Form layout="vertical" style={{ marginTop: 16 }}>
+        {catalog.map(field => <div key={field.code}>
+          <Text strong>{field.name}</Text>
+          {Object.entries(field.contexts).map(([context, label]) =>
+            <Form.Item key={context} label={label} style={{ marginBottom: 12 }}>
+              <Select aria-label={`${field.name}：${label}`} value={draft[field.code]?.[context] ?? 'hidden'}
+                options={field.modes.map(mode => ({ value: mode, label: DISPLAY_LABELS[mode] }))}
+                onChange={mode => setDraft(previous => ({ ...previous,
+                  [field.code]: { ...previous[field.code], [context]: mode } }))} />
+            </Form.Item>)}
+        </div>)}
+      </Form>}
+  </RoleModal>
+}
+
 /* ---------------- Tab 1：角色与权限 ---------------- */
 
 function RolesTab({ perms }: { perms: PermissionItem[] }) {
@@ -126,6 +190,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
   const [error, setError] = useState<unknown>(null)
   const [busyRoleId, setBusyRoleId] = useState<number | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const [displayRole, setDisplayRole] = useState<RoleItem | null>(null)
   const [form] = Form.useForm()
   const { message: toast } = App.useApp()
 
@@ -224,6 +289,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
       render: (_, r) =>
         r.is_super ? <Tag color="purple">全部数据</Tag> : (
           <Space direction="vertical">
+          <RoleButton size="small" onClick={() => setDisplayRole(r)}>设置显示内容</RoleButton>
           <Select
             size="small" style={{ width: 190 }}
             value={scopeDrafts[r.id] ?? r.data_scope_type}
@@ -316,6 +382,11 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
 
   return (
     <>
+      {displayRole && <DisplayEditor key={displayRole.id} role={displayRole} onClose={() => setDisplayRole(null)}
+        onSaved={policy => {
+          setRoles(previous => previous.map(role => role.id === displayRole.id ? { ...role, field_visibility: policy } : role))
+          setDisplayRole(null)
+        }} />}
       <div style={{ marginBottom: 16 }}>
         <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           新增角色
@@ -337,6 +408,8 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
         okText="创建"
         destroyOnClose
       >
+        <Alert type="info" showIcon message="新角色的敏感内容默认隐藏"
+          description="创建后可在“设置显示内容”中逐项开放；勾选功能不会自动开放工资金额、个人基数等内容。" />
         <Form form={form} layout="vertical" initialValues={{ data_scope_type: 'self' }}>
           <Form.Item
             name="code" label="角色编码"

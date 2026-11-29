@@ -1,8 +1,9 @@
 """角色显示设置基础；不把本文件通过当作业务接口已全部接入。"""
 from types import SimpleNamespace
+from copy import deepcopy
 import pytest
 from sqlalchemy import select
-from app.models.system import Role
+from app.models.system import Role, User
 from app.services.permissions import Principal
 from app.services.field_visibility import (
     checked_policy, legacy_policy, merge_policies, policies_for_roles, policy_pairs,
@@ -67,7 +68,7 @@ async def test_role_policy_saved_reloaded_revoke_and_no_function_expansion(accou
     assert (await worker.get('/api/v1/auth/me')).json()['field_visibility']=={}
     expected={'payroll:view_amount':{'payroll':'visible','approval':'hidden'},
               'employee:view_identity':{'personnel':'masked'}}
-    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':expected})
+    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':expected,'expected_field_visibility':{}})
     assert r.status_code==200
     assert (await worker.get('/api/v1/auth/me')).status_code==401
     worker,r=await s.login();assert r.status_code==200
@@ -83,7 +84,7 @@ async def test_role_policy_saved_reloaded_revoke_and_no_function_expansion(accou
     assert r.status_code==404
     async with s.factory() as db:assert (await db.get(Role,s.rid)).field_visibility==expected
     worker,r=await s.login();assert r.status_code==200
-    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':{}})
+    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':{},'expected_field_visibility':expected})
     assert r.status_code==200 and (await worker.get('/api/v1/auth/me')).status_code==401
     worker,r=await s.login();assert r.status_code==200
     assert (await worker.get('/api/v1/auth/me')).json()['field_visibility']=={}
@@ -124,3 +125,50 @@ async def test_corrupt_stored_display_policy_does_not_open_login(accounts):
         await db.commit()
     _,r=await s.login()
     assert r.status_code==403 and r.json()['code']=='FIELD_VISIBILITY_INVALID'
+
+
+@pytest.mark.asyncio
+async def test_display_update_requires_original_policy_and_rejects_stale_form_without_other_changes(accounts):
+    s=accounts;admin,r=await s.login(is_admin=True);assert r.status_code==200
+    first={'payroll:view_amount':{'payroll':'visible'}}
+    missing=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':first})
+    assert missing.status_code==409
+    saved=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':first,'expected_field_visibility':{}})
+    assert saved.status_code==200
+    async with s.factory() as db:
+        before=deepcopy((await db.get(Role,s.rid)).field_visibility)
+        version=(await db.get(User,s.uid)).session_version
+    stale=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={
+        'field_visibility':{},'expected_field_visibility':{},'name':'过期表单不能改名','permission_codes':[]})
+    assert stale.status_code==409 and stale.json()['code']=='ROLE_DISPLAY_CHANGED'
+    async with s.factory() as db:
+        role=await db.get(Role,s.rid)
+        assert role.field_visibility==before and role.name=='隔离测试'
+        assert (await db.get(User,s.uid)).session_version==version
+    roles=(await admin.get('/api/v1/rbac/roles')).json()
+    assert next(row for row in roles if row['id']==s.rid)['permission_codes']==['employee:read']
+
+
+@pytest.mark.asyncio
+async def test_two_display_updates_wait_for_same_role_and_only_one_can_save(accounts):
+    import asyncio
+    from sqlalchemy import text
+    s=accounts;admin,r=await s.login(is_admin=True);assert r.status_code==200
+    policies=[{'payroll:view_amount':{'payroll':'visible'}},{'insurance:view_base':{'insurance':'visible'}}]
+    async with s.factory() as holder:
+        await holder.execute(select(Role).where(Role.id==s.rid).with_for_update())
+        jobs=[asyncio.create_task(admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={
+            'field_visibility':policy,'expected_field_visibility':{}})) for policy in policies]
+        async with s.factory() as observer:
+            waiting=0
+            for _ in range(200):
+                await observer.execute(text('SELECT pg_stat_clear_snapshot()'))
+                waiting=await observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%FROM role%'"))
+                if waiting>=2:break
+                await asyncio.sleep(.05)
+        await holder.rollback()
+        responses=await asyncio.gather(*jobs)
+    assert waiting>=2,'必须观察到两份显示设置同时等待同一角色，才算并发证据'
+    assert sorted(response.status_code for response in responses)==[200,409]
+    winner=next(policies[i] for i,response in enumerate(responses) if response.status_code==200)
+    async with s.factory() as db:assert (await db.get(Role,s.rid)).field_visibility==winner

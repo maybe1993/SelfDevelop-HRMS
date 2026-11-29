@@ -22,6 +22,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.api.auth import ApiError
 from app.core.cache import get_redis
 from app.core.security import hash_password
 from app.core.login_access import bump_session_versions, clean_user_sessions as invalidate_sessions_for_users
@@ -212,6 +213,7 @@ class RoleUpdate(BaseModel):
     department_ids: list[int] | None = Field(default=None, max_length=1000)
     status: str | None = Field(default=None, pattern="^(active|disabled)$")
     field_visibility: dict | None = None
+    expected_field_visibility: dict | None = None
 
 
 @router.post("/rbac/roles", status_code=201)
@@ -265,7 +267,8 @@ async def update_role(
 ) -> dict:
     """改名/描述/数据范围/启停。超级管理员角色拒绝写。"""
     _require_rbac(principal)
-    role = await db.get(Role, role_id)
+    role = (await db.execute(select(Role).where(Role.id == role_id).with_for_update()
+                             .execution_options(populate_existing=True))).scalar_one_or_none()
     if role is None:
         raise NotFound("角色不存在")
     if role.is_super:
@@ -277,9 +280,14 @@ async def update_role(
     if payload.field_visibility is not None:
         from app.services.field_visibility import checked_policy, FieldVisibilityError
         try:
-            role.field_visibility = checked_policy(payload.field_visibility)
+            policy = checked_policy(payload.field_visibility)
         except FieldVisibilityError as exc:
             raise NotFound(str(exc)) from None
+        if ('expected_field_visibility' not in payload.model_fields_set
+                or payload.expected_field_visibility is None
+                or payload.expected_field_visibility != role.field_visibility):
+            raise ApiError('ROLE_DISPLAY_CHANGED', '显示设置已变化或未读完整，请重新打开后核对再保存', 409)
+        role.field_visibility = policy
     chosen_scope = payload.data_scope_type or role.data_scope_type
     if chosen_scope == "dept_custom":
         chosen_ids = payload.department_ids
