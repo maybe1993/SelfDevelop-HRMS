@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.services.employee_access import employee_access
+from app.services.approval_visibility import approval_row_view, require_approval_contents
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.approval import (
     BUSINESS_TYPES,
@@ -399,18 +400,18 @@ async def list_instances(
         })
     return {
         "total": total,
-        "items": [{
+        "items": [approval_row_view({
             "id": i.id, "business_type": i.business_type,
             "business_type_label": BUSINESS_TYPE_LABELS.get(i.business_type, i.business_type),
             "status": i.status,
-            "title": (i.form_snapshot or {}).get("title", ""),
-            "applicant_name": (i.form_snapshot or {}).get("applicant_name", ""),
+            "title": None,
+            "applicant_name": None,
             "form": i.form_snapshot,
             "current_node_key": i.current_node_key,
             "pending_nodes": pending_map.get(i.id, []),
             "submitted_at": i.created_at.isoformat() if i.created_at else None,
             "finished_at": i.finished_at.isoformat() if i.finished_at else None,
-        } for i in rows],
+        }, principal) for i in rows],
     }
 
 
@@ -431,6 +432,7 @@ async def terminate_instance(
         raise NotFound("审批实例不存在或无权访问")
     if inst.status != "pending":
         raise NotFound("该实例已结束，无需终止")
+    require_approval_contents(principal, inst.business_type, inst.form_snapshot)
     now = datetime.now(timezone.utc)
     inst.status = "terminated"
     inst.finished_at = now

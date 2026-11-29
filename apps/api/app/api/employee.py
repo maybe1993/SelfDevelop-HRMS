@@ -44,6 +44,7 @@ from app.api.leave_actions import apply_leave_usage
 from app.services.leave_usage import LeaveUsageError
 from app.services.request_contract import RESERVED, normalize_detail, reject_reserved, payload_hash, retry_key, lock_key
 from app.services.approval_flow import can_transition, next_status
+from app.services.approval_visibility import approval_row_view, require_approval_contents
 
 router = APIRouter(prefix="/api/v1/my", tags=["employee-portal"])
 
@@ -495,7 +496,7 @@ async def my_todo(
     if not principal.has_permission("portal:access"):
         raise Forbidden(
             "portal:access",
-            "当前账号没有待办审批权限（portal:access）。",
+            "当前账号没有待办审批权限，请联系管理员调整角色设置。",
         )
     rows = (await db.execute(
         select(FlowNodeInstance, FlowInstance)
@@ -519,17 +520,17 @@ async def my_todo(
             .group_by(FlowNodeInstance.instance_id, FlowNodeInstance.node_key)
         )).all()
         group_counts = {(r[0], r[1]): r[2] for r in g_rows}
-    return [{
+    return [approval_row_view({
         "node_id": n.id, "instance_id": i.id,
         "business_type": i.business_type,
         "node_name": n.name,
         "applicant_id": i.applicant_id,
-        "applicant_name": (i.form_snapshot or {}).get("applicant_name", ""),
+        "applicant_name": None,
         "group_pending": group_counts.get((i.id, n.node_key), 1),
         "need_all_or": n.need_all_or,
         "form": i.form_snapshot,
         "submitted_at": i.created_at.isoformat() if i.created_at else None,
-    } for n, i in rows]
+    }, principal, assigned=True) for n, i in rows]
 
 
 class ApproveAction(BaseModel):
@@ -553,7 +554,7 @@ async def act_on_todo(
     if not principal.has_permission("portal:access"):
         raise Forbidden(
             "portal:access",
-            "当前账号没有待办审批权限（portal:access）。",
+            "当前账号没有待办审批权限，请联系管理员调整角色设置。",
         )
     node = await db.get(FlowNodeInstance, node_id)
     if node is None or node.assignee_id != principal.user_id:
@@ -567,10 +568,11 @@ async def act_on_todo(
         raise NotFound("该申请不在待审批状态")
     if node.status != "pending":
         raise NotFound("该待办已被处理")
+    require_approval_contents(principal, inst.business_type, inst.form_snapshot)
 
     if not can_transition(inst.status, payload.action):
         raise NotFound(
-            f"当前状态「{inst.status}」不能执行「{payload.action}」"
+            "该申请当前不能执行这项操作，请刷新后核对申请状态"
         )
 
     now = datetime.now(timezone.utc)
