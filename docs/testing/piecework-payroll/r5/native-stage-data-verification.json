@@ -1,0 +1,21 @@
+{
+  "status": "RECORDED",
+  "tables": 106,
+  "changed_tables": [
+    "app_user",
+    "payroll_piecework_review",
+    "payroll_piecework_sheet",
+    "payroll_piecework_version",
+    "permission",
+    "role",
+    "role_permission",
+    "user_role"
+  ],
+  "submitted_changed_tables": [
+    "payroll_piecework_sheet",
+    "payroll_piecework_version"
+  ],
+  "unchanged_tables": 98,
+  "old_payroll_tables_unchanged": true,
+  "old_attendance_tables_unchanged": true
+}

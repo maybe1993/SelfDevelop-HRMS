@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "tables_unchanged": 106,
+  "employee_new_payslip_readonly": true,
+  "payslip_not_acknowledged": true,
+  "old_draft_and_locked_wages_and_tax_preserved": true
+}

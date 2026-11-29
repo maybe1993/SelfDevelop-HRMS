@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "candidate": "piecework-34687ec-20261129-r5",
+  "terminal_passed_counts": [
+    2191,
+    2191
+  ],
+  "expected_each_mode": 2191,
+  "api_image": "sha256:0ea0a24bc7b60a9c14e60bcd835d4bd3d877e06bf11f3acdd9c5b2de1d178df6",
+  "formal_not_changed": true
+}

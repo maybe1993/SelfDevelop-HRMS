@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import MyPieceworkPanel from '../components/MyPieceworkPanel'
 import { PieceworkExplanationView } from '../components/PieceworkLines'
+import PortalPage from '../pages/PortalPage'
+import { payrollApi } from '../api/payroll'
 
 configure({ asyncUtilTimeout: 90000 })
 afterEach(()=>{cleanup();vi.restoreAllMocks()})
@@ -26,4 +28,18 @@ it('失败和错误月份清掉原结果，不继续显示旧金额',async()=>{
 it('工资采用的计件明细单独展示，不重新按出勤比例折减',()=>{
   render(<PieceworkExplanationView value={{period:'2026-11',amount:'600.69',submitted_at:'2026-11-01',reviewed_at:'2026-11-02',message:'按已审核数量乘单价，未再次按出勤比例折减。',lines:[{project:'工资采用的原项目',quantity:'250.1250',unit:'件',unit_price:'2.3456',source:'审核来源',amount:'586.69'}]}}/>)
   expect(screen.getByText('已采用2026-11计件收入 600.69 元')).toBeInTheDocument();expect(screen.getByText('工资采用的原项目')).toBeInTheDocument()
+})
+it('实际员工工资条把计件公式显示成中文，查看明细不确认收到',async()=>{
+  const slip={payslip_id:1,detail_id:41,period:'2026-12',status:'locked',issued_at:null,acknowledged:false,
+    gross_pay:'22350.69',si_employee:'0',hf_employee:'0',tax:'520.52',net_pay:'21830.17',final_net_pay:'21830.17'}
+  vi.spyOn(api,'get').mockResolvedValue([] as never)
+  vi.spyOn(api,'post').mockResolvedValue({} as never)
+  vi.spyOn(payrollApi,'myPayslips').mockResolvedValue([slip])
+  vi.spyOn(payrollApi,'myPayslipDetail').mockResolvedValue({...slip,items:[{code:'PIECE',name:'已审核计件收入',amount:'600.69',item_type:'income',formula:'piecework_pay'}],adjustments:[]})
+  render(<App><PortalPage user={{user_id:9,username:'合成员工',employee_id:3,roles:[],permissions:['portal:access']}}/></App>)
+  fireEvent.click(await screen.findByRole('tab',{name:'工资条'}))
+  fireEvent.click(await screen.findByRole('button',{name:/明\s*细/}))
+  await screen.findByText('计件资料_已审核计件金额',{}, {timeout:90000})
+  expect(screen.queryByText('piecework_pay')).not.toBeInTheDocument()
+  expect(api.post).not.toHaveBeenCalled()
 })

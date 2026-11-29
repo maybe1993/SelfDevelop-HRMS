@@ -100,6 +100,7 @@ const VAR_LABELS: Record<string, string> = {
   base_salary: '薪资档案_基本工资', annual_salary: '薪资档案_年薪',
   position_salary: '薪资档案_岗位工资', meal_allowance: '薪资档案_餐补',
   performance_bonus: '薪资档案_绩效奖金',
+  piecework_pay: '计件资料_已审核计件金额',
   standard_days: '考勤_应出勤天数', actual_days: '考勤_实出勤天数',
   standard_minutes: '考勤_应出勤分钟', actual_minutes: '考勤_实出勤分钟',
   workday_ot_minutes: '考勤_工作日加班分钟', restday_ot_minutes: '考勤_休息日加班分钟',

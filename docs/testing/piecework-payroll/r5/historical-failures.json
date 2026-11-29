@@ -1,0 +1,29 @@
+{
+  "status": "PRESERVED",
+  "web_r4": {
+    "failed": 1,
+    "passed": 24,
+    "cause": "wrong-month local business Error displayed generic network advice",
+    "resolved_in": "34687ec"
+  },
+  "rollback_first": {
+    "status": "FAILED_SETUP",
+    "case": "piecework sheet retained",
+    "reason": "test created only one of three actual migration tables",
+    "original_script": "piecework-rollback-r5.py",
+    "resolved_script": "piecework-rollback-r5-v2.py",
+    "second_run_passed_cases": 27
+  },
+  "reviewer_setup_first": {
+    "status": "FAILED_BEFORE_LOGIN",
+    "error": "PermissionError",
+    "reason": "one-shot app user could not write protected recovery directory"
+  },
+  "reviewer_setup_second": {
+    "status": "FAILED_BEFORE_LOGIN",
+    "error": "httpx.ConnectError",
+    "reason": "one-shot container used its own loopback instead of api service"
+  },
+  "reviewer_setup_third": "PASS",
+  "no_formal_business_writes": true
+}
