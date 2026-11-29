@@ -1,0 +1,17 @@
+{
+  "status": "NEEDS_FIX",
+  "candidate": "piecework-web-d39c88c-20261129-r8",
+  "stage": "WEB_SPECIFIC",
+  "passed": 31,
+  "failed": 1,
+  "files_passed": 3,
+  "files_failed": 1,
+  "failed_test": "employee payslip Chinese formula display",
+  "observed_failure": "could not find payslip tab after incomplete attendance fixture",
+  "fixture_corrected_in": "143f1dc",
+  "application_sources_unchanged_in_correction": true,
+  "remaining_full_not_started": true,
+  "original_log_preserved": true,
+  "raw_log_sha256": "7c5c26405b1b1895a0a83713d6c070e6c637471200a4b1a22a37e764b0c14a9c",
+  "formal_not_changed": true
+}

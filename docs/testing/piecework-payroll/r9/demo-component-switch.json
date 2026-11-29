@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "candidate": "piecework-web-143f1dc-20261129-r9",
+  "api_image_unchanged": true,
+  "web_image": "sha256:6db00b9df4b2d190aeca8446bddec9baae563e8a22bc884d51054eac050bf142",
+  "all_106_tables_preserved": true,
+  "roles_and_passwords_preserved": true,
+  "no_migration": true,
+  "formal_not_changed": true,
+  "source_ip_restriction_unchanged": true,
+  "unset_and_empty_default_user_equivalent": true
+}

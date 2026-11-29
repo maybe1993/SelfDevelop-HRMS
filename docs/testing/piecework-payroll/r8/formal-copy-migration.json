@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "candidate_api": "piecework-34687ec-20261129-r5",
+  "formal_database_not_migrated": true,
+  "isolated_copy_migrated": true,
+  "original_tables": 103,
+  "unchanged_original_field_tables": 102,
+  "only_migration_marker_changed": true,
+  "new_empty_tables": 3,
+  "new_payroll_basis_all_null": true,
+  "accounts_roles_passwords_attendance_months_wages_and_tax_preserved": true,
+  "temporary_resources_cleaned": true
+}

@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "kind": "SOURCE_MATCH_ONLY",
+  "api_component": "piecework-34687ec-20261129-r5",
+  "api_image": "sha256:0ea0a24bc7b60a9c14e60bcd835d4bd3d877e06bf11f3acdd9c5b2de1d178df6",
+  "api_source_revision": "34687ecbf985163e054cd57d0ffe0760655ce4d0",
+  "web_source_revision": "143f1dc5f8bfe21715764ed65a3a27acd6b2dae7",
+  "api_tests_infrastructure_and_root_inputs_checked": 344,
+  "api_runtime_and_test_sources_unchanged": true,
+  "not_a_new_full_api_test": true
+}

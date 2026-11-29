@@ -1,0 +1,14 @@
+{
+  "native_locked_source_change_refused": true,
+  "locked_wage_source_unchanged": true,
+  "status": "PASS",
+  "tables_unchanged": 106,
+  "employee_native_readonly": true,
+  "chinese_piecework_formula_displayed": true,
+  "piecework_total": "600.69",
+  "tax": "520.52",
+  "net": "21830.17",
+  "actual_size_100_percent": true,
+  "payslip_not_acknowledged": true,
+  "formal_not_changed": true
+}
