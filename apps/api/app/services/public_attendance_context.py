@@ -22,9 +22,15 @@ def row_values(row):
                                   if c.name not in ('created_at','updated_at')},default=str))
 
 
-async def evaluate_version(db,version,bindings):
+async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False):
     start,end=version.start_date,version.end_date
     ids=version.employee_ids
+    if keys is not None and any(eid not in ids or not start<=day<=end for eid,day in keys):
+        raise ValueError('核对日期或员工超出所选范围')
+    day_types={}
+    if closing_review:
+        from app.api.attendance_schedule import load_day_type_map
+        day_types=await load_day_type_map(db,start,end)
     before,after=start-timedelta(days=1),end+timedelta(days=1)
     schedules=(await db.scalars(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(ids),
         ShiftSchedule.work_date.between(before,after)).order_by(ShiftSchedule.employee_id,ShiftSchedule.work_date)
@@ -83,6 +89,7 @@ async def evaluate_version(db,version,bindings):
     for eid in ids:
         for offset in range((end-start).days+1):
             day=start+timedelta(days=offset);key=(eid,day);raw=schedule.get(key)
+            if keys is not None and key not in keys:continue
             try:
                 if raw is None or raw.status!='active':raise ValueError('缺少有效排班，请先安排工作班或休息班')
                 shift=shift_from_row(raw);work=work_intervals(shift)
@@ -94,12 +101,12 @@ async def evaluate_version(db,version,bindings):
                     other=work_intervals(shift_from_row(neighbor))
                     if work and other and max(work[0][0],other[0][0]+delta*1440)<min(work[-1][1],other[-1][1]+delta*1440):
                         raise ValueError('相邻排班重叠，请先核对')
-                deduct=[]
+                deduct=[];valid_leaves=[]
                 for leave in leaves:
                     if leave.employee_id!=eid or leave.status!='approved':continue
                     span=list(leave_intervals_on_axis(day,[LeaveInterval(leave.start_date,leave.end_date,leave.start_minute,leave.end_minute)]))
                     if not intersect(work,span):continue
-                    verify_leave(leave,leave_by_id.get(leave.id),by_instance.get(leave.approval_instance_id));deduct+=span
+                    verify_leave(leave,leave_by_id.get(leave.id),by_instance.get(leave.approval_instance_id));deduct+=span;valid_leaves.append(leave)
                 exemption=exemptions.get(key)
                 if exemption and exemption.get('error'):raise ValueError(exemption['error'])
                 exempt=[];punch_exempt=False
@@ -109,11 +116,18 @@ async def evaluate_version(db,version,bindings):
                     punch_exempt=exemption['policy']['punch_exempt']
                 sources=[p for p in public if p.employee_id==eid and intersect(work,on_axis(p,day))]
                 required={scene:review.snapshot['punch_required'] for scene,(review,plan) in bindings.items()}
+                if closing_review and any(p.kind not in required for p in sources):
+                    raise ValueError('有已批准公出尚未接入出勤方案，请先核对并启用对应方案，不能忽略公出结账')
                 calculated=evaluate(employee_id=eid,day=day,shift=shift,cards=cards_by_day.get(key,[]),sources=sources,
                     punch_required=required,exempt_leave=exempt,deducted_leave=deduct,punch_exempt=punch_exempt)
                 values[key]=dict(day=calculated,tolerances=[raw.late_tolerance_minutes,raw.early_tolerance_minutes])
+                if closing_review:
+                    from app.services.attendance_closing_review import expected_original
+                    values[key]['closing_original']=expected_original(day,raw,cards_by_day.get(key,[]),valid_leaves,day_types.get(day))
+                    values[key]['cross_day']=shift.is_cross_day
             except (ValueError,TypeError,KeyError,AttributeError) as exc:
-                raise ValueError(f'{day}公出出勤待核对：{exc}') from None
+                label='考勤结账' if closing_review else '公出出勤'
+                raise ValueError(f'{day}{label}待核对：{exc}') from None
     sources_digest=digest(dict(
         schedules=[[s.employee_id,str(s.work_date),s.shift_id] for s in schedules],
         shifts=[[getattr(s,f) for f in SHIFT_FIELDS] for s in shifts],

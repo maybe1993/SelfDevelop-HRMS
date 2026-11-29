@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select
-from app.api.deps import CurrentPrincipal, DbSession, NotFound
+from app.api.deps import CurrentPrincipal, DbSession, NotFound, Forbidden
 from app.api.auth import ApiError
 from app.api.rule_versions import require_manager
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
@@ -30,6 +30,32 @@ class CreateIn(BaseModel):
     end_date: date
     employee_ids: list[StrictInt] = Field(min_length=1, max_length=2000)
     reason: str = Field(min_length=1, max_length=300)
+
+
+class PreviewIn(BaseModel):
+    employee_ids: list[StrictInt] = Field(min_length=1, max_length=2000)
+    start_date: date
+    end_date: date
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=50, ge=1, le=200)
+
+
+@router.post('/preview')
+async def preview(payload: PreviewIn, db: DbSession, principal: CurrentPrincipal):
+    await require_manager(db, principal)
+    if not principal.has_permission('attendance:calculate'):
+        raise Forbidden('attendance:calculate')
+    await (await employee_access(db, principal)).require_ids(db, payload.employee_ids)
+    from app.services.attendance_closing_review import prepare
+    try:
+        result, _ = await prepare(db, payload.employee_ids, payload.start_date, payload.end_date)
+    except ValueError as exc:
+        raise ApiError('ATTENDANCE_CLOSING_REVIEW_REQUIRED', str(exc), 409) from None
+    except (TypeError, KeyError, AttributeError):
+        raise ApiError('ATTENDANCE_CLOSING_REVIEW_REQUIRED', '考勤依据不完整，请先核对排班、打卡和已批准申请', 409) from None
+    offset = (payload.page-1)*payload.page_size
+    result['rows'] = result['rows'][offset:offset+payload.page_size]
+    return dict(result, page=payload.page, page_size=payload.page_size)
 
 
 @router.get('')
