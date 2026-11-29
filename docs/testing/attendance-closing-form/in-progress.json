@@ -1,0 +1,43 @@
+{
+  "status": "IN PROGRESS",
+  "project_status": "active",
+  "H2_04": "PARTIAL",
+  "formal_release": "lock-skip-1ba7571-20261129-r3",
+  "formal_migration": "0048_public_attendance",
+  "candidate": "closing-form-5a692f9-20261129-r7",
+  "candidate_api_component": "closing-form-4f44a43-20261129-r5",
+  "candidate_web_component": "closing-form-5a692f9-20261129-r7",
+  "candidate_migration": "0049_lock_closing_basis",
+  "candidate_not_formally_deployed": true,
+  "source_files": 478,
+  "backend_focused_each_mode": 17,
+  "backend_final_full_development": 2131,
+  "backend_final_full_production": null,
+  "frontend_final_full_tests": null,
+  "frontend_prior_R2_full_tests": 514,
+  "frontend_prior_R2_not_final_gate": true,
+  "native_synthetic_operations_passed": true,
+  "formal_copy_migration_passed": true,
+  "formal_readonly_restore_passed": true,
+  "synthetic_restore_passed": true,
+  "rollback_cases": 21,
+  "permission_valid_requests_denied": 9,
+  "temporary_demo_services_retained": 6,
+  "temporary_demo_networks_retained": 2,
+  "local_services_started": false,
+  "local_service_process_check_none": true,
+  "remaining": [
+    "final API production full",
+    "final Web full and five artifacts",
+    "formal backup activation and both-account Safari readonly",
+    "formal preservation and temporary cleanup",
+    "remaining47 and other company scope panels"
+  ],
+  "failures_retained": [
+    "R1 backend19 failed339 passed",
+    "R1 web1 failed99 passed",
+    "R2 focused1 failed16 passed",
+    "R3 full development3 failed2128 passed",
+    "R5 helper syntax error before Web build"
+  ]
+}

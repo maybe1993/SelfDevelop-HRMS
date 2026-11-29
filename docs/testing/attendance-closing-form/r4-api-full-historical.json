@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "image": "sha256:3a1ca8805fe01a6e0660c0b06a4b6a9697e3c35500a73880130453769124eec4",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "migration": "head",
+  "application_probes": true,
+  "payroll_basis": true,
+  "temporary_resources_cleaned": true,
+  "checked_at_utc": "2026-11-29T08:14:02.270075+00:00",
+  "current_final_api": false,
+  "application_changed_after_this_run": true,
+  "not_release_gate_for_final_R5": true
+}

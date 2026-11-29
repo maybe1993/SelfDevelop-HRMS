@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "normal_employee_login": true,
+  "valid_requests_denied": {
+    "final_preview": 403,
+    "final_confirm": 403,
+    "payroll_list": 403,
+    "payroll_lock": 403,
+    "payroll_issue": 403,
+    "calculate": 403,
+    "lock_list": 403,
+    "lock_create": 403,
+    "unlock": 403
+  }
+}
