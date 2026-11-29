@@ -44,6 +44,7 @@ FIELD_SPECS: dict[str, str] = {
     "restday_ot_minutes": "休息日加班分钟",
     "holiday_ot_minutes": "法定加班分钟",
     "absent_days": "旷工天数",
+    "absent_minutes": "已核定旷工分钟",
     "leave_days": "请假天数",
     "late_minutes": "迟到分钟",
     # 社保公积金

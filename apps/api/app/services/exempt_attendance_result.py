@@ -43,7 +43,14 @@ def payload(row):
 
 def payroll_explanation(detail):
     snapshot=getattr(detail,'attendance_snapshot',None)
-    return (snapshot.get('closing_attendance') or snapshot.get('public_attendance') or snapshot.get('exempt_attendance')) if isinstance(snapshot,dict) else None
+    value=(snapshot.get('closing_attendance') or snapshot.get('public_attendance') or snapshot.get('exempt_attendance')) if isinstance(snapshot,dict) else None
+    proof=getattr(detail,'absence_payroll_basis',None)
+    if value and value.get('processing_kind')=='closing' and isinstance(proof,dict):
+        if proof.get('digest')==digest({k:v for k,v in proof.items() if k!='digest'}):
+            result=proof.get('result') or {}
+            value=dict(value,absence_payroll_effect=result.get('pre_tax_effect'),
+                       absence_tax_income_reduction=result.get('tax_income_reduction'))
+    return value
 
 def month_summary(rows):
     if not any(getattr(r,'exempt_result',None) is not None for r in rows):return None

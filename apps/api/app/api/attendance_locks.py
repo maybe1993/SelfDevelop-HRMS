@@ -21,7 +21,9 @@ def out(row, events):
     return dict(id=row.id, name=row.name, start_date=str(row.start_date), end_date=str(row.end_date),
                 employee_ids=row.employee_ids, reason=row.reason,
                 state=own[-1].action, event_id=own[-1].id,
+                closing_confirmed=own[-1].action == 'locked' and own[-1].closing_basis is not None,
                 history=[dict(id=e.id, action=e.action, actor_id=e.actor_id, reason=e.reason,
+                              closing_confirmed=e.action == 'locked' and e.closing_basis is not None,
                               at=e.created_at.isoformat()) for e in own])
 
 

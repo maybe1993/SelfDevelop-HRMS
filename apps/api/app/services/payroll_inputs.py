@@ -46,6 +46,8 @@ class MonthlyAttendance:
     early_leave_minutes: int = 0
     leave_minutes: int = 0
     absent_days: int = 0
+    absent_minutes: int = 0
+    confirmed_absent_days: Decimal = Decimal('0')
     missing_punch_days: int = 0
     # 有排班的计薪天数（排除无排班的休息日）
     scheduled_days: int = 0
@@ -86,7 +88,10 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
         if value('is_absent') and (not value('is_missing_punch') or getattr(r,'closing_result',None) is not None):
             if getattr(r,'closing_result',None) is not None:
                 scheduled=int(value('standard_minutes') or 0)
-                agg.absent_days += Decimal(processed['absent_minutes'])/Decimal(scheduled) if scheduled else Decimal(0)
+                fraction=Decimal(processed['absent_minutes'])/Decimal(scheduled) if scheduled else Decimal(0)
+                agg.absent_days += fraction
+                agg.confirmed_absent_days += fraction
+                agg.absent_minutes += processed['absent_minutes']
             else:
                 agg.absent_days += 1
         if value('is_missing_punch'):
@@ -196,6 +201,7 @@ def build_payroll_fields(
             else standard_workdays
         ),
         "absent_days": Decimal(attendance.absent_days),
+        "absent_minutes": Decimal(attendance.absent_minutes),
         "missing_punch_days": Decimal(attendance.missing_punch_days),
         # 在册与折算
         "employed_days": Decimal(employed_days if employed_days is not None else calendar_days),

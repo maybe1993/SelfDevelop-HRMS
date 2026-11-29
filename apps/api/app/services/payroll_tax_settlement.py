@@ -139,9 +139,20 @@ async def basis(db,employee,period):
     return data,state,parameters,inputs
 
 
-async def calculate(db,employee,period,summary):
+async def calculate(db,employee,period,summary,*,absence_basis=None):
     data,state,parameters,inputs=await basis(db,employee,period)
-    gross=summary.gross_pay;free=gross-summary.taxable_income
+    absence_basis=absence_basis or getattr(summary,'absence_payroll_basis',None)
+    gross=summary.gross_pay
+    if absence_basis is not None:
+        try:
+            reduction=Decimal(absence_basis['result']['tax_income_reduction'])
+            if not reduction.is_finite() or not 0<=reduction<=gross:raise ValueError()
+        except (KeyError,TypeError,ValueError,ArithmeticError):
+            raise TaxSettlementError('旷工扣款的计税依据无法核对，请重新试算') from None
+        gross-=reduction
+        data['absence_wage_adjustment']=dict(amount=str(reduction),payroll_gross=str(summary.gross_pay),
+            tax_income=str(gross),absent_minutes=absence_basis['absent_minutes'])
+    free=gross-summary.taxable_income
     if free<0:
         raise TaxSettlementError('计税收入大于应发收入，请核对薪资项是否重复计税')
     inp=TaxInput(income=gross,tax_free_income=free,special_deduction=summary.si_employee+summary.hf_employee,

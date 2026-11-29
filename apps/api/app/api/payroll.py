@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, datetime, timezone
+from dataclasses import replace
 from decimal import Decimal
 
 from fastapi import APIRouter, Query
@@ -851,17 +852,29 @@ async def calculate(
         fields["si_employee"] = Decimal(ins["si_employee"])
         fields["hf_employee"] = Decimal(ins["hf_employee"])
 
+        from app.services.payroll_tax_settlement import calculate as calculate_tax, TaxSettlementError
         try:
+            from app.services.absence_payroll import prepare as prepare_absence, apply_taxable
+            restored_attendance=replace(agg,actual_minutes=agg.actual_minutes+agg.absent_minutes,
+                absent_minutes=0,absent_days=Decimal(agg.absent_days)-agg.confirmed_absent_days,
+                confirmed_absent_days=Decimal(0))
+            restored_fields=build_payroll_fields(profile=prof,attendance=restored_attendance,
+                period=payload.period,employed_days=_employed_days_in_period(emp,start,end),
+                si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+            absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
             summary = run_payroll(calc_items, fields, tax=None)
-            from app.services.payroll_tax_settlement import calculate as calculate_tax, TaxSettlementError
-            month_tax, tax_snapshot = await calculate_tax(db, emp, payload.period, summary)
+            summary = apply_taxable(summary,absence_basis)
+            month_tax, tax_snapshot = await calculate_tax(db, emp, payload.period, summary,absence_basis=absence_basis)
             summary = run_payroll(calc_items, fields, tax=month_tax)
+            summary = apply_taxable(summary,absence_basis)
         except (PayrollRuleError, TaxSettlementError) as e:
+            await db.rollback()
             raise NotFound(f"员工「{emp.name}」算薪失败：{e}")
 
         stmt_detail = pg_insert(PayrollDetail).values(
             task_id=task.id, employee_id=emp.id, period=payload.period,
             attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
+            absence_payroll_basis=absence_basis,
             gross_pay=summary.gross_pay, si_employee=summary.si_employee,
             hf_employee=summary.hf_employee, taxable_income=summary.taxable_income,
             tax=summary.tax, net_pay=summary.net_pay, status="draft",
@@ -870,6 +883,7 @@ async def calculate(
             constraint="uq_payroll_detail_task_emp",
             set_={
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
+                "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
                 "tax_snapshot": stmt_detail.excluded.tax_snapshot,
                 "gross_pay": stmt_detail.excluded.gross_pay,
                 "si_employee": stmt_detail.excluded.si_employee,
@@ -1029,6 +1043,13 @@ async def lock_task(
             await db.rollback()
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_ATTENDANCE_CHANGED', message, status=409)
+        from app.services.absence_payroll import validate as validate_absence
+        try:
+            await validate_absence(db,task,detail)
+        except PayrollRuleError as exc:
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_ABSENCE_REVIEW_REQUIRED',str(exc),status=409) from None
 
     from app.services.payroll_tax_settlement import validate_locked_basis, TaxSettlementError
     try:
@@ -1208,6 +1229,10 @@ async def list_tasks(
             PayrollDetail.task_id==task.id, PayrollDetail.employee_id.in_(access.employee_ids())))).scalars().all()
         for detail in visible_details:
             message = await detail_status(db, detail, start, end)
+            if not message:
+                from app.services.absence_payroll import validate as validate_absence
+                try:await validate_absence(db,task,detail)
+                except PayrollRuleError as exc:message=str(exc)
             if message:
                 freshness[task.id] = message
                 break

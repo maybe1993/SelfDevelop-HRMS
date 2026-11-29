@@ -743,7 +743,7 @@ function PayrollContent() {
               <InputNumber min={0} max={9999} style={{ width: 100 }} />
             </Form.Item>
           </Space>
-          <Form.Item name="taxable" valuePropName="checked" initialValue={true} extra="只影响收入项的个税计算。需按已核对的政策决定是否计税，系统不会自动认定免税资格。">
+          <Form.Item name="taxable" valuePropName="checked" initialValue={true} extra="收入项勾选后计入个税收入。已核定旷工引起的扣款部分，勾选后在计算个税前扣除，不勾选按税后扣款处理；其他扣款沿用原口径。请按公司已核对的政策设置，系统不自动认定免税资格。">
             <Checkbox>计入工资个税</Checkbox>
           </Form.Item>
         </Form>

@@ -12,6 +12,7 @@ def upgrade():
     op.add_column('attendance_lock_event', sa.Column('closing_basis', sa.JSON(none_as_null=True), nullable=True))
     for name in ('closing_result', 'closing_basis'):
         op.add_column('daily_attendance', sa.Column(name, sa.JSON(none_as_null=True), nullable=True))
+    op.add_column('payroll_detail', sa.Column('absence_payroll_basis', sa.JSON(none_as_null=True), nullable=True))
 
 
 def downgrade():
