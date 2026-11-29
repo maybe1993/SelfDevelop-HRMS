@@ -474,7 +474,8 @@ def _variable_catalog() -> list[dict]:
             ("total_ot_minutes", "加班分钟合计"),
             ("late_minutes", "迟到分钟"), ("early_leave_minutes", "早退分钟"),
             ("leave_minutes", "请假分钟"), ("leave_days", "请假天数"),
-            ("absent_days", "旷工天数"), ("missing_punch_days", "缺卡天数"),
+            ("absent_days", "旷工天数"), ("absent_minutes", "已核定旷工分钟"),
+            ("missing_punch_days", "缺卡天数"),
         ],
         "薪资档案": [
             ("base_salary", "基本工资（月薪）"), ("annual_salary", "年薪"),
