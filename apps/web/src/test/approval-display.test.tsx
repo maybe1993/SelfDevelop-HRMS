@@ -1,5 +1,5 @@
 import { App, Modal } from 'antd'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { api, type CurrentUser } from '../api/client'
@@ -66,6 +66,21 @@ it.each(['dashboard','portal'])('%s同账号更换员工关联时清旧确认',a
   result.rerender(view(page,actor(true,12)))
   await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),{timeout:90000})
   expect(api.post).not.toHaveBeenCalled()
+})
+
+it.each(['dashboard','portal'])('%s旧审批结果迟到时不显示旧提示，也不再刷新旧账号',async page=>{
+  let finish!:(value:unknown)=>void
+  vi.mocked(api.post).mockImplementationOnce(async()=>await new Promise(resolve=>{finish=resolve}) as never)
+  const result=render(view(page));fireEvent.click(await screen.findByRole('button',{name:/通\s*过/},{timeout:90000}))
+  await screen.findByRole('dialog',{name:'通过该申请？'},{timeout:90000})
+  const buttons=screen.getAllByRole('button',{name:/通\s*过/});fireEvent.click(buttons[buttons.length-1]!)
+  await waitFor(()=>expect(finish).toBeTypeOf('function'),{timeout:90000})
+  readable=false;result.rerender(view(page,actor(false)))
+  await screen.findByText('申请中需要核对的内容当前不能完整查看，请联系管理员调整角色设置后再处理。',{}, {timeout:90000})
+  const reads=vi.mocked(api.get).mock.calls.filter(([path])=>path==='/v1/my/todo').length
+  await act(async()=>{finish({message:'旧账号的审批结果不得显示'})})
+  expect(screen.queryByText('旧账号的审批结果不得显示')).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.filter(([path])=>path==='/v1/my/todo')).toHaveLength(reads)
 })
 
 it('旧字段名称碰到对象自带属性时仍显示可读内容，不执行或渲染内部名称',()=>{
