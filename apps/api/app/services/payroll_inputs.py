@@ -83,7 +83,7 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
         agg.late_minutes += int(value('late_minutes') or 0)
         agg.early_leave_minutes += int(value('early_leave_minutes') or 0)
         agg.leave_minutes += int(value('leave_minutes') or 0)
-        if value('is_absent'):
+        if value('is_absent') and (not value('is_missing_punch') or getattr(r,'closing_result',None) is not None):
             if getattr(r,'closing_result',None) is not None:
                 scheduled=int(value('standard_minutes') or 0)
                 agg.absent_days += Decimal(processed['absent_minutes'])/Decimal(scheduled) if scheduled else Decimal(0)

@@ -165,13 +165,11 @@ def compute_attendance(
 
     if punch is None or (punch.punch_in_minute is None and punch.punch_out_minute is None):
         if shift is not None:
-            result.missing_punch = shift.work_minutes > 0
+            result.missing_punch = shift.work_minutes > leave_minutes
             result.actual_minutes = 0
-            # 请假当天没有打卡是正常的，不能记为旷工，
-            # 否则会把正常请假计入缺勤并影响全勤奖。
-            if shift.work_minutes > 0 and leave_minutes == 0:
-                result.absent = True
-                result.exception_flags.append("absent")
+            # 尚未经过HR最终核定，只提示缺卡；有依据的请假不要求补卡。
+            if result.missing_punch:
+                result.exception_flags.append("missing_punch")
         return result
 
     # 取实际出勤区间

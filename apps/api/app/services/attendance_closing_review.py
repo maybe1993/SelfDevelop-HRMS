@@ -113,7 +113,7 @@ async def prepare(db, employee_ids, start, end):
                 if entry and row is not None:
                     expected = entry['closing_original']
                     if any(original(row)[k] != expected[k] for k in expected if k != 'exceptions'):
-                        issues.append('原考勤可能已人工调整，与打卡排班依据不一致；现有结果保留，请先核对')
+                        issues.append('原考勤与现行计算方式不一致，可能尚未重算或已人工调整；现有结果保留，请先核对')
                     if entry['cross_day'] and not exempts.get((eid,day)):
                         selected = assignments.get((eid,day),{}).get('versions',[])
                         methods = {v['scenario']:v.get('method') for v in selected if v.get('action') == 'enabled'}

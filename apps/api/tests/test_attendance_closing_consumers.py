@@ -20,7 +20,9 @@ MONTH=dict(start_date=str(START),end_date=str(END))
 
 @pytest.mark.asyncio
 async def test_daily_detail_and_exception_list_use_same_confirmed_minutes(final_lock):
-    s=final_lock;raw=source_state(await day(s));good(await s.close(),201);r=await day(s)
+    s=final_lock;raw=source_state(await day(s))
+    assert raw['is_missing_punch'] and not raw['is_absent']
+    good(await s.close(),201);r=await day(s)
     daily=good(await s.client.get('/api/v1/attendance/daily',params=DATES))['items'][0]
     records=good(await s.client.get('/api/v1/attendance/records',params=DATES|dict(exception_only=True)))['items']
     detail=good(await s.client.get(f'/api/v1/attendance/records/{r.id}/detail'))['record']
@@ -144,3 +146,12 @@ async def test_month_rejects_unverifiable_closing_basis_and_respects_staff_scope
         assert good(await s.client.get('/api/v1/attendance/monthly-report',params=dict(period='2026-10')))['items']==[]
     finally:
         person.leave_date=old;await s.db.commit()
+
+
+@pytest.mark.asyncio
+async def test_partial_month_only_counts_confirmed_day_as_absence(final_lock):
+    s=final_lock;good(await s.close(),201)
+    item=good(await s.client.get('/api/v1/attendance/monthly-report',params=dict(period='2026-10')))['items'][0]
+    value=item['attendance_result']
+    assert value['absent_days']==1 and value['confirmed_absent_minutes']==480
+    assert value['missing_punch_days']==31
