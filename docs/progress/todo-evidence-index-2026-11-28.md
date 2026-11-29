@@ -22,7 +22,7 @@
 
 | 待办 | 从哪里继续 | 已有记录与尚缺内容 |
 |---|---|---|
-| ATT-01 | [考勤计算](../../apps/api/app/services/scheduling.py)、[期间锁定](../../apps/api/app/services/attendance_locks.py) | [统一锁定设计](../design/attendance-final-closing-2026-11-29.md)：结账即锁定，不另建入口或记录。[按人跳过保护](../operations/attendance-lock-skip-2026-11-29.md)已部署并完成完整及Safari检查；[最终缺卡核对准备](../operations/attendance-closing-integration-2026-11-29.md)已在服务器候选验证，包含真实批准请假和豁免。仍须接同一表单、确认保存、解锁失效、日月报员工和工资消费者；本候选未做完整或Safari，不能把核对准备通过当作ATT-01完成。 |
+| ATT-01 | [考勤计算](../../apps/api/app/api/scheduling.py)、[期间锁定](../../apps/api/app/services/attendance_locks.py) | [统一锁定设计](../design/attendance-final-closing-2026-11-29.md)：结账即锁定，不另建入口或记录。[按人跳过保护](../operations/attendance-lock-skip-2026-11-29.md)已部署并完成完整及Safari检查；[缺卡接入进展](../operations/attendance-closing-integration-2026-11-29.md)已补原锁定确认保存、有原因解锁、日月报员工及工资引用，最新服务器专项两配置各322、网页79通过。仍须接同一表单、实际工资扣款和方案门槛、独立事务、完整及Safari；[专项报告](../testing/attendance-closing-consumers/verification.json)明确未完成范围，不能当作ATT-01完成。 |
 | REQ-01 | [申请填写检查](../../apps/api/app/services/request_contract.py)、[员工申请页面](../../apps/web/src/pages/PortalPage.tsx) | 逐类核对其余七类申请的必填内容、申请人、重提与重复提交，不能以通用表单存在代替完成。 |
 | LEAVE-01 | [请假额度](../../apps/api/app/services/leave_quota.py)、[请假计额](../../apps/api/app/services/leave_charge.py) | 普通额度和跨年已有分批证据；证明材料、适用人员、到期和特殊来源仍需明确并接入。 |
 | LEAVE-02 | [请假对账](../../apps/api/app/services/leave_reconciliation.py) | 历史已用额度须由HR依据原申请核对；合成数据正确不能证明正式余额正确。 |
@@ -51,7 +51,7 @@
 |---|---|---|
 | PAY-01 | [工资参数基数](../../apps/api/app/services/payroll_basis.py)、[工资公式](../../apps/api/app/services/payroll_calc.py) | 21.75基数已有核对；允许修改的参数、发布版本及加班补偿来源仍须补齐。 |
 | PAY-02 | [工资入口](../../apps/api/app/api/payroll.py)、[个税接入](../../apps/api/app/services/payroll_tax_settlement.py) | [本轮修复记录](../design/payroll-tax-pipeline-2026-11-28.md)包含已复现问题、失败和候选；完整工资形式及真实业务人工对账仍未完成。 |
-| PAY-03 | [请假生效](../../apps/api/app/services/approval_completion.py)、[考勤依据](../../apps/api/app/services/attendance_freshness.py)、[工资入口](../../apps/api/app/api/payroll.py) | 继续串起申请、额度、日报、月报、工资锁定和本人查看；本轮已确认新增结账、公出及豁免工资规则，不能沿用旧链路结论覆盖新规则。 |
+| PAY-03 | [请假生效](../../apps/api/app/services/approval_completion.py)、[考勤依据](../../apps/api/app/services/attendance_freshness.py)、[工资入口](../../apps/api/app/api/payroll.py) | 继续串起申请、额度、日报、月报、工资锁定和本人查看；公出与豁免工资已有独立交付，最新缺卡核定候选补工资引用、未核定缺卡拒绝锁定和解锁旧试算失效。尚未完成旷工扣款的实际工资接口、方案间接引用及避免重复扣款检查，不能用引用聚合通过替代金额验收。 |
 | PAY-04 | [员工工资条](../../apps/web/src/pages/PortalPage.tsx) | 2026-11-28隔离Safari已回读非零个税及中文说明，接口他人工资404；新候选最终检查、正式双账号只读和交付封存仍进行中。 |
 | BIZ-01 | [审批完成处理](../../apps/api/app/services/approval_completion.py)、[人事变动](../../apps/api/app/services/hr_lifecycle.py) | 转正、调动、离职、合同、调薪、参保及培训报名须按类型核对生效时间、未来生效和重复执行，不能以审批状态“通过”代替业务已更新。 |
 | BIZ-02 | [人事](../../apps/api/app/api/hr.py)、[社保福利](../../apps/api/app/api/insurance.py)、[员工中心](../../apps/web/src/pages/PortalPage.tsx) | 按原始必交付需求继续逐条核对附件、导出、档案、合同、福利等；本表入口索引不替代原需求验收。 |

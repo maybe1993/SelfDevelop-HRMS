@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "image": "sha256:d2fc90505dfef00d75554f602b9c8d5bb470efcdf718236dc5d14ad72812adbe",
+  "builder_image": "sha256:d9c98bd13e38dfa5cd48153eee2812828506de1bb2e32f9fafb37a4db79d2bb1",
+  "frontend_specific_files": 5,
+  "frontend_specific_tests": 79,
+  "specific_files": 5,
+  "specific_tests": 79,
+  "completed_files": {
+    "src/test/attendance-records-pagination.test.tsx": 17,
+    "src/test/attendance-access.test.tsx": 24,
+    "src/test/portal-exempt-attendance.test.tsx": 5,
+    "src/test/exempt-attendance-display.test.ts": 2,
+    "src/test/workbench-report-permission.test.tsx": 31
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/antd-DPkhIU1o.js": "0dfaf8cc21d23c1771174b730933777dc556350d8b602020510f197ee14774cc",
+    "./assets/index-DWjz10pW.js": "8641a6979e99bd43d4537dc787b7c64c7f37c710ddbb65aaebb49ed01fc8154b",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./index.html": "b1b24d904c3cce19c0b23d895217ed494810df28fc356eb31a4686c53f1653a0",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-29T06:59:49.517497+00:00"
+}

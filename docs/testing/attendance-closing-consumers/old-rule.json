@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "meaning": "OLD_BEHAVIOR_REPRODUCED",
+  "old_image": "sha256:c910a5d2a419d61d616b9a07bf578bc415df82fe393f28a31e62a2ecdae37242",
+  "expected_exit": 1,
+  "actual_exit": 1,
+  "failed_new_requirement_cases": 1,
+  "no_network": true,
+  "no_database": true,
+  "no_formal_service_changed": true
+}
