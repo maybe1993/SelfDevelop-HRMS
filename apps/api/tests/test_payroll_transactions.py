@@ -10,7 +10,7 @@ import pytest_asyncio
 from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.models.attendance import AttendanceShift, DailyAttendance, ShiftSchedule
+from app.models.attendance import AttendanceShift, DailyAttendance, ShiftSchedule, PunchRecord
 from app.models.hr import SalaryProfile
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, SalaryItem, SalaryScheme, TaxLedger
@@ -41,7 +41,12 @@ async def payroll_transactions(accounts):
             db.add(SiPolicyRate(policy_id=policyid,kind=kind,employee_rate=D('.01'),employer_rate=D('.01'),base_floor=D('1000'),base_ceiling=D('30000')))
         db.add(EmployeeInsurance(employee_id=eid,policy_id=policyid,effective_from=date(2026,1,1),declared_base=D('10000'),base_year=2026,status='active'))
         for n in range(30):
-            db.add(ShiftSchedule(employee_id=eid, work_date=date(2026, 11, 1)+timedelta(days=n), shift_id=shiftid))
+            day=date(2026,11,1)+timedelta(days=n)
+            db.add(ShiftSchedule(employee_id=eid, work_date=day, shift_id=shiftid))
+            # 本夹具验证正常发薪和税务事务，不以未核定缺卡充当正常出勤。
+            db.add_all([PunchRecord(employee_id=eid,work_date=day,punch_type=side,punch_minute=minute,
+                source_system='csv',external_id=f'{prefix}-{day}-{side}',content_hash='a'*64)
+                for side,minute in [('punch_in',540),('punch_out',1080)]])
         schemes = []
         for i, amount in enumerate(['100000', '120000']):
             scheme = SalaryScheme(code=prefix+str(i), name='工资事务核对方案', status='published',
@@ -73,6 +78,7 @@ async def payroll_transactions(accounts):
             await db.execute(delete(SalaryScheme).where(SalaryScheme.id.in_(schemes)))
             await db.execute(delete(TaxLedger).where(TaxLedger.employee_id==eid))
             await db.execute(delete(DailyAttendance).where(DailyAttendance.employee_id==eid))
+            await db.execute(delete(PunchRecord).where(PunchRecord.employee_id==eid))
             await db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==eid))
             await db.execute(delete(AttendanceShift).where(AttendanceShift.id==shiftid))
             await db.execute(delete(SalaryProfile).where(SalaryProfile.employee_id==eid))

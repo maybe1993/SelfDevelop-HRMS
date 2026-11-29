@@ -59,7 +59,7 @@ it('关闭表单后旧核对迟到，不恢复核对结果',async()=>{
  let finish!:(value:typeof result)=>void
  vi.mocked(api.post).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve as typeof finish}))
  render(view());await open();await fill();fireEvent.click(screen.getByRole('checkbox'));fireEvent.click(screen.getByRole('button',{name:'核对缺卡结果'}));await waitFor(()=>expect(api.post).toHaveBeenCalledTimes(1))
- fireEvent.click(screen.getByRole('button',{name:'返回'}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+ fireEvent.click(screen.getByRole('button',{name:/返\s*回/}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
  finish(result);await open();expect(screen.queryByText(/已核对全部75条/)).not.toBeInTheDocument()
  expect(screen.getByRole('checkbox')).not.toBeChecked()
 })

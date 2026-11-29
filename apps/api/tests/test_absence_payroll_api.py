@@ -57,8 +57,9 @@ async def test_real_wage_has_one_absence_effect_correct_tax_and_immutable_old_wa
     old=(await s.db.scalars(select(PayrollDetail).order_by(PayrollDetail.id))).all()
     original=deepcopy([{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in old])
     task=good(await s.calc())['task_id'];row=await detail(s,task)
-    expected=D('21048.39') if kind in ('ratio','indirect') else D('20750')
-    tax=D('481.45') if kind in ('ratio','indirect') else D('472.50')
+    # 沿用原出勤系数先保留4位、薪资项再保留2位的明确口径。
+    expected=D('21047.48') if kind in ('ratio','indirect') else D('20750')
+    tax=D('481.42') if kind in ('ratio','indirect') else D('472.50')
     assert row.taxable_income==expected and row.tax==tax
     assert row.net_pay==expected-tax
     assert row.absence_payroll_basis['absent_minutes']==480

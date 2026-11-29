@@ -6,7 +6,7 @@ from decimal import Decimal as D
 import pytest
 from sqlalchemy import select
 
-from app.models.attendance import ShiftSchedule
+from app.models.attendance import ShiftSchedule, PunchRecord
 from app.models.payroll import PayrollDetail, SalaryItem, TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee
@@ -93,7 +93,11 @@ async def test_new_year_uses_new_explicit_opening_and_keeps_last_year(payroll_tr
     async with s.factory() as db:
         shift = (await db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id == s.eid).limit(1))).scalar_one()
         for n in range(31):
-            db.add(ShiftSchedule(employee_id=s.eid, work_date=date(2027, 1, 1) + timedelta(days=n), shift_id=shift.shift_id))
+            day=date(2027,1,1)+timedelta(days=n)
+            db.add(ShiftSchedule(employee_id=s.eid, work_date=day, shift_id=shift.shift_id))
+            db.add_all([PunchRecord(employee_id=s.eid,work_date=day,punch_type=side,punch_minute=minute,
+                source_system='csv',external_id=f'year-tax-{s.eid}-{day}-{side}',content_hash='a'*64)
+                for side,minute in [('punch_in',540),('punch_out',1080)]])
         source = (await db.execute(select(PayrollTaxInput).where(PayrollTaxInput.employee_id == s.eid))).scalar_one()
         params = deepcopy(source.parameters); pid = source.policy_id
         await db.commit()

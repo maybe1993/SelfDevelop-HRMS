@@ -150,8 +150,8 @@ async def calculate(db,employee,period,summary,*,absence_basis=None):
         except (KeyError,TypeError,ValueError,ArithmeticError):
             raise TaxSettlementError('旷工扣款的计税依据无法核对，请重新试算') from None
         gross-=reduction
-        data['absence_wage_adjustment']=dict(amount=str(reduction),payroll_gross=str(summary.gross_pay),
-            tax_income=str(gross),absent_minutes=absence_basis['absent_minutes'])
+        data['absence_wage_adjustment']=dict(amount=money_text(reduction),payroll_gross=money_text(summary.gross_pay),
+            tax_income=money_text(gross),absent_minutes=absence_basis['absent_minutes'])
     free=gross-summary.taxable_income
     if free<0:
         raise TaxSettlementError('计税收入大于应发收入，请核对薪资项是否重复计税')

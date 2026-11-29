@@ -868,8 +868,9 @@ async def calculate(
             summary = run_payroll(calc_items, fields, tax=month_tax)
             summary = apply_taxable(summary,absence_basis)
         except (PayrollRuleError, TaxSettlementError) as e:
+            error_message=f"员工「{emp.name}」算薪失败：{e}"
             await db.rollback()
-            raise NotFound(f"员工「{emp.name}」算薪失败：{e}")
+            raise NotFound(error_message)
 
         stmt_detail = pg_insert(PayrollDetail).values(
             task_id=task.id, employee_id=emp.id, period=payload.period,
