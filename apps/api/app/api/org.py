@@ -286,13 +286,16 @@ async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal
                         page_size: int = Query(default=200, ge=1, le=200)) -> dict:
     permissions = {"insurance": "insurance:write", "training": "training:write",
                    "payroll": "payroll:calculate", "attendance": "attendance:write",
-                   "leave": "leave:write", "payroll-tax": "payroll:write"}
+                   "leave": "leave:write", "payroll-tax": "payroll:write",
+                   "piecework": "payroll:piecework_write"}
     permission = permissions.get(purpose)
     if permission is None:
         raise NotFound("人员选择用途不存在")
     allowed = [permission]
     if purpose == "attendance":
         allowed = ["attendance:read", "attendance:write", "leave:read", "leave:write"]
+    if purpose == "piecework":
+        allowed = ["payroll:piecework_read", "payroll:piecework_write", "payroll:piecework_review"]
     if not any(principal.has_permission(code) for code in allowed):
         raise Forbidden(permission)
     access = await employee_access(db, principal)

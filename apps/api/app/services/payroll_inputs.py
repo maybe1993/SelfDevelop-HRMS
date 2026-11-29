@@ -173,6 +173,7 @@ def build_payroll_fields(
         # 薪资档案
         "base_salary": monthly,
         "annual_salary": annual,
+        "piecework_pay": Decimal('0'),
         "position_salary": Decimal("0"),
         "meal_allowance": Decimal("0"),
         "performance_bonus": Decimal("0"),

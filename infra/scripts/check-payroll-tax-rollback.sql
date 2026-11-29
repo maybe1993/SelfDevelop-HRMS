@@ -1,6 +1,18 @@
 -- 只读检查：旧程序不认识新的个税或公出出勤依据，已有新记录时暂停自动回退。
 DO $$
 BEGIN
+  IF to_regclass('public.payroll_piecework_sheet') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM payroll_piecework_sheet)
+       OR EXISTS (SELECT 1 FROM payroll_piecework_version)
+       OR EXISTS (SELECT 1 FROM payroll_piecework_review) THEN
+      RAISE EXCEPTION '已有计件提交或审核资料，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='payroll_detail' AND column_name='piecework_payroll_basis') THEN
+    IF EXISTS (SELECT 1 FROM payroll_detail WHERE piecework_payroll_basis IS NOT NULL) THEN
+      RAISE EXCEPTION '已有工资采用的计件依据，请先核对旧版本兼容性；自动回退已暂停';
+    END IF;
+  END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='attendance_lock_event' AND column_name='closing_basis') THEN
     IF EXISTS (SELECT 1 FROM attendance_lock_event WHERE closing_basis IS NOT NULL) THEN
       RAISE EXCEPTION '已有缺卡核定历史（包括已解锁记录），请先核对旧版本兼容性；自动回退已暂停';

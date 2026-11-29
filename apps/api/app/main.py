@@ -30,6 +30,7 @@ from app.api.training import router as training_router
 from app.api.employee import router as employee_router
 from app.api.rbac import router as rbac_router
 from app.api.org import router as org_router
+from app.api.piecework import router as piecework_router
 
 configure_logging()
 logger = get_logger("hrms.api")
@@ -314,3 +315,4 @@ app.include_router(exempt_execution_router)
 
 from app.api.public_attendance import router as public_attendance_router
 app.include_router(public_attendance_router)
+app.include_router(piecework_router)

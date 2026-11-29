@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.services.employee_access import employee_access
 from app.services.exempt_attendance_result import payroll_explanation
+from app.services.piecework import explanation as piecework_explanation
 from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
@@ -783,6 +784,18 @@ async def calculate(
 
     attendance_snapshots = {emp.id: await checked_snapshot(db, emp.id, start, end) for emp in employees}
 
+    from app.services.payroll_calc import piecework_item
+    from app.services.piecework import approved_basis, PieceworkError
+    piecework_bases = {}
+    if piecework_item(calc_items) is not None:
+        try:
+            for emp in employees:
+                piecework_bases[emp.id] = await approved_basis(db, emp.id, payload.period)
+        except PieceworkError as exc:
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_PIECEWORK_REVIEW_REQUIRED', str(exc), status=409) from None
+
     # ---- 社保公积金联动（W6）----
     # 结算日 = 期间最后一天。按区间命中参保，按结算日取已生效最新政策。
     settle_date = end
@@ -831,6 +844,8 @@ async def calculate(
             period=payload.period,
             employed_days=_employed_days_in_period(emp, start, end),
         )
+        piecework_basis = piecework_bases.get(emp.id)
+        fields['piecework_pay'] = Decimal(piecework_basis['amount']) if piecework_basis else Decimal(0)
 
         # 社保公积金：基数上下限 CLAMP + 分险种比例（来自参保地政策）
         enr = hit_enrollment(enroll_rows, emp.id, settle_date)
@@ -862,6 +877,7 @@ async def calculate(
             restored_fields=build_payroll_fields(profile=prof,attendance=restored_attendance,
                 period=payload.period,employed_days=_employed_days_in_period(emp,start,end),
                 si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+            restored_fields['piecework_pay'] = fields['piecework_pay']
             absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
             summary = run_payroll(calc_items, fields, tax=None)
             summary = apply_taxable(summary,absence_basis)
@@ -877,6 +893,7 @@ async def calculate(
             task_id=task.id, employee_id=emp.id, period=payload.period,
             attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
+            piecework_payroll_basis=piecework_basis,
             gross_pay=summary.gross_pay, si_employee=summary.si_employee,
             hf_employee=summary.hf_employee, taxable_income=summary.taxable_income,
             tax=summary.tax, net_pay=summary.net_pay, status="draft",
@@ -886,6 +903,7 @@ async def calculate(
             set_={
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
+                "piecework_payroll_basis": stmt_detail.excluded.piecework_payroll_basis,
                 "tax_snapshot": stmt_detail.excluded.tax_snapshot,
                 "gross_pay": stmt_detail.excluded.gross_pay,
                 "si_employee": stmt_detail.excluded.si_employee,
@@ -1039,7 +1057,18 @@ async def lock_task(
     ).scalars().all()
 
     start,end = period_bounds(task.period)
+    from app.services.piecework import validate_payroll_basis as validate_piecework, PieceworkError
+    current_items = (await db.scalars(select(SalaryItem).where(SalaryItem.scheme_id == task.scheme_id)
+                                     .execution_options(populate_existing=True))).all()
+    piecework_items = [CalcItem(code=r.code, name=r.name, formula=r.formula, item_type=r.item_type,
+        calc_order=r.calc_order, taxable=r.taxable, allow_negative=r.allow_negative) for r in current_items]
     for detail in details:
+        try:
+            await validate_piecework(db, task, detail, piecework_items)
+        except (PieceworkError, PayrollRuleError) as exc:
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_PIECEWORK_CHANGED', str(exc), status=409) from None
         message = await detail_status(db, detail, start, end)
         if message:
             await db.rollback()
@@ -1176,6 +1205,7 @@ async def get_detail(
         "tax": str(detail.tax),
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "attendance_explanation": payroll_explanation(detail),
+        "piecework_explanation": piecework_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(final_net),
         "items": [
@@ -1412,6 +1442,7 @@ async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             "tax": str(detail.tax),
             "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
             "attendance_explanation": payroll_explanation(detail),
+            "piecework_explanation": piecework_explanation(detail),
             "net_pay": str(detail.net_pay),
             "final_net_pay": str(final_net),
         })
@@ -1466,6 +1497,7 @@ async def my_payslip_detail(
         "tax": str(detail.tax),
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "attendance_explanation": payroll_explanation(detail),
+        "piecework_explanation": piecework_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(net_after_adjustments(
             detail.net_pay, [a.amount for a in adjustments]

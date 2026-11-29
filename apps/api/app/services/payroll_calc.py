@@ -76,6 +76,7 @@ FIELD_SPECS: dict[str, str] = {
     "leave_minutes": "请假分钟",
     "missing_punch_days": "缺卡天数",
     "annual_salary": "年薪",
+    "piecework_pay": "已审核计件金额",
     # 其他
     "attendance_factor": "出勤折算系数",
 }
@@ -227,6 +228,27 @@ def validate_fields(item: SalaryItem, all_codes: set[str] | None = None) -> None
         )
 
 
+def piecework_item(items: list[SalaryItem]) -> SalaryItem | None:
+    try:
+        references = {i.code: collect_references(i.formula) for i in items}
+    except ExpressionError:
+        raise PayrollRuleError('工资公式无法核对，请修正公式并重新试算后再锁定') from None
+    direct = [i for i in items if 'piecework_pay' in references[i.code]]
+    if not direct:
+        return None
+    if len(direct) != 1 or direct[0].item_type != 'income' or direct[0].formula.strip() != 'piecework_pay':
+        raise PayrollRuleError('请将已审核计件金额单独设为一个收入项目，公式直接选择该金额，不要再次按出勤比例折减')
+    item = direct[0]
+    affected = {item.code}
+    for _ in items:
+        for row in items:
+            if references[row.code] & affected:
+                affected.add(row.code)
+    if any(i.code in affected and i.code != item.code and i.item_type == 'income' for i in items):
+        raise PayrollRuleError('其他收入项目再次包含计件金额，会重复发放，请把合计项目设为仅统计或修改公式')
+    return item
+
+
 def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
     """校验依赖图并返回**拓扑序**。
 
@@ -239,6 +261,8 @@ def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
     for i in items:
         validate_item(i, codes)
         validate_fields(i, codes)
+
+    piecework_item(items)
 
     # Kahn 拓扑排序。依赖只包含**薪资项之间**的引用——
     # 字段是外部输入，不构成项间依赖。
