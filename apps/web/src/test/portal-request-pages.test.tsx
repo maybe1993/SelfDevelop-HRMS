@@ -80,3 +80,10 @@ it('人事和薪资类申请显示具体中文类型，空标题也能分辨申�
  expect(screen.queryByText('其他申请')).not.toBeInTheDocument()
  expect(screen.queryByText('salary_adjust')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
 })
+
+it('旧申请类型碰到对象自带属性时仍显示可读说明，不渲染函数或内部名称',async()=>{
+ vi.mocked(portalApi.myRequestsPage).mockResolvedValueOnce({total:1,page:1,page_size:50,items:[{instance_id:701,business_type:'constructor',title:'',status:'withdrawn',submitted_at:null}]})
+ await open();await screen.findByText('待核对的申请')
+ expect(screen.getByText('其他申请',{selector:'.ant-table-cell'})).toBeInTheDocument()
+ expect(screen.queryByText('constructor')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+})
