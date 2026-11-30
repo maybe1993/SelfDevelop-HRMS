@@ -20,7 +20,7 @@ export default function AnnualPayExplanation({ value, visible = true }: { value?
     <Descriptions size="small" bordered column={2}>
       <Descriptions.Item label="本期年度集中发放">{money(value.concentrated_amount)}</Descriptions.Item>
       <Descriptions.Item label="原待扣款本期扣回">{money(value.applied_total)}</Descriptions.Item>
-      <Descriptions.Item label="本月常规年薪基数">{money(value.regular_monthly_base)}</Descriptions.Item>
+      <Descriptions.Item label="本月常规工资标准">{money(value.regular_monthly_base)}</Descriptions.Item>
       <Descriptions.Item label="日常计薪月基数">{money(value.daily_monthly_base)}</Descriptions.Item>
       <Descriptions.Item label="原待扣款剩余金额">{money(value.carry_total)}</Descriptions.Item>
       {value.recovery_total !== undefined && <Descriptions.Item label="年度多发款本期扣回">{money(value.recovery_total)}</Descriptions.Item>}
