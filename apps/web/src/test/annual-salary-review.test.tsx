@@ -1,0 +1,51 @@
+import { App, ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api, type CurrentUser } from '../api/client'
+import { RoleAccessProvider } from '../components/RoleAccess'
+import TaskSalaryReview from '../components/TaskSalaryReview'
+configure({ asyncUtilTimeout: 90000 })
+const who = (visible = true): CurrentUser => ({ user_id: 2, username: '合成只读经办', employee_id: 11, roles: ['configured'], permissions: ['payroll:read'],
+  field_visibility: visible ? { 'payroll:view_amount': { payroll: 'visible' } } : {} })
+const task = { id: 10, period: '2026-12' }
+const row = (id = 21) => ({ id, employee_no: `S${id}`, employee_name: `合成人员${id}`, gross_pay: '20000.00', tax: '264.00', final_net_pay: '18536.00',
+  items: [{ name: '年度集中发放', amount: '20000.00', item_type: 'income' }], annual_explanation: { period: '2026-12', concentrated_amount: '20000.00',
+    regular_monthly_base: '0.00', daily_monthly_base: '10000.00', applied_total: '1200.00', carry_total: '0.00', message: '保留本次扣回说明',
+    applied: [{ source: { period: '2026-11', category: 'social_insurance', label: '十一月公司垫付个人社保', amount: '500.00', tax_source_token: 'private-token-never-display' }, applied: '500.00' }], outstanding: [] } })
+const result = () => ({ task_id: 10, total: 1, read_token: 'a'.repeat(64), items: [row()] })
+const page = (user = who()) => <ConfigProvider locale={zhCN}><App><RoleAccessProvider user={user} read="payroll:read" permission="payroll:write" writeField={{ code: 'payroll:view_amount', context: 'payroll' }}>
+  <TaskSalaryReview task={task} /></RoleAccessProvider></App></ConfigProvider>
+beforeEach(() => vi.spyOn(api, 'get').mockResolvedValue(result() as never))
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+async function open() { fireEvent.click(screen.getByRole('button', { name: '核对工资明细' })); await screen.findByText('合成人员21') }
+it('只有查看权限也能核对实发和年度扣回，不出现写入入口或内部来源编号', async () => {
+  render(page()); await open(); expect(screen.getByText('18536.00')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
+  await screen.findByText('年度发放与待扣款说明'); expect(screen.getByText('十一月公司垫付个人社保')).toBeInTheDocument()
+  expect(screen.queryByText('private-token-never-display')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '锁定' })).not.toBeInTheDocument()
+})
+it('显示许可隐藏时不渲染旧响应的金额和扣回说明', async () => {
+  render(page(who(false))); await open()
+  expect(screen.queryByText('18536.00')).not.toBeInTheDocument(); expect(screen.queryByText('264.00')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
+  await screen.findByText('年度金额和扣回说明已隐藏。')
+  expect(screen.queryByText('十一月公司垫付个人社保')).not.toBeInTheDocument(); expect(screen.queryByText('20000.00')).not.toBeInTheDocument()
+})
+it('收回显示许可后晚到的明细不能恢复旧弹窗', async () => {
+  let finish!: (value: ReturnType<typeof result>) => void
+  vi.mocked(api.get).mockImplementation(async () => await new Promise<ReturnType<typeof result>>(resolve => { finish = resolve }) as never)
+  const view = render(page()); fireEvent.click(screen.getByRole('button', { name: '核对工资明细' })); await screen.findByRole('dialog')
+  view.rerender(page(who(false))); await act(async () => finish(result()))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.queryByText('18536.00')).not.toBeInTheDocument()
+})
+it('后续页结果变化时清空旧金额并要求重新核对', async () => {
+  vi.mocked(api.get).mockImplementation(async path => path.includes('page=1&')
+    ? { ...result(), total: 51, items: Array.from({ length: 50 }, (_, i) => row(i + 21)) } as never
+    : { ...result(), total: 51, read_token: 'b'.repeat(64), items: [row(71)] } as never)
+  render(page()); await open(); fireEvent.click(screen.getByTitle('2'))
+  await screen.findByText('试算结果已有变化或未读完整，请重新打开核对。')
+  expect(screen.queryByText('合成人员21')).not.toBeInTheDocument()
+})

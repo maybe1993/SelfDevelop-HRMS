@@ -3,6 +3,7 @@ import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 import PayrollTaxPanel from '../components/PayrollTaxPanel'
+import TaskSalaryReview from '../components/TaskSalaryReview'
 /**
  * 薪资管理页（HR 端）：方案配置 → 校验 → 发布 → 试算 → 锁定。
  *
@@ -452,7 +453,7 @@ function PayrollContent() {
     {
       title: '操作', width: 170,
       render: (_, t) =>
-        t.status === 'calculated' ? (
+        <Space direction="vertical" size={0}><TaskSalaryReview task={t} />{t.status === 'calculated' ? (
           <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t)}>
             锁定
           </RoleButton>
@@ -463,7 +464,7 @@ function PayrollContent() {
               发放工资条
             </RoleButton>
           </Space>
-        ) : null,
+        ) : null}</Space>,
     },
   ]
 

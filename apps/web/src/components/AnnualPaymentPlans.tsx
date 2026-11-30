@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, Input, InputNumber, Select, Space, Table } from 'antd'
 import dayjs from 'dayjs'
 import { api } from '../api/client'
-import { annualPlanError, loadAnnualPlans, percentUnits, ratioValue, type AnnualPlan } from '../api/annual-payment-plans'
+import { annualPlanError, loadAnnualPlans, percentUnits, ratioValue, checkedOpening, openingInput, type OpeningInput, type AnnualPlan } from '../api/annual-payment-plans'
+import AnnualOpeningEditor from './AnnualOpeningEditor'
 import { RoleButton, RoleModal, useRoleAccess } from './RoleAccess'
 import { ErrorState } from './States'
 import { useCurrentPage } from '../utils/use-current-page'
@@ -16,40 +17,53 @@ export default function AnnualPaymentPlans({ employee }: { employee: number }) {
   const [token, setToken] = useState(''), [formError, setFormError] = useState<unknown>(null)
   const [months, setMonths] = useState<{ month?: number; percent: string }[]>([{ percent: '' }]), [reason, setReason] = useState('')
   const serial = useRef(0)
+  const [opening, setOpening] = useState<OpeningInput | null>(null), [originalOpening, setOriginalOpening] = useState<OpeningInput | null>(null)
+  const [openingRequired, setOpeningRequired] = useState(false), [openingLocked, setOpeningLocked] = useState(false), [legacyThrough, setLegacyThrough] = useState<string | null>()
   let totalLabel = '请填完整后核对'
   try { totalLabel = `${Number(months.reduce((sum, r) => sum + percentUnits(r.percent), 0n)) / 1000000}%` } catch { /* 未填写时显示说明。 */ }
   useEffect(() => {
     let current = true
     serial.current++; setRows([]); setError(null); setOpen(false); setToken(''); setLoading(true); setMonths([{ percent: '' }]); setReason('')
+    setOpening(null); setOriginalOpening(null); setOpeningRequired(false); setOpeningLocked(false); setLegacyThrough(undefined)
     loadAnnualPlans(employee, year).then(r => { if (current) setRows(r.items) }, e => { if (current) setError(e) })
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false; serial.current++ }
   }, [employee, year, reload])
-  function close() { serial.current++; setOpen(false); setPreparing(false); setToken(''); setMonths([{ percent: '' }]); setReason(''); setFormError(null) }
+  function close() { serial.current++; setOpen(false); setPreparing(false); setToken(''); setMonths([{ percent: '' }]); setReason(''); setFormError(null); setOpening(null); setOriginalOpening(null) }
   async function start() {
     if (!access.can() || busy) return
     const request = ++serial.current
     setOpen(true); setPreparing(true); setToken(''); setFormError(null); setMonths([{ percent: '' }]); setReason('')
+    setOpening(null); setOriginalOpening(null); setOpeningRequired(false); setOpeningLocked(false)
     try {
       const r = await loadAnnualPlans(employee, year)
-      if (alive() && request === serial.current) { setRows(r.items); setToken(r.configuration_token) }
+      if (alive() && request === serial.current) {
+        if (r.amounts_hidden || r.items[0]?.opening_balance === '***') throw annualPlanError('当前不能完整查看年度接续内容，请联系管理员核对显示权限。')
+        setRows(r.items); setToken(r.configuration_token); setOpeningRequired(!!r.opening_required); setOpeningLocked(!!r.opening_locked); setLegacyThrough(r.legacy_through)
+        const old = r.items[0]?.opening_balance
+        const original = old && old !== '***' ? old : null
+        setOriginalOpening(original); setOpening(original ? openingInput(original) : r.opening_required ? { through_period: r.legacy_through ?? `${year - 1}-12`, paid_annual: '', pending_deductions: [] } : null)
+      }
     } catch (e) { if (alive() && request === serial.current) setFormError(e) }
     finally { if (alive() && request === serial.current) setPreparing(false) }
   }
   async function save() {
     if (!access.can() || !token || busy || preparing) return
     let ratios: { month: number; ratio: string }[]
+    let openingValue: OpeningInput | null
     try {
       if (!reason.trim()) throw annualPlanError('请填写配置说明。')
       if (months.some(r => !r.month) || new Set(months.map(r => r.month)).size !== months.length) throw annualPlanError('请选择不重复的发放月份。')
       const units = months.map(r => percentUnits(r.percent))
       if (units.reduce((s, n) => s + n, 0n) !== 100000000n) throw annualPlanError('各月分配比例合计须为100%。')
       ratios = months.map((r, i) => ({ month: r.month!, ratio: ratioValue(units[i]) }))
+      const normalized = checkedOpening(opening)
+      openingValue = normalized && originalOpening && JSON.stringify(normalized) === JSON.stringify(openingInput(originalOpening)) ? originalOpening : normalized
     } catch (e) { setFormError(e); return }
     const request = serial.current
     setBusy(true); setFormError(null)
     try {
-      await api.post(`/v1/hr/employees/${employee}/annual-payment-plans?year=${year}`, { expected_configuration_token: token, month_ratios: ratios, reason: reason.trim() })
+      await api.post(`/v1/hr/employees/${employee}/annual-payment-plans?year=${year}`, { expected_configuration_token: token, month_ratios: ratios, reason: reason.trim(), opening_balance: openingValue })
       if (alive() && request === serial.current) { message.success('年度计划已保存，旧记录保留。后续试算将核对计划，已锁定工资不改。'); close(); setReload(n => n + 1) }
     } catch (e) { if (alive() && request === serial.current) { setToken(''); setFormError(e) } }
     finally { if (alive()) setBusy(false) }
@@ -69,8 +83,22 @@ export default function AnnualPaymentPlans({ employee }: { employee: number }) {
         { title: '月份及分配比例', render: (_, r) => !visible || !Array.isArray(r.month_ratios) ? '***' : r.month_ratios.map(m => `${m.month}月：${Number(m.ratio) * 100}%`).join('；') },
         { title: '配置说明', render: (_, r) => visible ? r.reason : '***' },
         { title: '原薪资依据', render: (_, r) => r.salary_source_changed ? '薪资档案已变化，请重新核对计划' : '与当前档案一致' },
-      ]} />}
-    <RoleModal title="另存年度发放计划" open={open} onCancel={close} onOk={() => void save()} okText="保存新计划" confirmLoading={busy}
+        { title: '旧工资接续', render: (_, r) => !visible ? '***' : r.opening_balance && r.opening_balance !== '***' ? `${r.opening_balance.through_period}：已发年度款${r.opening_balance.paid_annual}元` : '未设置' },
+      ]} expandable={{ expandedRowRender: row => {
+        const value = row.opening_balance
+        if (!visible || value === '***') return <Alert type="info" message="接续金额和待扣款明细已隐藏。" />
+        if (!value) return <span>这份计划未设置旧工资接续。</span>
+        const kinds: Record<string, string> = { attendance: '考勤待扣款', social_insurance: '个人社保垫付', housing_fund: '个人公积金垫付' }
+        return <Space direction="vertical" style={{ width: '100%' }}>
+          <span>接续到{value.through_period}，已发年度款{value.paid_annual}元。</span>
+          <Table size="small" rowKey="key" pagination={false} dataSource={value.pending_deductions.map((r, key) => ({ ...r, key }))}
+            locale={{ emptyText: '已核对的接续记录没有待扣款' }} columns={[
+              { title: '原月份', dataIndex: 'period' }, { title: '待扣项目', render: (_, r) => kinds[r.category] ?? '待核对' },
+              { title: '待扣金额（元）', dataIndex: 'amount' }, { title: '原说明', dataIndex: 'label' },
+            ]} />
+        </Space>
+      } }} />}
+    <RoleModal title="另存年度发放计划" width={880} open={open} onCancel={close} onOk={() => void save()} okText="保存新计划" confirmLoading={busy}
       okButtonProps={{ disabled: !token || preparing || busy }} cancelButtonProps={{ disabled: busy }} maskClosable={!busy} closable={!busy} destroyOnClose>
       <p>请为{year}年选择1至12个不重复月份，各月比例合计100%。原计划和已锁定工资保留。</p>
       {preparing ? <p>正在重新读取年度计划，请稍候…</p> : <Space direction="vertical" style={{ width: '100%' }}>
@@ -85,6 +113,7 @@ export default function AnnualPaymentPlans({ employee }: { employee: number }) {
         <Button disabled={months.length >= 12 || busy} onClick={() => setMonths(items => [...items, { percent: '' }])}>增加发放月份</Button>
         <span>分配比例合计：{totalLabel}</span>
         <Input.TextArea aria-label="年度计划配置说明" placeholder="配置说明" maxLength={500} rows={2} disabled={busy} value={reason} onChange={e => setReason(e.target.value)} />
+        <AnnualOpeningEditor value={opening} onChange={setOpening} year={year} legacyThrough={legacyThrough} required={openingRequired} locked={openingLocked} busy={busy} />
       </Space>}
       {!!formError && <ErrorState error={formError} />}
     </RoleModal>

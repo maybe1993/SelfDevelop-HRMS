@@ -48,7 +48,7 @@ async def test_custom_months_keep_history_and_reject_old_forms(annual_state):
     current=await history(s.a,s.eid)
     assert current['total']==1 and current['items'][0]['month_ratios']==[
         dict(month=3,ratio='0.2'),dict(month=7,ratio='0.3'),dict(month=11,ratio='0.5')]
-    assert current['items'][0]['salary_profiles'] and current['payroll_integration'] is False
+    assert current['items'][0]['salary_profiles'] and current['payroll_integration'] is True
     assert (await s.a.post(url(s.eid),json=payload(old['configuration_token']))).status_code==409
     second=payload(current['configuration_token']);second['month_ratios']=[dict(month=5,ratio='1')]
     assert (await s.a.post(url(s.eid),json=second)).status_code==201

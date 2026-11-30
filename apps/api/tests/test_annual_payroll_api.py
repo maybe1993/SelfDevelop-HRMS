@@ -1,6 +1,6 @@
 """年度工资实际HTTP试算、锁定、扣回与拒绝保护；全部使用隔离资料。"""
 import asyncio
-from datetime import date,timedelta
+from datetime import date,timedelta,datetime,timezone
 from decimal import Decimal as D
 import pytest
 import pytest_asyncio
@@ -13,7 +13,7 @@ from app.models.system import Employee
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions,read_state
 from tests.test_insurance_piecework_visibility import role_login
-from tests.rbac_client import patch_role
+from tests.rbac_client import patch_role,patch_user
 
 
 async def plan(s,months=None,opening=None):
@@ -101,6 +101,13 @@ async def test_non_payment_month_advances_then_payment_month_reclaims_once(annua
         assert len(records)==2 and records[0].carry_balance==600 and records[1].carry_balance==0
         ledger=await db.scalar(select(TaxLedger).where(TaxLedger.employee_id==s.eid))
         assert ledger.cumulative_special_deduction==1200 and ledger.cumulative_income==20000
+    issued=await s.a.post(f'/api/v1/payroll/tasks/{dec}/issue-payslips',json={});assert issued.status_code==200
+    assert (await patch_user(s.a,s.uid,dict(employee_id=s.eid))).status_code==200
+    worker=await role_login(s,['portal:access'],{})
+    own=await worker.get(f'/api/v1/payroll/my/payslips/{d.id}');assert own.status_code==200
+    assert D(own.json()['annual_explanation']['concentrated_amount'])==20000
+    assert own.json()['annual_explanation']['carry_total']=='0.00'
+    assert (await worker.get(f'/api/v1/payroll/details/{d.id}')).status_code==403
 
 
 @pytest.mark.asyncio
@@ -146,6 +153,72 @@ async def test_new_financial_explanation_hidden_and_no_blind_lock(annual_api):
     assert explanation['concentrated_amount']=='***' and explanation['carry_total']=='***'
     assert explanation['outstanding'][0]['tax_source_token']=='***'
     assert (await reader.post(f'/api/v1/payroll/tasks/{s.tids[0]}/lock',json={})).status_code==403
+    page=await reader.get(f'/api/v1/payroll/tasks/{s.tids[0]}/details');assert page.status_code==200
+    assert page.json()['items'][0]['gross_pay']=='***'
+    assert page.json()['items'][0]['annual_explanation']['carry_total']=='***'
+    assert all(i['amount']=='***' for i in page.json()['items'][0]['items'])
+    assert (await patch_role(s.a,s.rid,dict(data_scope_type='self'))).status_code==200
+    limited=await role_login(s,['payroll:read'],{'payroll:view_amount':{'payroll':'visible'}})
+    assert (await limited.get(f'/api/v1/payroll/tasks/{s.tids[0]}/details')).status_code==404
+
+
+@pytest.mark.asyncio
+async def test_leave_month_settles_even_when_plan_is_later(annual_api):
+    s=annual_api
+    async with s.factory() as db:
+        employee=await db.get(Employee,s.eid);employee.status='left';employee.leave_date=datetime(2026,11,15,tzinfo=timezone.utc)
+        await db.commit()
+    r=await s.a.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid],start_date='2026-11-01',end_date='2026-11-30'))
+    assert r.status_code==200
+    r=await trial(s);assert r.status_code==200,r.status_code
+    d=await get_detail(s,r.json()['task_id'])
+    assert d.gross_pay==5000 and d.tax==0 and d.net_pay==4400
+    assert (await lock(s,s.tids[0])).status_code==200
+
+
+@pytest.mark.asyncio
+async def test_task_detail_pages_change_token_after_new_trial(annual_api):
+    s=annual_api;assert (await trial(s)).status_code==200
+    a=await s.a.get(f'/api/v1/payroll/tasks/{s.tids[0]}/details?page_size=1')
+    b=await s.a.get(f'/api/v1/payroll/tasks/{s.tids[0]}/details?page=2&page_size=1')
+    assert a.status_code==b.status_code==200
+    assert a.json()['total']==1 and b.json()['items']==[] and a.json()['read_token']==b.json()['read_token']
+    assert (await trial(s)).status_code==200
+    c=await s.a.get(f'/api/v1/payroll/tasks/{s.tids[0]}/details?page_size=1')
+    assert c.json()['read_token']!=a.json()['read_token']
+
+
+def test_annual_payment_does_not_inflate_daily_or_overtime_basis():
+    from types import SimpleNamespace
+    from app.services.payroll_inputs import MonthlyAttendance,build_payroll_fields
+    from app.services.annual_payroll import fields_for
+    profile=SimpleNamespace(monthly_salary=None,annual_salary=D('120000'),annual_payout_mode='quarterly',monthly_payout_ratio=D(1))
+    fields=build_payroll_fields(profile=profile,attendance=MonthlyAttendance(standard_minutes=480,actual_minutes=480,workday_ot_minutes=60,scheduled_days=1),period='2026-11')
+    a=fields_for(fields,dict(regular_base=D(0),daily_base=D('10000'),concentrated_amount=D('20000')))
+    b=fields_for(fields,dict(regular_base=D(0),daily_base=D('10000'),concentrated_amount=D('100000')))
+    assert a['base_salary']==0 and a['annual_payment']==20000
+    assert a['hourly_rate']==b['hourly_rate']==D('57.47')
+    assert a['total_ot_pay']==b['total_ot_pay']==D('86.21')
+
+
+@pytest.mark.asyncio
+async def test_legacy_locked_wage_requires_explicit_opening_and_keeps_it_hidden(annual_api):
+    s=annual_api
+    async with s.factory() as db:
+        t=await db.get(PayrollTask,s.tids[1]);t.status='locked'
+        d=await db.scalar(select(PayrollDetail).where(PayrollDetail.task_id==t.id));d.status='locked'
+        await db.commit()
+    path=f'/api/v1/hr/employees/{s.eid}/annual-payment-plans?year=2026'
+    old=(await s.a.get(path)).json();assert old['opening_required'] and old['legacy_through']=='2026-11'
+    body=dict(expected_configuration_token=old['configuration_token'],month_ratios=[dict(month=12,ratio='1')],reason='旧工资接续核对')
+    assert (await s.a.post(path,json=body)).status_code==409
+    opening=dict(through_period='2026-11',paid_annual='0',pending_deductions=[dict(period='2026-11',category='social_insurance',amount='600',label='十一月个人缴费垫付',tax_treatment='contribution_month')])
+    r=await s.a.post(path,json=body|{'opening_balance':opening});assert r.status_code==201
+    saved=(await s.a.get(path)).json()['items'][0]['opening_balance']
+    assert saved['paid_annual']=='0.00' and saved['pending_deductions'][0]['amount']=='600.00'
+    assert len(saved['pending_deductions'][0]['tax_source_token'])==64
+    reader=await role_login(s,['payroll:read'],{})
+    assert (await reader.get(path)).json()['items'][0]['opening_balance']=='***'
 
 
 @pytest.mark.asyncio
@@ -168,3 +241,28 @@ async def test_real_waiting_calculate_checks_permission_after_employee_lock(annu
     finally:
         await blocker.rollback();await blocker.close();r=await pending
     assert r.status_code==(401 if revoke else 200)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('no_key',[False,True])
+async def test_employee_write_lock_keeps_account_reference_compatible(annual_api,no_key):
+    from app.services.attendance_freshness import lock_employees
+    s=annual_api;holder=s.factory();await holder.begin()
+    await lock_employees(holder,[s.eid],no_key=no_key)
+    pending=asyncio.create_task(patch_user(s.a,s.aid,dict(employee_id=s.eid)))
+    try:
+        if no_key:
+            response=await asyncio.wait_for(asyncio.shield(pending),10)
+            assert response.status_code==200 and holder.in_transaction()
+        else:
+            async def waiting():
+                for _ in range(200):
+                    async with s.factory() as db:
+                        n=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%UPDATE app_user%'"))
+                    if n:return
+                    await asyncio.sleep(.025)
+                raise AssertionError('普通员工锁未复现账号关联的真实等待')
+            await asyncio.wait_for(waiting(),10);assert not pending.done()
+    finally:
+        await holder.rollback();await holder.close();response=await pending
+    assert response.status_code==200

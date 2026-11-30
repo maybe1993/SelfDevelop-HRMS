@@ -15,6 +15,7 @@ import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
 import { MyAttendanceLockNotice } from '../components/MyAttendanceLockNotice'
 import MyPieceworkPanel from '../components/MyPieceworkPanel'
 import { PieceworkExplanationView } from '../components/PieceworkLines'
+import AnnualPayExplanation from '../components/AnnualPayExplanation'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useState, useRef } from 'react'
 import {
@@ -99,6 +100,7 @@ function MakeupAttendanceHints({ hints, failed }: ReturnType<typeof useMakeupHin
 
 /** W15 反馈③：公式变量编码 → 中文名（员工端静态映射，与管理端 variable-catalog 对齐）。 */
 const VAR_LABELS: Record<string, string> = {
+  annual_payment: '年度集中发放金额', annual_prior_repayment: '以前待扣款本期扣回', annual_monthly_basis: '年度方案日常计薪月基数',
   base_salary: '薪资档案_基本工资', annual_salary: '薪资档案_年薪',
   position_salary: '薪资档案_岗位工资', meal_allowance: '薪资档案_餐补',
   performance_bonus: '薪资档案_绩效奖金',
@@ -1380,6 +1382,7 @@ function PortalContent() {
               message={slipDetail.attendance_explanation.processing_kind === 'closing' ? '本次工资已采用锁定时核定的考勤' : slipDetail.attendance_explanation.processing_kind === 'public' ? '本次工资已采用核对后的公出出勤' : '本次工资已采用考勤豁免结果'}
               description={`方案覆盖${slipDetail.attendance_explanation.days}天，这些日期计入出勤${slipDetail.attendance_explanation.actual_minutes}分钟；${slipDetail.attendance_explanation.processing_kind === 'closing' ? `已核定旷工${slipDetail.attendance_explanation.absent_minutes ?? 0}分钟，已计入出勤的时间不会重复扣减；${slipDetail.attendance_explanation.absence_payroll_effect != null ? `工资方案已因此减少税前可发工资${slipDetail.attendance_explanation.absence_payroll_effect}元，未另加自动扣款；` : ''}` : ''}${slipDetail.attendance_explanation.processing_kind === 'public' ? `公出有效覆盖${slipDetail.attendance_explanation.public_minutes ?? 0}分钟，与打卡重复的时间只算一次；` : ''}其中豁免请假${slipDetail.attendance_explanation.exempt_leave_minutes}分钟，仍按正常规则处理的请假${slipDetail.attendance_explanation.deducted_leave_minutes}分钟。请假申请和假期额度照常保留，不会因此增加加班。`} />}
             <PieceworkExplanationView value={slipDetail.piecework_explanation} />
+            <AnnualPayExplanation value={slipDetail.annual_explanation} />
             {slipDetail.tax_explanation && <>
               <Title level={5}>本月个税怎么算</Title>
               <Descriptions bordered size="small" column={1}>

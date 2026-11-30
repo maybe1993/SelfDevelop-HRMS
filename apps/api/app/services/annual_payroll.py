@@ -19,7 +19,7 @@ def canonical(value):
     return json.loads(json.dumps(value,default=str,sort_keys=True))
 
 
-def checked_opening(value,year):
+def checked_opening(value,year,employee_id=None):
     if value is None:return None
     if not isinstance(value,dict) or set(value)!={'through_period','paid_annual','pending_deductions'}:
         raise AnnualPaymentError('请完整核对接续月份、已发年度款和待扣明细')
@@ -35,7 +35,14 @@ def checked_opening(value,year):
     except (ValueError,TypeError,ArithmeticError):raise AnnualPaymentError('请填写核对到分的已发年度款') from None
     rows=value['pending_deductions']
     if not isinstance(rows,list) or len(rows)>2000:raise AnnualPaymentError('待扣款清单无效或超过2000条，请先核对')
-    rows=[checked_component(r) for r in rows]
+    normalized=[]
+    for index,row in enumerate(rows):
+        if employee_id is not None and isinstance(row,dict) and set(row)=={'period','category','amount','label','tax_treatment'}:
+            row=checked_component(dict(**row,order=index,source_id=f'opening:{employee_id}:{year}:{index}',tax_source_token='0'*64))
+            row['tax_source_token']=signed(dict(employee_id=employee_id,year=year,through_period=through,
+                item={k:v for k,v in row.items() if k!='tax_source_token'}))
+        normalized.append(checked_component(row))
+    rows=normalized
     if len({r['source_id'] for r in rows})!=len(rows) or any(r['period']>through for r in rows):
         raise AnnualPaymentError('接续待扣款有重复来源或晚于接续月份')
     return dict(through_period=through,paid_annual=format(paid,'.2f'),pending_deductions=rows)

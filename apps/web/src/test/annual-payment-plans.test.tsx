@@ -38,7 +38,7 @@ it('自选月份和比例按新读取凭据保存，不假定季度月份', asyn
   fireEvent.change(within(dialog).getByRole('textbox', { name: '年度计划配置说明' }), { target: { value: '自选八月发清' } })
   fireEvent.click(within(dialog).getByRole('button', { name: '保存新计划' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/v1/hr/employees/11/annual-payment-plans?year=${dayjs().year()}`, {
-    expected_configuration_token: 'a'.repeat(64), reason: '自选八月发清', month_ratios: [{ month: 8, ratio: '1.00000000' }],
+    expected_configuration_token: 'a'.repeat(64), reason: '自选八月发清', month_ratios: [{ month: 8, ratio: '1.00000000' }], opening_balance: null,
   }))
 })
 it('比例不足100%时说明原因且不发保存请求', async () => {
@@ -69,4 +69,38 @@ it('分页变化时拒绝拼接计划，小数百分比转换不丢精度', asyn
   await expect(loadAnnualPlans(11, dayjs().year())).rejects.toThrow('年度计划有变化，请重新读取后核对。')
   expect(ratioValue(percentUnits('0.000001'))).toBe('0.00000001')
   expect(ratioValue(percentUnits('12.345678'))).toBe('0.12345678')
+})
+
+async function fillDecemberPlan() {
+  const dialog = await screen.findByRole('dialog')
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: '保存新计划' })).toBeEnabled())
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '第1个发放月份' }))
+  fireEvent.click(await screen.findByText('12月', { selector: '.ant-select-item-option-content' }))
+  fireEvent.change(within(dialog).getByRole('spinbutton', { name: '第1个分配比例' }), { target: { value: '100' } })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: '年度计划配置说明' }), { target: { value: '核对接续后安排发放' } })
+  return dialog
+}
+it('旧工资接续须明确核对已发0，不把空值当成0', async () => {
+  vi.mocked(api.get).mockResolvedValue({ ...history(), opening_required: true, legacy_through: '2026-11' } as never)
+  render(page()); await screen.findByText('合成旧计划'); fireEvent.click(screen.getByRole('button', { name: '另存年度计划' }))
+  const dialog = await fillDecemberPlan()
+  expect(within(dialog).getByRole('switch', { name: '接续旧工资' })).toBeChecked()
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存新计划' }))
+  await screen.findByText('接续金额请核对到分，没有的项目请明确填写0。'); expect(api.post).not.toHaveBeenCalled()
+  fireEvent.change(within(dialog).getByRole('spinbutton', { name: '接续已发年度款' }), { target: { value: '0' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存新计划' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+    opening_balance: { through_period: '2026-11', paid_annual: '0.00', pending_deductions: [] },
+  })))
+})
+it('已有采用记录时接续内容只读，另存月份仍保留原来源', async () => {
+  const opening = { through_period: '2026-10', paid_annual: '1234.00', pending_deductions: [{ period: '2026-10', category: 'social_insurance', amount: '600.00',
+    label: '原垫付社保', tax_treatment: 'contribution_month', source_id: 'original-private-id', order: 0, tax_source_token: 'c'.repeat(64) }] }
+  vi.mocked(api.get).mockResolvedValue({ ...history(), opening_locked: true, items: [{ ...history().items[0], opening_balance: opening }] } as never)
+  render(page()); await screen.findByText('合成旧计划'); fireEvent.click(screen.getByRole('button', { name: '另存年度计划' }))
+  const dialog = await fillDecemberPlan()
+  expect(within(dialog).getByRole('spinbutton', { name: '接续已发年度款' })).toBeDisabled()
+  expect(screen.queryByText('original-private-id')).not.toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存新计划' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ opening_balance: opening })))
 })

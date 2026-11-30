@@ -3,8 +3,11 @@ export interface AnnualPlan {
   id: number; employee_id: number; year: number; version: number
   month_ratios: { month: number; ratio: string }[] | '***'
   reason: string; salary_source_changed: boolean
+  opening_balance?: OpeningInput | '***' | null
 }
-interface History { employee_id: number; year: number; total: number; configuration_token: string; items: AnnualPlan[] }
+export interface OpeningLine { period: string; category: string; amount: string; label: string; tax_treatment: string }
+export interface OpeningInput { through_period: string; paid_annual: string; pending_deductions: OpeningLine[] }
+interface History { employee_id: number; year: number; total: number; configuration_token: string; items: AnnualPlan[]; amounts_hidden?: boolean; opening_required?: boolean; opening_locked?: boolean; legacy_through?: string | null }
 export const annualPlanError = (message: string) => new ApiError(409, { code: 'ANNUAL_PLAN_CHANGED', message })
 export async function loadAnnualPlans(employee: number, year: number): Promise<History> {
   let first: History | undefined
@@ -31,3 +34,24 @@ export function percentUnits(value: string): bigint {
   return units
 }
 export const ratioValue = (units: bigint) => `${units / 100000000n}.${(units % 100000000n).toString().padStart(8, '0')}`
+
+const money = (value: string) => {
+  if (!/^\d+(\.\d{0,2})?$/.test(value)) throw annualPlanError('接续金额请核对到分，没有的项目请明确填写0。')
+  const [whole, fraction = ''] = value.split('.')
+  return `${whole.replace(/^0+(?=\d)/, '')}.${fraction.padEnd(2, '0')}`
+}
+export function openingInput(value: OpeningInput): OpeningInput {
+  return { through_period: value.through_period, paid_annual: money(value.paid_annual), pending_deductions: value.pending_deductions.map(r => ({
+    period: r.period, category: r.category, amount: money(r.amount), label: r.label.trim(), tax_treatment: r.tax_treatment,
+  })) }
+}
+export function checkedOpening(value: OpeningInput | null): OpeningInput | null {
+  if (!value) return null
+  const normalized = openingInput(value)
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(normalized.through_period)) throw annualPlanError('请选择接续月份。')
+  for (const r of normalized.pending_deductions) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(r.period) || r.period > normalized.through_period || !r.label || !r.category || !r.tax_treatment)
+      throw annualPlanError('请完整核对待扣款原月份、项目、说明及原核定处理方式。')
+  }
+  return normalized
+}

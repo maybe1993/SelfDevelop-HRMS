@@ -79,6 +79,12 @@ async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
     plans, profiles, token = await _state(db, employee_id, year)
     visible = field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'
     salary_values = [_salary_profile_values(row) for row in profiles]
+    from app.models.payroll import PayrollDetail
+    legacy=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee_id,
+        PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    from app.models.annual_payment import AnnualPayrollRecord
+    used=await db.scalar(select(AnnualPayrollRecord.id).where(AnnualPayrollRecord.employee_id==employee_id,
+        AnnualPayrollRecord.period.startswith(f'{year}-')).limit(1))
     items = []
     for row in list(reversed(plans))[(page-1)*page_size:page*page_size]:
         values = dict(id=row.id, **_values(row), created_at=row.created_at.isoformat(),
@@ -89,7 +95,9 @@ async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
         items.append(values)
     return dict(total=len(plans), employee_id=employee_id, year=year, items=items,
                 configuration_token=token, amounts_hidden=not visible,
-                payroll_integration=False)
+                payroll_integration=True,legacy_through=max(legacy) if legacy else None,
+                opening_required=bool(legacy) and (not plans or not isinstance(plans[-1].opening_balance,dict)
+                    or plans[-1].opening_balance.get('through_period','')<max(legacy)),opening_locked=used is not None)
 
 
 @router.post('/{employee_id}/annual-payment-plans', status_code=201)
@@ -106,7 +114,7 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
     except ValueError as exc:
         raise ApiError('ANNUAL_PLAN_INVALID', str(exc), 422) from None
     from app.services.annual_payroll import checked_opening
-    try: opening=checked_opening(payload.opening_balance,year)
+    try: opening=checked_opening(payload.opening_balance,year,employee_id)
     except ValueError as exc:raise ApiError('ANNUAL_OPENING_INVALID',str(exc),422) from None
     access = await employee_access(db, principal)
     await access.employee(db, employee_id)
@@ -121,6 +129,11 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
         raise ApiError('ANNUAL_OPENING_USED','本年已有工资采用记录，不能改写期初接续，请通过调整处理',409)
     if not hmac.compare_digest(token, payload.expected_configuration_token):
         raise ApiError('ANNUAL_PLAN_CHANGED', '年度计划或薪资档案已变化，请重新打开核对后再保存', 409)
+    from app.models.payroll import PayrollDetail
+    legacy=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee_id,
+        PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    if legacy and (opening is None or opening['through_period']<max(legacy)):
+        raise ApiError('ANNUAL_OPENING_REQUIRED','本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细',409)
     if not any(p.status == 'active' and p.annual_salary is not None for p in profiles):
         raise ApiError('ANNUAL_SALARY_REQUIRED', '请先保存有效的年薪档案，再配置发放月份', 409)
     row = AnnualPaymentPlan(employee_id=employee_id, year=year, version=len(plans)+1,
