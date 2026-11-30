@@ -1191,6 +1191,7 @@ async def lock_task(
 async def create_adjustment(
     detail_id: int,
     payload: AdjustmentRequest,
+    request: Request,
     db: DbSession,
     principal: CurrentPrincipal,
 ) -> dict:
@@ -1201,6 +1202,20 @@ async def create_adjustment(
 
     access = await employee_access(db, principal)
     detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
+
+    # 等待工资单或员工资料时可能已被收权；真正保存前重新核对登录。
+    # 采用不阻塞账号员工关联的锁，与试算、锁定沿用同一员工顺序。
+    from app.services.attendance_freshness import lock_employees
+    await lock_employees(db, [detail.employee_id], no_key=True)
+    detail = await db.scalar(select(PayrollDetail).where(PayrollDetail.id == detail_id)
+        .with_for_update().execution_options(populate_existing=True))
+    if detail is None:
+        raise NotFound("工资单不存在或无权访问")
+    from app.core.login_access import current_login
+    if principal.session_version is not None:
+        await current_login(request, db, lock=True)
+    access = await employee_access(db, principal)
+    await access.require_ids(db, [detail.employee_id], "工资单不存在或无权访问")
 
     try:
         validate_adjustment(
