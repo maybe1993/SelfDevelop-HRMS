@@ -1,0 +1,10 @@
+{
+  "status": "FAIL",
+  "scope": "POST_NATIVE_ADDED_ROW_LIST_ASSERTION_ONLY",
+  "exit_code": 1,
+  "original_109_table_rows_already_preserved": true,
+  "expected_wrong_table": "employee_profile",
+  "actual_table": "lifecycle_event",
+  "application_not_changed": true,
+  "corrected_by": "balance-native-post-first-round-r2.py"
+}

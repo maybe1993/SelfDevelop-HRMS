@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "image": "sha256:ee9032dc14653d7baf7554f1f8f68b72b550ef909f82bd7061eaa8d0500fa7a5",
+  "builder_image": "sha256:5e55da9acc2e06ff81d96de7b196c88d620a287541de4e84f74403e6e25eae36",
+  "scope": "BALANCE_REVIEW_PAGE_ROLE_FIELDS_SAVE_RECEIPT_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 3,
+  "specific_tests": 52,
+  "completed_files": {
+    "src/test/role-system.test.tsx": 33,
+    "src/test/annual-balance-review.test.tsx": 8,
+    "src/test/salary-profiles-page.test.tsx": 11
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/index-Bp7qiRDQ.js": "98d2789acdd8e904b63b39e8af4ab6ee6dd6a443386d3f781da216c6b278f1c4",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "./index.html": "ccadf1b693e16ae1fe4c427c8468ab7f4ecc826aad9a488ac7d97071c7516df3"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T13:32:45.124569+00:00"
+}

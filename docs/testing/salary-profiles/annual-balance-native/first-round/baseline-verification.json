@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_PRE_NATIVE_ROW_BASELINE_ONLY",
+  "tables": 109,
+  "rows": 603,
+  "fields_checked_per_table": true,
+  "only_login_derived_timestamps_and_ip_excluded": true,
+  "app_user_excluded_fields": [
+    "last_login_at",
+    "updated_at"
+  ],
+  "new_annual_tables_empty": true,
+  "not_native_acceptance": true,
+  "not_a_restore_test": true,
+  "formal_not_changed": true
+}
