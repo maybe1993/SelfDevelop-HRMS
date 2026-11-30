@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess, RoleOnly } from '../components/RoleAccess'
 /**
@@ -1223,6 +1224,7 @@ export default function FlowConfigPage({ user }: { user?: CurrentUser | null }) 
 }
 
 function FlowConfigContent() {
+  const isCurrentPage = useCurrentPage()
   const access = useRoleAccess()
   const confirmations = useRoleConfirm()
   const [rows, setRows] = useState<TemplateItem[]>([])
@@ -1253,6 +1255,7 @@ function FlowConfigContent() {
   const submitCreate = async () => {
     try {
       const v = await form.validateFields()
+      if (!isCurrentPage()) return
       const res = await flowApi.create({
         business_type: v.business_type, name: v.name,
         definition: { nodes: [] },

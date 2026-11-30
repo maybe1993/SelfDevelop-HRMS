@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
@@ -45,6 +46,7 @@ export default function TrainingPage({ user }: { user?: CurrentUser | null }) {
 }
 
 function TrainingContent() {
+  const isCurrentPage = useCurrentPage()
   const access = useRoleAccess()
   const confirmations = useRoleConfirm()
   const [tab, setTab] = useState<string>('plans')
@@ -508,6 +510,7 @@ function TrainingContent() {
     setBusy(true)
     try {
       const values = await paperEditForm.validateFields()
+      if (!isCurrentPage()) return
       const ids = (values.question_ids as { value: number }[] | undefined ?? [])
         .map((x) => Number(x.value))
       if (ids.length === 0) {

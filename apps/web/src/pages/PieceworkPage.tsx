@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
@@ -26,6 +27,7 @@ export default function PieceworkPage({ user }: { user?: CurrentUser | null }) {
 }
 
 function PieceworkContent({ actorId, amountsVisible }: { actorId?: number; amountsVisible: boolean }) {
+  const isCurrentPage = useCurrentPage()
   const access = useRoleAccess(), canWrite = access.can(WRITE) && amountsVisible, canReview = access.can(REVIEW) && amountsVisible
   const { message } = App.useApp()
   const alive = useRef(true), nameSerial = useRef(0), detailSerial = useRef(0), baselineSerial = useRef(0), fileSerial = useRef(0)
@@ -99,6 +101,7 @@ function PieceworkContent({ actorId, amountsVisible }: { actorId?: number; amoun
     if (!canWrite || expected === undefined) return
     let values: ManualValues
     try { values = await manualForm.validateFields() } catch { return }
+    if (!isCurrentPage()) return
     setBusy(true); setSubmitError(null)
     try {
       const result = await pieceworkApi.submit({ request_id: requestId, period, source_type: 'manual', reason: values.reason,

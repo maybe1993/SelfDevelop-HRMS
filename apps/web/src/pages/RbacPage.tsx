@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal } from '../components/RoleAccess'
 /**
@@ -187,6 +188,7 @@ function DisplayEditor({ role, onClose, onSaved }: {
 /* ---------------- Tab 1：角色与权限 ---------------- */
 
 function RolesTab({ perms }: { perms: PermissionItem[] }) {
+  const isCurrentPage = useCurrentPage()
   const [roles, setRoles] = useState<RoleItem[]>([])
   const [scopes, setScopes] = useState<{ value: string; label: string }[]>([])
   const [drafts, setDrafts] = useState<Record<number, string[]>>({})
@@ -262,6 +264,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
   const submitCreate = async () => {
     try {
       const values = await form.validateFields()
+      if (!isCurrentPage()) return
       const res = await rbacApi.createRole({
         code: values.code, name: values.name,
         description: values.description || undefined,
@@ -464,6 +467,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
 /* ---------------- Tab 2：用户账号 ---------------- */
 
 function UsersTab() {
+  const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<UserItem[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -525,6 +529,7 @@ function UsersTab() {
   const submitCreate = async () => {
     try {
       const values = await form.validateFields()
+      if (!isCurrentPage()) return
       const res = await rbacApi.createUser({
         username: values.username,
         password: values.password,
@@ -544,6 +549,7 @@ function UsersTab() {
   const submitMatch = async () => {
     try {
       const values = await matchForm.validateFields()
+      if (!isCurrentPage()) return
       const ids: number[] = values.role_ids || []
       const res = await rbacApi.matchEmployees(values.password, ids, Object.fromEntries(ids.map(id => [id, roleTokens[id]])))
       toast.success(res.message)
@@ -575,6 +581,7 @@ function UsersTab() {
     if (!editing) return
     try {
       const values = await editForm.validateFields()
+      if (!isCurrentPage()) return
       const body: Record<string, unknown> = {
         expected_configuration_token: editing.configuration_token,
         display_name: values.display_name,

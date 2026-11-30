@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceConfirm, useAttendanceAccess } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
@@ -81,6 +82,7 @@ export default function OvertimeRulePage({ user }: { user?: CurrentUser | null }
 }
 
 function OvertimeRulePageContent() {
+  const isCurrentPage = useCurrentPage()
   const access = useAttendanceAccess()
   const canMaintain = access.can('write')
   const [rows, setRows] = useState<OvertimeRuleRow[]>([])
@@ -176,6 +178,7 @@ function OvertimeRulePageContent() {
     if (!candidatesReady) return
     try {
       const v = { ...form.getFieldsValue(true), ...await form.validateFields() }
+      if (!isCurrentPage()) return
       setBusy(true)
       const body: import('../api/scheduling').OvertimeRuleWriteBody = {
         code: String(v.code),

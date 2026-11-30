@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { canAccess } from '../utils/role-access'
 import type { CurrentUser } from '../api/client'
 import { SchedulePeriodWarnings } from '../components/SchedulePeriodWarnings'
@@ -31,6 +32,7 @@ const { Text } = Typography
 /* ---------------- Tab 1：排班计划 ---------------- */
 
 function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite: boolean }) {
+  const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<ScheduleItem[]>([])
   const [warningRefresh, setWarningRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -86,6 +88,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
     if (!writable.current) return
     try {
       const v = await assignForm.validateFields()
+      if (!isCurrentPage()) return
       if (!writable.current) return
       const start: Dayjs = v.range[0]
       const end: Dayjs = v.range[1]
@@ -111,6 +114,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
     if (!writable.current) return
     try {
       const v = await cycleForm.validateFields()
+      if (!isCurrentPage()) return
       if (!writable.current) return
       const pattern: (number | null)[] = (v.pattern_values as string[])
         .map((s) => (s === 'rest' ? null : Number(s)))
@@ -286,6 +290,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
 /* ---------------- Tab 2：节假日调休 ---------------- */
 
 function HolidayTab({ canWrite }: { canWrite: boolean }) {
+  const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<HolidayItem[]>([])
   const [year, setYear] = useState(dayjs().year())
   const [loading, setLoading] = useState(true)
@@ -316,6 +321,7 @@ function HolidayTab({ canWrite }: { canWrite: boolean }) {
     if (!writable.current) return
     try {
       const v = await form.validateFields()
+      if (!isCurrentPage()) return
       if (!writable.current) return
       const range: [Dayjs, Dayjs] = v.range
       const items: { holiday_date: string; kind: 'holiday' | 'workday'; name?: string }[] = []
@@ -401,6 +407,7 @@ function HolidayTab({ canWrite }: { canWrite: boolean }) {
 /* ---------------- Tab 3：请假记录 ---------------- */
 
 function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: boolean }) {
+  const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<LeaveItem[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -462,6 +469,7 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
     if (!canCreate || !employeesReady) return
     try {
       const v = await form.validateFields()
+      if (!isCurrentPage()) return
       const range: [Dayjs, Dayjs] = v.range
       const res = await scheduleApi.createLeave({
         employee_id: v.employee_id,
@@ -596,6 +604,7 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
 /* ---------------- Tab 4：假期类型（W11 用户反馈⑨） ---------------- */
 
 function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite: boolean }) {
+  const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<LeaveTypeConfig[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -664,6 +673,7 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
     if (!writable.current) return
     try {
       const v = await form.validateFields()
+      if (!isCurrentPage()) return
       if (!writable.current) return
       setBusy(true)
       const body = {

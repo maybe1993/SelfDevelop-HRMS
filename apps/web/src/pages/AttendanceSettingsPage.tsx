@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
@@ -193,6 +194,7 @@ export default function AttendanceSettingsPage({ user }: { user?: CurrentUser | 
 }
 
 function AttendanceSettingsPageContent() {
+  const isCurrentPage = useCurrentPage()
   const { message: toast } = App.useApp()
   const companyScope = useAttendanceAccess().can('companyWrite')
   const [activeCapability, setActiveCapability] = useState('calendar')
@@ -474,6 +476,7 @@ function AttendanceSettingsPageContent() {
     if (!modalType) return
     try {
       const raw = await form.validateFields()
+      if (!isCurrentPage()) return
       setSaving(true)
       const body = buildBody(modalType, raw)
       const pathMap: Record<string, string> = {

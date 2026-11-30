@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { RoleAccessProvider } from '../components/RoleAccess'
 import { canAccess } from '../utils/role-access'
 /**
@@ -20,6 +21,7 @@ export default function DepartmentsPage({ user }: { user?: CurrentUser | null })
   return <RoleAccessProvider user={user} read="department:read" permission="department:create"><DepartmentsContent user={user} /></RoleAccessProvider>
 }
 function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
+  const isCurrentPage = useCurrentPage()
   // W13 反馈⑪：员工角色只有 department:read 时不得新建/维护部门。
   // 此前按钮对所有人可见，员工点了才报 403——入口与权限必须一致。
   const canCreate = canAccess(user, 'department:create')
@@ -64,6 +66,7 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
 
   const submit = async () => {
     const values = await form.validateFields()
+    if (!isCurrentPage()) return
     setSaving(true)
     try {
       await orgApi.createDepartment({
