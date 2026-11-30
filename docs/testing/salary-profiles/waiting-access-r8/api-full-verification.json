@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "image": "sha256:57525a449c9a99440bde856be111f77c084508a12a2ef9abecae02c91d91b29b",
+  "candidate": "salary-wait-15d69c5-20261130-r8",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2251,
+    2251
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "log_sha256": "cd671994b35bc3ab78eda82013a68582257a0edc19629253f9bcb12725db50de"
+}
