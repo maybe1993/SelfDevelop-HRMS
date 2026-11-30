@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "NONPAYROLL_SUMMARY_REAL_LOGIN_DATA_SCOPE_SUPPLEMENT_RETRY",
+  "base_candidate": "parallel-access-5eabae5-20261201-r2",
+  "image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+  "runner_exit": 0,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    2,
+    2
+  ],
+  "cases": {
+    "tests/test_nonpayroll_summary_access.py::test_training_summary_real_role_self_unbound_and_function_scope": "PASSED",
+    "tests/test_nonpayroll_summary_access.py::test_import_summary_real_role_hides_foreign_mixed_and_unattributed_batches": "PASSED"
+  },
+  "failed_cases": [],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_nonpayroll_summary_access.py": "56fda02cb799fcc2f9e0659af26b8430149ad3d384f42d4057f0e57604ea796c"
+  },
+  "existing_source_count": 598,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "dae64af6f0a2c8c522a3a5034173ee304874fe520e66e2a7a76b363ce4a91fb9"
+}

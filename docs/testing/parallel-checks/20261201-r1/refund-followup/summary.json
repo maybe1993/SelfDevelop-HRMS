@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "REAL_REFUND_THEN_HIGHER_RECHECK_CROSS_YEAR_WAGE_SUPPLEMENT",
+  "base_candidate": "parallel-access-5eabae5-20261201-r2",
+  "image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+  "runner_exit": 0,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    1,
+    1
+  ],
+  "cases": {
+    "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year": "PASSED"
+  },
+  "failed_cases": [],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_annual_recheck_followup.py": "2bd8ba3d5f74f32064cadc1c13c8f0a1713e3e1a9c057ea4548bed87a8613302"
+  },
+  "existing_source_count": 598,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "dcabcd76270e1fec357667b81f773369a2040424d43bfe9e7e40b84550c2f900"
+}
