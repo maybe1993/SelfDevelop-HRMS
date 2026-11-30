@@ -1,0 +1,13 @@
+{
+  "status": "NOT_MIGRATED",
+  "scope": "SYNTHETIC_PREPARATION_FAILURES_ONLY",
+  "first_failure": "用于比较的指纹算法与原记录不同，所有行数一致但哈希与用户字段目录口径不同；在迁移前停止。",
+  "second_failure": "恢复指纹按原算法核对通过后，核对脚本直接导入迁移文件发生本地alembic包遮蔽；仍在迁移前停止。",
+  "application_or_formal_not_changed": true,
+  "original_failed_scripts_preserved": [
+    "field-demo-setup.py",
+    "field-demo-resume.py"
+  ],
+  "corrected_followup": "field-demo-migration-v3-verification.json",
+  "native_services_not_started_in_these_attempts": true
+}

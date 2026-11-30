@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "image": "sha256:7b56da8d723bc7eb06911a3b6027f3fea88429e3d7cc7a6c8aa998c1cd155bb3",
+  "builder_image": "sha256:b69dd43462cf806e5871bb6e1e88c02e73413a26b609885867edb3c0bb2e0c19",
+  "scope": "ATTENDANCE_ENTRY_ACTUAL_USER_AND_WORKBENCH_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 2,
+  "specific_tests": 38,
+  "completed_files": {
+    "src/test/workbench-report-permission.test.tsx": 31,
+    "src/test/attendance-access-current-user.test.tsx": 7
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./index.html": "325a9549dcf65d9f0b5c186ff61d3c55545e42722098eac7b84808bb53681582",
+    "./assets/antd-D2Y-tdtC.js": "5e48dd21c7e84deec3e7b6d095e19b389db20f49acbc7c34c350bc0dedea957e",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/index-bf7YSiH7.js": "b4d45c0c9b4afc679dc291e2f7ae2a9c648613b9d14c673d2f9a7c403904ba44",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T05:03:52.577540+00:00"
+}

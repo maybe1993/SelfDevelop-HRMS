@@ -1,0 +1,13 @@
+{
+  "status": "REPRODUCED",
+  "scope": "ATTENDANCE_ACCESS_CANDIDATE_UI_ONLY",
+  "unchanged_web_builder": "sha256:5f2474ae3a67d5d48e5681902684f3d9f8bce1d629f563029d301e10ea2d9e9c",
+  "tests_failed": 6,
+  "tests_passed": 1,
+  "source_files_verified": 2,
+  "cause": "考勤权限从账号变化标记按旧位置取值，将员工编号当管理员标记；部分有权限账号又会丢失入口。",
+  "formal_not_changed": true,
+  "log_sha256": "330aad1aa60fe8eb1f49a2a6fe80022b86bceb99b645736a51a4851e9ecbf5b5",
+  "api_requests_not_sent": true,
+  "not_an_api_guard_verification": true
+}

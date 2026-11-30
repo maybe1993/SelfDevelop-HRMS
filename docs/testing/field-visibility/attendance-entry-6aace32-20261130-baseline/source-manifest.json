@@ -1,0 +1,8 @@
+{
+  "revision": "6aace32",
+  "scope": "NEW_READONLY_ENTRY_TEST_ON_UNCHANGED_WEB_R3",
+  "files": {
+    "run.py": "b6b118be49f24f332ae644c4e987e75745e6cc538a73017f2973355ae06cf70a",
+    "attendance-access-current-user.test.tsx": "3bd1cffa65dddc00c9d939a38b5518019c8ecab79db1ebbdba48bb824ef32ae5"
+  }
+}

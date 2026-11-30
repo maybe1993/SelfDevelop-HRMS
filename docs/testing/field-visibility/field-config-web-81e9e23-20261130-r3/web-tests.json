@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "image": "sha256:23d1c767eb3769309a5fdeef4d83833ef7b733fcc640c259158383b38f5b857a",
+  "builder_image": "sha256:5f2474ae3a67d5d48e5681902684f3d9f8bce1d629f563029d301e10ea2d9e9c",
+  "scope": "ROLE_ACCOUNT_CONFIGURATION_AND_APPROVAL_WEB_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 3,
+  "specific_tests": 54,
+  "completed_files": {
+    "src/test/role-display-editor.test.tsx": 10,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/approval-display.test.tsx": 11
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/index-EFCStRZJ.js": "015228419de8f1a334ebc549dc30ec7d77aa0d52c18cd67b1c5fd362e3c3fc4b",
+    "./assets/antd-D2Y-tdtC.js": "5e48dd21c7e84deec3e7b6d095e19b389db20f49acbc7c34c350bc0dedea957e",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "./index.html": "f4a4d85180a8f570206e2acf8a177850ae36a8c19c9e34d6971e820eff7e04a4"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T04:49:47.490540+00:00"
+}

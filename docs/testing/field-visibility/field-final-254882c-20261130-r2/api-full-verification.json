@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "image": "sha256:a1b5effcfb22d0f3db6c3410917cc67242cc88ba567a5c7530b483a35ddaf5b5",
+  "candidate": "field-final-254882c-20261130-r2",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2234,
+    2234
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "log_sha256": "4c0ef4778a0bb47b45d7010c1fca46507ed3818068e442bdf9e2ebd9d8859352"
+}

@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_RESTORE_AND_MIGRATION_ONLY",
+  "revision": "0051_role_field_visibility",
+  "tables": 106,
+  "original_snapshot_fingerprints_match": true,
+  "protected_original_tables_unchanged": 105,
+  "role_display_policies_checked": 4,
+  "changed_login_versions": 3,
+  "unchanged_login_versions": 0,
+  "new_tables_added": 0,
+  "only_new_role_column": "field_visibility",
+  "passwords_role_bindings_and_business_preserved": true,
+  "user_login_timestamps_excluded": true,
+  "login_versions_checked_separately": true,
+  "formal_not_changed": true,
+  "native_deployment_not_started": true
+}

@@ -1,0 +1,16 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "FULL_WEB_ATTEMPT_STOPPED_AT_FIRST_FAILURE",
+  "specific_files_passed": 3,
+  "specific_tests_passed": 54,
+  "remaining_files_planned": 67,
+  "remaining_tests_passed": 3,
+  "remaining_tests_failed": 1,
+  "remaining_first_file": "src/test/workbench-report-permission.test.tsx",
+  "failed_case": "工作台重算权限：仅重算",
+  "first_failure_exit": 1,
+  "rest_of_suite_not_run": true,
+  "not_full_pass": true,
+  "formal_not_changed": true,
+  "log_sha256": "a865c7b0699687529334ea5f3ec698ba2326479659c3c9a22298baa24543fc35"
+}

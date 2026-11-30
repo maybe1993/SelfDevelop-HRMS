@@ -1,0 +1,1 @@
+{"status": "PASS", "scope": "SYNTHETIC_ROLE_RESTORE_ONLY", "employee_original_role_restored": true, "employee_active": true, "new_test_role_disabled": true, "new_role_default_policy_empty": true, "password_not_changed": true, "formal_not_changed": true}

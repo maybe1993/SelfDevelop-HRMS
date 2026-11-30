@@ -1,0 +1,15 @@
+{
+  "scope": "SYNTHETIC_SAFARI_PARTIAL",
+  "raw_evidence_local_only": true,
+  "files": {
+    "employee-own-payslips.ax.txt": "fc545fd0bf53bfcd8c8d7631f8944f753cea6e22ca3a960541651a6e025b737d",
+    "employee-personnel-hidden.ax.txt": "66503a5fb0322d4b857fe0911f5c2218df1c1fd2a2746f990aca9cc3c785ccf2",
+    "employee-roster-hidden.ax.txt": "aa3cabd6403d51d4e35e131e5e61805d88b0f8b68fc17db958a5efa3d61e0772",
+    "employee-restored-role.ax.txt": "e9883a8b627e56e77bffcb8f8d9f7771f2043df95e42c9087520bf6e496911fd",
+    "employee-old-login-invalid.ax.txt": "c76864c5f28b4f10cb90ad4b805209e9ec91a36c3516e34ae7bc2f98d5280bf1",
+    "employee-own-payslips.png": "54889242473a8e4599bfe81708208ea409d4e2c0aabffdc789dda5a375269fdb",
+    "employee-attendance-readonly.ax.txt": "df02a48f32b918fa80597038adbaa7bcfd414be0bdfde29335b72e2f4bf059c2",
+    "employee-payroll-hidden.ax.txt": "fd3052cec0d60d1628dc901f4f910d12cd3cbd413691895bd4cf5ba948b1ab14",
+    "new-role-default-hidden.ax.txt": "bd54b7d0e735568436ca377c912729f71af20a3a6384a4122845dd833879e92d"
+  }
+}

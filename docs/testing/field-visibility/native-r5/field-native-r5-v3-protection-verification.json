@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_SAFARI_ROLE_AND_READ_ONLY_CHECKS",
+  "tables": 106,
+  "business_tables_unchanged": 101,
+  "original_roles_and_permission_links_preserved": true,
+  "original_user_role_links_restored": true,
+  "original_account_fields_preserved_except_login_versions": true,
+  "login_timestamps_excluded": true,
+  "new_role_count": 1,
+  "new_permission_catalog_entry": 1,
+  "user_role_surrogate_id_changed": true,
+  "new_permission_links": 4,
+  "new_role_disabled": true,
+  "employee_original_role_restored": true,
+  "formal_not_changed": true,
+  "partial_native_only": true,
+  "approval_money_grants_and_all_roles_not_yet_native_verified": true
+}
