@@ -15,6 +15,8 @@
 from __future__ import annotations
 
 import re
+import hashlib
+import json
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
@@ -113,11 +115,65 @@ async def _lock_rbac_write(db: AsyncSession, principal: CurrentPrincipal) -> Non
     不能让等待期间已失效的旧登录继续保存。
     """
     await db.execute(text('SELECT pg_advisory_xact_lock(1796040601)'))
+    await _check_waiting_login(db, principal)
+
+
+async def _check_waiting_login(db: AsyncSession, principal: CurrentPrincipal) -> None:
     if principal.session_version is not None:
         version = await db.scalar(select(User.session_version).where(
             User.id == principal.user_id, User.status == 'active'))
         if version != principal.session_version:
             raise Unauthenticated()
+
+
+async def _lock_rbac_read(db: AsyncSession, principal: CurrentPrincipal) -> None:
+    await db.execute(text('SELECT pg_advisory_xact_lock_shared(1796040601)'))
+    await _check_waiting_login(db, principal)
+
+
+def _token(values: dict) -> str:
+    return hashlib.sha256(json.dumps(values, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def _role_token(role, codes, departments) -> str:
+    return _token(dict(id=role.id, code=role.code, name=role.name, description=role.description,
+        status=role.status, is_super=role.is_super, data_scope_type=role.data_scope_type,
+        permission_codes=sorted(set(codes)), department_ids=sorted(set(departments)),
+        field_visibility=role.field_visibility))
+
+
+async def _current_role_token(db, role) -> str:
+    codes = (await db.execute(text('SELECT p.code FROM permission p JOIN role_permission rp ON rp.permission_id=p.id WHERE rp.role_id=:r'), {'r':role.id})).scalars().all()
+    departments = (await db.execute(select(DataScopeRule.target_department_id).where(
+        DataScopeRule.role_id==role.id, DataScopeRule.scope_type=='dept_custom',
+        DataScopeRule.target_department_id.isnot(None)))).scalars().all()
+    return _role_token(role, codes, departments)
+
+
+def _user_token(user, role_ids) -> str:
+    # 不包含口令或其散列；普通登录时间变化不作配置修改。
+    return _token(dict(id=user.id, username=user.username, display_name=user.display_name,
+        employee_id=user.employee_id, status=user.status, must_change_password=user.must_change_password,
+        session_version=user.session_version, role_ids=sorted(set(role_ids))))
+
+
+def _require_token(provided, current, *, account=False):
+    if not provided or provided != current:
+        raise ApiError('ACCOUNT_CONFIGURATION_CHANGED' if account else 'ROLE_CONFIGURATION_CHANGED',
+            '账号设置已变化或未读完整，请重新打开后核对再保存' if account else
+            '角色设置已变化或未读完整，请重新读取后核对再保存', 409)
+
+
+async def _assigned_roles(db, role_ids, expected):
+    roles = (await db.scalars(select(Role).where(Role.id.in_(role_ids)))).all() if role_ids else []
+    if len(roles) != len(set(role_ids)) or any(r.status != 'active' for r in roles):
+        raise NotFound('存在无效或已停用的角色，请重新选择')
+    if set(expected) != set(role_ids):
+        raise ApiError('ASSIGNED_ROLES_CHANGED', '所选角色设置未读完整，请重新打开表单核对', 409)
+    for role in roles:
+        if expected[role.id] != await _current_role_token(db, role):
+            raise ApiError('ASSIGNED_ROLES_CHANGED', '所选角色的权限已变化，请重新打开表单核对', 409)
+    return roles
 
 
 async def _ensure_permission_rows(db: AsyncSession, codes: set[str]) -> None:
@@ -180,6 +236,7 @@ async def list_field_visibility_catalog(principal: CurrentPrincipal) -> list[dic
 async def list_roles(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     """角色及各自已授权的权限码 + 数据范围 + 成员数。"""
     _require_rbac(principal)
+    await _lock_rbac_read(db, principal)
     roles = (await db.execute(select(Role).order_by(Role.id))).scalars().all()
     grants: dict[int, list[str]] = {}
     rows = (await db.execute(
@@ -206,6 +263,7 @@ async def list_roles(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         "user_count": counts.get(r.id, 0),
         "permission_codes": sorted(grants.get(r.id, [])),
         "field_visibility": r.field_visibility,
+        "configuration_token": _role_token(r, grants.get(r.id, []), custom_departments.get(r.id, [])),
     } for r in roles]
 
 
@@ -220,6 +278,7 @@ class RoleCreate(BaseModel):
 
 
 class RoleUpdate(BaseModel):
+    expected_configuration_token: str | None = None
     permission_codes: list[str] | None = Field(default=None, max_length=100)
     name: str | None = Field(default=None, min_length=1, max_length=64)
     description: str | None = Field(default=None, max_length=255)
@@ -303,6 +362,8 @@ async def update_role(
                 or payload.expected_field_visibility is None
                 or payload.expected_field_visibility != role.field_visibility):
             raise ApiError('ROLE_DISPLAY_CHANGED', '显示设置已变化或未读完整，请重新打开后核对再保存', 409)
+    _require_token(payload.expected_configuration_token, await _current_role_token(db, role))
+    if payload.field_visibility is not None:
         role.field_visibility = policy
     chosen_scope = payload.data_scope_type or role.data_scope_type
     if chosen_scope == "dept_custom":
@@ -341,6 +402,7 @@ async def update_role(
 
 class GrantIn(BaseModel):
     permission_codes: list[str] = Field(min_length=0, max_length=100)
+    expected_configuration_token: str | None = None
 
 
 @router.post("/rbac/roles/{role_id}/permissions", response_model=dict)
@@ -368,6 +430,7 @@ async def grant_role_permissions(
     if unknown:
         raise NotFound(f"未知权限码：{unknown}。可用清单见 GET /rbac/permissions")
 
+    _require_token(payload.expected_configuration_token, await _current_role_token(db, role))
     await _grant(db, role_id, set(payload.permission_codes))
 
     # 服务端权威：会话里缓存了 permission_codes，授权变更必须即时生效。
@@ -398,12 +461,16 @@ async def list_users(
     has_employee: str | None = Query(default=None, pattern="^(yes|no)$"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=200),
+    user_id: int | None = Query(default=None, ge=1),
 ) -> dict:
     """账号列表：用户名/显示名/关联员工/角色/状态。"""
     _require_rbac(principal)
+    await _lock_rbac_read(db, principal)
     stmt = select(User)
     count_stmt = select(func.count(User.id))
     conds = []
+    if user_id is not None:
+        conds.append(User.id == user_id)
     if keyword:
         like = f"%{keyword}%"
         conds.append(User.username.ilike(like))
@@ -452,6 +519,7 @@ async def list_users(
             "must_change_password": u.must_change_password,
             "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
             "roles": role_map.get(u.id, []),
+            "configuration_token": _user_token(u, [r['id'] for r in role_map.get(u.id, [])]),
         } for u in rows],
     }
 
@@ -462,9 +530,12 @@ class UserCreate(BaseModel):
     display_name: str | None = Field(default=None, max_length=64)
     employee_id: int | None = None
     role_ids: list[int] = Field(default_factory=list, max_length=20)
+    expected_role_tokens: dict[int, str] = Field(default_factory=dict, max_length=20)
 
 
 class UserUpdate(BaseModel):
+    expected_configuration_token: str | None = None
+    expected_role_tokens: dict[int, str] = Field(default_factory=dict, max_length=20)
     display_name: str | None = Field(default=None, max_length=64)
     employee_id: int | None = None
     clear_employee: bool = False
@@ -492,13 +563,7 @@ async def create_user(
         emp = await db.get(Employee, payload.employee_id)
         if emp is None:
             raise NotFound("关联的员工不存在")
-    roles = []
-    if payload.role_ids:
-        roles = (await db.execute(
-            select(Role).where(Role.id.in_(payload.role_ids))
-        )).scalars().all()
-        if len(roles) != len(set(payload.role_ids)) or any(r.status != "active" for r in roles):
-            raise NotFound("存在无效或已停用的角色，请重新选择")
+    roles = await _assigned_roles(db, payload.role_ids, payload.expected_role_tokens)
 
     user = User(
         username=payload.username,
@@ -529,6 +594,9 @@ async def update_user(
     user = (await db.execute(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if user is None:
         raise NotFound("账号不存在")
+    role_ids = (await db.scalars(select(UserRole.role_id).where(UserRole.user_id == user.id))).all()
+    _require_token(payload.expected_configuration_token, _user_token(user, role_ids), account=True)
+    chosen_roles = await _assigned_roles(db, payload.role_ids, payload.expected_role_tokens) if payload.role_ids is not None else []
 
     if payload.reset_password is not None:
         user.password_hash = hash_password(payload.reset_password)
@@ -552,16 +620,9 @@ async def update_user(
 
     invalidate = False
     if payload.role_ids is not None:
-        roles = []
-        if payload.role_ids:
-            roles = (await db.execute(
-                select(Role).where(Role.id.in_(payload.role_ids))
-            )).scalars().all()
-            if len(roles) != len(set(payload.role_ids)) or any(r.status != "active" for r in roles):
-                raise NotFound("存在无效或已停用的角色，请重新选择")
         await db.execute(
             text("DELETE FROM user_role WHERE user_id = :u"), {"u": user_id})
-        for r in roles:
+        for r in chosen_roles:
             db.add(UserRole(user_id=user_id, role_id=r.id))
         invalidate = True
 
@@ -576,6 +637,7 @@ async def update_user(
 
 class MatchAccountsRequest(BaseModel):
     role_ids: list[int] = Field(default_factory=list, max_length=20)
+    expected_role_tokens: dict[int, str] = Field(default_factory=dict, max_length=20)
     """批量建号参数。"""
 
     password: str = Field(min_length=6, max_length=64,
@@ -596,9 +658,7 @@ async def match_employee_accounts(
     """
     _require_rbac(principal)
     await _lock_rbac_write(db, principal)
-    roles = (await db.execute(select(Role).where(Role.id.in_(payload.role_ids)))).scalars().all() if payload.role_ids else []
-    if len(roles) != len(set(payload.role_ids)) or any(r.status != "active" for r in roles):
-        raise NotFound("存在无效或已停用的角色，请重新选择")
+    roles = await _assigned_roles(db, payload.role_ids, payload.expected_role_tokens)
     emps = (await db.execute(
         select(Employee).where(Employee.status != "left").order_by(Employee.id)
     )).scalars().all()

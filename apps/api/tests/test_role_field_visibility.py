@@ -10,6 +10,7 @@ from app.services.field_visibility import (
     field_mode, display_value, FieldVisibilityError,
 )
 from tests.test_hs02_sessions import accounts
+from tests.rbac_client import patch_role, role_body
 
 
 @pytest.mark.parametrize('value', [True, [], 'visible', {'unknown': {}},
@@ -68,7 +69,7 @@ async def test_role_policy_saved_reloaded_revoke_and_no_function_expansion(accou
     assert (await worker.get('/api/v1/auth/me')).json()['field_visibility']=={}
     expected={'payroll:view_amount':{'payroll':'visible','approval':'hidden'},
               'employee:view_identity':{'personnel':'masked'}}
-    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':expected,'expected_field_visibility':{}})
+    r=await patch_role(admin, s.rid, {'field_visibility':expected,'expected_field_visibility':{}})
     assert r.status_code==200
     assert (await worker.get('/api/v1/auth/me')).status_code==401
     worker,r=await s.login();assert r.status_code==200
@@ -77,14 +78,14 @@ async def test_role_policy_saved_reloaded_revoke_and_no_function_expansion(accou
     assert (await worker.get('/api/v1/payroll/tasks')).status_code==403
     roles=(await admin.get('/api/v1/rbac/roles')).json()
     assert next(row for row in roles if row['id']==s.rid)['field_visibility']==expected
-    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'name':'合成角色仅改名称'})
+    r=await patch_role(admin, s.rid, {'name':'合成角色仅改名称'})
     assert r.status_code==200
     async with s.factory() as db:assert (await db.get(Role,s.rid)).field_visibility==expected
-    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':{'unknown':{}}})
+    r=await patch_role(admin, s.rid, {'field_visibility':{'unknown':{}}})
     assert r.status_code==404
     async with s.factory() as db:assert (await db.get(Role,s.rid)).field_visibility==expected
     worker,r=await s.login();assert r.status_code==200
-    r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':{},'expected_field_visibility':expected})
+    r=await patch_role(admin, s.rid, {'field_visibility':{},'expected_field_visibility':expected})
     assert r.status_code==200 and (await worker.get('/api/v1/auth/me')).status_code==401
     worker,r=await s.login();assert r.status_code==200
     assert (await worker.get('/api/v1/auth/me')).json()['field_visibility']=={}
@@ -131,14 +132,14 @@ async def test_corrupt_stored_display_policy_does_not_open_login(accounts):
 async def test_display_update_requires_original_policy_and_rejects_stale_form_without_other_changes(accounts):
     s=accounts;admin,r=await s.login(is_admin=True);assert r.status_code==200
     first={'payroll:view_amount':{'payroll':'visible'}}
-    missing=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':first})
+    missing=await patch_role(admin, s.rid, {'field_visibility':first})
     assert missing.status_code==409
-    saved=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'field_visibility':first,'expected_field_visibility':{}})
+    saved=await patch_role(admin, s.rid, {'field_visibility':first,'expected_field_visibility':{}})
     assert saved.status_code==200
     async with s.factory() as db:
         before=deepcopy((await db.get(Role,s.rid)).field_visibility)
         version=(await db.get(User,s.uid)).session_version
-    stale=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={
+    stale=await patch_role(admin, s.rid, {
         'field_visibility':{},'expected_field_visibility':{},'name':'过期表单不能改名','permission_codes':[]})
     assert stale.status_code==409 and stale.json()['code']=='ROLE_DISPLAY_CHANGED'
     async with s.factory() as db:
@@ -155,20 +156,21 @@ async def test_two_display_updates_wait_for_same_role_and_only_one_can_save(acco
     from sqlalchemy import text
     s=accounts;admin,r=await s.login(is_admin=True);assert r.status_code==200
     policies=[{'payroll:view_amount':{'payroll':'visible'}},{'insurance:view_base':{'insurance':'visible'}}]
+    token=(await role_body(admin,s.rid,{}))['expected_configuration_token']
     async with s.factory() as holder:
         await holder.execute(select(Role).where(Role.id==s.rid).with_for_update())
         jobs=[asyncio.create_task(admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={
-            'field_visibility':policy,'expected_field_visibility':{}})) for policy in policies]
+            'field_visibility':policy,'expected_field_visibility':{},'expected_configuration_token':token})) for policy in policies]
         async with s.factory() as observer:
             waiting=0
             for _ in range(200):
                 await observer.execute(text('SELECT pg_stat_clear_snapshot()'))
-                waiting=await observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%FROM role%'"))
+                waiting=await observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND (query LIKE '%FROM role%' OR wait_event='advisory')"))
                 if waiting>=2:break
                 await asyncio.sleep(.05)
         await holder.rollback()
         responses=await asyncio.gather(*jobs)
-    assert waiting>=2,'必须观察到两份显示设置同时等待同一角色，才算并发证据'
+    assert waiting>=2,'必须观察到两份保存请求均等待实际数据库锁，才算并发证据'
     assert sorted(response.status_code for response in responses)==[200,409]
     winner=next(policies[i] for i,response in enumerate(responses) if response.status_code==200)
     async with s.factory() as db:assert (await db.get(Role,s.rid)).field_visibility==winner

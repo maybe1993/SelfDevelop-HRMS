@@ -1,3 +1,4 @@
+from tests.rbac_client import patch_role, patch_user
 """计件实际API、角色范围、他人审核和工资来源；只在服务器隔离库运行。"""
 from datetime import datetime, timezone
 from decimal import Decimal as D
@@ -46,10 +47,10 @@ async def piecework_state(payroll_transactions):
     try:
         roles = (await s.admin.get('/api/v1/rbac/roles')).json()
         previous = next(row['field_visibility'] for row in roles if row['id'] == s.rid)
-        r = await s.admin.patch(f'/api/v1/rbac/roles/{s.rid}', json=dict(permission_codes=PERMS,
+        r = await patch_role(s.admin, s.rid, dict(permission_codes=PERMS,
             field_visibility={'payroll:view_amount': {'piecework': 'visible'}}, expected_field_visibility=previous))
         assert r.status_code == 200, r.text
-        r = await s.admin.patch(f'/api/v1/rbac/users/{s.uid}', json=dict(employee_id=s.eid))
+        r = await patch_user(s.admin, s.uid, dict(employee_id=s.eid))
         assert r.status_code == 200, r.text
         s.worker, r = await s.login(); assert r.status_code == 200
         r = await s.admin.post('/api/v1/attendance/calculate', json=dict(start_date='2026-11-01',
@@ -187,7 +188,7 @@ async def test_changed_sources_refuse_old_lock_then_retrial(piecework_state):
 async def test_normal_login_role_scope_controls_lists_details_and_entire_batch(piecework_state, scope, visible):
     s = piecework_state; own = await submit(s); other = await submit(s, payload(s,eid=s.other_eid))
     body = dict(data_scope_type=scope, department_ids=[s.other_did] if scope=='dept_custom' else [])
-    assert (await s.admin.patch(f'/api/v1/rbac/roles/{s.rid}', json=body)).status_code == 200
+    assert (await patch_role(s.admin, s.rid, body)).status_code == 200
     assert (await s.worker.get(ROOT+'/sheets',params={'period':'2026-11'})).status_code == 401
     s.worker, r = await s.login(c=s.worker); assert r.status_code == 200
     rows = (await s.worker.get(ROOT+'/sheets', params={'period':'2026-11'})).json()
@@ -207,12 +208,12 @@ async def test_normal_login_role_scope_controls_lists_details_and_entire_batch(p
 @pytest.mark.asyncio
 async def test_readonly_and_unlinked_employee_cannot_write_or_choose_other_person(piecework_state):
     s = piecework_state; vid = await submit(s); before = await counts(s)
-    assert (await s.admin.patch(f'/api/v1/rbac/roles/{s.rid}',json=dict(permission_codes=['payroll:piecework_read','portal:access']))).status_code == 200
+    assert (await patch_role(s.admin, s.rid, dict(permission_codes=['payroll:piecework_read','portal:access']))).status_code == 200
     s.worker, r = await s.login(c=s.worker); assert r.status_code == 200
     assert (await s.worker.get(f'{ROOT}/versions/{vid}')).status_code == 200
     assert (await s.worker.post(ROOT+'/batches',json=payload(s))).status_code == 403
     assert (await approve(s,vid)).status_code == 403 and await counts(s) == before
-    assert (await s.admin.patch(f'/api/v1/rbac/users/{s.uid}',json=dict(clear_employee=True))).status_code == 200
+    assert (await patch_user(s.admin, s.uid, dict(clear_employee=True))).status_code == 200
     s.worker, r = await s.login(c=s.worker); assert r.status_code == 200
     assert (await s.worker.get(ROOT+'/my',params={'period':'2026-11'})).status_code == 403
 

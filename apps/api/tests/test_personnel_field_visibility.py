@@ -1,3 +1,4 @@
+from tests.rbac_client import patch_role, patch_user
 """普通角色真实登录核对人员列表、详情、部分显示和保存原值。"""
 from copy import deepcopy
 from uuid import uuid4
@@ -30,7 +31,7 @@ async def personnel_state(accounts):
             address='合成测试地址',emergency_contact='合成联系人',emergency_phone='13912348000',
             id_card='310101199001011234',previous_employer='合成过往单位',remark='合成人员备注')
         assert (await s.a.put(f'/api/v1/hr/employees/{s.eid}/profile',json=s.original)).status_code == 200
-        assert (await s.a.patch(f'/api/v1/rbac/users/{s.uid}',json={'employee_id':s.eid})).status_code == 200
+        assert (await patch_user(s.a, s.uid, {'employee_id':s.eid})).status_code == 200
         yield s
     finally:
         async with s.factory() as db:
@@ -85,7 +86,7 @@ async def test_partial_and_legacy_visibility_do_not_expand_identity_or_other_con
     assert detail['profile']['id_card_masked'] == '310101********1234'
     full = await role_login(s,['employee:read','employee:write'],FULL)
     assert (await full.get(f'/api/v1/hr/employees/{s.eid}')).json()['profile']['id_card_masked'] == s.original['id_card']
-    assert (await s.a.patch(f'/api/v1/rbac/roles/{s.rid}',json={'data_scope_type':'self'})).status_code == 200
+    assert (await patch_role(s.a, s.rid, {'data_scope_type':'self'})).status_code == 200
     full, response = await s.login();assert response.status_code == 200
     assert (await full.get(f'/api/v1/hr/employees/{s.other_eid}')).status_code == 404
     assert (await full.get(f'/api/v1/employees/{s.other_eid}')).status_code == 404

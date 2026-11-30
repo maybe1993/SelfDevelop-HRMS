@@ -1,3 +1,4 @@
+from tests.rbac_client import patch_role, patch_user, post_account
 """角色配置、真实登录、停用及各模块权限回归；只用隔离资料。"""
 import ast
 from pathlib import Path
@@ -55,7 +56,7 @@ async def test_real_login_reports_company_scope_and_password_change_blocks_it(sa
     s=sample;s.set_scope('company',superuser=True)
     rid=await create_role(s,['attendance:write'],scope)
     password=secrets.token_hex(12)
-    response=await s.client.post('/api/v1/rbac/users',json=dict(
+    response=await post_account(s.client, '/api/v1/rbac/users', dict(
         username='scope_'+secrets.token_hex(6),password=password,employee_id=s.people[0].id,role_ids=[rid]))
     assert response.status_code==201,response.text
     user=await s.db.get(User,response.json()['id'])
@@ -74,11 +75,11 @@ async def test_real_login_reports_company_scope_and_password_change_blocks_it(sa
 async def test_combined_role_save_is_atomic(sample):
     s=sample; s.set_scope('company', superuser=True)
     rid = await create_role(s, ['employee:read'])
-    r=await s.client.patch(f'/api/v1/rbac/roles/{rid}',json={'data_scope_type':'company','permission_codes':['not:registered'],'name':'不应保存'})
+    r=await patch_role(s.client, rid, {'data_scope_type':'company','permission_codes':['not:registered'],'name':'不应保存'})
     assert r.status_code==404
     rows=(await s.client.get('/api/v1/rbac/roles')).json(); row=next(r for r in rows if r['id']==rid)
     assert row['name']=='隔离配置角色' and row['data_scope_type']=='self' and row['permission_codes']==['employee:read']
-    r=await s.client.patch(f'/api/v1/rbac/roles/{rid}',json={'data_scope_type':'dept_custom','department_ids':[s.departments[1].id],'permission_codes':['insurance:read','training:read']})
+    r=await patch_role(s.client, rid, {'data_scope_type':'dept_custom','department_ids':[s.departments[1].id],'permission_codes':['insurance:read','training:read']})
     assert r.status_code==200
     row=next(r for r in (await s.client.get('/api/v1/rbac/roles')).json() if r['id']==rid)
     assert row['department_ids']==[s.departments[1].id] and set(row['permission_codes'])=={'insurance:read','training:read'}
@@ -87,12 +88,12 @@ async def test_combined_role_save_is_atomic(sample):
 async def test_batch_accounts_receive_only_selected_roles_and_preserve_existing(sample):
     s=sample;s.set_scope('company',superuser=True)
     rid=await create_role(s,['portal:access','training:read'])
-    r=await s.client.post('/api/v1/rbac/users/match-employees',json={'password':secrets.token_hex(12),'role_ids':[rid]})
+    r=await post_account(s.client, '/api/v1/rbac/users/match-employees', {'password':secrets.token_hex(12),'role_ids':[rid]})
     assert r.status_code==200 and r.json()['created']==5
     users=(await s.db.execute(select(User))).scalars().all()
     for user in users:
         assert user.must_change_password and set((await s.db.execute(select(UserRole.role_id).where(UserRole.user_id==user.id))).scalars())=={rid}
-    r=await s.client.post('/api/v1/rbac/users/match-employees',json={'password':secrets.token_hex(12),'role_ids':[]})
+    r=await post_account(s.client, '/api/v1/rbac/users/match-employees', {'password':secrets.token_hex(12),'role_ids':[]})
     assert r.json()['created']==0 and r.json()['skipped']==5
     assert (await s.db.execute(select(func.count(UserRole.id)))).scalar_one()==5
 
@@ -101,12 +102,12 @@ async def test_batch_accounts_receive_only_selected_roles_and_preserve_existing(
 async def test_disabled_roles_cannot_be_assigned(sample,operation):
     s=sample;s.set_scope('company',superuser=True)
     rid=await create_role(s,['employee:read'])
-    assert (await s.client.patch(f'/api/v1/rbac/roles/{rid}',json={'status':'disabled'})).status_code==200
+    assert (await patch_role(s.client, rid, {'status':'disabled'})).status_code==200
     password=secrets.token_hex(12)
     user=User(username='isolated_'+secrets.token_hex(6),password_hash='not-a-credential',must_change_password=True);s.db.add(user);await s.db.flush()
-    if operation=='batch':r=await s.client.post('/api/v1/rbac/users/match-employees',json={'password':password,'role_ids':[rid]})
-    elif operation=='create':r=await s.client.post('/api/v1/rbac/users',json={'username':'new_'+secrets.token_hex(6),'password':password,'role_ids':[rid]})
-    else:r=await s.client.patch(f'/api/v1/rbac/users/{user.id}',json={'role_ids':[rid]})
+    if operation=='batch':r=await post_account(s.client, '/api/v1/rbac/users/match-employees', {'password':password,'role_ids':[rid]})
+    elif operation=='create':r=await post_account(s.client, '/api/v1/rbac/users', {'username':'new_'+secrets.token_hex(6),'password':password,'role_ids':[rid]})
+    else:r=await patch_user(s.client, user.id, {'role_ids':[rid]})
     assert r.status_code==404
     assert (await s.db.execute(select(func.count(UserRole.id)))).scalar_one()==0
 
@@ -116,7 +117,7 @@ async def test_new_account_role_changes_and_disabled_role_revoke_real_login(samp
     rid=await create_role(s,['employee:read'],'self')
     extra=await create_role(s,['insurance:read'],'dept')
     password=secrets.token_hex(12)
-    r=await s.client.post('/api/v1/rbac/users',json={'username':'role_'+secrets.token_hex(6),'password':password,'employee_id':s.people[0].id,'role_ids':[rid,extra]})
+    r=await post_account(s.client, '/api/v1/rbac/users', {'username':'role_'+secrets.token_hex(6),'password':password,'employee_id':s.people[0].id,'role_ids':[rid,extra]})
     assert r.status_code==201
     user=await s.db.get(User,r.json()['id']);assert user.must_change_password
     # 仅测试准备：跳过本轮不涉及的首次改密页面，口令已由正式建号接口保存。
@@ -131,14 +132,14 @@ async def test_new_account_role_changes_and_disabled_role_revoke_real_login(samp
     r=await s.client.get('/api/v1/employees');assert {v['id'] for v in r.json()['items']}=={s.people[i].id for i in [0,1]}
     assert (await s.client.put(f'/api/v1/hr/employees/{s.people[0].id}/profile',json={'phone':'13800000000'})).status_code == 403
     app.dependency_overrides[get_current_principal]=lambda:Principal(1,'isolated-admin',None,is_super=True)
-    assert (await s.client.patch(f'/api/v1/rbac/roles/{extra}',json={'status':'disabled'})).status_code==200
+    assert (await patch_role(s.client, extra, {'status':'disabled'})).status_code==200
     app.dependency_overrides.pop(get_current_principal)
     assert (await s.client.get('/api/v1/employees')).status_code==401
     me=await login();assert me['permissions']==['employee:read']
     assert {v['id'] for v in (await s.client.get('/api/v1/employees')).json()['items']}=={s.people[0].id}
     assert (await s.client.get('/api/v1/insurance/enrollments')).status_code==403
     app.dependency_overrides[get_current_principal]=lambda:Principal(1,'isolated-admin',None,is_super=True)
-    assert (await s.client.patch(f'/api/v1/rbac/users/{user.id}',json={'role_ids':[]})).status_code==200
+    assert (await patch_user(s.client, user.id, {'role_ids':[]})).status_code==200
     app.dependency_overrides.pop(get_current_principal)
     assert (await s.client.get('/api/v1/employees')).status_code==401
     assert (await login())['permissions']==[]

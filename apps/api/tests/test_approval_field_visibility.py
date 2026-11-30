@@ -1,3 +1,4 @@
+from tests.rbac_client import patch_role, patch_user
 """审批内容权限；只核对显示和审批状态，不代表薪资调整业务写回完成。"""
 from copy import deepcopy
 from uuid import uuid4
@@ -91,7 +92,7 @@ async def approval_state(accounts):
                 'name':'合成审批人员','hire_date':'2026-01-01'})
             assert response.status_code == 201
             eid=response.json()['id'];eids.append(eid)
-            assert (await s.a.patch(f'/api/v1/rbac/users/{uid}',json={'employee_id':eid})).status_code == 200
+            assert (await patch_user(s.a, uid, {'employee_id':eid})).status_code == 200
             if uid == s.aid:
                 s.a, response = await s.login(is_admin=True);assert response.status_code == 200
         s.worker = await role_login(s,['portal:access','flow:read','flow:write'],{})
@@ -172,7 +173,7 @@ async def test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_
     assert (await s.worker.get('/api/v1/payroll/tasks')).status_code == 403
     assert (await s.worker.get(f'/api/v1/my/requests/{iid}')).status_code == 404
     # 查看许可不扩大管理端的员工范围；已明确指派的待办仍按原审批入口核对。
-    assert (await s.a.patch(f'/api/v1/rbac/roles/{s.rid}',json={'data_scope_type':'self'})).status_code==200
+    assert (await patch_role(s.a, s.rid, {'data_scope_type':'self'})).status_code==200
     s.worker,response=await s.login();assert response.status_code==200
     assert iid not in {row['id'] for row in (await s.worker.get('/api/v1/flow/instances')).json()['items']}
     assert (await s.worker.post(f'/api/v1/flow/instances/{iid}/terminate',json={'reason':'范围外'})).status_code==404

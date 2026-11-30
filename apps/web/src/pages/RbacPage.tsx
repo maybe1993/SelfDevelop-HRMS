@@ -36,6 +36,7 @@ interface PermissionItem {
 }
 
 interface RoleItem {
+  configuration_token: string
   id: number
   code: string
   name: string
@@ -53,6 +54,7 @@ interface DisplayField { code: string; name: string; contexts: Record<string, st
 const DISPLAY_LABELS: Record<string, string> = { hidden: '隐藏', masked: '部分显示', visible: '完整显示' }
 
 interface UserItem {
+  configuration_token: string
   id: number
   username: string
   display_name: string | null
@@ -81,6 +83,7 @@ const rbacApi = {
     data_scope_type: string; department_ids?: number[]; permission_codes: string[]
   }) => api.post<{ id: number; message: string }>('/v1/rbac/roles', body),
   updateRole: (roleId: number, body: {
+    expected_configuration_token?: string
     name?: string; description?: string; data_scope_type?: string; department_ids?: number[]; status?: string; permission_codes?: string[]
     field_visibility?: RoleItem['field_visibility']; expected_field_visibility?: RoleItem['field_visibility']
   }) => api.patch<{ message: string }>(`/v1/rbac/roles/${roleId}`, body),
@@ -92,12 +95,13 @@ const rbacApi = {
   createUser: (body: {
     username: string; password: string; display_name?: string
     employee_id?: number | null; role_ids: number[]
+    expected_role_tokens: Record<number, string>
   }) => api.post<{ id: number; message: string }>('/v1/rbac/users', body),
   updateUser: (userId: number, body: Record<string, unknown>) =>
     api.patch<{ message: string }>(`/v1/rbac/users/${userId}`, body),
-  matchEmployees: (password: string, role_ids: number[]) =>
+  matchEmployees: (password: string, role_ids: number[], expected_role_tokens: Record<number, string>) =>
     api.post<{ created: number; skipped: number; message: string }>(
-      '/v1/rbac/users/match-employees', { password, role_ids },
+      '/v1/rbac/users/match-employees', { password, role_ids, expected_role_tokens },
     ),
   employees: async () => {
     const items: EmployeeOption[] = []
@@ -123,6 +127,7 @@ function DisplayEditor({ role, onClose, onSaved }: {
 }) {
   const [catalog, setCatalog] = useState<DisplayField[]>([])
   const [original, setOriginal] = useState<RoleItem['field_visibility'] | null>(null)
+  const [configurationToken, setConfigurationToken] = useState('')
   const [draft, setDraft] = useState<RoleItem['field_visibility']>({})
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -134,11 +139,12 @@ function DisplayEditor({ role, onClose, onSaved }: {
     void Promise.all([api.get<DisplayField[]>('/v1/rbac/field-visibility-catalog'), rbacApi.roles()])
       .then(([fields, roles]) => {
         const fresh = roles.find(r => r.id === role.id)
-        if (!fields.length || !fresh || fresh.is_super || !fresh.field_visibility || typeof fresh.field_visibility !== 'object') {
+        if (!fields.length || !fresh || !fresh.configuration_token || fresh.is_super || !fresh.field_visibility || typeof fresh.field_visibility !== 'object') {
           throw new Error('角色显示设置未读完整，请关闭后重新打开。')
         }
         if (alive) {
           setCatalog(fields); setOriginal(fresh.field_visibility)
+          setConfigurationToken(fresh.configuration_token)
           setDraft(JSON.parse(JSON.stringify(fresh.field_visibility)) as RoleItem['field_visibility'])
         }
       }).catch(e => { if (alive) setError(e) })
@@ -148,9 +154,10 @@ function DisplayEditor({ role, onClose, onSaved }: {
     if (!original || busy || error) return
     setBusy(true)
     try {
-      await rbacApi.updateRole(role.id, { field_visibility: draft, expected_field_visibility: original })
+      await rbacApi.updateRole(role.id, { field_visibility: draft, expected_field_visibility: original,
+        expected_configuration_token: configurationToken })
       if (mounted.current) {
-        toast.success('显示设置已保存，相关账号需要重新登录。')
+        toast.success('显示设置已保存，相关账号需要重新登录。修改其他设置前请重新读取角色。')
         onSaved(draft)
       }
     } catch (e) { if (mounted.current) setError(e) }
@@ -238,6 +245,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
         return
       }
       await rbacApi.updateRole(role.id, {
+        expected_configuration_token: role.configuration_token,
         data_scope_type: scope,
         ...(scope === 'dept_custom' ? { department_ids: departments } : {}),
         permission_codes: drafts[role.id] ?? [],
@@ -367,7 +375,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
           </RoleButton>
           <RoleButton size="small" danger={r.status === 'active'} onClick={async () => {
             try {
-              const result = await rbacApi.updateRole(r.id, { status: r.status === 'active' ? 'disabled' : 'active' })
+              const result = await rbacApi.updateRole(r.id, { status: r.status === 'active' ? 'disabled' : 'active', expected_configuration_token: r.configuration_token })
               toast.success(result.message)
               await load()
             } catch (error) { toast.error(error instanceof Error ? error.message : '操作失败，请重试') }
@@ -388,6 +396,10 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
           setDisplayRole(null)
         }} />}
       <div style={{ marginBottom: 16 }}>
+        <RoleButton icon={<ReloadOutlined />} onClick={() => void load()} style={{ marginRight: 8 }}>
+          重新读取角色
+        </RoleButton>
+        <Text type="secondary">重新读取会清除尚未保存的角色改动。</Text>
         <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
           新增角色
         </RoleButton>
@@ -464,6 +476,7 @@ function UsersTab() {
   const [editing, setEditing] = useState<UserItem | null>(null)
   const [employees, setEmployees] = useState<EmployeeOption[]>([])
   const [roleOptions, setRoleOptions] = useState<{ value: number; label: string }[]>([])
+  const [roleTokens, setRoleTokens] = useState<Record<number, string>>({})
   const [form] = Form.useForm()
   const [editForm] = Form.useForm()
   const [matchForm] = Form.useForm()
@@ -492,10 +505,12 @@ function UsersTab() {
       setRoleOptions(roleData
         .filter((r) => !r.is_super && r.status === 'active')
         .map((r) => ({ value: r.id, label: r.name })))
+      setRoleTokens(Object.fromEntries(roleData.filter(r => !r.is_super && r.status === 'active').map(r => [r.id, r.configuration_token])))
       return true
     } catch {
       setEmployees([])
       setRoleOptions([])
+      setRoleTokens({})
       toast.error('员工或角色名单未读完整，请重试。')
       return false
     }
@@ -516,6 +531,7 @@ function UsersTab() {
         display_name: values.display_name || undefined,
         employee_id: values.employee_id ?? null,
         role_ids: values.role_ids || [],
+        expected_role_tokens: Object.fromEntries((values.role_ids || []).map((id: number) => [id, roleTokens[id]])),
       })
       toast.success(res.message)
       setCreateOpen(false)
@@ -528,7 +544,8 @@ function UsersTab() {
   const submitMatch = async () => {
     try {
       const values = await matchForm.validateFields()
-      const res = await rbacApi.matchEmployees(values.password, values.role_ids || [])
+      const ids: number[] = values.role_ids || []
+      const res = await rbacApi.matchEmployees(values.password, ids, Object.fromEntries(ids.map(id => [id, roleTokens[id]])))
       toast.success(res.message)
       setMatchOpen(false)
       await load()
@@ -539,12 +556,18 @@ function UsersTab() {
 
   const openEdit = async (u: UserItem) => {
     if (!await loadOptions()) return
+    let fresh: UserItem
+    try {
+      const result = await rbacApi.users({ user_id: u.id })
+      if (result.total !== 1 || result.items.length !== 1 || !result.items[0]?.configuration_token) throw new Error('账号资料未读完整，请重试。')
+      fresh = result.items[0]
+    } catch (e) { toast.error(e instanceof Error ? e.message : '账号资料未读完整，请重试。'); return }
     editForm.setFieldsValue({
-      display_name: u.display_name,
-      employee_id: u.employee_id,
-      role_ids: u.roles.map((r) => r.id),
+      display_name: fresh.display_name,
+      employee_id: fresh.employee_id,
+      role_ids: fresh.roles.map((r) => r.id),
     })
-    setEditing(u)
+    setEditing(fresh)
   }
 
   const submitEdit = async () => {
@@ -552,9 +575,15 @@ function UsersTab() {
     try {
       const values = await editForm.validateFields()
       const body: Record<string, unknown> = {
+        expected_configuration_token: editing.configuration_token,
         display_name: values.display_name,
         employee_id: values.employee_id ?? null,
-        role_ids: values.role_ids || [],
+        clear_employee: values.employee_id == null,
+      }
+      const ids: number[] = values.role_ids || []
+      if (JSON.stringify([...ids].sort((a,b) => a-b)) !== JSON.stringify(editing.roles.map(r => r.id).sort((a,b) => a-b))) {
+        body.role_ids = ids
+        body.expected_role_tokens = Object.fromEntries(ids.map(id => [id, roleTokens[id]]))
       }
       if (values.reset_password) body.reset_password = values.reset_password
       const res = await rbacApi.updateUser(editing.id, body)
@@ -569,6 +598,7 @@ function UsersTab() {
   const toggleStatus = async (u: UserItem) => {
     try {
       const res = await rbacApi.updateUser(u.id, {
+        expected_configuration_token: u.configuration_token,
         status: u.status === 'active' ? 'disabled' : 'active',
       })
       toast.success(res.message)

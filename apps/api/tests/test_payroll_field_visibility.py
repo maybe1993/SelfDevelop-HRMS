@@ -1,3 +1,4 @@
+from tests.rbac_client import patch_user
 """工资和个税真实返回按角色显示；正常登录、原值保持、本人入口分别核对。"""
 from copy import deepcopy
 from decimal import Decimal
@@ -125,14 +126,14 @@ async def test_own_payslip_remains_visible_without_management_amount_grant(payro
     assert (await s.a.post(f'/api/v1/payroll/tasks/{s.tids[0]}/lock', json={})).status_code == 200
     assert (await s.a.post(f'/api/v1/payroll/details/{did}/payslip')).status_code == 201
     try:
-        assert (await s.a.patch(f'/api/v1/rbac/users/{s.uid}',json={'employee_id':s.eid})).status_code == 200
+        assert (await patch_user(s.a, s.uid, {'employee_id':s.eid})).status_code == 200
         worker = await role_login(s, ['portal:access'], {})
         rows = (await worker.get('/api/v1/payroll/my/payslips')).json()
         assert len(rows) == 1 and Decimal(rows[0]['gross_pay']) > 0
         detail = (await worker.get(f'/api/v1/payroll/my/payslips/{did}')).json()
         assert Decimal(detail['gross_pay']) > 0 and detail['tax_explanation']
         assert (await worker.get(f'/api/v1/payroll/details/{did}')).status_code == 403
-        assert (await s.a.patch(f'/api/v1/rbac/users/{s.uid}',json={'clear_employee':True})).status_code == 200
+        assert (await patch_user(s.a, s.uid, {'clear_employee':True})).status_code == 200
         worker, r = await s.login();assert r.status_code == 200
         assert (await worker.get(f'/api/v1/payroll/my/payslips/{did}')).status_code == 403
     finally:

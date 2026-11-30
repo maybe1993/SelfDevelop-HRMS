@@ -1,3 +1,4 @@
+from tests.rbac_client import patch_role
 """普通角色真实登录核对社保和计件；本批不代表工资等其余入口已完成。"""
 from datetime import date
 from decimal import Decimal
@@ -12,7 +13,7 @@ from tests.test_piecework import piecework_state, submit, approve, payload, coun
 async def role_login(s, permissions, policy):
     roles = (await s.a.get('/api/v1/rbac/roles')).json()
     previous = next(row['field_visibility'] for row in roles if row['id'] == s.rid)
-    r = await s.a.patch(f'/api/v1/rbac/roles/{s.rid}', json={
+    r = await patch_role(s.a, s.rid, {
         'permission_codes': permissions, 'field_visibility': policy,
         'expected_field_visibility': previous})
     assert r.status_code == 200

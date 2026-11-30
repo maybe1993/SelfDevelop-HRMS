@@ -1,3 +1,4 @@
+from tests.rbac_client import patch_role
 """员工/薪资范围：真实 PostgreSQL 上的合成资料，用例结束回滚。
 
 只允许隔离数据库；完整应用路由验证，不读取现有业务资料。
@@ -282,7 +283,7 @@ async def test_real_login_uses_role_setting_and_ignores_stale_legacy_rule(sample
     s.set_scope('company',superuser=True)
     app.dependency_overrides[get_current_principal] = lambda: Principal(1,'test-admin',None,frozenset(),is_super=True)
     s.client.headers['X-CSRF-Token']=s.client.cookies.get('csrf_token')
-    changed=await s.client.patch(f'/api/v1/rbac/roles/{role.id}',json={'data_scope_type':'self'})
+    changed=await patch_role(s.client, role.id, {'data_scope_type':'self'})
     assert changed.status_code==200,changed.text
     app.dependency_overrides.pop(get_current_principal)
     assert (await s.client.get('/api/v1/employees')).status_code==401
@@ -300,11 +301,11 @@ async def test_custom_role_selection_roundtrip_and_invalid_change_is_atomic(samp
     row=next(item for item in r.json() if item['id']==role_id)
     assert row['department_ids']==[s.departments[1].id]
     for departments in [[],[2147483647]]:
-        r=await s.client.patch(f'/api/v1/rbac/roles/{role_id}',json={'department_ids':departments,'name':'不应保存'})
+        r=await patch_role(s.client, role_id, {'department_ids':departments,'name':'不应保存'})
         assert r.status_code==404
         await s.db.refresh(role:=await s.db.get(Role,role_id));assert role.name==body['name']
         assert list((await s.db.execute(select(DataScopeRule.target_department_id).where(DataScopeRule.role_id==role_id))).scalars())==[s.departments[1].id]
-    r=await s.client.patch(f'/api/v1/rbac/roles/{role_id}',json={'department_ids':[s.departments[0].id]})
+    r=await patch_role(s.client, role_id, {'department_ids':[s.departments[0].id]})
     assert r.status_code==200
     r=await s.client.get('/api/v1/rbac/roles')
     assert next(item for item in r.json() if item['id']==role_id)['department_ids']==[s.departments[0].id]

@@ -1,3 +1,4 @@
+from tests.rbac_client import grant_role, patch_role, patch_user
 """登录安全：真实隔离PostgreSQL和Redis，含独立连接并发。"""
 import asyncio
 import secrets
@@ -109,11 +110,11 @@ async def test_redis_cleanup_failure_cannot_restore_old_sessions(accounts,monkey
     with monkeypatch.context() as m:
         m.setattr(s.redis,'delete',broken_delete)
         if action=='self_change':r=await a.post('/api/v1/auth/change-password',json={'old_password':s.password,'new_password':s.new})
-        elif action=='admin_reset':r=await admin.patch(f'/api/v1/rbac/users/{s.uid}',json={'reset_password':s.new})
-        elif action=='disable':r=await admin.patch(f'/api/v1/rbac/users/{s.uid}',json={'status':'disabled'})
-        elif action=='role_scope':r=await admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'data_scope_type':'self'})
-        elif action=='role_permissions':r=await admin.post(f'/api/v1/rbac/roles/{s.rid}/permissions',json={'permission_codes':[]})
-        else:r=await admin.patch(f'/api/v1/rbac/users/{s.uid}',json={'role_ids':[]})
+        elif action=='admin_reset':r=await patch_user(admin, s.uid, {'reset_password':s.new})
+        elif action=='disable':r=await patch_user(admin, s.uid, {'status':'disabled'})
+        elif action=='role_scope':r=await patch_role(admin, s.rid, {'data_scope_type':'self'})
+        elif action=='role_permissions':r=await grant_role(admin, s.rid, {'permission_codes':[]})
+        else:r=await patch_user(admin, s.uid, {'role_ids':[]})
         assert r.status_code==200,r.text
     # Redis原件仍在，恢复连接后也不能恢复旧权限。
     assert await s.redis.exists('session:'+oldb)
@@ -176,7 +177,7 @@ async def test_login_overlapping_admin_reset_cannot_keep_old_session(accounts,mo
         m.setattr(s.redis,'set',paused_store)
         login_job=asyncio.create_task(s.login())
         await asyncio.wait_for(reached.wait(),5)
-        reset_job=asyncio.create_task(admin.patch(f'/api/v1/rbac/users/{s.uid}',json={'reset_password':s.new}))
+        reset_job=asyncio.create_task(patch_user(admin, s.uid, {'reset_password':s.new}))
         await asyncio.sleep(.1)
         release.set()
         (c,login),reset=await asyncio.gather(login_job,reset_job)
