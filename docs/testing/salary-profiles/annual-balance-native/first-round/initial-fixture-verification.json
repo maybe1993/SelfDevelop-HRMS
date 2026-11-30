@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_NORMAL_HTTP_EMPLOYEE_SALARY_PLAN_PREPARATION_ONLY",
+  "tables_checked": 109,
+  "original_rows_preserved": true,
+  "login_derived_timestamps_excluded": true,
+  "new_employee": 1,
+  "new_salary_profile": 1,
+  "new_annual_plan": 1,
+  "original_accounts_roles_and_passwords_unchanged": true,
+  "zero_ratio_readback": true,
+  "formal_not_changed": true,
+  "not_native_acceptance": true,
+  "attendance_insurance_tax_and_payroll_not_prepared_yet": true
+}

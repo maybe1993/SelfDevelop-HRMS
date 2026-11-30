@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_BACKUP_UPGRADE_AND_DEPLOY_ONLY",
+  "formal_not_changed": true,
+  "not_native_acceptance": true,
+  "api_image": "sha256:ce416141b5565149160250122b0f8bd33763d058569cea22fa336849ee11ca4a",
+  "web_image": "sha256:ee9032dc14653d7baf7554f1f8f68b72b550ef909f82bd7061eaa8d0500fa7a5",
+  "api_component": "annual-balance-api-4785fcd-20261130-r4",
+  "web_component": "annual-balance-web-5b87bfd-20261130-r2",
+  "revision": "0055_annual_balance_events",
+  "original_tables": 106,
+  "original_fields_and_rows_preserved": true,
+  "new_tables": 3,
+  "new_tables_empty": true,
+  "old_annual_basis_null": true,
+  "backup_sha256": "ad7a81cdb9a534bdba9ee6cbe9bac1e8ab38a9c8b2295b7c85620c59f9eb0c53",
+  "startup_did_not_change_rows": true,
+  "formal_revision": "0050_piecework_sources",
+  "formal_and_other_app_components_unchanged": true,
+  "readyz_pass": true,
+  "entry_status": 200,
+  "full_suites_not_interrupted": true
+}

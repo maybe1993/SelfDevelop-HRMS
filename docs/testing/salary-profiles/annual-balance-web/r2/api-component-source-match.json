@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "scope": "SOURCE_MATCH_ONLY",
+  "api_component": "annual-balance-api-4785fcd-20261130-r4",
+  "api_image": "sha256:ce416141b5565149160250122b0f8bd33763d058569cea22fa336849ee11ca4a",
+  "checked_inputs": 387,
+  "not_a_new_api_test": true
+}

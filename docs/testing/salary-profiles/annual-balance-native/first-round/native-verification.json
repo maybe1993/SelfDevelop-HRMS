@@ -1,0 +1,88 @@
+{
+  "status": "PASS",
+  "scope": "PARTIAL_NATIVE_SAFARI_SYNTHETIC_CHECKS",
+  "checks": [
+    {
+      "account": "E002",
+      "scope": "synthetic",
+      "check": "refreshed_employee_requests",
+      "result": "PASS",
+      "observations": [
+        "两条原调薪申请分别显示已撤回和已通过",
+        "类型显示调薪",
+        "已结束申请没有审批按钮",
+        "薪资管理菜单未出现"
+      ]
+    },
+    {
+      "account": "E002",
+      "scope": "synthetic",
+      "check": "original_issued_payslip_read",
+      "result": "PASS",
+      "observations": [
+        "十二月原计件和个税明细可读",
+        "实发与原记录一致",
+        "未确认收到",
+        "未发放或重算工资"
+      ]
+    },
+    {
+      "account": "E002",
+      "scope": "synthetic",
+      "check": "direct_salary_profile_route_denied",
+      "result": "PASS",
+      "observations": [
+        "直接打开真实薪资档案路径被拒绝",
+        "提示需要薪资管理查看权限",
+        "没有新增或核定入口"
+      ]
+    },
+    {
+      "account": "setup_admin",
+      "scope": "synthetic",
+      "check": "salary_profile_quarterly_zero_read",
+      "result": "PASS",
+      "observations": [
+        "专用BAL1130档案显示年薪按自选月份集中发放",
+        "月薪未填写",
+        "月发比例明确显示0%"
+      ]
+    },
+    {
+      "check": "管理员另存测试档案保留原记录和零比例",
+      "result": "PASS",
+      "evidence": [
+        "BAL1130两份记录分别为2026-11-01、2026-11-30",
+        "两份均为集中发放、0%，年薪120000.00",
+        "只保存一次"
+      ]
+    },
+    {
+      "check": "管理员核对新档案后另存年度计划",
+      "result": "PASS",
+      "evidence": [
+        "原计划提示薪资档案已变化",
+        "新计划12月100%，中文说明完整回读",
+        "保存提示旧记录保留，不直接发放工资"
+      ]
+    },
+    {
+      "check": "无结清依据时不开放待扣款核定",
+      "result": "PASS",
+      "evidence": [
+        "BAL1130尚无锁定年度工资依据",
+        "页面显示没有可核对的剩余待扣项目、尚无核定记录",
+        "不能把核定收回当作已收款"
+      ]
+    }
+  ],
+  "api_component": "annual-balance-api-4785fcd-20261130-r4",
+  "web_component": "annual-balance-web-5b87bfd-20261130-r2",
+  "formal_not_changed": true,
+  "not_full_native_acceptance": true,
+  "actual_balance_review_write_not_tested": true,
+  "original_e002_account_used": true,
+  "test_profile_and_plan_only": true,
+  "payslip_not_acknowledged": true,
+  "no_payroll_calculation_lock_or_issue": true
+}
