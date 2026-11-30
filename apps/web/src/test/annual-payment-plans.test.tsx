@@ -75,6 +75,8 @@ async function fillDecemberPlan() {
   const dialog = await screen.findByRole('dialog')
   await waitFor(() => expect(within(dialog).getByRole('button', { name: '保存新计划' })).toBeEnabled())
   fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '第1个发放月份' }))
+  // 月份列表按可见区域渲染；像实际选月一样滚到末尾，再选择12月。
+  fireEvent.scroll(document.querySelector('.rc-virtual-list-holder')!, { target: { scrollTop: 384 } })
   fireEvent.click(await screen.findByText('12月', { selector: '.ant-select-item-option-content' }))
   fireEvent.change(within(dialog).getByRole('spinbutton', { name: '第1个分配比例' }), { target: { value: '100' } })
   fireEvent.change(within(dialog).getByRole('textbox', { name: '年度计划配置说明' }), { target: { value: '核对接续后安排发放' } })
