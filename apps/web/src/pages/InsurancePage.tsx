@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { canViewField } from '../utils/role-access'
 import type { CurrentUser } from '../api/client'
@@ -45,6 +46,7 @@ export default function InsurancePage({ user }: { user?: CurrentUser | null }) {
 }
 
 function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
+  const isCurrentPage = useCurrentPage()
   const confirmations = useRoleConfirm()
   const [tab, setTab] = useState<string>('preview')
   const [policies, setPolicies] = useState<SiPolicy[]>([])
@@ -143,6 +145,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
   }
 
   const createPolicy = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const rates = (values.rates as Record<string, string>[]).map((r) => {
@@ -187,6 +190,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
   }
 
   const createEnrollment = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     if (!amountsVisible) return
     setBusy(true)
     try {

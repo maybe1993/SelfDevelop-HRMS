@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { attendanceDisplay } from '../utils/attendance'
 import { requestTitle, requestTypeLabel } from '../utils/request-labels'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
@@ -147,6 +148,7 @@ export default function PortalPage({ user }: { user?: CurrentUser | null }) {
 }
 
 function PortalContent() {
+  const isCurrentPage = useCurrentPage()
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
@@ -405,6 +407,7 @@ function PortalContent() {
   }
 
   const submitApply = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const res = await portalApi.createRequest({

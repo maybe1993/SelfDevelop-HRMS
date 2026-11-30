@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
@@ -67,6 +68,7 @@ export default function PayrollPage({ user }: { user?: CurrentUser | null }) {
 }
 
 function PayrollContent() {
+  const isCurrentPage = useCurrentPage()
   const access = useRoleAccess()
   const amountsVisible = access.canView('payroll:view_amount', 'payroll')
   const canCalculate = access.can('payroll:calculate')
@@ -143,6 +145,7 @@ function PayrollContent() {
   }, [])
 
   const createScheme = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const d = values.effective_from as unknown as {
@@ -202,6 +205,7 @@ function PayrollContent() {
   }
 
   const submitItem = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     if (!selected) return
     setBusy(true)
     try {

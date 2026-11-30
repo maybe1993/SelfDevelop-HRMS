@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
 /**
@@ -46,6 +47,7 @@ export default function ContractManagePage({ user }: { user?: CurrentUser | null
 }
 
 function ContractManageContent() {
+  const isCurrentPage = useCurrentPage()
   const confirmations = useRoleConfirm()
   const [rows, setRows] = useState<ContractRow[]>([])
   const [total, setTotal] = useState(0)
@@ -95,6 +97,7 @@ function ContractManageContent() {
   }, [createModal, employees.length])
 
   const createContract = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const empId = Number(values.employee_id)
@@ -121,6 +124,7 @@ function ContractManageContent() {
   }
 
   const submitRenew = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     if (!renewRow) return
     setBusy(true)
     try {

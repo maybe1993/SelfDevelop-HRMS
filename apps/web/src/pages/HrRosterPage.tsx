@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
@@ -226,6 +227,7 @@ export default function HrRosterPage({ user }: { user?: CurrentUser | null }) {
 }
 
 function HrRosterContent() {
+  const isCurrentPage = useCurrentPage()
   const access = useRoleAccess()
   const canDates = access.canView('employee:view_dates', 'personnel')
   const canContact = access.canView('employee:view_contact', 'personnel')
@@ -289,6 +291,7 @@ function HrRosterContent() {
     position_id?: number
     reason?: string
   }) => {
+    if (!isCurrentPage()) return
     if (!lifecycleTarget || !canDates) return
     try {
       const res = await hrApi.lifecycle(lifecycleTarget.row.id, {
@@ -336,6 +339,7 @@ function HrRosterContent() {
     position_id?: number
     phone?: string
   }) => {
+    if (!isCurrentPage()) return
     if (!canDates) return
     try {
       await hrApi.createEmployee({

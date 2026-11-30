@@ -1,3 +1,4 @@
+import { useCurrentPage } from '../utils/use-current-page'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess, useAttendanceConfirm } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
 /**
@@ -60,6 +61,7 @@ export default function ShiftSettingsPage({ user }: { user?: CurrentUser | null 
 }
 
 function ShiftSettingsPageContent() {
+  const isCurrentPage = useCurrentPage()
   const access = useAttendanceAccess()
   const [shifts, setShifts] = useState<Shift[]>([])
   const [loading, setLoading] = useState(true)
@@ -135,6 +137,7 @@ function ShiftSettingsPageContent() {
   }
 
   const submitShift = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     if (!access.can('write')) return
     setWarningResult(null)
     setBusy(true)

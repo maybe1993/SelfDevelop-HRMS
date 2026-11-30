@@ -122,6 +122,7 @@ function TrainingContent() {
 
   /* ---- 课程 ---- */
   const createCourse = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       let res: { message: string }
@@ -172,6 +173,7 @@ function TrainingContent() {
 
   /* ---- 计划 ---- */
   const createPlan = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const dateVal = values.training_date as { format: (f: string) => string }
@@ -248,6 +250,7 @@ function TrainingContent() {
   }
 
   const enrollEmployee = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     if (enrollPlanId == null) return
     setBusy(true)
     try {
@@ -392,6 +395,7 @@ function TrainingContent() {
 
   /* ---- 题库 ---- */
   const createQuestion = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const qtype = String(values.question_type)
@@ -440,6 +444,7 @@ function TrainingContent() {
 
   /* ---- 组卷 ---- */
   const generatePaper = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const res = await trainingApi.generatePaper({
@@ -465,6 +470,7 @@ function TrainingContent() {
 
   /* ---- W14 反馈⑧：手动创建固定试卷 ---- */
   const createManualPaper = async (values: Record<string, unknown>) => {
+    if (!isCurrentPage()) return
     setBusy(true)
     try {
       const ids = (values.question_ids as { value: number }[] | undefined ?? [])
