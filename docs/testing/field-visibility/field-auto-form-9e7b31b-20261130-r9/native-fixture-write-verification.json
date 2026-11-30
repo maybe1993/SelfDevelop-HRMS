@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_NEW_ACCOUNT_NORMAL_HTTP_WRITE_BOUNDARIES",
+  "outside_scope_read_status": 404,
+  "outside_scope_write_status": 404,
+  "hidden_phone_write_status": 403,
+  "non_sensitive_gender_write_status": 200,
+  "all_other_profile_fields_preserved": true,
+  "fixture_gender_restored": true,
+  "profile_update_timestamp_may_change": true,
+  "all_original_rows_preserved": true,
+  "original_tables": 106,
+  "native_not_yet_verified": true,
+  "formal_not_changed": true
+}

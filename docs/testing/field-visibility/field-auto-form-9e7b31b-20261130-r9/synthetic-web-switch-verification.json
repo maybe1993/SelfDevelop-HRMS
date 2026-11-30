@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_WEB_R9_SWITCH_ONLY",
+  "web_image": "sha256:523f86a9712c86f7727565cf10eac4fce15c67035370f4a07b4119bd6869ec39",
+  "api_image": "sha256:a1b5effcfb22d0f3db6c3410917cc67242cc88ba567a5c7530b483a35ddaf5b5",
+  "tables_unchanged": 106,
+  "specific_tests": 60,
+  "full_web_not_yet_passed": true,
+  "formal_not_changed": true,
+  "api_not_changed": true
+}

@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "image": "sha256:523f86a9712c86f7727565cf10eac4fce15c67035370f4a07b4119bd6869ec39",
+  "builder_image": "sha256:deb3c913d56715c562462757a1204a7da6a1853ad990d8fd88d84b0adfc29edd",
+  "scope": "EXPLICIT_AND_AUTOMATIC_FORMS_ACCOUNT_SWITCH_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 5,
+  "specific_tests": 60,
+  "completed_files": {
+    "src/test/role-display-editor.test.tsx": 11,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/automatic-form-current-account.test.tsx": 4,
+    "src/test/attendance-access-current-user.test.tsx": 8,
+    "src/test/role-form-current-account.test.tsx": 4
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/antd-D2Y-tdtC.js": "5e48dd21c7e84deec3e7b6d095e19b389db20f49acbc7c34c350bc0dedea957e",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./index.html": "961ee44a59435f7da035378a2adf8edbc6e3bce0fd52030aa920c08140620b09",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "./assets/index-CbGltHAW.js": "fd0ecaeea95722271a3454ac7b02ac539c5f7c2ba7c5a363f318dae4ac631ac2"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T06:21:41.737328+00:00"
+}
