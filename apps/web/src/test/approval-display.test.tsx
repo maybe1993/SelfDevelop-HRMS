@@ -40,6 +40,7 @@ it.each(['dashboard','portal'])('%s不能核对所需内容时只读展示，不
 
 it.each(['dashboard','portal'])('%s显示可核对的工资明细，再按正常确认提交',async page=>{
   render(view(page));await screen.findByText('9600',{}, {timeout:90000})
+  if(page==='dashboard')expect(screen.getByText('调薪')).toBeInTheDocument()
   expect(screen.getByText('调整后工资（元）')).toBeInTheDocument()
   expect(screen.getByText('手机号')).toBeInTheDocument()
   expect(screen.queryByText('13812348000')).not.toBeInTheDocument()
