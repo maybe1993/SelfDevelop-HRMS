@@ -1,0 +1,66 @@
+{
+  "status": "REPRODUCED",
+  "scope": "UNCHANGED_R3_IMAGE_TRAINING_BASELINE_AND_CROSS_YEAR_ATTENDANCE_COMBINATION_ONLY",
+  "image": "sha256:ce6f460b28c3cecfcd7e1f79a1918143067781e8182be0f32a7a69829e92493f",
+  "mode": "development",
+  "runner_exit": 1,
+  "passed_counts": [
+    "5"
+  ],
+  "failed_cases": [
+    "tests/test_training_write_access.py::test_training_readonly_cannot_write_management_enrollment[own]",
+    "tests/test_training_write_access.py::test_training_readonly_cannot_write_management_enrollment[other]",
+    "tests/test_training_write_access.py::test_training_readonly_cannot_write_management_enrollment[unknown]",
+    "tests/test_training_write_access.py::test_training_writer_scope_and_result_access_remain_separate_from_read",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[permission-enroll]",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[permission-record]",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[scope-enroll]",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[scope-record]",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[disabled-enroll]",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[disabled-record]"
+  ],
+  "error_cases": [],
+  "cases": {
+    "tests/test_training_write_access.py::test_training_readonly_cannot_write_management_enrollment[own]": "FAILED",
+    "tests/test_training_write_access.py::test_training_readonly_cannot_write_management_enrollment[other]": "FAILED",
+    "tests/test_training_write_access.py::test_training_readonly_cannot_write_management_enrollment[unknown]": "FAILED",
+    "tests/test_training_write_access.py::test_training_writer_scope_and_result_access_remain_separate_from_read": "FAILED",
+    "tests/test_training_write_access.py::test_portal_enrollment_uses_own_employee_and_does_not_grant_management_write": "PASSED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[none-enroll]": "PASSED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[none-record]": "PASSED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[permission-enroll]": "FAILED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[permission-record]": "FAILED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[scope-enroll]": "FAILED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[scope-record]": "FAILED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[disabled-enroll]": "FAILED",
+    "tests/test_training_write_access.py::test_training_waiting_writes_recheck_current_role_and_user[disabled-record]": "FAILED",
+    "tests/test_attendance_cross_period_batch.py::test_cross_year_partial_lock_skips_entire_employee_but_recalculates_other_person": "PASSED",
+    "tests/test_attendance_cross_period_batch.py::test_cross_year_missing_schedule_refuses_whole_unlocked_batch_without_touching_any_old_result": "PASSED"
+  },
+  "assertion_status_lines": [
+    "E       assert 201 == 403",
+    "E       assert 201 == 403",
+    "E       assert 404 == 403",
+    "E       assert 403 == 201",
+    "E       assert 201 == 401",
+    "E       assert 200 == 401",
+    "E       assert 201 == 401",
+    "E       assert 200 == 401",
+    "E       assert 201 == 401",
+    "E       assert 200 == 401"
+  ],
+  "new_test_fingerprints": {
+    "test_training_write_access.py": "2e0901214094a822043e755f7a04a0599dd6a1af13512c0f71432bb4c1278b21",
+    "test_attendance_cross_period_batch.py": "2aa27191064c7e91b40174e4a7a9e54a8f6ec36d46385b3a8c872804fcc52cda"
+  },
+  "existing_593_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_acceptance": true,
+  "log_sha256": "b419bfa1865516c451022762be52ecd793720c0b770ff5ae9903b40b45ff6584",
+  "summary_parser_revision": 2,
+  "parser_fix_only": true,
+  "original_summary_sha256": "790ad89626b8fa32558c2673c5dc3be19283a92e18bf7e06188df1a876f17dc9",
+  "test_run_not_repeated": true
+}

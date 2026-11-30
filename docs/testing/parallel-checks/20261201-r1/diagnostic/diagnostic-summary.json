@@ -1,0 +1,15 @@
+{
+  "status": "REPRODUCED",
+  "exit_code": 1,
+  "application_image": "sha256:ce6f460b28c3cecfcd7e1f79a1918143067781e8182be0f32a7a69829e92493f",
+  "application_source_unchanged": true,
+  "only_test_assertion_enriched": true,
+  "mode": "development",
+  "failure_lines": [
+    "E       AssertionError: {'code': 'PAYROLL_ANNUAL_REVIEW_REQUIRED', 'message': '未发年度款的配置月份已过去，请另存计划安排剩余月份'}",
+    "E       assert 409 == 200",
+    "E        +  where 409 = <Response [409 Conflict]>.status_code"
+  ],
+  "log_sha256": "5a42c29312b69a8ee736a91fe0ea78c8b29075422e31baeaac7f4feed5bbe5ad",
+  "not_application_pass": true
+}
