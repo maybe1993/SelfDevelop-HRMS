@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "image": "sha256:b1836f87031d6684d52d75e0b527088edf45aca5c3c545c53e663c2c403214b2",
+  "builder_image": "sha256:b5fd5ea9b7ee6190bc686d7f522d1f0dac271a34f248fedc1d2380afc055963b",
+  "scope": "ANNUAL_PAYROLL_READONLY_DETAILS_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 1,
+  "specific_tests": 4,
+  "completed_files": {
+    "src/test/annual-salary-review.test.tsx": 4
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./index.html": "985aebc2cf60cf11d5a40b17cf37c3e1b834ff9b294d8180909bea347a4da0fc",
+    "./assets/index-C-cBXKto.js": "aa81f4c736fb14b0988996301e7aa8119528dcd80ba153c56eace08a937ef026",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T12:56:09.385039+00:00"
+}

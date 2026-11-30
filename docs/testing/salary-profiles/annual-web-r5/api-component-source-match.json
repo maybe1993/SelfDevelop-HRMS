@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "scope": "SOURCE_MATCH_ONLY",
+  "api_component": "annual-payroll-98cad7f-20261130-r5",
+  "api_image": "sha256:a20c480f1abc3855e83d501f0562586f02d5348bb69323cd93bb1f666941b031",
+  "checked_inputs": 380,
+  "not_a_new_api_test": true
+}
