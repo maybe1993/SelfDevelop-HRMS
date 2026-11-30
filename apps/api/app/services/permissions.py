@@ -41,6 +41,8 @@ class Principal:
     # 数据范围：scope_type -> 部门 id 集合（self/dept 时为目标部门）
     scopes: tuple[tuple[str, frozenset[int]], ...] = ()
     field_visibility: tuple[tuple[str, str, str], ...] = ()
+    # 实际登录请求带版本；纯判定用的受信任主体可不带。
+    session_version: int | None = None
 
     def has_permission(self, code: str) -> bool:
         if self.is_super:

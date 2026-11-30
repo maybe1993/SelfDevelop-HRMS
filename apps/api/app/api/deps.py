@@ -68,6 +68,7 @@ async def get_current_principal(request: Request, db: AsyncSession = Depends(get
             (scope, frozenset(ids)) for scope, ids in (sess.get("scopes") or {}).items()
         ),
         field_visibility=policy_pairs(sess.get('field_visibility', {})),
+        session_version=sess['session_version'],
     )
 
 

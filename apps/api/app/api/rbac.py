@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound, Unauthenticated
 from app.api.auth import ApiError
 from app.core.cache import get_redis
 from app.core.security import hash_password
@@ -104,6 +104,20 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_.@-]{2,64}$")
 def _require_rbac(principal: CurrentPrincipal) -> None:
     if not principal.has_permission("system:rbac"):
         raise Forbidden("system:rbac")
+
+
+async def _lock_rbac_write(db: AsyncSession, principal: CurrentPrincipal) -> None:
+    """全部账号/角色写入先排队，再锁各记录，避免角色和账号互相等待。
+
+    同一数据库的事务锁会在提交或回滚后自动释放；等待后再核对登录，
+    不能让等待期间已失效的旧登录继续保存。
+    """
+    await db.execute(text('SELECT pg_advisory_xact_lock(1796040601)'))
+    if principal.session_version is not None:
+        version = await db.scalar(select(User.session_version).where(
+            User.id == principal.user_id, User.status == 'active'))
+        if version != principal.session_version:
+            raise Unauthenticated()
 
 
 async def _ensure_permission_rows(db: AsyncSession, codes: set[str]) -> None:
@@ -222,6 +236,7 @@ async def create_role(
 ) -> dict:
     """新增角色（非超管），可带初始权限集与数据范围。"""
     _require_rbac(principal)
+    await _lock_rbac_write(db, principal)
     if payload.data_scope_type not in VALID_DATA_SCOPES:
         raise NotFound(f"数据范围「{payload.data_scope_type}」无效，应为 {sorted(VALID_DATA_SCOPES)}")
     exists = (await db.execute(select(Role).where(Role.code == payload.code))).scalar_one_or_none()
@@ -267,6 +282,7 @@ async def update_role(
 ) -> dict:
     """改名/描述/数据范围/启停。超级管理员角色拒绝写。"""
     _require_rbac(principal)
+    await _lock_rbac_write(db, principal)
     role = (await db.execute(select(Role).where(Role.id == role_id).with_for_update()
                              .execution_options(populate_existing=True))).scalar_one_or_none()
     if role is None:
@@ -338,7 +354,9 @@ async def grant_role_permissions(
     目录外权限码拒绝——防手滑写错码导致角色静默失权。
     """
     _require_rbac(principal)
-    role = await db.get(Role, role_id)
+    await _lock_rbac_write(db, principal)
+    role = (await db.execute(select(Role).where(Role.id == role_id).with_for_update()
+                             .execution_options(populate_existing=True))).scalar_one_or_none()
     if role is None:
         raise NotFound("角色不存在")
     if role.is_super:
@@ -461,6 +479,7 @@ async def create_user(
 ) -> dict:
     """建号：初始密码由管理员给，首登强制改密。"""
     _require_rbac(principal)
+    await _lock_rbac_write(db, principal)
     if not USERNAME_RE.match(payload.username):
         raise NotFound("用户名只允许字母/数字/_ . @ -，长度 2-64")
     exists = (await db.execute(
@@ -506,6 +525,7 @@ async def update_user(
 ) -> dict:
     """改显示名/关联员工/分配角色/重置密码/启停。"""
     _require_rbac(principal)
+    await _lock_rbac_write(db, principal)
     user = (await db.execute(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if user is None:
         raise NotFound("账号不存在")
@@ -575,6 +595,7 @@ async def match_employee_accounts(
     已有账号的员工跳过；重复执行幂等。
     """
     _require_rbac(principal)
+    await _lock_rbac_write(db, principal)
     roles = (await db.execute(select(Role).where(Role.id.in_(payload.role_ids)))).scalars().all() if payload.role_ids else []
     if len(roles) != len(set(payload.role_ids)) or any(r.status != "active" for r in roles):
         raise NotFound("存在无效或已停用的角色，请重新选择")
