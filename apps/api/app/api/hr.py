@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
 from app.core.employment_dates import employment_day
+from app.core.login_access import current_login
 from app.api.deps import (
     CurrentPrincipal,
     DbSession,
@@ -737,13 +738,21 @@ async def list_contracts(
 
 @router.put("/hr/contracts/{contract_id}", response_model=dict)
 async def update_contract(
-    contract_id: int, payload: ContractUpdate,
+    contract_id: int, payload: ContractUpdate, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """修改合同（期限/性质/签订信息/备注）。已解除的合同不允许再改期限。"""
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
 
+    access = await employee_access(db, principal)
+    c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
+    from app.services.attendance_freshness import lock_employees
+    await lock_employees(db, [c.employee_id], no_key=True)
+    await db.scalar(select(Contract).where(Contract.id == contract_id)
+        .with_for_update().execution_options(populate_existing=True))
+    # 业务等待结束后再复核账号；同时按当前人员关系重新检查这份合同。
+    await current_login(request, db, lock=True)
     access = await employee_access(db, principal)
     c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
 

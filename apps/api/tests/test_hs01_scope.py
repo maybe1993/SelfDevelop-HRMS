@@ -312,7 +312,12 @@ async def test_custom_role_selection_roundtrip_and_invalid_change_is_atomic(samp
 
 
 @pytest.mark.asyncio
-async def test_allowed_profile_and_contract_writes_still_work(sample):
+async def test_allowed_profile_and_contract_writes_still_work(sample,monkeypatch):
+    # 本样本覆盖身份依赖，只核对部门范围；合同真实登录和等待收权
+    # 由 test_contract_waiting_access 的独立 accounts 夹具验证。
+    import app.api.hr as hr_api
+    async def trusted_scope_identity(*args,**kwargs):return None
+    monkeypatch.setattr(hr_api,'current_login',trusted_scope_identity)
     s=sample;s.set_scope('dept')
     r=await s.client.put(f'/api/v1/hr/employees/{s.people[1].id}/profile',json={'phone':'13800000000'})
     assert r.status_code==200,r.text

@@ -228,11 +228,14 @@ class QuestionUpdate(BaseModel):
 
 @router.put("/training/courses/{course_id}", response_model=dict)
 async def update_course(
-    course_id: int, payload: CourseUpdate, db: DbSession, principal: CurrentPrincipal,
+    course_id: int, payload: CourseUpdate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
-    c = await db.get(TrainingCourse, course_id)
+    # 等其他经办对同一课程的保存完成后，再核对本次登录是否仍有维护许可。
+    c = await db.scalar(select(TrainingCourse).where(TrainingCourse.id == course_id)
+        .with_for_update().execution_options(populate_existing=True))
+    await current_login(request, db, lock=True)
     if c is None:
         raise NotFound("课程不存在")
     if payload.name is not None:
@@ -277,11 +280,13 @@ async def delete_course(
 
 @router.put("/training/plans/{plan_id}", response_model=dict)
 async def update_plan(
-    plan_id: int, payload: PlanUpdate, db: DbSession, principal: CurrentPrincipal,
+    plan_id: int, payload: PlanUpdate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
-    p = await db.get(TrainingPlan, plan_id)
+    p = await db.scalar(select(TrainingPlan).where(TrainingPlan.id == plan_id)
+        .with_for_update().execution_options(populate_existing=True))
+    await current_login(request, db, lock=True)
     if p is None:
         raise NotFound("培训计划不存在")
     if payload.title is not None:
