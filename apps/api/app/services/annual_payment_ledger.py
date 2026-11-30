@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from app.core.config import get_settings
 from app.models.annual_payment import AnnualPayrollRecord
-from app.models.payroll import PayrollDetail
+from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.system import Employee
 from app.services.annual_payment_projection import AnnualPaymentError, settle_deductions, _amount
 
@@ -55,16 +55,18 @@ async def history(db, employee_id, year):
     if type(year) is not int or not 1900<=year<=9998:
         raise AnnualPaymentError('年度款的工资年份无效')
     # 年度款按年统计，待扣款按员工连续结转，不能到一月就清空。
-    rows=(await db.execute(select(AnnualPayrollRecord,PayrollDetail).join(PayrollDetail,PayrollDetail.id==AnnualPayrollRecord.detail_id)
+    rows=(await db.execute(select(AnnualPayrollRecord,PayrollDetail,PayrollTask).join(PayrollDetail,PayrollDetail.id==AnnualPayrollRecord.detail_id)
+        .join(PayrollTask,PayrollTask.id==PayrollDetail.task_id)
         .where(AnnualPayrollRecord.employee_id==employee_id)
         .order_by(AnnualPayrollRecord.period).execution_options(populate_existing=True))).all()
     carry=Decimal(0);paid=Decimal(0);versions=[]
-    for row,detail in rows:
+    for row,detail,task in rows:
         check_basis(row.basis)
         proof=row.basis
         if (row.digest!=proof['digest'] or row.employee_id!=detail.employee_id or row.period!=detail.period
                 or proof['employee_id']!=employee_id or proof['period']!=row.period
                 or detail.status not in ('locked','adjusted') or detail.annual_payroll_basis!=proof
+                or task.status!='locked' or task.period!=detail.period
                 or Decimal(proof['concentrated_amount'])!=row.concentrated_amount
                 or Decimal(proof['incurred_deductions'])!=row.incurred_deductions
                 or Decimal(proof['settlement']['applied'])!=row.applied_deductions
@@ -74,7 +76,7 @@ async def history(db, employee_id, year):
         carry=row.carry_balance
         if row.period.startswith(f'{year:04d}-'):paid+=row.concentrated_amount
         versions.append(dict(id=row.id,period=row.period,digest=row.digest))
-    return dict(rows=[row for row,_ in rows],paid=paid,carry=carry,previous=versions)
+    return dict(rows=[row for row,_,_ in rows],paid=paid,carry=carry,previous=versions)
 
 
 async def record(db, detail, proof, actor_id):
@@ -84,6 +86,9 @@ async def record(db, detail, proof, actor_id):
         raise AnnualPaymentError('只有与本次依据一致的锁定工资才能登记年度款')
     if detail.employee_id!=proof['employee_id'] or detail.period!=proof['period']:
         raise AnnualPaymentError('年度款与工资的员工或月份不一致')
+    task=await db.get(PayrollTask,detail.task_id)
+    if task is None or task.status!='locked' or task.period!=detail.period:
+        raise AnnualPaymentError('工资任务尚未锁定或月份不一致，不能登记年度款')
     await db.execute(select(Employee.id).where(Employee.id==detail.employee_id).with_for_update())
     state=await history(db,detail.employee_id,checked_period(detail.period))
     existing=next((r for r in state['rows'] if r.period==detail.period),None)

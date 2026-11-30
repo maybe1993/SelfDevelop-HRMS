@@ -37,6 +37,7 @@ async def detail(db,s,index=0):
 
 async def locked_record(db,s,p,index=0):
     d=await detail(db,s,index);d.status='locked';d.annual_payroll_basis=p
+    task=await db.get(PayrollTask,d.task_id);task.status='locked'
     return await record(db,d,p,s.aid)
 
 
