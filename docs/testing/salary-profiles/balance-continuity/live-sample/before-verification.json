@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "LIVE_SYNTHETIC_NORMAL_PAYROLL_PARTIAL_SAMPLE_PREPARATION_ONLY",
+  "original_109_tables_603_rows_and_prior_native_fixture_preserved": true,
+  "new_employee": 1,
+  "no_new_account_or_role": true,
+  "normal_salary_plan_and_scheme_apis": true,
+  "normal_attendance_and_payroll_apis": true,
+  "locked_periods": [
+    "2026-11",
+    "2026-12"
+  ],
+  "gross_each_period": [
+    "0.00",
+    "200.00"
+  ],
+  "carry_each_period": [
+    "600.00",
+    "1000.00"
+  ],
+  "old_counter_display_zero_despite_200_collected_reproduced": true,
+  "january_inputs_prepared_not_calculated": true,
+  "formal_not_changed": true,
+  "no_payslip_issued": true,
+  "not_application_fix_or_full_business_acceptance": true
+}

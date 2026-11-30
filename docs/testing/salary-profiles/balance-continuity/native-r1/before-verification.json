@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scope": "PRE_NATIVE_COMPLETE_CURRENT_DATA_FINGERPRINT_BASELINE_ONLY",
+  "tables": 109,
+  "rows": 1054,
+  "excluded_login_fields": [
+    "last_login_at",
+    "updated_at"
+  ],
+  "not_native_acceptance": true,
+  "formal_not_changed": true
+}

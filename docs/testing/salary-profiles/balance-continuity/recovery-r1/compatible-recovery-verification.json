@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_SAME_COMPATIBLE_COMPONENT_RECOVERY_ONLY",
+  "formal_not_changed": true,
+  "not_old_version_rollback": true,
+  "full_web_not_yet_passed": true,
+  "full_api_not_yet_passed": true,
+  "stopped_entry_status": 0,
+  "recovered_entry_status": 200,
+  "api_image": "sha256:43c3423fb68f2f282bc37c13347c64f32f37b1179376130644c24a176ab229e6",
+  "web_image": "sha256:4a973073feae3407bc336542600e00b87d128b9829a2b9cc0c95ce4f63dd5091",
+  "both_actual_start_times_changed": true,
+  "component_images_and_environment_unchanged": true,
+  "tables_unchanged": 109,
+  "login_timestamps_excluded": true,
+  "pre_restart_session_verified_after_restart": true,
+  "hidden_nonempty_personnel_fields_preserved": true,
+  "self_scope_preserved": true,
+  "no_database_downgrade": true,
+  "synthetic_components_running": true
+}

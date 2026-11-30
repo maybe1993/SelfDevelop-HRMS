@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "scope": "POST_NATIVE_ALL_CURRENT_ROWS_AND_TAX_SOURCE_READ_ONLY_VERIFICATION",
+  "tables": 109,
+  "rows": 1054,
+  "all_current_rows_and_fields_equal": true,
+  "original_accounts_roles_passwords_and_all_owned_fixtures_preserved": true,
+  "only_login_derived_timestamps_excluded": [
+    "last_login_at",
+    "updated_at"
+  ],
+  "no_application_writes_during_native": true,
+  "tax_source_verification": {
+    "status": "PASS",
+    "prior_year_contributions_not_deducted_again_in_new_tax_year": true,
+    "current_january_personal_contribution_deduction_only_600": true,
+    "paid_and_tax_ledgers_separate_by_year": true,
+    "source_signatures_and_order_valid": true,
+    "monetary_totals_checked_with_decimal": true
+  },
+  "formal_not_changed": true,
+  "not_full_business_or_system_acceptance": true
+}

@@ -1,0 +1,69 @@
+{
+  "status": "PASS",
+  "scope": "NATIVE_SAFARI_SYNTHETIC_CONTINUITY_ADMIN_AND_E002_READBACK",
+  "api_component": "balance-continuity-api-dd9f3fe-20261130-r1",
+  "web_component": "balance-continuity-web-dd9f3fe-20261130-r1",
+  "checks": [
+    {
+      "check": "跨年余额及已结清来源保持可见",
+      "result": "PASS",
+      "evidence": [
+        "2026-11两项已扣回100和500，2026-12两项已扣回100和500",
+        "4项结清行保留，工资扣回累计1200",
+        "2027-01剩余400、后续扣回0；在职员工新增核定停用"
+      ]
+    },
+    {
+      "check": "原核定减免归还及原因保留",
+      "result": "PASS",
+      "evidence": [
+        "BAL1130剩余及待收回各100",
+        "减免66.67、实际归还100、工资扣回0",
+        "原三条记录、月份及凭据均保留"
+      ]
+    },
+    {
+      "check": "金额及处理月份完整显示",
+      "result": "PASS",
+      "evidence": [
+        "金额和月份各有完整中文标签",
+        "金额、月份输入框占满表单宽度，提示完整可读",
+        "打开表单后取消，未新增核定"
+      ]
+    },
+    {
+      "check": "E002原申请状态与员工入口保留",
+      "result": "PASS",
+      "evidence": [
+        "原调薪申请分别已撤回、已通过",
+        "员工无薪资管理菜单",
+        "未发起或审批任何申请"
+      ]
+    },
+    {
+      "check": "E002原已发工资条和中文说明保留",
+      "result": "PASS",
+      "evidence": [
+        "2026-12应发22350.69、个税520.52、实发21830.17",
+        "计件600.69及已审核明细保留",
+        "2026-11列表原数值保留，未确认收到或发放工资条"
+      ]
+    },
+    {
+      "check": "E002直达薪资档案被拒绝",
+      "result": "PASS",
+      "evidence": [
+        "准确管理页面地址显示无权访问",
+        "提示需要薪资管理查看权限",
+        "未出现管理表单或他人员工资料"
+      ]
+    }
+  ],
+  "original_e002_account_used": true,
+  "browser_refreshed_to_new_web": true,
+  "application_writes_submitted": 0,
+  "admin_and_employee_test_logins_logged_out": true,
+  "password_save_update_declined": true,
+  "formal_not_changed": true,
+  "not_full_system_acceptance": true
+}
