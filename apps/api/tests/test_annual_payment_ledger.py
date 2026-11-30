@@ -97,6 +97,24 @@ async def test_carry_continues_across_months_and_changed_record_is_rejected(ledg
 
 
 @pytest.mark.asyncio
+async def test_carry_crosses_year_but_paid_amounts_stay_in_each_year(ledger_state):
+    s=ledger_state
+    async with s.factory() as db:
+        p=proof(s,concentrated_amount=D('100'),available_pay=D(0),incurred=D('450'))
+        await locked_record(db,s,p);await db.commit()
+        state=await history(db,s.eid,2027)
+        assert state['carry']==450 and state['paid']==0 and len(state['rows'])==1
+        task=PayrollTask(period='2027-01',scheme_id=s.schemes[0],status='locked',rule_version='v1',idempotency_key=uuid4().hex)
+        db.add(task);await db.flush()
+        p2=proof(s,'2027-01',concentrated_amount=D('1000'),available_pay=D('1000'),incurred=D(0),prior_carry=state['carry'],previous=state['previous'])
+        d=PayrollDetail(task_id=task.id,employee_id=s.eid,period='2027-01',status='locked',annual_payroll_basis=p2)
+        db.add(d);await db.flush();await record(db,d,p2,s.aid);await db.commit()
+        assert (await history(db,s.eid,2027))['paid']==1000
+        assert (await history(db,s.eid,2026))['paid']==100
+        assert (await history(db,s.eid,2027))['carry']==0
+
+
+@pytest.mark.asyncio
 async def test_two_transactions_really_wait_then_only_one_records(ledger_state):
     s=ledger_state;p=proof(s)
     blocker=s.factory();await blocker.begin()

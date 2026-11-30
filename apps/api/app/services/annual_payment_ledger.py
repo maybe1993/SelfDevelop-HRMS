@@ -52,8 +52,11 @@ def check_basis(proof):
 
 
 async def history(db, employee_id, year):
+    if type(year) is not int or not 1900<=year<=9998:
+        raise AnnualPaymentError('年度款的工资年份无效')
+    # 年度款按年统计，待扣款按员工连续结转，不能到一月就清空。
     rows=(await db.execute(select(AnnualPayrollRecord,PayrollDetail).join(PayrollDetail,PayrollDetail.id==AnnualPayrollRecord.detail_id)
-        .where(AnnualPayrollRecord.employee_id==employee_id,AnnualPayrollRecord.period.startswith(f'{year:04d}-'))
+        .where(AnnualPayrollRecord.employee_id==employee_id)
         .order_by(AnnualPayrollRecord.period).execution_options(populate_existing=True))).all()
     carry=Decimal(0);paid=Decimal(0);versions=[]
     for row,detail in rows:
@@ -68,7 +71,8 @@ async def history(db, employee_id, year):
                 or Decimal(proof['settlement']['carry'])!=row.carry_balance
                 or Decimal(proof['prior_carry'])!=carry or proof['previous']!=versions):
             raise AnnualPaymentError('年度发放和待扣款记录无法连续核对，请先核对原锁定工资')
-        carry=row.carry_balance;paid+=row.concentrated_amount
+        carry=row.carry_balance
+        if row.period.startswith(f'{year:04d}-'):paid+=row.concentrated_amount
         versions.append(dict(id=row.id,period=row.period,digest=row.digest))
     return dict(rows=[row for row,_ in rows],paid=paid,carry=carry,previous=versions)
 
