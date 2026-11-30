@@ -5,6 +5,7 @@ import { App as AntApp, ConfigProvider, theme } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import App from './App'
 import './index.css'
+import './utils/date-locale'
 
 // 中文界面（IDEA.md：默认简体中文）
 // locale 与主题统一在此配置，避免各页面重复设置
