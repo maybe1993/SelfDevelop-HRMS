@@ -146,3 +146,49 @@ it('明确无需收回的记录不标成已经收款，未采用前可作废重�
   expect(screen.getByRole('button', { name: '登记年度实际归还' })).toBeDisabled()
   expect(screen.getByRole('button', { name: '作废未采用登记' })).toBeEnabled()
 })
+
+const recheckResult = () => {
+  const value = result(), b = value.books[0], { already_registered: _, ...basis } = candidate()
+  b.recheck_basis = basis; b.source_changed = true; value.payroll_integration = true
+  b.state.version = 1; b.state.events = [{ id: 'receipt', action: 'receipt', amount: '60.00', period: `${year}-12`, reason: '已核对收款', reference: '实际收款凭据' }]
+  b.state.balance.received = '60.00'; b.state.balance.remaining = '10.00'
+  return value
+}
+it('来源变化且已收款后可重新核定，先显示待退差额，再保存核定而非伪造工资退款', async () => {
+  vi.mocked(api.get).mockResolvedValue(recheckResult() as never)
+  render(page()); await screen.findByText('原工资或任职依据已变化，继续收款前须重新核对。')
+  const box = await dialog('重新核定收回及待退款')
+  fireEvent.change(within(box).getByRole('spinbutton', { name: '年度收回处理金额' }), { target: { value: '40' } })
+  await within(box).findByText('本次核定后待退20.00元，将计入后续未锁定工资；实际退还以工资锁定记录为准。原收款和已锁定工资保留。')
+  fireEvent.change(within(box).getByRole('textbox', { name: '年度金额核对依据' }), { target: { value: '补齐原工资资料，分别核对税款和缴费后确认40元' } }); common(box)
+  fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/annual-recoveries/11/31/recheck', expect.objectContaining({ receivable_amount: '40', verification_basis: '补齐原工资资料，分别核对税款和缴费后确认40元' })))
+  const sent = vi.mocked(api.post).mock.calls[0][1]
+  expect(sent).not.toHaveProperty('action'); expect(sent).not.toHaveProperty('basis'); expect(sent).not.toHaveProperty('annual_paid')
+})
+it('重新核定入口服从只读和金额显示设置，旧响应不能恢复入口', async () => {
+  vi.mocked(api.get).mockResolvedValue(recheckResult() as never)
+  const view = render(page(who(['payroll:read']))); await screen.findByText('税款、个人缴费已经分别核对')
+  expect(screen.queryByRole('button', { name: '重新核定收回及待退款' })).not.toBeInTheDocument()
+  view.rerender(page(who(undefined, false)))
+  await screen.findByText('当前角色的年度收回金额和核对说明已隐藏。')
+  expect(screen.queryByRole('button', { name: '重新核定收回及待退款' })).not.toBeInTheDocument(); expect(api.post).not.toHaveBeenCalled()
+})
+it('重新核定仍可明确填0元，但缺少税费核对依据不能保存', async () => {
+  vi.mocked(api.get).mockResolvedValue(recheckResult() as never)
+  render(page()); await screen.findByText('税款、个人缴费已经分别核对'); const box = await dialog('重新核定收回及待退款')
+  fireEvent.change(within(box).getByRole('spinbutton', { name: '年度收回处理金额' }), { target: { value: '0' } }); common(box)
+  fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
+  await screen.findByText('请填写处理月份、原因和有效金额；核定需选原月份并填写核对依据，实际归还须填收款凭据。'); expect(api.post).not.toHaveBeenCalled()
+  fireEvent.change(within(box).getByRole('textbox', { name: '年度金额核对依据' }), { target: { value: '补齐资料确认无需收回，原收款在以后工资中退还' } })
+  fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/annual-recoveries/11/31/recheck', expect.objectContaining({ receivable_amount: '0' })))
+})
+it('退款记录缺少重新核定依据或混入其他原工资时暂停读取', async () => {
+  const value = recheckResult(); value.books[0].state.format = 'annual-recovery-recheck-v1'
+  vi.mocked(api.get).mockResolvedValue(value as never)
+  await expect(loadRecoveries(11, year)).rejects.toThrow('重新核定或待退金额未读完整，请重新读取。')
+  const other = recheckResult(); other.books[0].recheck_basis!.source_id = 'different-wage'
+  vi.mocked(api.get).mockResolvedValue(other as never)
+  await expect(loadRecoveries(11, year)).rejects.toThrow('重新核定或待退金额未读完整，请重新读取。')
+})

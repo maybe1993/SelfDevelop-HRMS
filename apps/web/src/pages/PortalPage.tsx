@@ -1403,8 +1403,8 @@ function PortalContent() {
                 { title: '项目', dataIndex: 'name', width: 100 },
                 { title: '金额', dataIndex: 'amount', width: 100,
                   render: (v: string, r) => (
-                    <span style={{ color: r.item_type === 'deduction' ? '#cf1322' : undefined }}>
-                      {r.item_type === 'deduction' ? '-' : ''}¥ {fmtMoney(v)}
+                    <span style={{ color: r.item_type === 'deduction' && !v.startsWith('-') ? '#cf1322' : undefined }}>
+                      {r.item_type === 'deduction' ? v.startsWith('-') ? '+' : '-' : ''}¥ {fmtMoney(r.item_type === 'deduction' && v.startsWith('-') ? v.slice(1) : v)}
                     </span>
                   ) },
                 { title: '公式', dataIndex: 'formula',

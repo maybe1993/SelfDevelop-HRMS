@@ -57,3 +57,29 @@ it('员工本人打开已发工资条时，新增扣回公式显示中文且不�
   expect(screen.queryByText('annual_overpayment_repayment')).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
 })
+
+it('退还金额与年度扣回分列，旧工资没有退款时不补造零额', () => {
+  const value = { ...data(), annual_refund_total: '20.00', annual_refund_remaining: '0.00', annual_refunds: [{ original_period: '2026-11', amount: '20.00', refund_after: '0.00' }] }
+  const view = render(page(value)); expect(screen.getByText('年度多收款本期退还')).toBeInTheDocument()
+  expect(screen.getByText('年度款剩余待退')).toBeInTheDocument(); expect(screen.getByText('退还对应原月份')).toBeInTheDocument()
+  view.rerender(page(data())); expect(screen.queryByText('年度多收款本期退还')).not.toBeInTheDocument()
+})
+it('员工工资条退还以增加实发的中文项目显示，不出现双重负号或确认收到', async () => {
+  const slip = { payslip_id: 31, detail_id: 21, period: '2026-12', status: 'locked', issued_at: '2026-12-01T00:00:00Z', acknowledged: false,
+    gross_pay: '2000.00', si_employee: '600.00', hf_employee: '0.00', tax: '0.00', net_pay: '1020.00', final_net_pay: '1020.00' }
+  vi.spyOn(api, 'get').mockImplementation(async path => {
+    if (path === '/v1/payroll/my/payslips') return [slip] as never
+    if (path === '/v1/payroll/my/payslips/21') return { ...slip, annual_explanation: { ...data(), annual_refund_total: '20.00', annual_refund_remaining: '0.00' }, items: [
+      { code: 'REFUND', name: '年度多收款本期退还', amount: '-20.00', item_type: 'deduction', formula: '-annual_recovery_refund' },
+    ], adjustments: [] } as never
+    if (path.includes('/attendance/summary')) return { period: '2026-12', summary: { worked_days: 0, absent_days: 0, missing_punch_days: 0, late_minutes: 0, early_leave_minutes: 0, ot_hours: 0 }, days: [] } as never
+    return (path.includes('/capabilities') ? { items: [] } : []) as never
+  })
+  vi.spyOn(api, 'post').mockResolvedValue({} as never)
+  render(<ConfigProvider locale={zhCN}><App><PortalPage user={{ user_id: 9, username: '合成员工', employee_id: 3, roles: ['custom'], permissions: ['portal:access'], field_visibility: {} }} /></App></ConfigProvider>)
+  fireEvent.click(await screen.findByRole('tab', { name: '工资条' })); fireEvent.click(await screen.findByRole('button', { name: /明\s*细/ }))
+  await screen.findByText('+¥ 20.00')
+  expect(screen.getAllByText('年度多收款本期退还').length).toBeGreaterThanOrEqual(2)
+  expect(screen.queryByText('annual_recovery_refund')).not.toBeInTheDocument(); expect(screen.queryByText('-¥ -20.00')).not.toBeInTheDocument()
+  expect(api.post).not.toHaveBeenCalled()
+})
