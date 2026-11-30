@@ -1,4 +1,5 @@
-import { App } from 'antd'
+import { App, ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import RbacPage from '../pages/RbacPage'
@@ -14,7 +15,7 @@ const catalog=[
  {code:'payroll:view_amount',name:'工资金额',contexts:{payroll:'工资页面',approval:'审批表单'},modes:['hidden','visible']},
  {code:'employee:view_contact',name:'联系方式',contexts:{personnel:'人员资料'},modes:['hidden','masked','visible']},
 ]
-const view=(who:CurrentUser=admin)=><App><RbacPage user={who}/></App>
+const view=(who:CurrentUser=admin)=><ConfigProvider locale={zhCN}><App><RbacPage user={who}/></App></ConfigProvider>
 beforeEach(()=>{
  policy=JSON.parse(JSON.stringify(original));failCatalog=false;showAccount=false;roleToken='a'.repeat(64)
  vi.spyOn(api,'get').mockImplementation(async path=>{
@@ -79,11 +80,11 @@ it('撤去角色维护权限立即关闭旧显示表单，恢复后不自动打�
 
 it('功能和范围旧表单拒绝后，必须明确重新读取角色才采用新设置',async()=>{
  vi.mocked(api.patch).mockRejectedValueOnce(new Error('角色设置已变化或未读完整，请重新读取后核对再保存'))
- render(view());fireEvent.click(await screen.findByRole('button',{name:/^保\s*存$/},{timeout:90000}))
+ render(view());fireEvent.click(await screen.findByRole('button',{name:/保\s*存$/},{timeout:90000}))
  await waitFor(()=>expect(api.patch).toHaveBeenCalledWith('/v1/rbac/roles/3',expect.objectContaining({expected_configuration_token:'a'.repeat(64)})),{timeout:90000})
  await screen.findByText('角色设置已变化或未读完整，请重新读取后核对再保存',{}, {timeout:90000})
  roleToken='b'.repeat(64);fireEvent.click(screen.getByRole('button',{name:/重新读取角色/}))
- fireEvent.click(await screen.findByRole('button',{name:/^保\s*存$/},{timeout:90000}))
+ fireEvent.click(await screen.findByRole('button',{name:/保\s*存$/},{timeout:90000}))
  await waitFor(()=>expect(api.patch).toHaveBeenLastCalledWith('/v1/rbac/roles/3',expect.objectContaining({expected_configuration_token:'b'.repeat(64)})),{timeout:90000})
 })
 
@@ -99,14 +100,14 @@ it('修改账号时重新读取账号，保持原角色，仅清除员工关联�
  const employee=within(dialog).getByRole('combobox',{name:'关联员工'}).closest('.ant-select')!
  const clear=employee.querySelector('.ant-select-clear');expect(clear).not.toBeNull()
  fireEvent.mouseDown(clear!);fireEvent.click(clear!)
- fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))
+ fireEvent.click(within(dialog).getByRole('button',{name:/保\s*存$/}))
  await waitFor(()=>expect(api.patch).toHaveBeenCalledWith('/v1/rbac/users/8',expect.objectContaining({
   expected_configuration_token:'c'.repeat(64),employee_id:null,clear_employee:true})),{timeout:90000})
  expect(vi.mocked(api.patch).mock.calls[0]![1]).not.toHaveProperty('role_ids')
 })
 it('账号已被别人修改时显示核对提示，不自动重新提交旧表单',async()=>{
  vi.mocked(api.patch).mockRejectedValue(new Error('账号设置已变化或未读完整，请重新打开后核对再保存'))
- const dialog=await openAccount();fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))
+ const dialog=await openAccount();fireEvent.click(within(dialog).getByRole('button',{name:/保\s*存$/}))
  await screen.findByText('账号设置已变化或未读完整，请重新打开后核对再保存',{}, {timeout:90000})
  expect(api.patch).toHaveBeenCalledTimes(1);expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
