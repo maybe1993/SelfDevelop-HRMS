@@ -67,3 +67,16 @@ it('当前页超出最新总数时重新读取实际末页，不误报没有申�
  vi.mocked(portalApi.myRequestsPage).mockImplementation(async n=>page(n,1,'剩余申请'))
  fireEvent.click(screen.getByRole('button',{name:/刷新/}));await screen.findByText('剩余申请1');expect(vi.mocked(portalApi.myRequestsPage).mock.calls.at(-1)).toEqual([1])
 })
+
+it('人事和薪资类申请显示具体中文类型，空标题也能分辨申请用途',async()=>{
+ const kinds=['regular','transfer','resign','contract','salary_adjust','si_change','training']
+ vi.mocked(portalApi.myRequestsPage).mockResolvedValueOnce({total:kinds.length,page:1,page_size:50,
+  items:kinds.map((business_type,i)=>({instance_id:500+i,business_type,title:'',status:'withdrawn',submitted_at:null}))})
+ await open();await screen.findByText('调薪申请')
+ for(const label of ['转正','调动','离职','合同','调薪','参保变更','培训']){
+  expect(screen.getByText(label,{selector:'.ant-table-cell'})).toBeInTheDocument()
+  expect(screen.getByText(`${label}申请`)).toBeInTheDocument()
+ }
+ expect(screen.queryByText('其他申请')).not.toBeInTheDocument()
+ expect(screen.queryByText('salary_adjust')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+})
