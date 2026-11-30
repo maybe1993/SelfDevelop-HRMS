@@ -8,11 +8,12 @@ import { ErrorState, PageHeader } from '../components/States'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { useCurrentPage } from '../utils/use-current-page'
 import AnnualPaymentPlans from '../components/AnnualPaymentPlans'
+import AnnualBalanceReview from '../components/AnnualBalanceReview'
 
 interface Values { effective_from: Dayjs; monthly_salary?: string | null; annual_salary?: string | null; annual_payout_mode: string; monthly_payout_ratio: string }
 const modes: Record<string, string> = { monthly: '年薪全额按月发放', bimonthly: '年薪按比例月发，余额另行发放', quarterly: '年薪按自选月份集中发放' }
 export default function SalaryProfilesPage({ user }: { user?: CurrentUser | null }) {
-  return <RoleAccessProvider user={user} read="payroll:read" permission="salary:write" writeField={{ code: 'payroll:view_amount', context: 'payroll' }}>
+  return <RoleAccessProvider user={user} read="payroll:read" permission="salary:write" writeField={{ code: 'payroll:view_amount', context: 'payroll', permissions: ['salary:write', 'payroll:adjust'] }}>
     <SalaryProfilesContent />
   </RoleAccessProvider>
 }
@@ -26,6 +27,7 @@ function SalaryProfilesContent() {
   const [token, setToken] = useState(''), [formError, setFormError] = useState<unknown>(null), [form] = Form.useForm<Values>()
   const serial = useRef(0), [peopleReload, setPeopleReload] = useState(0)
   const [annualOpen, setAnnualOpen] = useState(false)
+  const [balanceOpen, setBalanceOpen] = useState(false)
   useEffect(() => {
     let current = true
     setPeople([]); setPeopleLoading(true); setPeopleError(null); setEmployee(undefined)
@@ -83,6 +85,7 @@ function SalaryProfilesContent() {
         disabled={peopleLoading || busy || preparing} value={employee} onChange={setEmployee} options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))} />
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setReload(n => n + 1)}>重新读取</Button>
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setAnnualOpen(n => !n)}>年度发放计划</Button>
+        <Button disabled={!employee || loading || busy || preparing} onClick={() => setBalanceOpen(n => !n)}>核定离职待扣款</Button>
         <RoleButton type="primary" disabled={!employee || loading || !!error || busy || preparing} onClick={() => void start()}>新增薪资档案</RoleButton>
       </Space>
       {error ? <ErrorState error={error} onRetry={() => setReload(n => n + 1)} /> : <Table rowKey="id" loading={loading} dataSource={rows} pagination={{ pageSize: 20 }}
@@ -96,6 +99,7 @@ function SalaryProfilesContent() {
         ]} />}
     </Card>}
     {annualOpen && employee && <AnnualPaymentPlans key={employee} employee={employee} />}
+    {balanceOpen && employee && <AnnualBalanceReview key={employee} employee={employee} />}
     <RoleModal title="另存薪资档案" open={open} confirmLoading={busy} onCancel={close} onOk={() => void save()} okText="另存新档案"
       cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy} okButtonProps={{ disabled: preparing || !token || busy }} destroyOnClose>
       <Alert type="info" showIcon message="保存会新增一份档案。工资试算按生效日期选择适用档案；月薪大于0时优先采用月薪，否则按年薪设置折算。已锁定工资不会被覆盖。" />
