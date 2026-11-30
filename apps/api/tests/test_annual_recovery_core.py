@@ -8,9 +8,9 @@ from app.services.annual_recovery_allocation import allocate
 
 
 def book(key='claim1', original='2026-11', amount='700.00', employee=11):
-    value = candidate(employee, 2026, '1000', '2000', 'a'*64)
+    value = candidate(employee, 2026, '1000', '2000', 'a'*64, source_id='wage:'+key, source_overpayment='1000.00', original_period=original)
     return register(value, expected_source_revision='a'*64, receivable_amount=amount,
-        original_period=original, locked_through='2026-11', effective_period='2026-12',
+        locked_through='2026-11', effective_period='2026-12',
         request_key=key, reason='合成年度多发款核对', verification_basis='税款和个人缴费分别核对后，需收回此金额')
 
 
@@ -149,3 +149,14 @@ def test_invalid_combined_sources_cannot_be_treated_as_zero(damage):
     saved = deepcopy((claims, old, current))
     with pytest.raises(AnnualPaymentError): allocate('2027-01', 11, '100', old, current, claims)
     assert (claims, old, current) == saved
+
+
+def test_two_registrations_cannot_duplicate_same_original_wage_even_if_one_settled():
+    first = book(); second = book('another')
+    second['registration']['source_id'] = first['registration']['source_id']
+    for original in [first, apply(book(amount='100'), event(value='100'))]:
+        with pytest.raises(AnnualPaymentError):
+            allocate('2027-01', 11, '100', [], [], [original, second])
+    cancelled = apply(first, event('void', 'cancel', '0', reference=''))
+    result = allocate('2027-01', 11, '100', [], [], [cancelled, second])
+    assert result['annual_recovery_total'] == '100.00'

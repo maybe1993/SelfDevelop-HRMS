@@ -9,7 +9,7 @@ from app.services.annual_payment_projection import AnnualPaymentError
 MAX_MONEY = Decimal('999999999999.99')
 REGISTRATION_FIELDS = {'id', 'employee_id', 'year', 'source_revision', 'annual_entitlement', 'annual_paid',
                        'gross_overpayment', 'receivable_amount', 'locked_through', 'effective_period',
-                       'reason', 'verification_basis', 'original_period'}
+                       'reason', 'verification_basis', 'original_period', 'source_id', 'source_overpayment'}
 EVENT_FIELDS = {'id', 'action', 'amount', 'period', 'reason', 'reference'}
 
 
@@ -47,24 +47,30 @@ def _source(value):
     return value
 
 
-def candidate(employee_id, year, annual_entitlement, annual_paid, source_revision):
+def candidate(employee_id, year, annual_entitlement, annual_paid, source_revision, *, source_id, source_overpayment, original_period):
     """调用方从已核对的原工资与任职档案提供金额，不接受网页反推的已发数。"""
     if type(employee_id) is not int or employee_id <= 0 or type(year) is not int or not 1900 <= year <= 9998:
         raise AnnualPaymentError('员工或年度无效，请重新选择')
     earned = money(annual_entitlement, '年度应发'); paid = money(annual_paid, '原年度已发')
+    excess = max(Decimal(0), paid - earned)
+    source_excess = money(source_overpayment, '原月份多发金额', positive=True)
+    if source_excess > excess or int(_period(original_period)[:4]) != year:
+        raise AnnualPaymentError('原月份多发金额与年度合计不一致，请核对原工资')
     return dict(employee_id=employee_id, year=year, annual_entitlement=format(earned, '.2f'),
-                annual_paid=format(paid, '.2f'), gross_overpayment=format(max(Decimal(0), paid - earned), '.2f'),
-                source_revision=_source(source_revision))
+                annual_paid=format(paid, '.2f'), gross_overpayment=format(excess, '.2f'),
+                source_revision=_source(source_revision), source_id=_text(source_id, '原工资来源', 128),
+                source_overpayment=format(source_excess, '.2f'), original_period=original_period)
 
 
 def _registration(value):
     if not isinstance(value, dict) or set(value) != REGISTRATION_FIELDS:
         raise AnnualPaymentError('年度收回登记不完整，请重新读取')
-    expected = candidate(value['employee_id'], value['year'], value['annual_entitlement'], value['annual_paid'], value['source_revision'])
+    expected = candidate(value['employee_id'], value['year'], value['annual_entitlement'], value['annual_paid'], value['source_revision'],
+        source_id=value['source_id'], source_overpayment=value['source_overpayment'], original_period=value['original_period'])
     if value['gross_overpayment'] != expected['gross_overpayment']:
         raise AnnualPaymentError('原年度应发、已发与多发金额不一致，请重新核对')
     due = money(value['receivable_amount'], '核定需收回金额', positive=True)
-    if due > money(value['gross_overpayment'], '原多发金额'):
+    if due > money(value['source_overpayment'], '原月份多发金额'):
         raise AnnualPaymentError('核定需收回金额超过原多发金额，税费差额请分别核对')
     if _period(value['effective_period']) <= _period(value['locked_through']):
         raise AnnualPaymentError('处理月份须晚于原已锁定工资月份')
@@ -77,14 +83,15 @@ def _registration(value):
                 verification_basis=_text(value['verification_basis'], '金额核对依据', 500))
 
 
-def register(value, *, expected_source_revision, receivable_amount, original_period, locked_through, effective_period,
+def register(value, *, expected_source_revision, receivable_amount, locked_through, effective_period,
              request_key, reason, verification_basis):
-    if not isinstance(value, dict) or set(value) != {'employee_id', 'year', 'annual_entitlement', 'annual_paid', 'gross_overpayment', 'source_revision'}:
+    if not isinstance(value, dict) or set(value) != {'employee_id', 'year', 'annual_entitlement', 'annual_paid', 'gross_overpayment', 'source_revision',
+                                                  'source_id', 'source_overpayment', 'original_period'}:
         raise AnnualPaymentError('原年度多发依据未读完整，请重新读取')
     if _source(expected_source_revision) != _source(value['source_revision']):
         raise AnnualPaymentError('原工资或任职依据已经变化，请重新核对后登记')
     entry = _registration(dict(value, id=request_key, receivable_amount=receivable_amount,
-                               original_period=original_period, locked_through=locked_through, effective_period=effective_period,
+                               locked_through=locked_through, effective_period=effective_period,
                                reason=reason, verification_basis=verification_basis))
     return replay(entry, [])
 

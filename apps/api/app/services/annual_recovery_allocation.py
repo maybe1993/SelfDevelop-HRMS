@@ -25,7 +25,7 @@ def allocate(period, employee_id, available_pay, outstanding, current, recoverie
             or any(row['period'] != period for row in ordinary[len(outstanding):])):
         raise AnnualPaymentError('原待扣月份与本期月份不一致，请核对工资采用顺序')
     queue = [((row['period'], 0, row['order'], row['source_id']), 'ordinary', row) for row in ordinary]
-    seen = set()
+    seen = set(); source_ids = set()
     for original in recoveries:
         if not isinstance(original, dict) or 'registration' not in original or 'events' not in original:
             raise AnnualPaymentError('年度收回历史不完整，请重新读取')
@@ -36,6 +36,10 @@ def allocate(period, employee_id, available_pay, outstanding, current, recoverie
         if entry['employee_id'] != employee_id or key in seen:
             raise AnnualPaymentError('年度收回的员工或登记编号不一致，不能重复扣回')
         seen.add(key)
+        if state['status'] != 'cancelled':
+            if entry['source_id'] in source_ids:
+                raise AnnualPaymentError('同一笔原年度款已登记收回，请核对原记录，不能重复扣回')
+            source_ids.add(entry['source_id'])
         if state['events'] and state['events'][-1]['period'] > period:
             raise AnnualPaymentError('已有较晚月份的年度收回记录，请核对工资采用顺序')
         if entry['effective_period'] > period or state['status'] != 'open':
