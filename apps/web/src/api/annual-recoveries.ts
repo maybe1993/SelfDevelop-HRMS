@@ -12,7 +12,7 @@ const token = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
 const money = (v: unknown) => typeof v === 'string' && /^\d+\.\d{2}$/.test(v)
 const period = (v: unknown) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
 const text = (v: unknown) => typeof v === 'string' && !!v.trim()
-function candidate(v: RecoveryCandidate, employee: number, year: number) {
+function candidate(v: Omit<RecoveryCandidate, 'already_registered'>, employee: number, year: number) {
   return v && v.employee_id === employee && v.year === year && text(v.source_id) && period(v.original_period)
     && v.original_period.startsWith(`${year}-`) && token(v.source_revision)
     && [v.annual_entitlement, v.annual_paid, v.gross_overpayment, v.source_overpayment].every(money)
@@ -30,7 +30,7 @@ export async function loadRecoveries(employee: number, year: number): Promise<Re
   for (const book of r.books) {
     const s = book?.state, v = s?.registration
     if (!Number.isSafeInteger(book?.record_id) || book.record_id <= 0 || typeof book.source_changed !== 'boolean'
-      || !s || !candidate(v as RecoveryCandidate, employee, year) || !text(v.id) || !money(v.receivable_amount)
+      || !s || !candidate(v, employee, year) || !text(v.id) || !money(v.receivable_amount)
       || !period(v.effective_period) || !period(v.locked_through) || !text(v.reason) || !text(v.verification_basis)
       || !s.balance || ![s.balance.remaining, s.balance.received, s.balance.payroll_collected, s.balance.cancelled].every(money)
       || !['open', 'settled', 'cancelled'].includes(s.status) || !Array.isArray(s.events) || s.version !== s.events.length
