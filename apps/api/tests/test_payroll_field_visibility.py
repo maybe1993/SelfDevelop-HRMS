@@ -139,3 +139,48 @@ async def test_own_payslip_remains_visible_without_management_amount_grant(payro
     finally:
         async with s.factory() as db:
             await db.execute(delete(PayslipIssue).where(PayslipIssue.detail_id == did));await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_real_multiple_roles_combine_same_page_only_and_disabled_role_stops_display(payroll_transactions):
+    from uuid import uuid4
+    from sqlalchemy import delete
+    from app.models.system import Role,RolePermission,UserRole
+    from tests.rbac_client import patch_role,patch_user
+    from tests.test_payroll_transactions import read_state
+    s=payroll_transactions
+    assert (await patch_role(s.a,s.rid,{'permission_codes':['payroll:read','insurance:read'],
+        'field_visibility':{'payroll:view_amount':{'payroll':'hidden'},'insurance:view_base':{'insurance':'hidden'}},
+        'expected_field_visibility':{}})).status_code==200
+    created=await s.a.post('/api/v1/rbac/roles',json={'code':'multi_'+uuid4().hex[:12],'name':'合成显示角色',
+        'field_visibility':{'payroll:view_amount':{'approval':'visible'},'insurance:view_base':{'insurance':'visible'}}})
+    assert created.status_code==201;extra=created.json()['id']
+    before=await read_state(s)
+    try:
+        assert (await patch_user(s.a,s.uid,{'role_ids':[s.rid,extra]})).status_code==200
+        worker,r=await s.login();assert r.status_code==200
+        me=(await worker.get('/api/v1/auth/me')).json();assert not me['is_super']
+        async with s.factory() as db:
+            did=await db.scalar(select(PayrollDetail.id).where(PayrollDetail.task_id==s.tids[0]))
+        assert (await worker.get(f'/api/v1/payroll/details/{did}')).json()['gross_pay']=='***'
+        enrollment=(await worker.get('/api/v1/insurance/enrollments',params={'employee_id':s.eid})).json()[0]
+        assert Decimal(enrollment['declared_base'])==Decimal('10000')
+        assert (await worker.get(f'/api/v1/hr/employees/{s.eid}')).status_code==403
+        assert (await patch_role(s.a,extra,{'field_visibility':{'payroll:view_amount':{'approval':'visible','payroll':'visible'},
+            'insurance:view_base':{'insurance':'visible'}},'expected_field_visibility':{
+            'payroll:view_amount':{'approval':'visible'},'insurance:view_base':{'insurance':'visible'}}})).status_code==200
+        assert (await worker.get('/api/v1/auth/me')).status_code==401
+        worker,r=await s.login();assert r.status_code==200
+        assert Decimal((await worker.get(f'/api/v1/payroll/details/{did}')).json()['gross_pay'])>0
+        assert (await patch_role(s.a,extra,{'status':'disabled'})).status_code==200
+        assert (await worker.get('/api/v1/auth/me')).status_code==401
+        worker,r=await s.login();assert r.status_code==200
+        assert (await worker.get(f'/api/v1/payroll/details/{did}')).json()['gross_pay']=='***'
+        assert (await worker.get('/api/v1/insurance/enrollments',params={'employee_id':s.eid})).json()[0]['declared_base']=='***'
+        assert await read_state(s)==before
+    finally:
+        assert (await patch_user(s.a,s.uid,{'role_ids':[s.rid]})).status_code==200
+        async with s.factory() as db:
+            await db.execute(delete(UserRole).where(UserRole.role_id==extra))
+            await db.execute(delete(RolePermission).where(RolePermission.role_id==extra))
+            await db.execute(delete(Role).where(Role.id==extra));await db.commit()
