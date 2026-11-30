@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "EXISTING_WEB_TARGET_WORKER_CPU_ONLY",
+  "before": {
+    "image": "sha256:acef9f0be26f6c09b200dfb6fb0af60501d89adec66bd0318f7dba9b7ddcfad1",
+    "pid": 1561667,
+    "started_at": "2026-11-30T17:18:49.876469941Z",
+    "env_sha256": "4fe2d6f4adc9eddbd7951c115c6c1285fb4744929b005ed2d358e480aebfe28d",
+    "cmd_sha256": "5f11c9fba632a91a45a88d52f04f2c3fac5c2b26759d810f8686ca7761710d90"
+  },
+  "after": {
+    "image": "sha256:acef9f0be26f6c09b200dfb6fb0af60501d89adec66bd0318f7dba9b7ddcfad1",
+    "pid": 1561667,
+    "started_at": "2026-11-30T17:18:49.876469941Z",
+    "env_sha256": "4fe2d6f4adc9eddbd7951c115c6c1285fb4744929b005ed2d358e480aebfe28d",
+    "cmd_sha256": "5f11c9fba632a91a45a88d52f04f2c3fac5c2b26759d810f8686ca7761710d90"
+  },
+  "old_cpus": 0.5,
+  "new_cpus": 1.25,
+  "restarted": false,
+  "source_changed": false,
+  "other_services_not_updated": true,
+  "not_performance_acceptance": true
+}
