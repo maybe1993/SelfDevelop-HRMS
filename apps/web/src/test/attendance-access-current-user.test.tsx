@@ -20,13 +20,13 @@ it('角色名称叫管理员不授予管理员权限',()=>check(who({roles:['sup
 it('没有账号时全部不开放',()=>check(undefined,[]))
 
 it('换账号后已销毁的考勤确认也不能从旧回调提交',()=>{
- let saved:ModalFuncProps|undefined
+ const saved:ModalFuncProps[]=[]
  const destroy=vi.fn();const save=vi.fn()
- vi.spyOn(App,'useApp').mockReturnValue({modal:{confirm:(props:ModalFuncProps)=>{saved=props;return {destroy}}}} as unknown as ReturnType<typeof App.useApp>)
+ vi.spyOn(App,'useApp').mockReturnValue({modal:{confirm:(props:ModalFuncProps)=>{saved.push(props);return {destroy}}}} as unknown as ReturnType<typeof App.useApp>)
  function ConfirmProbe(){const modal=useAttendanceConfirm();return <button onClick={()=>modal.confirm({title:'合成确认',onOk:save},'recalculate')}>打开确认</button>}
  const view=(user:CurrentUser)=><AttendanceAccessProvider user={user}><ConfirmProbe/></AttendanceAccessProvider>
  const user=who({permissions:['attendance:calculate']})
- const result=render(view(user));fireEvent.click(screen.getByText('打开确认'));expect(saved).toBeDefined()
+ const result=render(view(user));fireEvent.click(screen.getByText('打开确认'));expect(saved).toHaveLength(1)
  result.rerender(view({...user,user_id:2,employee_id:8}))
- expect(destroy).toHaveBeenCalledTimes(1);saved?.onOk?.();expect(save).not.toHaveBeenCalled()
+ expect(destroy).toHaveBeenCalledTimes(1);saved[0]?.onOk?.();expect(save).not.toHaveBeenCalled()
 })
