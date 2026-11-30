@@ -131,7 +131,7 @@ async def test_function_amount_and_self_scope_are_separate(annual_state):
 async def wait_for_employee_lock(s, count):
     for _ in range(200):
         async with s.factory() as db:
-            waiting=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR UPDATE%'"))
+            waiting=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR%UPDATE%'"))
         if waiting>=count:return
         await asyncio.sleep(.025)
     raise AssertionError('年度计划保存没有实际进入员工档案等待')

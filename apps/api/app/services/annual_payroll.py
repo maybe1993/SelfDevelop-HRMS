@@ -1,0 +1,281 @@
+"""年度款工资接入：当期来源、扣回分项及锁定前重新核对。"""
+import json
+from dataclasses import asdict, replace
+from datetime import date, timedelta
+from decimal import Decimal
+from sqlalchemy import select
+from app.models.annual_payment import AnnualPaymentPlan
+from app.models.hr import SalaryProfile
+from app.models.payroll import PayrollDetail, PayrollDetailItem
+from app.services.annual_payment_projection import AnnualPaymentError, year_entitlement, scheduled_amount, _amount
+from app.services.annual_deduction_components import checked_component, allocate_components
+from app.services.annual_payment_ledger import history, basis, signed, checked_period, check_basis
+from app.services.payroll_inputs import period_bounds
+from app.services.payroll_calc import SalaryItem, run_payroll, collect_references, q2, PayrollRuleError
+from app.services.payroll_insurance import daily_rate, hourly_rate, overtime_pay
+
+
+def canonical(value):
+    return json.loads(json.dumps(value,default=str,sort_keys=True))
+
+
+def checked_opening(value,year):
+    if value is None:return None
+    if not isinstance(value,dict) or set(value)!={'through_period','paid_annual','pending_deductions'}:
+        raise AnnualPaymentError('请完整核对接续月份、已发年度款和待扣明细')
+    through=value['through_period'];checked_period(through)
+    if not (through.startswith(f'{year}-') or through==f'{year-1}-12'):
+        raise AnnualPaymentError('接续月份应为本年或上年12月')
+    paid=value['paid_annual']
+    if isinstance(paid,(bool,float)) or not isinstance(paid,(str,int,Decimal)):
+        raise AnnualPaymentError('请填写核对到分的已发年度款')
+    try:
+        paid=Decimal(paid);_amount(paid,'已发年度款')
+        if paid!=q2(paid):raise ValueError()
+    except (ValueError,TypeError,ArithmeticError):raise AnnualPaymentError('请填写核对到分的已发年度款') from None
+    rows=value['pending_deductions']
+    if not isinstance(rows,list) or len(rows)>2000:raise AnnualPaymentError('待扣款清单无效或超过2000条，请先核对')
+    rows=[checked_component(r) for r in rows]
+    if len({r['source_id'] for r in rows})!=len(rows) or any(r['period']>through for r in rows):
+        raise AnnualPaymentError('接续待扣款有重复来源或晚于接续月份')
+    return dict(through_period=through,paid_annual=format(paid,'.2f'),pending_deductions=rows)
+
+
+def annual_item(items,field,kind,label):
+    direct=[i for i in items if field in collect_references(i.formula)]
+    if len(direct)!=1 or direct[0].item_type!=kind or direct[0].formula.strip()!=field:
+        raise AnnualPaymentError(f'请在工资方案中将「{label}」单独设为一个{ "收入" if kind=="income" else "扣款"}项目，公式直接选择该金额')
+    affected={direct[0].code}
+    for _ in items:
+        for i in items:
+            if collect_references(i.formula)&affected:affected.add(i.code)
+    if any(i.code in affected and i.code!=direct[0].code and i.item_type==kind for i in items):
+        raise AnnualPaymentError(f'其他收入或扣款项目再次采用「{label}」，请将合计项目改为仅统计，避免重复')
+    return direct[0]
+
+
+async def context(db,employee,period,items):
+    start,end=period_bounds(period);year=start.year
+    profiles=list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id).order_by(SalaryProfile.id))).all())
+    state=await history(db,employee.id,year)
+    potential=any(p.status=='active' and p.effective_from<=date(year,12,31) and not (p.monthly_salary and p.monthly_salary>0)
+        and p.annual_salary is not None and (p.annual_payout_mode=='quarterly' or (p.annual_payout_mode=='bimonthly' and Decimal(p.monthly_payout_ratio if p.monthly_payout_ratio is not None else 1)<1)) for p in profiles)
+    if not potential and not state['carry'] and not any(r.period.startswith(f'{year}-') for r in state['rows']):return None
+    projection=year_entitlement(employee,profiles,year)
+    relevant=projection['concentrated_total']>0 or state['carry']>0 or any(s['payout_mode']=='quarterly' or (s['payout_mode']=='bimonthly' and Decimal(s['monthly_ratio'])<1) for s in projection['sources'])
+    if not relevant:return None
+    if projection['concentrated_total']>0 or any('annual_payment' in collect_references(i.formula) for i in items):
+        annual_item(items,'annual_payment','income','年度集中发放金额')
+    annual_item(items,'annual_prior_repayment','deduction','以前待扣款本期扣回')
+    if state['rows'] and state['rows'][-1].period>=period:
+        raise AnnualPaymentError('该员工已有本月或较晚月份的年度款采用记录，请通过调整处理，不能重复发放')
+    from app.api.annual_payments import _state, _values
+    plans,current_profiles,token=await _state(db,employee.id,year)
+    plan=plans[-1] if plans else None
+    values=[dict(id=p.id,employee_id=p.employee_id,effective_from=p.effective_from.isoformat(),
+        monthly_salary=str(p.monthly_salary) if p.monthly_salary is not None else None,
+        annual_salary=str(p.annual_salary) if p.annual_salary is not None else None,
+        annual_payout_mode=p.annual_payout_mode,monthly_payout_ratio=str(p.monthly_payout_ratio),currency=p.currency,status=p.status) for p in current_profiles]
+    if projection['concentrated_total']>0 and plan is None:
+        raise AnnualPaymentError('请先在薪资档案中为该员工保存本年的年度发放计划')
+    if plan and plan.salary_profiles!=values:
+        raise AnnualPaymentError('年度计划采用的薪资档案已变化，请重新核对并另存计划后再试算')
+    opening=checked_opening(plan.opening_balance,year) if plan else None
+    old=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
+        PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    if old and (opening is None or opening['through_period']<max(old)):
+        raise AnnualPaymentError('本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细，不能按0补发')
+    if opening and period<=opening['through_period']:
+        raise AnnualPaymentError('本期已包含在接续核对范围，请选择较晚月份，旧月份通过调整处理')
+    if state['rows']:
+        last=state['rows'][-1].basis.get('sources',{})
+        if last.get('kind')!='annual-payroll-live-v1' or not isinstance(last.get('allocation'),dict):
+            raise AnnualPaymentError('原年度记录缺少分项待扣来源，请先核对，不按0继续')
+        outstanding=last['allocation']['outstanding']
+        opening_carry=Decimal(0)
+        if opening and opening['pending_deductions'] and not any(r.basis['sources'].get('opening')==opening for r in state['rows']):
+            raise AnnualPaymentError('已有连续待扣记录，新增期初待扣须通过调整核对，不能重复加入')
+    else:
+        outstanding=opening['pending_deductions'] if opening else []
+        opening_carry=sum((Decimal(r['amount']) for r in outstanding),Decimal(0))
+    if sum((Decimal(r['amount']) for r in outstanding),Decimal(0))!=state['carry']+opening_carry:
+        raise AnnualPaymentError('原待扣合计与分项不一致，请先核对原工资')
+    paid=state['paid']+(Decimal(opening['paid_annual']) if opening else Decimal(0))
+    leave=employee.leave_date.date() if employee.leave_date else None
+    due=scheduled_amount(projection['concentrated_total'],[(r['month'],Decimal(r['ratio'])) for r in plan.month_ratios],start.month,paid,
+        leaving_month=leave.month if leave and leave.year==year else None) if plan else Decimal(0)
+    active=sorted((p for p in profiles if p.status=='active'),key=lambda p:(p.effective_from,p.id))
+    day=max(start,employee.hire_date.date());last=min(end,leave) if leave else end
+    regular,reference,count=Decimal(0),Decimal(0),0
+    while day<=last:
+        p=next((p for p in reversed(active) if p.effective_from<=day),None)
+        if p is None:raise AnnualPaymentError('当月薪资时段不完整，请先核对')
+        monthly=Decimal(p.monthly_salary or 0)
+        if monthly>0:base=ref=monthly
+        else:
+            annual=Decimal(p.annual_salary or 0);ratio=Decimal(1) if p.monthly_payout_ratio is None else Decimal(p.monthly_payout_ratio)
+            if p.annual_payout_mode=='quarterly':base=Decimal(0);ref=annual/12
+            else:base=annual/12*(ratio if p.annual_payout_mode=='bimonthly' else 1);ref=base
+        regular+=base;reference+=ref;count+=1;day+=timedelta(days=1)
+    if not count:raise AnnualPaymentError('本期没有在职计薪日期，请核对发放期间')
+    return dict(employee_id=employee.id,period=period,year=year,plan=_values(plan)|{'id':plan.id} if plan else None,
+        configuration_token=token,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date)),
+        projection=canonical(projection),opening=opening,opening_carry=opening_carry,state=state,
+        outstanding=outstanding,concentrated_amount=due,regular_base=q2(regular/count),daily_base=q2(reference/count))
+
+
+def fields_for(fields,ctx):
+    result=fields|{'annual_payment':Decimal(0),'annual_prior_repayment':Decimal(0),'annual_monthly_basis':Decimal(0)}
+    if ctx is None:return result
+    result.update(base_salary=ctx['regular_base'],annual_payment=ctx['concentrated_amount'],annual_monthly_basis=ctx['daily_base'])
+    result['daily_rate']=daily_rate(ctx['daily_base'],result['standard_workdays'])
+    result['hourly_rate']=hourly_rate(ctx['daily_base'],result['standard_workdays'],result['daily_work_hours'])
+    ot=overtime_pay(hourly=result['hourly_rate'],workday_minutes=int(result['workday_ot_minutes']),restday_minutes=int(result['restday_ot_minutes']),
+        holiday_minutes=int(result['holiday_ot_minutes']),workday_rate=result['workday_ot_rate'],restday_rate=result['restday_ot_rate'],holiday_rate=result['holiday_ot_rate'])
+    result.update(workday_ot_pay=ot['workday'],restday_ot_pay=ot['restday'],holiday_ot_pay=ot['holiday'],total_ot_pay=ot['total'])
+    return result
+
+
+async def insurance_token(db,eid):
+    from app.models.insurance import EmployeeInsurance,SiPolicy,SiPolicyRate
+    enrollments=list((await db.scalars(select(EmployeeInsurance).where(EmployeeInsurance.employee_id==eid).order_by(EmployeeInsurance.id))).all())
+    direct=list((await db.scalars(select(SiPolicy).where(SiPolicy.id.in_([r.policy_id for r in enrollments])))).all())
+    policies=list((await db.scalars(select(SiPolicy).where(SiPolicy.code.in_([p.code for p in direct])).order_by(SiPolicy.id))).all())
+    rates=list((await db.scalars(select(SiPolicyRate).where(SiPolicyRate.policy_id.in_([p.id for p in policies])).order_by(SiPolicyRate.id))).all())
+    def rows(values):return [canonical({c.name:getattr(r,c.name) for c in r.__table__.columns}) for r in values]
+    return signed(dict(enrollments=rows(enrollments),policies=rows(policies),rates=rows(rates)))
+
+
+def components(items,fields,restored,token,eid,period):
+    raw=run_payroll(items,fields,tax=Decimal(0));normal=run_payroll(items,restored,tax=Decimal(0))
+    normal_items={r.code:r for r in normal.items};source=[];mapping={};seen=set()
+    refs={i.code:collect_references(i.formula) for i in items}
+    for _ in items:
+        for code in refs:
+            refs[code]=set(refs[code]).union(*(refs.get(r,set()) for r in list(refs[code])))
+    definitions={i.code:i for i in items}
+    attendance={'actual_minutes','actual_days','attendance_factor','absent_minutes','absent_days','leave_minutes','leave_days','late_minutes','early_leave_minutes'}
+    for row in raw.items:
+        item=definitions[row.code]
+        if item.item_type!='deduction' or item.formula.strip()=='annual_prior_repayment':continue
+        used=refs[row.code]&{'si_employee','hf_employee'}
+        if used:
+            simple=''.join(item.formula.split())
+            if simple not in ('si_employee','hf_employee','si_employee+hf_employee','hf_employee+si_employee') or seen&used:
+                raise AnnualPaymentError('年度工资须将个人社保、公积金按实际应缴额列为扣款，不能重复或混入其他公式')
+            if row.amount!=q2(sum((fields[k] for k in used),Decimal(0))):
+                raise AnnualPaymentError('个人缴费扣款与已核对缴费额不一致，请检查工资方案')
+            seen|=used
+            parts=[('social_insurance' if k=='si_employee' else 'housing_fund',q2(fields[k]),'个人社保' if k=='si_employee' else '个人公积金','contribution_month') for k in sorted(used)]
+        elif refs[row.code]&attendance:
+            delta=row.amount-normal_items[row.code].amount
+            if delta<=0:continue
+            if delta>row.amount:raise AnnualPaymentError('考勤扣款不能与负数补贴混在同一项目，请分别配置')
+            parts=[('attendance',delta,item.name,'attendance_pre_tax' if item.taxable else 'attendance_after_tax')]
+        else:continue
+        for category,amount,label,treatment in parts:
+            sid=f'{eid}:{period}:{row.code}:{category}'
+            source.append(dict(source_id=sid,period=period,category=category,amount=format(amount,'.2f'),label=label,
+                order=item.calc_order,tax_treatment=treatment,tax_source_token=token))
+            mapping[sid]=row.code
+    if any(fields[k]>0 and k not in seen for k in ('si_employee','hf_employee')):
+        raise AnnualPaymentError('请在工资方案中完整列入个人社保、公积金扣款，未扣部分将记录为公司垫付')
+    return raw,source,mapping
+
+
+async def perform(db,employee,period,items,fields,restored_absence,restored_all,attendance,ctx):
+    from app.services.payroll_tax_settlement import basis as tax_basis,calculate as calculate_tax
+    from app.services.absence_payroll import prepare
+    data,_,_,_=await tax_basis(db,employee,period)
+    tax_source=signed({k:data[k] for k in ('employee_id','period','input_id','input_version','input_digest','policy_id','policy_digest')})
+    absence=prepare(items,fields,restored_absence,attendance,allow_deferral=True)
+    raw,current,mapping=components(items,fields,restored_all,tax_source,employee.id,period)
+    current_amounts={i.code:Decimal(0) for i in items}
+    for row in current:current_amounts[mapping[row['source_id']]]+=Decimal(row['amount'])
+    nondeferrable=raw.deduction-sum((Decimal(r['amount']) for r in current),Decimal(0))
+    reserve=Decimal(0)
+    for _ in range(60):
+        available=q2(raw.gross_pay-nondeferrable-reserve)
+        if available<0:raise AnnualPaymentError('本期可发工资不足以承担税费或其他固定扣款，请核对历史累计和工资方案')
+        allocation=allocate_components(period,available,ctx['outstanding'],current)
+        collected={sid:Decimal(0) for sid in mapping};prior=Decimal(0);pre_tax=Decimal(0)
+        for entry in allocation['applied']:
+            src=entry['source'];amount=Decimal(entry['applied'])
+            if src['source_id'] in collected:collected[src['source_id']]=amount
+            else:prior+=amount
+            if src['tax_treatment']=='attendance_pre_tax':pre_tax+=amount
+        overrides={}
+        for item in raw.items:
+            if current_amounts[item.code]:
+                overrides[item.code]=item.amount-current_amounts[item.code]+sum((v for sid,v in collected.items() if mapping[sid]==item.code),Decimal(0))
+        used_fields=fields|{'annual_prior_repayment':prior}
+        adjusted=run_payroll(items,used_fields,tax=Decimal(0),item_overrides=overrides)
+        reduction=min(adjusted.gross_pay,adjusted.taxable_income,pre_tax)
+        adjusted=replace(adjusted,taxable_income=adjusted.taxable_income-reduction)
+        adjustment=dict(result=dict(tax_income_reduction=format(reduction,'.2f')))
+        tax,tax_snapshot=await calculate_tax(db,employee,period,adjusted,annual_adjustment=adjustment)
+        if tax==reserve:break
+        reserve=tax
+    else:raise AnnualPaymentError('本期扣回与个税未能完成核对，请先检查工资方案')
+    summary=replace(adjusted,tax=tax,net_pay=adjusted.net_pay-tax)
+    if summary.net_pay!=Decimal(allocation['remaining_pay']):
+        raise AnnualPaymentError('扣回金额受到其他收入或扣款公式影响，请先核对工资方案中的项目依赖')
+    sources=canonical(dict(kind='annual-payroll-live-v1',context={k:v for k,v in ctx.items() if k not in ('state','outstanding')},
+        opening=ctx['opening'],opening_carry=ctx['opening_carry'],allocation=allocation,
+        fields=fields,restored_absence=restored_absence,restored_all=restored_all,
+        items=[asdict(i) for i in items],absence=absence,tax_adjustment=adjustment,
+        insurance_token=await insurance_token(db,employee.id),result=summary.to_dict()))
+    proof=basis(employee.id,period,concentrated_amount=ctx['concentrated_amount'],available_pay=available,
+        incurred=sum((Decimal(r['amount']) for r in current),Decimal(0)),prior_carry=ctx['state']['carry']+ctx['opening_carry'],
+        previous=ctx['state']['previous'],sources=sources)
+    if proof['settlement']['applied']!=allocation['applied_total'] or proof['settlement']['carry']!=allocation['carry_total']:
+        raise AnnualPaymentError('本期扣回合计与分项不一致，请重新核对')
+    return summary,proof,absence,tax_snapshot
+
+
+async def validate(db,task,detail):
+    from app.models.payroll import SalaryItem as ItemRow
+    from app.models.system import Employee
+    employee=await db.get(Employee,detail.employee_id)
+    rows=list((await db.scalars(select(ItemRow).where(ItemRow.scheme_id==task.scheme_id).order_by(ItemRow.calc_order,ItemRow.code)
+        .execution_options(populate_existing=True))).all())
+    items=[SalaryItem(code=r.code,name=r.name,formula=r.formula,item_type=r.item_type,calc_order=r.calc_order,taxable=r.taxable,allow_negative=r.allow_negative) for r in rows]
+    ctx=await context(db,employee,task.period,items)
+    proof=detail.annual_payroll_basis
+    if ctx is None:
+        if proof is not None:raise AnnualPaymentError('年度工资配置已变化，请重新试算')
+        return
+    check_basis(proof)
+    try:
+        source=proof['sources']
+        fields={k:Decimal(v) for k,v in source['fields'].items()}
+        restored={k:Decimal(v) for k,v in source['restored_absence'].items()}
+        all_fields={k:Decimal(v) for k,v in source['restored_all'].items()}
+        current,rebuilt,absence,tax_snapshot=await perform(db,employee,task.period,items,fields_for(fields,ctx),
+            fields_for(restored,ctx),fields_for(all_fields,ctx),detail.attendance_snapshot,ctx)
+        if rebuilt!=proof or absence!=detail.absence_payroll_basis or tax_snapshot!=detail.tax_snapshot:raise ValueError()
+        for key in ['gross_pay','si_employee','hf_employee','taxable_income','tax','net_pay']:
+            if getattr(detail,key)!=getattr(current,key):raise ValueError()
+        actual=list((await db.scalars(select(PayrollDetailItem).where(PayrollDetailItem.detail_id==detail.id))).all())
+        expected={i.code:i for i in current.items}
+        if len(actual)!=len(expected) or len({r.item_code for r in actual})!=len(actual):raise ValueError()
+        for row in actual:
+            item=expected[row.item_code]
+            if (row.amount,row.item_type,row.formula_used,row.item_name)!=(item.amount,item.item_type,item.formula,item.name):raise ValueError()
+    except (KeyError,TypeError,ValueError,ArithmeticError) as exc:
+        if isinstance(exc,AnnualPaymentError):raise
+        raise AnnualPaymentError('年度款、扣回或工资明细依据已变化，请重新试算后再锁定') from None
+
+
+def explanation(detail):
+    proof=detail.annual_payroll_basis
+    if not isinstance(proof,dict):return None
+    try:
+        check_basis(proof)
+        src=proof['sources'];allocation=src['allocation']
+        if src.get('kind')!='annual-payroll-live-v1':raise ValueError()
+    except (ValueError,KeyError,TypeError):return dict(message='年度发放依据待核对，请联系HR')
+    return dict(period=detail.period,concentrated_amount=proof['concentrated_amount'],regular_monthly_base=src['context']['regular_base'],
+        daily_monthly_base=src['context']['daily_base'],applied_total=allocation['applied_total'],carry_total=allocation['carry_total'],
+        applied=allocation['applied'],outstanding=allocation['outstanding'],
+        message='本期按年度计划计入集中款。个人缴费垫付款及考勤待扣款按来源扣回，未扣余额继续保留；已锁定工资保留当时的依据。')

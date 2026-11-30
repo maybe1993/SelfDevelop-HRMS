@@ -76,6 +76,9 @@ FIELD_SPECS: dict[str, str] = {
     "leave_minutes": "请假分钟",
     "missing_punch_days": "缺卡天数",
     "annual_salary": "年薪",
+    "annual_payment": "年度集中发放金额",
+    "annual_prior_repayment": "以前待扣款本期扣回",
+    "annual_monthly_basis": "年度方案日常计薪月基数",
     "piecework_pay": "已审核计件金额",
     # 其他
     "attendance_factor": "出勤折算系数",
@@ -353,13 +356,16 @@ class PayrollSummary:
 
 
 def run_payroll(
-    items: list[SalaryItem], fields: dict, tax: Decimal | None = None
+    items: list[SalaryItem], fields: dict, tax: Decimal | None = None, *, item_overrides: dict[str, Decimal] | None = None
 ) -> PayrollSummary:
     """按拓扑序执行全部薪资项并汇总。
 
     tax 由调用方传入（个税引擎单独算，避免这里重复实现税率表）。
     """
     ordered = validate_graph(items)
+    item_overrides=item_overrides or {}
+    if set(item_overrides)-{i.code for i in items}:
+        raise PayrollRuleError('实际扣回项目与工资方案不一致，请重新核对')
 
     ctx = CalcContext(
         fields={k: Decimal(str(v)) for k, v in fields.items()},
@@ -404,6 +410,11 @@ def run_payroll(
             )
 
         amount = q2(amount)
+        if item.code in item_overrides:
+            actual=item_overrides[item.code]
+            if not isinstance(actual,Decimal) or not actual.is_finite() or not 0<=actual<=amount or item.item_type!='deduction' or actual!=q2(actual):
+                raise PayrollRuleError('本期实际扣回金额无法核对，请重新试算')
+            amount=actual
         ctx.items[item.code] = amount
         variables[item.code] = amount
         results.append(

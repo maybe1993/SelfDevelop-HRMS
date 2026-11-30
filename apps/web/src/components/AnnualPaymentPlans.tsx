@@ -50,12 +50,12 @@ export default function AnnualPaymentPlans({ employee }: { employee: number }) {
     setBusy(true); setFormError(null)
     try {
       await api.post(`/v1/hr/employees/${employee}/annual-payment-plans?year=${year}`, { expected_configuration_token: token, month_ratios: ratios, reason: reason.trim() })
-      if (alive() && request === serial.current) { message.success('年度计划已保存，旧记录保留。自动计入工资仍待完成。'); close(); setReload(n => n + 1) }
+      if (alive() && request === serial.current) { message.success('年度计划已保存，旧记录保留。后续试算将核对计划，已锁定工资不改。'); close(); setReload(n => n + 1) }
     } catch (e) { if (alive() && request === serial.current) { setToken(''); setFormError(e) } }
     finally { if (alive()) setBusy(false) }
   }
   return <Card title="年度集中发放计划">
-    <Alert type="warning" showIcon message="这里保存集中发放月份及比例。自动计入工资和防止重复发放仍在补齐，保存计划暂不会发工资。按比例月发者，这里的100%指月发后的余额。" />
+    <Alert type="warning" showIcon message="在对应月份试算工资时按计划自动计入。请先配置工资方案中的年度发放和待扣款项目。保存计划不会直接锁定或发放工资；按比例月发者，这里的100%指月发后的余额。" />
     <Space style={{ margin: '12px 0' }} wrap>
       <span>发放年份</span><InputNumber aria-label="发放年份" value={year} min={1900} max={9998} precision={0} disabled={busy || preparing}
         onChange={value => { if (value !== null && Number.isInteger(value) && value >= 1900 && value <= 9998) setYear(value) }} />

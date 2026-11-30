@@ -25,7 +25,7 @@ async def test_waiting_salary_save_checks_current_access(salary_state, revoke):
         async def wait_for_lock():
             for _ in range(200):
                 async with s.factory() as db:
-                    waiting = await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR UPDATE%'"))
+                    waiting = await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR%UPDATE%'"))
                 if waiting >= 1:
                     return
                 await asyncio.sleep(.025)

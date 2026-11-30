@@ -912,7 +912,7 @@ async def upsert_salary_profile(
     access = await employee_access(db, principal)
     await access.employee(db, employee_id)
     # 锁定员工这一行，让同一员工的两份旧表单先后核对，只有一份可新增。
-    await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update())
+    await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update(key_share=True))
     # 等待期间可能已被收权；重新核对并锁住登录版本，直至本次保存提交。
     from app.core.login_access import current_login
     await current_login(request, db, lock=True)

@@ -17,8 +17,10 @@ import json
 from datetime import date, datetime, timezone
 from dataclasses import replace
 from decimal import Decimal
+from app.services.annual_payment_projection import AnnualPaymentError
+from app.services.annual_payroll import explanation as annual_explanation
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -512,6 +514,7 @@ def _variable_catalog() -> list[dict]:
             ("attendance_factor", "出勤折算系数"),
         ],
     }
+    groups['年度发放']=[('annual_payment','年度集中发放金额'),('annual_prior_repayment','以前待扣款本期扣回'),('annual_monthly_basis','年度方案日常计薪月基数')]
     out: list[dict] = []
     for group, pairs in groups.items():
         out.append({
@@ -642,7 +645,7 @@ async def delete_salary_item(
 # ---------- 试算 ----------
 @router.post("/payroll/calculate", response_model=dict)
 async def calculate(
-    payload: CalculateRequest, db: DbSession, principal: CurrentPrincipal
+    payload: CalculateRequest, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """试算（可重复执行，结果幂等）。
 
@@ -715,7 +718,12 @@ async def calculate(
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     await lock_payroll_key(db, key)
-    employees = await lock_employees(db, [e.id for e in employees])
+    employees = await lock_employees(db, [e.id for e in employees],no_key=True)
+    from app.core.login_access import current_login
+    if principal.session_version is not None:
+        await current_login(request,db,lock=True)
+    access=await employee_access(db,principal)
+    await access.require_ids(db,[e.id for e in employees])
     task = (
         await db.execute(select(PayrollTask).where(PayrollTask.idempotency_key == key))
     ).scalar_one_or_none()
@@ -841,6 +849,14 @@ async def calculate(
             f"无法算薪：{missing_insurance}。请先在「社保福利」为其配置参保方案。"
         )
 
+    from app.services.annual_payroll import context as annual_context,fields_for,perform as annual_perform
+    try:
+        annual_contexts={emp.id:await annual_context(db,emp,payload.period,calc_items) for emp in employees}
+    except AnnualPaymentError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_ANNUAL_REVIEW_REQUIRED',str(exc),409) from None
+
     # 试算结果用 UPSERT 覆盖草稿（幂等）
     total_net = Decimal("0")
     total_tax = Decimal("0")
@@ -879,6 +895,8 @@ async def calculate(
             raise NotFound(f"员工「{emp.name}」社保计算失败：{e}")
         fields["si_employee"] = Decimal(ins["si_employee"])
         fields["hf_employee"] = Decimal(ins["hf_employee"])
+        annual_ctx=annual_contexts[emp.id]
+        fields=fields_for(fields,annual_ctx)
 
         from app.services.payroll_tax_settlement import calculate as calculate_tax, TaxSettlementError
         try:
@@ -890,15 +908,30 @@ async def calculate(
                 period=payload.period,employed_days=_employed_days_in_period(emp,start,end),
                 si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
             restored_fields['piecework_pay'] = fields['piecework_pay']
-            absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
-            summary = run_payroll(calc_items, fields, tax=None)
-            summary = apply_taxable(summary,absence_basis)
-            month_tax, tax_snapshot = await calculate_tax(db, emp, payload.period, summary,absence_basis=absence_basis)
-            summary = run_payroll(calc_items, fields, tax=month_tax)
-            summary = apply_taxable(summary,absence_basis)
-        except (PayrollRuleError, TaxSettlementError) as e:
+            restored_fields=fields_for(restored_fields,annual_ctx)
+            annual_basis=None
+            if annual_ctx is not None:
+                extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
+                normal_attendance=replace(agg,actual_minutes=min(agg.standard_minutes,agg.actual_minutes+extra),
+                    absent_minutes=0,absent_days=Decimal(0),confirmed_absent_days=Decimal(0),leave_minutes=0,late_minutes=0,early_leave_minutes=0)
+                normal_fields=build_payroll_fields(profile=prof,attendance=normal_attendance,period=payload.period,
+                    employed_days=_employed_days_in_period(emp,start,end),si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+                normal_fields['piecework_pay']=fields['piecework_pay']
+                summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
+                    fields_for(normal_fields,annual_ctx),attendance_snapshots[emp.id],annual_ctx)
+            else:
+                absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
+                summary = run_payroll(calc_items, fields, tax=None)
+                summary = apply_taxable(summary,absence_basis)
+                month_tax, tax_snapshot = await calculate_tax(db, emp, payload.period, summary,absence_basis=absence_basis)
+                summary = run_payroll(calc_items, fields, tax=month_tax)
+                summary = apply_taxable(summary,absence_basis)
+        except (PayrollRuleError, TaxSettlementError, AnnualPaymentError) as e:
             error_message=f"员工「{emp.name}」算薪失败：{e}"
             await db.rollback()
+            if isinstance(e,AnnualPaymentError):
+                from app.api.auth import ApiError
+                raise ApiError('PAYROLL_ANNUAL_REVIEW_REQUIRED',error_message,409) from None
             raise NotFound(error_message)
 
         stmt_detail = pg_insert(PayrollDetail).values(
@@ -906,6 +939,7 @@ async def calculate(
             attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
             piecework_payroll_basis=piecework_basis,
+            annual_payroll_basis=annual_basis,
             gross_pay=summary.gross_pay, si_employee=summary.si_employee,
             hf_employee=summary.hf_employee, taxable_income=summary.taxable_income,
             tax=summary.tax, net_pay=summary.net_pay, status="draft",
@@ -916,6 +950,7 @@ async def calculate(
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
                 "piecework_payroll_basis": stmt_detail.excluded.piecework_payroll_basis,
+                "annual_payroll_basis": stmt_detail.excluded.annual_payroll_basis,
                 "tax_snapshot": stmt_detail.excluded.tax_snapshot,
                 "gross_pay": stmt_detail.excluded.gross_pay,
                 "si_employee": stmt_detail.excluded.si_employee,
@@ -1025,7 +1060,7 @@ def _employed_days_in_period(emp, start, end) -> int:
 # ---------- 锁定 ----------
 @router.post("/payroll/tasks/{task_id}/lock", response_model=dict)
 async def lock_task(
-    task_id: int, db: DbSession, principal: CurrentPrincipal
+    task_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """锁定任务。
 
@@ -1044,7 +1079,12 @@ async def lock_task(
     await lock_sources(db)
     await lock_payroll_key(db, task.idempotency_key)
     ids = list((await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id==task.id))).scalars())
-    await lock_employees(db, ids)
+    await lock_employees(db, ids,no_key=True)
+    from app.core.login_access import current_login
+    if principal.session_version is not None:
+        await current_login(request,db,lock=True)
+    access=await employee_access(db,principal)
+    await _accessible_task(db,principal,access,task_id)
     await db.refresh(task)
     if task.status == TASK_LOCKED:
         return {
@@ -1088,8 +1128,16 @@ async def lock_task(
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_ATTENDANCE_CHANGED', message, status=409)
         from app.services.absence_payroll import validate as validate_absence
+        from app.services.payroll_tax_settlement import TaxSettlementError
         try:
+            if detail.annual_payroll_basis is None:
+                from app.services.annual_payroll import validate as validate_annual
+                await validate_annual(db,task,detail)
             await validate_absence(db,task,detail)
+        except (AnnualPaymentError,TaxSettlementError) as exc:
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_ANNUAL_CHANGED',str(exc),409) from None
         except PayrollRuleError as exc:
             await db.rollback()
             from app.api.auth import ApiError
@@ -1114,6 +1162,16 @@ async def lock_task(
 
     task.status = TASK_LOCKED
     task.locked_at = datetime.now(timezone.utc)
+
+    from app.services.annual_payment_ledger import record as record_annual
+    try:
+        for detail in details:
+            if detail.annual_payroll_basis is not None:
+                await record_annual(db,detail,detail.annual_payroll_basis,principal.user_id)
+    except AnnualPaymentError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_ANNUAL_CHANGED',str(exc),409) from None
 
     await db.commit()
     return {
@@ -1220,6 +1278,7 @@ async def get_detail(
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "attendance_explanation": payroll_explanation(detail),
         "piecework_explanation": piecework_explanation(detail),
+        "annual_explanation": annual_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(final_net),
         "items": [
@@ -1459,6 +1518,7 @@ async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
             "attendance_explanation": payroll_explanation(detail),
             "piecework_explanation": piecework_explanation(detail),
+        "annual_explanation": annual_explanation(detail),
             "net_pay": str(detail.net_pay),
             "final_net_pay": str(final_net),
         })
@@ -1514,6 +1574,7 @@ async def my_payslip_detail(
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "attendance_explanation": payroll_explanation(detail),
         "piecework_explanation": piecework_explanation(detail),
+        "annual_explanation": annual_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(net_after_adjustments(
             detail.net_pay, [a.amount for a in adjustments]

@@ -142,7 +142,7 @@ async def test_two_transactions_really_wait_then_only_one_records(ledger_state):
         async def wait_both():
             for _ in range(200):
                 async with s.factory() as db:
-                    count=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR UPDATE%'"))
+                    count=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR%UPDATE%'"))
                 if count>=2:return
                 await asyncio.sleep(.025)
             raise AssertionError('两笔年度登记没有真实进入等待')

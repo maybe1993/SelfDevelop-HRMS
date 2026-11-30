@@ -16,9 +16,9 @@ async def lock_sources(db):
     await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('hrms-attendance-inputs'))"))
 
 
-async def lock_employees(db, ids):
+async def lock_employees(db, ids, *, no_key=False):
     return (await db.execute(select(Employee).where(Employee.id.in_(set(ids))).order_by(
-        Employee.id).with_for_update().execution_options(populate_existing=True))).scalars().all()
+        Employee.id).with_for_update(key_share=no_key).execution_options(populate_existing=True))).scalars().all()
 
 
 async def lock_payroll_key(db, key):

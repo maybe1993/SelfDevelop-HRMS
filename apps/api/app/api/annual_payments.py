@@ -32,6 +32,7 @@ class PlanCreate(BaseModel):
     expected_configuration_token: str = Field(pattern=r'^[0-9a-f]{64}$')
     month_ratios: list[MonthRatio] = Field(min_length=1, max_length=12)
     reason: str = Field(min_length=1, max_length=500)
+    opening_balance: dict | None = None
 
 
 def _signed(value):
@@ -42,12 +43,15 @@ def _signed(value):
 def _values(row):
     return dict(employee_id=row.employee_id, year=row.year, version=row.version,
                 month_ratios=row.month_ratios, salary_profiles=row.salary_profiles,
-                reason=row.reason, created_by=row.created_by)
+                reason=row.reason, created_by=row.created_by, opening_balance=row.opening_balance)
 
 
 def _verify(rows):
     for number, row in enumerate(rows, 1):
-        if row.version != number or not hmac.compare_digest(row.digest, _signed(_values(row))):
+        values=_values(row)
+        old_values={k:v for k,v in values.items() if k!='opening_balance'}
+        valid=hmac.compare_digest(row.digest,_signed(values)) or (row.opening_balance is None and hmac.compare_digest(row.digest,_signed(old_values)))
+        if row.version != number or not valid:
             raise ApiError('ANNUAL_PLAN_REVIEW_REQUIRED', '年度发放记录无法完整核对，请联系HR检查', 409)
 
 
@@ -80,7 +84,7 @@ async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
         values = dict(id=row.id, **_values(row), created_at=row.created_at.isoformat(),
                       salary_source_changed=row.salary_profiles != salary_values)
         if not visible:
-            for key in ['month_ratios', 'salary_profiles', 'reason']:
+            for key in ['month_ratios', 'salary_profiles', 'reason', 'opening_balance']:
                 values[key] = '***'
         items.append(values)
     return dict(total=len(plans), employee_id=employee_id, year=year, items=items,
@@ -101,12 +105,20 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
         allocate_annual_amount(Decimal('0.00'), [(r.month, r.ratio) for r in payload.month_ratios])
     except ValueError as exc:
         raise ApiError('ANNUAL_PLAN_INVALID', str(exc), 422) from None
+    from app.services.annual_payroll import checked_opening
+    try: opening=checked_opening(payload.opening_balance,year)
+    except ValueError as exc:raise ApiError('ANNUAL_OPENING_INVALID',str(exc),422) from None
     access = await employee_access(db, principal)
     await access.employee(db, employee_id)
-    await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update())
+    await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update(key_share=True))
     await current_login(request, db, lock=True)
     await access.employee(db, employee_id)
     plans, profiles, token = await _state(db, employee_id, year)
+    from app.models.annual_payment import AnnualPayrollRecord
+    used=await db.scalar(select(AnnualPayrollRecord.id).where(AnnualPayrollRecord.employee_id==employee_id,
+        AnnualPayrollRecord.period.startswith(f'{year}-')).limit(1))
+    if used is not None and opening!=(plans[-1].opening_balance if plans else None):
+        raise ApiError('ANNUAL_OPENING_USED','本年已有工资采用记录，不能改写期初接续，请通过调整处理',409)
     if not hmac.compare_digest(token, payload.expected_configuration_token):
         raise ApiError('ANNUAL_PLAN_CHANGED', '年度计划或薪资档案已变化，请重新打开核对后再保存', 409)
     if not any(p.status == 'active' and p.annual_salary is not None for p in profiles):
@@ -114,7 +126,7 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
     row = AnnualPaymentPlan(employee_id=employee_id, year=year, version=len(plans)+1,
         month_ratios=[dict(month=r.month, ratio=str(r.ratio)) for r in sorted(payload.month_ratios, key=lambda r:r.month)],
         salary_profiles=[_salary_profile_values(p) for p in profiles], reason=reason,
-        created_by=principal.user_id)
+        created_by=principal.user_id, opening_balance=opening)
     row.digest = _signed(_values(row))
     db.add(row)
     await db.commit()

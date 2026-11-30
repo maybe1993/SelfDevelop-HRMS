@@ -139,19 +139,30 @@ async def basis(db,employee,period):
     return data,state,parameters,inputs
 
 
-async def calculate(db,employee,period,summary,*,absence_basis=None):
+async def calculate(db,employee,period,summary,*,absence_basis=None,annual_adjustment=None):
     data,state,parameters,inputs=await basis(db,employee,period)
-    absence_basis=absence_basis or getattr(summary,'absence_payroll_basis',None)
-    gross=summary.gross_pay
-    if absence_basis is not None:
+    annual_proof=getattr(summary,'annual_payroll_basis',None)
+    if annual_adjustment is None and annual_proof is not None:
+        from app.services.annual_payment_ledger import check_basis
         try:
-            reduction=Decimal(absence_basis['result']['tax_income_reduction'])
+            check_basis(annual_proof)
+            annual_adjustment=annual_proof['sources']['tax_adjustment']
+        except (KeyError,TypeError,ValueError):raise TaxSettlementError('年度工资的计税依据不完整，请重新试算') from None
+    if annual_adjustment is not None:
+        absence_basis=None
+    else:
+        absence_basis=absence_basis or getattr(summary,'absence_payroll_basis',None)
+    gross=summary.gross_pay
+    adjustment=annual_adjustment if annual_adjustment is not None else absence_basis
+    if adjustment is not None:
+        try:
+            reduction=Decimal(adjustment['result']['tax_income_reduction'])
             if not reduction.is_finite() or not 0<=reduction<=gross:raise ValueError()
         except (KeyError,TypeError,ValueError,ArithmeticError):
             raise TaxSettlementError('旷工扣款的计税依据无法核对，请重新试算') from None
         gross-=reduction
-        data['absence_wage_adjustment']=dict(amount=money_text(reduction),payroll_gross=money_text(summary.gross_pay),
-            tax_income=money_text(gross),absent_minutes=absence_basis['absent_minutes'])
+        data['annual_wage_adjustment' if annual_adjustment is not None else 'absence_wage_adjustment']=dict(amount=money_text(reduction),payroll_gross=money_text(summary.gross_pay),
+            tax_income=money_text(gross),**({} if annual_adjustment is not None else dict(absent_minutes=absence_basis['absent_minutes'])))
     free=gross-summary.taxable_income
     if free<0:
         raise TaxSettlementError('计税收入大于应发收入，请核对薪资项是否重复计税')

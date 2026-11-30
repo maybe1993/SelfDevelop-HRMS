@@ -51,6 +51,21 @@ def check_basis(proof):
         raise AnnualPaymentError('年度款或待扣款依据无法完整核对，请重新试算') from None
 
 
+def opening_carry(proof):
+    source=proof.get('sources',{})
+    value=Decimal(str(source.get('opening_carry',0)))
+    _amount(value,'期初待扣款')
+    if value:
+        from app.services.annual_deduction_components import checked_component
+        opening=source.get('opening')
+        if source.get('kind')!='annual-payroll-live-v1' or not isinstance(opening,dict):
+            raise AnnualPaymentError('期初待扣款缺少核对依据')
+        rows=[checked_component(r) for r in opening.get('pending_deductions',[])]
+        if sum((Decimal(r['amount']) for r in rows),Decimal(0))!=value:
+            raise AnnualPaymentError('期初待扣款合计和明细不一致')
+    return value
+
+
 async def history(db, employee_id, year):
     if type(year) is not int or not 1900<=year<=9998:
         raise AnnualPaymentError('年度款的工资年份无效')
@@ -63,6 +78,7 @@ async def history(db, employee_id, year):
     for row,detail,task in rows:
         check_basis(row.basis)
         proof=row.basis
+        if not versions:carry=opening_carry(proof)
         if (row.digest!=proof['digest'] or row.employee_id!=detail.employee_id or row.period!=detail.period
                 or proof['employee_id']!=employee_id or proof['period']!=row.period
                 or detail.status not in ('locked','adjusted') or detail.annual_payroll_basis!=proof
@@ -89,7 +105,7 @@ async def record(db, detail, proof, actor_id):
     task=await db.get(PayrollTask,detail.task_id)
     if task is None or task.status!='locked' or task.period!=detail.period:
         raise AnnualPaymentError('工资任务尚未锁定或月份不一致，不能登记年度款')
-    await db.execute(select(Employee.id).where(Employee.id==detail.employee_id).with_for_update())
+    await db.execute(select(Employee.id).where(Employee.id==detail.employee_id).with_for_update(key_share=True))
     state=await history(db,detail.employee_id,checked_period(detail.period))
     existing=next((r for r in state['rows'] if r.period==detail.period),None)
     if existing:
@@ -97,7 +113,8 @@ async def record(db, detail, proof, actor_id):
         raise AnnualPaymentError('该员工本月已有采用年度款或待扣款的锁定工资，请通过调整处理，不能重复登记')
     if state['rows'] and state['rows'][-1].period>=detail.period:
         raise AnnualPaymentError('已有较晚月份采用年度款或待扣款，请先核对发放顺序')
-    if proof['previous']!=state['previous'] or Decimal(proof['prior_carry'])!=state['carry']:
+    expected_carry=state['carry']+(opening_carry(proof) if not state['rows'] else Decimal(0))
+    if proof['previous']!=state['previous'] or Decimal(proof['prior_carry'])!=expected_carry:
         raise AnnualPaymentError('已有工资采用记录发生变化，请重新试算后再锁定')
     row=AnnualPayrollRecord(employee_id=detail.employee_id,period=detail.period,detail_id=detail.id,
         concentrated_amount=Decimal(proof['concentrated_amount']),incurred_deductions=Decimal(proof['incurred_deductions']),

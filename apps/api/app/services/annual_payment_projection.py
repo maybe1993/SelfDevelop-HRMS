@@ -50,7 +50,7 @@ def year_entitlement(employee, profiles, year):
             if current.currency != 'CNY':
                 raise AnnualPaymentError('本次年度发放只支持人民币，请先核对薪资币种')
             salary = _amount(current.monthly_salary, '月薪') if current.monthly_salary is not None else Decimal(0)
-            if salary > 0:
+            if salary > 0 or (current.monthly_salary is not None and current.annual_salary is None):
                 annual, ratio = Decimal(0), Decimal(0)
                 mode = 'monthly_priority'
             else:

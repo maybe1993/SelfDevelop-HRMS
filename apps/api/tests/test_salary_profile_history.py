@@ -143,7 +143,7 @@ async def test_two_old_forms_really_wait_then_only_one_saves(salary_state):
         async def wait_for_both():
             for _ in range(200):
                 async with s.factory() as db:
-                    waiting=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR UPDATE%'"))
+                    waiting=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR%UPDATE%'"))
                 if waiting>=2:return
                 await asyncio.sleep(.025)
             raise AssertionError('两笔薪资档案保存没有实际进入等待')

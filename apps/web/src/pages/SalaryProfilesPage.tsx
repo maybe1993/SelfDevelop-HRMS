@@ -10,7 +10,7 @@ import { useCurrentPage } from '../utils/use-current-page'
 import AnnualPaymentPlans from '../components/AnnualPaymentPlans'
 
 interface Values { effective_from: Dayjs; monthly_salary?: string | null; annual_salary?: string | null; annual_payout_mode: string; monthly_payout_ratio: string }
-const modes: Record<string, string> = { monthly: '年薪全额按月发放', bimonthly: '年薪按比例月发，余额另行发放', quarterly: '季度发放（旧档案）' }
+const modes: Record<string, string> = { monthly: '年薪全额按月发放', bimonthly: '年薪按比例月发，余额另行发放', quarterly: '年薪按自选月份集中发放' }
 export default function SalaryProfilesPage({ user }: { user?: CurrentUser | null }) {
   return <RoleAccessProvider user={user} read="payroll:read" permission="salary:write" writeField={{ code: 'payroll:view_amount', context: 'payroll' }}>
     <SalaryProfilesContent />
@@ -25,7 +25,6 @@ function SalaryProfilesContent() {
   const [open, setOpen] = useState(false), [preparing, setPreparing] = useState(false), [busy, setBusy] = useState(false)
   const [token, setToken] = useState(''), [formError, setFormError] = useState<unknown>(null), [form] = Form.useForm<Values>()
   const serial = useRef(0), [peopleReload, setPeopleReload] = useState(0)
-  const mode = Form.useWatch('annual_payout_mode', form)
   const [annualOpen, setAnnualOpen] = useState(false)
   useEffect(() => {
     let current = true
@@ -67,7 +66,6 @@ function SalaryProfilesContent() {
     try { values = await form.validateFields() } catch { return }
     if (!isCurrentPage() || request !== serial.current) return
     if (values.monthly_salary == null && values.annual_salary == null) { setFormError(salaryProfileError('月薪、年薪至少填写一项，金额为0时请明确填0。')); return }
-    if (values.annual_payout_mode === 'quarterly') { setFormError(salaryProfileError('季度发放月份尚未配置完成，请先核对发放方案。')); return }
     setBusy(true); setFormError(null)
     try {
       await api.put(`/v1/hr/employees/${selected}/salary-profile`, { ...values, effective_from: values.effective_from.format('YYYY-MM-DD'),
@@ -99,14 +97,14 @@ function SalaryProfilesContent() {
     </Card>}
     {annualOpen && employee && <AnnualPaymentPlans key={employee} employee={employee} />}
     <RoleModal title="另存薪资档案" open={open} confirmLoading={busy} onCancel={close} onOk={() => void save()} okText="另存新档案"
-      cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy} okButtonProps={{ disabled: preparing || !token || busy || mode === 'quarterly' }} destroyOnClose>
+      cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy} okButtonProps={{ disabled: preparing || !token || busy }} destroyOnClose>
       <Alert type="info" showIcon message="保存会新增一份档案。工资试算按生效日期选择适用档案；月薪大于0时优先采用月薪，否则按年薪设置折算。已锁定工资不会被覆盖。" />
-      <Alert style={{ marginTop: 12 }} type="warning" showIcon message="年薪余额和季度款的逐人发放月份正在补齐；这里的比例不代表余额已经安排发放。" />
+      <Alert style={{ marginTop: 12 }} type="warning" showIcon message="年薪余额和集中款须另配年度发放计划。计划、历史已发款或待扣款未核对时，试算会提示先补齐。" />
       {preparing ? <p>正在重新读取原档案，请稍候…</p> : <Form form={form} layout="vertical" style={{ marginTop: 16 }} preserve={false}>
         <Form.Item name="effective_from" label="生效日期" rules={[{ required: true, message: '请选择生效日期' }]}><DatePicker style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="monthly_salary" label="月薪（元）"><InputNumber<string> stringMode min="0" precision={2} style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="annual_salary" label="年薪（元）"><InputNumber<string> stringMode min="0" precision={2} style={{ width: '100%' }} /></Form.Item>
-        <Form.Item name="annual_payout_mode" label="年薪发放方式" rules={[{ required: true }]}><Select options={Object.entries(modes).map(([value, label]) => ({ value, label, disabled: value === 'quarterly' }))} /></Form.Item>
+        <Form.Item name="annual_payout_mode" label="年薪发放方式" rules={[{ required: true }]}><Select options={Object.entries(modes).map(([value, label]) => ({ value, label }))} /></Form.Item>
         <Form.Item name="monthly_payout_ratio" label="年薪按比例月发的比例" extra="只在按比例月发时采用。1表示100%，0表示当月不发年薪，余额须另有发放月份。" rules={[{ required: true, message: '请填写0到1之间的比例' }]}>
           <InputNumber<string> stringMode min="0" max="1" step="0.01" style={{ width: '100%' }} />
         </Form.Item>

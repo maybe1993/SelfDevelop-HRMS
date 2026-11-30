@@ -19,7 +19,7 @@ def configuration(items):
     return sorted([canonical(asdict(i)) for i in items],key=lambda i:i['code'])
 
 
-def prepare(items, fields, restored, attendance):
+def prepare(items, fields, restored, attendance, *, allow_deferral=False):
     closed=attendance.get('closing_attendance') or {}
     minutes=closed.get('absent_minutes',0)
     if not minutes:return None
@@ -33,11 +33,11 @@ def prepare(items, fields, restored, attendance):
     effect=without.net_pay-actual.net_pay
     ratio_effect=ratio.net_pay-actual.net_pay
     explicit_effect=explicit.net_pay-actual.net_pay
-    if actual.net_pay<0:
+    if actual.net_pay<0 and not allow_deferral:
         raise PayrollRuleError('旷工及其他扣款已超过本期可发工资，请核对工资方案的扣款上限，再重新试算')
     if effect<0 or ratio_effect<0 or explicit_effect<0:
         raise PayrollRuleError('核定旷工后工资反而增加，请先核对工资方案；本次未完成试算')
-    if effect==0 and Decimal(fields['base_salary'])>0:
+    if effect==0 and max(Decimal(fields['base_salary']),Decimal(fields.get('annual_monthly_basis',0)))>0:
         raise PayrollRuleError('本次已核定旷工，但工资方案没有实际扣减工资。请配置出勤折算或旷工扣款公式，再重新试算')
     if ratio_effect>0 and explicit_effect>0:
         raise PayrollRuleError('工资方案同时按出勤折算和旷工扣款减少工资，可能重复扣款。请核对后只采用一套处理方式')
@@ -64,6 +64,11 @@ def apply_taxable(summary, proof):
 
 
 async def validate(db, task, detail):
+    if detail.annual_payroll_basis is not None:
+        # 年度工资包含实际扣回和结转，统一由年度复核重新计算整份工资。
+        from app.services.annual_payroll import validate
+        await validate(db,task,detail)
+        return
     snapshot=detail.attendance_snapshot or {}
     minutes=(snapshot.get('closing_attendance') or {}).get('absent_minutes',0)
     if not minutes:
