@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "scope": "READ_ONLY_RECOVERY_FIXTURE_NONEMPTY_SOURCE_CHECK",
+  "hire_date_present": true,
+  "profile_field_names": [
+    "phone",
+    "id_card",
+    "email",
+    "birth_date",
+    "remark",
+    "previous_employer"
+  ],
+  "all_six_profile_fields_have_content": true,
+  "no_raw_values_exported": true,
+  "formal_not_changed": true
+}

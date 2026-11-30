@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_SAME_SCHEMA_API_WEB_SWITCH_ONLY",
+  "formal_not_changed": true,
+  "not_native_acceptance": true,
+  "api_image": "sha256:43c3423fb68f2f282bc37c13347c64f32f37b1179376130644c24a176ab229e6",
+  "api_component": "balance-continuity-api-dd9f3fe-20261130-r1",
+  "web_component": "balance-continuity-web-dd9f3fe-20261130-r1",
+  "web_image": "sha256:4a973073feae3407bc336542600e00b87d128b9829a2b9cc0c95ce4f63dd5091",
+  "schema": "0055_annual_balance_events",
+  "tables_checked": 109,
+  "all_current_rows_and_fields_unchanged": true,
+  "web_updated_from_tested_builder": true,
+  "web_targeted_tests": 52,
+  "web_static_files_checked": 5,
+  "formal_and_other_app_components_unchanged": true,
+  "readyz_pass": true,
+  "entry_status": 200,
+  "backup_sha256": "6791de4cd5cee86fb770724120525a4f1f36c8b10ad7609de89613f366e3a0bf",
+  "same_environment_file_used": true,
+  "no_new_port_or_network": true,
+  "no_full_test_process_interrupted": true,
+  "api_targeted_each_mode": [
+    97,
+    97
+  ],
+  "api_full_not_yet_passed": true
+}

@@ -1,0 +1,122 @@
+{
+  "balance_migration_proofs": [
+    {
+      "proof": "ANNUAL_BALANCE_MIGRATION_BEFORE",
+      "original_tables": 108
+    },
+    {
+      "proof": "ANNUAL_BALANCE_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 108,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "status": "PASS",
+  "opening_migration_proofs": [
+    {
+      "proof": "ANNUAL_OPENING_MIGRATION_BEFORE",
+      "original_tables": 108,
+      "old_plan_fixture": true
+    },
+    {
+      "proof": "ANNUAL_OPENING_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 108,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "old_plan_signature_valid": true,
+      "opening_still_null": true,
+      "synthetic_fixture_cleaned": true
+    }
+  ],
+  "record_migration_proofs": [
+    {
+      "proof": "ANNUAL_RECORD_MIGRATION_BEFORE",
+      "original_tables": 107,
+      "locked_salary_fixture": true
+    },
+    {
+      "proof": "ANNUAL_RECORD_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 107,
+      "old_fields_and_records_preserved_except_migration_marker": true,
+      "old_locked_salary_unchanged": true,
+      "old_annual_basis_null": true,
+      "new_records_empty": true,
+      "synthetic_fixture_cleaned": true
+    }
+  ],
+  "annual_migration_proofs": [
+    {
+      "proof": "ANNUAL_MIGRATION_BEFORE",
+      "original_tables": 106,
+      "salary_fixture_rows": 2
+    },
+    {
+      "proof": "ANNUAL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 106,
+      "original_tables_fields_and_rows_preserved_except_migration_marker": true,
+      "new_plan_table_empty": true,
+      "synthetic_rows_cleaned": true
+    }
+  ],
+  "scope": "CONTINUOUS_REVIEW_AND_PARTIAL_PAYROLL_HTTP_TARGETED_ONLY",
+  "candidate": "balance-continuity-api-dd9f3fe-20261130-r1",
+  "image": "sha256:43c3423fb68f2f282bc37c13347c64f32f37b1179376130644c24a176ab229e6",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "files": [
+    "test_annual_balance_continuity.py",
+    "test_balance_partial_history.py",
+    "test_annual_payment_ledger.py",
+    "test_employment_dates.py",
+    "test_employment_calendar_boundaries.py",
+    "test_annual_payment_projection.py",
+    "test_annual_payroll_api.py",
+    "test_annual_balances_api.py",
+    "test_annual_balance_review.py"
+  ],
+  "tests_each_mode": [
+    97,
+    97
+  ],
+  "migration_proofs": [
+    {
+      "proof": "FIELD_VISIBILITY_BEFORE_MIGRATION",
+      "original_tables": 106,
+      "roles": 9,
+      "users": 10,
+      "synthetic_only": true
+    },
+    {
+      "proof": "FIELD_VISIBILITY_AFTER_MIGRATION",
+      "status": "PASS",
+      "original_tables": 106,
+      "unchanged_original_fields_except_migration_marker": 105,
+      "session_version_checked_separately": true,
+      "changed_login_versions": 8,
+      "unchanged_login_versions": 2,
+      "multi_role_single_increment": true,
+      "identity_partial_not_upgraded": true,
+      "approval_visibility_not_copied_to_personnel": true,
+      "old_function_grants_scopes_passwords_and_business_rows_preserved": true,
+      "new_business_records_created": false
+    },
+    {
+      "proof": "FIELD_VISIBILITY_PROBE_CLEANED",
+      "status": "PASS",
+      "roles_removed": 9,
+      "users_removed": 10,
+      "original_permission_rows_preserved": true,
+      "role_and_user_tables_empty_before_functional_tests": true,
+      "only_isolated_probe_rows_removed": true
+    }
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "not_a_full_api_regression": true,
+  "log_sha256": "aa7888d4683fe132c01be5672c65f9017e7f8f47b21c8bd93400dac9698a0625"
+}

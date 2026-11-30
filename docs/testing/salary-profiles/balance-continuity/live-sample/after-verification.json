@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "scope": "LIVE_SYNTHETIC_NORMAL_PAYROLL_PARTIAL_AND_CROSS_YEAR_HTTP",
+  "same_pre_fix_two_locked_wages_read_back": true,
+  "old_200_collection_display_corrected_without_rewriting_wages": true,
+  "january_gross": "1200.00",
+  "january_prior_carry": "1000.00",
+  "january_current_and_prior_applied": "1200.00",
+  "january_carry": "400.00",
+  "deferred_collections_cumulative": "1200.00",
+  "fully_cleared_source_rows_retained": 4,
+  "new_current_direct_deduction_not_miscounted_as_later_collection": true,
+  "repeat_lock_once": true,
+  "yearly_paid_separate_and_carry_continuous": true,
+  "all_fields_of_old_two_locked_details_preserved": true,
+  "original_109_tables_603_rows_and_prior_native_fixture_preserved": true,
+  "no_payslip_issued": true,
+  "formal_not_changed": true,
+  "not_full_business_or_native_acceptance": true
+}
