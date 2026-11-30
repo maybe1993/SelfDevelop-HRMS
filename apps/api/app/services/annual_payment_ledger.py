@@ -47,6 +47,8 @@ def check_basis(proof):
             available_pay=Decimal(proof['available_pay']),incurred=Decimal(proof['incurred_deductions']),
             prior_carry=Decimal(proof['prior_carry']),previous=proof['previous'],sources=proof['sources'])
         if rebuilt!=proof:raise ValueError()
+        from app.services.annual_recovery_payroll import check_payload
+        check_payload(proof)
     except (ValueError,KeyError,TypeError,ArithmeticError):
         raise AnnualPaymentError('年度款或待扣款依据无法完整核对，请重新试算') from None
 
@@ -126,6 +128,8 @@ async def history(db, employee_id, year):
             if anchored:review_state=balance_state
         else:balance_state=None
         review_refs.extend(dict(id=e.id,digest=e.digest) for e in anchored)
+    from app.services.annual_recovery_payroll import verify_links
+    await verify_links(db,employee_id,[row for row,_,_ in rows])
     return dict(rows=[row for row,_,_ in rows],paid=paid,carry=carry,previous=versions,
                 outstanding=outstanding,review_state=review_state,balance_state=balance_state,review_events=review_refs,
                 review_not_before=max((e.effective_period for e in events),default=None))
@@ -160,4 +164,6 @@ async def record(db, detail, proof, actor_id):
         applied_deductions=Decimal(proof['settlement']['applied']),carry_balance=Decimal(proof['settlement']['carry']),
         basis=proof,digest=proof['digest'],created_by=actor_id)
     db.add(row);await db.flush()
+    from app.services.annual_recovery_payroll import record_for_payroll
+    await record_for_payroll(db,detail,proof,actor_id)
     return row

@@ -515,7 +515,7 @@ def _variable_catalog() -> list[dict]:
             ("attendance_factor", "出勤折算系数"),
         ],
     }
-    groups['年度发放']=[('annual_payment','年度集中发放金额'),('annual_prior_repayment','以前待扣款本期扣回'),('annual_monthly_basis','年度方案日常计薪月基数')]
+    groups['年度发放']=[('annual_payment','年度集中发放金额'),('annual_prior_repayment','以前待扣款本期扣回'),('annual_overpayment_repayment','年度多发款本期扣回'),('annual_monthly_basis','年度方案日常计薪月基数')]
     out: list[dict] = []
     for group, pairs in groups.items():
         out.append({

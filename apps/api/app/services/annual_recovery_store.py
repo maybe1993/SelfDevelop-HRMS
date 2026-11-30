@@ -43,6 +43,7 @@ async def books_for(db, employee_id):
             raise AnnualPaymentError('年度收回登记无法完整核对，请联系HR检查')
         requests.add(row.request_key)
         selected = [e for e in events if e.registration_id==row.id]
+        prior_events = []
         for index, event in enumerate(selected, 1):
             data = event.event
             if (event.version!=index or not isinstance(data, dict) or set(data)!={'id','action','amount','period','reason','reference'}
@@ -54,6 +55,10 @@ async def books_for(db, employee_id):
                 raise AnnualPaymentError('实际归还凭据无法核对或重复采用，请联系HR检查')
             if expected_receipt: receipts.add(expected_receipt)
             requests.add(event.request_key)
+            if data['action']=='payroll_repayment':
+                from app.services.annual_recovery_payroll import check_adoption
+                await check_adoption(db,row,event,replay(value,prior_events))
+            prior_events.append(data)
         state = replay(value, [e.event for e in selected])
         if state['status']!='cancelled':
             if row.source_id in active_sources:
@@ -84,8 +89,9 @@ async def preview_for(db, employee, year):
     projection = year_entitlement(employee, profiles, year)
     source_rows = [r for r in ledger['rows'] if r.period.startswith(f'{year}-') and r.concentrated_amount>0]
     token = signed(canonical(dict(employee_id=employee.id, year=year,
-        employment=dict(hire=str(employee.hire_date), leave=str(employee.leave_date), status=employee.status),
-        profiles=[_salary_profile_values(p) for p in profiles], projection=projection, opening=opening,
+        policy='annual-recovery-source-year-v2',
+        profiles=[_salary_profile_values(p) for p in profiles if p.id in {r['profile_id'] for r in projection['sources']}],
+        projection=projection, opening=opening,
         original=[dict(id=r.id, period=r.period, digest=r.digest) for r in source_rows])))
     sources = [dict(source_id=f'annual-record:{r.id}', period=r.period, amount=format(r.concentrated_amount,'.2f')) for r in source_rows]
     choices = candidates(employee.id, year, format(projection['concentrated_total'],'.2f'),

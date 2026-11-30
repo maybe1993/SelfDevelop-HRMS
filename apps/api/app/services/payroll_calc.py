@@ -78,6 +78,7 @@ FIELD_SPECS: dict[str, str] = {
     "annual_salary": "年薪",
     "annual_payment": "年度集中发放金额",
     "annual_prior_repayment": "以前待扣款本期扣回",
+    "annual_overpayment_repayment": "年度多发款本期扣回",
     "annual_monthly_basis": "年度方案日常计薪月基数",
     "piecework_pay": "已审核计件金额",
     # 其他

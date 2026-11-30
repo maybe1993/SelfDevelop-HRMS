@@ -70,7 +70,7 @@ async def read(employee_id: int, request: Request, db: DbSession, principal: Cur
     return dict(employee_id=employee_id, year=year, configuration_token=value['configuration_token'],
         amounts_hidden=not visible, can_manage=visible and principal.has_permission('payroll:adjust'),
         candidates=choices if visible else [], books=books if visible else [],
-        latest_locked=value['latest_locked'], payroll_integration=False,
+        latest_locked=value['latest_locked'], payroll_integration=True,
         message='核定需收回不等于已经归还。请分别核对税款和个人缴费，原工资保留。')
 
 
@@ -82,6 +82,7 @@ async def create(employee_id: int, payload: RegistrationCreate, request: Request
     employee = await employee_for(db, principal, request, employee_id)
     try:
         key = _text(payload.request_key, '登记编号', 128)
+        if key.startswith('payroll:'):raise AnnualPaymentError('该处理编号由工资采用记录专用，请重新读取')
         normalized = dict(source_id=_text(payload.source_id, '原工资来源', 128),
             receivable_amount=format(money(payload.receivable_amount, '核定需收回金额', positive=True), '.2f'),
             effective_period=_period(payload.effective_period), reason=_text(payload.reason, '登记原因', 500),
@@ -122,6 +123,7 @@ async def create_event(employee_id: int, registration_id: int, payload: EventCre
     try:
         event = _event(dict(id=payload.request_key, action=payload.action, amount=payload.amount,
             period=payload.effective_period, reason=payload.reason, reference=payload.reference))
+        if event['id'].startswith('payroll:'):raise AnnualPaymentError('该处理编号由工资采用记录专用，请重新读取')
         rows, events, books = await books_for(db, employee_id)
         row = next((r for r in rows if r.id==registration_id), None)
         if row is None: raise NotFound()
