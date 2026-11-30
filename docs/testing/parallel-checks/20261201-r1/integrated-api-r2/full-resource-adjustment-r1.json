@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "EXISTING_INTEGRATED_FULL_API_WORKER_RESOURCES_ONLY",
+  "before": {
+    "image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+    "pid": 1715993,
+    "started_at": "2026-11-30T17:55:03.439697652Z",
+    "env_sha256": "a983e2c26810efd16f47e884aeef03d26aae9f367464f6b20dbd44d89177213c",
+    "cmd_sha256": "209b5d7b6e91bd0e560444085e49a74528d2d7ccc65aaee1101d104982275cc6"
+  },
+  "after": {
+    "image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+    "pid": 1715993,
+    "started_at": "2026-11-30T17:55:03.439697652Z",
+    "env_sha256": "a983e2c26810efd16f47e884aeef03d26aae9f367464f6b20dbd44d89177213c",
+    "cmd_sha256": "209b5d7b6e91bd0e560444085e49a74528d2d7ccc65aaee1101d104982275cc6"
+  },
+  "old_cpus": 1.25,
+  "new_cpus": 1.5,
+  "old_memory": 536870912,
+  "new_memory": 805306368,
+  "restarted": false,
+  "source_changed": false,
+  "other_services_not_updated": true,
+  "not_performance_acceptance": true
+}
