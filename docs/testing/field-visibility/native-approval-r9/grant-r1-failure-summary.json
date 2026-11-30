@@ -1,0 +1,7 @@
+{
+  "status": "FAIL",
+  "scope": "POSTCHECK_RESPONSE_SHAPE_ONLY",
+  "reason": "Expected payroll tasks object but endpoint returns list",
+  "role_grant_completed": true,
+  "no_second_grant_performed": true
+}

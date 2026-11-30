@@ -1,0 +1,8 @@
+{
+  "status": "FAIL",
+  "scope": "POST_CLEANUP_RESPONSE_FIELD_ONLY",
+  "reason": "Read member_count instead of actual user_count after cleanup mutations",
+  "cleanup_completed_before_failure": true,
+  "no_second_cleanup_mutation": true,
+  "original_private_snapshots_retained": true
+}

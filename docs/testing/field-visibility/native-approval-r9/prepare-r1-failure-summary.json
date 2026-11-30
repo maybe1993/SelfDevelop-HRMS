@@ -1,0 +1,7 @@
+{
+  "status": "FAIL",
+  "scope": "PREPARATION_ALLOW_LIST_ONLY",
+  "reason": "New flow read permission and role association were missing from expected changed table list",
+  "functional_preparation_completed": true,
+  "original_private_snapshots_preserved": true
+}

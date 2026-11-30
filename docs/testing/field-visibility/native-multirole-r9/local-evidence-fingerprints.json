@@ -1,0 +1,11 @@
+{
+  "scope": "LOCAL_NATIVE_EVIDENCE_FINGERPRINTS_ONLY",
+  "files": {
+    "05-disabled-role-details-hidden.ax.txt": "d1440cc8a1d6ed6f50af92d491682d88684d71e6a594565f2c3af7edd3080808",
+    "03-disabled-role-old-login.ax.txt": "cfa31b8fd9b4a53a92db4ea85e8e9f8e2897320c04f57d4af4001e153f5f5358",
+    "04-disabled-role-contact-hidden.ax.txt": "273557e3587850fe894e7cf408ae3803eada5c45f691977b1225d0dab229ec0d",
+    "01-multiple-role-roster.ax.txt": "6d7bd6489630d4ae92edc68389e0e6dbc4ff01931d77cf61a0f55ee9f0943806",
+    "02-multiple-role-partial-identity.ax.txt": "5767e77dfbe34ed20bf98a7d056a54df55c0e38983e0252dd519c36b297c8feb"
+  },
+  "raw_files_not_uploaded": true
+}

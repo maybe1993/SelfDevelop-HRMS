@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_APPROVAL_ONLY_FIELD_GRANT_POSTCHECK",
+  "approval_amount_visible_and_can_act": true,
+  "contact_and_personnel_fields_still_hidden": true,
+  "payroll_amount_context_not_granted": true,
+  "payroll_write_permissions_not_added": true,
+  "visible_payroll_task_rows": 0,
+  "empty_task_list_not_nonempty_amount_proof": true,
+  "only_role_and_session_version_changed": true,
+  "formal_not_changed": true,
+  "native_outcome_not_yet_verified": true
+}

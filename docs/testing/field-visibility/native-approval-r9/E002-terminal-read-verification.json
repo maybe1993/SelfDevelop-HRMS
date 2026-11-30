@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_APPLICANT_NATIVE_TERMINAL_READ_ONLY",
+  "native_own_approved_and_withdrawn_titles_readable": true,
+  "no_repeat_approval_actions_shown": true,
+  "all_106_table_fingerprints_unchanged": true,
+  "login_timestamps_excluded": true,
+  "formal_not_changed": true,
+  "type_label_other_request_reproduced_and_fix_pending": true
+}

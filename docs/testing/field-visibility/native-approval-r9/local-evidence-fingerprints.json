@@ -1,0 +1,12 @@
+{
+  "scope": "LOCAL_NATIVE_EVIDENCE_FINGERPRINTS_ONLY",
+  "files": {
+    "03-approval-only-amount-visible.ax.txt": "694b63d8b937df779954e2638151ca9a8969cdd2f45861f8f4c5fb1a1e735520",
+    "04-approval-completed-no-repeat-action.ax.txt": "86b317dea8a2a80f12d0794b593091dfb30b70157fd64ab78c8ff9cabc042090",
+    "02-own-request-title-readable.ax.txt": "9b09af61fa7c4cfdd6329bc662b400ac9c9c0454132109da3996aaa7dfd535a0",
+    "06-E002-approved-withdrawn-no-actions.ax.txt": "7ec94c33b79c55b33b97b96c8c7ee34c79820b338d53d4eca342d375b74a534c",
+    "05-approval-permission-not-personnel.ax.txt": "fc385db738fba61f3156bbee622a245a3c887696624c2cafbdda2cfd9f9a7f17",
+    "01-hidden-todo-no-actions.ax.txt": "c09f4bfc9449ea13a4c1488faa223c65f925f579d44fd2209d75a1f2ca249e0f"
+  },
+  "raw_files_not_uploaded": true
+}

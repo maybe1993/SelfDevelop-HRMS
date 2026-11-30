@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "R9_NATIVE_APPROVAL_HIDDEN_CONTENT_OWN_READ_APPROVE_AND_TERMINAL_PROTECTION",
+  "native_hidden_amount_has_no_action_buttons": true,
+  "native_approval_amount_visible_with_phone_hidden": true,
+  "native_approved_other_applicant_once": true,
+  "native_pending_list_removed_completed_request": true,
+  "duplicate_and_withdrawn_actions_return_404": true,
+  "rejected_actions_106_fingerprints_unchanged": true,
+  "native_and_cleanup_change_only_expected_workflow_and_fixture_access": true,
+  "salary_attendance_and_original_business_rows_unchanged": true,
+  "original_role_rows_preserved": true,
+  "fixture_single_role_restored": true,
+  "temporary_approval_role_disabled_empty_policy_no_members": true,
+  "own_test_request_withdrawn": true,
+  "new_template_and_test_history_retained": true,
+  "formal_not_changed": true
+}

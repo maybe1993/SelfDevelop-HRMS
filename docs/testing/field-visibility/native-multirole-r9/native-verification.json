@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "R9_NATIVE_MULTIPLE_ROLE_UNION_PARTIAL_IDENTITY_AND_DISABLE",
+  "contact_visible_from_second_role": true,
+  "identity_partially_visible_from_second_role": true,
+  "dates_and_other_fields_still_hidden": true,
+  "self_scope_retained": true,
+  "old_login_invalid_after_role_disable": true,
+  "new_login_hides_contacts_and_identity_again": true,
+  "both_native_read_phases_106_tables_unchanged": true,
+  "all_original_role_rows_preserved": true,
+  "original_single_role_relationship_restored": true,
+  "temporary_role_disabled": true,
+  "profile_unchanged": true,
+  "other_103_tables_unchanged": true,
+  "login_timestamps_excluded": true,
+  "formal_not_changed": true
+}

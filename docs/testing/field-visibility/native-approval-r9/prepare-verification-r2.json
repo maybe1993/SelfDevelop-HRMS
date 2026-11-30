@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_APPROVAL_NATIVE_PREPARATION_ONLY",
+  "hidden_assigned_salary_cannot_act": true,
+  "own_request_amount_readable": true,
+  "withdrawn_not_in_pending": true,
+  "foreign_personal_request_denied": true,
+  "no_old_templates_modified": true,
+  "original_permission_and_role_permission_rows_preserved": true,
+  "changed_table_names": [
+    "app_user",
+    "flow_action_log",
+    "flow_instance",
+    "flow_node_def",
+    "flow_node_instance",
+    "flow_template",
+    "flow_template_version",
+    "permission",
+    "role",
+    "role_permission",
+    "user_role"
+  ],
+  "formal_not_changed": true,
+  "native_not_yet_verified": true
+}

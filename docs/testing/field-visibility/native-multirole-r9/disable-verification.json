@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_MULTIPLE_ROLES_DISABLE",
+  "only_fixture_role_and_account_relationship_changes": true,
+  "changed_table_names": [
+    "app_user",
+    "role"
+  ],
+  "other_tables_unchanged": 104,
+  "formal_not_changed": true,
+  "native_outcome_not_yet_verified": true
+}

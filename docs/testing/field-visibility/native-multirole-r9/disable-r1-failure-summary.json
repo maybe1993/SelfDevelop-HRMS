@@ -1,0 +1,6 @@
+{
+  "status": "FAIL",
+  "scope": "PREPARATION_STATUS_ENUM_ONLY",
+  "reason": "Used inactive instead of supported disabled; request rejected before changing role",
+  "original_failed_script_retained": true
+}
