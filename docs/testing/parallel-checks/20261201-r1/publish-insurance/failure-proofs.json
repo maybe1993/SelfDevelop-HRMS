@@ -1,0 +1,21 @@
+{
+  "status": "REPRODUCED",
+  "image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+  "source": "ORIGINAL_FAILED_TEST_LOG",
+  "failure_proofs": [
+    {
+      "proof": "TRAINING_PUBLISH_INSURANCE_WAIT_ACCESS",
+      "operation": "course_publish",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "TRAINING_PUBLISH_INSURANCE_WAIT_ACCESS",
+      "operation": "insurance_close",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ]
+}

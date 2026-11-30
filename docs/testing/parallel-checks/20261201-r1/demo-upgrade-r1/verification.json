@@ -1,0 +1,13 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "CURRENT_DEMO_BACKUP_COPY_UPGRADE_ONLY",
+  "api_image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+  "backup_sha256": "05161c4c713002a3333594d59b9de74de9ba77f8c695299a3b6b458207697404",
+  "backup_snapshot_time_utc": "2026-11-30T18:23:44.510684+00:00",
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "ports_published": false,
+  "not_safari_or_full_system_acceptance": true,
+  "error_type": "RuntimeError",
+  "temporary_resources_cleaned": true
+}
