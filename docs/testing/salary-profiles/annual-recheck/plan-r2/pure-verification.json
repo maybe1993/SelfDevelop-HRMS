@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "PURE_RECHECK_REFUND_AND_ORIGINAL_DEBT_ALLOCATION_ONLY",
+  "candidate": "annual-recheck-plan-4ba292d-20261201-r2",
+  "image": "sha256:cf564461cd63571faeaa05eeea25dcd7fc609b369d507b2d3affbf245e73b07d",
+  "tests_each_mode": [
+    130,
+    130
+  ],
+  "modes": [
+    "development",
+    "production"
+  ],
+  "source_files": 592,
+  "prior_api_inputs_changed_only_shared_allocation": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "network": "none",
+  "database_used": false,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "api_or_permission_acceptance": false,
+  "payroll_integration": false,
+  "native_safari_acceptance": false
+}
