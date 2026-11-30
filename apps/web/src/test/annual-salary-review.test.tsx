@@ -16,7 +16,7 @@ const row = (id = 21) => ({ id, employee_no: `S${id}`, employee_name: `合成人
 const result = () => ({ task_id: 10, total: 1, read_token: 'a'.repeat(64), items: [row()] })
 const page = (user = who()) => <ConfigProvider locale={zhCN}><App><RoleAccessProvider user={user} read="payroll:read" permission="payroll:write" writeField={{ code: 'payroll:view_amount', context: 'payroll' }}>
   <TaskSalaryReview task={task} /></RoleAccessProvider></App></ConfigProvider>
-beforeEach(() => vi.spyOn(api, 'get').mockResolvedValue(result() as never))
+beforeEach(() => { vi.spyOn(api, 'get').mockResolvedValue(result() as never) })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 async function open() { fireEvent.click(screen.getByRole('button', { name: '核对工资明细' })); await screen.findByText('合成人员21') }
 it('只有查看权限也能核对实发和年度扣回，不出现写入入口或内部来源编号', async () => {
