@@ -1,0 +1,23 @@
+{
+  "scope": "SYNTHETIC_FIXTURE_PREPARATION_NOT_NATIVE_ACCEPTANCE",
+  "runs": [
+    {
+      "run": "R1",
+      "status": "FAIL",
+      "http_status": 404,
+      "reason": "已离职员工被重算跳过，无考勤汇总",
+      "scheme_prepared": true,
+      "new_locked_payroll": false
+    },
+    {
+      "run": "R2",
+      "status": "FAIL",
+      "http_status": 409,
+      "reason": "UTC日期截取导致年度计算误认为缺薪资档案",
+      "historical_attendance_prepared": true,
+      "new_locked_payroll": false
+    }
+  ],
+  "formal_not_changed": true,
+  "only_owned_fixture_employee_touched": true
+}

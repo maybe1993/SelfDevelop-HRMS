@@ -1,0 +1,10 @@
+{
+  "status": "REPRODUCED",
+  "scope": "UNMODIFIED_API_PURE_EMPLOYMENT_CALENDAR_COUNTEREXAMPLES",
+  "image": "sha256:ce416141b5565149160250122b0f8bd33763d058569cea22fa336849ee11ca4a",
+  "exit_code": 1,
+  "expected_failures": 3,
+  "controls": 2,
+  "no_database_or_network": true,
+  "formal_not_changed": true
+}
