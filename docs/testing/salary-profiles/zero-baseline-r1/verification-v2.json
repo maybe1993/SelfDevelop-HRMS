@@ -1,0 +1,25 @@
+{
+  "status": "REPRODUCED",
+  "scope": "ANNUAL_ZERO_MONTHLY_SHARE_FORMULA_UNIT_BASELINE",
+  "unchanged_api_image": "sha256:a1b5effcfb22d0f3db6c3410917cc67242cc88ba567a5c7530b483a35ddaf5b5",
+  "exit": 1,
+  "failed_counts": [
+    "3"
+  ],
+  "passed_counts": [
+    "5"
+  ],
+  "no_database_or_network": true,
+  "formal_not_changed": true,
+  "log_sha256": "cd4201fa2146a59e14a53fa2235ff6928bac6ee2ca002cd314b8d7ba03ea27b8",
+  "test_sha256": "57680e9cefd96b67b594cb20e5e05bcdaf74ee2f47b02ad78a9b912c8bed416b",
+  "failed_tests": 3,
+  "passed_tests": 5,
+  "failed_cases": [
+    "FAILED ../dev::test_configured_annual_monthly_share_reaches_payroll_formula[decimal-zero]",
+    "FAILED ../dev::test_configured_annual_monthly_share_reaches_payroll_formula[integer-zero]",
+    "FAILED ../dev::test_configured_annual_monthly_share_reaches_payroll_formula[float-zero]"
+  ],
+  "cause": "有效的Decimal或数值零被or默认值覆盖，字符串零及常规比例对照保持正确。",
+  "not_full_api_regression": true
+}
