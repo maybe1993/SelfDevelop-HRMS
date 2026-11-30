@@ -1,0 +1,8 @@
+{
+  "status": "FAIL",
+  "scope": "BASELINE_ENTRY_BEFORE_TESTS_ONLY",
+  "error": "FileExistsError",
+  "executed_assertions": 0,
+  "unchanged_test_and_image": true,
+  "corrected_by": "run-employment-date-baseline-r2.py"
+}
