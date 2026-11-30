@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_WEB_R6_NATIVE_CHINESE_PERMISSION_SEARCH_READONLY",
+  "tables_unchanged": 106,
+  "role_form_cancelled_without_create": true,
+  "formal_not_changed": true,
+  "login_timestamps_excluded": true,
+  "web_image": "sha256:253f9722247bb6aaee2b4dce19ea1d09b57df03f2033821840bedf8c439e9168"
+}

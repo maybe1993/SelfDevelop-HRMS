@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_WEB_SWITCH_ONLY",
+  "image": "sha256:253f9722247bb6aaee2b4dce19ea1d09b57df03f2033821840bedf8c439e9168",
+  "specific_tests": 19,
+  "formal_not_changed": true,
+  "api_not_changed": true,
+  "not_full_web_regression": true
+}

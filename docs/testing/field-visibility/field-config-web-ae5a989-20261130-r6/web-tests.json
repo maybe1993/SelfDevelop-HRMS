@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "image": "sha256:253f9722247bb6aaee2b4dce19ea1d09b57df03f2033821840bedf8c439e9168",
+  "builder_image": "sha256:6b937a4c3b7bc5f99b5318d75acb1e7942e5aea75356d12ea62195672f397c48",
+  "scope": "ROLE_CHINESE_SEARCH_AND_ATTENDANCE_ENTRY_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 2,
+  "specific_tests": 19,
+  "completed_files": {
+    "src/test/role-display-editor.test.tsx": 11,
+    "src/test/attendance-access-current-user.test.tsx": 8
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/index-FP90Iqv1.js": "4ac681cb702f03c8bfc0642ef6f2a0a166b7a7eff0b0359aab6c580d54fde371",
+    "./assets/antd-D2Y-tdtC.js": "5e48dd21c7e84deec3e7b6d095e19b389db20f49acbc7c34c350bc0dedea957e",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "./index.html": "ece75d52ddb46b8b57564ec19b6ce837fa5b7b2098b33e4605176483849961b2"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T05:41:48.531492+00:00"
+}

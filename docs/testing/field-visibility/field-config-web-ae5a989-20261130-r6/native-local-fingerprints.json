@@ -1,0 +1,8 @@
+{
+  "scope": "SYNTHETIC_SAFARI_R6_CHINESE_SEARCH",
+  "raw_evidence_local_only": true,
+  "files": {
+    "chinese-permission-selected.ax.txt": "b41ffaf409aa9dfa4e1aa213d63e100f21a89dc96a1e5c0d36413b58e168c179",
+    "chinese-permission-search.ax.txt": "66fee141b881137c74778a085cdba055ae2da45c0a72883ffeb33332d5f85e59"
+  }
+}

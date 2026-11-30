@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_EMPLOYEE_LEGACY_DATE_READ_ONLY",
+  "tables_unchanged": 106,
+  "employee_relogin_and_legacy_date_read": true,
+  "formal_not_changed": true
+}
