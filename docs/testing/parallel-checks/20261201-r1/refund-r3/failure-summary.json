@@ -1,0 +1,21 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "REFUND_API_R3_TARGETED_FIRST_MODE",
+  "candidate": "annual-recheck-api-fe750e6-20261201-r3",
+  "image": "sha256:ce6f460b28c3cecfcd7e1f79a1918143067781e8182be0f32a7a69829e92493f",
+  "source_files": 593,
+  "development": {
+    "passed": 222,
+    "failed": 1
+  },
+  "production_executed": false,
+  "failed_case": "test_changed_salary_can_remove_overpayment_and_later_normal_annual_payout_keeps_origin_valid",
+  "diagnostic": "annual-recheck-api-fe750e6-20261201-diagnostic-r1",
+  "diagnostic_code": "PAYROLL_ANNUAL_REVIEW_REQUIRED",
+  "cause": "TEST_PREPARATION_REMAINING_ANNUAL_PAYMENT_MONTH_ALREADY_PAST",
+  "original_failure_preserved": true,
+  "source_fingerprints_checked_before_build_and_after_failed_run": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "log_sha256": "7967b18ef8137051e9c73f2b49a42ba384686b996c990ee616992a0f0095c9bc"
+}

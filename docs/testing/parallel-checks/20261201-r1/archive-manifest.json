@@ -1,0 +1,15 @@
+{
+  "scope": "PUBLIC_REPORT_AND_RUNNER_ARCHIVE_ONLY",
+  "source_files_copied_without_changes": {
+    "baseline/baseline-summary-r2.json": "b9cc6db91f80e3bd0bdac57a5154d72f2a004c5da1e139c6dacaf8f1fe1edae7",
+    "baseline/baseline-summary.json": "790ad89626b8fa32558c2673c5dc3be19283a92e18bf7e06188df1a876f17dc9",
+    "refund-r3/api-audit.json": "5bf2bd744925ad02b80517b59a058f4ae647f64a0251c0d7a9da0df8cd3c5d7f",
+    "refund-r3/failure-summary.json": "884a27433ed1471262be45f3965cd7ab021b8afb8a9cb585e76c6dfb8db8d468",
+    "diagnostic/diagnostic-summary.json": "44e852817e12ca4ee10cf9d6dca100db0f37ac7d14da3b6045560238c10a21b8",
+    "old-wage-full/api-full-verification.json": "95317b40cd1194cca0a67f896d7cde3b72a19d775f0c792c2513b0c57caf533e",
+    "baseline/parallel-baseline-r1.py": "b2b111c378d4ddbcceedfaf5cd934f3f50f508eeddd6554c6c80ab7bbdd3c9e1",
+    "diagnostic/recheck-r3-diagnostic.py": "32c8d0d1aecb826b46d4f1eb61736127a326dc44fdbda1e7e94af01063d13575"
+  },
+  "duplicate_old_wage_report_path": "docs/testing/salary-profiles/annual-recovery/payroll-r2/api-full-verification.json",
+  "no_raw_log_screenshot_backup_or_private_file": true
+}
