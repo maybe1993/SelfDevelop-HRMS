@@ -1,0 +1,43 @@
+import { api, ApiError } from './client'
+export interface RecoveryCandidate { employee_id: number; year: number; source_id: string; original_period: string; annual_entitlement: string; annual_paid: string
+  gross_overpayment: string; source_overpayment: string; source_revision: string; already_registered: boolean }
+export interface RecoveryEvent { id: string; action: 'receipt' | 'payroll_repayment' | 'cancel'; amount: string; period: string; reason: string; reference: string }
+export interface RecoveryState { registration: Omit<RecoveryCandidate, 'already_registered'> & { id: string; receivable_amount: string; effective_period: string; locked_through: string; reason: string; verification_basis: string }
+  balance: { remaining: string; received: string; payroll_collected: string; cancelled: string }; status: 'open' | 'settled' | 'cancelled'; version: number; events: RecoveryEvent[]; used_by_wages: string[] }
+export interface RecoveryBook { record_id: number; state: RecoveryState; source_changed: boolean }
+export interface RecoveryResult { employee_id: number; year: number; configuration_token: string; amounts_hidden: boolean; can_manage: boolean
+  candidates: RecoveryCandidate[]; books: RecoveryBook[]; latest_locked: string | null; payroll_integration: boolean }
+export const recoveryError = (message: string) => new ApiError(409, { code: 'ANNUAL_RECOVERY_CHANGED', message })
+const token = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
+const money = (v: unknown) => typeof v === 'string' && /^\d+\.\d{2}$/.test(v)
+const period = (v: unknown) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
+const text = (v: unknown) => typeof v === 'string' && !!v.trim()
+function candidate(v: RecoveryCandidate, employee: number, year: number) {
+  return v && v.employee_id === employee && v.year === year && text(v.source_id) && period(v.original_period)
+    && v.original_period.startsWith(`${year}-`) && token(v.source_revision)
+    && [v.annual_entitlement, v.annual_paid, v.gross_overpayment, v.source_overpayment].every(money)
+}
+export async function loadRecoveries(employee: number, year: number): Promise<RecoveryResult> {
+  const r = await api.get<RecoveryResult>(`/v1/payroll/annual-recoveries/${employee}?year=${year}`)
+  if (!r || r.employee_id !== employee || r.year !== year || !token(r.configuration_token) || typeof r.amounts_hidden !== 'boolean'
+    || typeof r.can_manage !== 'boolean' || typeof r.payroll_integration !== 'boolean' || !Array.isArray(r.candidates) || !Array.isArray(r.books)
+    || (r.latest_locked !== null && !period(r.latest_locked))) throw recoveryError('年度收回资料未读完整，请重新读取。')
+  if (r.amounts_hidden) return { ...r, can_manage: false, candidates: [], books: [] }
+  if (r.candidates.some(v => !candidate(v, employee, year) || typeof v.already_registered !== 'boolean')
+    || new Set(r.candidates.map(v => v.source_id)).size !== r.candidates.length
+    || r.books.some(v => !v || typeof v !== 'object')
+    || new Set(r.books.map(v => v.record_id)).size !== r.books.length) throw recoveryError('原年度款来源未读完整，请重新读取。')
+  for (const book of r.books) {
+    const s = book?.state, v = s?.registration
+    if (!Number.isSafeInteger(book?.record_id) || book.record_id <= 0 || typeof book.source_changed !== 'boolean'
+      || !s || !candidate(v as RecoveryCandidate, employee, year) || !text(v.id) || !money(v.receivable_amount)
+      || !period(v.effective_period) || !period(v.locked_through) || !text(v.reason) || !text(v.verification_basis)
+      || !s.balance || ![s.balance.remaining, s.balance.received, s.balance.payroll_collected, s.balance.cancelled].every(money)
+      || !['open', 'settled', 'cancelled'].includes(s.status) || !Array.isArray(s.events) || s.version !== s.events.length
+      || !Array.isArray(s.used_by_wages) || s.used_by_wages.some(v => !text(v))
+      || s.events.some(e => !e || typeof e !== 'object') || new Set(s.events.map(e => e.id)).size !== s.events.length || s.events.some(e => !text(e.id) || !money(e.amount) || !period(e.period)
+        || !['receipt', 'payroll_repayment', 'cancel'].includes(e.action) || !text(e.reason) || typeof e.reference !== 'string'))
+      throw recoveryError('年度收回余额或处理历史未读完整，请重新读取。')
+  }
+  return r
+}
