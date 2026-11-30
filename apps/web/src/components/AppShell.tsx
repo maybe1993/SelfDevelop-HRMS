@@ -70,6 +70,8 @@ export function AppShell({ user, onLogout, children }: Props) {
           children: [
             ...(can('payroll:read')
               ? [{ key: '/payroll', label: <Link to="/payroll">算薪与方案</Link> }] : []),
+            ...(can('payroll:read')
+              ? [{ key: '/payroll/salary-profiles', label: <Link to="/payroll/salary-profiles">薪资档案</Link> }] : []),
             ...(can('payroll:piecework_read') || can('payroll:piecework_write') || can('payroll:piecework_review')
               ? [{ key: '/payroll/piecework', label: <Link to="/payroll/piecework">计件工资资料</Link> }] : []),
             ...(can('insurance:read')

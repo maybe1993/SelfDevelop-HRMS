@@ -70,6 +70,7 @@ async def test_history_masks_all_amounts_and_does_not_merge_approval_permission(
     assert (await history(approval,s.eid))['items'][0]['annual_salary']=='***'
     no_read=await role_login(s,['salary:write'],FULL)
     assert (await no_read.get(f'/api/v1/hr/employees/{s.eid}/salary-profiles')).status_code==403
+    assert (await no_read.get('/api/v1/staff-options/salary-profiles')).status_code==403
     assert (await history(s.a,s.eid))['total']==1
 
 @pytest.mark.asyncio
@@ -78,6 +79,9 @@ async def test_self_scope_blocks_foreign_read_and_write_even_with_valid_token(sa
     foreign=await history(s.a,s.other_eid)
     assert (await patch_role(s.a,s.rid,{'data_scope_type':'self'})).status_code==200
     reader=await role_login(s,['payroll:read','salary:write'],FULL)
+    people=await reader.get('/api/v1/staff-options/salary-profiles')
+    assert people.status_code==200 and people.json()['total']==1
+    assert [row['id'] for row in people.json()['items']]==[s.eid]
     assert (await reader.get(f'/api/v1/hr/employees/{s.other_eid}/salary-profiles')).status_code==404
     r=await reader.put(f'/api/v1/hr/employees/{s.other_eid}/salary-profile',json={
         'expected_configuration_token':foreign['configuration_token'],'effective_from':'2027-01-01','monthly_salary':1})

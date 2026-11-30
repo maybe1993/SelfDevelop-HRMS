@@ -285,7 +285,7 @@ async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal
     permissions = {"insurance": "insurance:write", "training": "training:write",
                    "payroll": "payroll:calculate", "attendance": "attendance:write",
                    "leave": "leave:write", "payroll-tax": "payroll:write",
-                   "piecework": "payroll:piecework_write"}
+                   "piecework": "payroll:piecework_write", "salary-profiles": "payroll:read"}
     permission = permissions.get(purpose)
     if permission is None:
         raise NotFound("人员选择用途不存在")
