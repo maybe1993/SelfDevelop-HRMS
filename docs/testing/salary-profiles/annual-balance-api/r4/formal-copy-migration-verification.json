@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "FORMAL_BACKUP_COPY_MIGRATION_ONLY",
+  "formal_not_changed": true,
+  "temporary_ports_published": false,
+  "tables_checked": 106,
+  "original_fields_and_rows_preserved": true,
+  "old_role_display_policies_checked": 3,
+  "changed_login_versions": 3,
+  "unchanged_login_versions": 1,
+  "revision": "0055_annual_balance_events",
+  "only_added_columns": [
+    "role.field_visibility",
+    "payroll_detail.annual_payroll_basis"
+  ],
+  "new_tables": 3,
+  "annual_tables_empty": true,
+  "new_balance_events_empty": true,
+  "old_annual_basis_still_null": true,
+  "backup_reused_from_verified_restore": true,
+  "not_a_fresh_release_backup": true,
+  "api_image": "sha256:ce416141b5565149160250122b0f8bd33763d058569cea22fa336849ee11ca4a",
+  "backup_sha256": "178bfac7182dd7ee51be4a94511a8b110430e13508cccdb674a25f1f8e7b7855",
+  "no_formal_migration": true,
+  "temporary_resources_cleaned": true
+}
