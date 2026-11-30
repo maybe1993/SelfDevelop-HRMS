@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_0054_TO_0055_MIGRATION_ONLY",
+  "proofs": [
+    {
+      "proof": "ANNUAL_BALANCE_MIGRATION_BEFORE",
+      "original_tables": 108
+    },
+    {
+      "proof": "ANNUAL_BALANCE_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 108,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "api_image": "sha256:491d7a3007720cf07482580facbb38618777bd72692258f2589e68e89d00b468",
+  "not_a_finished_http_test": true,
+  "formal_not_changed": true
+}

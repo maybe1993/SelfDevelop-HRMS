@@ -1,0 +1,18 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "BALANCE_API_R1_DEVELOPMENT_ONLY",
+  "exit_code": 1,
+  "passed": 44,
+  "failed": 3,
+  "production_executed": false,
+  "failure": "TEST_USED_TOTAL_600_AGAINST_SINGLE_SOCIAL_INSURANCE_SOURCE_500",
+  "application_refused_excess_amount": true,
+  "failed_cases": [
+    "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once",
+    "tests/test_annual_balances_api.py::test_stale_balance_and_trial_rejected_after_receipt",
+    "tests/test_annual_balances_api.py::test_waiting_review_checks_permission_and_money_after_employee_lock[none]"
+  ],
+  "fixed_in": "e00e908",
+  "formal_not_changed": true,
+  "log_sha256": "6661f6a7996c390b77fc4485c48d7d27afa5a3a1f579422282f97a0cb391727e"
+}
