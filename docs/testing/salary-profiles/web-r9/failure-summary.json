@@ -1,0 +1,16 @@
+{
+  "status": "FAIL",
+  "scope": "TARGETED_WEB_ONLY",
+  "candidate": "salary-labels-0c27471-20261130-r9",
+  "summary": [
+    "Test Files  1 failed | 5 passed (6)",
+    "Tests  1 failed | 76 passed (77)"
+  ],
+  "failed_tests": [
+    "src/test/portal-request-pages.test.tsx > \u4eba\u4e8b\u548c\u85aa\u8d44\u7c7b\u7533\u8bf7\u663e\u793a\u5177\u4f53\u4e2d\u6587\u7c7b\u578b\uff0c\u7a7a\u6807\u9898\u4e5f\u80fd\u5206\u8fa8\u7533\u8bf7\u7528\u9014"
+  ],
+  "unhandled_errors": false,
+  "log_sha256": "d9a101ec7497bb9d6b6f85d0126c102b210f1d02e80b06a026f4f3a31ec1bb7f",
+  "formal_not_changed": true,
+  "full_and_static_comparison_not_run": true
+}

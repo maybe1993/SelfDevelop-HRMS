@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "ANNUAL_PAYMENT_PURE_CALCULATION_ONLY",
+  "commit": "54d4cc4",
+  "runtime_image": "sha256:57525a449c9a99440bde856be111f77c084508a12a2ef9abecae02c91d91b29b",
+  "source_before_after_match": true,
+  "results": [
+    {
+      "mode": "development",
+      "exit": 0,
+      "tests": 14,
+      "ok": true
+    },
+    {
+      "mode": "production",
+      "exit": 0,
+      "tests": 14,
+      "ok": true
+    }
+  ],
+  "database_or_network_used": false,
+  "payroll_integration": false,
+  "formal_changed": false,
+  "checked_at_utc": "2026-11-30T10:37:46.446896+00:00"
+}

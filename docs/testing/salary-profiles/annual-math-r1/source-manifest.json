@@ -1,0 +1,7 @@
+{
+  "commit": "54d4cc4",
+  "files": {
+    "apps/api/app/services/annual_payment_math.py": "e0626a98fee81c4ef596a70ab86da39744bdfd29b1b3f055ec0f62fb91581749",
+    "apps/api/tests/test_annual_payment_math_standalone.py": "14d75ed5700634e147a4d2c8478c25f0475d11192237a4c017ce9aec90483ab5"
+  }
+}

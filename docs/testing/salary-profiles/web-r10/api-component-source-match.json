@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "scope": "SOURCE_MATCH_ONLY",
+  "api_component": "salary-wait-15d69c5-20261130-r8",
+  "api_image": "sha256:57525a449c9a99440bde856be111f77c084508a12a2ef9abecae02c91d91b29b",
+  "checked_inputs": 359,
+  "not_a_new_api_test": true
+}
