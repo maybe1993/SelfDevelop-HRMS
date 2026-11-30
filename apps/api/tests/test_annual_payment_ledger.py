@@ -56,6 +56,17 @@ async def test_trial_cannot_register_and_failed_transaction_leaves_no_use(ledger
 
 
 @pytest.mark.asyncio
+async def test_detail_locked_but_task_not_locked_cannot_register(ledger_state):
+    s=ledger_state;p=proof(s)
+    async with s.factory() as db:
+        d=await detail(db,s);d.status='locked';d.annual_payroll_basis=p
+        assert (await db.get(PayrollTask,d.task_id)).status=='calculated'
+        with pytest.raises(AnnualPaymentError):await record(db,d,p,s.aid)
+        await db.rollback()
+        assert (await history(db,s.eid,2026))['rows']==[]
+
+
+@pytest.mark.asyncio
 async def test_repeat_same_locked_detail_does_not_register_twice(ledger_state):
     s=ledger_state;p=proof(s)
     async with s.factory() as db:

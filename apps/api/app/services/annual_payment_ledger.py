@@ -55,7 +55,7 @@ async def history(db, employee_id, year):
     if type(year) is not int or not 1900<=year<=9998:
         raise AnnualPaymentError('年度款的工资年份无效')
     # 年度款按年统计，待扣款按员工连续结转，不能到一月就清空。
-    rows=(await db.execute(select(AnnualPayrollRecord,PayrollDetail,PayrollTask).join(PayrollDetail,PayrollDetail.id==AnnualPayrollRecord.detail_id)
+    rows=(await db.execute(select(AnnualPayrollRecord,PayrollDetail,PayrollTask).select_from(AnnualPayrollRecord).join(PayrollDetail,PayrollDetail.id==AnnualPayrollRecord.detail_id)
         .join(PayrollTask,PayrollTask.id==PayrollDetail.task_id)
         .where(AnnualPayrollRecord.employee_id==employee_id)
         .order_by(AnnualPayrollRecord.period).execution_options(populate_existing=True))).all()
