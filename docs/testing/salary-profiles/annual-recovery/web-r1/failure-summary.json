@@ -1,0 +1,13 @@
+{
+  "status": "BUILD_FAILED",
+  "candidate": "annual-recovery-web-01de073-20261130-r1",
+  "stage": "npm run build",
+  "exit_code": 1,
+  "assertions_executed": 0,
+  "errors": [
+    "src/api/annual-recoveries.ts(33,27): error TS2352: Conversion of type 'Omit<RecoveryCandidate, \"already_registered\"> & { id: string; receivable_amount: string; effective_period: string; locked_through: string; reason: string; verification_basis: string; }' to type 'RecoveryCandidate' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.",
+    "  Property 'already_registered' is missing in type 'Omit<RecoveryCandidate, \"already_registered\"> & { id: string; receivable_amount: string; effective_period: string; locked_through: string; reason: string; verification_basis: string; }' but required in type 'RecoveryCandidate'."
+  ],
+  "formal_unchanged": true,
+  "demo_unchanged": true
+}

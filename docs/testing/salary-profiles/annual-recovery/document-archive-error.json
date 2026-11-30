@@ -1,0 +1,9 @@
+{
+  "scope": "DOCUMENT_ARCHIVE_COPY_ONLY",
+  "first_attempt": "SETUP_ERROR",
+  "error": "SyntaxError: Non-UTF-8 code starting with '\\xe5' in file <stdin> on line 20, but no encoding declared",
+  "copy_executed_in_first_attempt": false,
+  "application_and_frozen_sources_unchanged": true,
+  "retry": "ASCII_SCRIPT_FILE_WITH_UTF8_DOCUMENT_INPUTS",
+  "retry_status": "PASS"
+}
