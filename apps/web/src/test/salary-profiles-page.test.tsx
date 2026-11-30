@@ -100,8 +100,9 @@ it('档案后续页变化时拒绝把两次读取合成一份设置', async () =
 })
 it('集中发放档案可以另存，仍保留明确零比例并说明另配年度计划', async () => {
   vi.mocked(api.get).mockImplementation(async path => {
-    if (path.includes('/salary-profiles?')) return { ...history(), items: [{ ...row, annual_payout_mode: 'quarterly' }] } as never
-    return { total: 1, items: [{ id: 11, employee_no: 'S11', name: '合成员工' }] } as never
+    if (path.startsWith('/v1/staff-options/salary-profiles')) return { total: 1, items: [{ id: 11, employee_no: 'S11', name: '合成员工' }] } as never
+    if (path.startsWith('/v1/hr/employees/11/salary-profiles?')) return { ...history(), items: [{ ...row, annual_payout_mode: 'quarterly' }] } as never
+    throw new Error('Unexpected path ' + path)
   })
   await ready(); fireEvent.click(screen.getByRole('button', { name: '复制为新档案' }))
   const dialog = await screen.findByRole('dialog')
