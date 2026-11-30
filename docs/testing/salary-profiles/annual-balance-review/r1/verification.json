@@ -1,0 +1,23 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "PENDING_DEDUCTION_REVIEW_PURE_CALCULATION_ONLY",
+  "modes": [
+    "development"
+  ],
+  "exit_codes": [
+    1
+  ],
+  "tests_each_mode": [
+    0
+  ],
+  "source_fingerprints": {
+    "annual_balance_review.py": "f8e6f5f14dedf69d436b943713f70a65524e48a98db09c95486a2c4eee23b61c",
+    "test_annual_balance_review.py": "1a38e5083fddb1981e8e089374e71e1a6012786a6a0198c022d7993ff4ba9c90"
+  },
+  "base_image": "sha256:a20c480f1abc3855e83d501f0562586f02d5348bb69323cd93bb1f666941b031",
+  "network_disabled": true,
+  "no_database": true,
+  "formal_not_changed": true,
+  "not_http_or_permission_acceptance": true,
+  "not_integrated_with_payroll": true
+}

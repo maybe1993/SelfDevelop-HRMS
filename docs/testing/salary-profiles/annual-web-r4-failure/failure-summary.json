@@ -1,0 +1,14 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "ANNUAL_WEB_R4_TARGETED_ONLY",
+  "exit_code": 1,
+  "passed": 86,
+  "failed": 4,
+  "files": 8,
+  "unhandled_errors": false,
+  "static_artifact_comparison_executed": false,
+  "failure": "TEST_PREPARATION_RETURNED_MOCK_FUNCTION_AS_CLEANUP",
+  "fixed_in": "b0a5a18",
+  "formal_not_changed": true,
+  "log_sha256": "cda7177a2db41d4e4beabfdf14df23553cf9ef637d0cad8f6078218133b7e623"
+}
