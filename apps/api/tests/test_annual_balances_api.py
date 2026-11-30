@@ -30,11 +30,17 @@ async def balances(annual_api):
             await db.execute(delete(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==s.eid));await db.commit()
 
 
-async def body(s,action='recover',amount='600',key='first',reference=''):
+async def body(s,action='recover',amount=None,key='first',reference='',source_index=0):
     r=await s.a.get(s.balance_path);assert r.status_code==200,r.status_code
     value=r.json();return dict(expected_configuration_token=value['configuration_token'],request_key=key,
-        source_id=value['state']['sources'][0]['source_id'],action=action,amount=amount,
+        source_id=value['state']['sources'][source_index]['source_id'],action=action,
+        amount=amount if amount is not None else value['state']['balances'][source_index]['remaining'],
         reason='合成离职余款核对',reference=reference,effective_period='2026-12')
+
+
+async def recover_housing(s):
+    b=await body(s,key='housing',source_index=1)
+    assert (await s.a.post(s.balance_path,json=b)).status_code==201
 
 
 @pytest.mark.asyncio
@@ -44,10 +50,11 @@ async def test_review_does_not_collect_waiver_receipt_then_payroll_once(balances
         original=(await db.scalar(select(AnnualPayrollRecord).where(AnnualPayrollRecord.employee_id==s.eid))).basis
     b=await body(s);r=await s.a.post(s.balance_path,json=b);assert r.status_code==201
     assert (await s.a.post(s.balance_path,json=b)).json()['idempotent']
-    assert (await s.a.get(s.balance_path)).json()['state']['balances'][0]['remaining']=='600.00'
+    assert (await s.a.get(s.balance_path)).json()['state']['balances'][0]['remaining']=='500.00'
+    await recover_housing(s)
     w=await body(s,'waive','100','waiver');assert (await s.a.post(s.balance_path,json=w)).status_code==201
     cash=await body(s,'receipt','200','cash','合成实际归还凭据001');assert (await s.a.post(s.balance_path,json=cash)).status_code==201
-    assert (await s.a.get(s.balance_path)).json()['state']['balances'][0]['remaining']=='300.00'
+    assert (await s.a.get(s.balance_path)).json()['state']['balances'][0]['remaining']=='200.00'
     # 另一个请求编号不能再次采用同一实际归还凭据。
     duplicate=await body(s,'receipt','10','duplicate','合成实际归还凭据001')
     assert (await s.a.post(s.balance_path,json=duplicate)).status_code==409
@@ -58,7 +65,7 @@ async def test_review_does_not_collect_waiver_receipt_then_payroll_once(balances
     await december(s);r=await trial(s,period='2026-12');assert r.status_code==200,r.status_code
     d=await get_detail(s,r.json()['task_id']);a=d.annual_payroll_basis['sources']['allocation']
     assert D(a['applied_total'])==900 and D(a['carry_total'])==0
-    assert len(d.annual_payroll_basis['sources']['context']['review_events'])==3
+    assert len(d.annual_payroll_basis['sources']['context']['review_events'])==4
     assert (await lock(s,r.json()['task_id'])).status_code==200
     assert (await s.a.get(s.balance_path)).json()['state']['balances']==[]
 
@@ -67,6 +74,7 @@ async def test_review_does_not_collect_waiver_receipt_then_payroll_once(balances
 async def test_stale_balance_and_trial_rejected_after_receipt(balances):
     s=balances;old=await body(s,'waive','100','old')
     assert (await s.a.post(s.balance_path,json=await body(s))).status_code==201
+    await recover_housing(s)
     assert (await s.a.post(s.balance_path,json=old)).status_code==409
     # 已形成试算后再保存归还记录，锁定必须重新试算，不能采用旧扣回额。
     async with s.factory() as db:
@@ -114,7 +122,7 @@ async def test_two_different_operators_waiting_old_balance_only_one_saves(balanc
     finally:
         await blocker.rollback();await blocker.close();results=await asyncio.gather(*requests)
     assert sorted(r.status_code for r in results)==[201,409]
-    value=(await s.a.get(s.balance_path)).json();assert value['state']['balances'][0]['remaining']=='500.00'
+    value=(await s.a.get(s.balance_path)).json();assert value['state']['balances'][0]['remaining']=='400.00'
 
 
 @pytest.mark.asyncio
