@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "scope": "RECOVERY_REGISTRATION_RECEIPT_HTTP_AND_HISTORY_TARGETED_ONLY",
+  "candidate": "annual-recovery-api-78c7969-20261130-r1",
+  "image": "sha256:78ab3903144ad1576ffd75a704924ea32ce4806b9d20156e4b41995056112413",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    94,
+    94
+  ],
+  "files": [
+    "test_annual_recoveries_api.py",
+    "test_annual_recovery_core.py",
+    "test_annual_recovery_sources.py",
+    "test_annual_balances_api.py",
+    "test_balance_partial_history.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 582,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": false,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "log_sha256": "52404c6741906f908c36374618b54648d9d9958e20d2cc6026a96197713ad180"
+}
