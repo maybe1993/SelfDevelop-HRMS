@@ -7,7 +7,7 @@ from app.models.annual_recovery import AnnualRecoveryRegistration, AnnualRecover
 from app.models.payroll import PayrollDetail
 from app.services.annual_payment_ledger import signed, history
 from app.services.annual_payment_projection import AnnualPaymentError, year_entitlement
-from app.services.annual_recovery_core import replay
+from app.services.annual_recovery_recheck import replay, normalize_event, effective_registration
 from app.services.annual_recovery_sources import candidates
 
 
@@ -46,8 +46,8 @@ async def books_for(db, employee_id):
         prior_events = []
         for index, event in enumerate(selected, 1):
             data = event.event
-            if (event.version!=index or not isinstance(data, dict) or set(data)!={'id','action','amount','period','reason','reference'}
-                    or any(not isinstance(v,str) for v in data.values()) or event.request_key!=data.get('id')
+            if (event.version!=index or not isinstance(data, dict) or normalize_event(data,value)!=data
+                    or event.request_key!=data.get('id')
                     or event.digest!=signed(event_values(event)) or event.request_key in requests):
                 raise AnnualPaymentError('年度收回处理历史无法完整核对，请联系HR检查')
             expected_receipt = receipt_key(data.get('reference', '')) if data.get('action')=='receipt' else None
@@ -55,7 +55,7 @@ async def books_for(db, employee_id):
                 raise AnnualPaymentError('实际归还凭据无法核对或重复采用，请联系HR检查')
             if expected_receipt: receipts.add(expected_receipt)
             requests.add(event.request_key)
-            if data['action']=='payroll_repayment':
+            if data['action'] in ('payroll_repayment','payroll_refund'):
                 from app.services.annual_recovery_payroll import check_adoption
                 await check_adoption(db,row,event,replay(value,prior_events))
             prior_events.append(data)
@@ -72,7 +72,7 @@ async def books_for(db, employee_id):
     return rows, events, states
 
 
-async def preview_for(db, employee, year):
+async def preview_for(db, employee, year, *, include_zero=False):
     from app.api.annual_payments import _state
     from app.api.hr import _salary_profile_values
     from app.services.annual_payroll import canonical, checked_opening
@@ -95,13 +95,22 @@ async def preview_for(db, employee, year):
         original=[dict(id=r.id, period=r.period, digest=r.digest) for r in source_rows])))
     sources = [dict(source_id=f'annual-record:{r.id}', period=r.period, amount=format(r.concentrated_amount,'.2f')) for r in source_rows]
     choices = candidates(employee.id, year, format(projection['concentrated_total'],'.2f'),
-        format(ledger['paid'],'.2f'), token, sources)
+        format(ledger['paid'],'.2f'), token, sources,include_zero=include_zero)
+    # 每份原工资只绑定截至该月份的已发来源；较晚月份正常发放不会使较早原工资失效。
+    for choice in choices:
+        choice['source_revision']=signed(canonical(dict(employee_id=employee.id,year=year,
+            policy='annual-recovery-source-origin-v3',
+            profiles=[_salary_profile_values(p) for p in profiles if p.id in {r['profile_id'] for r in projection['sources']}],
+            projection=projection,opening=opening,source_id=choice['source_id'],
+            source_overpayment=choice['source_overpayment'],
+            original=[dict(id=r.id,period=r.period,digest=r.digest) for r in source_rows if r.period<=choice['original_period']])))
     return choices, token, ledger
 
 
 async def state_for(db, employee, year):
     rows, events, books = await books_for(db, employee.id)
-    choices, source_token, ledger = await preview_for(db, employee, year)
+    all_choices, source_token, ledger = await preview_for(db, employee, year,include_zero=True)
+    choices=[c for c in all_choices if Decimal(c['source_overpayment'])>0]
     locked = list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.status.in_(['locked','adjusted'])))).all())
     latest = max(locked) if locked else None
@@ -110,7 +119,7 @@ async def state_for(db, employee, year):
         events=[dict(id=e.id,digest=e.digest) for e in events], latest_locked=latest,
         wage_history=ledger['previous'], ordinary_review_events=ledger['review_events']))
     return dict(rows=rows, events=events, books=books, candidates=choices, source_token=source_token,
-        configuration_token=token, latest_locked=latest, ledger=ledger)
+        configuration_token=token, latest_locked=latest, ledger=ledger, source_bases=all_choices)
 
 
 async def ensure_unlocked(db, employee_id, period):
@@ -125,3 +134,11 @@ async def ensure_new_receipt(db, employee_id, reference):
         if await db.scalar(select(cls.id).where(cls.employee_id==employee_id, cls.receipt_key==key).limit(1)):
             raise AnnualPaymentError('这份实际归还凭据已经用于待扣款或年度收回，不能重复登记')
     return key
+
+
+def source_revision_for(value,state):
+    entry=effective_registration(state)
+    candidate=next((c for c in value['source_bases'] if c['source_id']==entry['source_id']),None)
+    if candidate is None:return None
+    # 旧版登记仍可按当时的整年依据核对；新登记和重新核定采用逐笔原工资依据。
+    return value['source_token'] if entry['source_revision']==value['source_token'] else candidate['source_revision']

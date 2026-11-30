@@ -14,6 +14,7 @@ from app.services.annual_payment_ledger import history, basis, signed, checked_p
 from app.services.payroll_inputs import period_bounds
 from app.services.payroll_calc import SalaryItem, run_payroll, collect_references, q2, PayrollRuleError
 from app.services.payroll_insurance import daily_rate, hourly_rate, overtime_pay
+from app.services.annual_recovery_recheck import effective_registration, payroll_returns
 
 
 def canonical(value):
@@ -62,6 +63,19 @@ def annual_item(items,field,kind,label):
     return direct[0]
 
 
+def refund_item(items):
+    field='annual_recovery_refund'
+    direct=[i for i in items if i.item_type in ('income','deduction') and field in collect_references(i.formula)]
+    if len(direct)!=1 or direct[0].item_type!='deduction' or ''.join(direct[0].formula.split())!='-'+field or not direct[0].allow_negative:
+        raise AnnualPaymentError('请将「年度多收款本期退还」单列为允许负数的扣款项目，使用该退还金额的负数，避免计入税前收入')
+    affected={direct[0].code,field}
+    for _ in items:
+        for i in items:
+            if collect_references(i.formula)&affected:affected.add(i.code)
+    if any(i.code in affected and i.code!=direct[0].code and i.item_type in ('income','deduction') for i in items):
+        raise AnnualPaymentError('其他收入或扣款再次采用年度退还，请改为仅统计，避免重复退还或重复扣款')
+
+
 async def context(db,employee,period,items):
     start,end=period_bounds(period);year=start.year
     profiles=list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id).order_by(SalaryProfile.id))).all())
@@ -80,9 +94,11 @@ async def context(db,employee,period,items):
         annual_item(items,'annual_payment','income','年度集中发放金额')
     if relevant or any('annual_prior_repayment' in collect_references(i.formula) for i in items):
         annual_item(items,'annual_prior_repayment','deduction','以前待扣款本期扣回')
-    if recovery and (any(b['state']['status']=='open' and b['state']['registration']['effective_period']<=period for b in recovery['books'])
+    if recovery and (any(b['state']['status']=='open' and effective_registration(b['state'])['effective_period']<=period for b in recovery['books'])
         or any('annual_overpayment_repayment' in collect_references(i.formula) for i in items)):
         annual_item(items,'annual_overpayment_repayment','deduction','年度多发款本期扣回')
+    if (recovery and payroll_returns(period,employee.id,[b['state'] for b in recovery['books']])) or any('annual_recovery_refund' in collect_references(i.formula) for i in items):
+        refund_item(items)
     if state['rows'] and state['rows'][-1].period>=period:
         raise AnnualPaymentError('该员工已有本月或较晚月份的年度款采用记录，请通过调整处理，不能重复发放')
     from app.api.annual_payments import _state, _values
@@ -151,7 +167,7 @@ async def context(db,employee,period,items):
 
 
 def fields_for(fields,ctx):
-    result=fields|{'annual_payment':Decimal(0),'annual_prior_repayment':Decimal(0),'annual_overpayment_repayment':Decimal(0),'annual_monthly_basis':Decimal(0)}
+    result=fields|{'annual_payment':Decimal(0),'annual_prior_repayment':Decimal(0),'annual_overpayment_repayment':Decimal(0),'annual_recovery_refund':Decimal(0),'annual_monthly_basis':Decimal(0)}
     if ctx is None:return result
     result.update(base_salary=ctx['regular_base'],annual_payment=ctx['concentrated_amount'],annual_monthly_basis=ctx['daily_base'])
     result['daily_rate']=daily_rate(ctx['daily_base'],result['standard_workdays'])
@@ -183,7 +199,7 @@ def components(items,fields,restored,token,eid,period):
     attendance={'actual_minutes','actual_days','attendance_factor','absent_minutes','absent_days','leave_minutes','leave_days','late_minutes','early_leave_minutes'}
     for row in raw.items:
         item=definitions[row.code]
-        if item.item_type!='deduction' or item.formula.strip() in ('annual_prior_repayment','annual_overpayment_repayment'):continue
+        if item.item_type!='deduction' or item.formula.strip() in ('annual_prior_repayment','annual_overpayment_repayment') or 'annual_recovery_refund' in refs[row.code]:continue
         used=refs[row.code]&{'si_employee','hf_employee'}
         if used:
             simple=''.join(item.formula.split())
@@ -219,9 +235,10 @@ async def perform(db,employee,period,items,fields,restored_absence,restored_all,
     current_amounts={i.code:Decimal(0) for i in items}
     for row in current:current_amounts[mapping[row['source_id']]]+=Decimal(row['amount'])
     nondeferrable=raw.deduction-sum((Decimal(r['amount']) for r in current),Decimal(0))
+    refund_total=sum((Decimal(row['amount']) for row in payroll_returns(period,employee.id,[b['state'] for b in ctx['recovery']['books']])),Decimal(0)) if ctx.get('recovery') else Decimal(0)
     reserve=Decimal(0)
     for _ in range(60):
-        available=q2(raw.gross_pay-nondeferrable-reserve)
+        available=q2(raw.gross_pay-nondeferrable-reserve+refund_total)
         if available<0:raise AnnualPaymentError('本期可发工资不足以承担税费或其他固定扣款，请核对历史累计和工资方案')
         recovery=None;recovery_total=Decimal(0)
         if ctx.get('recovery'):
@@ -239,7 +256,7 @@ async def perform(db,employee,period,items,fields,restored_absence,restored_all,
         for item in raw.items:
             if current_amounts[item.code]:
                 overrides[item.code]=item.amount-current_amounts[item.code]+sum((v for sid,v in collected.items() if mapping[sid]==item.code),Decimal(0))
-        used_fields=fields|{'annual_prior_repayment':prior,'annual_overpayment_repayment':recovery_total}
+        used_fields=fields|{'annual_prior_repayment':prior,'annual_overpayment_repayment':recovery_total,'annual_recovery_refund':refund_total}
         adjusted=run_payroll(items,used_fields,tax=Decimal(0),item_overrides=overrides)
         reduction=min(adjusted.gross_pay,adjusted.taxable_income,pre_tax)
         adjusted=replace(adjusted,taxable_income=adjusted.taxable_income-reduction)
@@ -319,4 +336,9 @@ def explanation(detail):
         result.update(recovery_total=recovery['annual_recovery_total'],recovery_remaining=format(remaining,'.2f'),
             recoveries=[{k:r[k] for k in ('original_period','applied','remaining_after')} for r in recovery['annual_recoveries']],
             message='原待扣款与年度多发款按原月份先后扣回，同月原待扣款在先。工资实际扣回和工资外归还分别留存，原工资、税款及缴费依据保留。')
+        if 'annual_refunds' in recovery:
+            refunded={r['record_id']:r for r in recovery['annual_refunds']}
+            pending=sum((Decimal(b['state']['balance'].get('refund_due','0'))-Decimal(refunded.get(b['record_id'],{}).get('amount','0')) for b in recovery['context']['books'] if b['state']['status']!='cancelled'),Decimal(0))
+            result.update(annual_refund_total=recovery['annual_refund_total'],annual_refund_remaining=format(pending,'.2f'),
+                annual_refunds=[{k:r[k] for k in ('original_period','amount','refund_after')} for r in recovery['annual_refunds']])
     return result

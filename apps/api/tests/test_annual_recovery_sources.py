@@ -76,3 +76,11 @@ def test_incomplete_or_duplicate_original_wages_pause_instead_of_guessing(damage
     saved=deepcopy(rows)
     with pytest.raises(AnnualPaymentError):candidates(11,2026,'800','1500','a'*64,rows)
     assert rows==saved
+
+
+def test_recheck_can_read_origin_with_zero_excess_without_creating_initial_claim():
+    rows=[dict(source_id='original',period='2026-11',amount='200.00')]
+    assert candidates(11,2026,'250','200','a'*64,rows)==[]
+    values=candidates(11,2026,'250','200','a'*64,rows,include_zero=True)
+    assert len(values)==1 and values[0]['source_id']=='original'
+    assert values[0]['gross_overpayment']==values[0]['source_overpayment']=='0.00'
