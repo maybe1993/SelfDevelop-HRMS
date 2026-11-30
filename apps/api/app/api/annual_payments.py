@@ -1,0 +1,122 @@
+"""年度计划保存与历史；工资计入、锁定采用另行接入。"""
+import hashlib
+import hmac
+import json
+from decimal import Decimal
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from app.api.auth import ApiError
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden
+from app.api.hr import _salary_configuration_token, _salary_profile_values
+from app.core.config import get_settings
+from app.core.login_access import current_login
+from app.models.annual_payment import AnnualPaymentPlan
+from app.models.hr import SalaryProfile
+from app.models.system import Employee
+from app.services.annual_payment_math import allocate_annual_amount
+from app.services.employee_access import employee_access
+from app.services.field_visibility import field_mode, require_visible
+
+router = APIRouter(prefix='/api/v1/hr/employees', tags=['payroll'])
+
+
+class MonthRatio(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    month: int = Field(ge=1, le=12, strict=True)
+    ratio: Decimal = Field(gt=0, le=1, max_digits=9, decimal_places=8)
+
+
+class PlanCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    expected_configuration_token: str = Field(pattern=r'^[0-9a-f]{64}$')
+    month_ratios: list[MonthRatio] = Field(min_length=1, max_length=12)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+def _signed(value):
+    raw = json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
+    return hmac.new(get_settings().SECRET_KEY.encode(), raw, hashlib.sha256).hexdigest()
+
+
+def _values(row):
+    return dict(employee_id=row.employee_id, year=row.year, version=row.version,
+                month_ratios=row.month_ratios, salary_profiles=row.salary_profiles,
+                reason=row.reason, created_by=row.created_by)
+
+
+def _verify(rows):
+    for number, row in enumerate(rows, 1):
+        if row.version != number or not hmac.compare_digest(row.digest, _signed(_values(row))):
+            raise ApiError('ANNUAL_PLAN_REVIEW_REQUIRED', '年度发放记录无法完整核对，请联系HR检查', 409)
+
+
+async def _state(db, eid, year):
+    plans = list((await db.scalars(select(AnnualPaymentPlan).where(
+        AnnualPaymentPlan.employee_id == eid, AnnualPaymentPlan.year == year)
+        .order_by(AnnualPaymentPlan.version))).all())
+    _verify(plans)
+    profiles = list((await db.scalars(select(SalaryProfile).where(
+        SalaryProfile.employee_id == eid).order_by(SalaryProfile.id))).all())
+    salary_token = _salary_configuration_token(eid, profiles)
+    token = _signed(dict(employee_id=eid, year=year, salary_token=salary_token,
+                        plans=[dict(id=row.id, **_values(row)) for row in plans]))
+    return plans, profiles, token
+
+
+@router.get('/{employee_id}/annual-payment-plans')
+async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
+                  year: int = Query(ge=1900, le=9998),
+                  page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
+    if not principal.has_permission('payroll:read'):
+        raise Forbidden('payroll:read')
+    access = await employee_access(db, principal)
+    await access.employee(db, employee_id)
+    plans, profiles, token = await _state(db, employee_id, year)
+    visible = field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'
+    salary_values = [_salary_profile_values(row) for row in profiles]
+    items = []
+    for row in list(reversed(plans))[(page-1)*page_size:page*page_size]:
+        values = dict(id=row.id, **_values(row), created_at=row.created_at.isoformat(),
+                      salary_source_changed=row.salary_profiles != salary_values)
+        if not visible:
+            for key in ['month_ratios', 'salary_profiles', 'reason']:
+                values[key] = '***'
+        items.append(values)
+    return dict(total=len(plans), employee_id=employee_id, year=year, items=items,
+                configuration_token=token, amounts_hidden=not visible,
+                payroll_integration=False)
+
+
+@router.post('/{employee_id}/annual-payment-plans', status_code=201)
+async def create(employee_id: int, payload: PlanCreate, request: Request, db: DbSession,
+                 principal: CurrentPrincipal, year: int = Query(ge=1900, le=9998)):
+    if not principal.has_permission('salary:write'):
+        raise Forbidden('salary:write')
+    require_visible(principal, 'payroll:view_amount', 'payroll')
+    reason = payload.reason.strip()
+    if not reason or reason == '***':
+        raise ApiError('ANNUAL_PLAN_INVALID', '请填写本次配置说明，不能使用遮挡内容', 422)
+    try:
+        allocate_annual_amount(Decimal('0.00'), [(r.month, r.ratio) for r in payload.month_ratios])
+    except ValueError as exc:
+        raise ApiError('ANNUAL_PLAN_INVALID', str(exc), 422) from None
+    access = await employee_access(db, principal)
+    await access.employee(db, employee_id)
+    await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update())
+    await current_login(request, db, lock=True)
+    await access.employee(db, employee_id)
+    plans, profiles, token = await _state(db, employee_id, year)
+    if not hmac.compare_digest(token, payload.expected_configuration_token):
+        raise ApiError('ANNUAL_PLAN_CHANGED', '年度计划或薪资档案已变化，请重新打开核对后再保存', 409)
+    if not any(p.status == 'active' and p.annual_salary is not None for p in profiles):
+        raise ApiError('ANNUAL_SALARY_REQUIRED', '请先保存有效的年薪档案，再配置发放月份', 409)
+    row = AnnualPaymentPlan(employee_id=employee_id, year=year, version=len(plans)+1,
+        month_ratios=[dict(month=r.month, ratio=str(r.ratio)) for r in sorted(payload.month_ratios, key=lambda r:r.month)],
+        salary_profiles=[_salary_profile_values(p) for p in profiles], reason=reason,
+        created_by=principal.user_id)
+    row.digest = _signed(_values(row))
+    db.add(row)
+    await db.commit()
+    return dict(id=row.id, version=row.version, employee_id=employee_id, year=year,
+                message='年度发放计划已保存，旧记录保留；工资自动计入功能尚未启用')

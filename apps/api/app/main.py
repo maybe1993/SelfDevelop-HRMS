@@ -316,3 +316,6 @@ app.include_router(exempt_execution_router)
 from app.api.public_attendance import router as public_attendance_router
 app.include_router(public_attendance_router)
 app.include_router(piecework_router)
+
+from app.api.annual_payments import router as annual_payments_router
+app.include_router(annual_payments_router)

@@ -81,3 +81,4 @@ from .exempt_execution import ExemptExecutionVersion,ExemptExecutionEvent
 from .payroll_tax_config import PayrollTaxPolicy, PayrollTaxInput
 from .public_attendance import PublicAttendanceVersion, PublicAttendanceEvent
 from .piecework import PieceworkSheet, PieceworkVersion, PieceworkReview
+from .annual_payment import AnnualPaymentPlan
