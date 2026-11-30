@@ -17,6 +17,7 @@ import json
 from datetime import date, datetime, timezone
 from dataclasses import replace
 from decimal import Decimal
+from app.core.employment_dates import employment_day
 from app.services.annual_payment_projection import AnnualPaymentError
 from app.services.annual_payroll import explanation as annual_explanation
 
@@ -672,7 +673,7 @@ async def calculate(
     uncertain = [e.employee_no for e in candidates if not e.hire_date or (e.status == "left" and not e.leave_date)]
     if uncertain:
         raise NotFound(f"以下员工的任职日期不完整，请先补齐入职、离职日期再试算：{uncertain}")
-    employees = [e for e in candidates if e.hire_date.date() <= end and (not e.leave_date or e.leave_date.date() >= start)]
+    employees = [e for e in candidates if employment_day(e.hire_date) <= end and (not e.leave_date or employment_day(e.leave_date) >= start)]
     if payload.employee_ids is not None and len(employees) != len(candidates):
         raise NotFound("所选员工的任职日期与工资期间不符，本次未覆盖工资，请核对员工和月份")
     await access.require_ids(db, [e.id for e in employees], "员工不存在或无权处理本次试算")
@@ -1047,8 +1048,8 @@ def _employed_days_in_period(emp, start, end) -> int:
     """
     from datetime import date as _date
 
-    hire = emp.hire_date.date() if emp.hire_date else None
-    leave = emp.leave_date.date() if emp.leave_date else None
+    hire = employment_day(emp.hire_date) if emp.hire_date else None
+    leave = employment_day(emp.leave_date) if emp.leave_date else None
 
     eff_start = max(start, hire) if hire else start
     eff_end = min(end, leave) if leave else end

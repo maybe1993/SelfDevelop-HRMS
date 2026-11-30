@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from sqlalchemy import select
+from app.core.employment_dates import employment_day
 from app.models.annual_payment import AnnualPaymentPlan
 from app.models.hr import SalaryProfile
 from app.models.payroll import PayrollDetail, PayrollDetailItem
@@ -113,11 +114,11 @@ async def context(db,employee,period,items):
     if sum((Decimal(r['amount']) for r in outstanding),Decimal(0))!=state['carry']+opening_carry:
         raise AnnualPaymentError('原待扣合计与分项不一致，请先核对原工资')
     paid=state['paid']+(Decimal(opening['paid_annual']) if opening else Decimal(0))
-    leave=employee.leave_date.date() if employee.leave_date else None
+    leave=employment_day(employee.leave_date) if employee.leave_date else None
     due=scheduled_amount(projection['concentrated_total'],[(r['month'],Decimal(r['ratio'])) for r in plan.month_ratios],start.month,paid,
         leaving_month=leave.month if leave and leave.year==year else None) if plan else Decimal(0)
     active=sorted((p for p in profiles if p.status=='active'),key=lambda p:(p.effective_from,p.id))
-    day=max(start,employee.hire_date.date());last=min(end,leave) if leave else end
+    day=max(start,employment_day(employee.hire_date));last=min(end,leave) if leave else end
     regular,reference,count=Decimal(0),Decimal(0),0
     while day<=last:
         p=next((p for p in reversed(active) if p.effective_from<=day),None)

@@ -5,6 +5,7 @@ import hashlib
 import json
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from app.core.employment_dates import employment_day
 from app.models.payroll import TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput, PayrollTaxPolicy
 from app.services.payroll_tax import TaxBracket, TaxInput, TaxLedgerState, compute_tax, SPECIAL_DEDUCTION_MONTHLY
@@ -85,10 +86,10 @@ def employment_months(employee, period):
         raise TaxSettlementError('员工入职日期未填写，无法核对任职受雇月份，请先补齐档案')
     if employee.status == 'left' and not employee.leave_date:
         raise TaxSettlementError('已离职员工尚未填写离职日期，请先补齐档案再处理工资')
-    first=employee.hire_date.date();end=date(year,month,1)
+    first=employment_day(employee.hire_date);end=date(year,month,1)
     if (first.year,first.month)>(year,month):
         raise TaxSettlementError('工资期间早于员工入职月份，请核对')
-    if employee.leave_date and employee.leave_date.date()<end:
+    if employee.leave_date and employment_day(employee.leave_date)<end:
         raise TaxSettlementError('本期间员工已离职，请先核对实际发薪和计税期间')
     return month-(first.month if first.year==year else 1)+1
 

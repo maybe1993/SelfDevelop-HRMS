@@ -166,3 +166,14 @@ async def test_waiting_review_checks_permission_and_money_after_employee_lock(ba
     assert r.status_code==(201 if change=='none' else 401)
     async with s.factory() as db:
         assert len(list((await db.scalars(select(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==s.eid))).all()))==(1 if change=='none' else 0)
+
+
+@pytest.mark.asyncio
+async def test_shanghai_december_leave_cannot_review_against_november_lock(balances):
+    s=balances
+    async with s.factory() as db:
+        employee=await db.get(Employee,s.eid)
+        employee.leave_date=datetime(2026,11,30,16,tzinfo=timezone.utc);await db.commit()
+    r=await s.a.get(s.balance_path);assert r.status_code==200
+    assert r.json()['can_review'] is False
+    assert (await s.a.post(s.balance_path,json=await body(s))).status_code==409

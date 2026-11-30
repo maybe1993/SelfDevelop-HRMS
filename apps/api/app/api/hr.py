@@ -21,6 +21,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
+from app.core.employment_dates import employment_day
 from app.api.deps import (
     CurrentPrincipal,
     DbSession,
@@ -319,8 +320,8 @@ async def roster(
 
     items = []
     for e in rows:
-        hire = e.hire_date.date() if e.hire_date else None
-        leave = e.leave_date.date() if e.leave_date else None
+        hire = employment_day(e.hire_date) if e.hire_date else None
+        leave = employment_day(e.leave_date) if e.leave_date else None
         prof = profile_map.get(e.id, {})
         items.append(
             {
@@ -440,14 +441,14 @@ async def employee_detail(
         )).scalar_one_or_none()
 
     today = date.today()
-    hire = emp.hire_date.date() if emp.hire_date else None
+    hire = employment_day(emp.hire_date) if emp.hire_date else None
     return personnel_view({
         "id": emp.id, "employee_no": emp.employee_no, "name": emp.name,
         "department_id": emp.department_id, "department_name": dept_name,
         "position_id": emp.position_id, "position_name": pos_name,
         "status": emp.status, "status_label": status_label(emp.status),
         "hire_date": hire.isoformat() if hire else None,
-        "tenure": tenure(hire, emp.leave_date.date() if emp.leave_date else None, today)
+        "tenure": tenure(hire, employment_day(emp.leave_date) if emp.leave_date else None, today)
         if hire else None,
         "profile": {
             "gender": prof.gender if prof else None,

@@ -5,6 +5,7 @@ from decimal import Decimal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 from sqlalchemy import select
+from app.core.employment_dates import employment_day
 from app.models.attendance import AttendanceSpecial,AttendanceShift,ShiftSchedule,HolidayCalendar,LeaveRecord,OutingRule
 from app.models.approval import FlowInstance,PublicOutingApprovalEffect,ApprovalBusinessEffect
 from app.models.day_policy import AttendanceDayVersion
@@ -153,7 +154,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
                     if not calendar.start_date<=d<=calendar.end_date:continue
                     schedule_calendar.verify_scope(calendar)
                     if eid in calendar.employee_ids:raise ValueError('该日已有明确启用的日历限制方案，首批公出预览需另行核对日历口径')
-                if emp.hire_date and d<emp.hire_date.date():raise ValueError('日期早于员工入职日期')
+                if emp.hire_date and d<employment_day(emp.hire_date):raise ValueError('日期早于员工入职日期')
                 if shift is None or shift.status!='active':raise ValueError('没有有效排班，请先排班')
                 converted=shift_from_row(shift);work=work_intervals(converted)
                 if not work:raise ValueError('休息班的公出计时尚未接入')

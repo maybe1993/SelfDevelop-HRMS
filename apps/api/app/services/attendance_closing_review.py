@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 import json
 from sqlalchemy import select
+from app.core.employment_dates import employment_day
 from app.models.system import Employee
 from app.services.attendance_closing_result import calculate
 from app.services.exempt_attendance_result import original, display
@@ -61,8 +62,8 @@ async def prepare(db, employee_ids, start, end):
         raise ValueError('选定员工不存在，请刷新名单')
     keys = set(); employee_ranges=[]
     for person in people:
-        first = max(start,person.hire_date.date()) if person.hire_date else start
-        last = min(end,person.leave_date.date()) if person.leave_date else end
+        first = max(start,employment_day(person.hire_date)) if person.hire_date else start
+        last = min(end,employment_day(person.leave_date)) if person.leave_date else end
         if first <= last:
             keys.update((person.id,day) for day in _dates(first,last))
             employee_ranges.append(dict(employee_id=person.id,start_date=str(first),end_date=str(last)))

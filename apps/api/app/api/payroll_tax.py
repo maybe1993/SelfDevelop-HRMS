@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select,func
+from app.core.employment_dates import employment_day
 from app.api.deps import CurrentPrincipal,DbSession,Forbidden,NotFound
 from app.models.payroll import TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput,PayrollTaxPolicy
@@ -111,6 +112,6 @@ async def employee_basis(employee_id:int,db:DbSession,principal:CurrentPrincipal
     ledger=(await db.execute(select(TaxLedger).where(TaxLedger.employee_id==employee.id,TaxLedger.tax_year==int(period[:4])))).scalar_one_or_none()
     return payroll_management_view(dict(employee_id=employee.id,employee_no=employee.employee_no,name=employee.name,period=period,
         employed_months=display_value(months,field_mode(principal,'employee:view_dates','payroll')),
-        hire_date=display_value(employee.hire_date.date().isoformat(),field_mode(principal,'employee:view_dates','payroll')),
+        hire_date=display_value(employment_day(employee.hire_date).isoformat(),field_mode(principal,'employee:view_dates','payroll')),
         ledger=None if ledger is None else dict(**{k:str(getattr(ledger,k)) if getattr(ledger,k) is not None else None for k in BALANCES},
             months_paid=ledger.months_paid,verified=isinstance(ledger.tax_basis,dict) and ledger.tax_basis.get('version')==1 and ledger.cumulative_tax_free is not None)), principal)

@@ -3,6 +3,7 @@ import hashlib
 import json
 from datetime import timedelta
 from sqlalchemy import select, text
+from app.core.employment_dates import employment_day
 from app.models.attendance import AttendanceChange, DailyAttendance, ShiftSchedule, AttendanceShift
 from app.models.system import Employee
 
@@ -165,9 +166,9 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
     employee = await db.get(Employee, employee_id)
     first, last = start, end
     if employee.hire_date:
-        first = max(first, employee.hire_date.date())
+        first = max(first, employment_day(employee.hire_date))
     if employee.leave_date:
-        last = min(last, employee.leave_date.date())
+        last = min(last, employment_day(employee.leave_date))
     present = {r.work_date for r in rows}
     day = first
     while day <= last:

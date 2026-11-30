@@ -2,6 +2,7 @@
 import calendar
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from app.core.employment_dates import employment_day
 from app.services.annual_payment_math import allocate_annual_amount, _money, _number
 
 
@@ -28,8 +29,8 @@ def year_entitlement(employee, profiles, year):
         raise AnnualPaymentError('请选择有效的发放年份')
     if not employee.hire_date or (employee.status == 'left' and not employee.leave_date):
         raise AnnualPaymentError('任职日期不完整，请先补齐入职和离职日期')
-    hire = employee.hire_date.date()
-    leave = employee.leave_date.date() if employee.leave_date else None
+    hire = employment_day(employee.hire_date)
+    leave = employment_day(employee.leave_date) if employee.leave_date else None
     if leave and leave < hire:
         raise AnnualPaymentError('离职日期早于入职日期，请先核对档案')
     start = max(hire, date(year, 1, 1))

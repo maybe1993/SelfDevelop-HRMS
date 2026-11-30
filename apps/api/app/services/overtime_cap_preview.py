@@ -3,6 +3,7 @@ from datetime import date,datetime,timedelta
 from zoneinfo import ZoneInfo
 from uuid import UUID
 from sqlalchemy import select
+from app.core.employment_dates import employment_day
 from app.models.attendance import AttendanceSpecial,PunchRecord
 from app.models.approval import FlowInstance
 from app.models.system import User
@@ -69,7 +70,7 @@ async def application_spans(db,employees,start,end,exclude_instance_ids=()):
             detail,source=request_detail(inst,user)
             owner=form['applicant_employee_id'];s,e,x,y=interval(detail)
             row=SimpleNamespace(start_date=s,end_date=e,employee_id=owner)
-            if not employees[owner].hire_date or s>=employees[owner].hire_date.date():pass
+            if not employees[owner].hire_date or s>=employment_day(employees[owner].hire_date):pass
             else:raise ValueError('申请日期早于入职日期，请HR核对')
             if source in seen:raise ValueError('有效申请的来源编号重复，请HR核对')
             seen[source]=inst.id
@@ -118,7 +119,7 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
         for day,values in apps[eid]:requests.extend(values);groups.setdefault(day,[]).extend(values)
         for day in days:
             day_issues=[];accepted=[];row=mapping.get((eid,day))
-            in_service=(not emp.hire_date or day>=emp.hire_date.date()) and (not emp.leave_date or day<=emp.leave_date.date())
+            in_service=(not emp.hire_date or day>=employment_day(emp.hire_date)) and (not emp.leave_date or day<=employment_day(emp.leave_date))
             if in_service:
                 try:
                     if row is None:

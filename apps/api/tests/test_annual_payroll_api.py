@@ -267,3 +267,20 @@ async def test_employee_write_lock_keeps_account_reference_compatible(annual_api
     finally:
         await holder.rollback();await holder.close();response=await pending
     assert response.status_code==200
+
+
+@pytest.mark.asyncio
+async def test_utc_readback_of_shanghai_hire_and_leave_keeps_calendar_pay(annual_api):
+    s=annual_api
+    async with s.factory() as db:
+        employee=await db.get(Employee,s.eid)
+        # 正常页面提交11月1日、11月2日；上海午夜在UTC读回是前一天16点。
+        employee.hire_date=datetime(2026,10,31,16,tzinfo=timezone.utc)
+        employee.leave_date=datetime(2026,11,1,16,tzinfo=timezone.utc)
+        employee.status='left';await db.commit()
+    r=await trial(s);assert r.status_code==200,r.status_code
+    detail=await get_detail(s,r.json()['task_id'])
+    assert detail.gross_pay==D('666.67') and detail.net_pay==D('66.67')
+    context=detail.annual_payroll_basis['sources']['context']
+    assert context['projection']['sources'][0]['start']=='2026-11-01'
+    assert context['projection']['sources'][-1]['end_exclusive']=='2026-11-03'

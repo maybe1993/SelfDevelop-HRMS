@@ -1,6 +1,7 @@
 """计件资料的精确金额、完整来源、独立审核及工资依据核对。"""
 from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
+from app.core.employment_dates import employment_day
 from app.models.piecework import PieceworkSheet, PieceworkVersion, PieceworkReview
 from app.services.payroll_calc import MAX_SALARY_AMOUNT, q2
 from app.services.payroll_inputs import period_bounds
@@ -64,7 +65,7 @@ def check_employment(employee, period):
     start, end = checked_period(period)
     if not employee.hire_date or (employee.status == 'left' and not employee.leave_date):
         raise PieceworkError('员工任职日期不完整，请先核对入职、离职日期')
-    if employee.hire_date.date() > end or (employee.leave_date and employee.leave_date.date() < start):
+    if employment_day(employee.hire_date) > end or (employee.leave_date and employment_day(employee.leave_date) < start):
         raise PieceworkError('计件月份与员工任职日期不符，请重新核对')
 
 

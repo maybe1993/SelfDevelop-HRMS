@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.employment_dates import employment_day
 from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.api.scheduling import _split_by_break, _to_shift, ShiftCreate
@@ -891,7 +892,7 @@ async def calculate_annual_quota(
     await access.require_ids(db, [e.id for e in employees])
     count = 0
     for emp in sorted(employees, key=lambda e: e.id):
-        hire = emp.hire_date.date() if isinstance(emp.hire_date, datetime) else emp.hire_date
+        hire = employment_day(emp.hire_date) if isinstance(emp.hire_date, datetime) else emp.hire_date
         for lt in tenure_types:
             rules = parse_tenure_rules(lt.annual_tenure_rules)
             if not rules:

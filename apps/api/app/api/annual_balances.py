@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
+from app.core.employment_dates import employment_day
 from app.api.auth import ApiError
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden
 from app.core.login_access import current_login
@@ -62,7 +63,7 @@ async def read(employee_id:int,request:Request,db:DbSession,principal:CurrentPri
     return dict(employee_id=employee_id,configuration_token=token,amounts_hidden=not visible,
         original_period=anchor.period if anchor else None,
         can_review=bool(visible and principal.has_permission('payroll:adjust') and employee.status=='left' and employee.leave_date
-            and anchor and anchor.period>=employee.leave_date.strftime('%Y-%m')),
+            and anchor and anchor.period>=employment_day(employee.leave_date).strftime('%Y-%m')),
         state=state if visible else None,
         events=[dict(e.event,event_id=e.id,effective_period=e.effective_period) for e in events] if visible else [],
         message='核定收回不等于已经收款。登记实际归还前请核对归还凭据；原工资和缴费记录保留。')
@@ -89,7 +90,7 @@ async def create(employee_id:int,payload:ReviewCreate,request:Request,db:DbSessi
             return dict(id=existing.id,idempotent=True,message='这次处理已保存，本次没有重复减少余额。')
         if not hmac.compare_digest(token,payload.expected_configuration_token):
             raise AnnualPaymentError('待扣款来源或余额已经变化，请重新读取核对')
-        if employee.status!='left' or employee.leave_date is None or anchor is None or anchor.period<employee.leave_date.strftime('%Y-%m'):
+        if employee.status!='left' or employee.leave_date is None or anchor is None or anchor.period<employment_day(employee.leave_date).strftime('%Y-%m'):
             raise AnnualPaymentError('请先完成离职月份工资锁定，再核定剩余待扣款')
         if payload.effective_period<=anchor.period or (ledger['review_not_before'] and payload.effective_period<ledger['review_not_before']):
             raise AnnualPaymentError('处理月份须晚于原锁定工资，不早于已有核定月份')
