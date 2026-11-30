@@ -1,0 +1,18 @@
+{
+  "status": "REPRODUCED",
+  "scope": "ROLE_CONFIGURATION_REAL_TRANSACTION_RACE_BASELINE",
+  "original_image": "sha256:2e78253ea103ffd3baa85fe1e96584666de0180a58dd5b7f8594902189858a6b",
+  "tests_failed": 1,
+  "production_not_run": true,
+  "actual_database_wait_observed": true,
+  "error_class": "DeadlockDetectedError",
+  "outcomes": [
+    200,
+    "DBAPIError"
+  ],
+  "source_files_verified": 5,
+  "original_exit": 1,
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "log_sha256": "bc42e275ebd52f8f0cc0b48f33af6319ee6aec4536af50d8acc20fe605bef8c8"
+}

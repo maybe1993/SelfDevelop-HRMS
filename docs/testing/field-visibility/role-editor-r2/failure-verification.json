@@ -1,0 +1,16 @@
+{
+  "status": "NEEDS-FIX",
+  "candidate": "field-role-editor-033709f-20261130-r2",
+  "development": {
+    "passed": 407,
+    "failed": 3
+  },
+  "production_not_run": true,
+  "cause": "审批拒绝前后记录比较辅助函数使用了不存在的统一id，应按各表实际主键排序",
+  "error_position": "tests/test_approval_field_visibility.py:145",
+  "original_exit": 1,
+  "formal_not_changed": true,
+  "temporary_resources_cleaned": true,
+  "log_sha256": "689c89ce1ddf1a7d5e212c28aedf5347a9785fc927f59148c3e149395d34ebb7",
+  "web_check_separate_and_not_in_this_report": true
+}

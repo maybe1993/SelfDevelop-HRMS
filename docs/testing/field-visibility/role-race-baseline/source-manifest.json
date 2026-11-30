@@ -1,0 +1,11 @@
+{
+  "revision": "44df536",
+  "scope": "NEW_COUNTEREXAMPLE_ON_UNCHANGED_R2_IMAGE",
+  "files": {
+    "run.py": "9d9773cdacf512621a2146c76dc22abb0600eb63f0c1271475a49bab40b8961e",
+    "checks.sh": "56932836e809b11c932d91f50662e6c4e115dd2c595217011ee9526f9dd91b38",
+    "apps/api/tests/test_hs02_sessions.py": "33584f4d8fca9958bb111bb5c9af23a9695d3cb1a3511a5f281c82b55273262e",
+    "apps/api/tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "apps/api/tests/test_role_configuration_race.py": "b1c8dbbd77d000b21762b97116e4c805f711b3d48927a01ba25bccbc305043cd"
+  }
+}

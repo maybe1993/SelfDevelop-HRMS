@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "revision": "ba2a81b",
+  "files": {
+    "infra/scripts/check-payroll-tax-rollback.sql": "c1e5c84f5af95b4c8143175bb733a62444d4bf1a018814f4bec4faa789de4829",
+    "infra/tests/verify_tax_rollback.py": "5113add785da11aa918132fe8ecbc08b07be0c7208184b78b09282eda459095c"
+  },
+  "scope": "SOURCE_FINGERPRINTS_ONLY"
+}
