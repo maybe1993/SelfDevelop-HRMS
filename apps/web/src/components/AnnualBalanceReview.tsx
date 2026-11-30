@@ -80,8 +80,8 @@ export default function AnnualBalanceReview({ employee }: { employee: number }) 
         <Select aria-label="核定原项目" placeholder="选择原待扣项目" style={{ width: '100%' }} disabled={busy} value={source} onChange={setSource}
           options={rows.filter(r => r.remaining !== '0.00').map(r => ({ value: r.source_id, label: `${r.period} ${r.label}（剩余${r.remaining}元）` }))} />
         <Select aria-label="核定处理方式" style={{ width: '100%' }} value={action} disabled={busy} onChange={setAction} options={Object.entries(actions).map(([value, label]) => ({ value, label }))} />
-        <InputNumber<string> aria-label="核定金额" placeholder="本次处理金额（元）" stringMode min="0.01" precision={2} value={amount} disabled={busy} onChange={v => setAmount(v ?? '')} />
-        <DatePicker aria-label="核定处理月份" picker="month" placeholder="选择尚未锁定的处理月份" value={period} disabled={busy} onChange={setPeriod} />
+        <label>本次处理金额（元）<InputNumber<string> aria-label="核定金额" placeholder="填写金额" style={{ width: '100%' }} stringMode min="0.01" precision={2} value={amount} disabled={busy} onChange={v => setAmount(v ?? '')} /></label>
+        <label>处理月份<DatePicker aria-label="核定处理月份" style={{ width: '100%' }} picker="month" placeholder="选择尚未锁定的处理月份" value={period} disabled={busy} onChange={setPeriod} /></label>
         <Input.TextArea aria-label="核定原因" placeholder="填写核对结果和处理原因" rows={3} maxLength={500} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} />
         {action === 'receipt' && <Input aria-label="实际归还凭据" placeholder="已核对的收款凭据编号" maxLength={200} value={reference} disabled={busy} onChange={e => setReference(e.target.value)} />}
         <p>本次：{actions[action]}，金额{amount || '未填写'}元，处理月份{period?.format('YYYY年M月') ?? '未选择'}。保存后保留记录，后续工资重新核对余额。</p>

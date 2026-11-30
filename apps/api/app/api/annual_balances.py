@@ -15,7 +15,7 @@ from app.core.login_access import current_login
 from app.models.annual_payment import AnnualBalanceEvent
 from app.models.payroll import PayrollDetail
 from app.services.annual_balance_review import append_event, revision, amount
-from app.services.annual_balance_store import values, replay
+from app.services.annual_balance_store import values
 from app.services.annual_payment_ledger import history, signed, checked_period
 from app.services.annual_payment_projection import AnnualPaymentError
 from app.services.attendance_freshness import lock_employees
@@ -42,8 +42,9 @@ async def state_for(db,employee):
     rows=ledger['rows'];anchor=rows[-1] if rows else None
     events=list((await db.scalars(select(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==employee.id)
         .order_by(AnnualBalanceEvent.version))).all())
-    current=[e for e in events if anchor and e.anchor_id==anchor.id]
-    state,_=replay(employee.id,anchor,current) if anchor else (None,None)
+    state=ledger['balance_state']
+    if anchor and state is None:
+        raise AnnualPaymentError('原工资没有可核对的待扣明细，请先核对原工资')
     token=signed(dict(employee_id=employee.id,status=employee.status,leave=str(employee.leave_date),
         original=ledger['previous'],events=ledger['review_events'],state=state))
     return ledger,anchor,events,state,token

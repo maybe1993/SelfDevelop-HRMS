@@ -75,7 +75,11 @@ async def test_review_does_not_collect_waiver_receipt_then_payroll_once(balances
     assert D(a['applied_total'])==900 and D(a['carry_total'])==0
     assert len(d.annual_payroll_basis['sources']['context']['review_events'])==4
     assert (await lock(s,r.json()['task_id'])).status_code==200
-    assert (await s.a.get(s.balance_path)).json()['state']['balances']==[]
+    completed=(await s.a.get(s.balance_path)).json()['state']['balances']
+    assert completed and all(r['remaining']=='0.00' for r in completed)
+    assert sum(D(r['payroll_collected']) for r in completed)==300
+    assert sum(D(r['received']) for r in completed)==200
+    assert sum(D(r['waived']) for r in completed)==100
 
 
 @pytest.mark.asyncio

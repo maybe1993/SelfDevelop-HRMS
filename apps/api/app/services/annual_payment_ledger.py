@@ -95,7 +95,7 @@ async def history(db, employee_id, year):
         expected_receipt=hashlib.sha256(event.event['reference'].encode()).hexdigest() if event.event.get('action')=='receipt' else None
         if event.receipt_key!=expected_receipt:
             raise AnnualPaymentError('实际归还凭据无法核对，请联系HR检查')
-    carry=Decimal(0);paid=Decimal(0);versions=[];review_refs=[];outstanding=None;review_state=None
+    carry=Decimal(0);paid=Decimal(0);versions=[];review_refs=[];outstanding=None;review_state=None;balance_state=None
     for row,detail,task in rows:
         check_basis(row.basis)
         proof=row.basis
@@ -117,14 +117,17 @@ async def history(db, employee_id, year):
         outstanding=proof.get('sources',{}).get('allocation',{}).get('outstanding')
         review_state=None
         anchored=[e for e in events if e.anchor_id==row.id]
-        if anchored:
-            if any(e.effective_period>next_row.period for next_row,_,_ in rows[anchors[row.id]+1:] for e in anchored):
-                raise AnnualPaymentError('核定处理月份晚于后续工资，请先核对处理顺序')
-            review_state,outstanding=replay(employee_id,row,anchored)
+        live=proof.get('sources',{}).get('kind')=='annual-payroll-live-v1'
+        if anchored and any(e.effective_period>next_row.period for next_row,_,_ in rows[anchors[row.id]+1:] for e in anchored):
+            raise AnnualPaymentError('核定处理月份晚于后续工资，请先核对处理顺序')
+        if live or anchored:
+            balance_state,outstanding=replay(employee_id,row,anchored,previous=balance_state)
             carry=sum((Decimal(r['amount']) for r in outstanding),Decimal(0))
-            review_refs.extend(dict(id=e.id,digest=e.digest) for e in anchored)
+            if anchored:review_state=balance_state
+        else:balance_state=None
+        review_refs.extend(dict(id=e.id,digest=e.digest) for e in anchored)
     return dict(rows=[row for row,_,_ in rows],paid=paid,carry=carry,previous=versions,
-                outstanding=outstanding,review_state=review_state,review_events=review_refs,
+                outstanding=outstanding,review_state=review_state,balance_state=balance_state,review_events=review_refs,
                 review_not_before=max((e.effective_period for e in events),default=None))
 
 
