@@ -86,12 +86,12 @@ async def test_zero_regular_wage_refund_is_preserved_and_original_debts_remain_s
 @pytest.mark.asyncio
 async def test_changed_salary_can_remove_overpayment_and_later_normal_annual_payout_keeps_origin_valid(recoverable):
     s=recoverable;await configure(s,'450');assert (await receipt(s,'60')).status_code==201
-    await salary(s,'1500');await plan(s,[dict(month=11,ratio='1')])
+    await salary(s,'1500');await plan(s,[dict(month=12,ratio='1')])
     before=await debt(s);assert before['books'][0]['source_changed'] and before['candidates']==[]
     assert before['books'][0]['recheck_basis']['source_overpayment']=='0.00'
     assert (await s.a.post(path(s),json=await body(s,amount='0'))).status_code==201
     state=(await debt(s))['books'][0]['state'];assert state['balance']['refund_due']=='60.00'
-    r=await trial(s,period='2026-12');assert r.status_code==200,r.status_code
+    r=await trial(s,period='2026-12');assert r.status_code==200,r.json()
     d=await get_detail(s,r.json()['task_id']);assert d.annual_payroll_basis['concentrated_amount']=='50.00'
     assert (await lock(s,r.json()['task_id'])).status_code==200
     value=await debt(s);assert not value['books'][0]['source_changed'] and value['books'][0]['state']['balance']['payroll_refunded']=='60.00'
