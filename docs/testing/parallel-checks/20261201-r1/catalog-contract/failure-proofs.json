@@ -1,0 +1,23 @@
+[
+  {
+    "proof": "TRAINING_CATALOG_WAIT_ACCESS",
+    "operation": "course",
+    "change": "permission",
+    "status": 200,
+    "original_records_unchanged": false
+  },
+  {
+    "proof": "TRAINING_CATALOG_WAIT_ACCESS",
+    "operation": "plan",
+    "change": "permission",
+    "status": 200,
+    "original_records_unchanged": false
+  },
+  {
+    "proof": "CONTRACT_WAIT_ACCESS",
+    "operation": "contract_update",
+    "change": "permission",
+    "status": 200,
+    "original_records_unchanged": false
+  }
+]

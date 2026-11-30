@@ -1,0 +1,38 @@
+{
+  "status": "REPRODUCED",
+  "scope": "COURSE_PLAN_CONTRACT_REAL_WAIT_ACCESS_BASELINE",
+  "base_candidate": "parallel-access-da76c13-20261201-r1",
+  "image": "sha256:b9ef1f8ab6a4ca84d0d10c82904bff2883cc9b622155e15ce42e67c2ff45808f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    3
+  ],
+  "cases": {
+    "tests/test_training_catalog_waiting_access.py::test_training_catalog_update_waiting_permission_change[none-course]": "PASSED",
+    "tests/test_training_catalog_waiting_access.py::test_training_catalog_update_waiting_permission_change[none-plan]": "PASSED",
+    "tests/test_training_catalog_waiting_access.py::test_training_catalog_update_waiting_permission_change[permission-course]": "FAILED",
+    "tests/test_training_catalog_waiting_access.py::test_training_catalog_update_waiting_permission_change[permission-plan]": "FAILED",
+    "tests/test_contract_waiting_access.py::test_contract_update_waiting_permission_change[none]": "PASSED",
+    "tests/test_contract_waiting_access.py::test_contract_update_waiting_permission_change[permission]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_training_catalog_waiting_access.py::test_training_catalog_update_waiting_permission_change[permission-course]",
+    "tests/test_training_catalog_waiting_access.py::test_training_catalog_update_waiting_permission_change[permission-plan]",
+    "tests/test_contract_waiting_access.py::test_contract_update_waiting_permission_change[permission]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_training_catalog_waiting_access.py": "2ec1daf6819708e149c31d7bb12f09787ab93f3468a0dd69098ab62e35be55bb",
+    "test_contract_waiting_access.py": "7ed2041a302ce0ad2561c656ef8f8b698ea2d3592e99a1529185866d4f5731f4"
+  },
+  "existing_source_count": 595,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "d2e2f3005d1680a57e0e88266c550a54a420831b6fff2f645f8832b67469f46c"
+}

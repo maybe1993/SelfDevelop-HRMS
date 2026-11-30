@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "CROSS_MONTH_PUBLIC_EXEMPT_SINGLE_PUNCH_HTTP_COMBINATION",
+  "base_candidate": "parallel-access-da76c13-20261201-r1",
+  "image": "sha256:b9ef1f8ab6a4ca84d0d10c82904bff2883cc9b622155e15ce42e67c2ff45808f",
+  "runner_exit": 0,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    1,
+    1
+  ],
+  "cases": {
+    "tests/test_public_exempt_cross_month.py::test_cross_month_public_exempt_leave_and_single_cards_only_count_proved_union": "PASSED"
+  },
+  "failed_cases": [],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_public_exempt_cross_month.py": "64d9abb4ec74d5b160c4989cd1e782c2c5591ea74bb61d9d2ce4aea6c08b4dee"
+  },
+  "existing_source_count": 595,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "abcc4d5d090607083a0692ff3da55b46234b924e4d8af92fc1beed0c33ca3f4f"
+}
