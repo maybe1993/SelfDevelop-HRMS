@@ -12,7 +12,7 @@ const user: CurrentUser={user_id:51,username:'原合成经办',employee_id:1,rol
 afterEach(()=>{cleanup();vi.restoreAllMocks()})
 it.each([
  {label:'工资方案',Page:PayrollPage,open:/新建方案/,title:'新建薪资方案',path:'/v1/payroll/schemes',expected:{code:'AUTO-PENDING'}},
- {label:'合同',Page:ContractManagePage,open:/新建合同/,title:'新建合同',path:'/v1/hr/contracts?employee_id=1',expected:{contract_no:'DEMO-PENDING'}},
+ {label:'合同',Page:ContractManagePage,open:/新建合同/,title:'新建合同（初签/新签协议）',path:'/v1/hr/contracts?employee_id=1',expected:{contract_no:'DEMO-PENDING'}},
 ].flatMap(item=>[false,true].map(switchAccount=>({...item,switchAccount}))))('$label 自动核对期间切换账号：$switchAccount',async ({Page,open,title,path,expected,switchAccount})=>{
  const view=(who=user)=><ConfigProvider locale={zhCN}><App><Page user={who}/></App></ConfigProvider>
  let finish!:()=>void
