@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.system import Employee
 from app.services.employee_access import employee_access
+from app.core.login_access import current_login
+from app.services.attendance_freshness import lock_employees
 from app.models.training import (
     ExamPaper,
     ExamQuestion,
@@ -469,19 +471,25 @@ async def publish_plan(
 
 @router.post("/training/plans/{plan_id}/enroll", status_code=201)
 async def enroll(
-    plan_id: int, db: DbSession, principal: CurrentPrincipal,
+    plan_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
     employee_id: int = Query(...),
 ) -> dict:
     """报名（或由 HR 代报）。满员拒绝；重复报名幂等提示。"""
-    if not principal.has_permission("training:read"):
-        raise Forbidden("training:read")
-    p = await db.get(TrainingPlan, plan_id)
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    access = await employee_access(db, principal)
+    await access.employee(db, employee_id)
+    # 先等待业务资料，再复核登录；等待期间收权不能继续使用旧登录代报名。
+    await lock_employees(db, [employee_id], no_key=True)
+    p = await db.scalar(select(TrainingPlan).where(TrainingPlan.id == plan_id)
+        .with_for_update().execution_options(populate_existing=True))
+    await current_login(request, db, lock=True)
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, employee_id)
     if p is None:
         raise NotFound("培训计划不存在")
     if p.status != "published":
         raise NotFound("该计划当前不在报名期")
-    access = await employee_access(db, principal)
-    emp = await access.employee(db, employee_id)
 
     exists = (await db.execute(
         select(TrainingEnrollment).where(
@@ -528,13 +536,20 @@ async def list_enrollments(
 
 @router.post("/training/enrollments/{enrollment_id}/record", response_model=dict)
 async def record_result(
-    enrollment_id: int, db: DbSession, principal: CurrentPrincipal,
+    enrollment_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
     status: str = Query(pattern="^(attended|absent|completed)$"),
     score: int | None = Query(default=None, ge=0, le=100),
 ) -> dict:
     """记录出勤/成绩。completed 必须带分数。"""
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
+    access = await employee_access(db, principal)
+    e = await access.record(db, TrainingEnrollment, enrollment_id, "报名记录不存在或无权处理")
+    await lock_employees(db, [e.employee_id], no_key=True)
+    await db.scalar(select(TrainingEnrollment).where(TrainingEnrollment.id == enrollment_id)
+        .with_for_update().execution_options(populate_existing=True))
+    # 成绩记录也可能等候其他经办保存；等待结束后核对当前登录及人员范围。
+    await current_login(request, db, lock=True)
     access = await employee_access(db, principal)
     e = await access.record(db, TrainingEnrollment, enrollment_id, "报名记录不存在或无权处理")
     if status == "completed" and score is None:

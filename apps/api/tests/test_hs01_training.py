@@ -10,7 +10,12 @@ from tests.test_hs01_scope import sample,MATRIX,PERMISSIONS
 P=PERMISSIONS|frozenset({'training:read','training:write','attendance:read','attendance:write','portal:access'})
 MODELS=[('groups',AttendanceGroup),('makeup-rules',MakeupRule),('compliances',ScheduleCompliance),('comprehensive-hours',ComprehensiveHoursRule),('outing-rules',OutingRule)]
 @pytest_asyncio.fixture
-async def training_sample(sample):
+async def training_sample(sample,monkeypatch):
+ # 本夹具覆盖身份依赖，只核对人员范围；真实登录及等待收权由
+ # test_training_write_access 的 accounts 夹具检查，不能以本矩阵代替。
+ import app.api.training as training_api
+ async def trusted_scope_identity(*args,**kwargs):return None
+ monkeypatch.setattr(training_api,'current_login',trusted_scope_identity)
  s=sample;old=s.set_scope
  def scope(*a,**kw):kw.setdefault('permissions',P);old(*a,**kw)
  s.set_scope=scope;s.set_scope('dept')
