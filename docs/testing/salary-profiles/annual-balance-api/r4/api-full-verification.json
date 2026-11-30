@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "image": "sha256:ce416141b5565149160250122b0f8bd33763d058569cea22fa336849ee11ca4a",
+  "candidate": "annual-balance-api-4785fcd-20261130-r4",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2366,
+    2366
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "log_sha256": "0d2a344159e5cc23db689ad20eedb89ba44ae7293621b8e7011d9c9dc710aed2"
+}

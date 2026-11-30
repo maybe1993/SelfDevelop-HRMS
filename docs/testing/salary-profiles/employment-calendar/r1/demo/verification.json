@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_SAME_SCHEMA_API_SWITCH_ONLY",
+  "formal_not_changed": true,
+  "not_native_acceptance": true,
+  "api_image": "sha256:a21bd8b5605e11581ec21551d95470f23c4a7fd1d5b6b6999aa97ba8c4d7c0d9",
+  "api_component": "employment-calendar-04b4fd4-20261130-r1",
+  "web_component": "annual-balance-web-5b87bfd-20261130-r2",
+  "schema": "0055_annual_balance_events",
+  "tables_checked": 109,
+  "all_current_rows_and_fields_unchanged": true,
+  "web_container_unchanged": true,
+  "formal_and_other_app_components_unchanged": true,
+  "readyz_pass": true,
+  "entry_status": 200,
+  "backup_sha256": "c21cd4d2afe4cc303a82cf1b6a6d180ac1e3838a1fb833260de96daa6073480c",
+  "same_environment_file_used": true,
+  "no_new_port_or_network": true,
+  "no_full_test_process_interrupted": true,
+  "api_targeted_each_mode": [
+    74,
+    74
+  ],
+  "api_full_not_yet_passed": true
+}

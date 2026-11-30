@@ -1,0 +1,66 @@
+{
+  "status": "PASS",
+  "scope": "NATIVE_SAFARI_SYNTHETIC_REVIEW_ACTIONS_ONLY",
+  "api_component": "employment-calendar-04b4fd4-20261130-r1",
+  "web_component": "annual-balance-web-5b87bfd-20261130-r2",
+  "checks": [
+    {
+      "check": "关闭未保存核定表单保留余额",
+      "result": "PASS",
+      "evidence": [
+        "仍为266.67，核定待收回及实际归还均0",
+        "尚无核定记录，未提交保存"
+      ]
+    },
+    {
+      "check": "核定收回与实际收款分别记录",
+      "result": "PASS",
+      "evidence": [
+        "原266.67不减",
+        "核定待收回200.00，实际归还0.00",
+        "处理月份2026-12，中文原因完整回读"
+      ]
+    },
+    {
+      "check": "减免单独减少余额并保留核定收回记录",
+      "result": "PASS",
+      "evidence": [
+        "减免66.67后剩余200.00",
+        "核定待收回200.00，实际归还0.00",
+        "两条中文原因及2026-12处理月份保留"
+      ]
+    },
+    {
+      "check": "实际归还必须填写凭据",
+      "result": "PASS",
+      "evidence": [
+        "无凭据提交停留原表单",
+        "中文提示实际归还还须填写凭据",
+        "未显示保存成功"
+      ]
+    },
+    {
+      "check": "实际归还按凭据减余额并保留原记录",
+      "result": "PASS",
+      "evidence": [
+        "归还100后剩余100.00、待收回100.00",
+        "累计减免66.67、实际已归还100.00、工资扣回0.00",
+        "三条原记录保留，凭据完整回读"
+      ]
+    },
+    {
+      "check": "同一归还凭据拒绝重复登记并重新读取原余额",
+      "result": "PASS",
+      "evidence": [
+        "中文提示凭据已采用、不能重复减少余额",
+        "失败表单保存按钮停用",
+        "关闭并重新读取后余额100.00、三条记录保留"
+      ]
+    }
+  ],
+  "actual_records_created": 3,
+  "formal_not_changed": true,
+  "not_full_native_or_system_acceptance": true,
+  "future_payroll_partial_deduction_not_checked_here": true,
+  "no_payslip_issued_or_acknowledged": true
+}

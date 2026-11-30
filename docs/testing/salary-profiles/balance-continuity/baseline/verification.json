@@ -1,0 +1,10 @@
+{
+  "status": "REPRODUCED",
+  "scope": "UNMODIFIED_API_PARTIAL_PAYROLL_HISTORY_HTTP_BASELINE",
+  "image": "sha256:a21bd8b5605e11581ec21551d95470f23c4a7fd1d5b6b6999aa97ba8c4d7c0d9",
+  "exit_code": 1,
+  "temporary_resources_cleaned": true,
+  "formal_and_native_demo_not_involved": true,
+  "not_full_regression": true,
+  "log_sha256": "439c53b5e256649a6ead4f171ff9f9922941f254e67df761615935a69cdf1f34"
+}
