@@ -110,3 +110,21 @@ it('账号已被别人修改时显示核对提示，不自动重新提交旧表�
  await screen.findByText('账号设置已变化或未读完整，请重新打开后核对再保存',{}, {timeout:90000})
  expect(api.patch).toHaveBeenCalledTimes(1);expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
+
+it('原设置核对信息缺失时明确说明资料未读完整，不误报网络故障',async()=>{
+ roleToken='';render(view())
+ fireEvent.click(await screen.findByRole('button',{name:'设置显示内容'},{timeout:90000}))
+ await screen.findByText('角色显示设置未读完整，请关闭后重新打开。',{}, {timeout:90000})
+ expect(screen.queryByText('加载失败，请检查网络后重试')).not.toBeInTheDocument()
+ expect(screen.getByRole('button',{name:'保存显示设置'})).toBeDisabled();expect(api.patch).not.toHaveBeenCalled()
+})
+it('取消重置密码后重新打开账号，清除未保存的口令',async()=>{
+ const dialog=await openAccount()
+ fireEvent.change(within(dialog).getByPlaceholderText('留空表示不修改密码'),{target:{value:'isolated-unsaved-test-value'}})
+ fireEvent.click(within(dialog).getByRole('button',{name:/取\s*消/}))
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),{timeout:90000})
+ fireEvent.click(screen.getByRole('button',{name:/编\s*辑/}))
+ const reopened=await screen.findByRole('dialog',{name:'编辑账号：合成账号'},{timeout:90000})
+ expect(within(reopened).getByPlaceholderText('留空表示不修改密码')).toHaveValue('')
+ expect(api.patch).not.toHaveBeenCalled()
+})

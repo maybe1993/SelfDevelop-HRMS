@@ -562,6 +562,7 @@ function UsersTab() {
       if (result.total !== 1 || result.items.length !== 1 || !result.items[0]?.configuration_token) throw new Error('账号资料未读完整，请重试。')
       fresh = result.items[0]
     } catch (e) { toast.error(e instanceof Error ? e.message : '账号资料未读完整，请重试。'); return }
+    editForm.resetFields()
     editForm.setFieldsValue({
       display_name: fresh.display_name,
       employee_id: fresh.employee_id,
