@@ -4,12 +4,12 @@ from datetime import date,timedelta,datetime,timezone
 from decimal import Decimal as D
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete,select,text
+from sqlalchemy import delete,select,text,update
 from app.models.annual_payment import AnnualPaymentPlan,AnnualPayrollRecord
 from app.models.attendance import ShiftSchedule,PunchRecord
 from app.models.payroll import PayrollDetail,PayrollTask,SalaryItem,PayslipIssue,TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
-from app.models.system import Employee
+from app.models.system import Employee,User
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions,read_state
 from tests.test_insurance_piecework_visibility import role_login
@@ -45,6 +45,7 @@ async def annual_api(payroll_transactions):
         yield s
     finally:
         async with s.factory() as db:
+            await db.execute(update(User).where(User.id.in_([s.uid,s.aid]),User.employee_id==s.eid).values(employee_id=None))
             await db.execute(delete(AnnualPayrollRecord).where(AnnualPayrollRecord.employee_id==s.eid))
             await db.execute(delete(AnnualPaymentPlan).where(AnnualPaymentPlan.employee_id==s.eid))
             await db.execute(delete(PayslipIssue).where(PayslipIssue.employee_id==s.eid))

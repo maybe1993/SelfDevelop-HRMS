@@ -41,7 +41,7 @@ export default function AnnualPaymentPlans({ employee }: { employee: number }) {
         if (r.amounts_hidden || r.items[0]?.opening_balance === '***') throw annualPlanError('当前不能完整查看年度接续内容，请联系管理员核对显示权限。')
         setRows(r.items); setToken(r.configuration_token); setOpeningRequired(!!r.opening_required); setOpeningLocked(!!r.opening_locked); setLegacyThrough(r.legacy_through)
         const old = r.items[0]?.opening_balance
-        const original = old && old !== '***' ? old : null
+        const original = old ?? null
         setOriginalOpening(original); setOpening(original ? openingInput(original) : r.opening_required ? { through_period: r.legacy_through ?? `${year - 1}-12`, paid_annual: '', pending_deductions: [] } : null)
       }
     } catch (e) { if (alive() && request === serial.current) setFormError(e) }

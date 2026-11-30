@@ -49,7 +49,7 @@ def checked_opening(value,year,employee_id=None):
 
 
 def annual_item(items,field,kind,label):
-    direct=[i for i in items if field in collect_references(i.formula)]
+    direct=[i for i in items if i.item_type==kind and field in collect_references(i.formula)]
     if len(direct)!=1 or direct[0].item_type!=kind or direct[0].formula.strip()!=field:
         raise AnnualPaymentError(f'请在工资方案中将「{label}」单独设为一个{ "收入" if kind=="income" else "扣款"}项目，公式直接选择该金额')
     affected={direct[0].code}
@@ -57,7 +57,7 @@ def annual_item(items,field,kind,label):
         for i in items:
             if collect_references(i.formula)&affected:affected.add(i.code)
     if any(i.code in affected and i.code!=direct[0].code and i.item_type==kind for i in items):
-        raise AnnualPaymentError(f'其他收入或扣款项目再次采用「{label}」，请将合计项目改为仅统计，避免重复')
+        raise AnnualPaymentError(f'同类计薪项目再次采用「{label}」，请将合计项目改为仅统计，避免重复')
     return direct[0]
 
 
