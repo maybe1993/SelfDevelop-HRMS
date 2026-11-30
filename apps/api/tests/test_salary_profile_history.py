@@ -53,7 +53,7 @@ async def test_history_masks_all_amounts_and_does_not_merge_approval_permission(
     s=salary_state;assert (await save(s.a,s.eid,monthly_salary=0,annual_salary='120000',monthly_payout_ratio=0)).status_code==200
     reader=await role_login(s,['payroll:read','salary:write'],{})
     hidden=await history(reader,s.eid);row=hidden['items'][0]
-    assert row['monthly_salary']==row['annual_salary']==row['monthly_payout_ratio']=='***'
+    assert row['monthly_salary']==row['annual_salary']==row['monthly_payout_ratio']==row['annual_payout_mode']=='***'
     assert row['effective_from']=='2026-11-01' and row['status']=='active'
     denied=await reader.put(f'/api/v1/hr/employees/{s.eid}/salary-profile',json={
         'expected_configuration_token':hidden['configuration_token'],'effective_from':'2027-01-01','monthly_salary':1})
@@ -62,6 +62,7 @@ async def test_history_masks_all_amounts_and_does_not_merge_approval_permission(
     assert (await reader.get(f'/api/v1/hr/employees/{s.eid}/salary-profiles')).status_code==401
     current=await history(visible,s.eid)
     assert Decimal(current['items'][0]['monthly_salary'])==0
+    assert current['items'][0]['annual_payout_mode']=='monthly'
     denied=await visible.put(f'/api/v1/hr/employees/{s.eid}/salary-profile',json={
         'expected_configuration_token':current['configuration_token'],'effective_from':'2027-01-01','monthly_salary':1})
     assert denied.status_code==403 and denied.json()['permission']=='salary:write'
@@ -123,7 +124,10 @@ async def test_history_pages_have_stable_order_and_current_configuration(salary_
 
 @pytest.mark.asyncio
 async def test_two_old_forms_really_wait_then_only_one_saves(salary_state):
-    s=salary_state;other,response=await s.login(is_admin=True);assert response.status_code==200
+    s=salary_state
+    assert (await patch_role(s.a,s.rid,{'data_scope_type':'self'})).status_code==200
+    other=await role_login(s,['payroll:read','salary:write'],FULL)
+    assert (await other.get('/api/v1/auth/me')).json()['user_id']!=(await s.a.get('/api/v1/auth/me')).json()['user_id']
     token=(await history(s.a,s.eid))['configuration_token']
     blocker=s.factory();await blocker.begin()
     await blocker.execute(select(Employee.id).where(Employee.id==s.eid).with_for_update())
