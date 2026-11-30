@@ -1,0 +1,19 @@
+{
+  "scope": "LOCAL_NATIVE_EVIDENCE_FINGERPRINTS_ONLY",
+  "files": {
+    "06-fixture-contact-visible.ax.txt": "6d7bd6489630d4ae92edc68389e0e6dbc4ff01931d77cf61a0f55ee9f0943806",
+    "07-fixture-contact-old-form.ax.txt": "b523a804ea2ad36faf9620bc4165837e4ff582f485f1f9a26dce9acd35005ebe",
+    "10-E002-requests.ax.txt": "b643a339fd3d3868096aa5de809792a45c8c878fae5def074c42d98ad169ab04",
+    "13-Safari-actual-size.ax.txt": "bec5c1342b0e82cdbba5120ba1d60b3444759a2b715f6386f3ea2b6404088516",
+    "08-revoked-old-form-login.ax.txt": "cfa31b8fd9b4a53a92db4ea85e8e9f8e2897320c04f57d4af4001e153f5f5358",
+    "12-E002-payroll-management-denied.ax.txt": "81b356f459f5fd10ca783e61a52044b1fd41d726aa2a2d0e908de72268fbad69",
+    "04-fixture-role-default-hidden.ax.txt": "15b3c1f86ee116416741cf8c1f84d087a45ccb43a49f5f20de04360b0ef9637c",
+    "01-fixture-roster.ax.txt": "f08bd564e81d36959d0035423ab5fb9515d875938feaf2c5ed1ca1dbc7de6594",
+    "09-relogin-contact-hidden.ax.txt": "273557e3587850fe894e7cf408ae3803eada5c45f691977b1225d0dab229ec0d",
+    "03-fixture-gender-saved.ax.txt": "557de3cdadbd862723f4765cb119e1046c0af5248c8badb4515bce54686c275d",
+    "05-fixture-role-contact-granted.ax.txt": "ac1c0de50569f2d41ced1145a837438c051b8764becb08deff4244ee3908418a",
+    "11-E002-own-payslip.ax.txt": "c70ab8e546f4d3665ecd6590e8e2c41e9c26fb3a504fbf3e4eae9bc02344c009",
+    "02-fixture-hidden-details.ax.txt": "d1440cc8a1d6ed6f50af92d491682d88684d71e6a594565f2c3af7edd3080808"
+  },
+  "raw_files_not_uploaded": true
+}

@@ -1,0 +1,7 @@
+{
+  "status": "FAIL",
+  "scope": "COMPARISON_ENUM_PREPARATION_ONLY",
+  "reason": "Expected display label instead of stored female enum",
+  "application_save_succeeded": true,
+  "original_private_snapshots_preserved": true
+}

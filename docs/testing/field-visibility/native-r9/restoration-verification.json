@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_FIXTURE_RESTORE_VIA_NORMAL_API",
+  "original_profile_values_restored": true,
+  "only_profile_update_timestamp_may_change": true,
+  "other_tables_unchanged": 105,
+  "login_timestamps_excluded": true,
+  "formal_not_changed": true
+}

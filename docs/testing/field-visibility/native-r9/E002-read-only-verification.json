@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_R9_E002_NATIVE_READ_ONLY_AND_PRESERVATION",
+  "all_106_table_fingerprints_unchanged": true,
+  "login_timestamps_excluded": true,
+  "native_login_and_own_payslip_detail_observed": true,
+  "payslip_receipt_not_confirmed": true,
+  "payroll_management_denied": true,
+  "native_safari_actual_size_menu_disabled": true,
+  "formal_not_changed": true
+}

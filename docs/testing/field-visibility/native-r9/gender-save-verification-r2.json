@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "scope": "R9_NATIVE_NEW_ACCOUNT_HIDDEN_PROFILE_AND_NON_SENSITIVE_WRITE_ONLY",
+  "native_gender_save_confirmed_by_database": true,
+  "all_other_profile_fields_preserved": true,
+  "unchanged_tables": 105,
+  "total_tables": 106,
+  "login_timestamps_excluded": true,
+  "formal_not_changed": true,
+  "fixture_gender_not_yet_restored": true
+}

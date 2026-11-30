@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "scope": "NATIVE_OLD_FORM_AFTER_DISPLAY_REVOCATION_DATA_PROTECTION_ONLY",
+  "all_106_table_fingerprints_unchanged": true,
+  "profile_values_unchanged": true,
+  "login_timestamps_excluded": true,
+  "native_login_redirect_observed": true,
+  "native_relogin_hides_contacts_again": true,
+  "formal_not_changed": true
+}

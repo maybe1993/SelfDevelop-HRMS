@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_ENTRY_EXACT_SOURCE_REFRESH_ONLY",
+  "safari_denial_matches_current_mac_ssh_source": true,
+  "old_external_source_replaced_not_added": true,
+  "loopback_and_deny_all_retained": true,
+  "allow_entries": 2,
+  "configuration_check_and_reload_passed": true,
+  "formal_not_changed": true,
+  "before_sha256": "082024a7ac8ed73852d5852710b93d68449133fdc355b3d56638c850c6ca7eb3",
+  "after_sha256": "4cbcc14949f7199acd7d079829d3b28f68a39973470bfd8fb3f54a18f2679188"
+}

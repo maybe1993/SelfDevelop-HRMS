@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_FIXTURE_ROLE_DISPLAY_RESTORATION_ONLY",
+  "existing_server_test_credentials_used": true,
+  "no_local_credential_file_transmitted": true,
+  "original_empty_policy_restored": true,
+  "function_grants_and_self_scope_preserved": true,
+  "old_browser_form_not_yet_submitted": true,
+  "formal_not_changed": true
+}
