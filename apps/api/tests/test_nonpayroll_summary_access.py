@@ -28,7 +28,12 @@ async def test_training_summary_real_role_self_unbound_and_function_scope(traini
     limited=await login_role(s,['training:read'],'self')
     assert (await s.worker.get('/api/v1/training/plans')).status_code==401
     await training_count(s,limited,1,[s.people[0]])
-    assert (await patch_user(s.admin,s.uid,dict(employee_id=None))).status_code==200
+    # 空 employee_id 按兼容约定保持原关联；须明确清除并由正常管理员回读确认。
+    assert (await patch_user(s.admin,s.uid,dict(clear_employee=True))).status_code==200
+    account=await s.admin.get('/api/v1/rbac/users',params={'user_id':s.uid})
+    assert account.status_code==200 and account.json()['total']==1
+    row=account.json()['items'][0]
+    assert row['id']==s.uid and row['employee_id'] is None
     unbound,response=await s.login();assert response.status_code==200
     assert (await limited.get('/api/v1/training/plans')).status_code==401
     await training_count(s,unbound,0,[])
