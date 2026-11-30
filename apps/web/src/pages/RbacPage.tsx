@@ -448,7 +448,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
           </Form.Item>
           <Form.Item name="permission_codes" label="初始功能权限">
             <Select
-              mode="multiple" allowClear placeholder="选择权限（可留空稍后配置）"
+              mode="multiple" allowClear optionFilterProp="label" placeholder="选择权限（可留空稍后配置）"
               options={perms.map((p) => ({ value: p.code, label: `${p.group} / ${p.name}` }))}
             />
           </Form.Item>

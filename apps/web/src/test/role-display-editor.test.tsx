@@ -59,6 +59,23 @@ it('新建角色默认隐藏，不把功能勾选转成金额显示',async()=>{
  await waitFor(()=>expect(api.post).toHaveBeenCalledWith('/v1/rbac/roles',expect.objectContaining({code:'new_role',permission_codes:[]})),{timeout:90000})
  expect(vi.mocked(api.post).mock.calls[0]![1]).not.toHaveProperty('field_visibility')
 })
+it('新增角色可以按中文名称搜索并选择功能权限',async()=>{
+ const previous=vi.mocked(api.get).getMockImplementation()!
+ vi.mocked(api.get).mockImplementation(async path=>path==='/v1/rbac/permissions'
+  ? [{code:'payroll:read',name:'查看薪资',group:'薪资'}, {code:'employee:read',name:'查看员工',group:'人事'}] as never
+  : previous(path))
+ render(view());fireEvent.click(await screen.findByRole('button',{name:/新增角色/},{timeout:90000}))
+ const dialog=screen.getByRole('dialog')
+ const input=within(dialog).getByRole('combobox',{name:'初始功能权限'})
+ fireEvent.mouseDown(input);fireEvent.change(input,{target:{value:'查看薪资'}})
+ const option=await screen.findByText('薪资 / 查看薪资',{}, {timeout:90000})
+ expect(screen.queryByText('人事 / 查看员工')).not.toBeInTheDocument()
+ fireEvent.click(option)
+ fireEvent.change(within(dialog).getByPlaceholderText('如 workshop_manager'),{target:{value:'chinese_search'}})
+ fireEvent.change(within(dialog).getByPlaceholderText('如 车间主任'),{target:{value:'中文搜索核对'}})
+ fireEvent.click(within(dialog).getByRole('button',{name:/创\s*建/}))
+ await waitFor(()=>expect(api.post).toHaveBeenCalledWith('/v1/rbac/roles',expect.objectContaining({permission_codes:['payroll:read']})),{timeout:90000})
+})
 it('显示选项读取失败时不允许保存空设置',async()=>{
  failCatalog=true;render(view());fireEvent.click(await screen.findByRole('button',{name:'设置显示内容'},{timeout:90000}))
  await screen.findByText('显示选项读取失败，请关闭后重试。',{}, {timeout:90000})
