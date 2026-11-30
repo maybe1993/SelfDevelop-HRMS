@@ -52,6 +52,7 @@ def year_entitlement(employee, profiles, year):
             salary = _amount(current.monthly_salary, '月薪') if current.monthly_salary is not None else Decimal(0)
             if salary > 0:
                 annual, ratio = Decimal(0), Decimal(0)
+                mode = 'monthly_priority'
             else:
                 annual = _amount(current.annual_salary, '年薪')
                 mode = current.annual_payout_mode
@@ -67,7 +68,7 @@ def year_entitlement(employee, profiles, year):
             if sources and sources[-1]['profile_id'] == current.id:
                 sources[-1]['end_exclusive'] = (day + timedelta(days=1)).isoformat()
             else:
-                sources.append(dict(profile_id=current.id, start=day.isoformat(), end_exclusive=(day + timedelta(days=1)).isoformat(), annual_salary=str(annual), monthly_ratio=str(ratio)))
+                sources.append(dict(profile_id=current.id, start=day.isoformat(), end_exclusive=(day + timedelta(days=1)).isoformat(), annual_salary=str(annual), monthly_ratio=str(ratio), payout_mode=mode))
             day += timedelta(days=1)
         total, regular = _money(annual_total), _money(regular_total)
         return dict(year=year, annual_total=total, regular_total=regular, concentrated_total=total-regular,
