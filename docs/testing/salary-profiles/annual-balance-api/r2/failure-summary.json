@@ -1,0 +1,20 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "DEVELOPMENT_TARGETED_ONLY_PRODUCTION_NOT_RUN",
+  "passed": 44,
+  "failed": 5,
+  "exit_code": 1,
+  "production_executed": false,
+  "cause": "TEST_TOTAL_AMOUNT_AND_POSITION_BASED_SOURCE_ASSUMPTIONS",
+  "application_unchanged_in_test_fix": true,
+  "fixed_in": "4785fcd",
+  "formal_not_changed": true,
+  "failed_cases": [
+    "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once",
+    "tests/test_annual_balances_api.py::test_stale_balance_and_trial_rejected_after_receipt",
+    "tests/test_annual_balances_api.py::test_two_different_operators_waiting_old_balance_only_one_saves",
+    "tests/test_annual_balances_api.py::test_corrupt_saved_review_pauses_read_and_trial",
+    "tests/test_annual_balances_api.py::test_waiting_review_checks_permission_and_money_after_employee_lock[none]"
+  ],
+  "log_sha256": "2bf6da56e7fc5cafeb471c71c7d619ceb52ad6c1af2611766d57adcda988035e"
+}

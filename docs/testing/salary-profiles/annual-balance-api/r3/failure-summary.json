@@ -1,0 +1,17 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "DEVELOPMENT_TARGETED_ONLY_PRODUCTION_NOT_RUN",
+  "passed": 47,
+  "failed": 2,
+  "exit_code": 1,
+  "production_executed": false,
+  "cause": "TEST_ASSUMED_FIRST_SOURCE_WAS_SOCIAL_INSURANCE_BUT_IT_WAS_HOUSING",
+  "application_unchanged_in_test_fix": true,
+  "fixed_in": "4785fcd",
+  "formal_not_changed": true,
+  "failed_cases": [
+    "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once",
+    "tests/test_annual_balances_api.py::test_two_different_operators_waiting_old_balance_only_one_saves"
+  ],
+  "log_sha256": "6d2e4c35a6249609d9333b25ace85114374ac1b0e21a43349e00e3b2ebb00ff5"
+}

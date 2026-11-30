@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "image": "sha256:f012a2eb9b77bee07cd2c0f420cd64547c88e1c5b5b91c1deba69b0233fbea68",
+  "candidate": "annual-payroll-2c6969d-20261130-r3",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2337,
+    2337
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "log_sha256": "6fd23ec282022f865b6c8ffe933ebede62e445858fc673f95876a4126c67c65f"
+}

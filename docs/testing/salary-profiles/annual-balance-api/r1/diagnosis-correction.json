@@ -1,0 +1,8 @@
+{
+  "scope": "CORRECTION_TO_DERIVED_DIAGNOSIS_ONLY",
+  "original_summary_not_rewritten": true,
+  "initial_single_source_500_claim_was_inference": true,
+  "subsequent_R3_assertions_showed_first_source_100": true,
+  "corrected_conclusion": "TOTAL_600_EXCEEDED_SINGLE_COMPONENT_BALANCE_NO_FIXED_ORDER_ASSUMED",
+  "raw_failure_and_log_preserved": true
+}
