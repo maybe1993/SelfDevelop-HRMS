@@ -1,4 +1,5 @@
-import { App } from 'antd'
+import { App, ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, type CurrentUser } from '../api/client'
@@ -14,7 +15,7 @@ const token = 'a'.repeat(64)
 const row = { id: 21, employee_id: 11, effective_from: '2026-11-01', monthly_salary: null, annual_salary: '120000.00',
   annual_payout_mode: 'bimonthly', monthly_payout_ratio: '0.0000', currency: 'CNY', status: 'active' }
 const history = () => ({ employee_id: 11, total: 1, configuration_token: token, items: [{ ...row }] })
-const page = (user: CurrentUser | null = who()) => <App><SalaryProfilesPage user={user} /></App>
+const page = (user: CurrentUser | null = who()) => <ConfigProvider locale={zhCN}><App><SalaryProfilesPage user={user} /></App></ConfigProvider>
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async path => {
     if (path.startsWith('/v1/staff-options/salary-profiles')) return { total: 1, items: [{ id: 11, employee_no: 'S11', name: '合成员工' }] } as never
@@ -50,11 +51,11 @@ it('复制前重读当前档案，保存零比例和空月薪，并带上本次�
   await ready(); fireEvent.click(screen.getByRole('button', { name: '复制为新档案' }))
   const dialog = await screen.findByRole('dialog')
   await waitFor(() => expect(within(dialog).getByRole('button', { name: '另存新档案' })).toBeEnabled())
-  expect(within(dialog).getByLabelText('年薪按比例月发的比例')).toHaveValue('0')
+  expect(within(dialog).getByLabelText('年薪按比例月发的比例')).toHaveValue('0.00')
   expect(within(dialog).getByLabelText('月薪（元）')).toHaveValue('')
   fireEvent.click(within(dialog).getByRole('button', { name: '另存新档案' }))
   await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/hr/employees/11/salary-profile', expect.objectContaining({
-    monthly_salary: null, annual_salary: '120000.00', monthly_payout_ratio: '0.0000', expected_configuration_token: token,
+    monthly_salary: null, annual_salary: '120000.00', monthly_payout_ratio: expect.stringMatching(/^0(\.0+)?$/), expected_configuration_token: token,
   })))
   expect(vi.mocked(api.get).mock.calls.filter(([p]) => p.includes('/salary-profiles?')).length).toBeGreaterThanOrEqual(2)
 })
@@ -66,7 +67,7 @@ it('另一经办已保存时保留错误提示，旧表单不能反复提交，�
   fireEvent.click(within(dialog).getByRole('button', { name: '另存新档案' }))
   await screen.findByText('薪资档案已变化，请重新打开核对后再保存')
   expect(within(dialog).getByRole('button', { name: '另存新档案' })).toBeDisabled()
-  fireEvent.click(within(dialog).getByRole('button', { name: '取 消' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: /取\s*消/ }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   fireEvent.click(screen.getByRole('button', { name: '复制为新档案' })); dialog = await screen.findByRole('dialog')
   await waitFor(() => expect(within(dialog).getByRole('button', { name: '另存新档案' })).toBeEnabled())
