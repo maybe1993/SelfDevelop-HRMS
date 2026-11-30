@@ -42,8 +42,8 @@ export async function loadRecoveries(employee: number, year: number): Promise<Re
     const assessment = s.assessment
     const sameOrigin = (b: Omit<RecoveryCandidate, 'already_registered'>) => candidate(b, employee, year) && b.source_id === v.source_id && b.original_period === v.original_period
     if ((book.recheck_basis !== undefined && book.recheck_basis !== null && !sameOrigin(book.recheck_basis))
-      || (s.format === undefined && (assessment !== undefined || s.balance.refund_due !== undefined || s.balance.payroll_refunded !== undefined || s.events.some(e => e.action === 'recheck' || e.action === 'payroll_refund')))
-      || (s.format !== undefined && (s.format !== 'annual-recovery-recheck-v1' || !assessment || !sameOrigin(assessment)
+      || (s.format === undefined && (s.status === 'refund_due' || assessment !== undefined || s.balance.refund_due !== undefined || s.balance.payroll_refunded !== undefined || s.events.some(e => e.action === 'recheck' || e.action === 'payroll_refund')))
+      || (s.format !== undefined && (s.format !== 'annual-recovery-recheck-v1' || !s.events.some(e => e.action === 'recheck') || !assessment || !sameOrigin(assessment)
         || !money(assessment.receivable_amount) || !period(assessment.effective_period) || !period(assessment.locked_through)
         || !text(assessment.reason) || !text(assessment.verification_basis) || !money(s.balance.refund_due) || !money(s.balance.payroll_refunded)))
       || s.events.some(e => e.action === 'recheck' && (!e.basis || !sameOrigin(e.basis) || !period(e.locked_through) || !text(e.reference))))

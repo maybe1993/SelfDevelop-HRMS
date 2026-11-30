@@ -192,3 +192,22 @@ it('退款记录缺少重新核定依据或混入其他原工资时暂停读取'
   vi.mocked(api.get).mockResolvedValue(other as never)
   await expect(loadRecoveries(11, year)).rejects.toThrow('重新核定或待退金额未读完整，请重新读取。')
 })
+
+it('重新核定后同时展示原70元、当前40元、历史已收60元及待退20元，退款工资编号不直接展示', async () => {
+  const value = recheckResult(), book = value.books[0], state = book.state
+  state.format = 'annual-recovery-recheck-v1'; state.assessment = { ...state.registration, ...book.recheck_basis!, receivable_amount: '40.00', verification_basis: '新核对结果，确认需收回40元' }
+  state.status = 'refund_due'; state.version = 2
+  state.balance = { ...state.balance, remaining: '0.00', refund_due: '20.00', payroll_refunded: '0.00' }
+  state.events.push({ id: 'review', action: 'recheck', amount: '40.00', period: `${year}-12`, reason: '补齐资料重新核对', reference: '新核对结果，确认需收回40元', basis: book.recheck_basis!, locked_through: `${year}-11` })
+  book.source_changed = false
+  vi.mocked(api.get).mockResolvedValue(value as never)
+  const view = render(page()); const tag = await screen.findByText('待退还'), row = tag.closest('tr')!
+  for (const amount of ['70.00', '40.00', '60.00', '20.00']) expect(within(row).getByText(amount)).toBeInTheDocument()
+  expect(within(row).getByRole('button', { name: '登记年度实际归还' })).toBeDisabled()
+  state.status = 'settled'; state.version = 3; state.balance.refund_due = '0.00'; state.balance.payroll_refunded = '20.00'; state.used_by_wages = ['payroll-detail:private']
+  state.events.push({ id: 'wage-refund', action: 'payroll_refund', amount: '20.00', period: `${year}-12`, reason: '本期工资退还', reference: 'payroll-detail:private' })
+  vi.mocked(api.get).mockResolvedValue(value as never)
+  view.unmount(); render(page()); await screen.findByText('工资退还')
+  expect(screen.queryByText('payroll-detail:private')).not.toBeInTheDocument()
+  expect(screen.getByText('已保留对应工资依据')).toBeInTheDocument()
+})
