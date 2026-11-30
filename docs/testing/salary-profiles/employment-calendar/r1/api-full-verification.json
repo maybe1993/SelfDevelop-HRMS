@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "image": "sha256:a21bd8b5605e11581ec21551d95470f23c4a7fd1d5b6b6999aa97ba8c4d7c0d9",
+  "candidate": "employment-calendar-04b4fd4-20261130-r1",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2382,
+    2382
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "log_sha256": "8958224ef9bde93405ef1b341bf47dfed1ec0b52cf6e5ea8d93b701692eff880"
+}

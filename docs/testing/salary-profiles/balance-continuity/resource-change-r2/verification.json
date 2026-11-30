@@ -1,0 +1,58 @@
+{
+  "status": "PASS",
+  "scope": "LIVE_TEST_WORKER_CPU_ADJUSTMENT_ONLY",
+  "before": [
+    {
+      "id": "708840fcec4b5829141408da74969ee0a2f3308333f895716be7838669730953",
+      "name": "/busy_murdock",
+      "image": "sha256:43c3423fb68f2f282bc37c13347c64f32f37b1179376130644c24a176ab229e6",
+      "pid": 823705,
+      "started": "2026-11-30T15:03:17.736734921Z",
+      "running": true,
+      "nano_cpus": 750000000,
+      "environment_sha256": "a983e2c26810efd16f47e884aeef03d26aae9f367464f6b20dbd44d89177213c",
+      "arguments_sha256": "b2bc7e0f1f5cd872d83a1f2bfc4b852f81c5e0bd0a5c00e407c98aa7fa4d404a"
+    },
+    {
+      "id": "2cea53880970f371fd29fc5fd30563678bcaa3ffb80ec3745f099ba77a1227d8",
+      "name": "/exciting_cori",
+      "image": "sha256:eecd0f4268ecb4759252e34f219b5e6349d2feab8ed899016c99b38506ba0eb0",
+      "pid": 593487,
+      "started": "2026-11-30T14:38:13.938918973Z",
+      "running": true,
+      "nano_cpus": 1250000000,
+      "environment_sha256": "4fe2d6f4adc9eddbd7951c115c6c1285fb4744929b005ed2d358e480aebfe28d",
+      "arguments_sha256": "31e2f617f32065c08da64236f81b9c6870a1acbdfdb01033ceada1746fa9f198"
+    }
+  ],
+  "after": [
+    {
+      "id": "708840fcec4b5829141408da74969ee0a2f3308333f895716be7838669730953",
+      "name": "/busy_murdock",
+      "image": "sha256:43c3423fb68f2f282bc37c13347c64f32f37b1179376130644c24a176ab229e6",
+      "pid": 823705,
+      "started": "2026-11-30T15:03:17.736734921Z",
+      "running": true,
+      "nano_cpus": 1500000000,
+      "environment_sha256": "a983e2c26810efd16f47e884aeef03d26aae9f367464f6b20dbd44d89177213c",
+      "arguments_sha256": "b2bc7e0f1f5cd872d83a1f2bfc4b852f81c5e0bd0a5c00e407c98aa7fa4d404a"
+    },
+    {
+      "id": "2cea53880970f371fd29fc5fd30563678bcaa3ffb80ec3745f099ba77a1227d8",
+      "name": "/exciting_cori",
+      "image": "sha256:eecd0f4268ecb4759252e34f219b5e6349d2feab8ed899016c99b38506ba0eb0",
+      "pid": 593487,
+      "started": "2026-11-30T14:38:13.938918973Z",
+      "running": true,
+      "nano_cpus": 1500000000,
+      "environment_sha256": "4fe2d6f4adc9eddbd7951c115c6c1285fb4744929b005ed2d358e480aebfe28d",
+      "arguments_sha256": "31e2f617f32065c08da64236f81b9c6870a1acbdfdb01033ceada1746fa9f198"
+    }
+  ],
+  "no_restart": true,
+  "source_and_environment_and_command_unchanged": true,
+  "only_cpu_changed": true,
+  "formal_and_other_app_unchanged": true,
+  "not_performance_acceptance": true,
+  "complete_test_result_not_yet_known": true
+}
