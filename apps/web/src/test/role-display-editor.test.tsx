@@ -2,7 +2,7 @@ import { App } from 'antd'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import RbacPage from '../pages/RbacPage'
-import { api, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 
 const admin:CurrentUser={user_id:1,username:'合成角色管理员',employee_id:1,roles:['custom'],permissions:['system:rbac']}
 const original={'payroll:view_amount':{payroll:'visible'},'employee:view_contact':{personnel:'masked'}}
@@ -19,7 +19,7 @@ beforeEach(()=>{
  policy=JSON.parse(JSON.stringify(original));failCatalog=false;showAccount=false;roleToken='a'.repeat(64)
  vi.spyOn(api,'get').mockImplementation(async path=>{
   if(path==='/v1/rbac/field-visibility-catalog'){
-   if(failCatalog)throw new Error('显示选项读取失败，请关闭后重试。')
+   if(failCatalog)throw new ApiError(503,{code:'DISPLAY_OPTIONS_UNAVAILABLE',message:'显示选项读取失败，请关闭后重试。'})
    return catalog as never
   }
   if(path==='/v1/rbac/roles')return [{id:3,name:'合成旧角色',code:'legacy',status:'active',is_super:false,
@@ -64,7 +64,7 @@ it('显示选项读取失败时不允许保存空设置',async()=>{
  expect(screen.getByRole('button',{name:'保存显示设置'})).toBeDisabled();expect(api.patch).not.toHaveBeenCalled()
 })
 it('另一管理员已保存时保留提示并停止再次提交旧表单',async()=>{
- vi.mocked(api.patch).mockRejectedValue(new Error('显示设置已变化或未读完整，请重新打开后核对再保存'))
+ vi.mocked(api.patch).mockRejectedValue(new ApiError(409,{code:'ROLE_DISPLAY_CHANGED',message:'显示设置已变化或未读完整，请重新打开后核对再保存'}))
  render(view());await open();fireEvent.click(screen.getByRole('button',{name:'保存显示设置'}))
  await screen.findByText('显示设置已变化或未读完整，请重新打开后核对再保存',{}, {timeout:90000})
  expect(screen.getByRole('button',{name:'保存显示设置'})).toBeDisabled()

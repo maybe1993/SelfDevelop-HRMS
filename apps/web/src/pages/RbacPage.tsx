@@ -20,7 +20,7 @@ import {
   UserOutlined, KeyOutlined, StopOutlined, PlayCircleOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
 const { Text } = Typography
@@ -140,7 +140,7 @@ function DisplayEditor({ role, onClose, onSaved }: {
       .then(([fields, roles]) => {
         const fresh = roles.find(r => r.id === role.id)
         if (!fields.length || !fresh || !fresh.configuration_token || fresh.is_super || !fresh.field_visibility || typeof fresh.field_visibility !== 'object') {
-          throw new Error('角色显示设置未读完整，请关闭后重新打开。')
+          throw new ApiError(409, { code: 'ROLE_DISPLAY_INCOMPLETE', message: '角色显示设置未读完整，请关闭后重新打开。' })
         }
         if (alive) {
           setCatalog(fields); setOriginal(fresh.field_visibility)
