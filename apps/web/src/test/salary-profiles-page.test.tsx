@@ -98,3 +98,15 @@ it('档案后续页变化时拒绝把两次读取合成一份设置', async () =
     configuration_token: path.includes('page=1') ? token : 'b'.repeat(64), items: [{ ...row, id: path.includes('page=1') ? 21 : 22 }] }) as never)
   await expect(loadSalaryHistory(11)).rejects.toThrow('薪资档案有变化，请重新读取后核对。'); expect(api.put).not.toHaveBeenCalled()
 })
+it('集中发放档案可以另存，仍保留明确零比例并说明另配年度计划', async () => {
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path.includes('/salary-profiles?')) return { ...history(), items: [{ ...row, annual_payout_mode: 'quarterly' }] } as never
+    return { total: 1, items: [{ id: 11, employee_no: 'S11', name: '合成员工' }] } as never
+  })
+  await ready(); fireEvent.click(screen.getByRole('button', { name: '复制为新档案' }))
+  const dialog = await screen.findByRole('dialog')
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: '另存新档案' })).toBeEnabled())
+  expect(within(dialog).getByText('年薪按自选月份集中发放')).toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: '另存新档案' }))
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ annual_payout_mode: 'quarterly', monthly_payout_ratio: expect.stringMatching(/^0(\.0+)?$/) })))
+})
