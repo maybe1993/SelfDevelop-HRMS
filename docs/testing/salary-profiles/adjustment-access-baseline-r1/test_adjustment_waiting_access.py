@@ -1,0 +1,46 @@
+"""服务器隔离反例：权限收回后，排队中的工资调整不得继续保存。"""
+import asyncio
+import pytest
+from sqlalchemy import delete,select,text
+from app.models.payroll import PayrollDetail,PayrollAdjustment
+from tests.test_hs02_sessions import accounts
+from tests.test_payroll_transactions import payroll_transactions
+from tests.test_insurance_piecework_visibility import role_login
+from tests.rbac_client import patch_role
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('revoke',[False,True])
+async def test_adjustment_waiting_rechecks_current_role(payroll_transactions,revoke):
+    s=payroll_transactions
+    assert (await s.a.post(f'/api/v1/payroll/tasks/{s.tids[0]}/lock',json={})).status_code==200
+    async with s.factory() as db:
+        did=await db.scalar(select(PayrollDetail.id).where(PayrollDetail.task_id==s.tids[0]))
+    worker=await role_login(s,['payroll:read','payroll:adjust'],{'payroll:view_amount':{'payroll':'visible'}})
+    blocker=s.factory();await blocker.begin()
+    await blocker.execute(select(PayrollDetail.id).where(PayrollDetail.id==did).with_for_update())
+    pending=asyncio.create_task(worker.post(f'/api/v1/payroll/details/{did}/adjustments',json={
+        'adjust_type':'supplement','amount':'10.00','reason':'合成等待权限检查'}))
+    try:
+        for _ in range(400):
+            async with s.factory() as db:
+                n=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND (query ILIKE '%payroll_adjustment%' OR query ILIKE '%payroll_detail%')"))
+            if n:break
+            await asyncio.sleep(.025)
+        else:raise AssertionError('调整保存未实际进入数据库等待')
+        assert not pending.done()
+        if revoke:
+            changed=await asyncio.wait_for(patch_role(s.a,s.rid,{'permission_codes':['payroll:read']}),10)
+            assert changed.status_code==200
+    finally:
+        await blocker.rollback();await blocker.close()
+        response=await asyncio.wait_for(pending,10)
+    try:
+        assert response.status_code==(401 if revoke else 201)
+        async with s.factory() as db:
+            rows=list((await db.scalars(select(PayrollAdjustment).where(PayrollAdjustment.detail_id==did))).all())
+            assert len(rows)==(0 if revoke else 1)
+            assert (await db.get(PayrollDetail,did)).status==('locked' if revoke else 'adjusted')
+    finally:
+        async with s.factory() as db:
+            await db.execute(delete(PayrollAdjustment).where(PayrollAdjustment.detail_id==did));await db.commit()

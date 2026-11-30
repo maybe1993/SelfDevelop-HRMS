@@ -1,0 +1,17 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "WEB_R3_TARGETED_FAILURE",
+  "candidate": "annual-payroll-web-5ef5281-20261130-r3",
+  "passed": 85,
+  "failed": 5,
+  "exit_code": 1,
+  "formal_not_changed": true,
+  "log_sha256": "bee40cc6a0f4112cbc049918847dabae6c0b3261d1e9805b57858842dd3d7d70",
+  "files": 8,
+  "unhandled_errors": false,
+  "static_artifact_comparison_executed": false,
+  "remaining_failures": [
+    "STAFF_OPTIONS_MOCK_MATCHED_SALARY_HISTORY",
+    "BEFORE_EACH_RETURNED_MOCK_AS_CLEANUP_CALLBACK"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "API_R4_DEVELOPMENT_PREPARATION_FAILURE_PRODUCTION_NOT_RUN",
+  "candidate": "annual-payroll-caef5fb-20261130-r4",
+  "passed": 156,
+  "failed": 1,
+  "exit_code": 1,
+  "formal_not_changed": true,
+  "log_sha256": "cd92eb1458f98f5ca0e7859fc56380a1a6cc639e9a8e62b431a627b3a6cdc229",
+  "production_executed": false,
+  "failure": "DISPLAY_ROLE_CHANGE_MISSING_PREVIOUS_POLICY",
+  "fixed_in": "98cad7f",
+  "application_unchanged_in_fix": true
+}

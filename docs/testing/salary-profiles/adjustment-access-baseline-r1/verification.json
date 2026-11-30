@@ -1,0 +1,13 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PAYROLL_ADJUSTMENT_WAITING_ACCESS_BASELINE_ONLY",
+  "application_image": "sha256:f012a2eb9b77bee07cd2c0f420cd64547c88e1c5b5b91c1deba69b0233fbea68",
+  "application_unchanged": true,
+  "formal_not_changed": true,
+  "exit_code": 1,
+  "log_sha256": "f49de7559f5428b40c7a236236f505cd21fee2a11d512396fc438bb2621dafa8",
+  "control_passed": true,
+  "revoked_waiting_request_saved": true,
+  "failed": 1,
+  "passed": 1
+}

@@ -1,0 +1,30 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "ANNUAL_WEB_R2_TARGETED_FAILURE",
+  "candidate": "annual-payroll-web-2c6969d-20261130-r2",
+  "exit_code": 1,
+  "files": 8,
+  "passed": 83,
+  "failed": 7,
+  "unhandled_errors": false,
+  "static_artifact_comparison_executed": false,
+  "formal_not_changed": true,
+  "failure_groups": [
+    {
+      "count": 2,
+      "cause": "MONTH_OPTION_NOT_RENDERED_BEFORE_SCROLL",
+      "fixed_in": "5ef5281"
+    },
+    {
+      "count": 1,
+      "cause": "STAFF_OPTIONS_MOCK_MATCHED_SALARY_HISTORY",
+      "fixed_in": "17bfd01"
+    },
+    {
+      "count": 4,
+      "cause": "BEFORE_EACH_RETURNED_MOCK_AS_CLEANUP_CALLBACK",
+      "fixed_in": "b0a5a18"
+    }
+  ],
+  "log_sha256": "9cfb4d1168123bdb6c03c17db0a2b93638864b7db988b717352422f301604da5"
+}

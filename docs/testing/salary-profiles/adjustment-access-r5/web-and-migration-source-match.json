@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "scope": "COMPONENT_APPLICATION_AND_MIGRATION_SOURCE_MATCH_ONLY",
+  "api": "annual-payroll-98cad7f-20261130-r5",
+  "web": "annual-payroll-web-17bfd01-20261130-r4",
+  "api_application_inputs_checked": 246,
+  "api_tests_not_claimed_identical": true,
+  "compared_migration_and_models_with": "annual-payroll-2c6969d-20261130-r3",
+  "unchanged_migration_and_model_inputs": 85,
+  "not_a_new_runtime_test": true,
+  "formal_not_changed": true
+}
