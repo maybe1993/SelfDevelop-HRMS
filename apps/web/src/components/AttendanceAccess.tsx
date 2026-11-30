@@ -48,11 +48,14 @@ export function useAttendanceConfirm() {
   const access = useAttendanceAccess()
   const current = useRef(access); current.current = access
   const handles = useRef(new Set<{ destroy: () => void }>())
-  useEffect(() => () => { handles.current.forEach(handle => handle.destroy()); handles.current.clear() }, [])
+  const alive = useRef(true)
+  useEffect(() => { alive.current = true; return () => {
+    alive.current = false; handles.current.forEach(handle => handle.destroy()); handles.current.clear()
+  } }, [])
   return {
     confirm: (config: ModalFuncProps, operation: Operation = 'write') => {
-      if (!current.current.can(operation)) return
-      const handle = modal.confirm({ ...config, onOk: () => { if (current.current.can(operation)) return config.onOk?.() } })
+      if (!alive.current || !current.current.can(operation)) return
+      const handle = modal.confirm({ ...config, onOk: () => { if (alive.current && current.current.can(operation)) return config.onOk?.() } })
       handles.current.add(handle)
       return handle
     },
