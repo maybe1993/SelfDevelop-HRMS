@@ -1,0 +1,122 @@
+"""隔离真实HTTP核定、归还与后续工资，不使用正式业务资料。"""
+import asyncio
+from datetime import datetime, timezone
+from decimal import Decimal as D
+import pytest
+import pytest_asyncio
+from sqlalchemy import select,delete,text
+from app.models.annual_payment import AnnualBalanceEvent,AnnualPayrollRecord
+from app.models.system import Employee
+from tests.test_hs02_sessions import accounts
+from tests.test_payroll_transactions import payroll_transactions
+from tests.test_annual_payroll_api import annual_api,trial,lock,december,get_detail
+from tests.test_insurance_piecework_visibility import role_login
+from tests.rbac_client import patch_role
+
+
+@pytest_asyncio.fixture
+async def balances(annual_api):
+    s=annual_api
+    try:
+        assert (await trial(s)).status_code==200
+        assert (await lock(s,s.tids[0])).status_code==200
+        async with s.factory() as db:
+            e=await db.get(Employee,s.eid);e.status='left';e.leave_date=datetime(2026,11,30,tzinfo=timezone.utc)
+            await db.commit()
+        s.balance_path=f'/api/v1/payroll/annual-balances/{s.eid}'
+        yield s
+    finally:
+        async with s.factory() as db:
+            await db.execute(delete(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==s.eid));await db.commit()
+
+
+async def body(s,action='recover',amount='600',key='first',reference=''):
+    r=await s.a.get(s.balance_path);assert r.status_code==200,r.status_code
+    value=r.json();return dict(expected_configuration_token=value['configuration_token'],request_key=key,
+        source_id=value['state']['sources'][0]['source_id'],action=action,amount=amount,
+        reason='合成离职余款核对',reference=reference,effective_period='2026-12')
+
+
+@pytest.mark.asyncio
+async def test_review_does_not_collect_waiver_receipt_then_payroll_once(balances):
+    s=balances
+    async with s.factory() as db:
+        original=(await db.scalar(select(AnnualPayrollRecord).where(AnnualPayrollRecord.employee_id==s.eid))).basis
+    b=await body(s);r=await s.a.post(s.balance_path,json=b);assert r.status_code==201
+    assert (await s.a.post(s.balance_path,json=b)).json()['idempotent']
+    assert (await s.a.get(s.balance_path)).json()['state']['balances'][0]['remaining']=='600.00'
+    w=await body(s,'waive','100','waiver');assert (await s.a.post(s.balance_path,json=w)).status_code==201
+    cash=await body(s,'receipt','200','cash','合成实际归还凭据001');assert (await s.a.post(s.balance_path,json=cash)).status_code==201
+    assert (await s.a.get(s.balance_path)).json()['state']['balances'][0]['remaining']=='300.00'
+    # 另一个请求编号不能再次采用同一实际归还凭据。
+    duplicate=await body(s,'receipt','10','duplicate','合成实际归还凭据001')
+    assert (await s.a.post(s.balance_path,json=duplicate)).status_code==409
+    async with s.factory() as db:
+        assert (await db.scalar(select(AnnualPayrollRecord).where(AnnualPayrollRecord.employee_id==s.eid))).basis==original
+        # 隔离模拟后续重新任职；核定记录仍保留，检验下一笔工资只收剩余款。
+        e=await db.get(Employee,s.eid);e.status='active';e.leave_date=None;await db.commit()
+    await december(s);r=await trial(s,period='2026-12');assert r.status_code==200,r.status_code
+    d=await get_detail(s,r.json()['task_id']);a=d.annual_payroll_basis['sources']['allocation']
+    assert D(a['applied_total'])==900 and D(a['carry_total'])==0
+    assert len(d.annual_payroll_basis['sources']['context']['review_events'])==3
+    assert (await lock(s,r.json()['task_id'])).status_code==200
+    assert (await s.a.get(s.balance_path)).json()['state']['balances']==[]
+
+
+@pytest.mark.asyncio
+async def test_stale_balance_and_trial_rejected_after_receipt(balances):
+    s=balances;old=await body(s,'waive','100','old')
+    assert (await s.a.post(s.balance_path,json=await body(s))).status_code==201
+    assert (await s.a.post(s.balance_path,json=old)).status_code==409
+    # 已形成试算后再保存归还记录，锁定必须重新试算，不能采用旧扣回额。
+    async with s.factory() as db:
+        e=await db.get(Employee,s.eid);e.status='active';e.leave_date=None;await db.commit()
+    await december(s);r=await trial(s,period='2026-12');assert r.status_code==200
+    async with s.factory() as db:
+        e=await db.get(Employee,s.eid);e.status='left';e.leave_date=datetime(2026,11,30,tzinfo=timezone.utc);await db.commit()
+    assert (await s.a.post(s.balance_path,json=await body(s,'receipt','100','cash','合成归还002'))).status_code==201
+    async with s.factory() as db:
+        e=await db.get(Employee,s.eid);e.status='active';e.leave_date=None;await db.commit()
+    assert (await lock(s,r.json()['task_id'])).status_code==409
+
+
+@pytest.mark.asyncio
+async def test_hidden_readonly_scope_and_locked_month_protect_balances(balances):
+    s=balances;b=await body(s)
+    reader=await role_login(s,['payroll:read'],{'payroll:view_amount':{'payroll':'visible'}})
+    assert (await reader.get(s.balance_path)).status_code==200
+    assert (await reader.post(s.balance_path,json=b)).status_code==403
+    hidden=await role_login(s,['payroll:read','payroll:adjust'],{})
+    value=(await hidden.get(s.balance_path)).json();assert value['state'] is None and value['events']==[] and not value['can_review']
+    assert (await hidden.post(s.balance_path,json=b)).status_code==403
+    assert (await patch_role(s.a,s.rid,dict(data_scope_type='self'))).status_code==200
+    limited=await role_login(s,['payroll:read','payroll:adjust'],{'payroll:view_amount':{'payroll':'visible'}})
+    assert (await limited.get(s.balance_path)).status_code==404
+    assert (await limited.post(s.balance_path,json=b)).status_code==404
+    assert (await s.a.post(s.balance_path,json=b|{'effective_period':'2026-11'})).status_code==409
+    assert (await s.a.post(s.balance_path,json=b|{'action':'payroll_repayment'})).status_code==422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('change',['none','permission','display','scope'])
+async def test_waiting_review_checks_permission_and_money_after_employee_lock(balances,change):
+    s=balances;b=await body(s)
+    worker=await role_login(s,['payroll:read','payroll:adjust'],{'payroll:view_amount':{'payroll':'visible'}})
+    blocker=s.factory();await blocker.begin();await blocker.execute(select(Employee.id).where(Employee.id==s.eid).with_for_update())
+    pending=asyncio.create_task(worker.post(s.balance_path,json=b))
+    try:
+        for _ in range(400):
+            async with s.factory() as db:
+                n=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR%UPDATE%'"))
+            if n:break
+            await asyncio.sleep(.025)
+        else:raise AssertionError('核定保存未真正等待员工锁')
+        if change!='none':
+            changes={'permission':{'permission_codes':['payroll:read']},'display':{'field_visibility':{},
+                'expected_field_visibility':{'payroll:view_amount':{'payroll':'visible'}}},'scope':{'data_scope_type':'self'}}[change]
+            assert (await patch_role(s.a,s.rid,changes)).status_code==200
+    finally:
+        await blocker.rollback();await blocker.close();r=await asyncio.wait_for(pending,10)
+    assert r.status_code==(201 if change=='none' else 401)
+    async with s.factory() as db:
+        assert len(list((await db.scalars(select(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==s.eid))).all()))==(1 if change=='none' else 0)

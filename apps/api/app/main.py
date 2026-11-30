@@ -319,3 +319,5 @@ app.include_router(piecework_router)
 
 from app.api.annual_payments import router as annual_payments_router
 app.include_router(annual_payments_router)
+from app.api.annual_balances import router as annual_balances_router
+app.include_router(annual_balances_router)

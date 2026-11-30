@@ -65,6 +65,8 @@ async def context(db,employee,period,items):
     start,end=period_bounds(period);year=start.year
     profiles=list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id).order_by(SalaryProfile.id))).all())
     state=await history(db,employee.id,year)
+    if state['review_not_before'] and period<state['review_not_before']:
+        raise AnnualPaymentError('本期早于待扣款核定的处理月份，请选择较晚月份')
     potential=any(p.status=='active' and p.effective_from<=date(year,12,31) and not (p.monthly_salary and p.monthly_salary>0)
         and p.annual_salary is not None and (p.annual_payout_mode=='quarterly' or (p.annual_payout_mode=='bimonthly' and Decimal(p.monthly_payout_ratio if p.monthly_payout_ratio is not None else 1)<1)) for p in profiles)
     if not potential and not state['carry'] and not any(r.period.startswith(f'{year}-') for r in state['rows']):return None
@@ -98,7 +100,10 @@ async def context(db,employee,period,items):
         last=state['rows'][-1].basis.get('sources',{})
         if last.get('kind')!='annual-payroll-live-v1' or not isinstance(last.get('allocation'),dict):
             raise AnnualPaymentError('原年度记录缺少分项待扣来源，请先核对，不按0继续')
-        outstanding=last['allocation']['outstanding']
+        outstanding=state['outstanding']
+        review=state['review_state']
+        if review and any(Decimal(r['recoverable'])!=Decimal(r['remaining']) for r in review['balances']):
+            raise AnnualPaymentError('离职待扣款尚未全部核定，请先由HR核定减免或收回后再试算')
         opening_carry=Decimal(0)
         if opening and opening['pending_deductions'] and not any(r.basis['sources'].get('opening')==opening for r in state['rows']):
             raise AnnualPaymentError('已有连续待扣记录，新增期初待扣须通过调整核对，不能重复加入')
@@ -128,7 +133,7 @@ async def context(db,employee,period,items):
     return dict(employee_id=employee.id,period=period,year=year,plan=_values(plan)|{'id':plan.id} if plan else None,
         configuration_token=token,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date)),
         projection=canonical(projection),opening=opening,opening_carry=opening_carry,state=state,
-        outstanding=outstanding,concentrated_amount=due,regular_base=q2(regular/count),daily_base=q2(reference/count))
+        outstanding=outstanding,review_events=state['review_events'],concentrated_amount=due,regular_base=q2(regular/count),daily_base=q2(reference/count))
 
 
 def fields_for(fields,ctx):

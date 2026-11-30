@@ -45,3 +45,24 @@ class AnnualPayrollRecord(Base):
     digest: Mapped[str] = mapped_column(String(64), nullable=False)
     created_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class AnnualBalanceEvent(Base):
+    __tablename__ = 'payroll_annual_balance_event'
+    __table_args__ = (
+        UniqueConstraint('employee_id', 'version', name='uq_annual_balance_version'),
+        UniqueConstraint('employee_id', 'request_key', name='uq_annual_balance_request'),
+        UniqueConstraint('employee_id', 'receipt_key', name='uq_annual_balance_receipt'),
+        CheckConstraint('version > 0', name='ck_annual_balance_version'),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey('employee.id', ondelete='RESTRICT'), nullable=False)
+    anchor_id: Mapped[int] = mapped_column(ForeignKey('payroll_annual_record.id', ondelete='RESTRICT'), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    request_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    receipt_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    effective_period: Mapped[str] = mapped_column(String(7), nullable=False)
+    event: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

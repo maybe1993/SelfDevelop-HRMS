@@ -6,7 +6,7 @@ import re
 from decimal import Decimal
 from sqlalchemy import select
 from app.core.config import get_settings
-from app.models.annual_payment import AnnualPayrollRecord
+from app.models.annual_payment import AnnualPayrollRecord, AnnualBalanceEvent
 from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.system import Employee
 from app.services.annual_payment_projection import AnnualPaymentError, settle_deductions, _amount
@@ -74,7 +74,24 @@ async def history(db, employee_id, year):
         .join(PayrollTask,PayrollTask.id==PayrollDetail.task_id)
         .where(AnnualPayrollRecord.employee_id==employee_id)
         .order_by(AnnualPayrollRecord.period).execution_options(populate_existing=True))).all()
-    carry=Decimal(0);paid=Decimal(0);versions=[]
+    from app.services.annual_balance_store import values as review_values, replay
+    events=list((await db.scalars(select(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==employee_id)
+        .order_by(AnnualBalanceEvent.version))).all())
+    anchors={r.id:i for i,(r,_,_) in enumerate(rows)}
+    last_anchor=-1
+    for number,event in enumerate(events,1):
+        checked_period(event.effective_period)
+        if (event.version!=number or event.anchor_id not in anchors or anchors[event.anchor_id]<last_anchor
+                or event.request_key!=event.event.get('id') or event.digest!=signed(review_values(event))):
+            raise AnnualPaymentError('待扣款核定记录无法连续核对，请联系HR检查')
+        last_anchor=anchors[event.anchor_id]
+        anchor=rows[last_anchor][0]
+        if event.effective_period<=anchor.period:
+            raise AnnualPaymentError('待扣款处理月份须晚于原锁定工资月份')
+        expected_receipt=hashlib.sha256(event.event['reference'].encode()).hexdigest() if event.event.get('action')=='receipt' else None
+        if event.receipt_key!=expected_receipt:
+            raise AnnualPaymentError('实际归还凭据无法核对，请联系HR检查')
+    carry=Decimal(0);paid=Decimal(0);versions=[];review_refs=[];outstanding=None;review_state=None
     for row,detail,task in rows:
         check_basis(row.basis)
         proof=row.basis
@@ -87,12 +104,24 @@ async def history(db, employee_id, year):
                 or Decimal(proof['incurred_deductions'])!=row.incurred_deductions
                 or Decimal(proof['settlement']['applied'])!=row.applied_deductions
                 or Decimal(proof['settlement']['carry'])!=row.carry_balance
-                or Decimal(proof['prior_carry'])!=carry or proof['previous']!=versions):
+                or Decimal(proof['prior_carry'])!=carry or proof['previous']!=versions
+                or proof.get('sources',{}).get('context',{}).get('review_events',[])!=review_refs):
             raise AnnualPaymentError('年度发放和待扣款记录无法连续核对，请先核对原锁定工资')
         carry=row.carry_balance
         if row.period.startswith(f'{year:04d}-'):paid+=row.concentrated_amount
         versions.append(dict(id=row.id,period=row.period,digest=row.digest))
-    return dict(rows=[row for row,_,_ in rows],paid=paid,carry=carry,previous=versions)
+        outstanding=proof.get('sources',{}).get('allocation',{}).get('outstanding')
+        review_state=None
+        anchored=[e for e in events if e.anchor_id==row.id]
+        if anchored:
+            if any(e.effective_period>next_row.period for next_row,_,_ in rows[anchors[row.id]+1:] for e in anchored):
+                raise AnnualPaymentError('核定处理月份晚于后续工资，请先核对处理顺序')
+            review_state,outstanding=replay(employee_id,row,anchored)
+            carry=sum((Decimal(r['amount']) for r in outstanding),Decimal(0))
+            review_refs.extend(dict(id=e.id,digest=e.digest) for e in anchored)
+    return dict(rows=[row for row,_,_ in rows],paid=paid,carry=carry,previous=versions,
+                outstanding=outstanding,review_state=review_state,review_events=review_refs,
+                review_not_before=max((e.effective_period for e in events),default=None))
 
 
 async def record(db, detail, proof, actor_id):
@@ -107,6 +136,8 @@ async def record(db, detail, proof, actor_id):
         raise AnnualPaymentError('工资任务尚未锁定或月份不一致，不能登记年度款')
     await db.execute(select(Employee.id).where(Employee.id==detail.employee_id).with_for_update(key_share=True))
     state=await history(db,detail.employee_id,checked_period(detail.period))
+    if state['review_not_before'] and detail.period<state['review_not_before']:
+        raise AnnualPaymentError('工资月份早于待扣款核定处理月份，请重新核对')
     existing=next((r for r in state['rows'] if r.period==detail.period),None)
     if existing:
         if existing.detail_id==detail.id and existing.basis==proof:return existing
@@ -114,7 +145,8 @@ async def record(db, detail, proof, actor_id):
     if state['rows'] and state['rows'][-1].period>=detail.period:
         raise AnnualPaymentError('已有较晚月份采用年度款或待扣款，请先核对发放顺序')
     expected_carry=state['carry']+(opening_carry(proof) if not state['rows'] else Decimal(0))
-    if proof['previous']!=state['previous'] or Decimal(proof['prior_carry'])!=expected_carry:
+    if (proof['previous']!=state['previous'] or Decimal(proof['prior_carry'])!=expected_carry
+            or proof.get('sources',{}).get('context',{}).get('review_events',[])!=state['review_events']):
         raise AnnualPaymentError('已有工资采用记录发生变化，请重新试算后再锁定')
     row=AnnualPayrollRecord(employee_id=detail.employee_id,period=detail.period,detail_id=detail.id,
         concentrated_amount=Decimal(proof['concentrated_amount']),incurred_deductions=Decimal(proof['incurred_deductions']),
