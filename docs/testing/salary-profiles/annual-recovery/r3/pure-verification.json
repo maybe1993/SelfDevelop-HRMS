@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "PURE_RECOVERY_HISTORY_SOURCES_AND_COMBINED_ALLOCATION_ONLY",
+  "candidate": "annual-recovery-sources-ea7cd26-20261130-r2",
+  "image": "sha256:be79df3c650f66f9188af37d4574ef9fe021e84cf1cac110188e33d84b8842d7",
+  "tests_each_mode": [
+    62,
+    62
+  ],
+  "modes": [
+    "development",
+    "production"
+  ],
+  "source_files": 576,
+  "prior_571_unchanged": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "network": "none",
+  "database_used": false,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "api_or_permission_acceptance": false,
+  "payroll_integration": false,
+  "native_safari_acceptance": false,
+  "first_attempt": {
+    "directory": "annual-recovery-sources-ea7cd26-20261130-r2",
+    "status": "SETUP_ERROR",
+    "exit_code": 4,
+    "assertions_executed": 0,
+    "cause": "ROOT_ONLY_TEST_DIRECTORY_NOT_READABLE_BY_APPLICATION_USER"
+  },
+  "retry": "individual_readonly_test_file_mounts"
+}

@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "image": "sha256:43c3423fb68f2f282bc37c13347c64f32f37b1179376130644c24a176ab229e6",
+  "candidate": "balance-continuity-api-dd9f3fe-20261130-r1",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2398,
+    2398
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "log_sha256": "8a2cc6dacf51d9479fde70d5fd1f3b76715266e670d9ee42f9856b20e73081b4"
+}
