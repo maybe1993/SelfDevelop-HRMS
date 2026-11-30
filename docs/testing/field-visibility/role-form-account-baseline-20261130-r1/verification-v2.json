@@ -1,0 +1,17 @@
+{
+  "status": "REPRODUCED",
+  "scope": "DEFERRED_ROLE_FORM_ACCOUNT_SWITCH_UI_ONLY",
+  "unchanged_builder": "sha256:6b937a4c3b7bc5f99b5318d75acb1e7942e5aea75356d12ea62195672f397c48",
+  "exit": 1,
+  "test_sha256": "8e676441d0d8b3b607d4950cf96a2d2a6424dc8258ed1960c205c41361fc2bf1",
+  "log_sha256": "adff46517bc3981691a9a13fec3957bd4f533dd0e284b96e30270be1d5d1dfe0",
+  "api_calls_mocked_only": true,
+  "formal_not_changed": true,
+  "original_image_and_existing_tests_not_modified": true,
+  "tests_passed": 1,
+  "tests_failed": 1,
+  "failed_case": "角色表单等待核对期间切换账号：true",
+  "observed_mocked_requests_after_switch": 1,
+  "unchanged_actor_control_passed": true,
+  "not_an_api_guard_verification": true
+}
