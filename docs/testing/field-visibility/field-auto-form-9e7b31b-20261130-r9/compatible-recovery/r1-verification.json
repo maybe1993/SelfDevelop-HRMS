@@ -1,0 +1,8 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "SYNTHETIC_SAME_COMPATIBLE_COMPONENT_RECOVERY_ONLY",
+  "phase": "INITIAL_READINESS_ASSERTION",
+  "reason": "检查脚本把包含数据库和缓存检查项的正常就绪返回当作只有status字段；尚未进入暂停和恢复步骤。",
+  "components_not_stopped": true,
+  "formal_not_changed": true
+}
