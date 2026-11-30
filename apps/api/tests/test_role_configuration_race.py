@@ -1,0 +1,41 @@
+"""角色修改和账号重新分配角色的真实独立事务交错检查。"""
+import asyncio
+import pytest
+from sqlalchemy import select, text
+from app.api import rbac
+from app.models.system import Role, UserRole
+from tests.test_hs02_sessions import accounts
+
+
+@pytest.mark.asyncio
+async def test_role_update_and_same_user_assignment_do_not_deadlock_or_keep_old_login(accounts, monkeypatch):
+    s=accounts;admin,response=await s.login(is_admin=True);assert response.status_code==200
+    old,response=await s.login();assert response.status_code==200
+    entered=asyncio.Event();release=asyncio.Event();original=rbac.bump_session_versions
+    async def paused(db,ids):
+        if s.uid in ids and not entered.is_set():
+            entered.set();await asyncio.wait_for(release.wait(),30)
+        await original(db,ids)
+    monkeypatch.setattr(rbac,'bump_session_versions',paused)
+    changing=asyncio.create_task(admin.patch(f'/api/v1/rbac/roles/{s.rid}',json={'data_scope_type':'self'}))
+    assigning=None;waiting=0
+    try:
+        await asyncio.wait_for(entered.wait(),30)
+        assigning=asyncio.create_task(admin.patch(f'/api/v1/rbac/users/{s.uid}',json={'role_ids':[s.rid]}))
+        async with s.factory() as observer:
+            for _ in range(200):
+                await observer.execute(text('SELECT pg_stat_clear_snapshot()'))
+                waiting=await observer.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type='Lock' AND (query LIKE '%user_role%' OR wait_event='advisory')"))
+                if waiting:break
+                await asyncio.sleep(.05)
+    finally:
+        release.set()
+        jobs=[changing]+([assigning] if assigning else [])
+        results=await asyncio.wait_for(asyncio.gather(*jobs,return_exceptions=True),30)
+    assert waiting,'必须观察到实际数据库等待，才算交错证据'
+    assert len(results)==2 and all(getattr(result,'status_code',None)==200 for result in results), [type(result).__name__ if isinstance(result,Exception) else result.status_code for result in results]
+    assert (await old.get('/api/v1/auth/me')).status_code==401
+    current,response=await s.login();assert response.status_code==200
+    async with s.factory() as db:
+        assert (await db.get(Role,s.rid)).data_scope_type=='self'
+        assert list(await db.scalars(select(UserRole.role_id).where(UserRole.user_id==s.uid)))==[s.rid]
