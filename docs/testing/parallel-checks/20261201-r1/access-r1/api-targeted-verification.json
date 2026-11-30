@@ -1,0 +1,44 @@
+{
+  "status": "PASS",
+  "scope": "PARALLEL_TRAINING_PERMISSION_AND_CROSS_YEAR_ATTENDANCE_TARGETED_ONLY",
+  "candidate": "parallel-access-da76c13-20261201-r1",
+  "image": "sha256:b9ef1f8ab6a4ca84d0d10c82904bff2883cc9b622155e15ce42e67c2ff45808f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    113,
+    113
+  ],
+  "files": [
+    "test_training_write_access.py",
+    "test_attendance_cross_period_batch.py",
+    "test_hs01_training.py",
+    "test_hs01_scope.py",
+    "test_role_field_visibility.py",
+    "test_hs02_sessions.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 595,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": false,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "log_sha256": "fefb345bb6b679cac97c9ce71309d7c48ddb57b8d8b043154f17b4ed08b78917"
+}
