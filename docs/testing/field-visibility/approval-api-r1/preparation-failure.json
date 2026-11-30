@@ -1,0 +1,19 @@
+{
+  "status": "NOT_RUN",
+  "phase": "PYTEST_SELECTION",
+  "candidate": "field-approval-api-351064b-20261129-r1",
+  "pytest_and_shell_exit_code": 4,
+  "orchestration_exit_code": 1,
+  "functional_pytest_assertions_executed": false,
+  "passed_functional_tests": 0,
+  "failed_functional_assertions": 0,
+  "application_build_and_source_audit_passed": true,
+  "migration_preparation_passed": true,
+  "missing_file": "/app/tests/test_hs01_flow.py",
+  "replacement_file": "/app/tests/test_hs01_extension.py",
+  "next_candidate": "field-approval-api-351064b-20261130-r2",
+  "application_sources_and_migrations_and_image_unchanged": true,
+  "image": "sha256:bab7900bae76a45c4171c40fd5ab3b45d8e66d206c280d6ef58410436b2683e5",
+  "log_sha256": "c34f9581480a0a9781d793c4bf47995310a5ecd9be9a078c037f10117387a7ef",
+  "formal_business_not_used": true
+}

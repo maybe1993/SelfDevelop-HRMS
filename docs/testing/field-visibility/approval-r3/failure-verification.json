@@ -1,0 +1,15 @@
+{
+  "status": "NEEDS-FIX",
+  "candidate": "field-approval-a27f0a9-20261130-r3",
+  "development": {
+    "passed": 404,
+    "errors": 4
+  },
+  "production_not_run": true,
+  "scope": "TARGETED_ONLY",
+  "cause": "合成流程发布请求缺少必填请求体，返回422",
+  "original_exit": 1,
+  "log_sha256": "a686d6509efd98ae655b56006bfd8c0db1c9c8a3ab66f93a63cb066b14c920ff",
+  "formal_not_changed": true,
+  "temporary_resources_cleaned": true
+}

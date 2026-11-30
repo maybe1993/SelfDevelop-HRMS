@@ -1,0 +1,40 @@
+{
+  "status": "PASS",
+  "image": "sha256:56612790cf6a1bc1f3c4a0e8bb57c1d97ab7e2492d198495c574aaf3f407705e",
+  "builder_image": "sha256:19fc43058a6047ec15d079b2cea039a3c998be4e88ffe1e2c2aa82b68f7312eb",
+  "scope": "APPROVAL_PERSONNEL_PAYROLL_WEB_SPECIFIC_ONLY",
+  "not_full_regression": true,
+  "specific_files": 19,
+  "specific_tests": 139,
+  "completed_files": {
+    "src/test/piecework-page.test.tsx": 14,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/approval-display.test.tsx": 11,
+    "src/test/portal-request-pages.test.tsx": 8,
+    "src/test/personnel-display.test.tsx": 4,
+    "src/test/payroll-payslip-issue.test.tsx": 9,
+    "src/test/payroll-tax.test.tsx": 6,
+    "src/test/my-piecework.test.tsx": 4,
+    "src/test/payroll-taxable-item.test.tsx": 4,
+    "src/test/portal-exempt-attendance.test.tsx": 5,
+    "src/test/dashboard-request-access.test.tsx": 12,
+    "src/test/payroll-display.test.tsx": 2,
+    "src/test/insurance-display.test.tsx": 2,
+    "src/test/piecework-import.test.ts": 11,
+    "src/test/portal-trip-attendance.test.tsx": 3,
+    "src/test/portal-outing-attendance.test.tsx": 3,
+    "src/test/portal-permission.test.tsx": 5,
+    "src/test/payroll-period.test.tsx": 1,
+    "src/test/portal-request-confirm-permission.test.tsx": 2
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/antd-D2Y-tdtC.js": "5e48dd21c7e84deec3e7b6d095e19b389db20f49acbc7c34c350bc0dedea957e",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "./assets/index-CzjSkBkg.js": "cf49d53374f81d9e29b3533117caf5fef437c910d80ecb40a1ff84d50d8b14d8",
+    "./index.html": "f72e683c594ed7bb75e073408168e103a7cc5364cbab93acf5f02ed4ea1ea3e3"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-29T16:39:42.758822+00:00"
+}

@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "image": "sha256:9ab7880565ffec52d394864eb477deab89f98b1025bdca553e005f0eac7d19b4",
+  "builder_image": "sha256:70b5f45421a4e10836d3bee9b3e3b8359841dd6d7a2ffaa27cfd790ae7d39ef8",
+  "scope": "PERSONNEL_PAYROLL_INSURANCE_PIECEWORK_WEB_SPECIFIC_ONLY",
+  "not_full_regression": true,
+  "specific_files": 11,
+  "specific_tests": 90,
+  "completed_files": {
+    "src/test/piecework-page.test.tsx": 14,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/personnel-display.test.tsx": 4,
+    "src/test/payroll-payslip-issue.test.tsx": 9,
+    "src/test/payroll-tax.test.tsx": 6,
+    "src/test/my-piecework.test.tsx": 4,
+    "src/test/payroll-taxable-item.test.tsx": 4,
+    "src/test/payroll-display.test.tsx": 2,
+    "src/test/insurance-display.test.tsx": 2,
+    "src/test/piecework-import.test.ts": 11,
+    "src/test/payroll-period.test.tsx": 1
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/antd-DPkhIU1o.js": "0dfaf8cc21d23c1771174b730933777dc556350d8b602020510f197ee14774cc",
+    "./index.html": "153bc4f053682dc122d47f75aefc10d6175eb080104f7cc050680f39491c4db6",
+    "./assets/index-BURlljb9.js": "36ceccb8c216284929408465cbd55f65c72f0ee0ba04e5b554501a4978d9bb5f",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-29T15:39:17.461797+00:00"
+}

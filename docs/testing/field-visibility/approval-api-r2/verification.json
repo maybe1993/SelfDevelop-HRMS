@@ -1,0 +1,14 @@
+{
+  "status": "NEEDS-FIX",
+  "candidate": "field-approval-api-351064b-20261130-r2",
+  "scope": "TARGETED_API_CHECKS_NOT_FULL_REGRESSION",
+  "development_passed": 404,
+  "development_setup_errors": 4,
+  "production_not_run": true,
+  "application_unchanged_for_next_retry": true,
+  "error_position": "tests/test_approval_field_visibility.py:104",
+  "cause": "合成流程含不支持的start节点且缺少节点名称，创建返回404",
+  "original_exit": 1,
+  "log_sha256": "f2dd56139845880f86654cace8ba9a929eaa951b190d6d9dae41c3186c5d260d",
+  "formal_not_changed": true
+}

@@ -1,0 +1,79 @@
+{
+  "status": "PASS",
+  "scope": "PERSONNEL_PAYROLL_INSURANCE_PIECEWORK_VISIBILITY_API_ONLY",
+  "candidate": "field-personnel-api-c2572d2-20261129-r2",
+  "image": "sha256:dac0abb2b3dfbc61a575a6f256415ad0ce36973fa2dceec94cd71f4aa8bb7cb3",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "files": [
+    "test_role_field_visibility.py",
+    "test_permissions.py",
+    "test_hs02_sessions.py",
+    "test_insurance_piecework_visibility.py",
+    "test_piecework.py",
+    "test_piecework_race.py",
+    "test_insurance_service.py",
+    "test_payroll_field_visibility.py",
+    "test_payroll_transactions.py",
+    "test_payroll_tax_pipeline.py",
+    "test_payroll_tax_access.py",
+    "test_hs01_scope.py",
+    "test_personnel_field_visibility.py",
+    "test_role_system.py"
+  ],
+  "tests_each_mode": [
+    240,
+    240
+  ],
+  "migration_proofs": [
+    {
+      "proof": "FIELD_VISIBILITY_BEFORE_MIGRATION",
+      "original_tables": 106,
+      "roles": 9,
+      "users": 10,
+      "synthetic_only": true
+    },
+    {
+      "proof": "FIELD_VISIBILITY_AFTER_MIGRATION",
+      "status": "PASS",
+      "original_tables": 106,
+      "unchanged_original_fields_except_migration_marker": 105,
+      "session_version_checked_separately": true,
+      "changed_login_versions": 8,
+      "unchanged_login_versions": 2,
+      "multi_role_single_increment": true,
+      "identity_partial_not_upgraded": true,
+      "approval_visibility_not_copied_to_personnel": true,
+      "old_function_grants_scopes_passwords_and_business_rows_preserved": true,
+      "new_business_records_created": false
+    },
+    {
+      "proof": "FIELD_VISIBILITY_PROBE_CLEANED",
+      "status": "PASS",
+      "roles_removed": 9,
+      "users_removed": 10,
+      "original_permission_rows_preserved": true,
+      "role_and_user_tables_empty_before_functional_tests": true,
+      "only_isolated_probe_rows_removed": true
+    }
+  ],
+  "separate_isolated_database_and_cache": true,
+  "health_and_payroll_basis_probes": true,
+  "original_legacy_role_function_grants_scopes_passwords_and_business_fields_preserved": true,
+  "ordinary_new_role_default_hidden": true,
+  "display_setting_does_not_grant_function": true,
+  "changed_setting_revokes_old_login": true,
+  "corrupt_setting_blocks_new_login": true,
+  "temporary_resources_cleaned": true,
+  "migration_probe_removed_before_functional_tests": true,
+  "formal_not_changed": true,
+  "not_a_full_api_regression": true,
+  "insurance_and_piecework_masking_connected": true,
+  "payroll_masking_connected": true,
+  "personnel_masking_connected": true,
+  "web_not_in_this_api_verification": true,
+  "whole_permission_objective_still_active": true,
+  "log_sha256": "3980746faf69de9ef2181fd8edff9e8b8925589e6218f256b6c69f7a1beb0426"
+}

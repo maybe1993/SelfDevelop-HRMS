@@ -1,0 +1,10 @@
+{
+  "status": "NOT_RUN",
+  "candidate": "field-approval-web-eea0c88-20261130-r1",
+  "phase": "TYPESCRIPT_BUILD",
+  "error": "src/test/approval-display.test.tsx(73,83): TS2322",
+  "cause": "迟到响应测试的Promise缺少明确类型",
+  "business_assertions_not_run": true,
+  "log_sha256": "12f5a3ec6e809c914c8c3d437bd9774b8526ab7817d0fa657c703e606203f5ff",
+  "formal_not_changed": true
+}

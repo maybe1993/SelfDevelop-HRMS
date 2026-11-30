@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "kind": "SOURCE_MATCH_ONLY",
+  "api_component": "field-personnel-fe05cc4-20261129-r1",
+  "api_image": "sha256:3c12f37dfc53fc0882f33edfec891acac2df92259ed0f4834daabff1f917a2b1",
+  "api_source_revision": "fe05cc4c514d1354a053c1283531d9e3550263fd",
+  "web_source_revision": "77814384a773e97b7da48c7c7d83ee7ced149e90",
+  "api_tests_infrastructure_and_root_inputs_checked": 351,
+  "api_runtime_and_test_sources_unchanged": true,
+  "not_a_new_full_api_test": true
+}

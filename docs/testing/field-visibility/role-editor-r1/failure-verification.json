@@ -1,0 +1,16 @@
+{
+  "status": "NEEDS-FIX",
+  "candidate": "field-role-editor-fe4c3c2-20261130-r1",
+  "development": {
+    "passed": 380,
+    "failed": 12,
+    "errors": 18
+  },
+  "production_not_run": true,
+  "scope": "TARGETED_ONLY",
+  "cause": "计件合成角色保存缺少原设置返回409，准备阶段未进入清理，后续范围断言受遗留资料影响；审批发布请求缺少请求体返回422",
+  "original_exit": 1,
+  "log_sha256": "16b1c8f3271c7957eb778f79e8fef1e875193abf9d1dfa3450735c5334674ae8",
+  "formal_not_changed": true,
+  "temporary_resources_cleaned": true
+}
