@@ -1,0 +1,11 @@
+{
+  "status": "FAILED_BUILD",
+  "scope": "WEB_BUILD_ONLY_NO_WEB_ASSERTIONS",
+  "candidate": "annual-payroll-web-7445388-20261130-r1",
+  "typescript_errors": [
+    "src/components/AnnualPaymentPlans.tsx(44,33): error TS2367: This comparison appears to be unintentional because the types 'OpeningInput' and 'string' have no overlap."
+  ],
+  "web_tests_not_run": true,
+  "log_sha256": "c44f75ccede746aa2088bfe1f52494bd87fa081650ab6e39aef51c4a45f55a5c",
+  "formal_changed": false
+}

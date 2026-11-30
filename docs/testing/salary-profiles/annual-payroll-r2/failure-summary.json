@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "R2_TARGETED_API_DEV_ASSERTIONS_PASS_WITH_THREE_FIXTURE_TEARDOWN_ERRORS",
+  "candidate": "annual-payroll-497580d-20261130-r2",
+  "exit": 1,
+  "passed_counts": [
+    "147"
+  ],
+  "error_counts": [
+    "3"
+  ],
+  "failed_assertions": [],
+  "error_tests": [
+    "tests/test_annual_payroll_api.py::test_non_payment_month_advances_then_payment_month_reclaims_once",
+    "tests/test_annual_payroll_api.py::test_employee_write_lock_keeps_account_reference_compatible[False]",
+    "tests/test_annual_payroll_api.py::test_employee_write_lock_keeps_account_reference_compatible[True]"
+  ],
+  "constraint": "fk_app_user_employee_id_employee",
+  "production_mode_not_run": true,
+  "log_sha256": "ed80a3da3cfbc68b4f406e92619326a61550d78df113d8aa099d9bf418c0c6c9",
+  "formal_changed": false
+}

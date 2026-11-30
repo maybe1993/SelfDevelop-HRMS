@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "image": "sha256:b5d01293ce65c75caf15ecd98d8ff426ce1b9377f4d2c38e074796c67edbfc66",
+  "candidate": "annual-plans-db041a5-20261130-r1",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2274,
+    2274
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "log_sha256": "ff05f568aa37e943bc34a8ffbe88c5efde2f0afbb5f95c4cabdeff7b701b10a5"
+}

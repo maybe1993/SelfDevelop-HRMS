@@ -1,0 +1,10 @@
+{
+  "status": "REPRODUCED",
+  "exit": 1,
+  "scope": "PURE_ANNUAL_ITEM_STATISTICAL_FIELD_REFERENCE_BASELINE",
+  "image": "sha256:6c2207854726c6ff3bcc18d8bb6cb53106a7dfd451eb48ebebb6a89320ca24f4",
+  "source_sha256": "c957bd8a9340843fb0958380835cf657213451b52e6f81575187152ad87e77d6",
+  "no_application_or_existing_test_modified": true,
+  "network_and_database_used": false,
+  "formal_changed": false
+}
