@@ -1,0 +1,14 @@
+{
+  "candidate": "salary-profiles-c25cb26-20261130-r4",
+  "status": "FAIL",
+  "phase": "BUILD",
+  "type_errors": [
+    "src/pages/SalaryProfilesPage.tsx(79,30): error TS2322: Type '{ title: string; subtitle: string; }' is not assignable to type 'IntrinsicAttributes & { title: string; description?: string | undefined; extra?: ReactNode; }'.",
+    "src/test/salary-profiles-page.test.tsx(79,38): error TS2322: Type '(value: PromiseLike<never>) => void' is not assignable to type '(value: { employee_id: number; total: number; configuration_token: string; items: { id: number; employee_id: number; effective_from: string; monthly_salary: null; annual_salary: string; annual_payout_mode: string; monthly_payout_ratio: string; currency: string; status: string; }[]; }) => void'."
+  ],
+  "failed_tests": [],
+  "summary": [],
+  "unhandled_errors": false,
+  "log_sha256": "12e34ff4a9567191f982dbee06be94b15bec40d8d3e491acf00b46ed77c63bde",
+  "formal_not_changed": true
+}

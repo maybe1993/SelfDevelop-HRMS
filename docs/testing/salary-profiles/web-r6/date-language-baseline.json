@@ -1,0 +1,7 @@
+{
+  "scope": "DATE_PICKER_LANGUAGE_BASELINE_ONLY",
+  "exit": 1,
+  "failed_expected_chinese_month": true,
+  "unhandled": false,
+  "log_sha256": "25dd17682a51043ec1de97be0f91fe2b5bd764ecd662432f1d05f9b848a54b4f"
+}

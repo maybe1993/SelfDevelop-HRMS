@@ -1,0 +1,56 @@
+{
+  "status": "PASS",
+  "scope": "SALARY_PROFILE_HISTORY_SCOPE_VISIBILITY_AND_STALE_FORMS_TARGETED_ONLY",
+  "candidate": "salary-profiles-c25cb26-20261130-r4",
+  "image": "sha256:65fa2f2503218d478b14f77cad7fd7cb2f6ae343105d620c101043128da95196",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "files": [
+    "test_salary_profile_history.py",
+    "test_salary_profile_zero_ratio.py",
+    "test_payroll_inputs.py",
+    "test_payroll_field_visibility.py"
+  ],
+  "tests_each_mode": [
+    51,
+    51
+  ],
+  "migration_proofs": [
+    {
+      "proof": "FIELD_VISIBILITY_BEFORE_MIGRATION",
+      "original_tables": 106,
+      "roles": 9,
+      "users": 10,
+      "synthetic_only": true
+    },
+    {
+      "proof": "FIELD_VISIBILITY_AFTER_MIGRATION",
+      "status": "PASS",
+      "original_tables": 106,
+      "unchanged_original_fields_except_migration_marker": 105,
+      "session_version_checked_separately": true,
+      "changed_login_versions": 8,
+      "unchanged_login_versions": 2,
+      "multi_role_single_increment": true,
+      "identity_partial_not_upgraded": true,
+      "approval_visibility_not_copied_to_personnel": true,
+      "old_function_grants_scopes_passwords_and_business_rows_preserved": true,
+      "new_business_records_created": false
+    },
+    {
+      "proof": "FIELD_VISIBILITY_PROBE_CLEANED",
+      "status": "PASS",
+      "roles_removed": 9,
+      "users_removed": 10,
+      "original_permission_rows_preserved": true,
+      "role_and_user_tables_empty_before_functional_tests": true,
+      "only_isolated_probe_rows_removed": true
+    }
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "not_a_full_api_regression": true,
+  "log_sha256": "dbdc5185662da9526892306d997324d152f6a8067744c442d9a1aa405466fc2d"
+}

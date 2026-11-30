@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "image": "sha256:6d9607354210f2db5bd5dd38fc1122df45de5f215ee6ddb9c333cb3859742b95",
+  "builder_image": "sha256:dd7f54a2b50051c0a2cc3367ef9e672e12020cd1501d20300f7533f40585bb83",
+  "scope": "SALARY_PROFILES_WEB_SCOPE_VISIBILITY_AND_STALE_FORMS_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 2,
+  "specific_tests": 43,
+  "completed_files": {
+    "src/test/role-system.test.tsx": 33,
+    "src/test/salary-profiles-page.test.tsx": 10
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/index-BUlv37RI.js": "2e71ba7c22697d85029177be9091c5d8b06e575a133ca29de3d68828cab916e4",
+    "./assets/antd-D2Y-tdtC.js": "5e48dd21c7e84deec3e7b6d095e19b389db20f49acbc7c34c350bc0dedea957e",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./index.html": "9992fc0f042cf38f06a12ba9ff66b9949f0cacdcd858b36b8771a916752649fe",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T09:26:42.661361+00:00"
+}

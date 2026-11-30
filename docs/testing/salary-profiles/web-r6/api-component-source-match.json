@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "scope": "SOURCE_MATCH_ONLY",
+  "api_component": "salary-profiles-c25cb26-20261130-r4",
+  "api_image": "sha256:65fa2f2503218d478b14f77cad7fd7cb2f6ae343105d620c101043128da95196",
+  "checked_inputs": 358,
+  "not_a_new_api_test": true
+}
