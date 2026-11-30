@@ -100,8 +100,9 @@ async def create(employee_id:int,payload:ReviewCreate,request:Request,db:DbSessi
         if locked:raise AnnualPaymentError('处理月份或以后已有锁定工资，请选择尚未锁定的月份')
         after=append_event(state,event,expected_revision=revision(state))
         receipt_key=hashlib.sha256(event['reference'].encode()).hexdigest() if event['action']=='receipt' else None
-        if receipt_key and any(e.receipt_key==receipt_key for e in events):
-            raise AnnualPaymentError('这份实际归还凭据已经采用，不能重复登记')
+        if receipt_key:
+            from app.services.annual_recovery_store import ensure_new_receipt
+            await ensure_new_receipt(db,employee_id,event['reference'])
         row=AnnualBalanceEvent(employee_id=employee_id,anchor_id=anchor.id,version=len(events)+1,
             request_key=event['id'],receipt_key=receipt_key,effective_period=payload.effective_period,
             event=after['events'][-1],created_by=principal.user_id)
