@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "ANNUAL_PROJECTION_MATH_ONLY_READ_ONLY_SOURCE_OVERRIDES",
+  "commit": "e06d067",
+  "runtime_image": "sha256:11001e9e3e62885c6d5db98860625bb6a6c00093c971556b391369e218d7a91c",
+  "results": [
+    {
+      "mode": "development",
+      "exit": 0,
+      "tests": [
+        "20"
+      ]
+    },
+    {
+      "mode": "production",
+      "exit": 0,
+      "tests": [
+        "20"
+      ]
+    }
+  ],
+  "network_and_database_used": false,
+  "source_before_after_match": true,
+  "formal_changed": false,
+  "previous_failed_preparations_retained": true
+}

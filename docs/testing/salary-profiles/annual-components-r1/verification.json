@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "DEDUCTION_COMPONENT_ALLOCATION_ONLY_READ_ONLY_SOURCE_OVERRIDES",
+  "commit": "5cc24a5",
+  "results": [
+    {
+      "mode": "development",
+      "exit": 0,
+      "tests": [
+        "17"
+      ]
+    },
+    {
+      "mode": "production",
+      "exit": 0,
+      "tests": [
+        "17"
+      ]
+    }
+  ],
+  "source_before_after_match": true,
+  "network_and_database_used": false,
+  "payroll_integration": false,
+  "formal_changed": false
+}

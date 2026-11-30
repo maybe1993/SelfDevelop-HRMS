@@ -1,0 +1,50 @@
+[
+  {
+    "candidate": "annual-projection-source-r2",
+    "report": {
+      "status": "NEEDS-FIX",
+      "scope": "ANNUAL_PROJECTION_MATH_ONLY_READ_ONLY_SOURCE_OVERRIDES",
+      "exit": 1,
+      "tests": [],
+      "network_and_database_used": false,
+      "source_before_after_match": true,
+      "formal_changed": false
+    },
+    "failure": "FileNotFoundError: [Errno 2] No usable temporary directory found",
+    "tests_not_collected": true,
+    "logs_sha256": {
+      "tests.log": "a7664c68b156a9dc121ff35c022a6d7511e62c97bf713377efdc2139f8e526a9"
+    }
+  },
+  {
+    "candidate": "annual-projection-e06d067-20261130-r3",
+    "report": {
+      "status": "NEEDS-FIX",
+      "scope": "ANNUAL_PROJECTION_MATH_ONLY_READ_ONLY_SOURCE_OVERRIDES",
+      "commit": "e06d067",
+      "runtime_image": "sha256:11001e9e3e62885c6d5db98860625bb6a6c00093c971556b391369e218d7a91c",
+      "results": [
+        {
+          "mode": "development",
+          "exit": 2,
+          "tests": []
+        },
+        {
+          "mode": "production",
+          "exit": 2,
+          "tests": []
+        }
+      ],
+      "network_and_database_used": false,
+      "source_before_after_match": true,
+      "formal_changed": false,
+      "previous_failed_preparation_retained": true
+    },
+    "failure": "ModuleNotFoundError: No module named 'app'",
+    "tests_not_collected": true,
+    "logs_sha256": {
+      "development.log": "77871306fab034a5f6b9055d0e414f7725377c3bd20a66363d23c554f0433808",
+      "production.log": "33978c6451bf047b99fb6b1e7e264be32a6df6cd64f16c013e8564fb22e76e50"
+    }
+  }
+]

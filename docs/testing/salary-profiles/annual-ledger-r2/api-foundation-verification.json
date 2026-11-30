@@ -1,0 +1,93 @@
+{
+  "status": "PASS",
+  "record_migration_proofs": [
+    {
+      "proof": "ANNUAL_RECORD_MIGRATION_BEFORE",
+      "original_tables": 107,
+      "locked_salary_fixture": true
+    },
+    {
+      "proof": "ANNUAL_RECORD_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 107,
+      "old_fields_and_records_preserved_except_migration_marker": true,
+      "old_locked_salary_unchanged": true,
+      "old_annual_basis_null": true,
+      "new_records_empty": true,
+      "synthetic_fixture_cleaned": true
+    }
+  ],
+  "annual_migration_proofs": [
+    {
+      "proof": "ANNUAL_MIGRATION_BEFORE",
+      "original_tables": 106,
+      "salary_fixture_rows": 2
+    },
+    {
+      "proof": "ANNUAL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 106,
+      "original_tables_fields_and_rows_preserved_except_migration_marker": true,
+      "new_plan_table_empty": true,
+      "synthetic_rows_cleaned": true
+    }
+  ],
+  "scope": "ANNUAL_ENTITLEMENT_CARRY_AND_INTERNAL_RECORD_TRANSACTION_TARGETED_ONLY",
+  "candidate": "annual-ledger-6856a6b-20261130-r2",
+  "image": "sha256:9cd37ee71721ec0fd14255c18ceb063342879512d12c5e6fcd5b21df08ed0847",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "files": [
+    "test_annual_payment_projection.py",
+    "test_annual_payment_ledger.py",
+    "test_annual_payment_plans.py",
+    "test_annual_payment_math_standalone.py",
+    "test_salary_profile_history.py",
+    "test_salary_profile_waiting_access.py",
+    "test_salary_profile_zero_ratio.py",
+    "test_payroll_inputs.py",
+    "test_payroll_field_visibility.py"
+  ],
+  "tests_each_mode": [
+    103,
+    103
+  ],
+  "migration_proofs": [
+    {
+      "proof": "FIELD_VISIBILITY_BEFORE_MIGRATION",
+      "original_tables": 106,
+      "roles": 9,
+      "users": 10,
+      "synthetic_only": true
+    },
+    {
+      "proof": "FIELD_VISIBILITY_AFTER_MIGRATION",
+      "status": "PASS",
+      "original_tables": 106,
+      "unchanged_original_fields_except_migration_marker": 105,
+      "session_version_checked_separately": true,
+      "changed_login_versions": 8,
+      "unchanged_login_versions": 2,
+      "multi_role_single_increment": true,
+      "identity_partial_not_upgraded": true,
+      "approval_visibility_not_copied_to_personnel": true,
+      "old_function_grants_scopes_passwords_and_business_rows_preserved": true,
+      "new_business_records_created": false
+    },
+    {
+      "proof": "FIELD_VISIBILITY_PROBE_CLEANED",
+      "status": "PASS",
+      "roles_removed": 9,
+      "users_removed": 10,
+      "original_permission_rows_preserved": true,
+      "role_and_user_tables_empty_before_functional_tests": true,
+      "only_isolated_probe_rows_removed": true
+    }
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "not_a_full_api_regression": true,
+  "log_sha256": "a2ab0a123078660b2980703d01e3d87455d1a2fe8b82597e4a1c4948116ee77b"
+}

@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "image": "sha256:2454f6e57f73dcfa02852defb8f4fb9d5a215e10629b3b3c1f41995d66ba642f",
+  "builder_image": "sha256:521341ad2fc810d333f6cffe68dc07bb3d6a122cbe7e29dd6b14be157e4e0b2b",
+  "scope": "ANNUAL_PLAN_WEB_VISIBILITY_STALE_FORMS_AND_SALARY_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 7,
+  "specific_tests": 83,
+  "completed_files": {
+    "src/test/role-system.test.tsx": 33,
+    "src/test/salary-profiles-page.test.tsx": 10,
+    "src/test/portal-request-pages.test.tsx": 10,
+    "src/test/approval-display.test.tsx": 11,
+    "src/test/annual-payment-plans.test.tsx": 6,
+    "src/test/components.test.tsx": 12,
+    "src/test/date-picker-language.test.tsx": 1
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "./assets/index-DNWv85ad.js": "cc9f190a5ef871e60e190db08e056abdef69b7a488fa365345a8e14f72f41048",
+    "./index.html": "d7e66f4e50b1844ed6d9ec2c785082f50c219aff291ff0e0268bfccfb95e44b2"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T11:09:58.657450+00:00"
+}
