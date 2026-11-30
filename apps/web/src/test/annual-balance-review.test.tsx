@@ -2,7 +2,7 @@ import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 import { loadBalance } from '../api/annual-balances'
 import AnnualBalanceReview from '../components/AnnualBalanceReview'
 import { RoleAccessProvider } from '../components/RoleAccess'
@@ -19,6 +19,18 @@ const page = (user = who()) => <ConfigProvider locale={zhCN}><App><RoleAccessPro
 beforeEach(() => { vi.spyOn(api, 'get').mockResolvedValue(result() as never); vi.spyOn(api, 'post').mockResolvedValue({ id: 1 } as never) })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
+async function fillReview() {
+  const dialog = await screen.findByRole('dialog')
+  await waitFor(() => expect(within(dialog).getByRole('button', { name: '确认保存核定' })).toBeEnabled())
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '核定原项目' }))
+  fireEvent.click(await screen.findByText('2026-11 公司垫付十一月个人社保（剩余500.00元）', { selector: '.ant-select-item-option-content' }))
+  fireEvent.change(within(dialog).getByRole('spinbutton', { name: '核定金额' }), { target: { value: '100' } })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: '核定处理月份' }), { target: { value: '2026-12' } })
+  fireEvent.keyDown(within(dialog).getByRole('textbox', { name: '核定处理月份' }), { key: 'Enter', code: 'Enter', keyCode: 13 })
+  fireEvent.change(within(dialog).getByRole('textbox', { name: '核定原因' }), { target: { value: '逐项核对后收回' } })
+  return dialog
+}
+
 it('只读经办可以核对原来源和余额，无新增入口且不显示内部来源编号', async () => {
   render(page(who(['payroll:read']))); await screen.findByText('公司垫付十一月个人社保')
   expect(screen.getByText('500.00')).toBeInTheDocument(); expect(screen.queryByText('private-source')).not.toBeInTheDocument()
@@ -32,14 +44,7 @@ it('金额隐藏时即使旧响应含金额和原因也不显示，不能新增�
 })
 it('核定无需薪资档案写权限，保存前重读来源并提交选定项目和月份', async () => {
   render(page()); await screen.findByText('公司垫付十一月个人社保')
-  fireEvent.click(screen.getByRole('button', { name: '新增核定记录' })); const dialog = await screen.findByRole('dialog')
-  await waitFor(() => expect(within(dialog).getByRole('button', { name: '确认保存核定' })).toBeEnabled())
-  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '核定原项目' }))
-  fireEvent.click(await screen.findByText('2026-11 公司垫付十一月个人社保（剩余500.00元）', { selector: '.ant-select-item-option-content' }))
-  fireEvent.change(within(dialog).getByRole('spinbutton', { name: '核定金额' }), { target: { value: '100' } })
-  fireEvent.change(within(dialog).getByRole('textbox', { name: '核定处理月份' }), { target: { value: '2026-12' } })
-  fireEvent.keyDown(within(dialog).getByRole('textbox', { name: '核定处理月份' }), { key: 'Enter', code: 'Enter', keyCode: 13 })
-  fireEvent.change(within(dialog).getByRole('textbox', { name: '核定原因' }), { target: { value: '逐项核对后收回' } })
+  fireEvent.click(screen.getByRole('button', { name: '新增核定记录' })); const dialog = await fillReview()
   fireEvent.click(within(dialog).getByRole('button', { name: '确认保存核定' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/annual-balances/11', expect.objectContaining({
     source_id: 'private-source', action: 'recover', amount: expect.stringMatching(/^100(\.0+)?$/), effective_period: '2026-12', reason: '逐项核对后收回', expected_configuration_token: 'a'.repeat(64),
@@ -65,4 +70,28 @@ it('缺少项目月份和金额时说明应补内容，不发送保存请求', a
   fireEvent.click(within(dialog).getByRole('button', { name: '确认保存核定' }))
   await screen.findByText('请选择原项目和处理月份，填写大于0的金额、原因；实际归还还须填写凭据。')
   expect(api.post).not.toHaveBeenCalled()
+})
+
+it('余额变化后拒绝旧表单再次提交，重开才重新读取', async () => {
+  vi.mocked(api.post).mockRejectedValue(new ApiError(409, { code: 'ANNUAL_BALANCE_CHANGED', message: '待扣余额已经变化，请重新读取后核定。' }))
+  render(page()); await screen.findByText('公司垫付十一月个人社保'); fireEvent.click(screen.getByRole('button', { name: '新增核定记录' }))
+  const dialog = await fillReview(); fireEvent.click(within(dialog).getByRole('button', { name: '确认保存核定' }))
+  await screen.findByText('待扣余额已经变化，请重新读取后核定。')
+  expect(within(dialog).getByRole('button', { name: '确认保存核定' })).toBeDisabled(); expect(api.post).toHaveBeenCalledTimes(1)
+  fireEvent.click(within(dialog).getByRole('button', { name: /取\s*消/ })); await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: '新增核定记录' }))
+  await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: '确认保存核定' })).toBeEnabled())
+  expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThanOrEqual(3)
+})
+
+it('实际归还必须填收款凭据，核定收回不能冒作已经归还', async () => {
+  render(page()); await screen.findByText('公司垫付十一月个人社保'); fireEvent.click(screen.getByRole('button', { name: '新增核定记录' }))
+  const dialog = await fillReview()
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '核定处理方式' }))
+  fireEvent.click(await screen.findByText('登记实际归还', { selector: '.ant-select-item-option-content' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认保存核定' }))
+  await screen.findByText('请选择原项目和处理月份，填写大于0的金额、原因；实际归还还须填写凭据。'); expect(api.post).not.toHaveBeenCalled()
+  fireEvent.change(within(dialog).getByRole('textbox', { name: '实际归还凭据' }), { target: { value: '已核对收款凭据001' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: '确认保存核定' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ action: 'receipt', reference: '已核对收款凭据001' })))
 })
