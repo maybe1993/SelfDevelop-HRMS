@@ -34,6 +34,9 @@ async def test_adjustment_waiting_rechecks_current_role(payroll_transactions,cha
         if change!='none':
             changes={'permission':{'permission_codes':['payroll:read']},
                 'display':{'field_visibility':{}},'scope':{'data_scope_type':'self'}}[change]
+            if change=='display':
+                roles=(await s.a.get('/api/v1/rbac/roles')).json()
+                changes['expected_field_visibility']=next(r['field_visibility'] for r in roles if r['id']==s.rid)
             changed=await asyncio.wait_for(patch_role(s.a,s.rid,changes),10)
             assert changed.status_code==200
     finally:
