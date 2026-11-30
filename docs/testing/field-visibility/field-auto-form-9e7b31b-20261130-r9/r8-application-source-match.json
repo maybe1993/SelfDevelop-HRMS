@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "scope": "SOURCE_MATCH_ONLY",
+  "source_files": 520,
+  "only_changed_file": "apps/web/src/test/automatic-form-current-account.test.tsx",
+  "application_api_tests_and_infrastructure_other_than_one_web_test_unchanged": true,
+  "not_a_new_test_result": true
+}

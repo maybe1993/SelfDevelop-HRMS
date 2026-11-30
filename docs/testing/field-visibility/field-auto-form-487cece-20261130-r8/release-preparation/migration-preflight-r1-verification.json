@@ -1,0 +1,8 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "FORMAL_BACKUP_COPY_MIGRATION_ONLY",
+  "formal_not_changed": true,
+  "temporary_ports_published": false,
+  "error_type": "JSONDecodeError",
+  "temporary_resources_cleaned": true
+}

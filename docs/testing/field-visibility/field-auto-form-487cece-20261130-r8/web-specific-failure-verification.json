@@ -1,0 +1,18 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "TARGETED_WEB_TEST_PREPARATION_FAILURE",
+  "passed": 58,
+  "failed": 2,
+  "files": 5,
+  "failed_cases": [
+    "FAIL  src/test/automatic-form-current-account.test.tsx > '合同' 自动核对期间切换账号：false",
+    "FAIL  src/test/automatic-form-current-account.test.tsx > '合同' 自动核对期间切换账号：true"
+  ],
+  "cause": "合同弹窗完整标题与检查定位不一致，两项合同检查尚未进入保存断言。",
+  "payroll_automatic_form_control_and_switch_passed": true,
+  "unhandled_errors": false,
+  "static_fingerprints_not_checked_after_failed_suite": true,
+  "full_web_not_started": true,
+  "formal_not_changed": true,
+  "log_sha256": "782f292f262c12c1e24feb0ad2bc23099f598b66a2c1f7f1959712a323aa7647"
+}

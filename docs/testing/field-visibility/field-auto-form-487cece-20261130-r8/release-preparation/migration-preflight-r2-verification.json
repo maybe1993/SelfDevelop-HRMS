@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "FORMAL_BACKUP_COPY_MIGRATION_ONLY",
+  "formal_not_changed": true,
+  "temporary_ports_published": false,
+  "tables_checked": 106,
+  "original_fields_and_rows_preserved": true,
+  "old_role_display_policies_checked": 3,
+  "changed_login_versions": 3,
+  "unchanged_login_versions": 1,
+  "revision": "0051_role_field_visibility",
+  "only_added_column": "role.field_visibility",
+  "new_tables": 0,
+  "api_image": "sha256:a1b5effcfb22d0f3db6c3410917cc67242cc88ba567a5c7530b483a35ddaf5b5",
+  "backup_sha256": "178bfac7182dd7ee51be4a94511a8b110430e13508cccdb674a25f1f8e7b7855",
+  "no_formal_migration": true,
+  "temporary_resources_cleaned": true
+}
