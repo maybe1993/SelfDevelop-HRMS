@@ -1,0 +1,9 @@
+{
+  "scope": "SALARY_WAITING_ACCESS_BASELINE_ONLY",
+  "exit": 1,
+  "summary": [
+    "1 failed, 1 passed in 11.21s"
+  ],
+  "log_sha256": "82298fc4982107164a7876ebcca9de79c034ba7f88024084c91841fc791b0794",
+  "formal_not_changed": true
+}
