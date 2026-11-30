@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "ANNUAL_ZERO_RATIO_AND_PAYROLL_INPUT_UNIT_TESTS_ONLY",
+  "image": "sha256:981e9168b1b9cfe158055f86892202645c544ad3b2202febb0f606755e9115e1",
+  "files": [
+    "test_salary_profile_zero_ratio.py",
+    "test_payroll_inputs.py"
+  ],
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    39,
+    39
+  ],
+  "no_database_or_network": true,
+  "not_full_api_regression": true,
+  "not_http_or_browser_acceptance": true,
+  "formal_not_changed": true,
+  "permission_candidate_not_changed": true,
+  "logs_sha256": {
+    "development": "336d0d3b93182cf2432cc4ddbc58231b104f304a193e3c14053c4cd2e6e65409",
+    "production": "b71afd3e9f50512fedb02ba5d3cd74c9c4bc10452151ee4709647cf47e451d6d"
+  }
+}
