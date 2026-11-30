@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "image": "sha256:66b711810b855e111bc1a099ed06929e2fa2420a311b06820b1065d2cfdb083f",
+  "builder_image": "sha256:5a1314d765a3518f51ee2d06a14af9050444e68287e4eb29d4ab7ac7283d0938",
+  "scope": "DEFERRED_FORMS_ACCOUNT_SWITCH_AND_ROLE_ACCESS_TARGETED_ONLY",
+  "not_full_regression": true,
+  "specific_files": 4,
+  "specific_tests": 56,
+  "completed_files": {
+    "src/test/role-display-editor.test.tsx": 11,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/attendance-access-current-user.test.tsx": 8,
+    "src/test/role-form-current-account.test.tsx": 4
+  },
+  "static_files_checked": 5,
+  "static_fingerprints": {
+    "./assets/index-AEUXooL5.js": "3c87d6ca29d1e1aaf2a7c9af9c2bf57547de5d6cd3a69592c76affbe5a4b84c1",
+    "./assets/antd-D2Y-tdtC.js": "5e48dd21c7e84deec3e7b6d095e19b389db20f49acbc7c34c350bc0dedea957e",
+    "./assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "./assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "./index.html": "eb7ccf48123c081ea22257840608116d3a6bc0a7d7d881cab91d984a4401e019"
+  },
+  "runtime_from_tested_builder": true,
+  "checked_at_utc": "2026-11-30T05:59:06.395663+00:00"
+}

@@ -1,0 +1,17 @@
+{
+  "status": "REPRODUCED",
+  "scope": "AUTOMATIC_FORM_ACCOUNT_SWITCH_UI_ONLY",
+  "unchanged_builder": "sha256:6b937a4c3b7bc5f99b5318d75acb1e7942e5aea75356d12ea62195672f397c48",
+  "source_files_same_as_r7": 2,
+  "exit": 1,
+  "test_sha256": "f29d49218f3f7175d35c7ffd5817b1b818ee29337d4f54e59b17a57718f6ddad",
+  "log_sha256": "35d0e19f3377d88d126a37a6a247d302aab07e3cb936993bf9c2bb1ea8ece657",
+  "api_calls_mocked_only": true,
+  "formal_not_changed": true,
+  "tests_passed": 1,
+  "tests_failed": 1,
+  "failed_case": "工资表单自动核对期间切换账号：true",
+  "observed_mocked_requests_after_switch": 1,
+  "unchanged_actor_control_passed": true,
+  "not_an_api_guard_verification": true
+}
