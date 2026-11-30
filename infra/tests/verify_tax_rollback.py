@@ -16,6 +16,11 @@ def main():
     def query(sql):
         return subprocess.run(['docker', 'exec', '-i', name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-U', 'test', '-d', 'test', '-Atq'], input=sql, text=True, capture_output=True)
     cases = [
+        ('旧角色目录没有新显示设置', 'CREATE TABLE role(id int); INSERT INTO role VALUES(1);', True),
+        ('新显示目录即使尚无角色也不退旧程序', 'CREATE TABLE role(id int,field_visibility json);', False),
+        ('新角色默认隐藏不能退旧程序', "CREATE TABLE role(id int,field_visibility json); INSERT INTO role VALUES(1,'{}');", False),
+        ('原角色部分显示也必须保留', "CREATE TABLE role(id int,field_visibility json); INSERT INTO role VALUES(1,'{\"employee:view_identity\":{\"personnel\":\"masked\"}}');", False),
+        ('显示设置异常不能退旧程序绕过', "CREATE TABLE role(id int,field_visibility json); INSERT INTO role VALUES(1,'null');", False),
         ('核定新字段为空可兼容', 'CREATE TABLE attendance_lock_event(closing_basis json); INSERT INTO attendance_lock_event VALUES(NULL); CREATE TABLE daily_attendance(closing_result json,closing_basis json); INSERT INTO daily_attendance VALUES(NULL,NULL); CREATE TABLE payroll_detail(absence_payroll_basis json); INSERT INTO payroll_detail VALUES(NULL);', True),
         ('核定历史即使解锁也保留', "CREATE TABLE attendance_lock_event(closing_basis json,action text); INSERT INTO attendance_lock_event VALUES('{}','unlocked');", False),
         ('核定日报拒绝回退', "CREATE TABLE daily_attendance(closing_result json,closing_basis json); INSERT INTO daily_attendance VALUES('{}',NULL);", False),

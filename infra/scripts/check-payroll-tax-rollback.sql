@@ -1,6 +1,12 @@
 -- 只读检查：旧程序不认识新的个税或公出出勤依据，已有新记录时暂停自动回退。
 DO $$
 BEGIN
+  -- 显示规则为空也表示“全部隐藏”，不能据此允许旧程序忽略这些设置。
+  -- 该自动回退路径没有目标程序能力证明，因此新目录建立后必须人工核对兼容版本。
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema='public' AND table_name='role' AND column_name='field_visibility') THEN
+    RAISE EXCEPTION '已建立角色内容显示设置，旧程序可能重新显示已隐藏内容；请核对兼容版本，自动回退已暂停';
+  END IF;
   IF to_regclass('public.payroll_piecework_sheet') IS NOT NULL THEN
     IF EXISTS (SELECT 1 FROM payroll_piecework_sheet)
        OR EXISTS (SELECT 1 FROM payroll_piecework_version)
