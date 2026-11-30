@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "scope": "RECOVERY_PAYROLL_AND_HTTP_TARGETED_ONLY",
+  "candidate": "annual-recovery-payroll-135de1e-20261201-r1",
+  "image": "sha256:544711b45066b0140415ea4699bc981edbfefd79255aede585c890d5028dabbd",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    133,
+    133
+  ],
+  "files": [
+    "test_annual_recovery_payroll.py",
+    "test_annual_recoveries_api.py",
+    "test_annual_recovery_core.py",
+    "test_annual_recovery_sources.py",
+    "test_annual_balances_api.py",
+    "test_annual_payroll_api.py",
+    "test_annual_payment_ledger.py",
+    "test_annual_payroll_graph.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 587,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "log_sha256": "50d951a99d6575860c345ea114317a04a518471ffddf017448809ad9ad16f1ff"
+}

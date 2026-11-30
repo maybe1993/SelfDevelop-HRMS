@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "scope": "SAME_UNCHANGED_R1_BUILDER_SELECTOR_DIAGNOSTIC_ONLY",
+  "image": "sha256:8132e39c1fab101ec2ac068f1ae733dde6dabb71030aaf62130ab84777e14e4c",
+  "tests": 4,
+  "only_changed_test_selector": true,
+  "frozen_source_unchanged": true,
+  "not_final_web_acceptance": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true
+}

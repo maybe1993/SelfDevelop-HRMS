@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "candidate": "annual-recovery-api-78c7969-20261130-r1",
+  "image": "sha256:78ab3903144ad1576ffd75a704924ea32ce4806b9d20156e4b41995056112413",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2480,
+    2480
+  ],
+  "source_files": 582,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_recovery_integration": false,
+  "log_sha256": "45b01fa0980c4c8b17c85bc0b811ffc8ea7384117722accf3a788ab56f399ba5"
+}

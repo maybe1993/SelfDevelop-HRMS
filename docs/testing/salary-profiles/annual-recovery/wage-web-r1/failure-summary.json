@@ -1,0 +1,22 @@
+{
+  "status": "TARGETED_FAILED",
+  "candidate": "annual-recovery-wage-web-4069cf3-20261201-r1",
+  "exit_code": 1,
+  "passed": 67,
+  "failed": 1,
+  "full_passed_files": {
+    "src/test/annual-recovery-review.test.tsx": "12",
+    "src/test/role-system.test.tsx": "33",
+    "src/test/annual-balance-review.test.tsx": "8",
+    "src/test/salary-profiles-page.test.tsx": "11"
+  },
+  "failed_file": "src/test/annual-recovery-explanation.test.tsx",
+  "failed_test": "员工本人打开已发工资条时，新增扣回公式显示中文且不会确认收到",
+  "error": "TestingLibraryElementError: Unable to find role=button and name=明细",
+  "unhandled_errors": false,
+  "remaining_file_not_executed": "src/test/annual-salary-review.test.tsx",
+  "five_artifact_comparison_not_executed": true,
+  "log_sha256": "d58cae80ef6c26f8e6c7db0a8e55b769eac0fc5aba48ecc39c0c62d63da387c8",
+  "formal_unchanged": true,
+  "demo_unchanged": true
+}
