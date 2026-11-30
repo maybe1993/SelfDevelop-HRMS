@@ -39,5 +39,9 @@ export async function loadRecoveries(employee: number, year: number): Promise<Re
         || !['receipt', 'payroll_repayment', 'cancel'].includes(e.action) || !text(e.reason) || typeof e.reference !== 'string'))
       throw recoveryError('年度收回余额或处理历史未读完整，请重新读取。')
   }
+  const activeSources = r.books.filter(b => b.state.status !== 'cancelled').map(b => b.state.registration.source_id)
+  if (new Set(activeSources).size !== activeSources.length
+    || r.candidates.some(c => c.already_registered !== activeSources.includes(c.source_id)))
+    throw recoveryError('原年度款的登记情况不一致，请重新读取后核对。')
   return r
 }

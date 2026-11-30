@@ -11,10 +11,10 @@ configure({ asyncUtilTimeout: 90000 })
 const year = new Date().getFullYear()
 const who = (permissions = ['payroll:read', 'payroll:adjust'], visible = true, id = 2): CurrentUser => ({ user_id: id, username: '年度收回合成经办', employee_id: 11,
   roles: ['configured-role'], permissions, field_visibility: visible ? { 'payroll:view_amount': { payroll: 'visible' } } : {} })
-const candidate = () => ({ employee_id: 11, year, source_id: 'private-wage-source', original_period: `${year}-11`, annual_entitlement: '50.00', annual_paid: '200.00',
-  gross_overpayment: '150.00', source_overpayment: '150.00', source_revision: 'b'.repeat(64), already_registered: false })
+const candidate = () => ({ employee_id: 11, year, source_id: 'private-wage-source', original_period: `${year}-11`, annual_entitlement: '50.00', annual_paid: '350.00',
+  gross_overpayment: '300.00', source_overpayment: '150.00', source_revision: 'b'.repeat(64), already_registered: false })
 const result = (): RecoveryResult => ({ employee_id: 11, year, configuration_token: 'a'.repeat(64), amounts_hidden: false, can_manage: true,
-  candidates: [candidate()], latest_locked: `${year}-11`, payroll_integration: false, books: [{ record_id: 31, source_changed: false, state: {
+  candidates: [{ ...candidate(), source_id: 'private-unregistered-wage', original_period: `${year}-10` }, { ...candidate(), already_registered: true }], latest_locked: `${year}-11`, payroll_integration: false, books: [{ record_id: 31, source_changed: false, state: {
     registration: { ...candidate(), id: 'private-registration', receivable_amount: '70.00', effective_period: `${year}-12`, locked_through: `${year}-11`,
       reason: '合成年度多发核定', verification_basis: '税款、个人缴费已经分别核对' },
     status: 'open', version: 0, events: [], used_by_wages: [], balance: { remaining: '70.00', received: '0.00', payroll_collected: '0.00', cancelled: '0.00' },
@@ -51,12 +51,12 @@ it('金额隐藏时旧响应带完整金额和核对说明，也不展示或盲�
 it('完整核定填写实际金额、依据和月份，不把网页金额当作原多发额', async () => {
   render(page()); await screen.findByText('税款、个人缴费已经分别核对'); const box = await dialog('核定年度需收回款')
   fireEvent.mouseDown(within(box).getByRole('combobox', { name: '年度收回原月份' }))
-  fireEvent.click(await screen.findByText(`${year}-11（原多发150.00元）`, { selector: '.ant-select-item-option-content' }))
+  fireEvent.click(await screen.findByText(`${year}-10（原多发150.00元）`, { selector: '.ant-select-item-option-content' }))
   fireEvent.change(within(box).getByRole('spinbutton', { name: '年度收回处理金额' }), { target: { value: '60' } })
   fireEvent.change(within(box).getByRole('textbox', { name: '年度金额核对依据' }), { target: { value: '分别核对原税款和个人缴费' } }); common(box)
   fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/v1/payroll/annual-recoveries/11?year=${year}`, expect.objectContaining({
-    source_id: 'private-wage-source', receivable_amount: expect.stringMatching(/^60(\.0+)?$/), effective_period: `${year}-12`, verification_basis: '分别核对原税款和个人缴费', expected_configuration_token: 'a'.repeat(64),
+    source_id: 'private-unregistered-wage', receivable_amount: expect.stringMatching(/^60(\.0+)?$/), effective_period: `${year}-12`, verification_basis: '分别核对原税款和个人缴费', expected_configuration_token: 'a'.repeat(64),
   })))
   expect(vi.mocked(api.post).mock.calls[0][1]).not.toHaveProperty('gross_overpayment')
   expect(vi.mocked(api.get).mock.calls.length).toBeGreaterThanOrEqual(2)
@@ -117,4 +117,13 @@ it('年度切换后的旧响应不能替换新年度内容', async () => {
   fireEvent.change(screen.getByRole('spinbutton', { name: '年度收回核对年度' }), { target: { value: String(year - 1) } })
   await screen.findByText('所选年度没有可核对的多发月份'); await act(async () => finish(result()))
   expect(screen.queryByText('150.00')).not.toBeInTheDocument(); expect(screen.queryByText('税款、个人缴费已经分别核对')).not.toBeInTheDocument()
+})
+
+it('原月份已经登记却误标未登记，或重复核定同一来源时暂停读取', async () => {
+  const inconsistent = result(); inconsistent.candidates[1].already_registered = false
+  vi.mocked(api.get).mockResolvedValue(inconsistent as never)
+  await expect(loadRecoveries(11, year)).rejects.toThrow('原年度款的登记情况不一致，请重新读取后核对。')
+  const duplicate = result(); duplicate.books.push({ ...duplicate.books[0], record_id: 32 })
+  vi.mocked(api.get).mockResolvedValue(duplicate as never)
+  await expect(loadRecoveries(11, year)).rejects.toThrow('原年度款的登记情况不一致，请重新读取后核对。')
 })
