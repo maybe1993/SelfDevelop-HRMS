@@ -100,7 +100,7 @@ function MakeupAttendanceHints({ hints, failed }: ReturnType<typeof useMakeupHin
 
 /** W15 反馈③：公式变量编码 → 中文名（员工端静态映射，与管理端 variable-catalog 对齐）。 */
 const VAR_LABELS: Record<string, string> = {
-  annual_payment: '年度集中发放金额', annual_prior_repayment: '以前待扣款本期扣回', annual_monthly_basis: '年度方案日常计薪月基数',
+  annual_payment: '年度集中发放金额', annual_prior_repayment: '以前待扣款本期扣回', annual_overpayment_repayment: '年度多发款本期扣回', annual_monthly_basis: '年度方案日常计薪月基数',
   base_salary: '薪资档案_基本工资', annual_salary: '薪资档案_年薪',
   position_salary: '薪资档案_岗位工资', meal_allowance: '薪资档案_餐补',
   performance_bonus: '薪资档案_绩效奖金',
