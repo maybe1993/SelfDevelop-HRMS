@@ -7,6 +7,7 @@ import { RoleAccessProvider, RoleButton, RoleModal, useRoleAccess } from '../com
 import { ErrorState, PageHeader } from '../components/States'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { useCurrentPage } from '../utils/use-current-page'
+import AnnualPaymentPlans from '../components/AnnualPaymentPlans'
 
 interface Values { effective_from: Dayjs; monthly_salary?: string | null; annual_salary?: string | null; annual_payout_mode: string; monthly_payout_ratio: string }
 const modes: Record<string, string> = { monthly: '年薪全额按月发放', bimonthly: '年薪按比例月发，余额另行发放', quarterly: '季度发放（旧档案）' }
@@ -25,6 +26,7 @@ function SalaryProfilesContent() {
   const [token, setToken] = useState(''), [formError, setFormError] = useState<unknown>(null), [form] = Form.useForm<Values>()
   const serial = useRef(0), [peopleReload, setPeopleReload] = useState(0)
   const mode = Form.useWatch('annual_payout_mode', form)
+  const [annualOpen, setAnnualOpen] = useState(false)
   useEffect(() => {
     let current = true
     setPeople([]); setPeopleLoading(true); setPeopleError(null); setEmployee(undefined)
@@ -82,6 +84,7 @@ function SalaryProfilesContent() {
       <Space wrap><Select aria-label="选择员工" showSearch optionFilterProp="label" placeholder="请选择员工" style={{ minWidth: 260 }} loading={peopleLoading}
         disabled={peopleLoading || busy || preparing} value={employee} onChange={setEmployee} options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))} />
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setReload(n => n + 1)}>重新读取</Button>
+        <Button disabled={!employee || loading || busy || preparing} onClick={() => setAnnualOpen(n => !n)}>年度发放计划</Button>
         <RoleButton type="primary" disabled={!employee || loading || !!error || busy || preparing} onClick={() => void start()}>新增薪资档案</RoleButton>
       </Space>
       {error ? <ErrorState error={error} onRetry={() => setReload(n => n + 1)} /> : <Table rowKey="id" loading={loading} dataSource={rows} pagination={{ pageSize: 20 }}
@@ -94,6 +97,7 @@ function SalaryProfilesContent() {
           { title: '操作', render: (_, r) => <RoleButton disabled={busy || preparing || loading} onClick={() => void start(r.id)}>复制为新档案</RoleButton> },
         ]} />}
     </Card>}
+    {annualOpen && employee && <AnnualPaymentPlans key={employee} employee={employee} />}
     <RoleModal title="另存薪资档案" open={open} confirmLoading={busy} onCancel={close} onOk={() => void save()} okText="另存新档案"
       cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy} okButtonProps={{ disabled: preparing || !token || busy || mode === 'quarterly' }} destroyOnClose>
       <Alert type="info" showIcon message="保存会新增一份档案。工资试算按生效日期选择适用档案；月薪大于0时优先采用月薪，否则按年薪设置折算。已锁定工资不会被覆盖。" />
