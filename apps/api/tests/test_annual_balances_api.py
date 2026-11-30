@@ -98,6 +98,36 @@ async def test_hidden_readonly_scope_and_locked_month_protect_balances(balances)
 
 
 @pytest.mark.asyncio
+async def test_two_different_operators_waiting_old_balance_only_one_saves(balances):
+    s=balances;b=await body(s,'waive','100','admin')
+    worker=await role_login(s,['payroll:read','payroll:adjust'],{'payroll:view_amount':{'payroll':'visible'}})
+    blocker=s.factory();await blocker.begin();await blocker.execute(select(Employee.id).where(Employee.id==s.eid).with_for_update())
+    requests=[asyncio.create_task(s.a.post(s.balance_path,json=b)),asyncio.create_task(worker.post(s.balance_path,json=b|{'request_key':'other-operator'}))]
+    try:
+        for _ in range(400):
+            async with s.factory() as db:
+                n=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%employee%FOR%UPDATE%'"))
+            if n>=2:break
+            await asyncio.sleep(.025)
+        else:raise AssertionError('两位经办没有同时真实等待')
+        assert all(not r.done() for r in requests)
+    finally:
+        await blocker.rollback();await blocker.close();results=await asyncio.gather(*requests)
+    assert sorted(r.status_code for r in results)==[201,409]
+    value=(await s.a.get(s.balance_path)).json();assert value['state']['balances'][0]['remaining']=='500.00'
+
+
+@pytest.mark.asyncio
+async def test_corrupt_saved_review_pauses_read_and_trial(balances):
+    s=balances;assert (await s.a.post(s.balance_path,json=await body(s))).status_code==201
+    async with s.factory() as db:
+        e=await db.scalar(select(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==s.eid));e.event=None
+        employee=await db.get(Employee,s.eid);employee.status='active';employee.leave_date=None;await db.commit()
+    assert (await s.a.get(s.balance_path)).status_code==409
+    await december(s);r=await trial(s,period='2026-12');assert r.status_code==409
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('change',['none','permission','display','scope'])
 async def test_waiting_review_checks_permission_and_money_after_employee_lock(balances,change):
     s=balances;b=await body(s)

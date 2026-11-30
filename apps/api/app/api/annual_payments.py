@@ -1,4 +1,4 @@
-"""年度计划保存与历史；工资计入、锁定采用另行接入。"""
+"""年度计划保存与历史；工资试算和锁定时另行核对采用。"""
 import hashlib
 import hmac
 import json
@@ -144,4 +144,4 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
     db.add(row)
     await db.commit()
     return dict(id=row.id, version=row.version, employee_id=employee_id, year=year,
-                message='年度发放计划已保存，旧记录保留；工资自动计入功能尚未启用')
+                message='年度发放计划已保存，旧记录保留。后续工资试算会核对采用，保存计划不会直接发薪。')

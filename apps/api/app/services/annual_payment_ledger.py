@@ -81,6 +81,10 @@ async def history(db, employee_id, year):
     last_anchor=-1
     for number,event in enumerate(events,1):
         checked_period(event.effective_period)
+        required={'id','source_id','action','amount','reason','reference'}
+        if (not isinstance(event.event,dict) or set(event.event)!=required
+                or any(not isinstance(v,str) for v in event.event.values())):
+            raise AnnualPaymentError('待扣款核定内容不完整，请联系HR检查')
         if (event.version!=number or event.anchor_id not in anchors or anchors[event.anchor_id]<last_anchor
                 or event.request_key!=event.event.get('id') or event.digest!=signed(review_values(event))):
             raise AnnualPaymentError('待扣款核定记录无法连续核对，请联系HR检查')
