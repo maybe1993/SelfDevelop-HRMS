@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_POST_PREPARATION_ORIGINAL_ROW_PRESERVATION_ONLY",
+  "tables_checked": 109,
+  "original_rows_checked": 603,
+  "original_rows_preserved": true,
+  "original_accounts_roles_passwords_preserved": true,
+  "excluded_login_fields": [
+    "last_login_at",
+    "updated_at"
+  ],
+  "added_rows": {
+    "attendance_shift": 1,
+    "daily_attendance": 1,
+    "employee": 1,
+    "employee_insurance": 1,
+    "lifecycle_event": 1,
+    "payroll_annual_plan": 2,
+    "payroll_tax_input": 1,
+    "payroll_tax_policy": 1,
+    "punch_record": 2,
+    "salary_item": 4,
+    "salary_profile": 2,
+    "salary_scheme": 1,
+    "shift_schedule": 1,
+    "si_policy": 1,
+    "si_policy_rate": 6
+  },
+  "formal_not_changed": true,
+  "no_successful_payroll_trial_lock_issue_or_receipt": true,
+  "not_full_native_acceptance": true
+}

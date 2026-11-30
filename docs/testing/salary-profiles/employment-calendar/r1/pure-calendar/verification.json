@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "scope": "PURE_EMPLOYMENT_CALENDAR_BOUNDARIES_ONLY",
+  "image": "sha256:a21bd8b5605e11581ec21551d95470f23c4a7fd1d5b6b6999aa97ba8c4d7c0d9",
+  "process_timezones": [
+    "UTC",
+    "Asia/Shanghai"
+  ],
+  "tests_each_timezone": [
+    14,
+    14
+  ],
+  "no_database_or_network": true,
+  "original_counterexamples_and_controls_pass": true,
+  "not_actual_http_or_full_regression": true,
+  "formal_not_changed": true
+}
