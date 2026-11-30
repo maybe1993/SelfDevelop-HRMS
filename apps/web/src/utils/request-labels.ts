@@ -6,10 +6,12 @@ const TYPES: Record<string, string> = {
 }
 
 export function requestTypeLabel(kind: string): string {
-  return TYPES[kind] ?? '其他申请'
+  const label = TYPES[kind]
+  return typeof label === 'string' ? label : '其他申请'
 }
 
 export function requestTitle(kind: string, title: unknown): string {
   if (typeof title === 'string' && title.trim()) return title.trim()
-  return TYPES[kind] ? `${TYPES[kind]}申请` : '待核对的申请'
+  const label = TYPES[kind]
+  return typeof label === 'string' ? `${label}申请` : '待核对的申请'
 }
