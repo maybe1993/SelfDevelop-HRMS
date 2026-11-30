@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "scope": "REAL_FIELD_CONSUMERS_AND_MULTIPLE_ROLES_TARGETED_ONLY",
+  "candidate": "field-final-254882c-20261130-r2",
+  "image": "sha256:a1b5effcfb22d0f3db6c3410917cc67242cc88ba567a5c7530b483a35ddaf5b5",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "files": [
+    "test_payroll_field_visibility.py",
+    "test_insurance_piecework_visibility.py",
+    "test_personnel_field_visibility.py"
+  ],
+  "tests_each_mode": [
+    14,
+    14
+  ],
+  "migration_proofs": [
+    {
+      "proof": "FIELD_VISIBILITY_BEFORE_MIGRATION",
+      "original_tables": 106,
+      "roles": 9,
+      "users": 10,
+      "synthetic_only": true
+    },
+    {
+      "proof": "FIELD_VISIBILITY_AFTER_MIGRATION",
+      "status": "PASS",
+      "original_tables": 106,
+      "unchanged_original_fields_except_migration_marker": 105,
+      "session_version_checked_separately": true,
+      "changed_login_versions": 8,
+      "unchanged_login_versions": 2,
+      "multi_role_single_increment": true,
+      "identity_partial_not_upgraded": true,
+      "approval_visibility_not_copied_to_personnel": true,
+      "old_function_grants_scopes_passwords_and_business_rows_preserved": true,
+      "new_business_records_created": false
+    },
+    {
+      "proof": "FIELD_VISIBILITY_PROBE_CLEANED",
+      "status": "PASS",
+      "roles_removed": 9,
+      "users_removed": 10,
+      "original_permission_rows_preserved": true,
+      "role_and_user_tables_empty_before_functional_tests": true,
+      "only_isolated_probe_rows_removed": true
+    }
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "not_a_full_api_regression": true,
+  "log_sha256": "4fd066fb6129f73fdc64e8c485ffaea6bd6ab0ad9dbf30ce42f193c7d88267b5"
+}

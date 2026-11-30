@@ -1,0 +1,13 @@
+{
+  "status": "REPRODUCED",
+  "scope": "STALE_ROLE_AND_ACCOUNT_FORM_BASELINE",
+  "original_image": "sha256:ba5f3d0304c82752a70d36c453293fd043c052b3a9bfbb1e0b8926518a439137",
+  "development_failed": 2,
+  "observed_status": 200,
+  "expected_status": 409,
+  "production_not_run": true,
+  "source_files_verified": 5,
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "log_sha256": "a74e5e517e3cbe8e138ec14c4e232c6e77275b33f9fe842bfb8952680b295150"
+}

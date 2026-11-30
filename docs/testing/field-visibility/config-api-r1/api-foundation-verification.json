@@ -1,0 +1,58 @@
+{
+  "status": "PASS",
+  "scope": "ROLE_ACCOUNT_ORIGINAL_CONFIGURATION_AND_DISPLAY_TARGETED_ONLY",
+  "candidate": "field-config-6273a9b-20261130-r1",
+  "image": "sha256:1aac5f6cdfe88bef5e1b65355854bc80b63e6dc38a91ff67a3c398d7871ecf47",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "files": [
+    "test_rbac_stale_forms.py",
+    "test_role_field_visibility.py",
+    "test_role_configuration_race.py",
+    "test_hs02_sessions.py",
+    "test_role_system.py",
+    "test_approval_field_visibility.py"
+  ],
+  "tests_each_mode": [
+    92,
+    92
+  ],
+  "migration_proofs": [
+    {
+      "proof": "FIELD_VISIBILITY_BEFORE_MIGRATION",
+      "original_tables": 106,
+      "roles": 9,
+      "users": 10,
+      "synthetic_only": true
+    },
+    {
+      "proof": "FIELD_VISIBILITY_AFTER_MIGRATION",
+      "status": "PASS",
+      "original_tables": 106,
+      "unchanged_original_fields_except_migration_marker": 105,
+      "session_version_checked_separately": true,
+      "changed_login_versions": 8,
+      "unchanged_login_versions": 2,
+      "multi_role_single_increment": true,
+      "identity_partial_not_upgraded": true,
+      "approval_visibility_not_copied_to_personnel": true,
+      "old_function_grants_scopes_passwords_and_business_rows_preserved": true,
+      "new_business_records_created": false
+    },
+    {
+      "proof": "FIELD_VISIBILITY_PROBE_CLEANED",
+      "status": "PASS",
+      "roles_removed": 9,
+      "users_removed": 10,
+      "original_permission_rows_preserved": true,
+      "role_and_user_tables_empty_before_functional_tests": true,
+      "only_isolated_probe_rows_removed": true
+    }
+  ],
+  "temporary_resources_cleaned": true,
+  "formal_not_changed": true,
+  "not_a_full_api_regression": true,
+  "log_sha256": "16470daae56d0935cbebb2636d4b84d48a4d71cb3e9484d3111901c4ec394352"
+}

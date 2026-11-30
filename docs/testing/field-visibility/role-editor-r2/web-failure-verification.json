@@ -1,0 +1,14 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "TARGETED_WEB_ONLY",
+  "candidate": "field-role-editor-033709f-20261130-r2",
+  "files": 20,
+  "passed": 142,
+  "failed": 2,
+  "unhandled_errors": false,
+  "original_exit": 1,
+  "cause": "两份模拟拒绝使用普通Error，通用错误组件按网络问题处理；应模拟实际业务错误。新读取不全的本地校验也明确改用业务提示并补验。",
+  "static_artifact_match_not_run": true,
+  "formal_not_changed": true,
+  "log_sha256": "7f7b32df103ad158cf705fb376292b3d74c06bed2d44fbf69deb358a46125fe9"
+}

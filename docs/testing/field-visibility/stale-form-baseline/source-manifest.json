@@ -1,0 +1,11 @@
+{
+  "revision": "e5b16ab",
+  "scope": "NEW_STALE_FORM_COUNTEREXAMPLES_ON_UNCHANGED_R4_IMAGE",
+  "files": {
+    "run.py": "3274ac47e4106f1390c8155731fec966ae0dc02b54b0094d5203814957afaf64",
+    "checks.sh": "081427825479c649c9581b8c9aaef60d2195d6580aa4647cf57cff7a261b7e43",
+    "apps/api/tests/test_rbac_stale_forms.py": "3d72c7e17ac9a9b6acff3d3a9aeb48496f897722410501df874a02794c2c5616",
+    "apps/api/tests/test_hs02_sessions.py": "33584f4d8fca9958bb111bb5c9af23a9695d3cb1a3511a5f281c82b55273262e",
+    "apps/api/tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

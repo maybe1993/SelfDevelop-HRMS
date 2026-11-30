@@ -1,0 +1,18 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "THREE_TARGETED_WEB_FILES_ONLY",
+  "candidate": "field-config-web-0fd4d05-20261130-r2",
+  "passed": 52,
+  "failed": 2,
+  "files": 3,
+  "unhandled_errors": false,
+  "original_exit": 1,
+  "causes": [
+    "带图标的保存按钮不匹配首字符锚点",
+    "测试未使用主程序已有的中文配置，取消按钮仍为英文"
+  ],
+  "application_unchanged_in_web_r3": true,
+  "static_artifact_match_not_run": true,
+  "formal_not_changed": true,
+  "log_sha256": "623d2b4d5398993d59b36b7a8c0bead911de2f9f811d9d68592301775bdf55bc"
+}
