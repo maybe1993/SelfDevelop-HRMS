@@ -123,7 +123,12 @@ async def test_missing_and_foreign_objects_share_errors(expanded):
         assert a.json()['message']==b.json()['message']
 
 @pytest.mark.asyncio
-async def test_positive_write_and_assigned_todo_remain_available(expanded):
+async def test_positive_write_and_assigned_todo_remain_available(expanded,monkeypatch):
+    # expanded覆盖身份依赖，本对照只核对人员范围；正常登录和等待
+    # 收权保护由test_training_publish_insurance_waiting_access检查。
+    import app.api.insurance as insurance_api
+    async def trusted_scope_identity(*args,**kwargs):return None
+    monkeypatch.setattr(insurance_api,'current_login',trusted_scope_identity)
     s=expanded
     r=await s.client.post(f'/api/v1/insurance/enrollments/{s.enrollments[0].id}/close?effective_to=2026-12-31',json={})
     assert r.status_code==200

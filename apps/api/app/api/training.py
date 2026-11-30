@@ -183,11 +183,14 @@ async def create_course(
 
 @router.post("/training/courses/{course_id}/publish", response_model=dict)
 async def publish_course(
-    course_id: int, db: DbSession, principal: CurrentPrincipal
+    course_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
-    c = await db.get(TrainingCourse, course_id)
+    # 发布同样先等待课程记录，不能让等待期间已失效的登录继续发布。
+    c = await db.scalar(select(TrainingCourse).where(TrainingCourse.id == course_id)
+        .with_for_update().execution_options(populate_existing=True))
+    await current_login(request, db, lock=True)
     if c is None:
         raise NotFound("课程不存在")
     if c.status == "published":

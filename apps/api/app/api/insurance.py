@@ -13,11 +13,13 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.services.employee_access import employee_access
+from app.core.login_access import current_login
+from app.services.attendance_freshness import lock_employees
 from app.services.field_visibility import insurance_personal_view, require_visible
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
@@ -372,13 +374,20 @@ async def create_enrollment(
 
 @router.post("/insurance/enrollments/{enrollment_id}/close", response_model=dict)
 async def close_enrollment(
-    enrollment_id: int, db: DbSession, principal: CurrentPrincipal,
+    enrollment_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
     effective_to: date = Query(...),
 ) -> dict:
     """结束参保区间（增减员）。历史保留，不删。"""
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
 
+    access = await employee_access(db, principal)
+    ei = await access.record(db, EmployeeInsurance, enrollment_id, "参保记录不存在或无权访问")
+    await lock_employees(db, [ei.employee_id], no_key=True)
+    await db.scalar(select(EmployeeInsurance).where(EmployeeInsurance.id == enrollment_id)
+        .with_for_update().execution_options(populate_existing=True))
+    # 等业务记录可用后复核当前登录，再按当前人员范围读取原参保。
+    await current_login(request, db, lock=True)
     access = await employee_access(db, principal)
     ei = await access.record(db, EmployeeInsurance, enrollment_id, "参保记录不存在或无权访问")
     if ei.effective_to is not None:
