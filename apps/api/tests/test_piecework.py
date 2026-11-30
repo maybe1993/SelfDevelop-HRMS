@@ -43,16 +43,18 @@ async def piecework_state(payroll_transactions):
         db.add(SalaryItem(scheme_id=s.schemes[0], code='PIECE', name='已审核计件收入',
                           formula='piecework_pay', item_type='income', calc_order=2))
         await db.commit(); s.did, s.other_did, s.other_eid = a.id, b.id, foreign.id
-    r = await s.admin.patch(f'/api/v1/rbac/roles/{s.rid}', json=dict(permission_codes=PERMS,
-        field_visibility={'payroll:view_amount': {'piecework': 'visible'}}))
-    assert r.status_code == 200, r.text
-    r = await s.admin.patch(f'/api/v1/rbac/users/{s.uid}', json=dict(employee_id=s.eid))
-    assert r.status_code == 200, r.text
-    s.worker, r = await s.login(); assert r.status_code == 200
-    r = await s.admin.post('/api/v1/attendance/calculate', json=dict(start_date='2026-11-01',
-        end_date='2026-11-30', employee_ids=[s.eid]))
-    assert r.status_code == 200, r.text
     try:
+        roles = (await s.admin.get('/api/v1/rbac/roles')).json()
+        previous = next(row['field_visibility'] for row in roles if row['id'] == s.rid)
+        r = await s.admin.patch(f'/api/v1/rbac/roles/{s.rid}', json=dict(permission_codes=PERMS,
+            field_visibility={'payroll:view_amount': {'piecework': 'visible'}}, expected_field_visibility=previous))
+        assert r.status_code == 200, r.text
+        r = await s.admin.patch(f'/api/v1/rbac/users/{s.uid}', json=dict(employee_id=s.eid))
+        assert r.status_code == 200, r.text
+        s.worker, r = await s.login(); assert r.status_code == 200
+        r = await s.admin.post('/api/v1/attendance/calculate', json=dict(start_date='2026-11-01',
+            end_date='2026-11-30', employee_ids=[s.eid]))
+        assert r.status_code == 200, r.text
         yield s
     finally:
         async with s.factory() as db:

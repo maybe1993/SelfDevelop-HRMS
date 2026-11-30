@@ -103,7 +103,7 @@ async def approval_state(accounts):
                 'name':'合成字段权限'+kind,'definition':definition})
             assert response.status_code == 201
             tid=response.json()['id'];templates.append(tid)
-            assert (await s.a.post(f'/api/v1/flow/templates/{tid}/publish')).status_code == 200
+            assert (await s.a.post(f'/api/v1/flow/templates/{tid}/publish', json={})).status_code == 200
         async def create(kind='salary_adjust',detail=None,client=None):
             response=await (client or s.a).post('/api/v1/my/requests',json={'request_type':kind,
                 'title':'合成金额核对9600','detail':detail or {'new_salary':'9600','phone':'13812348000','note':'合成核对说明'},
