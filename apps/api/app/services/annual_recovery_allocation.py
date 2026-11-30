@@ -7,7 +7,8 @@ from copy import deepcopy
 from decimal import Decimal
 from app.services.annual_deduction_components import checked_component
 from app.services.annual_payment_projection import AnnualPaymentError
-from app.services.annual_recovery_core import money, replay, revision, _period
+from app.services.annual_recovery_core import money, revision, _period
+from app.services.annual_recovery_recheck import replay, effective_registration
 
 
 def allocate(period, employee_id, available_pay, outstanding, current, recoveries):
@@ -32,7 +33,7 @@ def allocate(period, employee_id, available_pay, outstanding, current, recoverie
         state = replay(original['registration'], original['events'])
         if state != original:
             raise AnnualPaymentError('年度收回余额与历史不一致，请核对原记录')
-        entry = state['registration']; key = entry['id']
+        entry = effective_registration(state); key = entry['id']
         if entry['employee_id'] != employee_id or key in seen:
             raise AnnualPaymentError('年度收回的员工或登记编号不一致，不能重复扣回')
         seen.add(key)
