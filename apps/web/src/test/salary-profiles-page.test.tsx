@@ -76,7 +76,7 @@ it('只收回金额许可会清空旧表单，迟到的完整金额响应不能�
   const view = await ready()
   let finish!: (value: ReturnType<typeof history>) => void
   vi.mocked(api.get).mockImplementation(async path => path.includes('/salary-profiles?')
-    ? await new Promise(resolve => { finish = resolve }) as never
+    ? await new Promise<ReturnType<typeof history>>(resolve => { finish = resolve }) as never
     : { total: 1, items: [{ id: 11, employee_no: 'S11', name: '合成员工' }] } as never)
   fireEvent.click(screen.getByRole('button', { name: '复制为新档案' })); await screen.findByText('正在重新读取原档案，请稍候…')
   view.rerender(page(who(undefined, false)))
