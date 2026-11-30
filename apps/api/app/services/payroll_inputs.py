@@ -127,7 +127,8 @@ def build_payroll_fields(
     annual = Decimal(str(profile.annual_salary)) if profile.annual_salary else Decimal("0")
 
     # 年薪折月发（用户确认：50% 月摊 + 50% 年底）
-    ratio = Decimal(str(profile.monthly_payout_ratio or 1))
+    ratio_value = profile.monthly_payout_ratio
+    ratio = Decimal("1") if ratio_value is None else Decimal(str(ratio_value))
     if monthly <= 0 and annual > 0:
         from app.services.payroll_insurance import annual_to_monthly
 
