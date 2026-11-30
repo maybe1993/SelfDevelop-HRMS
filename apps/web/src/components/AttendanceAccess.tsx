@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type PropsWithCh
 import { App, Button, Modal, type ButtonProps, type ModalProps, type ModalFuncProps } from 'antd'
 import type { CurrentUser } from '../api/client'
 
-import { accessSignature } from '../utils/role-access'
+import { accessSignature, canAccess } from '../utils/role-access'
 
 type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview' | 'companyWrite' | 'companyCalculate' | 'catalog'
 type Access = { can: (operation: Operation) => boolean }
@@ -11,18 +11,19 @@ const Context = createContext<Access>({ can: () => false })
 export function AttendanceAccessProvider({ user, children }: PropsWithChildren<{ user?: CurrentUser | null }>) {
   const signature = accessSignature(user)
   const access = useMemo(() => {
-    const [, admin, , permissions, company] = JSON.parse(signature) as [number | null, boolean, string[], string[], boolean]
-    const write = admin || permissions.includes('attendance:write')
-    const calculate = write && (admin || permissions.includes('attendance:calculate'))
-    const importData = admin || permissions.includes('attendance:import')
-    const recalculate = admin || permissions.includes('attendance:calculate')
-    const quota = admin || permissions.includes('leave:write')
-    const quotaReview = quota && (admin || permissions.includes('leave:read'))
+    const admin = user?.is_super === true
+    const company = user?.data_scope_unrestricted === true
+    const write = canAccess(user, 'attendance:write')
+    const calculate = write && canAccess(user, 'attendance:calculate')
+    const importData = canAccess(user, 'attendance:import')
+    const recalculate = canAccess(user, 'attendance:calculate')
+    const quota = canAccess(user, 'leave:write')
+    const quotaReview = quota && canAccess(user, 'leave:read')
     const companyWrite = write && (admin || company)
     const companyCalculate = calculate && (admin || company)
-    const catalog = admin || permissions.includes('attendance:read') || permissions.includes('portal:access')
+    const catalog = canAccess(user, 'attendance:read') || canAccess(user, 'portal:access')
     return { can: (operation: Operation) => ({ write, calculate, import: importData, recalculate, quota, quotaReview, companyWrite, companyCalculate, catalog })[operation] }
-  }, [signature])
+  }, [signature, user])
   // 账号或权限变化时重建页面内的表单，旧弹窗和选人结果不带入下一账号。
   return <Context.Provider key={signature} value={access}>{children}</Context.Provider>
 }
