@@ -191,7 +191,7 @@ def payroll_management_view(value, principal):
         return result
     financial = {'gross_pay', 'si_employee', 'hf_employee', 'tax', 'net_pay',
                  'final_net_pay', 'total_net', 'total_tax', 'amount', 'formula',
-                 'monthly_salary', 'annual_salary', 'absence_payroll_effect',
+                 'monthly_salary', 'annual_salary', 'monthly_payout_ratio', 'absence_payroll_effect',
                  'absence_tax_income_reduction', 'description', 'reason'}
     opaque = {'tax_explanation', 'piecework_explanation', 'parameters', 'ledger'}
     def leaves(item):

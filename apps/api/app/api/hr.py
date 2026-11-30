@@ -13,6 +13,9 @@
 from __future__ import annotations
 
 from datetime import date
+import hashlib
+import hmac
+import json
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
@@ -158,6 +161,7 @@ CONTRACT_CATEGORY_LABELS: dict[str, str] = {
 
 
 class SalaryProfileUpsert(BaseModel):
+    expected_configuration_token: str | None = Field(default=None, min_length=64, max_length=64)
     effective_from: date
     monthly_salary: float | None = Field(default=None, ge=0)
     annual_salary: float | None = Field(default=None, ge=0)
@@ -851,6 +855,46 @@ async def terminate_contract(
 
 
 # ---------- 薪资档案 ----------
+def _salary_profile_values(profile: SalaryProfile) -> dict:
+    return {
+        "id": profile.id, "employee_id": profile.employee_id,
+        "effective_from": profile.effective_from.isoformat(),
+        "monthly_salary": str(profile.monthly_salary) if profile.monthly_salary is not None else None,
+        "annual_salary": str(profile.annual_salary) if profile.annual_salary is not None else None,
+        "annual_payout_mode": profile.annual_payout_mode,
+        "monthly_payout_ratio": str(profile.monthly_payout_ratio),
+        "currency": profile.currency, "status": profile.status,
+    }
+
+
+def _salary_configuration_token(employee_id: int, profiles: list[SalaryProfile]) -> str:
+    from app.core.config import get_settings
+    payload = json.dumps({"employee_id": employee_id, "profiles": [_salary_profile_values(p) for p in sorted(profiles, key=lambda p: p.id)]},
+                         sort_keys=True, separators=(",", ":")).encode()
+    # 内容被隐藏时也可返回版本凭据；使用密钥，避免凭公开摘要猜测工资金额。
+    return hmac.new(get_settings().SECRET_KEY.encode(), payload, hashlib.sha256).hexdigest()
+
+
+@router.get("/hr/employees/{employee_id}/salary-profiles")
+async def salary_profile_history(
+    employee_id: int, db: DbSession, principal: CurrentPrincipal,
+    page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=200),
+) -> dict:
+    if not principal.has_permission("payroll:read"):
+        raise Forbidden("payroll:read")
+    access = await employee_access(db, principal)
+    await access.employee(db, employee_id)
+    profiles = list((await db.scalars(select(SalaryProfile).where(
+        SalaryProfile.employee_id == employee_id).order_by(SalaryProfile.id))).all())
+    ordered = sorted(profiles, key=lambda p: (p.effective_from, p.id), reverse=True)
+    from app.services.field_visibility import payroll_management_view
+    return payroll_management_view({
+        "total": len(ordered), "employee_id": employee_id,
+        "configuration_token": _salary_configuration_token(employee_id, profiles),
+        "items": [_salary_profile_values(p) for p in ordered[(page - 1) * page_size:page * page_size]],
+    }, principal)
+
+
 @router.put("/hr/employees/{employee_id}/salary-profile")
 async def upsert_salary_profile(
     employee_id: int,
@@ -865,7 +909,17 @@ async def upsert_salary_profile(
     require_visible(principal, 'payroll:view_amount', 'payroll')
 
     access = await employee_access(db, principal)
-    emp = await access.employee(db, employee_id)
+    await access.employee(db, employee_id)
+    # 锁定员工这一行，让同一员工的两份旧表单先后核对，只有一份可新增。
+    await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update())
+    profiles = list((await db.scalars(select(SalaryProfile).where(
+        SalaryProfile.employee_id == employee_id).order_by(SalaryProfile.id))).all())
+    current_token = _salary_configuration_token(employee_id, profiles)
+    if not payload.expected_configuration_token or not hmac.compare_digest(
+        payload.expected_configuration_token, current_token
+    ):
+        from app.api.auth import ApiError
+        raise ApiError("SALARY_CONFIGURATION_CHANGED", "薪资档案已变化或未读取完整，请重新打开核对后再保存", 409)
 
     if payload.monthly_salary is None and payload.annual_salary is None:
         raise NotFound("月薪与年薪至少填写一项")
@@ -892,5 +946,6 @@ async def upsert_salary_profile(
         "id": profile.id,
         "employee_id": employee_id,
         "effective_from": profile.effective_from.isoformat(),
+        "configuration_token": _salary_configuration_token(employee_id, [*profiles, profile]),
         "message": "薪资档案已保存（带生效日期，历史不被覆盖）",
     }

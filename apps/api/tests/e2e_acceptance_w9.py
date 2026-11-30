@@ -98,7 +98,9 @@ async def main():
         emp_id = r.json()["id"]
 
         # ===== 2. 薪资档案 + 参保 =====
+        current_salary=(await c.get(f"/api/v1/hr/employees/{emp_id}/salary-profiles")).json()
         r = await c.put(f"/api/v1/hr/employees/{emp_id}/salary-profile", json={
+            "expected_configuration_token":current_salary["configuration_token"],
             "effective_from": "2026-08-01", "monthly_salary": 13050,
             "annual_payout_mode": "monthly", "monthly_payout_ratio": 1.0})
         check("薪资档案配置", r.status_code == 200, r.text[:150])
@@ -209,7 +211,9 @@ async def main():
             # 若上次已离职则重新返聘，保证出现在算薪名单里
             await c.post(f"/api/v1/hr/employees/{noatt_id}/lifecycle", json={
                 "action": "rehire", "effective_date": "2026-08-01", "reason": "验收重跑"})
+        current_salary=(await c.get(f"/api/v1/hr/employees/{noatt_id}/salary-profiles")).json()
         await c.put(f"/api/v1/hr/employees/{noatt_id}/salary-profile", json={
+            "expected_configuration_token":current_salary["configuration_token"],
             "effective_from": "2026-08-01", "monthly_salary": 5000,
             "annual_payout_mode": "monthly", "monthly_payout_ratio": 1.0})
         await c.post("/api/v1/insurance/enrollments", json={
