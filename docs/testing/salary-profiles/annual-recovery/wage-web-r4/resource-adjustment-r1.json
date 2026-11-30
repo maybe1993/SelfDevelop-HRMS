@@ -1,0 +1,59 @@
+{
+  "status": "PASS",
+  "scope": "LIVE_FINAL_WEB_TEST_RESOURCE_CHANGE_ONLY",
+  "container": "stupefied_roentgen",
+  "before": {
+    "id": "a7b937bf3e363b59665895c8f2c86f90412bc085dd7e4f2ff8f2588ccf665278",
+    "image": "sha256:13e7b804cea3f86b7769f15d3fcceac65f59d26000a53c5f73928cafb8d0626c",
+    "started_at": "2026-11-30T16:34:50.714314335Z",
+    "pid": 1298033,
+    "command": [
+      "npm",
+      "test",
+      "--",
+      "src/test/annual-recovery-review.test.tsx",
+      "src/test/annual-balance-review.test.tsx",
+      "src/test/salary-profiles-page.test.tsx",
+      "src/test/role-system.test.tsx",
+      "src/test/annual-salary-review.test.tsx",
+      "src/test/annual-recovery-explanation.test.tsx",
+      "--maxWorkers=1",
+      "--minWorkers=1",
+      "--testTimeout=180000",
+      "--hookTimeout=180000",
+      "--bail=1"
+    ],
+    "environment_sha256": "6131db329401d7d11856ebd7042cc36ec950667d349f0b7ab8bcc45607b0f3c3",
+    "memory": 3221225472,
+    "nano_cpus": 1000000000
+  },
+  "after": {
+    "id": "a7b937bf3e363b59665895c8f2c86f90412bc085dd7e4f2ff8f2588ccf665278",
+    "image": "sha256:13e7b804cea3f86b7769f15d3fcceac65f59d26000a53c5f73928cafb8d0626c",
+    "started_at": "2026-11-30T16:34:50.714314335Z",
+    "pid": 1298033,
+    "command": [
+      "npm",
+      "test",
+      "--",
+      "src/test/annual-recovery-review.test.tsx",
+      "src/test/annual-balance-review.test.tsx",
+      "src/test/salary-profiles-page.test.tsx",
+      "src/test/role-system.test.tsx",
+      "src/test/annual-salary-review.test.tsx",
+      "src/test/annual-recovery-explanation.test.tsx",
+      "--maxWorkers=1",
+      "--minWorkers=1",
+      "--testTimeout=180000",
+      "--hookTimeout=180000",
+      "--bail=1"
+    ],
+    "environment_sha256": "6131db329401d7d11856ebd7042cc36ec950667d349f0b7ab8bcc45607b0f3c3",
+    "memory": 3221225472,
+    "nano_cpus": 1500000000
+  },
+  "process_not_restarted": true,
+  "source_command_environment_unchanged": true,
+  "formal_and_other_app_unchanged": true,
+  "not_performance_acceptance": true
+}
