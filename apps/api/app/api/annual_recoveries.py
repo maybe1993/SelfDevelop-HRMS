@@ -84,7 +84,7 @@ async def create(employee_id: int, payload: RegistrationCreate, request: Request
         key = _text(payload.request_key, '登记编号', 128)
         if key.startswith('payroll:'):raise AnnualPaymentError('该处理编号由工资采用记录专用，请重新读取')
         normalized = dict(source_id=_text(payload.source_id, '原工资来源', 128),
-            receivable_amount=format(money(payload.receivable_amount, '核定需收回金额', positive=True), '.2f'),
+            receivable_amount=format(money(payload.receivable_amount, '核定需收回金额'), '.2f'),
             effective_period=_period(payload.effective_period), reason=_text(payload.reason, '登记原因', 500),
             verification_basis=_text(payload.verification_basis, '金额核对依据', 500))
         rows, events, books = await books_for(db, employee_id)

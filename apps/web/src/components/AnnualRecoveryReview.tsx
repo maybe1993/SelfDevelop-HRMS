@@ -40,7 +40,7 @@ export default function AnnualRecoveryReview({ employee }: { employee: number })
       if (r.amounts_hidden || !r.can_manage) throw recoveryError('当前不能处理年度收回，请核对角色权限。')
       if (next.kind !== 'register') {
         const book = r.books.find(v => v.record_id === next.record)
-        if (!book || book.state.status !== 'open' || (next.kind === 'receipt' && book.source_changed)
+        if (!book || book.state.status === 'cancelled' || (next.kind === 'receipt' && (book.source_changed || book.state.status !== 'open'))
           || (next.kind === 'cancel' && (book.state.events.length > 0 || book.state.used_by_wages.length > 0)))
           throw recoveryError('原登记或余额已经变化，请关闭后重新核对。')
       }
@@ -51,7 +51,7 @@ export default function AnnualRecoveryReview({ employee }: { employee: number })
   async function save() {
     if (!alive() || !visible || !access.can('payroll:adjust') || !mode || !token || preparing || busy) return
     if (!period || !reason.trim() || reason.trim() === '***'
-      || (mode.kind !== 'cancel' && (!/^\d+(\.\d{1,2})?$/.test(amount) || !/[1-9]/.test(amount)))
+      || (mode.kind !== 'cancel' && (!/^\d+(\.\d{1,2})?$/.test(amount) || (mode.kind === 'receipt' && !/[1-9]/.test(amount))))
       || (mode.kind === 'register' && (!source || !basis.trim() || basis.trim() === '***'))
       || (mode.kind === 'receipt' && (!reference.trim() || reference.trim() === '***'))) {
       setFormError(recoveryError('请填写处理月份、原因和有效金额；核定需选原月份并填写核对依据，实际归还须填收款凭据。')); return
@@ -73,7 +73,7 @@ export default function AnnualRecoveryReview({ employee }: { employee: number })
   const books = hidden ? [] : data?.books ?? []
   const selected = mode && mode.kind !== 'register' ? books.find(b => b.record_id === mode.record) : undefined
   const history = books.flatMap(b => b.state.events.map(e => ({ ...e, key: `${b.record_id}:${e.id}`, original: b.state.registration.original_period })))
-  const canCancel = (b: RecoveryBook) => b.state.status === 'open' && b.state.events.length === 0 && b.state.used_by_wages.length === 0
+  const canCancel = (b: RecoveryBook) => b.state.status !== 'cancelled' && b.state.events.length === 0 && b.state.used_by_wages.length === 0
   return <Card title="年度多发款收回">
     <Alert type="info" showIcon message="请先分别核对税款和个人缴费，再核定实际需收回金额。核定不等于收款；原工资和每次处理记录保留。" />
     <Space wrap style={{ margin: '12px 0' }}>
@@ -91,7 +91,7 @@ export default function AnnualRecoveryReview({ employee }: { employee: number })
       <Table<RecoveryBook> rowKey="record_id" dataSource={books} pagination={{ pageSize: 10 }} scroll={{ x: 1050 }} locale={{ emptyText: '尚无年度收回登记' }} columns={[
         { title: '原月份', render: (_, b) => b.state.registration.original_period }, { title: '核定需收回（元）', render: (_, b) => b.state.registration.receivable_amount },
         { title: '实际已归还（元）', render: (_, b) => b.state.balance.received }, { title: '工资已扣回（元）', render: (_, b) => b.state.balance.payroll_collected },
-        { title: '剩余待收（元）', render: (_, b) => b.state.balance.remaining }, { title: '状态', render: (_, b) => <Tag>{statusText[b.state.status]}</Tag> },
+        { title: '剩余待收（元）', render: (_, b) => b.state.balance.remaining }, { title: '状态', render: (_, b) => <Tag>{b.state.status === 'settled' && b.state.registration.receivable_amount === '0.00' ? '核定无需收回' : statusText[b.state.status]}</Tag> },
         { title: '核对说明', render: (_, b) => <>{b.state.registration.verification_basis}{b.source_changed && <p>原工资或任职依据已变化，继续收款前须重新核对。</p>}</> },
         { title: '操作', render: (_, b) => <Space>
           <RoleButton permission="payroll:adjust" disabled={!data?.can_manage || busy || loading || b.source_changed || b.state.status !== 'open'} onClick={() => void start({ kind: 'receipt', record: b.record_id })}>登记年度实际归还</RoleButton>
@@ -112,7 +112,8 @@ export default function AnnualRecoveryReview({ employee }: { employee: number })
             options={(data?.candidates ?? []).filter(c => !c.already_registered).map(c => ({ value: c.source_id, label: `${c.original_period}（原多发${c.source_overpayment}元）` }))} /></label>
           <Input.TextArea aria-label="年度金额核对依据" placeholder="说明税款和个人缴费分别核对后的结果" value={basis} disabled={busy} maxLength={500} onChange={e => setBasis(e.target.value)} />
         </> : <p>原月份：{selected?.state.registration.original_period ?? '待核对'}；剩余待收：{selected?.state.balance.remaining ?? '待核对'}元。</p>}
-        {mode?.kind !== 'cancel' && <label>{mode?.kind === 'register' ? '核定需收回金额（元）' : '本次实际归还金额（元）'}<InputNumber<string> aria-label="年度收回处理金额" stringMode min="0.01" precision={2} style={{ width: '100%' }} value={amount} disabled={busy} onChange={v => setAmount(v ?? '')} /></label>}
+        {mode?.kind !== 'cancel' && <label>{mode?.kind === 'register' ? '核定需收回金额（元）' : '本次实际归还金额（元）'}<InputNumber<string> aria-label="年度收回处理金额" stringMode min={mode?.kind === 'register' ? '0' : '0.01'} precision={2} style={{ width: '100%' }} value={amount} disabled={busy} onChange={v => setAmount(v ?? '')} /></label>}
+        {mode?.kind === 'register' && <p>如已核对确实无需收回，请明确填写0元并说明依据；留空不代表0元。</p>}
         {mode?.kind === 'cancel' && <Alert type="warning" message="仅作废没有实际归还、也未用于工资的错误登记。作废不是减免，不删除原记录。" />}
         <label>处理月份<DatePicker aria-label="年度收回处理月份" picker="month" style={{ width: '100%' }} value={period} disabled={busy} onChange={setPeriod} /></label>
         <Input.TextArea aria-label="年度收回处理原因" placeholder="填写核定、实际归还或作废原因" rows={3} maxLength={500} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} />

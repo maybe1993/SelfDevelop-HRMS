@@ -42,7 +42,8 @@ def allocate(period, employee_id, available_pay, outstanding, current, recoverie
             source_ids.add(entry['source_id'])
         if state['events'] and state['events'][-1]['period'] > period:
             raise AnnualPaymentError('已有较晚月份的年度收回记录，请核对工资采用顺序')
-        if entry['effective_period'] > period or state['status'] != 'open':
+        zero_review = state['status']=='settled' and entry['receivable_amount']=='0.00'
+        if entry['effective_period'] > period or (state['status'] != 'open' and not zero_review):
             continue
         queue.append(((entry['original_period'], 1, 0, key), 'annual_recovery', state))
     remaining = available; applied = []; pending = []; annual = []

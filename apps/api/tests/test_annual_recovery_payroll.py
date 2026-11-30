@@ -255,3 +255,21 @@ async def test_waiting_payroll_lock_respects_configured_role_revocation(recovera
     async with s.factory() as db:
         rows=list((await db.scalars(select(AnnualRecoveryEvent).where(AnnualRecoveryEvent.employee_id==s.eid))).all())
         assert len(rows)==(1 if change=='none' else 0)
+
+
+@pytest.mark.asyncio
+async def test_zero_actual_recovery_is_explicit_review_and_adopted_without_collecting(recoverable):
+    s=recoverable;value=await debt(s)
+    void=dict(expected_configuration_token=value['configuration_token'],request_key='void-unadopted',action='cancel',amount='0',
+        effective_period='2026-12',reason='重新核对确实无需收回',reference='')
+    assert (await s.a.post(f'{s.recovery_path}/{s.recovery_id}/events',json=void)).status_code==201
+    await register(s,'zero-reviewed','0.00')
+    r=await trial(s,period='2026-12');assert r.status_code==200
+    d=await get_detail(s,r.json()['task_id'])
+    assert d.annual_payroll_basis['sources']['recovery']['annual_recovery_total']=='0.00'
+    assert d.annual_payroll_basis['sources']['allocation']['applied_total']=='450.00'
+    assert (await lock(s,r.json()['task_id'])).status_code==200
+    value=next(b['state'] for b in (await debt(s))['books'] if b['record_id']==s.recovery_id)
+    assert value['registration']['receivable_amount']=='0.00' and value['registration']['gross_overpayment']=='100.00'
+    assert value['balance']['received']==value['balance']['payroll_collected']=='0.00'
+    assert len(value['used_by_wages'])==1 and len(value['events'])==1

@@ -160,3 +160,17 @@ def test_two_registrations_cannot_duplicate_same_original_wage_even_if_one_settl
     cancelled = apply(first, event('void', 'cancel', '0', reference=''))
     result = allocate('2027-01', 11, '100', [], [], [cancelled, second])
     assert result['annual_recovery_total'] == '100.00'
+
+
+def test_explicit_zero_receivable_is_reviewed_not_missing_or_received():
+    state = book(amount='0.00')
+    assert state['status']=='settled' and state['balance']==dict(remaining='0.00',received='0.00',payroll_collected='0.00',cancelled='0.00')
+    assert state['registration']['gross_overpayment']=='1000.00' and state['events']==[]
+    result=allocate('2026-12',11,'100',[],[],[state])
+    assert result['annual_recovery_total']=='0.00' and result['annual_recoveries'][0]['applied']=='0.00'
+    used=apply(state,event('wage-zero','payroll_repayment','0',reference='工资2026-12'))
+    assert used['used_by_wages']==['工资2026-12']
+    with pytest.raises(AnnualPaymentError):apply(used,event('void','cancel','0',reference=''))
+    assert apply(state,event('void','cancel','0',reference=''))['status']=='cancelled'
+    with pytest.raises(AnnualPaymentError):book(amount='')
+    with pytest.raises(AnnualPaymentError):apply(state,event(value='0'))

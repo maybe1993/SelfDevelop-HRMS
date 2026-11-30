@@ -127,3 +127,22 @@ it('原月份已经登记却误标未登记，或重复核定同一来源时暂�
   vi.mocked(api.get).mockResolvedValue(duplicate as never)
   await expect(loadRecoveries(11, year)).rejects.toThrow('原年度款的登记情况不一致，请重新读取后核对。')
 })
+
+it('核定无需收回时允许明确填写0元，仍要求原月份和核对依据', async () => {
+  render(page()); await screen.findByText('税款、个人缴费已经分别核对'); const box = await dialog('核定年度需收回款')
+  fireEvent.mouseDown(within(box).getByRole('combobox', { name: '年度收回原月份' }))
+  fireEvent.click(await screen.findByText(`${year}-10（原多发150.00元）`, { selector: '.ant-select-item-option-content' }))
+  fireEvent.change(within(box).getByRole('spinbutton', { name: '年度收回处理金额' }), { target: { value: '0' } })
+  fireEvent.change(within(box).getByRole('textbox', { name: '年度金额核对依据' }), { target: { value: '税款及个人缴费分别核对，确认无需收回' } }); common(box)
+  fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/v1/payroll/annual-recoveries/11?year=${year}`, expect.objectContaining({ receivable_amount: expect.stringMatching(/^0(\.0+)?$/), verification_basis: '税款及个人缴费分别核对，确认无需收回' })))
+})
+it('明确无需收回的记录不标成已经收款，未采用前可作废重核', async () => {
+  const value = result(); const state = value.books[0].state
+  state.registration.receivable_amount = '0.00'; state.status = 'settled'
+  state.balance = { remaining: '0.00', received: '0.00', payroll_collected: '0.00', cancelled: '0.00' }
+  vi.mocked(api.get).mockResolvedValue(value as never)
+  render(page()); await screen.findByText('核定无需收回')
+  expect(screen.getByRole('button', { name: '登记年度实际归还' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '作废未采用登记' })).toBeEnabled()
+})

@@ -69,7 +69,7 @@ def _registration(value):
         source_id=value['source_id'], source_overpayment=value['source_overpayment'], original_period=value['original_period'])
     if value['gross_overpayment'] != expected['gross_overpayment']:
         raise AnnualPaymentError('原年度应发、已发与多发金额不一致，请重新核对')
-    due = money(value['receivable_amount'], '核定需收回金额', positive=True)
+    due = money(value['receivable_amount'], '核定需收回金额')
     if due > money(value['source_overpayment'], '原月份多发金额'):
         raise AnnualPaymentError('核定需收回金额超过原多发金额，税费差额请分别核对')
     if _period(value['effective_period']) <= _period(value['locked_through']):
@@ -145,7 +145,7 @@ def replay(registration, events):
     entry = _registration(registration)
     if not isinstance(events, list):
         raise AnnualPaymentError('收回历史不完整，请重新核对')
-    state = dict(registration=entry, status='open', version=0, events=[], used_by_wages=[],
+    state = dict(registration=entry, status='settled' if Decimal(entry['receivable_amount'])==0 else 'open', version=0, events=[], used_by_wages=[],
                  balance=dict(remaining=entry['receivable_amount'], received='0.00', payroll_collected='0.00', cancelled='0.00'))
     seen = set()
     for value in events:
