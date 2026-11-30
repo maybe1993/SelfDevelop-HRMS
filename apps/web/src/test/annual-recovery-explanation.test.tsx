@@ -51,7 +51,7 @@ it('员工本人打开已发工资条时，新增扣回公式显示中文且不�
   vi.spyOn(api, 'post').mockResolvedValue({} as never)
   render(<ConfigProvider locale={zhCN}><App><PortalPage user={{ user_id: 9, username: '合成员工', employee_id: 3, roles: ['custom'], permissions: ['portal:access'], field_visibility: {} }} /></App></ConfigProvider>)
   fireEvent.click(await screen.findByRole('tab', { name: '工资条' }))
-  fireEvent.click(await screen.findByRole('button', { name: '明细' }))
+  fireEvent.click(await screen.findByRole('button', { name: /明\s*细/ }))
   await screen.findByText('年度款剩余待收')
   expect(screen.getAllByText('年度多发款本期扣回').length).toBeGreaterThanOrEqual(2)
   expect(screen.queryByText('annual_overpayment_repayment')).not.toBeInTheDocument()
