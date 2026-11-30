@@ -142,7 +142,7 @@ async def protected_workflow(s,iid):
         result={}
         for model in [FlowInstance,FlowNodeInstance,FlowActionLog,ApprovalBusinessEffect]:
             predicate=model.id==iid if model is FlowInstance else model.instance_id==iid
-            rows=(await db.scalars(select(model).where(predicate).order_by(model.id))).all()
+            rows=(await db.scalars(select(model).where(predicate).order_by(*model.__table__.primary_key.columns))).all()
             result[model.__tablename__]=[{col.name:deepcopy(getattr(row,col.name)) for col in model.__table__.columns} for row in rows]
         return result
 
