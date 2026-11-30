@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "scope": "SOURCE_MATCH_ONLY",
+  "api_component": "balance-continuity-api-dd9f3fe-20261130-r1",
+  "api_image": "sha256:43c3423fb68f2f282bc37c13347c64f32f37b1179376130644c24a176ab229e6",
+  "checked_inputs": 392,
+  "not_a_new_api_test": true
+}

@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "scope": "POST_NATIVE_READ_ONLY_SERVER_RECORD_AND_ORIGINAL_DATA_PROOF",
+  "original_109_tables_603_rows_preserved": true,
+  "original_accounts_roles_passwords_preserved": true,
+  "original_locked_wage_amount_and_carry_not_rewritten": true,
+  "original_wage_source_signatures_verified": true,
+  "review_records": 3,
+  "review_order_and_effective_period_verified": true,
+  "duplicate_receipt_did_not_create_fourth_record": true,
+  "displayed_balances_match_server_replay": true,
+  "adjusted_carry_matches_ledger": true,
+  "formal_not_changed": true,
+  "no_payslip_issued": true,
+  "not_full_native_or_system_acceptance": true
+}
