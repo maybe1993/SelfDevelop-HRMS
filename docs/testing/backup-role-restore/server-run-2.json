@@ -1,0 +1,24 @@
+{
+  "status": "NEEDS-FIX",
+  "started_utc": "2026-12-01T15:16:32.123109+00:00",
+  "commit": "ce97cbddb2ed88b40870a6d0706bec8b0a9bdd90",
+  "migration_manifest_sha256": "458f56585d6d798335f32bb4df493d15ac7482be6fc8617a47ee4319b23bd4f7",
+  "api_image": "sha256:e6558ba75e2c4304cbf6bb85bb7afe512489d6f92f536af9c9db64d123cb9e46",
+  "postgres_image": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+  "checks": {
+    "internal_network_without_published_ports": true,
+    "verified_migration_files": 72,
+    "both_clusters_require_passwords": true,
+    "temporary_containers_removed": true,
+    "temporary_network_removed": true
+  },
+  "revision": "0068_salary_contract_basis",
+  "synthetic_archives": {
+    "database_bytes": 538846,
+    "database_sha256": "f93a6973615fd9640a43d755d912d73f1858105c6a02338384dc65049ada87ed",
+    "roles_bytes": 1831,
+    "roles_sha256": "21917ab0653429dd227fa4cbaaa096807061a3d2a5aae015c8c105cb3f91bf80"
+  },
+  "finished_utc": "2026-12-01T15:16:52.560188+00:00",
+  "failure": "备份账号和数据库并恢复到新集群 / 账号恢复 42501 / permission denied / ops_source_admin"
+}
