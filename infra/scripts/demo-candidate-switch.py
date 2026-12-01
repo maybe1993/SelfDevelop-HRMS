@@ -30,6 +30,10 @@ API, WEB, PG = ('mk-select-demo-' + x for x in ('api', 'web', 'pg'))
 PROXIES = ('mk-select-demo-proxy', 'mk-select-demo-direct')
 SOURCE_REVISION = '0055_annual_balance_events'
 TARGET_REVISION = '0062_personnel_approval_effects'
+DEPARTURE_REVISION = '0063_last_pay_date'
+CONTRACT_REVISION = '0065_contract_manual_change'
+CONTRACT_APPROVAL_REVISION = '0064_contract_approval_effect'
+CONTRACT_TABLES = {'contract_approval_effect', 'contract_manual_change'}
 LABEL = 'io.hrms.demo-switch'
 R2_PREPARE_SHA = '60916318fe1c2cc093ded34ada900dcfa7a6dbbab760a001a9511e62e65cd3e6'
 NEW_TABLES = {'payroll_annual_recovery', 'payroll_annual_recovery_event',
@@ -118,7 +122,7 @@ class Switch:
         if previous:
             self.previous_dir = protected(previous)
             prior = json.loads((self.previous_dir/'state.private.json').read_text())
-            require(prior['phase'] == 'ACTIVE' and prior['target_revision'] == TARGET_REVISION,
+            require(prior['phase'] == 'ACTIVE' and prior['target_revision'] in (TARGET_REVISION, DEPARTURE_REVISION),
                     '请选择当前已启用的独立实操版本')
             key = prior['key']
             require(re.fullmatch(r'mk-select-demo-next-[a-f0-9]{12}',key)
@@ -126,14 +130,24 @@ class Switch:
                         [('api','-api'),('web','-web'),('postgres','-pg'),('redis','-redis'),('network','-net')]),
                     '上一版实操服务名称不符')
             entries = prior['proxy_candidates']
-            require(set(entries) == set(PROXIES) and
-                    all(entries[n]['name'] == key+'-entry-'+str(i) for i,n in enumerate(PROXIES)),
+            # 0063 的两个入口替换的是 0062 的代理，原记录的键也因此换成了 0062 的两个名字。
+            if prior['target_revision'] == DEPARTURE_REVISION:
+                grandparent = json.loads((protected(prior['previous_dir'])/'state.private.json').read_text())
+                require(grandparent.get('target_revision') == TARGET_REVISION and
+                        re.fullmatch(r'mk-select-demo-next-[a-f0-9]{12}', grandparent['key']), '原实操入口来源不符')
+                proxy_keys = tuple(grandparent['key']+'-entry-'+str(i) for i in range(len(PROXIES)))
+            else:
+                proxy_keys = PROXIES
+            require(set(entries) == set(proxy_keys) and
+                    all(entries[n]['name'] == key+'-entry-'+str(i) for i,n in enumerate(proxy_keys)),
                     '上一版实操入口记录不符')
+            self.prior_entries = tuple(entries[n] for n in proxy_keys)
             self.previous = prior
             self.old_api, self.old_web, self.old_pg = (prior[k] for k in ('api','web','postgres'))
-            self.old_entries = tuple(entries[n]['name'] for n in PROXIES)
+            self.old_entries = tuple(spec['name'] for spec in self.prior_entries)
             self.old_network = prior['network']
-            self.source_revision, self.target_revision = TARGET_REVISION, '0063_last_pay_date'
+            self.source_revision = prior['target_revision']
+            self.target_revision = CONTRACT_REVISION if self.source_revision == DEPARTURE_REVISION else DEPARTURE_REVISION
 
     def upstream_pattern(self, kind, port):
         host = re.escape(self.old_api if kind == 'api' else self.old_web)
@@ -209,7 +223,7 @@ class Switch:
 
     def snapshot(self, *, source=False, projected=False):
         code = self.helper.SNAPSHOT_CODE
-        if projected and self.previous:
+        if projected and self.target_revision == DEPARTURE_REVISION:
             needle = '    rows=(await connection.execute'
             require(code.count(needle) == 1, '原表核对助手不符')
             code = code.replace(needle, """    if name in ('employee','lifecycle_event'):
@@ -220,7 +234,7 @@ class Switch:
      rows=(await connection.execute(text(f'SELECT (to_jsonb(t) - CAST(:col AS text))::text FROM "{name}" t'), {'col':'last_pay_date'})).scalars().all()
     else:
      rows=(await connection.execute""")
-        elif projected:
+        elif projected and self.target_revision == TARGET_REVISION:
             needle = '    rows=(await connection.execute'
             require(code.count(needle) == 1, '原表核对助手接口不符')
             code = code.replace(needle,
@@ -271,6 +285,8 @@ asyncio.run(main())'''
         api_manifest, web_manifest = (manifest(protected(evidence[k]['path'])) for k in ('api_manifest', 'web_manifest'))
         for key in ('api_manifest', 'web_manifest', 'api_tests', 'web_tests'):
             require(sha(protected(evidence[key]['path'])) == evidence[key]['sha256'], '候选来源或报告已变化：' + key)
+        if self.target_revision == CONTRACT_REVISION:
+            self.contract_upgrade_evidence(evidence, api_manifest)
         apps = application_files(api_manifest)
         require(apps and apps == application_files(web_manifest), '后台与网页不是同一份应用代码')
         require(any(n.startswith('apps/api/app/') for n in apps) and any(n.startswith('apps/web/src/') for n in apps), '应用来源不完整')
@@ -339,6 +355,49 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
                           artifact_files=web['assets'], api_tests_each_mode=api['tests_each_mode'], web_tests=web['total_tests'])
         return evidence
 
+    def contract_upgrade_evidence(self, evidence, candidate):
+        def checked(key):
+            entry = evidence.get(key)
+            require(isinstance(entry,dict) and entry.get('path') and entry.get('sha256'), '缺少合同升级核对资料：'+key)
+            path = protected(entry['path'])
+            require(sha(path) == entry['sha256'], '合同升级核对资料已变化：'+key)
+            return json.loads(path.read_text())
+
+        upgrade = checked('contract_upgrade')
+        samples = checked('contract_old_samples')
+        checked('contract_upgrade_manifest')
+        prior_manifest = manifest(protected(evidence['contract_upgrade_manifest']['path']))
+        digest = evidence['contract_upgrade_manifest']['sha256']
+        require(upgrade.get('status') == samples.get('status') == 'PASS' and
+                upgrade.get('scope') == 'FRESH_CURRENT_0063_COPY_TO_0064_AND_0065_ONLY' and
+                samples.get('scope') == 'SYNTHETIC_OLD_CONTRACTS_ON_PRIOR_VERIFIED_BACKUP_COPY' and
+                upgrade.get('source_revision') == samples.get('source_revision') == DEPARTURE_REVISION and
+                upgrade.get('target_revision') == CONTRACT_REVISION and
+                upgrade.get('source_manifest_sha256') == samples.get('source_manifest_sha256') == digest and
+                upgrade.get('target_api_image') == samples.get('image') and
+                re.fullmatch(r'sha256:[0-9a-f]{64}', str(samples.get('image'))) and
+                upgrade.get('backup_sha256') == samples.get('source_archive_sha256') and
+                re.fullmatch(r'[0-9a-f]{64}', str(samples.get('source_archive_sha256'))),
+                '合同升级核对报告与旧合同样本不是同一受测来源')
+        for field in ('backup_created_in_this_run','intermediate_0064_checked','copy_upgrade_passed',
+                      'original_fields_rows_constraints_indexes_and_payroll_preserved','both_new_tables_empty',
+                      'approval_history_sources_and_once_per_instance_verified','manual_history_retention_verified',
+                      'source_rows_fields_and_running_containers_unchanged','source_read_connections_cleared',
+                      'temporary_resources_cleaned','source_manifest_unchanged'):
+            require(upgrade.get(field) is True, '合同升级副本核对不完整：'+field)
+        require(upgrade.get('annual_history',{}).get('signatures_valid') is True and
+                upgrade.get('contract_lookup_indexes_checked') == 3, '合同升级的原工资或查询设置尚未核对')
+        for field in (CONTRACT_APPROVAL_REVISION+'_preserved', CONTRACT_REVISION+'_preserved',
+                      'all_original_contract_fields_preserved','both_new_tables_empty',
+                      'temporary_containers_removed','temporary_networks_removed'):
+            require(samples.get(field) is True, '非空旧合同检查不完整：'+field)
+        require(samples.get('old_contracts_checked',0) > 0 and samples.get('terminated',0)>0 and
+                samples.get('open_ended',0)>0, '需有实际核对过的已解除和无固定期限旧合同')
+        for revision in (CONTRACT_APPROVAL_REVISION, CONTRACT_REVISION):
+            name = 'apps/api/alembic/versions/'+revision+'.py'
+            require(name in prior_manifest['files'] and candidate['files'].get(name) == prior_manifest['files'][name],
+                    '本次合同升级程序与已核对版本不同')
+
     def original_state(self, redis_name):
         self.step('核对原独立实操容器、代理配置和端口')
         names = (self.old_api, self.old_web, self.old_pg, redis_name, *self.old_entries)
@@ -347,7 +406,7 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         if self.previous:
             require(redis_name == self.previous['redis'], '原实操缓存不同')
             for number,name in enumerate(self.old_entries):
-                spec = self.previous['proxy_candidates'][PROXIES[number]]
+                spec = self.prior_entries[number]
                 require(original[name]['Id'] == spec['id'] and original[name]['Image'] == spec['image'],
                         '原入口身份发生变化')
             for k in ('api','web','redis','postgres'):
@@ -477,10 +536,33 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
                 stdin=stream,stdout=self.log,stderr=self.log,check=True,timeout=180)
         self.equal(before,self.snapshot())
         self.step('仅升级新副本，核对原资料和年度签名')
-        self.probe(self.state['api_image'], "import subprocess,json;subprocess.run(['alembic','upgrade','"+self.target_revision+"'],check=True,stdout=subprocess.DEVNULL);print('{}')",
-            network=self.state['network'],env=candidate_file)
-        revision = self.docker('exec',self.state['postgres'],'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
-        require(revision == self.target_revision, '副本版本不符')
+        if self.target_revision == CONTRACT_REVISION:
+            self.upgrade_copy(CONTRACT_APPROVAL_REVISION, candidate_file)
+            self.check_contract_copy(before, self.snapshot(), intermediate=True)
+            self.upgrade_copy(CONTRACT_REVISION, candidate_file)
+            self.check_contract_copy(before, self.snapshot(), intermediate=False)
+            self.state['contract_copy_and_new_tables_checked'] = True
+        else:
+            self.upgrade_copy(self.target_revision, candidate_file)
+            self.check_previous_copy(before)
+        require(self.annual_history(self.state['api_image'],self.state['network'],candidate_file) == original_history, '原年度工资与签名核对未通过')
+        self.step('启动无外部端口的候选后台网页与独立缓存')
+        self.create(self.state['redis'],self.state['original'][redis_name]['Image'],network=self.state['network'],env=redis_file,
+            aliases=('candidate-cache',),memory='128m',command=('sh','-ec','exec redis-server --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --requirepass "$REDIS_PASSWORD"'))
+        self.create(self.state['api'],self.state['api_image'],network=self.state['network'],env=candidate_file,cpu='.5',memory='768m')
+        self.create(self.state['web'],self.state['web_image'],network=self.state['network'],cpu='.125',memory='128m')
+        self.ready(self.state['api'],self.state['web'])
+        self.source_unchanged()
+        self.state['candidate_ids'] = {k:self.inspect(self.state[k])['Id'] for k in ('api','web','postgres','redis')}
+        self.store('READY_FOR_REVIEW')
+
+    def upgrade_copy(self, revision, env_file):
+        self.probe(self.state['api_image'], "import subprocess,json;subprocess.run(['alembic','upgrade',"+repr(revision)+"],check=True,stdout=subprocess.DEVNULL);print('{}')",
+                   network=self.state['network'],env=env_file)
+        actual = self.docker('exec',self.state['postgres'],'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
+        require(actual == revision, '副本版本不符')
+
+    def check_previous_copy(self, before):
         after = self.snapshot(projected=True)
         new_tables = set() if self.previous else NEW_TABLES
         if self.previous:
@@ -511,16 +593,53 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             require(len(added) == 1 and ('UNIQUE (employee_id, year, id)' in added[0][2] if section == 'constraints' else '(employee_id, year, id)' in added[0][2]), '新增年度计划归属约束不符')
             after[section] = [row for row in after[section] if row not in added]
         self.equal(before,after)
-        require(self.annual_history(self.state['api_image'],self.state['network'],candidate_file) == original_history, '原年度工资与签名核对未通过')
-        self.step('启动无外部端口的候选后台网页与独立缓存')
-        self.create(self.state['redis'],self.state['original'][redis_name]['Image'],network=self.state['network'],env=redis_file,
-            aliases=('candidate-cache',),memory='128m',command=('sh','-ec','exec redis-server --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --requirepass "$REDIS_PASSWORD"'))
-        self.create(self.state['api'],self.state['api_image'],network=self.state['network'],env=candidate_file,cpu='.5',memory='768m')
-        self.create(self.state['web'],self.state['web_image'],network=self.state['network'],cpu='.125',memory='128m')
-        self.ready(self.state['api'],self.state['web'])
-        self.source_unchanged()
-        self.state['candidate_ids'] = {k:self.inspect(self.state[k])['Id'] for k in ('api','web','postgres','redis')}
-        self.store('READY_FOR_REVIEW')
+
+    def check_contract_copy(self, before, after, *, intermediate):
+        approval = 'contract_approval_effect'
+        manual = 'contract_manual_change'
+        added = {approval} if intermediate else CONTRACT_TABLES
+        require(set(after['tables']) == set(before['tables'])|added and not set(before['tables']) & added,
+                '合同升级新增表范围不符')
+        require(all(after['tables'][name]['count']==0 for name in added), '新增合同办理记录应为空')
+        original_tables = {k:v for k,v in after['tables'].items() if k not in added}
+        prior, current = before['tables']['alembic_version'], original_tables['alembic_version']
+        require(prior['columns']==current['columns'] and prior['count']==current['count']==1, '迁移标记结构或数量变化')
+        original_tables['alembic_version'] = prior
+        comparison = {**after, 'tables':original_tables}
+        for part in ('constraints','indexes'):
+            comparison[part] = [r for r in after[part] if r[0] not in added]
+        self.equal(before,comparison)
+        expected_columns = {
+            approval:[('instance_id','integer','NO'),('employee_id','integer','NO'),('operation','character varying','NO'),
+                      ('source_contract_id','integer','YES'),('result_contract_id','integer','NO'),
+                      ('source_signature','character varying','NO'),('before_terms','json','YES'),('after_terms','json','NO'),
+                      ('created_at','timestamp with time zone','NO')],
+            manual:[('id','integer','NO'),('contract_id','integer','NO'),('operator_id','integer','NO'),
+                    ('before_terms','json','NO'),('after_terms','json','NO'),('created_at','timestamp with time zone','NO')],
+        }
+        constraints = {}
+        for table in added:
+            require([tuple(row[:3]) for row in after['tables'][table]['columns']] == expected_columns[table],
+                    '新增合同办理字段或必填范围不符：'+table)
+            constraints[table] = [self.helper.canonical_constraint(r[2]) for r in after['constraints'] if r[0]==table]
+        require(len(constraints[approval])==6 and 'PRIMARY KEY (instance_id)' in constraints[approval],
+                '同一份审批应只留一条办理记录')
+        references = [(approval,'instance_id','flow_instance'),(approval,'employee_id','employee'),
+                      (approval,'source_contract_id','contract'),(approval,'result_contract_id','contract')]
+        if not intermediate:
+            require(len(constraints[manual])==3 and 'PRIMARY KEY (id)' in constraints[manual], '手工办理历史编号不符')
+            references.extend([(manual,'contract_id','contract'),(manual,'operator_id','app_user')])
+        for table,field,target in references:
+            require(f'FOREIGN KEY ({field}) REFERENCES {target}(id) ON DELETE RESTRICT' in constraints[table],
+                    '合同办理历史的来源和留存设置不符')
+        kind = next((c for c in constraints[approval] if c.startswith('CHECK')), '')
+        require(re.findall(r"'([^']*)'",kind)==['sign','renew','amend','terminate'], '合同办理类型约束不符')
+        if not intermediate:
+            indexes = {(table,name):definition for table,name,definition in after['indexes']}
+            for table,idx,column in ((manual,'ix_contract_manual_change_contract_id','contract_id'),
+                                     (approval,'ix_contract_approval_effect_source','source_contract_id'),
+                                     (approval,'ix_contract_approval_effect_result','result_contract_id')):
+                require(indexes.get((table,idx),'').endswith(' USING btree ('+column+')'),'合同办理查找设置不符')
 
     def check_original_proxies(self):
         for name in self.old_entries:
@@ -551,7 +670,7 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             config_source = Path(mounts['/etc/nginx/conf.d/default.conf']['Source']).resolve()
             expected = DEMO/('nginx.conf' if number == 0 else 'nginx-direct-restricted.conf')
             if self.previous:
-                spec = self.previous['proxy_candidates'][PROXIES[number]]
+                spec = self.prior_entries[number]
                 expected = self.previous_dir/('proxy-'+str(number)+'.private.conf')
                 require(sha(expected) == spec['file_sha256'], '上一版实操代理配置发生变化')
             require(control == DEMO/'control' and config_source == expected, '原代理文件不属于已核对的实操目录')
@@ -663,6 +782,11 @@ asyncio.run(main())""".replace('ADDRESS',repr(address))
         self.helper_module(); self.verify_evidence(); self.source_unchanged()
         self.ready(self.state['api'],self.state['web'])
         require(sha(self.output/'fresh-demo.dump') == self.state['backup_sha256'], '本次新备份已变化')
+        if self.target_revision == CONTRACT_REVISION:
+            require(self.state.get('script_sha256') == sha(__file__) and self.state.get('contract_copy_and_new_tables_checked') is True,
+                    '请使用完成合同资料核对时的工具和候选副本')
+            baseline = json.loads((self.output/'source-fingerprints.private.json').read_text())
+            self.check_contract_copy(baseline, self.snapshot(), intermediate=False)
         self.prepare_proxy_copies()
         self.source_unchanged()
         self.store('CUTOVER_STARTED')
@@ -708,6 +832,10 @@ asyncio.run(main())""".replace('ADDRESS',repr(address))
                     and info['HostConfig'] == old['HostConfig'] and info['NetworkSettings']['Networks'].keys() == old['NetworkSettings']['Networks'].keys(), '原容器或网络配置变化')
             self.docker('start',*self.old_entries)
             self.check_original_proxies(); self.external_ready()
+            if self.target_revision == CONTRACT_REVISION:
+                homepage = self.run(['curl','-fsS','--max-time','5','http://127.0.0.1:18091/'])
+                require(hashlib.sha256(homepage).hexdigest() == self.previous['artifact_files']['index.html'],
+                        '回退后的实操首页与保留的0063版本不同')
             # 原后台网页从未停止；候选资料保留在原副本卷，不自动混回原库。
             self.docker('stop',*[self.state['candidate_ids'][k] for k in ('api','web','postgres','redis')])
             self.store('ROLLED_BACK')
@@ -742,6 +870,7 @@ asyncio.run(main())""".replace('ADDRESS',repr(address))
         phase = self.state.get('phase','PREPARE_FAILED')
         return {'status':phase,'scope':'ISOLATED_DEMO_18091_ONLY','target_revision':self.target_revision,
             'api_image':self.state.get('api_image'),'web_image':self.state.get('web_image'),
+            'source_revision':self.source_revision,'contract_copy_and_new_tables_checked':self.state.get('contract_copy_and_new_tables_checked'),
             'backup_sha256':self.state.get('backup_sha256'),'api_tests_each_mode':self.state.get('api_tests_each_mode'),
             'web_tests':self.state.get('web_tests'),'original_containers_and_database_retained':True,
             'no_formal_operations':True,'no_additional_published_endpoints':True,
@@ -764,7 +893,7 @@ def main():
     parser.add_argument('--execute',action='store_true',help='审阅后由主负责人在服务器显式执行')
     parser.add_argument('--evidence',help='prepare必填：去敏候选输入JSON，含来源、镜像和实际专项报告')
     parser.add_argument('--evidence-sha256',help='prepare必填：独立核定的输入JSON摘要')
-    parser.add_argument('--previous-state',help='从已启用的0062实操库准备新版时，指定它的原发布目录')
+    parser.add_argument('--previous-state',help='从正在使用的0062或0063实操库准备新版时，指定它的原发布目录')
     parser.add_argument('--source-redis',help='prepare必填：当前mk-select-demo-前缀Redis容器名，不能猜测')
     args = parser.parse_args()
     if not args.execute:
