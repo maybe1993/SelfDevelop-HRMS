@@ -93,6 +93,22 @@ PAYROLL_MANAGEMENT_TARGET_PATTERNS = (
     ('POST', re.compile(r'/api/v1/payroll/details/[1-9][0-9]*/payslip')),
     ('POST', re.compile(r'/api/v1/payroll/tasks/[1-9][0-9]*/issue-payslips')),
 )
+RBAC_MANAGEMENT_FIXED_TARGETS = {
+    ('POST', '/api/v1/rbac/roles'),
+    ('POST', '/api/v1/rbac/users'),
+    ('POST', '/api/v1/rbac/users/match-employees'),
+}
+RBAC_MANAGEMENT_TARGET_PATTERNS = (
+    ('PATCH', re.compile(r'/api/v1/rbac/roles/[1-9][0-9]*')),
+    ('POST', re.compile(r'/api/v1/rbac/roles/[1-9][0-9]*/permissions')),
+    ('PATCH', re.compile(r'/api/v1/rbac/users/[1-9][0-9]*')),
+)
+
+
+def _rbac_management_target(identity):
+    method, path = identity
+    return (identity in RBAC_MANAGEMENT_FIXED_TARGETS or any(method == expected and pattern.fullmatch(path)
+            for expected, pattern in RBAC_MANAGEMENT_TARGET_PATTERNS))
 
 
 def _supported_target(identity):
@@ -102,6 +118,7 @@ def _supported_target(identity):
             or identity in FOUR_SETTINGS_FIXED_TARGETS
             or identity in LEAVE_OVERTIME_FIXED_TARGETS
             or identity in PAYROLL_MANAGEMENT_FIXED_TARGETS
+            or _rbac_management_target(identity)
             or any(method == expected and pattern.fullmatch(path)
                    for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS + PAYROLL_MANAGEMENT_TARGET_PATTERNS))
 
@@ -116,7 +133,7 @@ def register_trusted_override(client, override):
 
 def install_trusted_attendance_requests(client, monkeypatch):
     """并发请求独立持有标记；仅接受夹具逐一明确登记的身份闭包。"""
-    from app.api import attendance_schedule, attendance_settings, payroll, rule_versions, scheduling
+    from app.api import attendance_schedule, attendance_settings, payroll, rbac, rule_versions, scheduling
 
     live = {}
     registered = set()
@@ -127,11 +144,21 @@ def install_trusted_attendance_requests(client, monkeypatch):
     async def dispatch(request, db, **kwargs):
         identity = (request.method.upper(), request.url.path)
         token = request.headers.get(HEADER)
-        if (_supported_target(identity) and 'session_id' not in request.cookies
+        if (_supported_target(identity) and not _rbac_management_target(identity)
+                and 'session_id' not in request.cookies
                 and live.get(token) == identity
                 and any(app.dependency_overrides.get(get_current_principal) is fn for fn in registered)):
             return None
         # 永远委托核心原函数，不把另一个请求的临时替代当作原认证。
+        return await real_current_login(request, db, **kwargs)
+
+    async def rbac_dispatch(request, db, **kwargs):
+        identity = (request.method.upper(), request.url.path)
+        token = request.headers.get(HEADER)
+        if (_rbac_management_target(identity) and 'session_id' not in request.cookies
+                and live.get(token) == identity
+                and any(app.dependency_overrides.get(get_current_principal) is fn for fn in registered)):
+            return None
         return await real_current_login(request, db, **kwargs)
 
     monkeypatch.setattr(attendance_schedule, 'current_login', dispatch, raising=False)
@@ -139,6 +166,7 @@ def install_trusted_attendance_requests(client, monkeypatch):
     monkeypatch.setattr(scheduling, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(rule_versions, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(payroll, 'current_login', dispatch, raising=False)
+    monkeypatch.setattr(rbac, 'current_login', rbac_dispatch, raising=False)
 
     async def request(method, url, **kwargs):
         identity = (method.upper(), URL(str(url)).path)

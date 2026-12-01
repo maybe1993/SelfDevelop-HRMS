@@ -131,14 +131,21 @@ async def test_new_account_role_changes_and_disabled_role_revoke_real_login(samp
     me=await login();assert not me['is_super'] and not me['data_scope_unrestricted'] and set(me['permissions'])=={'employee:read','insurance:read'}
     r=await s.client.get('/api/v1/employees');assert {v['id'] for v in r.json()['items']}=={s.people[i].id for i in [0,1]}
     assert (await s.client.put(f'/api/v1/hr/employees/{s.people[0].id}/profile',json={'phone':'13800000000'})).status_code == 403
-    app.dependency_overrides[get_current_principal]=lambda:Principal(1,'isolated-admin',None,is_super=True)
+    from tests.trusted_attendance_client import register_trusted_override
+    def configured_role_admin():
+        return Principal(1,'isolated-admin',None,is_super=True)
+    register_trusted_override(s.client, configured_role_admin)
+    app.dependency_overrides[get_current_principal]=configured_role_admin
     assert (await patch_role(s.client, extra, {'status':'disabled'})).status_code==200
     app.dependency_overrides.pop(get_current_principal)
     assert (await s.client.get('/api/v1/employees')).status_code==401
     me=await login();assert me['permissions']==['employee:read']
     assert {v['id'] for v in (await s.client.get('/api/v1/employees')).json()['items']}=={s.people[0].id}
     assert (await s.client.get('/api/v1/insurance/enrollments')).status_code==403
-    app.dependency_overrides[get_current_principal]=lambda:Principal(1,'isolated-admin',None,is_super=True)
+    def configured_user_admin():
+        return Principal(1,'isolated-admin',None,is_super=True)
+    register_trusted_override(s.client, configured_user_admin)
+    app.dependency_overrides[get_current_principal]=configured_user_admin
     assert (await patch_user(s.client, user.id, {'role_ids':[]})).status_code==200
     app.dependency_overrides.pop(get_current_principal)
     assert (await s.client.get('/api/v1/employees')).status_code==401
