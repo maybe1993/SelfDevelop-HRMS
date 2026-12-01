@@ -294,3 +294,24 @@ async def test_old_generic_salary_request_has_no_effect_on_pay(salary_case):
     assert original['salary_adjust_effect'] is None
     same(await profiles(s), before)
     same(await old_wages(s), wages)
+
+
+@pytest.mark.asyncio
+@visible_salary
+async def test_employee_receives_same_submission_notice_for_equal_and_changed_test_salary(salary_case):
+    s = salary_case
+    original = await profiles(s)
+    assert len(original) == 1 and next(iter(original.values()))['monthly_salary'] == Decimal('100000')
+    wages = await old_wages(s)
+    notices = []
+    for amount in ('100000', '104000'):
+        submitted = await submit(s, {**await basis(s), 'new_amount': amount})
+        assert submitted.status_code == 201
+        response = submitted.json()
+        assert response['status'] == 'pending'
+        notices.append(response['message'])
+        cancel = await s.tf_worker.post(f"/api/v1/my/requests/{response['instance_id']}/withdraw", json={'comment':'取消本次申请'})
+        assert cancel.status_code == 200
+    assert notices[0] == notices[1]
+    same(await profiles(s), original)
+    same(await old_wages(s), wages)
