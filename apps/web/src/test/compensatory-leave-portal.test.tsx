@@ -51,3 +51,21 @@ it('只根据已核对的结果说明同一段加班如何补偿',()=>{
   expect(overtimeCompensationText({state:'verified',pay_mode:'both'},60)).toBe('补偿方式待核对')
   expect(overtimeCompensationText(undefined,60,true)).toBe('考勤待重算')
 })
+
+it('从调休快捷入口发起需要证明的假别也须先上传原件', async () => {
+  const file = new File(['12345'], '调休证明.png', {type:'image/png'})
+  const id = 'aa771100-3300-4400-8800-000000000011'
+  vi.spyOn(api,'upload').mockResolvedValue({id,filename:file.name,media_type:file.type,size_bytes:file.size})
+  vi.spyOn(portalApi,'compLeaveTypes').mockImplementation(async date=>({on_date:date??'2026-12-01',
+    items:[{id:8,key:'company_rest',name:'调休假',balance_unit:'hour',require_proof:true,
+      remaining_amount:5,allow_overdraft:false,overdraft_limit:0,balance_step:.5}]}))
+  await open();fill('开始日期',day);fill('结束日期',day);fill('开始时间','10:00');fill('结束时间','10:30')
+  await screen.findByText(day+' 可用余额（含历年未到期部分）')
+  fireEvent.click(screen.getByRole('button',{name:/^提\s*交$/}))
+  await screen.findByText('请先上传这次请假的证明。')
+  expect(portalApi.createRequest).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('选择请假证明'),{target:{files:[file]}})
+  await screen.findByText('已上传：调休证明.png');fireEvent.click(screen.getByRole('button',{name:/^提\s*交$/}))
+  await waitFor(()=>expect(portalApi.createRequest).toHaveBeenCalledWith(expect.objectContaining({request_type:'leave',
+    detail:{leave_type:'company_rest',start_date:day,end_date:day,start_time:'10:00',end_time:'10:30',proof_id:id}})))
+})
