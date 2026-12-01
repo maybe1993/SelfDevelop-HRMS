@@ -299,7 +299,7 @@ class LeaveRecord(Base, TimestampMixin):
     employee_id: Mapped[int] = mapped_column(
         ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
     )
-    leave_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    leave_type: Mapped[str] = mapped_column(String(24), nullable=False)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     # 当日时段（分钟，相对 00:00），支持半天假：上午 0-720 / 下午 720-1440

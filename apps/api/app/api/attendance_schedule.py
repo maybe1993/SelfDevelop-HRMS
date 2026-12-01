@@ -627,6 +627,9 @@ async def create_leave_type(
     from app.services.exempt_execution import protect_catalog as protect_source
     try:await protect_source(db)
     except ValueError as exc:raise NotFound(str(exc)) from None
+    if payload.special_kind == 'compensatory':
+        from app.services.comp_credit import ensure_new_comp_type
+        await ensure_new_comp_type(db, payload.is_public_rest)
     exists = (
         await db.execute(select(LeaveType).where(LeaveType.key == payload.key))
     ).scalar_one_or_none()
@@ -670,6 +673,9 @@ async def update_leave_type(
     row = await db.get(LeaveType, type_id)
     if row is None:
         raise NotFound("假期类型不存在")
+    if row.status == 'active' and payload.special_kind == 'compensatory' and row.special_kind != 'compensatory':
+        from app.services.comp_credit import ensure_new_comp_type
+        await ensure_new_comp_type(db, payload.is_public_rest)
     if row.status=='active' and row.name!=payload.name:
         from app.services.exempt_execution import protect_catalog as protect_source
         try:await protect_source(db)
@@ -731,6 +737,12 @@ async def delete_leave_type(
             select(func.count(LeaveRecord.id)).where(LeaveRecord.leave_type == row.key)
         )
     ).scalar_one()
+    quota_exists = await db.scalar(select(LeaveQuota.id).where(LeaveQuota.leave_type == row.key).limit(1))
+    if quota_exists and not in_use:
+        row.status = 'disabled'
+        await _recheck_schedule_access(request, db, principal, [])
+        await db.commit()
+        return {'id': row.id, 'message': f'“{row.name}”已停用，原额度记录保留。'}
     if in_use:
         row.status = "disabled"
         await _recheck_schedule_access(request, db, principal, [])
@@ -841,6 +853,16 @@ async def list_leave_quotas(
     employee_names = dict((await db.execute(select(Employee.id, Employee.name).where(
         Employee.id.in_([r.employee_id for r in rows])))).all())
     return {"items": [{**_leave_quota_row_out(r, name_map), "employee_name": employee_names.get(r.employee_id)} for r in rows]}
+
+
+@router.get('/attendance/leave-quotas/{quota_id}/overtime-credits')
+async def overtime_quota_history(quota_id: int, db: DbSession, principal: CurrentPrincipal):
+    if not principal.has_permission('leave:read'):
+        raise Forbidden('leave:read')
+    access = await employee_access(db, principal)
+    quota = await access.record(db, LeaveQuota, quota_id, '额度不存在或无权查看')
+    from app.services.comp_credit import history
+    return {'items': await history(db, quota.id)}
 
 
 class QuotaReviewRequest(BaseModel):

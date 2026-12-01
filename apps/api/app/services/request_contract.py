@@ -38,7 +38,7 @@ def minute(value,end=False):
     return t.hour*60+t.minute
 
 class LeaveDetail(DateRange):
-    leave_type: Literal['sick','personal','annual','marriage','maternity','paternity','bereavement','injury']
+    leave_type: str = Field(min_length=1, max_length=24, pattern=r'^[a-z][a-z0-9_]*$')
     days: Decimal=Field(default=Decimal('1'),gt=0,le=366)
     start_time: str='00:00'
     end_time: str='24:00'

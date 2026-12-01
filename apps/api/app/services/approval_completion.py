@@ -106,6 +106,9 @@ async def finish_advance(db, inst, result, *, salary_approver_id=None):
         pending = (await db.execute(select(FlowNodeInstance.id).where(FlowNodeInstance.instance_id == inst.id, FlowNodeInstance.status == 'pending'))).first()
         if pending:
             return
+        if inst.business_type == 'compensatory':
+            from app.services.comp_credit import LEGACY_APPLICATION
+            raise CompletionError(LEGACY_APPLICATION)
         if inst.business_type == 'leave':
             await complete_leave(db, inst)
         elif inst.business_type == 'overtime':

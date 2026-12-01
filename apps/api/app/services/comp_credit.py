@@ -1,0 +1,126 @@
+"""同一员工和排班日期的调休按日报差额登记，不重复转入。"""
+from decimal import Decimal, InvalidOperation
+
+from sqlalchemy import select
+
+from app.models.attendance import LeaveType
+from app.models.comp_credit import OvertimeLeaveCredit as Credit
+
+
+LEGACY_APPLICATION = '旧调休申请只有日期和小时数。请在员工中心重新选择“调休”，填写假别和起止时间。'
+
+
+async def active_type(db):
+    candidates = (await db.scalars(select(LeaveType).where(
+        LeaveType.status == 'active', LeaveType.special_kind == 'compensatory',
+        LeaveType.is_public_rest.is_(False)).order_by(LeaveType.id).limit(2))).all()
+    if len(candidates) > 1:
+        raise ValueError('有多项启用的调休假别，请由 HR 核对并保留一项。原余额和历史申请仍保留。')
+    return candidates[0] if candidates else None
+
+
+async def ensure_new_comp_type(db, public_rest):
+    from app.api.auth import ApiError
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
+    if public_rest:
+        raise ApiError('COMP_LEAVE_TYPE_CONFLICT', '调休需要提交申请，不能同时设为排班公休。', status=409)
+    existing = await db.scalar(select(LeaveType.id).where(LeaveType.status == 'active',
+                               LeaveType.special_kind == 'compensatory').limit(1))
+    if existing:
+        raise ApiError('COMP_LEAVE_TYPE_CONFLICT', '已有启用的调休假别，请核对原假别。', status=409)
+
+
+def credited_minutes(basis):
+    if not basis or basis.get('pay_mode', 'ot_pay') == 'ot_pay':
+        return Decimal(0)
+    if basis.get('pay_mode') != 'compensatory':
+        raise ValueError('加班补偿方式无法确认，请核对加班规则。')
+    minutes = basis.get('effective_minutes')
+    try:
+        ratio = Decimal(str(basis['compensatory_ratio']))
+    except (KeyError, InvalidOperation, ValueError):
+        raise ValueError('调休换算比例无法确认，请核对加班规则。') from None
+    if (type(minutes) is not int or not 0 <= minutes <= 1440
+            or not ratio.is_finite() or ratio <= 0 or ratio > 10 or ratio != ratio.quantize(Decimal('.01'))):
+        raise ValueError('加班分钟或调休比例超出可办理范围，请核对日报。')
+    return Decimal(minutes) * ratio
+
+
+async def history(db, quota_id):
+    events = (await db.scalars(select(Credit).where(Credit.quota_id == quota_id)
+                               .order_by(Credit.work_date.desc(), Credit.id.desc()))).all()
+    return [dict(id=e.id, work_date=e.work_date.isoformat(), changed_minutes=str(e.change_minutes),
+                 credited_minutes=str(e.credited_minutes), actor_id=e.actor_id, created_at=e.created_at.isoformat(),
+                 rule_name=(e.overtime_basis or {}).get('name'), rule_version=(e.overtime_basis or {}).get('version'),
+                 effective_minutes=(e.overtime_basis or {}).get('effective_minutes'),
+                 compensatory_ratio=(e.overtime_basis or {}).get('compensatory_ratio'))
+            for e in events]
+
+
+def ledger_days(minutes):
+    from decimal import ROUND_HALF_UP
+    return (minutes / Decimal(480)).quantize(Decimal('.000001'), rounding=ROUND_HALF_UP)
+
+
+async def quota_for_year(db, employee_id, kind, year):
+    from app.models.attendance import LeaveQuota
+    row = await db.scalar(select(LeaveQuota).where(LeaveQuota.employee_id == employee_id,
+        LeaveQuota.leave_type == kind.key, LeaveQuota.year == year).with_for_update())
+    if row is None:
+        row = LeaveQuota(employee_id=employee_id, leave_type=kind.key, year=year,
+                         granted_days=0, reserved_days=0, used_days=0, source='overtime')
+        db.add(row)
+        await db.flush()
+    return row
+
+
+async def sync_daily_credits(db, results, actor_id):
+    """重算已锁好员工及来源；由调用方将日报、额度和经办记录一起提交。"""
+    from collections import defaultdict
+    from sqlalchemy import func
+    from app.models.attendance import LeaveQuota
+    if not results:
+        return
+    ids = {person for person, day, basis in results}
+    dates = [day for person, day, basis in results]
+    query = select(Credit).where(Credit.employee_id.in_(ids), Credit.work_date.between(min(dates), max(dates)))
+    latest = {(row.employee_id, row.work_date):row for row in
+              (await db.scalars(query.order_by(Credit.id))).all()}
+    active = None
+    totals = defaultdict(Decimal)
+    affected = {}
+    records = []
+    for employee_id, day, basis in results:
+        before = latest.get((employee_id, day))
+        desired = credited_minutes(basis)
+        if not desired and (before is None or before.credited_minutes == 0):
+            continue
+        if before and before.credited_minutes == desired and before.overtime_basis == basis:
+            continue
+        if desired:
+            if active is None:
+                active = await active_type(db)
+            if active is None or active.id != basis.get('comp_leave_type_id'):
+                raise ValueError('日报指定的调休假别已变化，请核对假别和加班规则后重新计算。')
+            quota = await quota_for_year(db, employee_id, active, day.year)
+        else:
+            quota = await db.get(LeaveQuota, before.quota_id, with_for_update=True)
+        if before and before.credited_minutes and before.quota_id != quota.id:
+            raise ValueError('原调休已记入另一份额度，请 HR 核对两份记录后重新办理。')
+        change = desired - (before.credited_minutes if before else 0)
+        totals[quota.id] += change
+        affected[quota.id] = quota
+        records.append(Credit(employee_id=employee_id, work_date=day, previous_id=before.id if before else None,
+                              quota_id=quota.id, credited_minutes=desired, change_minutes=change,
+                              overtime_basis=basis, actor_id=actor_id))
+    if not records:
+        return
+    previous = dict((await db.execute(select(Credit.quota_id, func.sum(Credit.change_minutes)).where(
+        Credit.quota_id.in_(affected)).group_by(Credit.quota_id))).all())
+    for key, quota in affected.items():
+        prior_minutes = previous.get(key, Decimal(0))
+        # 先合计全部精确分钟再换算，零头保留，避免每一天单独换算导致长期累积误差。
+        quota.granted_days += ledger_days(prior_minutes + totals[key]) - ledger_days(prior_minutes)
+    db.add_all(records)
+    await db.flush()

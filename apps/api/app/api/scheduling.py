@@ -575,6 +575,12 @@ async def recalculate(
             except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound(f'{day}公出出勤待核对：{exc}。本次整批未重算') from None
             calculations.append((emp, day, shift_row, result, ot_basis, assignment_basis, selection,public_result,public_basis))
 
+    from app.services.comp_credit import sync_daily_credits
+    try:
+        await sync_daily_credits(db, [(emp.id, day, basis) for emp, day, _, _, basis, *_ in calculations], principal.user_id)
+    except ValueError as exc:
+        raise NotFound(f'调休转入需核对：{exc} 本次整批未重算。') from None
+
     for emp, day, shift_row, result, ot_basis, assignment_basis, selection,public_result,public_basis in calculations:
         from app.services.exempt_attendance_result import calculate as exempt_calculate
         exempt_result,exempt_basis=exempt_calculate(result,exempt_results.get((emp.id,day)))
