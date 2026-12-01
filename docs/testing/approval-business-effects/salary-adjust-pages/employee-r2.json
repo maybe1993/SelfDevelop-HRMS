@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SALARY_ADJUSTMENT_APPLICATION_AND_HISTORY",
+  "candidate": "parallel-payroll-web-fbd58d1-20261201-salary-adjust-r2",
+  "completed_files": {
+    "src/test/salary-adjust-request.test.tsx": 7
+  },
+  "total_tests": 7,
+  "builder_image": "sha256:8d80c19cfd90a96d4636bef93f94c3bfbba2500dff2012afeb120bf03abe4507",
+  "runtime_image": "sha256:8079dccf9cb1dfe0d8d3f344025aa7893d250a09a8588ae24dee5747e9f1b788",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-N2gWWqC7.js": "808de4dd1409fc07810b6a629263f30a56e3979129dfe35ea4acdb69d0b1c883",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "a06d8e3a6b16c95f0d356281ab7ed698b1e24b6b92d883ee5176004b7359fa96"
+  },
+  "source_files": 770,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
