@@ -1,6 +1,8 @@
-# 逐月原工资的原件位置：页面检查准备
+# 逐月原工资的原件位置
 
-状态：`PREPARED_NOT_RUN`。网页基座为 `bc53b5511edc4fca08eadeca7ad59690960ca9ba`。本次只准备页面、正常操作检查和静态核对，没有运行本地构建、测试或服务，没有操作服务器或Safari。接口由主任务合入同一候选后统一检查，不单独宣称本功能已发布。
+服务器页面检查已完成，4 个文件共 42 项通过，发布所用的 5 份网页文件均已核对。首轮检查有 8 项通过，1 项误把月份选择框和外层标签同时选中。修正检查的定位后复验通过。[服务器页面结果](server-verification.json)
+
+以下为首次准备时的记录。网页基座为 `bc53b5511edc4fca08eadeca7ad59690960ca9ba`。本次只准备页面、正常操作检查和静态核对，没有运行本地构建、测试或服务，没有操作服务器或Safari。接口由主任务合入同一候选后统一检查，不单独宣称本功能已发布。
 
 已与接口负责人按实际 `apps/api/app/api/legacy_payroll_document_links.py` 对齐：读取 `GET /api/v1/hr/employees/{employee_id}/legacy-payroll-document-links?year=...&month=...&page=...&page_size=20`（月份可省，返回 `month: null`）；登记 `POST` 同一路径并带 `year`。接口提交号以主任务最终合入记录为准，本次静态准备不将尚未完成整合的接口写成已验证。新页面不修改旧0058入口。
 

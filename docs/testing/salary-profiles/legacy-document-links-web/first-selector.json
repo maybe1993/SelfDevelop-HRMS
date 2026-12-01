@@ -1,0 +1,13 @@
+{
+  "status": "NEEDS_REVIEW",
+  "candidate": "parallel-payroll-web-93fc575-20261201-r50",
+  "scope": "WEB_TARGETED_ROLE_AND_SOURCE_DOCUMENTS",
+  "test_exit": 1,
+  "source_files": 742,
+  "log_sha256": "b21a48926d82a4447f1fef3bfacd698c429c67bb39525f6ce392debb2bb0999f",
+  "failing_case": "按所选月份重新读取原工资版本，不把全年清单当成该月记录",
+  "cause": "月份筛选的文字同时匹配到多个元素",
+  "case_file": "src/test/legacy-payroll-document-links.test.tsx:126",
+  "passed_in_failed_file": 8,
+  "failed_in_failed_file": 1
+}

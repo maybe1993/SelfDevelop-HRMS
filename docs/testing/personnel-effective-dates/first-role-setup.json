@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "PERSONNEL_APPROVAL_AND_EFFECTIVE_DAY",
+  "candidate": "parallel-payroll-check-707cddf-20261201-r51",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_personnel_approval_effects.py::test_role_permissions_amount_independent_and_full_target_scope_control_actions"
+    ],
+    [
+      "FAILED",
+      "tests/test_personnel_approval_effects.py::test_approval_destination_names_are_trusted_and_follow_content_visibility"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "2",
+      "failed"
+    ],
+    [
+      "20",
+      "passed"
+    ]
+  ],
+  "log_sha256": "8693ddd3028a2bfec8d388a0eaf9fc27e03bc6e387f9dc1b0bbe274df4d28863"
+}
