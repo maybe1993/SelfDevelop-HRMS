@@ -123,7 +123,7 @@ it('更换所选员工后只显示新员工资料，旧响应不恢复到页面'
 it('按所选月份重新读取原工资版本，不把全年清单当成该月记录', async () => {
   render(panel()); await screen.findByText('OLD-WAGE-09')
   vi.mocked(api.get).mockResolvedValue(state([wage()], { month: 9 }) as never)
-  fireEvent.mouseDown(screen.getByLabelText('原件位置月份').closest('.ant-select')!.querySelector('.ant-select-selector')!)
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '原件位置月份' }).closest('.ant-select')!.querySelector('.ant-select-selector')!)
   fireEvent.click(await screen.findByText('9月', { selector: '.ant-select-item-option-content' }))
   await waitFor(() => expect(api.get).toHaveBeenCalledWith(`/v1/hr/employees/3/legacy-payroll-document-links?year=${YEAR}&month=9&page=1&page_size=20`))
   await screen.findByText('OLD-WAGE-09'); expect(api.post).not.toHaveBeenCalled()
