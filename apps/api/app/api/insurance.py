@@ -37,6 +37,12 @@ from app.services.insurance import (
 router = APIRouter(prefix="/api/v1", tags=["insurance"])
 
 
+async def _check_insurance_write(request: Request, db) -> None:
+    # 费率、参保引用及删除关联的实际等待也必须结束后，才能确认本次登录仍有效。
+    await db.flush()
+    await current_login(request, db, lock=True)
+
+
 class PolicyCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=64)
@@ -190,7 +196,7 @@ def _validate_rate_rows(rows: list[SiPolicyRate]) -> None:
 
 @router.put("/insurance/policies/{policy_id}", response_model=dict)
 async def update_policy(
-    policy_id: int, payload: PolicyUpdate, db: DbSession, principal: CurrentPrincipal,
+    policy_id: int, payload: PolicyUpdate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """修改政策名称/备注/状态与费率。
 
@@ -243,6 +249,7 @@ async def update_policy(
     if changed:
         _validate_rate_rows(list(rates.values()))
 
+    await _check_insurance_write(request, db)
     await db.commit()
     return {
         "policy_id": p.id,
@@ -253,7 +260,7 @@ async def update_policy(
 
 @router.delete("/insurance/policies/{policy_id}", response_model=dict)
 async def delete_policy(
-    policy_id: int, db: DbSession, principal: CurrentPrincipal,
+    policy_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """删除政策。被员工参保引用时拒绝（历史不能悬空）。"""
     if not principal.has_permission("insurance:write"):
@@ -278,6 +285,7 @@ async def delete_policy(
         )
 
     await db.delete(p)
+    await _check_insurance_write(request, db)
     await db.commit()
     return {"message": f"政策「{p.name}」已删除。"}
 
@@ -322,7 +330,7 @@ async def list_enrollments(
 
 @router.post("/insurance/enrollments", status_code=201)
 async def create_enrollment(
-    payload: EnrollmentCreate, db: DbSession, principal: CurrentPrincipal
+    payload: EnrollmentCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """为员工建参保（区间制）。与既有区间重叠直接拒绝。"""
     if not principal.has_permission("insurance:write"):
@@ -365,6 +373,10 @@ async def create_enrollment(
         remark=payload.remark,
     )
     db.add(ei)
+    await _check_insurance_write(request, db)
+    require_visible(principal, 'insurance:view_base', 'insurance')
+    access = await employee_access(db, principal)
+    emp = await access.employee(db, payload.employee_id)
     await db.commit()
     return {
         "enrollment_id": ei.id,

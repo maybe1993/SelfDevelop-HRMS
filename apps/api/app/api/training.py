@@ -20,6 +20,7 @@ from app.services.attendance_freshness import lock_employees
 from app.models.training import (
     ExamPaper,
     ExamQuestion,
+    PlanExamPaper,
     TrainingCourse,
     TrainingEnrollment,
     TrainingExamAttempt,
@@ -34,6 +35,14 @@ from app.services.exam_generator import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["training"])
+
+
+async def _commit_training_write(request: Request, db) -> None:
+    # 全部变更（含外键与删除关联）实际等待完，再复核登录；失败会回滚本次变更。
+    await db.flush()
+    await current_login(request, db, lock=True)
+    await db.commit()
+
 
 QUESTION_TYPES = ("single", "multi", "true_false")
 
@@ -259,7 +268,7 @@ async def update_course(
 
 @router.delete("/training/courses/{course_id}", response_model=dict)
 async def delete_course(
-    course_id: int, db: DbSession, principal: CurrentPrincipal,
+    course_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """停用课程。已有培训计划引用时不物理删除（历史要可追溯）。"""
     if not principal.has_permission("training:write"):
@@ -274,10 +283,10 @@ async def delete_course(
     ).scalar_one()
     if plans:
         c.status = "archived"
-        await db.commit()
+        await _commit_training_write(request, db)
         return {"message": f"课程「{c.name}」有 {plans} 个培训计划引用，已归档而非删除。"}
     await db.delete(c)
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"message": f"课程「{c.name}」已删除。"}
 
 
@@ -310,7 +319,7 @@ async def update_plan(
 
 @router.delete("/training/plans/{plan_id}", response_model=dict)
 async def delete_plan(
-    plan_id: int, db: DbSession, principal: CurrentPrincipal,
+    plan_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """取消培训计划（有报名时置 cancelled 而非删除，报名历史保留）。"""
     if not principal.has_permission("training:write"):
@@ -326,16 +335,16 @@ async def delete_plan(
     ).scalar_one()
     if enrolled:
         p.status = "cancelled"
-        await db.commit()
+        await _commit_training_write(request, db)
         return {"message": f"计划「{p.title}」有 {enrolled} 人报名，已取消而非删除。"}
     await db.delete(p)
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"message": f"计划「{p.title}」已删除。"}
 
 
 @router.put("/training/questions/{question_id}", response_model=dict)
 async def update_question(
-    question_id: int, payload: QuestionUpdate, db: DbSession, principal: CurrentPrincipal,
+    question_id: int, payload: QuestionUpdate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
@@ -370,13 +379,13 @@ async def update_question(
         q.difficulty = payload.difficulty
     if payload.course_id is not None:
         q.course_id = payload.course_id
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"question_id": q.id, "message": "题目已保存。"}
 
 
 @router.delete("/training/questions/{question_id}", response_model=dict)
 async def delete_question(
-    question_id: int, db: DbSession, principal: CurrentPrincipal,
+    question_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """停用题目（软删）：已生成的试卷快照仍引用该题，历史要可复现。"""
     if not principal.has_permission("training:write"):
@@ -385,7 +394,7 @@ async def delete_question(
     if q is None:
         raise NotFound("题目不存在")
     q.status = "inactive"
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"message": "题目已停用（已有试卷保存时的内容不受影响）。"}
 
 
@@ -428,7 +437,7 @@ async def _plan_course_ids(db, plan_id: int) -> list[int]:
 
 @router.post("/training/plans", status_code=201)
 async def create_plan(
-    payload: PlanCreate, db: DbSession, principal: CurrentPrincipal
+    payload: PlanCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
@@ -457,13 +466,13 @@ async def create_plan(
     db.add(p)
     await db.flush()
     await _sync_plan_courses(db, p.id, course_ids)
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"plan_id": p.id, "message": f"培训计划「{p.title}」已创建（{len(course_ids)} 门课程，草稿）。"}
 
 
 @router.post("/training/plans/{plan_id}/publish", response_model=dict)
 async def publish_plan(
-    plan_id: int, db: DbSession, principal: CurrentPrincipal
+    plan_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
@@ -473,7 +482,7 @@ async def publish_plan(
     if p.status in ("published", "closed", "done"):
         return {"plan_id": p.id, "message": "该计划此前已发布，本次未重复处理。", "idempotent": True}
     p.status = "published"
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"plan_id": p.id, "message": f"计划「{p.title}」已发布，员工可报名。", "idempotent": False}
 
 
@@ -582,7 +591,7 @@ class QuestionCreate(BaseModel):
 
 @router.post("/training/questions", status_code=201)
 async def create_question(
-    payload: QuestionCreate, db: DbSession, principal: CurrentPrincipal
+    payload: QuestionCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
@@ -602,7 +611,7 @@ async def create_question(
         answer=norm_answer or "", difficulty=payload.difficulty,
     )
     db.add(q)
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"question_id": q.id, "message": "题目已录入。"}
 
 
@@ -648,7 +657,7 @@ class PaperGenRequest(BaseModel):
 
 @router.post("/training/papers/generate", status_code=201)
 async def generate_paper_api(
-    payload: PaperGenRequest, db: DbSession, principal: CurrentPrincipal
+    payload: PaperGenRequest, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """组卷：按配额抽题并落库快照。同 seed 复现同一张卷。"""
     if not principal.has_permission("training:write"):
@@ -694,7 +703,7 @@ async def generate_paper_api(
         source="random",
     )
     db.add(paper)
-    await db.commit()
+    await _commit_training_write(request, db)
     return {
         "paper_id": paper.id, "seed": used_seed, "question_count": len(ids),
         "question_ids": ids,
@@ -719,7 +728,7 @@ class PaperUpdate(BaseModel):
 
 @router.post("/training/papers/manual", status_code=201)
 async def create_paper_manual(
-    payload: PaperManualCreate, db: DbSession, principal: CurrentPrincipal,
+    payload: PaperManualCreate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """手动创建固定试卷（反馈⑧）：自选题目与题序，seed=0（非随机卷）。"""
     if not principal.has_permission("training:write"):
@@ -742,7 +751,7 @@ async def create_paper_manual(
         question_ids=json.dumps(unique_ids), seed=0, source="manual",
     )
     db.add(paper)
-    await db.commit()
+    await _commit_training_write(request, db)
     return {
         "paper_id": paper.id, "question_count": len(unique_ids),
         "message": f"固定试卷「{payload.title}」已创建（{len(unique_ids)} 题）。",
@@ -751,7 +760,7 @@ async def create_paper_manual(
 
 @router.put("/training/papers/{paper_id}", response_model=dict)
 async def update_paper(
-    paper_id: int, payload: PaperUpdate, db: DbSession, principal: CurrentPrincipal,
+    paper_id: int, payload: PaperUpdate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """编辑试卷（反馈⑧：随机卷也可编辑）：改标题 / 调整题单（增删改题序）。
 
@@ -775,7 +784,7 @@ async def update_paper(
         if missing:
             raise NotFound(f"以下题目不存在（或为已停用/已删除的历史题目）：{missing}")
         p.question_ids = json.dumps(unique_ids)
-    await db.commit()
+    await _commit_training_write(request, db)
     count = len(json.loads(p.question_ids))
     return {"paper_id": p.id, "question_count": count,
             "message": f"试卷「{p.title}」已保存（{count} 题）。"}
@@ -853,7 +862,7 @@ class PlanPaperSet(BaseModel):
 
 @router.put("/training/plans/{plan_id}/paper", response_model=dict)
 async def set_plan_paper(
-    plan_id: int, payload: PlanPaperSet, db: DbSession, principal: CurrentPrincipal,
+    plan_id: int, payload: PlanPaperSet, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """为培训计划挂接考试试卷（员工端「开始考试」入口的依据）。"""
     if not principal.has_permission("training:write"):
@@ -870,14 +879,12 @@ async def set_plan_paper(
     )).scalars().all()
     if paper.course_id not in set(pc_rows):
         raise NotFound("试卷所属课程不在该计划的课程列表中，请先调整计划课程或换一张试卷。")
-    plan_paper_map = await _get_plan_paper_map(db, [plan_id])
-    if plan_id in plan_paper_map:
-        plan_paper_map[plan_id].paper_id = paper.id
+    link = await db.scalar(select(PlanExamPaper).where(PlanExamPaper.plan_id == plan_id))
+    if link is not None:
+        link.paper_id = paper.id
     else:
-        from app.models.training import PlanExamPaper
-
         db.add(PlanExamPaper(plan_id=plan_id, paper_id=paper.id))
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"plan_id": plan_id, "paper_id": paper.id,
             "message": f"已为计划「{p.title}」挂接试卷「{paper.title}」。"}
 
