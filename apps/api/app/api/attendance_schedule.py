@@ -16,12 +16,13 @@ import json
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.employment_dates import employment_day
+from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.api.scheduling import _split_by_break, _to_shift, ShiftCreate
@@ -46,6 +47,18 @@ from app.services.attendance_calc import (
 from app.services.attendance_rules import PunchRule, Shift, DAY_TYPE_HOLIDAY, DAY_TYPE_REST, DAY_TYPE_WORK
 
 router = APIRouter(prefix="/api/v1", tags=["attendance-schedule"])
+
+
+async def _recheck_schedule_access(request, db, principal, employee_ids):
+    # 所有业务 SQL 等待结束后再锁登录；失效时同一请求的修改整体撤回。
+    await db.flush()
+    await current_login(request, db, lock=True)
+    from app.models.system import Employee
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    access = await employee_access(db, principal)
+    await access.require_ids(db, employee_ids)
 
 LEAVE_TYPES: dict[str, str] = {
     "sick": "病假", "personal": "事假", "annual": "年假",
@@ -111,7 +124,7 @@ async def list_schedule(
 
 @router.post("/attendance/schedule/assign")
 async def assign_schedule(
-    payload: AssignRequest, db: DbSession, principal: CurrentPrincipal,
+    payload: AssignRequest, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """手工排班（覆盖写：同员工同日期以新班次为准）。冲突班次校验。"""
     if not principal.has_permission("attendance:write"):
@@ -171,13 +184,14 @@ async def assign_schedule(
     warnings=await saved_warnings(db,[(i.employee_id,i.work_date) for i in payload.items])
     from app.services.schedule_period import saved_warnings as period_saved_warnings
     period_warnings=await period_saved_warnings(db,[(i.employee_id,i.work_date) for i in payload.items])
+    await _recheck_schedule_access(request, db, principal, [i.employee_id for i in payload.items])
     await db.commit()
     return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else '') + ('；有周期工时预警，请查看下方核对结果' if period_warnings else ''), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
 
 @router.post("/attendance/schedule/cycle")
 async def cycle_schedule(
-    payload: CycleRequest, db: DbSession, principal: CurrentPrincipal,
+    payload: CycleRequest, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """倒班循环排班：如「做一休一」pattern=[早班,null]；「做六休一」pattern=[早×6,null]。"""
     if not principal.has_permission("attendance:write"):
@@ -239,12 +253,14 @@ async def cycle_schedule(
     warnings=await saved_warnings(db,changes)
     from app.services.schedule_period import saved_warnings as period_saved_warnings
     period_warnings=await period_saved_warnings(db,changes)
+    await _recheck_schedule_access(request, db, principal, payload.employee_ids)
     await db.commit()
     return {"count": count, "message": f"循环排班完成，共生成 {count} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else '') + ('；有周期工时预警，请查看下方核对结果' if period_warnings else ''), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
 
 @router.delete("/attendance/schedule")
 async def clear_schedule(
+    request: Request,
     db: DbSession,
     principal: CurrentPrincipal,
     start_date: date = Query(...),
@@ -276,6 +292,8 @@ async def clear_schedule(
     warnings=await saved_warnings(db,[(r.employee_id,r.work_date) for r in target_rows])
     from app.services.schedule_period import saved_warnings as period_saved_warnings
     period_warnings=await period_saved_warnings(db,[(r.employee_id,r.work_date) for r in target_rows])
+    await _recheck_schedule_access(request, db, principal,
+                                   [employee_id] if employee_id is not None else targets)
     await db.commit()
     return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else '') + ('；有周期工时预警，请查看下方核对结果' if period_warnings else ''), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
@@ -992,7 +1010,7 @@ async def monthly_report(
 
 @router.post("/attendance/monthly-report/generate", response_model=dict)
 async def generate_monthly_report(
-    db: DbSession, principal: CurrentPrincipal,
+    request: Request, db: DbSession, principal: CurrentPrincipal,
     period: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
 ) -> dict:
     """生成/刷新指定月份的考勤月报（幂等 upsert）。
@@ -1138,6 +1156,7 @@ async def generate_monthly_report(
         )
         await db.execute(stmt)
         count += 1
+    await _recheck_schedule_access(request, db, principal, target_ids)
     await db.commit()
     return {"count": count, "period": period,
             "message": f"月报已生成/刷新：{period}，{count} 名员工（重复执行结果一致）"}

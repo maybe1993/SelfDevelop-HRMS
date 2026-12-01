@@ -11,11 +11,12 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone, timedelta
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, case
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
+from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.services.scheduling import required_schedule_gaps
 from app.services.leave_work_minutes import leave_minutes_for_shift, split_work_break, work_intervals
@@ -39,6 +40,18 @@ from app.services.attendance_rules import PunchRule, Shift, ShiftSegment, minute
 from app.services.scheduling import detect_shift_conflicts
 
 router = APIRouter(prefix="/api/v1", tags=["attendance"])
+
+
+async def _recheck_recalculation_access(request, db, principal, employee_ids):
+    # 覆盖输入闸门、员工行锁和最终批量写入的全部等待。
+    await db.flush()
+    await current_login(request, db, lock=True)
+    from app.models.system import Employee
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    access = await employee_access(db, principal)
+    await access.require_ids(db, employee_ids)
 
 
 # ---------- Schemas ----------
@@ -315,7 +328,7 @@ async def enable_shift(
 # ---------- 重算 ----------
 @router.post("/attendance/calculate", response_model=dict)
 async def recalculate(
-    payload: RecalcRequest, db: DbSession, principal: CurrentPrincipal
+    payload: RecalcRequest, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """按日期区间重算日考勤汇总。
 
@@ -345,7 +358,8 @@ async def recalculate(
         await access.require_ids(db, payload.employee_ids)
         emp_stmt = emp_stmt.where(Employee.id.in_(payload.employee_ids))
     employees = (await db.execute(emp_stmt)).scalars().all()
-    await access.require_ids(db, [e.id for e in employees])
+    requested_ids = [e.id for e in employees]
+    await access.require_ids(db, requested_ids)
     if not payload.use_schedule:
         raise NotFound("重算必须使用排班，请先为所有目标日期安排班次；休息日安排休息班。")
     from app.services.attendance_locks import recalculation_exclusions
@@ -354,6 +368,7 @@ async def recalculate(
                     locked_periods=exclusions[e.id]) for e in employees if e.id in exclusions]
     employees = [e for e in employees if e.id not in exclusions]
     if not employees:
+        await _recheck_recalculation_access(request, db, principal, requested_ids)
         await db.commit()
         return dict(computed_days=0, start_date=str(payload.start_date), end_date=str(payload.end_date),
                     scheduled_employees_days=0, skipped_locked_employees=skipped,
@@ -584,6 +599,7 @@ async def recalculate(
         await db.execute(stmt)
         computed += 1
 
+    await _recheck_recalculation_access(request, db, principal, requested_ids)
     await db.commit()
     return {
         "computed_days": computed,
