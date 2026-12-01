@@ -21,3 +21,7 @@
 旧模拟适配只增加四个固定 `POST` 路径：`/attendance/settings/punch-methods`、`/attendance/settings/alert-rules`、`/attendance/settings/compliances`、`/attendance/settings/comprehensive-hours`。仍限指定旧客户端、明确登记的当前身份、独立活跃标记及完整端点绑定，带会话 Cookie 或无标记的请求继续真正认证。独立新增四项路径边界，不修改旧边界、三个基础夹具、原八项维护等待检查或其他真实业务断言。
 
 本轮没有在本地或服务器运行测试、构建、服务、数据库或 Safari。生产修复和旧模拟衔接为独立提交，等待主任务统一服务器专项、原角色权限及完整回归；尚不能称修复通过或正式发布。
+
+## 独立四项测试路径边界
+
+新增 `test_trusted_attendance_four_settings.py`，四个固定路径各一项，核对合法活跃旧标记可用，而其他 HTTP 方法、额外斜线或编号、额外尾部、其他允许端点的标记挪用、会话 Cookie、无标记及结束后重放均走真正原认证拒绝。只新增四个固定 `POST` 匹配，之前全部常量、私有标记处理、身份登记、请求分发和 Cookie 护栏不变。原八项维护等待检查文件 SHA-256 仍为 `d39810ac001f1b6db7bc6f455ca7ab9c6bcedb7dfc2db457d92a4875e4f8141c`，旧边界、真实角色及三个基础夹具不改。

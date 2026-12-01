@@ -57,12 +57,19 @@ NINE_SETTINGS_TARGET_PATTERNS = (
     ('PUT', re.compile(r'/api/v1/attendance/settings/comprehensive-hours/[1-9][0-9]*')),
     ('POST', re.compile(r'/api/v1/attendance/settings/comprehensive-hours/[1-9][0-9]*/enable')),
 )
+FOUR_SETTINGS_FIXED_TARGETS = {
+    ('POST', '/api/v1/attendance/settings/punch-methods'),
+    ('POST', '/api/v1/attendance/settings/alert-rules'),
+    ('POST', '/api/v1/attendance/settings/compliances'),
+    ('POST', '/api/v1/attendance/settings/comprehensive-hours'),
+}
 
 
 def _supported_target(identity):
     method, path = identity
     return (identity in TARGETS or identity in P2_FIXED_TARGETS or identity in SIX_SETTINGS_FIXED_TARGETS
             or identity in NINE_SETTINGS_FIXED_TARGETS
+            or identity in FOUR_SETTINGS_FIXED_TARGETS
             or any(method == expected and pattern.fullmatch(path)
                    for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS))
 
