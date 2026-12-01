@@ -52,6 +52,20 @@ def select_cards(rows, boundaries):
     return chosen, evidence
 
 
+def shift_for_cards(day, shift, rows, leaves):
+    from app.services.attendance_rules import flexible_shift
+    if shift is None or not shift.flexible_minutes:
+        return shift
+    boundaries = regular_boundaries(day, shift, leaves)
+    if boundaries is None:
+        return shift
+    arrivals = [r for r in rows if r.punch_type == 'punch_in']
+    if 'punch_in' in conflicting_sides(arrivals):
+        arrivals, _ = select_cards(arrivals, boundaries)
+    arrival, _ = pair_punches(arrivals)
+    return flexible_shift(shift, arrival, boundaries[0])
+
+
 def regular_selection(rows, day, shift, leaves, leave_minutes):
     """普通日报和只读核对共用选卡；保留原有全日请假处理。"""
     if not conflicting_sides(rows):

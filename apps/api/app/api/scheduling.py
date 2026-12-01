@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone, timedelta
+from dataclasses import replace
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
@@ -544,11 +545,15 @@ async def recalculate(
             if shift_obj is not None and day_type is not None:
                 if shift_row.shift_kind == "rest" and day_type != DAY_TYPE_HOLIDAY:
                     day_type = DAY_TYPE_REST
-                shift_obj = Shift(
-                    code=shift_obj.code, name=shift_obj.name,
-                    segments=shift_obj.segments, day_type=day_type,
-                )
+                shift_obj = replace(shift_obj, day_type=day_type)
             try:
+                from app.services.punch_selection import shift_for_cards
+                if shift_obj.flexible_minutes:
+                    shift_obj = shift_for_cards(day, shift_obj, rows, leave_map.get(emp.id, []))
+                    if shift_obj.is_cross_day:
+                        policies = (assignment_basis or {}).get('versions', [])
+                        if not {'schedule','punch'} <= {p['scenario'] for p in policies}:
+                            raise ValueError('弹性班顺延后跨天，请在考勤设置核对排班和打卡的归属方案，再重新计算。')
                 leave_minutes = leave_minutes_for_shift(day, shift_obj, leave_map.get(emp.id, []))
             except ValueError as exc:
                 raise NotFound(str(exc))

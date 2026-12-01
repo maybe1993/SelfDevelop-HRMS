@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from datetime import date, timedelta
 
@@ -56,6 +56,8 @@ class Shift:
     name: str
     segments: tuple[ShiftSegment, ...]
     day_type: str = DAY_TYPE_WORK
+    flexible_minutes: int = 0
+    latest_arrival: int | None = None
 
     @property
     def is_cross_day(self) -> bool:
@@ -76,6 +78,36 @@ class Shift:
     @property
     def standard_hours(self) -> Decimal:
         return _q2(Decimal(self.work_minutes) / Decimal(60))
+
+
+def flexible_shift(shift, arrival, expected_arrival=None):
+    """按到岗时间顺延工作段，午休等固定休息时段仍按原时刻。"""
+    if shift is None or not shift.flexible_minutes or arrival is None:
+        return shift
+    first = next(s.start_minute for s in shift.segments if s.kind == 'work')
+    expected = first if expected_arrival is None else expected_arrival
+    delay = max(0, arrival - expected)
+    limit = max(expected, first + shift.flexible_minutes)
+    if not delay:
+        return replace(shift, flexible_minutes=0, latest_arrival=limit)
+    remaining = shift.work_minutes
+    segments = []
+    cursor = first + delay
+    for rest in (s for s in shift.segments if s.kind == 'rest'):
+        if rest.end_minute <= cursor:
+            continue
+        work = min(remaining, max(0, rest.start_minute - cursor))
+        if work:
+            segments.append(ShiftSegment(cursor, cursor + work, 'work'))
+            remaining -= work
+            cursor += work
+        if not remaining:
+            break
+        segments.append(ShiftSegment(max(cursor, rest.start_minute), rest.end_minute, 'rest'))
+        cursor = rest.end_minute
+    if remaining:
+        segments.append(ShiftSegment(cursor, cursor + remaining, 'work'))
+    return replace(shift, segments=tuple(segments), flexible_minutes=0, latest_arrival=limit)
 
 
 def minutes_of(hhmm: str) -> int:
@@ -145,6 +177,8 @@ def compute_attendance(
     - 迟到/早退按容忍分钟判定
     - 无排班却有打卡 → 按休息日加班计（INV：不静默丢弃工时）
     """
+    if punch is not None:
+        shift = flexible_shift(shift, punch.punch_in_minute)
     day_type = (
         DAY_TYPE_HOLIDAY if is_holiday
         else (shift.day_type if shift else DAY_TYPE_REST)
@@ -186,6 +220,8 @@ def compute_attendance(
         if first_work and ins:
             # 迟到 = 实际打卡 − 班次开始 − 容忍
             start_ref = expected_bounds[0] if expected_bounds else first_work.start_minute
+            if shift.latest_arrival is not None:
+                start_ref = shift.latest_arrival
             result.late_minutes = max(0, min(ins) - start_ref - rule.late_tolerance)
             if result.late_minutes > 0:
                 result.exception_flags.append("late")

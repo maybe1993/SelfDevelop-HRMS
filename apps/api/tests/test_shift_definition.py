@@ -60,7 +60,7 @@ async def test_create_rejects_unsupported_without_writing_and_accepts_night(basi
     s=basis
     body=dict(code='SHIFT-VALIDATE-'+str(s.eid),name='夜班校验',start_minute=1320,end_minute=1860,end_day_offset=1,break_start_minute=120,break_end_minute=180)
     bad=await s.client.post('/api/v1/attendance/shifts',json=dict(body,shift_kind='flexible'))
-    assert bad.status_code==404 and '尚未支持' in bad.text
+    assert bad.status_code==404 and '允许延后到岗' in bad.text
     r=await s.client.post('/api/v1/attendance/shifts',json=body)
     assert r.status_code==201 and r.json()['standard_minutes']==480,r.text
 

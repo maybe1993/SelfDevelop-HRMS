@@ -30,10 +30,13 @@ def _span(start,end,anchor):
 
 def shift_from_row(row):
     kind=getattr(row,'shift_kind','fixed')
-    if kind not in ('fixed','rest'):
-        raise ValueError('弹性或不定时班次尚未支持计算，请改用明确的固定班或休息班')
-    if getattr(row,'flexible_minutes',0):
-        raise ValueError('弹性宽放时间尚未支持计算，请先核对班次设置')
+    if kind not in ('fixed','flexible','rest'):
+        raise ValueError('不定时班次尚未支持计算，请选择固定班、弹性班或休息班')
+    flex = getattr(row, 'flexible_minutes', 0)
+    if kind == 'flexible' and (type(flex) is not int or not 1 <= flex <= 480):
+        raise ValueError('请填写允许延后到岗的分钟数，范围为 1 至 480 分钟')
+    if kind != 'flexible' and flex:
+        raise ValueError('只有弹性班可以设置允许延后到岗的分钟数')
     so,eo=getattr(row,'start_day_offset',0) or 0,getattr(row,'end_day_offset',0) or 0
     if type(so) is not int or so!=0 or type(eo) is not int or eo not in (0,1):
         raise ValueError('暂只支持当天开始、当天或次日结束的班次，请核对日期归属')
@@ -99,7 +102,7 @@ def shift_from_row(row):
         if a>cursor:normalized.append(ShiftSegment(cursor,a,'rest'))
         normalized.append(ShiftSegment(a,b,'work'));cursor=b
     if cursor<end:normalized.append(ShiftSegment(cursor,end,'rest'))
-    return Shift(row.code,row.name,tuple(normalized),'workday')
+    return Shift(row.code,row.name,tuple(normalized),'workday', flexible_minutes=flex)
 
 
 def require_assignable(rows):

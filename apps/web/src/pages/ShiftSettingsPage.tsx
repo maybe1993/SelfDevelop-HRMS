@@ -365,11 +365,11 @@ function ShiftSettingsPageContent() {
             </Col>
             <Col span={8}>
               <Form.Item name="shift_kind" label="班次类型"
-                extra="目前可保存固定班和休息班；旧弹性、不定时班请先核对后调整">
+                extra="固定班按约定时刻上下班，弹性班按实际到岗时间顺延下班。">
                 <Select
                   options={[
                     { value: 'fixed', label: '固定班次' },
-                    { value: 'flexible', label: '弹性班次（暂不支持）', disabled: true },
+                    { value: 'flexible', label: '弹性班次' },
                     { value: 'free', label: '不定时班次（暂不支持）', disabled: true },
                     { value: 'rest', label: '休班次' },
                   ]}
@@ -380,9 +380,9 @@ function ShiftSettingsPageContent() {
           <Form.Item noStyle shouldUpdate={(p, c) => p.shift_kind !== c.shift_kind}>
             {({ getFieldValue }) =>
               getFieldValue('shift_kind') === 'flexible' ? (
-                <Form.Item name="flexible_minutes" label="弹性宽放（分钟）" initialValue={60}
-                  extra="上班打卡在班次开始 ±N 分钟内不算迟到，下班同理">
-                  <InputNumber min={0} max={480} style={{ width: 200 }} addonAfter="分" />
+                <Form.Item name="flexible_minutes" label="允许延后到岗" initialValue={60} rules={[{ required: true, message: '请填写允许延后到岗的分钟数' }]}
+                  extra="例如 9:00 上班，允许晚到 60 分钟。9:30 到岗，当天下班顺延半小时；10:30 到岗，记迟到半小时，下班顺延一个半小时。午休时间照常。">
+                  <InputNumber min={1} max={480} style={{ width: 200 }} addonAfter="分" />
                 </Form.Item>
               ) : null
             }
