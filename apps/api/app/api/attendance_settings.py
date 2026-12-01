@@ -168,7 +168,7 @@ async def list_calendars(db: DbSession, principal: CurrentPrincipal) -> list[dic
 
 
 @router.post("/calendars", status_code=201)
-async def create_calendar(payload: CalendarIn, db: DbSession, principal: CurrentPrincipal) -> dict:
+async def create_calendar(payload: CalendarIn, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
@@ -189,6 +189,7 @@ async def create_calendar(payload: CalendarIn, db: DbSession, principal: Current
         is_default=payload.is_default,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal)
     await db.commit()
     return {"id": row.id, "message": f"工作日历「{row.name}」已创建。"}
 
@@ -274,7 +275,7 @@ async def create_punch_method(
 
 @router.put("/punch-methods/{pm_id}")
 async def update_punch_method(
-    pm_id: int, payload: PunchMethodIn, db: DbSession, principal: CurrentPrincipal,
+    pm_id: int, payload: PunchMethodIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     row = await db.get(PunchMethod, pm_id)
@@ -291,6 +292,7 @@ async def update_punch_method(
     row.photo_required = payload.photo_required
     row.is_default = payload.is_default
     row.enabled = payload.enabled
+    await _recheck_settings_write(request, db, principal)
     await db.commit()
     return {"id": row.id, "message": f"打卡方式「{row.name}」已保存。"}
 
@@ -361,7 +363,7 @@ async def list_groups(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
 
 
 @router.post("/groups", status_code=201)
-async def create_group(payload: GroupIn, db: DbSession, principal: CurrentPrincipal) -> dict:
+async def create_group(payload: GroupIn, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
     await validate_settings_people(db, principal, payload)
     row = AttendanceGroup(
@@ -384,13 +386,14 @@ async def create_group(payload: GroupIn, db: DbSession, principal: CurrentPrinci
         scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"排班分组「{row.name}」已创建。"}
 
 
 @router.put("/groups/{group_id}")
 async def update_group(
-    group_id: int, payload: GroupIn, db: DbSession, principal: CurrentPrincipal,
+    group_id: int, payload: GroupIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     row = await db.get(AttendanceGroup, group_id)
@@ -398,6 +401,9 @@ async def update_group(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     await validate_settings_people(db, principal, payload)
+    original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values,
+        position_ids=row.position_ids, specialist_user_id=row.specialist_user_id,
+        exclude_employee_ids=getattr(row, 'exclude_employee_ids', None))
     row.name = payload.name
     row.calendar_id = payload.calendar_id
     row.shift_ids = json.dumps(payload.shift_ids) if payload.shift_ids else None
@@ -416,6 +422,7 @@ async def update_group(
     row.scope_relation = payload.scope_relation
     row.position_ids = json.dumps(payload.position_ids) if payload.position_ids else None
     row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"排班分组「{row.name}」已保存。"}
 
@@ -911,7 +918,7 @@ async def create_exempt(payload: ExemptIn, db: DbSession, principal: CurrentPrin
 
 
 @router.put("/exempts/{exempt_id}")
-async def update_exempt(exempt_id: int, payload: ExemptIn, db: DbSession, principal: CurrentPrincipal) -> dict:
+async def update_exempt(exempt_id: int, payload: ExemptIn, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
@@ -919,6 +926,7 @@ async def update_exempt(exempt_id: int, payload: ExemptIn, db: DbSession, princi
     if row is None:
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
+    original_scope = SimpleNamespace(target_type=row.target_type, target_id=row.target_id)
     from app.services.exempt_execution import protect_source
     try:await protect_source(db,exempt_id)
     except ValueError as exc:raise NotFound(str(exc)) from None
@@ -934,6 +942,7 @@ async def update_exempt(exempt_id: int, payload: ExemptIn, db: DbSession, princi
     row.target_id = payload.target_id
     row.reason = payload.reason
     try:
+        await _recheck_settings_write(request, db, principal, original_scope=original_scope, payload=payload)
         await db.commit()
     except IntegrityError:
         await db.rollback()
@@ -942,7 +951,7 @@ async def update_exempt(exempt_id: int, payload: ExemptIn, db: DbSession, princi
 
 
 @router.delete("/exempts/{exempt_id}")
-async def delete_exempt(exempt_id: int, db: DbSession, principal: CurrentPrincipal) -> dict:
+async def delete_exempt(exempt_id: int, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
@@ -950,10 +959,12 @@ async def delete_exempt(exempt_id: int, db: DbSession, principal: CurrentPrincip
     if row is None:
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
+    original_scope = SimpleNamespace(target_type=row.target_type, target_id=row.target_id)
     from app.services.exempt_execution import protect_source
     try:await protect_source(db,exempt_id,deleting=True)
     except ValueError as exc:raise NotFound(str(exc)) from None
     await db.delete(row)
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope)
     await db.commit()
     return {"message": "考勤豁免已移除。"}
 
