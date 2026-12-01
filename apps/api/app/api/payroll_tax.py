@@ -18,7 +18,7 @@ router=APIRouter(prefix='/api/v1/payroll/tax',tags=['payroll'])
 
 
 async def _recheck_tax_write(request,db,principal,employee_ids=None):
-    # 完成政策或个人资料的SQL/FK等待后，再核对当前经办；不改变原业务锁顺序。
+    # 完成政策或个人资料的SQL/FK等待后，再核对当前办理人；不改变原业务锁顺序。
     await db.flush()
     await db.scalar(select(User.id).where(User.id==principal.user_id).with_for_update())
     # User等待结束后重新读取Redis会话和登录版本，不能沿用等待前的缓存结果。

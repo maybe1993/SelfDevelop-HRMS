@@ -1,4 +1,4 @@
-"""全公司考勤经办管理明确的外出计时方案；员工不访问管理入口。"""
+"""负责全公司考勤的管理员管理明确的外出计时方案；员工不访问管理入口。"""
 from datetime import date
 from typing import Literal
 from fastapi import APIRouter,Request

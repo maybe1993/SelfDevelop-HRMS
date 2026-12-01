@@ -593,7 +593,7 @@ async def employee_lifecycle(
     if payload.department_id is not None and payload.department_id != before_dept:
         await access.require_department(db, payload.department_id)
     if payload.action == 'resign':
-        # 经办本人补办离职时，先在锁定账号与员工的事务内核完权限，再登记使本人会话到期的日期。
+        # 办理人本人补办离职时，先在锁定账号与员工的事务内核完权限，再登记使本人会话到期的日期。
         emp.last_pay_date = payload.last_pay_date
     await db.commit()
     return {

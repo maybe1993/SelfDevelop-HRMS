@@ -1,4 +1,4 @@
-"""薪资经办逐月补齐已有外部工资的原件位置；不采纳金额、不改旧工资。"""
+"""薪资专员逐月补齐已有外部工资的原件位置；不采纳金额、不改旧工资。"""
 from typing import Annotated, Literal
 from uuid import UUID
 

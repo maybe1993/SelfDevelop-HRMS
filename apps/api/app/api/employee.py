@@ -356,7 +356,7 @@ async def create_request(
     # W14 反馈⑤：员工端类型 → 审批流业务类型（punch_correction → makeup 等）
     business_type = REQUEST_TYPE_TO_BUSINESS.get(payload.request_type, payload.request_type)
     if business_type == 'si_change':
-        raise Forbidden('insurance:write', '参保变更由 HR 办理，请联系社保经办人。')
+        raise Forbidden('insurance:write', '参保变更由 HR 办理，请联系社保管理员人。')
 
     tpl = (await db.execute(
         select(FlowTemplate).where(

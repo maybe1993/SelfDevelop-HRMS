@@ -256,7 +256,7 @@ async def update_course(
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
-    # 等其他经办对同一课程的保存完成后，再核对本次登录是否仍有维护许可。
+    # 等其他办理人对同一课程的保存完成后，再核对本次登录是否仍有维护许可。
     c = await db.scalar(select(TrainingCourse).where(TrainingCourse.id == course_id)
         .with_for_update().execution_options(populate_existing=True))
     await current_login(request, db, lock=True)
@@ -595,7 +595,7 @@ async def record_result(
     await lock_employees(db, [e.employee_id], no_key=True)
     await db.scalar(select(TrainingEnrollment).where(TrainingEnrollment.id == enrollment_id)
         .with_for_update().execution_options(populate_existing=True))
-    # 成绩记录也可能等候其他经办保存；等待结束后核对当前登录及人员范围。
+    # 成绩记录也可能等候其他办理人保存；等待结束后核对当前登录及人员范围。
     await current_login(request, db, lock=True)
     access = await employee_access(db, principal)
     e = await access.record(db, TrainingEnrollment, enrollment_id, "报名记录不存在或无权处理")

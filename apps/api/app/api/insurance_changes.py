@@ -1,4 +1,4 @@
-"""HR 经办按月参保，员工只查本人。"""
+"""HR 办理人按月参保，员工只查本人。"""
 from decimal import Decimal
 import hashlib
 import hmac
@@ -70,7 +70,7 @@ async def records(db, eid):
 
 
 async def token(db, eid, period, rows):
-    # 资料变动后，先让经办重新阅读员工记录及可选政策，再处理原表单。
+    # 资料变动后，先让办理人重新阅读员工记录及可选政策，再处理原表单。
     sources = (await db.execute(select(EmployeeInsurance.id, EmployeeInsurance.updated_at).where(
         EmployeeInsurance.employee_id==eid).order_by(EmployeeInsurance.id))).all()
     policies = (await db.execute(select(SiPolicy.id, SiPolicy.updated_at).order_by(SiPolicy.id))).all()

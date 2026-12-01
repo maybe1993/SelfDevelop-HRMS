@@ -1,4 +1,4 @@
-"""薪资经办登记首份月薪的劳动合同依据，正文和附件继续由原保管人留存。"""
+"""薪资专员登记首份月薪的劳动合同依据，正文和附件继续由原保管人留存。"""
 from decimal import Decimal
 from typing import Literal
 

@@ -35,7 +35,7 @@ def initial_state(employee_id, outstanding, *, requires_hr_review):
 
 
 def append_event(state, event, *, expected_revision):
-    """一次核定一项来源；真实接口还须验证经办、范围、登录、凭据及处理月份。"""
+    """一次核定一项来源；真实接口还须验证办理人、范围、登录、凭据及处理月份。"""
     if not isinstance(state, dict) or not isinstance(event, dict):
         raise AnnualPaymentError('核定内容不完整，请重新读取')
     required = {'id', 'source_id', 'action', 'amount', 'reason', 'reference'}

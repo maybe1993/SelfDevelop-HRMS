@@ -28,7 +28,7 @@ REVIEW = 'payroll:piecework_review'
 async def _recheck_piecework_write(request, db, principal, employee_ids, permission):
     # 先完成整批SQL和外键等待；原有输入闸、员工锁顺序保持。
     await db.flush()
-    # 先消化当前经办的User行等待，再读取Redis，避免拿旧会话跨过等待。
+    # 先消化当前办理人的User行等待，再读取Redis，避免拿旧会话跨过等待。
     await db.scalar(select(User.id).where(User.id == principal.user_id).with_for_update())
     await current_login(request, db, lock=True)
     if not principal.has_permission(permission):

@@ -1,4 +1,4 @@
-"""原件字节单独保存；每次登记保留经办人和当时的文件名。"""
+"""原件字节单独保存；每次登记保留办理人和当时的文件名。"""
 from datetime import datetime
 from uuid import UUID
 

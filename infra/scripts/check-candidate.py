@@ -384,7 +384,7 @@ def main():
     # 使用现有服务器/tmp文件锁，不安装服务；不同候选也不能同时占满主机。
     descriptor = os.open('/tmp/hrms-candidate-check.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(descriptor, 'a') as lock:
-        require(os.fstat(lock.fileno()).st_uid == os.getuid(), '检查锁不属于当前经办账号，请核对服务器权限')
+        require(os.fstat(lock.fileno()).st_uid == os.getuid(), '当前服务器账号不能接手这项检查，请联系系统管理员核对权限')
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:

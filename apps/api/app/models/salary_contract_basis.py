@@ -1,4 +1,4 @@
-"""首份月薪合同依据的历次核对，经办记录独立于原工资档案。"""
+"""首份月薪合同依据的历次核对，办理记录独立于原工资档案。"""
 from datetime import datetime
 from decimal import Decimal
 

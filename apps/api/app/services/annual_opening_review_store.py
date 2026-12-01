@@ -176,8 +176,8 @@ def _unpack(db, prepared):
 async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revision, confirmations, expected_external_references):
     """唯一公开准备入口：只接原计划/原工资引用及说明，不接金额/已核对状态。
 
-    顺序固定：0057来源写闸→员工→经办User→回读来源。持有到外层提交/回滚。
-    先锁User再INSERT，避免同经办不同员工的User外键锁升级互等。
+    顺序固定：0057来源写闸→员工→办理人User→回读来源。持有到外层提交/回滚。
+    先锁User再INSERT，避免同办理人不同员工的User外键锁升级互等。
     """
     from app.services.legacy_payroll_sources import (
         lock_sources, historical_sources_by_reference,
@@ -290,7 +290,7 @@ async def source_status(db, row):
 
 
 async def append_review(db, *, prepared, plan_id, actor_id, request_key, reason, expected_previous_digest):
-    """只追加，不commit；同请求同内容返回原记录，任何换期初/计划/经办/内容均拒绝。"""
+    """只追加，不commit；同请求同内容返回原记录，任何换期初/计划/办理人/内容均拒绝。"""
     _id(plan_id); _id(actor_id)
     request_key, reason = _text(request_key, 128), _text(reason, 500)
     value = _unpack(db, prepared)

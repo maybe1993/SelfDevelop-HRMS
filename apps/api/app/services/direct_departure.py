@@ -23,7 +23,7 @@ async def plan_departure(db, emp, work_end, pay_end, *, reason, operator):
 
 async def apply_due_direct_departures(db, today, limit):
     from app.services.attendance_freshness import lock_sources
-    # 每人只处理当前任职期间最新的一份经办安排，返聘不采用上次离职安排。
+    # 每人只处理当前任职期间最新的一份办理人安排，返聘不采用上次离职安排。
     latest = (select(LifecycleEvent.id).where(LifecycleEvent.employee_id == Employee.id,
               LifecycleEvent.action.in_(('schedule_resign', 'rehire', 'resign')))
               .order_by(LifecycleEvent.id.desc()).limit(1).correlate(Employee).scalar_subquery())

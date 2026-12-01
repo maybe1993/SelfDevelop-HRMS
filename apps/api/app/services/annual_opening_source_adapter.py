@@ -1,4 +1,4 @@
-"""只读来源确认适配；由后续保存流程先完成授权，再提供实际期初及经办。
+"""只读来源确认适配；由后续保存流程先完成授权，再提供实际期初及办理人。
 
 HR表单只提供旧摘要、具体项目ID或明确无年度款及核对说明。
 金额、月份、税费和原身份始终取刚重读的实际原工资；本模块不保存确认。
@@ -45,7 +45,7 @@ def _identity_key(value):
 
 async def prepare_native_opening_sources(db, *, employee_id, year, opening, actor_id,
                                          expected_revision, confirmations):
-    """同一事务重读native，再构造已核对输入；经办和opening由受信调用端取得。"""
+    """同一事务重读native，再构造已核对输入；办理人和opening由受信调用端取得。"""
     _id(actor_id, '本次操作账号')
     _digest(expected_revision)
     if not isinstance(opening, dict) or set(opening) != {'through_period', 'paid_annual', 'pending_deductions'}:

@@ -138,7 +138,7 @@ def display_value(value, mode, *, kind='text'):
 
 
 def require_visible(principal, code, context):
-    """更改或审核金额前，先确保经办能够核对该入口的原内容。"""
+    """更改或审核金额前，先确保办理人能够核对该入口的原内容。"""
     if field_mode(principal, code, context) != 'visible':
         from app.api.deps import Forbidden
         name = RULES[code]['name']

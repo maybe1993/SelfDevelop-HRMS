@@ -1,4 +1,4 @@
-"""加班规则核对版本入口：仅全公司考勤经办人可管理，不改变计算。"""
+"""加班规则核对版本入口：仅负责全公司考勤的管理员可管理，不改变计算。"""
 from datetime import date
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
@@ -87,7 +87,7 @@ async def preview(payload: PreviewIn, db: DbSession, principal: CurrentPrincipal
     if employee is None or employee.status != 'active': raise NotFound('员工不存在或无权处理')
     rows = (await db.execute(select(AttendanceRuleVersion))).scalars().all()
     try:
-        # 不从经办人的权限裁剪候选规则；损坏引用也不静默回落。
+        # 不从办理人的权限裁剪候选规则；损坏引用也不静默回落。
         for row in rows:
             service.validate_version(row)
             await service.validate_references(db, row.snapshot)

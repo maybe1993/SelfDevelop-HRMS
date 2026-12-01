@@ -41,7 +41,7 @@ export interface TrainingPlanList {
   capacity: number
   enrolled: number
   approval_required: boolean
-  /** 只统计当前经办可见人员，不能用于推算全计划剩余名额。 */
+  /** 只统计当前办理人可见人员，不能用于推算全计划剩余名额。 */
   reserved_count: number
   status: string
   /** W13 反馈⑫：挂接的考试试卷 */

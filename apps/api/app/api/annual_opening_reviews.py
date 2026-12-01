@@ -66,7 +66,7 @@ def _require_write(principal):
 
 
 async def _final_access(request, db, principal, employee_id, *, write=False):
-    # store已持有经办行锁时也重新读取Redis；实际INSERT等待后不能沿用旧登录。
+    # store已持有办理人行锁时也重新读取Redis；实际INSERT等待后不能沿用旧登录。
     await current_login(request, db, lock=True)
     fresh = await get_current_principal(request, db)
     if fresh.user_id != principal.user_id:
@@ -243,7 +243,7 @@ async def create_review(employee_id: int, payload: ReviewCreate, request: Reques
             expected_native_revision=payload.native_read_revision, confirmations=confirmations,
             expected_external_references=[])
         await _final_access(request, db, principal, employee_id, write=True)
-        # 等待员工/经办行后，再核最新计划；不能把另一份已过期计划存成当前核对。
+        # 等待员工/办理人行后，再核最新计划；不能把另一份已过期计划存成当前核对。
         _check_current(await _state(db, employee_id, year), payload)
         row, replay = await store.append_review(db, prepared=proof, plan_id=payload.plan_id,
             actor_id=principal.user_id, request_key=payload.request_key, reason=payload.reason,

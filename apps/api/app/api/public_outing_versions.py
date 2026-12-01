@@ -1,4 +1,4 @@
-"""只有全公司考勤经办人可保存公出核对草稿；没有启用、修改或删除接口。"""
+"""只有负责全公司考勤的管理员可保存公出核对草稿；没有启用、修改或删除接口。"""
 from datetime import date
 from typing import Literal
 from fastapi import APIRouter,Request
