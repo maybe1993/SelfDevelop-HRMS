@@ -45,9 +45,10 @@ async def cutoff_case(training_flow_case):
         assert response.status_code == 201
         s.cutoff_shift = response.json()['id']
         # 本例普通审批经办必须能读到新离职的两日期；正常改角色、重置口令、改密及登录。
-        configured=await patch_role(s.admin,s.tf_reviewer_role,{'field_visibility':{
+        from tests.test_personnel_approval_effects import configure_role
+        configured=await configure_role(s.admin,s.tf_reviewer_role,{'field_visibility':{
             'flow:view_other_sensitive':{'approval':'visible'},'employee:view_dates':{'approval':'visible'}}})
-        assert configured.status_code==200
+        assert configured.status_code==200, configured.text
         listing=await s.admin.get('/api/v1/rbac/users',params={'user_id':s.tf_reviewer_id})
         assert listing.status_code==200 and listing.json()['total']==1
         username=listing.json()['items'][0]['username']
