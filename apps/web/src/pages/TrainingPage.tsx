@@ -115,10 +115,10 @@ function TrainingContent() {
   }, [load])
 
   useEffect(() => {
-    if (enrollModal && access.can() && employees.length === 0) {
+    if (enrollModal && access.can() && !plans.find(plan => plan.id === enrollPlanId)?.approval_required && employees.length === 0) {
       loadStaffOptions('training').then(setEmployees).catch(() => { setEmployees([]); toast.error('人员名单未读完整，请关闭表单后重试。') })
     }
-  }, [enrollModal, employees.length, toast])
+  }, [enrollModal, enrollPlanId, plans, employees.length, toast])
 
   /* ---- 课程 ---- */
   const createCourse = async (values: Record<string, unknown>) => {
@@ -185,6 +185,7 @@ function TrainingContent() {
           location: values.location ? String(values.location) : undefined,
           capacity: values.capacity ? Number(values.capacity) : undefined,
           max_exam_attempts: values.max_exam_attempts !== undefined ? Number(values.max_exam_attempts) : undefined,
+          approval_required: values.approval_required === true,
         })
       } else {
         // W13 反馈⑫：多课程
@@ -199,6 +200,7 @@ function TrainingContent() {
           location: values.location ? String(values.location) : undefined,
           capacity: values.capacity ? Number(values.capacity) : 50,
           max_exam_attempts: Number(values.max_exam_attempts ?? 1),
+          approval_required: values.approval_required === true,
         })
       }
       toast.success(res.message)
@@ -336,6 +338,7 @@ function TrainingContent() {
       training_date: dayjs(p.training_date), location: p.location ?? undefined,
       capacity: p.capacity,
       max_exam_attempts: p.max_exam_attempts ?? 1,
+      approval_required: p.approval_required === true,
     })
     setPlanModal(true)
   }
@@ -652,8 +655,10 @@ function TrainingContent() {
     { title: '日期', dataIndex: 'training_date', width: 110 },
     { title: '地点', dataIndex: 'location', width: 120,
       render: (v: string | null) => v ?? '-' },
-    { title: '报名', key: 'enrolled', width: 90,
-      render: (_, p) => `${p.enrolled}/${p.capacity}` },
+    { title: '报名方式', key: 'approval', render: (_, p) => p.approval_required ? '提交申请，审批通过后报名' : '直接报名' },
+    { title: '计划名额', dataIndex: 'capacity', width: 90 },
+    { title: '可管理人员的报名情况', key: 'enrolled', width: 180,
+      render: (_, p) => <span>已报名{p.enrolled}人，审批中预留{p.reserved_count ?? 0}人</span> },
     { title: '考试', key: 'exam', width: 160,
       render: (_, p) => {
         const paper = p.exam_paper
@@ -983,6 +988,10 @@ function TrainingContent() {
           <Form.Item name="training_date" label="培训日期" rules={[{ required: true }]}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
+          <Form.Item name="approval_required" label="员工报名方式" initialValue={false}
+            extra="需要审批时，员工提交申请即预留名额；驳回或撤回后释放。审批通过后才正式报名并可参加考试。">
+            <Radio.Group options={[{ value: false, label: '直接报名' }, { value: true, label: '需要审批' }]} />
+          </Form.Item>
           <Space size={12}>
             <Form.Item name="location" label="地点">
               <Input placeholder="如 3号会议室" />
@@ -1231,7 +1240,9 @@ function TrainingContent() {
         footer={null}
         width={640}
       >
-        {access.can() && <Form form={enrollForm} layout="inline" onFinish={enrollEmployee} style={{ marginBottom: 12 }}>
+        {plans.find(plan => plan.id === enrollPlanId)?.approval_required && <Alert type="info" showIcon style={{ marginBottom: 12 }}
+          message="这个计划需要审批，请由员工在培训目录提交申请。审批通过后会正式报名，不能在这里直接代报名。" />}
+        {access.can() && !plans.find(plan => plan.id === enrollPlanId)?.approval_required && <Form form={enrollForm} layout="inline" onFinish={enrollEmployee} style={{ marginBottom: 12 }}>
           <Form.Item name="employee_id" rules={[{ required: true, message: '选员工' }]}>
             <Select
               showSearch

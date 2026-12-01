@@ -215,6 +215,12 @@ function PortalContent() {
   const [applyModal, setApplyModal] = useState(false)
   const applyRequestId = useRef<string | null>(null)
   const openApply = () => { applyRequestId.current = newRequestId(); applyForm.resetFields(); setApplyModal(true) }
+  const openTrainingApply = (plan: TrainingCatalogItem) => {
+    if (!plan.approval_required || plan.reservation_status === 'held' || plan.enrolled_by_me || plan.seats_left <= 0) return
+    applyRequestId.current = newRequestId(); applyForm.resetFields()
+    applyForm.setFieldsValue({ request_type: 'training', training_plan_id: plan.plan_id, title: `培训申请：${plan.title}`.slice(0, 60) })
+    setApplyModal(true)
+  }
   const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
   const [applyForm] = Form.useForm()
   const applyType = Form.useWatch('request_type', applyForm)
@@ -280,7 +286,7 @@ function PortalContent() {
   // W14 反馈⑩：加载已报名计划的考试状态（次数用完/无试卷 → 按钮置灰）
   useEffect(() => {
     const ids = catalog
-      .filter((c) => c.enrolled_by_me)
+      .filter((c) => c.enrolled_by_me && c.reservation_status !== 'held')
       .map((c) => c.plan_id)
     if (ids.length > 0) void prefetchExamStates(ids)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -306,6 +312,8 @@ function PortalContent() {
 
   /* W11：员工自主报名培训 */
   const doSelfEnroll = async (planId: number) => {
+    const plan = catalog.find(item => item.plan_id === planId)
+    if (!plan || plan.approval_required || plan.reservation_status === 'held' || plan.enrolled_by_me || plan.seats_left <= 0) return
     setEnrolling(planId)
     try {
       const res = await portalApi.selfEnroll(planId)
@@ -366,12 +374,16 @@ function PortalContent() {
         detail.out_time = String(values.punch_out_time)
       }
       detail.time = values.punch_time ? String(values.punch_time) : undefined
+    } else if (t === 'training') {
+      detail.training_plan_id = Number(values.training_plan_id)
     }
     return detail
   }
 
   /* W13 反馈⑫：开始考试 */
   const startExam = async (planId: number) => {
+    const plan = catalog.find(item => item.plan_id === planId)
+    if (!plan?.enrolled_by_me || plan.reservation_status === 'held') return
     setExamLoading(true)
     try {
       const data = await portalApi.getMyExam(planId)
@@ -879,10 +891,14 @@ function PortalContent() {
                             {c.training_date} {c.location ? `· ${c.location}` : ''}
                             · {c.duration_hours} 学时
                             {c.lecturer ? ` · 讲师 ${c.lecturer}` : ''}
-                            · 名额 {c.seats_left}/{c.capacity}
+                            · 剩余名额 {c.seats_left}/{c.capacity}
+                            {c.approval_required && ' · 需要审批'}
                           </div>
                         </div>
-                        {c.enrolled_by_me ? (
+                        {c.reservation_status === 'held' ? (
+                          <Space direction="vertical" size={4}><Tag color="blue">审批中，已预留名额</Tag>
+                            <Button size="small" onClick={() => setTab('requests')}>到我的申请查看</Button></Space>
+                        ) : c.enrolled_by_me ? (
                           <Space size={4}>
                             <Tag color="cyan">已报名</Tag>
                             <Tooltip
@@ -912,9 +928,9 @@ function PortalContent() {
                             type="primary" size="small"
                             loading={enrolling === c.plan_id}
                             disabled={c.seats_left <= 0}
-                            onClick={() => void doSelfEnroll(c.plan_id)}
+                            onClick={() => c.approval_required ? openTrainingApply(c) : void doSelfEnroll(c.plan_id)}
                           >
-                            {c.seats_left > 0 ? '立即报名' : '已满'}
+                            {c.seats_left > 0 ? (c.approval_required ? '申请参加' : '立即报名') : '已满'}
                           </Button>
                         )}
                       </div>
@@ -1006,19 +1022,23 @@ function PortalContent() {
                             <Text strong>{c.title}</Text>
                             <div style={{ fontSize: 12, color: '#8c8c8c' }}>
                               {c.training_date} {c.location ? `· ${c.location}` : ''}
-                              · {c.duration_hours} 学时 · 余 {c.seats_left}/{c.capacity} 名额
+                              · {c.duration_hours} 学时 · 剩余名额 {c.seats_left}/{c.capacity}
+                              {c.approval_required && ' · 需要审批'}
                             </div>
                           </div>
-                          {c.enrolled_by_me ? (
+                          {c.reservation_status === 'held' ? (
+                            <Space direction="vertical" size={4}><Tag color="blue">审批中，已预留名额</Tag>
+                              <Button size="small" onClick={() => setTab('requests')}>到我的申请查看</Button></Space>
+                          ) : c.enrolled_by_me ? (
                             <Tag color="cyan">已报名</Tag>
                           ) : (
                             <Button
                               type="primary" size="small"
                               loading={enrolling === c.plan_id}
                               disabled={c.seats_left <= 0}
-                              onClick={() => void doSelfEnroll(c.plan_id)}
+                              onClick={() => c.approval_required ? openTrainingApply(c) : void doSelfEnroll(c.plan_id)}
                             >
-                              {c.seats_left > 0 ? '报名' : '已满'}
+                              {c.seats_left > 0 ? (c.approval_required ? '申请参加' : '报名') : '已满'}
                             </Button>
                           )}
                         </div>
@@ -1075,6 +1095,7 @@ function PortalContent() {
                 { value: 'outing', label: '外出' },
                 { value: 'compensatory', label: '调休' },
                 { value: 'punch_correction', label: '补卡' },
+                { value: 'training', label: '培训' },
               ]}
               placeholder="选择申请类型"
             />
@@ -1094,6 +1115,15 @@ function PortalContent() {
           <Form.Item noStyle shouldUpdate={(p, c) => p.request_type !== c.request_type}>
             {({ getFieldValue }) => {
               const t = getFieldValue('request_type')
+              if (t === 'training') return <>
+                <Alert type="info" showIcon style={{ marginBottom: 12 }} message="提交后先预留名额，审批通过后正式报名。驳回或撤回会释放名额；审批期间不能直接报名或考试。" />
+                <Form.Item name="training_plan_id" label="培训计划" rules={[{ required: true, message: '请选择需要审批的培训计划' }]}>
+                  <Select placeholder="选择需要审批的培训计划" options={catalog.filter(plan => plan.approval_required).map(plan => ({
+                    value: plan.plan_id, label: `${plan.title}（剩余${plan.seats_left}个名额）`,
+                    disabled: plan.reservation_status === 'held' || plan.enrolled_by_me || plan.seats_left <= 0,
+                  }))} />
+                </Form.Item>
+              </>
               if (t === 'leave') {
                 return (
                   <>

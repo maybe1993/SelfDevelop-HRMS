@@ -24,6 +24,7 @@ export interface TrainingPlan {
   training_date: string
   location: string | null
   capacity: number
+  approval_required: boolean
   status: string
 }
 
@@ -39,6 +40,9 @@ export interface TrainingPlanList {
   location: string | null
   capacity: number
   enrolled: number
+  approval_required: boolean
+  /** 只统计当前经办可见人员，不能用于推算全计划剩余名额。 */
+  reserved_count: number
   status: string
   /** W13 反馈⑫：挂接的考试试卷 */
   exam_paper_id?: number | null
@@ -128,6 +132,7 @@ export const trainingApi = {
     location?: string
     capacity?: number
     max_exam_attempts?: number
+    approval_required: boolean
   }) => api.post<{ plan_id: number; message: string }>('/v1/training/plans', body),
   /** W11：修改培训计划 */
   updatePlan: (
@@ -138,6 +143,7 @@ export const trainingApi = {
       location?: string
       capacity?: number
       max_exam_attempts?: number
+      approval_required: boolean
     },
   ) => api.put<{ plan_id: number; message: string }>(`/v1/training/plans/${planId}`, body),
   /** W11：删除/取消培训计划 */

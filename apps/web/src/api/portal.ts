@@ -114,6 +114,8 @@ export interface TrainingCatalogItem {
   enrolled: number
   seats_left: number
   enrolled_by_me: boolean
+  approval_required: boolean
+  reservation_status: 'held' | null
 }
 
 export interface MyPayslip {
