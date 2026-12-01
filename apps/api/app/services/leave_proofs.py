@@ -177,6 +177,17 @@ async def for_download(db, principal, proof_id):
     return doc, reason, checked_bytes(doc)
 
 
+async def verify_download_scope(db, principal, doc, reason):
+    if reason == 'hr':
+        # 等待登录核对期间，员工或人事可能已经调动；以两人的当前部门为准。
+        ids = {n for n in (doc.employee_id, principal.employee_id) if n is not None}
+        await db.execute(select(Employee).where(Employee.id.in_(ids)).order_by(Employee.id)
+                         .with_for_update(read=True).execution_options(populate_existing=True))
+        if not await _access_reasons(db, principal, [doc]):
+            raise NotFound(MISSING)
+    return reason
+
+
 async def clear_instance_proof(db, *, instance_id, employee_id):
     await _check_target(db, employee_id, instance_id, None)
     current = await db.scalar(select(LeaveProof).where(LeaveProof.instance_id == instance_id,

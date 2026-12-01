@@ -18,7 +18,7 @@ from app.models.leave_proof import LeaveProof, LeaveProofDownload
 from app.models.system import Employee
 from app.services.employee_access import employee_access
 from app.services.leave_proof_files import MAX_BYTES, identify
-from app.services.leave_proofs import READ, LeaveProofError, for_download, receipt
+from app.services.leave_proofs import READ, LeaveProofError, for_download, receipt, verify_download_scope
 
 PRIVATE = {'Cache-Control': 'private, no-store', 'Pragma': 'no-cache', 'X-Content-Type-Options': 'nosniff'}
 
@@ -81,7 +81,7 @@ async def upload_proof(request: Request, db: DbSession, principal: CurrentPrinci
     except LeaveProofError as exc:
         raise ApiError('LEAVE_PROOF_INVALID', str(exc), 422) from None
     if explicit_employee is not None and not can_hr:
-        raise Forbidden(READ, '只有获授权的经办人可以为所负责的员工上传')
+        raise Forbidden(READ, '只有获授权的人事可以替所负责的员工上传请假证明')
     if explicit_employee is None and not can_self:
         raise ApiError('LEAVE_PROOF_EMPLOYEE_REQUIRED', '代录证明时请选择请假员工', 422)
     employee_id = explicit_employee if explicit_employee is not None else principal.employee_id
@@ -107,6 +107,7 @@ async def download_proof(proof_id: UUID, request: Request, db: DbSession, princi
     except LeaveProofError as exc:
         raise ApiError('LEAVE_PROOF_CHANGED', str(exc), 409) from None
     await current_login(request, db, lock=True)
+    reason = await verify_download_scope(db, principal, doc, reason)
     db.add(LeaveProofDownload(proof_id=doc.id, user_id=principal.user_id, access_as=reason))
     headers = dict(PRIVATE, **{'Content-Disposition': "attachment; filename*=UTF-8''" + quote(doc.filename, safe='')})
     result = Response(content, media_type=doc.media_type, headers=headers)
