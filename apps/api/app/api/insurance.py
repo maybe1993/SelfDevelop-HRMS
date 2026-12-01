@@ -110,7 +110,7 @@ async def list_policies(db: DbSession, principal: CurrentPrincipal) -> list[dict
 
 @router.post("/insurance/policies", status_code=201)
 async def create_policy(
-    payload: PolicyWithRatesCreate, db: DbSession, principal: CurrentPrincipal
+    payload: PolicyWithRatesCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """创建政策版本（含全部险种费率）。
 
@@ -157,6 +157,7 @@ async def create_policy(
             employee_rate=r.employee_rate, employer_rate=r.employer_rate,
             base_floor=r.base_floor, base_ceiling=r.base_ceiling,
         ))
+    await _check_insurance_write(request, db)
     await db.commit()
     return {
         "policy_id": p.id,

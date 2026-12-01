@@ -170,7 +170,7 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
 
 @router.post("/training/courses", status_code=201)
 async def create_course(
-    payload: CourseCreate, db: DbSession, principal: CurrentPrincipal
+    payload: CourseCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
@@ -186,7 +186,7 @@ async def create_course(
         lecturer=payload.lecturer, content_outline=payload.content_outline,
     )
     db.add(c)
-    await db.commit()
+    await _commit_training_write(request, db)
     return {"course_id": c.id, "message": f"课程「{c.name}」已创建（草稿）。"}
 
 
