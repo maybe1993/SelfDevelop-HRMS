@@ -4,7 +4,10 @@ async def role_body(client, role_id, changes):
     response=await client.get('/api/v1/rbac/roles')
     assert response.status_code==200
     row=next(row for row in response.json() if row['id']==role_id)
-    return {'expected_configuration_token':row['configuration_token'],**changes}
+    expected = {'expected_configuration_token': row['configuration_token']}
+    if 'field_visibility' in changes:
+        expected['expected_field_visibility'] = row['field_visibility']
+    return {**expected, **changes}
 
 async def assignment_body(client, changes):
     if 'role_ids' not in changes:return dict(changes)
