@@ -141,9 +141,7 @@ async def _commit_rbac_write(
         await db.execute(text('LOCK TABLE "app_user" IN ROW EXCLUSIVE MODE'))
     await db.execute(select(User.id).where(User.id.in_(lock_ids)).order_by(User.id).with_for_update())
     # 先锁齐账号，再读Redis；不能先读会话后等User行锁而漏掉等待期间的退出。
-    _, actor = await current_login(request, db, lock=True)
-    if actor.id != principal.user_id:
-        raise Unauthenticated()
+    await current_login(request, db, lock=True)
     if user_changes is not None:
         user, changes = user_changes
         for field, value in changes.items():
