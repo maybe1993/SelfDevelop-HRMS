@@ -1664,5 +1664,193 @@
       "status": "RUNNING_NO_FINAL_RESULT_CONFIRMED",
       "development_pass": null
     }
+  ],
+  "subsequent_updates": [
+    {
+      "kind": "SUBSEQUENT_RESULTS_NOT_ORIGINAL_SNAPSHOT_REWRITE",
+      "base_commit": "6423bbe6af17d369cb8bee55816036ee5f818fae",
+      "original_snapshot_commit": "efef10fa8ac226489c3a5fd4f8e8f7e3150467a7",
+      "scope": "仅追加后续实际结果，不修改43行原逐项状态、原快照来源指纹或ae16原153/171清单",
+      "document_work_ran_tests": false,
+      "code_modified": false,
+      "server_actions_performed": false,
+      "results": [
+        {
+          "name": "R13",
+          "candidate": "parallel-leave-overtime-cba4bc8-20261201-r13",
+          "source_files": 631,
+          "test_files": 31,
+          "status": "PASS",
+          "tests_each_mode": [
+            579,
+            579
+          ],
+          "modes": [
+            "development",
+            "production"
+          ],
+          "terminal_exit": 0,
+          "scope": "OWN_TARGETED_CANDIDATE_ONLY"
+        },
+        {
+          "name": "R16",
+          "candidate": "parallel-rbac-day-931c85a-20261201-r16",
+          "source_files": 644,
+          "test_files": 27,
+          "status": "PASS",
+          "tests_each_mode": [
+            334,
+            334
+          ],
+          "modes": [
+            "development",
+            "production"
+          ],
+          "terminal_exit": 0,
+          "scope": "OWN_TARGETED_CANDIDATE_ONLY"
+        },
+        {
+          "name": "WebR11",
+          "candidate": "parallel-copy-web-ad51e74-20261201-r11",
+          "source_files": 623,
+          "test_files": 80,
+          "status": "PASS",
+          "tests": 740,
+          "original_test_exit": 0,
+          "report_restored_after_original_test": true,
+          "test_rerun": false,
+          "scope": "OWN_SAME_BUILD_FULL_WEB_ONLY"
+        },
+        {
+          "name": "R15",
+          "candidate": "parallel-payroll-integration-df34e39-20261201-r15",
+          "source_files": 633,
+          "test_files": 54,
+          "status": "PASS",
+          "tests_each_mode": [
+            896,
+            896
+          ],
+          "modes": [
+            "development",
+            "production"
+          ],
+          "terminal_exit": 0,
+          "scope": "OWN_TARGETED_CANDIDATE_NOT_LATEST_FULL",
+          "report_local_path": null,
+          "confirmation": "主任务确认原作业终态0；公开原件链接待补"
+        },
+        {
+          "name": "R17",
+          "candidate": "parallel-auth-piece-portal-679d234-20261201-r17",
+          "image": "sha256:57694059354eb1746dd3506f85730d0d0ad85fb834c6f6e21b66ea3186727fb2",
+          "source_files": 648,
+          "test_files": 25,
+          "status": "PREPARATION_LIMITATIONS",
+          "first_mode_passed": 272,
+          "first_mode_failed": 3,
+          "pytest_setup_errors": 0,
+          "other_mode_executed": false,
+          "actual_test_exit": 1,
+          "failed_case_stage": "waiting_for_normal_administrator_role_change_to_finish",
+          "failure_location": "tests/test_piecework_tax_waiting_access.py:314",
+          "final_batch_business_assertions_reached": false,
+          "new_unauthorized_write_proven": false,
+          "log_sha256": "9a8e557a02ee5983bf4cf88bd3f5e07642ceaf1b7858b92a3031e4e35c42b7e2"
+        }
+      ],
+      "diagnostic_R1": {
+        "wait_chain_confirmed": true,
+        "scope": "原R17的permission诊断链，不扩成另两种变更已分别实证",
+        "outer_task_cancel_rolled_back_role_transaction": false,
+        "automatic_cleanup_pass": false,
+        "precise_isolated_connection_handling_by_root_required": true,
+        "root_completed_after_handling": true,
+        "original_r17_failures_retained": true,
+        "original_permission_assertion_evaluated": false,
+        "report_local_path": null
+      },
+      "new_candidate": {
+        "name": "R18",
+        "source_commit": "6423bbe6af17d369cb8bee55816036ee5f818fae",
+        "source_files": 657,
+        "status": "STARTED_NO_RESULT",
+        "api_critical_test_files": 5,
+        "api_expected_tests_each_mode": 40,
+        "api_actual_tests_each_mode": null,
+        "web_test_files": 7,
+        "web_actual_tests": null,
+        "server_job_ids": null,
+        "patches": [
+          "2850f42",
+          "6e5a821",
+          "6423bbe"
+        ],
+        "scope": "EXPECTED_COUNTS_ONLY_NOT_PASS_RESULTS"
+      },
+      "reports_read": [
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/leave-overtime-r13/api-targeted-verification.json",
+          "sha256": "9a2065ed2a42647da59f290165babbd921a80a054e4783bcea35a6fa01f7359e",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/copy-web-r11-full/web-full-verification.json",
+          "sha256": "5118268b545a605db8056ba832c1349f82ea57fe3639a4f89185e1b7a5db7d07",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/rbac-day-r16/api-targeted-verification.json",
+          "sha256": "f855766a552787276eb370867042b194a17f5042387266f0af0a7f1f0bce3efa",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/auth-piece-portal-r17/failure-summary.json",
+          "sha256": "b4abaa8523a9cd389a0ca58798b5aab91b44c2f27803cf2122815a3b34963179",
+          "status": "PREPARATION_LIMITATIONS",
+          "original_bytes_modified": false
+        }
+      ],
+      "conclusions": {
+        "original_37_have_production_candidate": true,
+        "rbac_6_have_production_candidate": true,
+        "all_43_runtime_passed": false,
+        "all_43_runtime_pass_count": null,
+        "latest_same_version_full_status": "unknown",
+        "safari_status": "unknown",
+        "formal_release_status": "unknown",
+        "original47_ids_unchanged": true,
+        "h2_04": "PARTIAL"
+      },
+      "read_only_public_report_sources": [
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/leave-overtime-r13/api-targeted-verification.json",
+          "sha256": "9a2065ed2a42647da59f290165babbd921a80a054e4783bcea35a6fa01f7359e",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/copy-web-r11-full/web-full-verification.json",
+          "sha256": "5118268b545a605db8056ba832c1349f82ea57fe3639a4f89185e1b7a5db7d07",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/rbac-day-r16/api-targeted-verification.json",
+          "sha256": "f855766a552787276eb370867042b194a17f5042387266f0af0a7f1f0bce3efa",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/auth-piece-portal-r17/failure-summary.json",
+          "sha256": "b4abaa8523a9cd389a0ca58798b5aab91b44c2f27803cf2122815a3b34963179",
+          "status": "PREPARATION_LIMITATIONS",
+          "original_bytes_modified": false
+        }
+      ]
+    }
   ]
 }
