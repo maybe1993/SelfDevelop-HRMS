@@ -1,0 +1,51 @@
+import { App, ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
+import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api, type CurrentUser } from '../api/client'
+import { hrApi, type ContractRowItem } from '../api/hr'
+import ContractManagePage from '../pages/ContractManagePage'
+
+configure({ asyncUtilTimeout: 90000 })
+const who: CurrentUser = { user_id: 7, employee_id: 8, roles: ['configured'], username: '人事查阅账号', permissions: ['employee:read'] }
+const contract: ContractRowItem = { id: 31, employee_id: 3, employee_name: '合成员工', employee_no: 'SYNTHETIC',
+  contract_no: '合成合同乙', contract_type: 'fixed_term', contract_category: 'intern', contract_category_label: '实习协议',
+  signed_date: null, start_date: '2023-01-01', end_date: '2027-12-31', days_left: 395, status: 'active',
+  probation_months: null, renewal_count: 0, terminated: false, terminated_date: null, remark: null }
+const note = { operation: 'amend', source: 'approval' as const, created_at: '2026-12-01T01:00:00Z',
+  before_terms: { end_date: '2026-12-31' }, after_terms: { end_date: '2027-12-31' } }
+beforeEach(() => {
+  vi.spyOn(api, 'get').mockResolvedValue([] as never)
+  vi.spyOn(hrApi, 'listContracts').mockResolvedValue({ total: 1, items: [contract] })
+})
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+async function open() {
+  render(<ConfigProvider locale={zhCN}><App><ContractManagePage user={who} /></App></ConfigProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: /详\s*情/ }))
+}
+it('只读HR从合同详情查看两页历史，分清审批与HR办理，并能回查变更前后', async () => {
+  const history = vi.spyOn(hrApi, 'contractHistory').mockImplementation(async (_, page) => ({
+    total: 21, page, page_size: 20, items: page === 1 ? Array.from({ length: 20 }, () => note) :
+      [{ ...note, operation: 'sign', source: 'manual', before_terms: null, after_terms: { contract_no: '原始合同' } }],
+  }))
+  await open()
+  expect(await screen.findAllByText('办理前合同')).toHaveLength(20)
+  expect(screen.getAllByText('2026-12-31')).toHaveLength(20)
+  expect(screen.getAllByText(/审批通过后办理/)).toHaveLength(20)
+  expect(screen.queryByRole('button', { name: /续签/ })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '下一页记录' }))
+  expect(await screen.findByText('原始合同')).toBeInTheDocument()
+  expect(screen.getByText(/HR 直接办理/)).toBeInTheDocument()
+  expect(history).toHaveBeenCalledWith(31, 2)
+  expect(screen.getByRole('button', { name: '下一页记录' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: '上一页记录' }))
+  expect(await screen.findAllByText('办理前合同')).toHaveLength(20)
+})
+it('查询失败可重试，仅在成功查到空历史时说明暂无记录', async () => {
+  vi.spyOn(hrApi, 'contractHistory').mockRejectedValueOnce(new Error('暂时无法查询')).mockResolvedValue({ total: 0, page: 1, page_size: 20, items: [] })
+  await open()
+  expect(await screen.findByText('暂时无法查询')).toBeInTheDocument()
+  expect(screen.queryByText('这份合同暂无办理记录。')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }))
+  expect(await screen.findByText('这份合同暂无办理记录。')).toBeInTheDocument()
+})

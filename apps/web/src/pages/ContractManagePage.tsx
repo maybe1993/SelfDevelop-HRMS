@@ -1,3 +1,4 @@
+import { ContractHistory } from '../components/ContractHistory'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
@@ -381,6 +382,7 @@ function ContractManageContent() {
             <Descriptions.Item label="备注">{detailRow.remark ?? '-'}</Descriptions.Item>
           </Descriptions>
         )}
+        {detailRow && <ContractHistory key={detailRow.id} contractId={detailRow.id} />}
       </Drawer>
     </div>
   )

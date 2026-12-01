@@ -222,6 +222,13 @@ export const hrApi = {
   listContracts: (qs: string) =>
     api.get<{ total: number; items: ContractRowItem[] }>(`/v1/hr/contracts?${qs}`),
 
+  contractHistory: (id: number, page: number) => api.get<{
+    total: number; page: number; page_size: number; items: {
+      operation: string; source: 'approval' | 'manual'; created_at: string;
+      before_terms: Record<string, unknown> | null; after_terms: Record<string, unknown> | null
+    }[]
+  }>(`/v1/hr/contracts/${id}/history?page=${page}&page_size=20`),
+
   /** W11：续签（生成 -R{n} 新合同） */
   renewContract: (
     contractId: number,
