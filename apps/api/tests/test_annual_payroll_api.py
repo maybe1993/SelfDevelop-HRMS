@@ -250,20 +250,16 @@ async def test_employee_write_lock_keeps_account_reference_compatible(annual_api
     from app.services.attendance_freshness import lock_employees
     s=annual_api;holder=s.factory();await holder.begin()
     await lock_employees(holder,[s.eid],no_key=no_key)
+    holder_pid=await holder.scalar(text('SELECT pg_backend_pid()'))
     pending=asyncio.create_task(patch_user(s.a,s.aid,dict(employee_id=s.eid)))
     try:
         if no_key:
             response=await asyncio.wait_for(asyncio.shield(pending),10)
             assert response.status_code==200 and holder.in_transaction()
         else:
-            async def waiting():
-                for _ in range(200):
-                    async with s.factory() as db:
-                        n=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%UPDATE app_user%'"))
-                    if n:return
-                    await asyncio.sleep(.025)
-                raise AssertionError('普通员工锁未复现账号关联的真实等待')
-            await asyncio.wait_for(waiting(),10);assert not pending.done()
+            # 保存账号关联前先核对员工引用；只认本次持锁事务直接阻塞的真实引用查询。
+            from tests.diagnostics.employee_reference_wait_probe import observe_employee_reference
+            await asyncio.wait_for(observe_employee_reference(s,holder_pid,pending),10);assert not pending.done()
     finally:
         await holder.rollback();await holder.close();response=await pending
     assert response.status_code==200
