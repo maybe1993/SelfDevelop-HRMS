@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from sqlalchemy import select
 from app.core.employment_dates import employment_day
+from app.services.payroll_employment import last_pay_day, explicit_pay_end
 from app.models.annual_payment import AnnualPaymentPlan
 from app.models.hr import SalaryProfile
 from app.models.payroll import PayrollDetail, PayrollDetailItem
@@ -138,7 +139,7 @@ async def context(db,employee,period,items):
     if sum((Decimal(r['amount']) for r in outstanding),Decimal(0))!=state['carry']+opening_carry:
         raise AnnualPaymentError('原待扣合计与分项不一致，请先核对原工资')
     paid=state['paid']+(Decimal(opening['paid_annual']) if opening else Decimal(0))
-    leave=employment_day(employee.leave_date) if employee.leave_date else None
+    leave=last_pay_day(employee)
     if paid>projection['concentrated_total']:
         from app.services.annual_recovery_payroll import overpayment_acknowledged
         if not overpayment_acknowledged(recovery,year,period):
@@ -163,7 +164,7 @@ async def context(db,employee,period,items):
         regular+=base;reference+=ref;count+=1;day+=timedelta(days=1)
     if not count:raise AnnualPaymentError('本期没有在职计薪日期，请核对发放期间')
     return dict(employee_id=employee.id,period=period,year=year,plan=_values(plan)|{'id':plan.id} if plan else None,
-        configuration_token=token,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date)),
+        configuration_token=token,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date), **({'last_pay_date':str(employee.last_pay_date)} if explicit_pay_end(employee) else {})),
         projection=canonical(projection),opening=opening,opening_carry=opening_carry,state=state,
         outstanding=outstanding,review_events=state['review_events'],recovery=recovery,concentrated_amount=due,regular_base=q2(regular/count),daily_base=q2(reference/count))
 

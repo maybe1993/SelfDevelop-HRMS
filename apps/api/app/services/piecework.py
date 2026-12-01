@@ -2,6 +2,7 @@
 from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from app.core.employment_dates import employment_day
+from app.services.payroll_employment import last_pay_day
 from app.models.piecework import PieceworkSheet, PieceworkVersion, PieceworkReview
 from app.services.payroll_calc import MAX_SALARY_AMOUNT, q2
 from app.services.payroll_inputs import period_bounds
@@ -65,7 +66,9 @@ def check_employment(employee, period):
     start, end = checked_period(period)
     if not employee.hire_date or (employee.status == 'left' and not employee.leave_date):
         raise PieceworkError('员工任职日期不完整，请先核对入职、离职日期')
-    if employment_day(employee.hire_date) > end or (employee.leave_date and employment_day(employee.leave_date) < start):
+    try: pay_end = last_pay_day(employee)
+    except ValueError as exc: raise PieceworkError(str(exc)) from None
+    if employment_day(employee.hire_date) > end or (pay_end is not None and pay_end < start):
         raise PieceworkError('计件月份与员工任职日期不符，请重新核对')
 
 

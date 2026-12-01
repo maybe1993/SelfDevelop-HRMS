@@ -6,6 +6,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from app.core.employment_dates import employment_day
+from app.services.payroll_employment import last_pay_day, explicit_pay_end
 from app.models.payroll import TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput, PayrollTaxPolicy
 from app.services.payroll_tax import TaxBracket, TaxInput, TaxLedgerState, compute_tax, SPECIAL_DEDUCTION_MONTHLY
@@ -89,7 +90,9 @@ def employment_months(employee, period):
     first=employment_day(employee.hire_date);end=date(year,month,1)
     if (first.year,first.month)>(year,month):
         raise TaxSettlementError('工资期间早于员工入职月份，请核对')
-    if employee.leave_date and employment_day(employee.leave_date)<end:
+    try: pay_end = last_pay_day(employee)
+    except ValueError as exc: raise TaxSettlementError(str(exc)) from None
+    if pay_end is not None and pay_end<end:
         raise TaxSettlementError('本期间员工已离职，请先核对实际发薪和计税期间')
     return month-(first.month if first.year==year else 1)+1
 
@@ -135,7 +138,7 @@ async def basis(db,employee,period):
     state=TaxLedgerState(tax_year=int(period[:4]),**{k:Decimal(opening[k]) for k in BALANCES})
     data=dict(version=1,input_id=row.id,input_version=row.version,input_digest=digest(row.parameters),
         policy_id=policy.id,policy_digest=digest(parameters),policy_source=policy.source,period=period,
-        employee_id=employee.id,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date),months=months),
+        employee_id=employee.id,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date),months=months, **({'last_pay_date':str(employee.last_pay_date)} if explicit_pay_end(employee) else {})),
         ledger_before=prior,opening=opening)
     return data,state,parameters,inputs
 

@@ -3,6 +3,7 @@ import calendar
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 from app.core.employment_dates import employment_day
+from app.services.payroll_employment import last_pay_day
 from app.services.annual_payment_math import allocate_annual_amount, _money, _number
 
 
@@ -20,7 +21,7 @@ def _amount(value, label):
 
 
 def year_entitlement(employee, profiles, year):
-    """按在职日期和实际生效档案分段。离职日沿用现有计薪规则计入。
+    """按在职日期和实际生效档案分段。最后计薪日含当天；旧档案仍按原离职日计入。
 
     未离职时以已知档案推算至年末；后来调薪须重新核对计划，不改已锁定工资。
     月薪优先的时段不重复产生年度款。相同生效日期沿用编号较大的档案。
@@ -30,7 +31,8 @@ def year_entitlement(employee, profiles, year):
     if not employee.hire_date or (employee.status == 'left' and not employee.leave_date):
         raise AnnualPaymentError('任职日期不完整，请先补齐入职和离职日期')
     hire = employment_day(employee.hire_date)
-    leave = employment_day(employee.leave_date) if employee.leave_date else None
+    try: leave = last_pay_day(employee)
+    except ValueError as exc: raise AnnualPaymentError(str(exc)) from None
     if leave and leave < hire:
         raise AnnualPaymentError('离职日期早于入职日期，请先核对档案')
     start = max(hire, date(year, 1, 1))
