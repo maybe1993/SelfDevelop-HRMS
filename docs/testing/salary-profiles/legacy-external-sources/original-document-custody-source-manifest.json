@@ -1,0 +1,76 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "application_base": "8a3a04ae802c6798db1f406070b03f0e2e8e9fe8",
+  "scope": "静态核对；没有本地运行、服务器操作或真实原件检查；没有新增文件服务",
+  "production_changes": false,
+  "files": [
+    {
+      "path": "apps/api/app/models/hr.py",
+      "sha256": "195d8cf97dfee571c9c99dc1424f79afd2ed86c6c96e27de8f400490a70f4a79"
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "sha256": "e5b02abc650cd448b790c01ef4ac672fc907c8bd0de36597806c3461bac71d59"
+    },
+    {
+      "path": "apps/api/app/api/annual_payments.py",
+      "sha256": "18e19a165a879dd03200d169015bf148d5d5ed2ba20ad990c897e126123d5471"
+    },
+    {
+      "path": "apps/api/app/services/employee_access.py",
+      "sha256": "089e3ff4dacfe475caf1e4823951c964da355112bf6c56c7f26a5a27f50a1366"
+    },
+    {
+      "path": "apps/api/app/services/field_visibility.py",
+      "sha256": "ce4fc73eff8ea6550ee68d7fe23d3383bc1655314ae6fc64593b8ea5b4c3388b"
+    },
+    {
+      "path": "apps/api/app/services/legacy_payroll_sources.py",
+      "sha256": "5009d2bdc82609f6943659ee3ae24d18d0e3be42f2d2e2d660ed65f90aa0b7aa"
+    },
+    {
+      "path": "apps/api/app/core/logging.py",
+      "sha256": "9f4dd2eee4d0e30b6c32b9123a60c4f743fc215acf14286f6a2c787b16acc5a1"
+    },
+    {
+      "path": "apps/api/app/core/config.py",
+      "sha256": "c9c7a12bbfa1d138c25c9039c37f693a22c78dad973f05243bfebc6c8bd3893d"
+    },
+    {
+      "path": "apps/api/requirements.txt",
+      "sha256": "9589970ba915e7b18089b48e3873c9284f93e65ff784866c03660cb4cf62be67"
+    },
+    {
+      "path": "apps/web/src/pages/AttendanceImportPage.tsx",
+      "sha256": "0c1c514aef0a5b77bc9ae1fb085f2f267d109038a283e84f529bf8f98c29e346"
+    },
+    {
+      "path": "apps/web/src/pages/PieceworkPage.tsx",
+      "sha256": "7155d3f2001bb20714d57d18283b38611af07e203662331e5258fd70299e9fb2"
+    },
+    {
+      "path": "infra/docker-compose.yml",
+      "sha256": "87bc7fef2e733fbe14b2b2c7f3fb075f7422f9ad89670073a4198870ebe64ca5"
+    },
+    {
+      "path": "infra/nginx/hrms.conf",
+      "sha256": "69ab2705812350caa527bbbe2b108d260163f9e85f54b5793b73799751a6b6e4"
+    },
+    {
+      "path": "infra/nginx/web.conf",
+      "sha256": "9e2ed5ed03f143dea8da25ea620d684e65f928b0b663b75fc708d58616bcf3fd"
+    },
+    {
+      "path": "docs/design/frontend-page-design.md",
+      "sha256": "e69c324bcc5a7c193c06dddefece60bbf5ad2f6ecfa2a62b7fb7a3c32339c2af"
+    },
+    {
+      "path": "docs/design/pay02-original-document-custody-review-2026-12-01.md",
+      "sha256": "eab17ab6d0085e2f5c3e7fec0bfd57f204552fe2a22ae7fdb513c345c1bfcecc"
+    },
+    {
+      "path": "docs/testing/salary-profiles/legacy-external-sources/original-document-custody-server-checks.md",
+      "sha256": "f082aa86ccb878660137d1eea4957fb6352e50218bcb2110759b17810e71e4e6"
+    }
+  ]
+}
