@@ -1,0 +1,30 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base_commit": "c122c4b3e7686ffc1b81bb562c1c298af7061f0d",
+  "normal_functional_test_functions": 11,
+  "normal_functional_prepared_cases": 24,
+  "executed_cases": 0,
+  "server_or_safari_used": false,
+  "application_imported_locally": false,
+  "new_migrations": false,
+  "payroll_integration": false,
+  "external_document_verification_implemented": false,
+  "file_sha256": {
+    "apps/api/app/api/annual_opening_reviews.py": "44f79633d9f5cdf531430c9d33d9f16a0aed9c0f9ab5884ff86381ba7b8dd9a7",
+    "apps/api/app/main.py": "018b8c6c506eea68d45620192128451096241ae896a5e5721d67eb1734f921c0",
+    "apps/api/tests/test_annual_opening_reviews_api.py": "2b13b160ece0c9de0825785ae80894732d44707110fa2719411e8d8435ac1ab5"
+  },
+  "protected_unchanged_sha256": {
+    "apps/api/app/services/annual_opening_review_store.py": "e0b8a767627df10dfed13c430236d322651f6c9a34c1ce0265be19b5ea731426",
+    "apps/api/app/services/annual_opening_source_adapter.py": "323d20364cf30f4dc816643638d84ac88937dc3b6711aeb0bcf4812bcc134c42",
+    "apps/api/app/services/annual_opening_source_review.py": "f7b5230c029177f2012ea493850fec7f6cac8a8f216ad5cb1f4c48960af1445d",
+    "apps/api/app/services/annual_opening_native_sources.py": "41b3dd3eb161ed9a5219b59e50a72b1399538c74da9e2984ce50bbe83be72601",
+    "apps/api/app/services/legacy_payroll_sources.py": "5009d2bdc82609f6943659ee3ae24d18d0e3be42f2d2e2d660ed65f90aa0b7aa",
+    "apps/api/app/services/annual_payroll.py": "d882f7c21dc2627fb6bd9af48a0adf5f8c8223684cb46cbb7249b02943763667",
+    "apps/api/app/api/annual_payments.py": "18e19a165a879dd03200d169015bf148d5d5ed2ba20ad990c897e126123d5471",
+    "apps/api/app/api/annual_opening_sources.py": "38bb5214487037f6a810ffe16c4bcc8c577646e541c5fa5bdc183adf9edbdd19",
+    "apps/api/tests/test_annual_opening_review_store.py": "89d0307c6d6db4bda4a8bbb0af7b1c83d93a5d409df1a2a3d24b49e5658977bd",
+    "apps/api/tests/test_annual_opening_native_api.py": "ded059aae75749a0e2a8236a7de839963c5f1271168e16bf8dc18260484fc8bd",
+    "apps/api/tests/test_annual_opening_source_adapter.py": "6df01e253dfa4eed63dff1255e8962b49ed56bf0cc36e037881da3e030b0a553"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "scope": "TWO_CLEAN_WEB_INSTALLS_SAME_PLATFORM",
+  "web_image": "sha256:4075ca9589bf7bda697776564cd00cfe14c138037f24ab7df26f95ad73147f86",
+  "reference_image": "sha256:44d65e7c5d9d37f121ea665618e2c217c57b26d04baa9da4ce7a4b1c92f993f1",
+  "previous_installed": 255,
+  "clean_installed": 256,
+  "matching_previous_packages": 255,
+  "extra_optional_package": "node_modules/@rollup/rollup-linux-x64-gnu",
+  "loaded_rollup_binary": "node_modules/@rollup/rollup-linux-x64-musl/rollup.linux-x64-musl.node",
+  "loaded_rollup_sha256": "d84d29f0c5315eeea2e9d8478f02c222cb6980f89729a8445dd6ca8a8fd053b7",
+  "clean_installed_trees_and_lock_match": true,
+  "reference_difference_retained": true
+}

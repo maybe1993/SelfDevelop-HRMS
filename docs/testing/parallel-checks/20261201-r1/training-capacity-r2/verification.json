@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "test_exit": 0,
+  "scope": "TRAINING_ON_R32_IMAGE_WITH_QUEUE_OBSERVER_R2",
+  "proofs": [
+    {
+      "channel": "portal",
+      "direct_waiters": 1,
+      "total_waiters": 2,
+      "added": 1,
+      "statuses": [
+        201,
+        404
+      ]
+    },
+    {
+      "channel": "hr",
+      "direct_waiters": 1,
+      "total_waiters": 2,
+      "added": 1,
+      "statuses": [
+        201,
+        404
+      ]
+    },
+    {
+      "channel": "portal",
+      "direct_waiters": 1,
+      "total_waiters": 2,
+      "added": 1,
+      "statuses": [
+        201,
+        404
+      ]
+    },
+    {
+      "channel": "hr",
+      "direct_waiters": 1,
+      "total_waiters": 2,
+      "added": 1,
+      "statuses": [
+        201,
+        404
+      ]
+    }
+  ],
+  "counts": [
+    [
+      "22",
+      "passed"
+    ],
+    [
+      "22",
+      "passed"
+    ]
+  ],
+  "original_source_files": 697,
+  "original_sources_unchanged": true,
+  "original_image": "sha256:8d561e69e1d5498d11288993b7966c865b00fa223961f603bb54ea2fcb4f17ca",
+  "test_sha256": "4301e6552f43b998b40bd688c3803fef383e9b2bc343a2363fed373877ba27e6",
+  "old_test_sha256": "c1ccb3725b3df8df323329e3712feaa1dff00b9e863de7c592f56dc60baa9214",
+  "log_sha256": "8472637c453ec2468a3d4d1a17c8e665239c35650518b43c53cc0291ef666ee5"
+}

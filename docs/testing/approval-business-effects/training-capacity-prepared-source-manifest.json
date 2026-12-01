@@ -1,0 +1,42 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "c122c4b3e7686ffc1b81bb562c1c298af7061f0d",
+  "production_functions_changed": [
+    "employee.self_enroll"
+  ],
+  "new_server_cases": 4,
+  "existing_portal_cases_preserved": 8,
+  "existing_portal_assertions_ast_unchanged": 42,
+  "checks_performed": [
+    "Python AST语法检查（不导入应用）",
+    "仅self_enroll生产函数发生变化",
+    "原等待权限文件42条断言AST保持"
+  ],
+  "not_performed": [
+    "本地测试/收集/服务",
+    "服务器操作",
+    "Safari"
+  ],
+  "files": [
+    {
+      "path": "apps/api/app/api/employee.py",
+      "sha256": "253066914b0daf30bb295ef7dbde96fdaf2475b19f5635d56e99cc5fbb794eca"
+    },
+    {
+      "path": "apps/api/tests/test_training_enrollment_capacity_transactions.py",
+      "sha256": "c1ccb3725b3df8df323329e3712feaa1dff00b9e863de7c592f56dc60baa9214"
+    },
+    {
+      "path": "apps/api/tests/test_portal_remaining_waiting_sessions.py",
+      "sha256": "f6bb77a01b26f6febbcccb6c6709ad3e719c8dccd727270b59c8f60b3c87225a"
+    },
+    {
+      "path": "docs/design/biz01-approval-effect-audit-2026-12-01.md",
+      "sha256": "13e257217f21ae36ff8a08c7d4821e18a4a47137080ba22d1d7e56e4d0df3556"
+    },
+    {
+      "path": "docs/testing/approval-business-effects/training-capacity-prepared-2026-12-01.md",
+      "sha256": "ba0a633fadd83fe2b9488d525cbcb1e7346f830cb8b32b8bb3bd670c55896cea"
+    }
+  ]
+}

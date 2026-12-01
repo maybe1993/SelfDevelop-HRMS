@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "CLEAN_DEPENDENCY_INSTALL",
+  "kind": "api",
+  "image": "sha256:1537e68ba84ad316de9c7a37f458eed791ec419db415697e672126e8c5cfb42c",
+  "previous_tested_image": "sha256:9ce3ef89899ec1f079db6761034beb84fc60d3fb3bef66076882b3e6dc1bb9ac",
+  "matched_installed_packages": 55,
+  "source_sha256": "83a081941f9230b18bcffe57b49c8d93e70700d7396d0fcdfeeb367288af8056"
+}

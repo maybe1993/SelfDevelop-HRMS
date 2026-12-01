@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "TRAINING_ENROLLMENT_CAPACITY_AND_NORMAL_ROLE_READS",
+  "candidate": "parallel-training-capacity-b3334a3-20261201-r32",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_training_enrollment_capacity_transactions.py::test_two_normal_requests_cannot_both_take_last_place[portal]"
+    ],
+    [
+      "FAILED",
+      "tests/test_training_enrollment_capacity_transactions.py::test_two_normal_requests_cannot_both_take_last_place[hr]"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "2",
+      "failed"
+    ],
+    [
+      "20",
+      "passed"
+    ]
+  ],
+  "log_sha256": "03df4e9694647231c715a2ea670b3a7bd6fb44383858d0aac54aa2e64b1cd19d"
+}

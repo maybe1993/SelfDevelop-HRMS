@@ -1,0 +1,12 @@
+{
+  "web_image": "sha256:44d65e7c5d9d37f121ea665618e2c217c57b26d04baa9da4ce7a4b1c92f993f1",
+  "api_image": "sha256:9ce3ef89899ec1f079db6761034beb84fc60d3fb3bef66076882b3e6dc1bb9ac",
+  "web_entries": 306,
+  "api_entries": 55,
+  "lock_sha256": "d36d5938fc9bbfbd1cce6881f476ccc52371ef0d5ffb7e2597d93c56adf18d7a",
+  "constraints_sha256": "991ccfb3aa7b0990d493b2e01313e0c75451ebc2ed9d0b60580dc392b4838a2b",
+  "npm_registries": [
+    "registry.npmmirror.com"
+  ],
+  "status": "PASS"
+}
