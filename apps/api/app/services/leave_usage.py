@@ -8,6 +8,7 @@ from app.models.attendance import LeaveUsage,LeaveQuota,LeaveRecord,LeaveType,Sh
 from app.models.system import Employee,User
 from app.services.leave_charge import calculate_charge,shift_from_row,bounds
 from app.services import day_policies,day_policy_rules
+from app.services.leave_balance_settings import overdraft_days, settings
 
 class LeaveUsageError(ValueError):
     pass
@@ -55,7 +56,7 @@ async def quota_day_policy(db, employee_id, detail):
 
 
 def manages_quota(leave_type):
-    return (leave_type.special_kind == 'compensatory' or leave_type.quota_mode != 'none' or leave_type.quota_calc_mode != 'none'
+    return (leave_type.allow_overdraft or leave_type.special_kind == 'compensatory' or leave_type.quota_mode != 'none' or leave_type.quota_calc_mode != 'none'
             or leave_type.annual_quota is not None)
 
 
@@ -85,17 +86,21 @@ async def calculate(db,employee_id,detail):
     has_quota = manages_quota(lt) or (await db.execute(select(LeaveQuota.id).where(
         LeaveQuota.employee_id == employee_id, LeaveQuota.leave_type == lt.key).limit(1))).first() is not None
     quota_policy = await quota_day_policy(db, employee_id, detail) if has_quota else None
-    try:calc=calculate_charge(detail,lt.count_mode,shifts,actual_year_split=quota_policy is not None)
+    try:calc=calculate_charge(detail,lt.count_mode,shifts,actual_year_split=quota_policy is not None,
+                              hourly_quota=not comp and lt.balance_unit=='hour' and lt.key not in ('annual','maternity'))
     except ValueError as exc:raise LeaveUsageError(str(exc))
     days=Decimal(calc['days'])
     if days>366:raise LeaveUsageError('一次请假不能超过366天，请分段申请')
     if comp:
-        from app.services.leave_balance_settings import settings
         config = settings(lt)
         factor = Decimal(60) if config['balance_unit'] == 'hour' else Decimal(480)
         step = config['balance_step'] * factor
         if step <= 0 or Decimal(calc['minutes']) % step:
             raise LeaveUsageError('调休时长不符合此假别的申请步长，请调整起止时间。')
+    elif lt.balance_step is not None:
+        amount = Decimal(calc['minutes']) / 60 if settings(lt)['balance_unit'] == 'hour' else days
+        if amount % lt.balance_step:
+            raise LeaveUsageError('请假时长不符合该假别的申请步长，请调整起止时间。')
     elif lt.min_unit=='day' or not lt.allow_half_day:
         if days!=days.to_integral_value():raise LeaveUsageError('该假别要求按整天请假，请调整起止时间')
     elif lt.min_unit=='half' and days*2!=(days*2).to_integral_value():raise LeaveUsageError('该假别要求按半天请假，请调整起止时间')
@@ -105,6 +110,8 @@ async def calculate(db,employee_id,detail):
     policy={k:str(getattr(lt,k)) for k in ('count_mode','min_unit','allow_half_day','min_minutes','step_minutes','max_continuous_days','advance_notice_days','quota_mode','quota_calc_mode','annual_quota','special_kind')}
     if comp:
         policy.update({k:str(config[k]) for k in ('balance_unit','balance_step')})
+    elif lt.balance_unit is not None or lt.balance_step is not None:
+        policy.update(balance_unit=settings(lt)['balance_unit'], balance_step=str(lt.balance_step))
     calc['policy']=policy
     if quota_policy is not None:
         calc['quota_day_policy'] = quota_policy
@@ -134,13 +141,31 @@ async def _managed(db,employee_id,kind,calc,lt,quotas):
     required=bool(quotas) or manages_quota(lt)
     if not required:return {}
     out={}
-    for year,days in calc['allocations'].items():
+    for year,days in calc.get('quota_allocations', calc['allocations']).items():
         q=quotas.get(int(year))
+        if q is None and lt.allow_overdraft:
+            q = LeaveQuota(employee_id=employee_id, leave_type=kind, year=int(year), granted_days=0,
+                           reserved_days=0, used_days=0, source='manual')
+            db.add(q)
+            await db.flush()
+            quotas[int(year)] = q
         if q is None:raise LeaveUsageError(f'{year}年度尚未发放该假别额度，请先联系HR核对')
         from app.services.leave_reconciliation import require_review
         await require_review(db, q)
         out[year]=days
     return out
+
+def check_available(lt, quotas, charges):
+    if lt.special_kind == 'compensatory':
+        return
+    debt = Decimal(0)
+    for year, q in quotas.items():
+        remaining = q.granted_days - q.used_days - q.reserved_days - Decimal(charges.get(str(year), '0'))
+        if remaining < 0:
+            debt -= remaining
+    if debt > overdraft_days(lt):
+        raise LeaveUsageError('可用额度不足，请核对剩余额度和允许透支的上限。')
+
 
 async def _release_locked(db,u):
     if u.state not in ('reserved','used'):return
@@ -165,9 +190,9 @@ async def reserve(db,inst):
     if old:await _release_locked(db,old)
     quotas=await _quota_rows(db,owner,detail['leave_type'])
     managed=await _managed(db,owner,detail['leave_type'],calc,lt,quotas)
+    check_available(lt, quotas, managed)
     for year,days in managed.items():
         q=quotas[int(year)];amount=Decimal(days)
-        if lt.special_kind != 'compensatory' and q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度额度不足：可用{q.granted_days-q.used_days-q.reserved_days}天，本次需要{amount}天')
         q.reserved_days+=amount
     calc['managed']=managed
     u=old or LeaveUsage(instance_id=inst.id,employee_id=owner)
@@ -198,7 +223,7 @@ async def consume(db,inst,row):
     await _check_overlap(db,u.employee_id,calc,u)
     for year,days in managed.items():
         q=quotas[int(year)];amount=Decimal(days)
-        if q.reserved_days<amount or (lt.special_kind != 'compensatory' and q.used_days+q.reserved_days>q.granted_days):raise LeaveUsageError('已预占额度与可用额度不一致，请联系HR核对')
+        if q.reserved_days<amount:raise LeaveUsageError('已预占额度与可用额度不一致，请联系HR核对')
         q.reserved_days-=amount;q.used_days+=amount
     u.state='used';u.leave_record_id=row.id;await db.flush()
 
@@ -232,9 +257,9 @@ async def record_manual(db,row):
     await _check_overlap(db,row.employee_id,calc,old)
     if old and old.state=='used':return
     charges=await _managed(db,row.employee_id,row.leave_type,calc,lt,quotas)
+    check_available(lt, quotas, charges)
     for year,days in charges.items():
         q=quotas[int(year)];amount=Decimal(days)
-        if lt.special_kind != 'compensatory' and q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度可用额度不足，审批中申请也会预占额度')
         q.used_days+=amount
     calc['managed']=charges;row.leave_days=Decimal(calc['days']);db.add(row);await db.flush()
     u=old or LeaveUsage(employee_id=row.employee_id,leave_record_id=row.id)

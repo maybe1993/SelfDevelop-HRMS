@@ -249,3 +249,31 @@ async def test_approval_and_withdraw_race_has_one_winner(concurrent_requests):
         assert q.reserved_days==0
         assert q.used_days==(1 if inst.status=='approved' else 0)
         assert inst.status in ('approved','withdrawn')
+
+
+@pytest.mark.asyncio
+async def test_half_hour_overdraft_is_reserved_consumed_and_visible(completion):
+    s = completion
+    q = await quota(s, 0)
+    kind = await s.db.scalar(select(LeaveType).where(LeaveType.key == 'personal'))
+    kind.balance_unit = 'hour'
+    kind.balance_step = Decimal('.5')
+    kind.allow_overdraft = True
+    kind.overdraft_limit = Decimal('.5')
+    await s.db.commit()
+
+    request = {'start_time':'13:00', 'end_time':'13:15'}
+    refused, _ = await s.create(detail=request)
+    assert refused.status_code == 409 and '步长' in refused.text
+    request['end_time'] = '13:30'
+    accepted, _ = await s.create(detail=request)
+    assert accepted.status_code == 201, accepted.text
+    approved = await act(s, accepted.json()['instance_id'])
+    assert approved.status_code == 200, approved.text
+    balance = (await s.client.get('/api/v1/attendance/leave-quotas?year=2026')).json()['items'][0]
+    assert balance['balance_unit'] == 'hour' and balance['remaining_amount'] == -.5
+    assert balance['used_amount'] == .5 and balance['reserved_amount'] == 0
+    refused, _ = await s.create(detail={'start_time':'14:00', 'end_time':'14:30'})
+    assert refused.status_code == 409 and '额度不足' in refused.text
+    await s.db.refresh(q)
+    assert q.used_days == Decimal('.0625') and q.reserved_days == 0

@@ -968,6 +968,8 @@ async def calculate_annual_quota(
             LeaveType.quota_calc_mode == "tenure", LeaveType.status == "active",
         )
     )).scalars().all()
+    if any(lt.key == 'annual' for lt in tenure_types):
+        raise NotFound('法定年休假需要核对员工的累计工作年限。请在假期额度中按人登记，确认后再发放。')
     if not tenure_types:
         raise NotFound("没有配置「按司龄计算」的假期类型。请先在假期类型中设置额度计算方式。")
     employees = (await db.execute(

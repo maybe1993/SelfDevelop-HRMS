@@ -18,6 +18,17 @@ def apply_settings(row, payload):
     for key in ('balance_unit', 'balance_step', 'allow_overdraft', 'overdraft_limit'):
         if key in payload.model_fields_set:
             setattr(row, key, getattr(payload, key))
+    if row.key in ('annual', 'maternity'):
+        if row.special_kind == 'compensatory' or payload.is_public_rest:
+            raise ValueError('法定年休假和产假需要保留各自的假别。')
+        if row.key == 'annual':
+            if not row.paid:
+                raise ValueError('法定年休假期间按正常工作期间计薪，请选择带薪。')
+            row.count_mode = 'workday'
+        else:
+            if row.max_continuous_days and row.max_continuous_days < 98:
+                raise ValueError('基本产假为98天，请核对单次上限及员工适用的延长天数。')
+            row.count_mode = 'natural_day'
     config = settings(row)
     if row.special_kind == 'compensatory':
         if config['balance_step'] * (1 if config['balance_unit'] == 'hour' else HOURS_PER_DAY) < Decimal('.5'):

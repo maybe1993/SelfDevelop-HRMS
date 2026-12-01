@@ -161,7 +161,7 @@ async def test_old_combined_compensation_must_be_changed_before_reuse(sample):
     s = sample
     s.set_scope('company', permissions=frozenset({'attendance:overtime_rule_manage', 'attendance:read'}))
     employee_id = s.people[0].id
-    rule = await create(s, s.prefix.lower(), 'employee', [employee_id])
+    rule = await create(s, s.prefix.lower().replace('-', '_'), 'employee', [employee_id])
     rule.pay_mode = 'both'
     rule.status = 'disabled'
     await s.db.commit()
