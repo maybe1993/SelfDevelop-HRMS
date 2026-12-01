@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "OVERTIME_ADMIN_ROLE_AND_UI_TARGETED_ONLY",
+  "candidate": "parallel-rule-web-51975df-20261201-r24",
+  "completed_files": {
+    "src/test/settings-write-permission.test.tsx": 30,
+    "src/test/overtime-rule-management.test.tsx": 12,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/schedule-employee-candidates.test.tsx": 7,
+    "src/test/company-attendance-scope.test.tsx": 80,
+    "src/test/attendance-access.test.tsx": 26,
+    "src/test/rule-versions.test.tsx": 4,
+    "src/test/user-text.test.ts": 5
+  },
+  "total_tests": 197,
+  "builder_image": "sha256:44d65e7c5d9d37f121ea665618e2c217c57b26d04baa9da4ce7a4b1c92f993f1",
+  "runtime_image": "sha256:1d4aacd9d4b769094e434b9b675ea0d8934443403a5cd2734f0616af80f5fc84",
+  "assets": {
+    "assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "assets/index-BzN3pBS5.js": "c28c15f5f655c9a47699861a9baf704f0257ff15482ab44139dfcf83770b0556",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "285fb967ff90e0e5baee9d19a20edee6fe37344ca1655c698973f2e045fb8537"
+  },
+  "source_files": 680,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "not_full_regression": true
+}
