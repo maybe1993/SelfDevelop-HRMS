@@ -54,8 +54,8 @@ def sign_terms():
             'contract_type': 'fixed_term', 'contract_category': 'labor', 'probation_months': 1}
 
 
-async def direct_contract(s, employee_id):
-    data = sign_terms()
+async def direct_contract(s, employee_id, **original_terms):
+    data = {**sign_terms(), **original_terms}
     data.pop('contract_action')
     made = await s.admin.post('/api/v1/hr/contracts', params={'employee_id': employee_id}, json=data)
     assert made.status_code == 201
@@ -155,7 +155,8 @@ async def test_contract_approval_records_the_selected_action_once(contract_case,
             assert result['start_date'].isoformat() == details['start_date']
         else:
             assert len(after) == len(before) and result['id'] == source
-            assert result['remark'] == details['remark']
+            assert request['form']['remark'] == result['remark'] == details['remark']
+            assert 'remark' not in effect['before_terms'] and 'remark' not in effect['after_terms']
             if action == 'amend':
                 assert result['probation_months'] == effect['after_terms']['probation_months'] == 2
                 later = await s.admin.put(f'/api/v1/hr/contracts/{source}', json={'probation_months': 3})
@@ -207,7 +208,12 @@ async def test_contract_changed_by_hr_requires_rechecking_before_new_approval(co
     assert retried.status_code == 200 and retried.json()['status'] == 'pending'
     assert (await handle(s, await assigned_node(s, iid))).status_code == 200
     terms = (await read_request(s, iid))['contract_effect']
-    assert terms['before_terms']['remark'] == terms['after_terms']['remark'] == 'HR 已核对的补充说明'
+    assert 'remark' not in terms['before_terms'] and 'remark' not in terms['after_terms']
+    assert 'remark' not in (await contracts(s.tf_worker))[cid]
+    async with s.factory() as db:
+        effect = Contract.metadata.tables['contract_approval_effect']
+        stored = (await db.execute(select(effect).where(effect.c.instance_id == iid))).mappings().one()
+        assert stored['before_terms']['remark'] == stored['after_terms']['remark'] == 'HR 已核对的补充说明'
     assert (await stored_contracts(s))[cid]['probation_months'] == 2
 
 
@@ -257,3 +263,51 @@ async def test_legacy_free_text_contract_request_stays_readable_and_leaves_contr
     assert (await handle(s, node)).status_code == 409
     assert (await read_request(s, iid))['status'] == 'pending'
     same(await stored_contracts(s), before)
+
+
+@pytest.mark.asyncio
+async def test_switching_contract_term_types_requires_an_end_date_only_for_fixed_terms(contract_case):
+    s = contract_case
+    cid = await direct_contract(s, s.people[0])
+    original = (await contracts(s.tf_worker))[cid]
+    made = await submit(s, use_contract('amend', original, contract_type='open_ended'))
+    assert made.status_code == 201
+    iid = made.json()['instance_id']
+    assert (await handle(s, await assigned_node(s, iid))).status_code == 200
+    open_ended = (await contracts(s.tf_worker))[cid]
+    assert open_ended['contract_type'] == 'open_ended' and open_ended['end_date'] is None
+    first_effect = (await read_request(s, iid))['contract_effect']
+    assert first_effect['before_terms']['end_date'] == original['end_date']
+    assert first_effect['after_terms']['end_date'] is None
+
+    before = await stored_contracts(s)
+    incomplete = await submit(s, use_contract('amend', open_ended, contract_type='fixed_term'))
+    assert incomplete.status_code in (409, 422)
+    same(await stored_contracts(s), before)
+    end = day(365)
+    made = await submit(s, use_contract('amend', open_ended, contract_type='fixed_term', end_date=end))
+    assert made.status_code == 201
+    iid = made.json()['instance_id']
+    assert (await handle(s, await assigned_node(s, iid))).status_code == 200
+    fixed = (await contracts(s.tf_worker))[cid]
+    assert fixed['contract_type'] == 'fixed_term' and fixed['end_date'] == end
+    last_effect = (await read_request(s, iid))['contract_effect']
+    assert last_effect['before_terms']['end_date'] is None and last_effect['after_terms']['end_date'] == end
+
+
+@pytest.mark.asyncio
+async def test_unrelated_change_preserves_legacy_term_type_and_missing_end_date(contract_case):
+    s = contract_case
+    cid = await direct_contract(s, s.people[0], contract_type='fixed_term', end_date=None)
+    original = (await contracts(s.tf_worker))[cid]
+    assert original['contract_type'] == 'fixed_term' and original['end_date'] is None
+    made = await submit(s, use_contract('amend', original, probation_months=2))
+    assert made.status_code == 201
+    iid = made.json()['instance_id']
+    assert (await handle(s, await assigned_node(s, iid))).status_code == 200
+    record = (await stored_contracts(s))[cid]
+    assert record['probation_months'] == 2 and record['contract_type'] == 'fixed_term'
+    assert record['end_date'] is None
+    effect = (await read_request(s, iid))['contract_effect']
+    assert effect['before_terms']['contract_type'] == effect['after_terms']['contract_type'] == 'fixed_term'
+    assert effect['before_terms']['end_date'] is effect['after_terms']['end_date'] is None
