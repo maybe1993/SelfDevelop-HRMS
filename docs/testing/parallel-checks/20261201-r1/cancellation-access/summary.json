@@ -1,0 +1,43 @@
+{
+  "status": "REPRODUCED",
+  "scope": "TRUSTED_MAKEUP_OVERTIME_OUTING_CANCELLATION_LATE_WAIT_REAL_ROLE_BASELINE_ONLY",
+  "base_candidate": "parallel-attendance-7e045ba-20261201-r8",
+  "image": "sha256:d75333ba8a848938edb535d9f7307845933c1315f480f2a7f6858583659986c2",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    3
+  ],
+  "cases": {
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[none-makeup]": "PASSED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[none-overtime]": "PASSED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[none-outing]": "PASSED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[permission-makeup]": "FAILED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[permission-overtime]": "FAILED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[permission-outing]": "FAILED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[scope-makeup]": "FAILED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[scope-overtime]": "FAILED",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[scope-outing]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[permission-makeup]",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[permission-overtime]",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[permission-outing]",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[scope-makeup]",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[scope-overtime]",
+    "tests/test_attendance_cancellation_waiting_access.py::test_attendance_cancellation_rechecks_real_role_after_late_wait[scope-outing]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_attendance_cancellation_waiting_access.py": "1c001db48706bc633cc4163ea9325e3eea28ca1087caa2a929d9f26021cde4c8"
+  },
+  "existing_source_count": 613,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "c2667adf2af935c18791a0783639a78b5ea28f02475f51860e3ef6c7b4cdf715"
+}

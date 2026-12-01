@@ -1,0 +1,31 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "LEFT_EMPLOYEE_HISTORICAL_RECALCULATION_WITH_LOCKED_PERSON_AND_OLD_PAYROLL_BASELINE_ONLY",
+  "base_candidate": "parallel-attendance-7e045ba-20261201-r8",
+  "image": "sha256:d75333ba8a848938edb535d9f7307845933c1315f480f2a7f6858583659986c2",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    1
+  ],
+  "cases": {
+    "tests/test_left_employee_historical_recalculation.py::test_historical_recalculation_keeps_locked_person_and_old_wages[active-control]": "PASSED",
+    "tests/test_left_employee_historical_recalculation.py::test_historical_recalculation_keeps_locked_person_and_old_wages[left-historical]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_left_employee_historical_recalculation.py::test_historical_recalculation_keeps_locked_person_and_old_wages[left-historical]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_left_employee_historical_recalculation.py": "5df702d045c2c2954868416ca0238c75e674652a8e959aaaf52e69cef2a92db7"
+  },
+  "existing_source_count": 613,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "8c4acb9a9149d5a3291ce9170d180709c56ec6520494b9eb1569318ce7cd4ecc"
+}

@@ -1,0 +1,63 @@
+{
+  "status": "REPRODUCED",
+  "scope": "ATTENDANCE_CANCELLATION_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 3,
+  "authorization_failures": 6,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "ATTENDANCE_CANCELLATION_WAIT_ACCESS",
+      "operation": "makeup",
+      "change": "permission",
+      "waiting": "second_card_update",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_CANCELLATION_WAIT_ACCESS",
+      "operation": "overtime",
+      "change": "permission",
+      "waiting": "source_effect_lock",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_CANCELLATION_WAIT_ACCESS",
+      "operation": "outing",
+      "change": "permission",
+      "waiting": "source_effect_lock",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_CANCELLATION_WAIT_ACCESS",
+      "operation": "makeup",
+      "change": "scope",
+      "waiting": "second_card_update",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_CANCELLATION_WAIT_ACCESS",
+      "operation": "overtime",
+      "change": "scope",
+      "waiting": "source_effect_lock",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_CANCELLATION_WAIT_ACCESS",
+      "operation": "outing",
+      "change": "scope",
+      "waiting": "source_effect_lock",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ],
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "c2667adf2af935c18791a0783639a78b5ea28f02475f51860e3ef6c7b4cdf715"
+}
