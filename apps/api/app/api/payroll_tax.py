@@ -1,19 +1,36 @@
 """HR核对工资个税参数和逐人逐月资料；权限与员工范围独立检查。"""
 from datetime import date
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select,func
 from app.core.employment_dates import employment_day
 from app.api.deps import CurrentPrincipal,DbSession,Forbidden,NotFound
 from app.models.payroll import TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput,PayrollTaxPolicy
-from app.models.system import Employee
+from app.models.system import Employee, User
+from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.services.field_visibility import payroll_management_view, require_visible, field_mode, display_value
 from app.services.attendance_freshness import lock_sources,lock_employees
 from app.services.payroll_tax_settlement import policy_parameters,input_parameters,employment_months,TaxSettlementError,BALANCES
 
 router=APIRouter(prefix='/api/v1/payroll/tax',tags=['payroll'])
+
+
+async def _recheck_tax_write(request,db,principal,employee_ids=None):
+    # 完成政策或个人资料的SQL/FK等待后，再核对当前经办；不改变原业务锁顺序。
+    await db.flush()
+    await db.scalar(select(User.id).where(User.id==principal.user_id).with_for_update())
+    # User等待结束后重新读取Redis会话和登录版本，不能沿用等待前的缓存结果。
+    await current_login(request,db,lock=True)
+    if not principal.has_permission('payroll:write'):raise Forbidden('payroll:write')
+    require_visible(principal,'payroll:view_amount','payroll')
+    if employee_ids is not None:
+        if principal.employee_id is not None:
+            await db.scalar(select(Employee).where(Employee.id==principal.employee_id)
+                            .execution_options(populate_existing=True))
+        access=await employee_access(db,principal)
+        await access.require_ids(db,employee_ids)
 
 
 class PolicyCreate(BaseModel):
@@ -55,14 +72,16 @@ async def policies(db:DbSession,principal:CurrentPrincipal,page:int=Query(1,ge=1
 
 
 @router.post('/policies',status_code=201)
-async def create_policy(payload:PolicyCreate,db:DbSession,principal:CurrentPrincipal):
+async def create_policy(payload:PolicyCreate,request:Request,db:DbSession,principal:CurrentPrincipal):
     if not principal.has_permission('payroll:write'):raise Forbidden('payroll:write')
     require_visible(principal, 'payroll:view_amount', 'payroll')
     if not payload.name.strip() or not payload.source.strip():raise NotFound('请填写个税参数名称和政策依据')
     parameters=checked(policy_parameters,payload.parameters)
     row=PayrollTaxPolicy(name=payload.name.strip(),effective_from=payload.effective_from,parameters=parameters,
                          source=payload.source.strip(),created_by=principal.user_id)
-    db.add(row);await db.commit();return policy_view(row)
+    db.add(row)
+    await _recheck_tax_write(request,db,principal)
+    await db.commit();return policy_view(row)
 
 
 @router.get('/inputs')
@@ -82,7 +101,7 @@ async def inputs(db:DbSession,principal:CurrentPrincipal,period:str=Query(patter
 
 
 @router.post('/inputs',status_code=201)
-async def create_input(payload:InputCreate,db:DbSession,principal:CurrentPrincipal):
+async def create_input(payload:InputCreate,request:Request,db:DbSession,principal:CurrentPrincipal):
     if not principal.has_permission('payroll:write'):raise Forbidden('payroll:write')
     require_visible(principal, 'payroll:view_amount', 'payroll')
     access=await employee_access(db,principal);employee=await access.employee(db,payload.employee_id)
@@ -97,10 +116,13 @@ async def create_input(payload:InputCreate,db:DbSession,principal:CurrentPrincip
     previous=(await db.execute(select(PayrollTaxInput).where(PayrollTaxInput.employee_id==employee.id,
         PayrollTaxInput.period==payload.period).order_by(PayrollTaxInput.version.desc()).limit(1))).scalar_one_or_none()
     if previous and previous.policy_id==payload.policy_id and previous.parameters==parameters and previous.reason==payload.reason.strip():
+        await _recheck_tax_write(request,db,principal,[payload.employee_id])
         return {**input_view(previous),'unchanged':True}
     row=PayrollTaxInput(employee_id=employee.id,period=payload.period,version=previous.version+1 if previous else 1,
         policy_id=payload.policy_id,parameters=parameters,reason=payload.reason.strip(),created_by=principal.user_id)
-    db.add(row);await db.commit();return {**input_view(row),'unchanged':False}
+    db.add(row)
+    await _recheck_tax_write(request,db,principal,[payload.employee_id])
+    await db.commit();return {**input_view(row),'unchanged':False}
 
 
 @router.get('/employees/{employee_id}/basis')
