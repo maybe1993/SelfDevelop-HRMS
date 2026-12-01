@@ -1,0 +1,28 @@
+{
+  "status": "NEEDS-FIX",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 1,
+  "candidate": "93d8713cc8b047dec2e71fe21709217790b0680a",
+  "baseline": "f0954fd0c1d86db8f13715d5322d12952170228b",
+  "image": "sha256:851ee2916764c09b6737b4caddd7b9d9e2032fa3c4be57f8c1502de51e28e80e",
+  "deployment_files": 584,
+  "application_image_files_checked": 308,
+  "reviewed_code_diffs": 26,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_payroll_overtime_compensation.py",
+    "test_monthly_salary_rate_segments_flow.py",
+    "test_insurance_payroll_months.py",
+    "test_payroll_transactions.py",
+    "test_annual_payroll_api.py"
+  ],
+  "mode_results": [
+    "1 failed, 41 passed"
+  ],
+  "affected_cases": [
+    "tests/test_payroll_overtime_compensation.py::test_annual_non_payment_month_uses_day_rate_without_paying_compensated_hours"
+  ],
+  "log_sha256": "fcb88ea8ab80f8a24254587cae08564b9f62a764bf175b7d4664f12ba3e734d4",
+  "cleanup_script_exit": 1
+}

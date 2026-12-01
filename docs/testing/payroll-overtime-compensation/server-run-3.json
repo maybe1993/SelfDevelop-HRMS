@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 0,
+  "candidate": "efce85724052428b797bff38459e46722453749b",
+  "baseline": "93d8713cc8b047dec2e71fe21709217790b0680a",
+  "image": "sha256:71e3a03a20d9555aa0d0383b822d25d060b0b096fc2a1edd47b63f7ac1b594ff",
+  "deployment_files": 584,
+  "application_image_files_checked": 308,
+  "reviewed_code_diffs": 1,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_payroll_overtime_compensation.py",
+    "test_monthly_salary_rate_segments_flow.py",
+    "test_insurance_payroll_months.py",
+    "test_payroll_transactions.py",
+    "test_annual_payroll_api.py"
+  ],
+  "mode_results": [
+    "42 passed",
+    "42 passed"
+  ],
+  "affected_cases": [],
+  "log_sha256": "02687d97f949dd27a9fac04f6454c1c90ded88f17d70d250fbd268749b3cdf27",
+  "cleanup_script_exit": 0
+}
