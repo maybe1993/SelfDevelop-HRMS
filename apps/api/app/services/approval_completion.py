@@ -19,8 +19,8 @@ def validate_leave_policy(detail, lt, has_quota, submitted_date):
     if lt:
         if lt.status != 'active' or lt.is_public_rest:
             raise CompletionError('该假别已停用或属于排班公休，不能生成请假记录')
-        if lt.require_proof:
-            raise CompletionError('该假别需要额外规则核对，自动生效功能尚未完成；本次审批未保存')
+        if lt.require_proof and not detail.get('proof_id'):
+            raise CompletionError('该假别需要请假证明，请员工补齐后重新提交。')
         use_legacy_step = lt.special_kind != 'compensatory' and getattr(lt, 'balance_step', None) is None
         if use_legacy_step and (lt.min_unit == 'day' or not lt.allow_half_day) and (days != days.to_integral_value()):
             raise CompletionError('该假别要求按整天请假，请修改起止时间和天数后重提')

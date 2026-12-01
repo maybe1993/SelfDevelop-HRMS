@@ -373,7 +373,11 @@ async def upsert_holidays(
 
 
 # ---------- 请假 ----------
+from uuid import UUID
+
+
 class LeaveItem(BaseModel):
+    proof_id: UUID | None = None
     employee_id: int
     leave_type: str = Field(min_length=1, max_length=24, pattern="^[a-z][a-z0-9_]*$")
     calculate_from_times: bool = False
@@ -394,7 +398,10 @@ async def manual_leave_options(employee_id: int, db: DbSession, principal: Curre
     await access.employee(db, employee_id)
     from app.services.personal_leave_types import available_types
     kinds, _ = await available_types(db, employee_id)
-    return {"items": [{"key": kind.key, "name": kind.name} for kind in kinds]}
+    can_upload = principal.has_permission('attendance:leave_proof_read')
+    return {"items": [{"key": kind.key, "name": kind.name,
+                       **({"require_proof": True} if kind.require_proof else {})}
+                      for kind in kinds if can_upload or not kind.require_proof]}
 
 
 @router.get("/attendance/leaves")
@@ -439,6 +446,8 @@ async def list_leaves(
             select(Employee).where(Employee.id.in_(emp_ids))
         )).scalars().all():
             name_map[e.id] = e.name
+    from app.services.leave_proofs import visible_record_proofs
+    proofs = await visible_record_proofs(db, principal, rows) if rows else {}
     leave_names = dict((await db.execute(select(LeaveType.key, LeaveType.name).where(
         LeaveType.key.in_({r.leave_type for r in rows})))).all()) if rows else {}
     return {
@@ -447,6 +456,7 @@ async def list_leaves(
             "id": r.id, "employee_id": r.employee_id,
             "employee_name": name_map.get(r.employee_id),
             "leave_type": r.leave_type,
+            "proof": proofs.get(r.id),
             "leave_type_label": leave_names.get(r.leave_type, LEAVE_TYPES.get(r.leave_type, r.leave_type)),
             "start_date": r.start_date.isoformat(), "end_date": r.end_date.isoformat(),
             "start_minute": r.start_minute, "end_minute": r.end_minute,
@@ -469,9 +479,8 @@ async def create_leave(
         raise NotFound("结束日期不能早于开始日期")
     if (payload.end_date == payload.start_date and payload.end_minute <= payload.start_minute):
         raise NotFound("请假时段无效：结束时间必须晚于开始时间")
-    from app.models.system import Employee
     access = await employee_access(db, principal)
-    await access.employee(db, payload.employee_id)
+    employee = await access.employee(db, payload.employee_id)
 
     # W12 用户反馈⑪：按假期类型的规则校验
     lt = (await db.execute(
@@ -507,14 +516,17 @@ async def create_leave(
         reason=payload.reason, status="approved",
     )
     from app.api.leave_actions import apply_leave_usage
-    await apply_leave_usage(db, "record_manual", row, payload.calculate_from_times)
+    if payload.proof_id and not principal.has_permission('attendance:leave_proof_read'):
+        raise Forbidden('attendance:leave_proof_read')
+    await apply_leave_usage(db, "record_manual", row, payload.calculate_from_times, payload.proof_id)
     db.add(row)
     await db.flush()
     from app.services.attendance_freshness import leave_changed
     await leave_changed(db, row)
     await _recheck_schedule_access(request, db, principal, [payload.employee_id])
+    message = f"已录入{employee.name}的{lt.name}记录"
     await db.commit()
-    return {"id": row.id, "message": f"已录入 {emp.name} 的{LEAVE_TYPES.get(payload.leave_type)}记录"}
+    return {"id": row.id, "message": message}
 
 
 @router.patch("/attendance/leaves/{leave_id}")

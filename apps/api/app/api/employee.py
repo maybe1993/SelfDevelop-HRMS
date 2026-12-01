@@ -337,7 +337,7 @@ async def my_comp_leave_types(db: DbSession, principal: CurrentPrincipal, on_dat
         balance = await personal_comp_balance(db, employee.id, kind, day)
     except LeaveUsageError as exc:
         raise ApiError('COMP_LEAVE_BALANCE_REVIEW', str(exc), status=409) from None
-    return {'on_date': day, 'items': [dict(id=kind.id, key=kind.key, name=kind.name, **balance)]}
+    return {'on_date': day, 'items': [dict(id=kind.id, key=kind.key, name=kind.name, **({'require_proof': True} if kind.require_proof else {}), **balance)]}
 
 
 @router.get('/leave-types')
@@ -630,16 +630,30 @@ async def my_request_detail(
                 'message': effect.message, 'applied_at': effect.applied_at.isoformat() if effect.applied_at else None,
                 'target_department_id': effect.target_department_id, 'target_position_id': effect.target_position_id,
             }
+    form = inst.form_snapshot
+    if inst.business_type in ('regular', 'transfer', 'resign', 'salary_adjust'):
+        form = {k: v for k, v in (form or {}).items() if not k.startswith('_')}
+    elif inst.business_type == 'contract':
+        form = contract_form
+    elif inst.business_type == 'training':
+        form = training_form
+    leave_view = {}
+    if inst.business_type == 'leave':
+        from app.models.attendance import LeaveType
+        from app.services.leave_proofs import visible_proof
+        form = {k: v for k, v in (form or {}).items() if k != 'proof_id'}
+        leave_view['proof'] = await visible_proof(db, principal, instance_id=inst.id)
+        leave_view['require_proof'] = bool(await db.scalar(select(LeaveType.require_proof).where(
+            LeaveType.key == (inst.form_snapshot or {}).get('leave_type'))))
     return {
-        "instance_id": inst.id, "business_type": inst.business_type,
+        **leave_view, "instance_id": inst.id, "business_type": inst.business_type,
         **({'salary_adjust_effect': salary_adjust_effect} if inst.business_type == 'salary_adjust' else {}),
         **({'contract_effect': contract_effect} if inst.business_type == 'contract' else {}),
         **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer', 'resign') else {}),
         "status": inst.status,
         "reject_strategy": inst.reject_strategy,
         "action_count": inst.action_count,
-        "form": ({k: v for k, v in (inst.form_snapshot or {}).items() if not k.startswith('_')}
-                 if inst.business_type in ('regular', 'transfer', 'resign', 'salary_adjust') else contract_form if inst.business_type == 'contract' else training_form if inst.business_type == 'training' else inst.form_snapshot),
+        "form": form,
         "nodes": [{
             "node_key": n.node_key, "name": n.name,
             "status": n.status,
@@ -691,6 +705,7 @@ async def my_todo(
             .group_by(FlowNodeInstance.instance_id, FlowNodeInstance.node_key)
         )).all()
         group_counts = {(r[0], r[1]): r[2] for r in g_rows}
+    from app.services.leave_proofs import visible_proof
     return [approval_row_view({
         "node_id": n.id, "instance_id": i.id,
         "business_type": i.business_type,
@@ -700,6 +715,7 @@ async def my_todo(
         "group_pending": group_counts.get((i.id, n.node_key), 1),
         "need_all_or": n.need_all_or,
         "form": i.form_snapshot,
+        **({"proof": await visible_proof(db, principal, instance_id=i.id)} if i.business_type == 'leave' and (i.form_snapshot or {}).get('proof_id') else {}),
         "submitted_at": i.created_at.isoformat() if i.created_at else None,
     }, principal, assigned=True) for n, i in rows]
 
@@ -1048,6 +1064,12 @@ async def resubmit_request(
     normalized.update(applicant_employee_id=emp.id, applicant_name=emp.name,
                       request_type=inst.business_type, title=title, _request=metadata)
     if cap_proof is not None:normalized['_overtime_cap_submit']=cap_proof
+    if inst.business_type == 'leave' and saved.get('proof_id') and not normalized.get('proof_id'):
+        from app.services.leave_proofs import clear_instance_proof
+        try:
+            await clear_instance_proof(db, instance_id=inst.id, employee_id=emp.id)
+        except ValueError as exc:
+            raise ApiError('LEAVE_NOT_APPLIED', str(exc), status=409) from None
     inst.form_snapshot = normalized
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)

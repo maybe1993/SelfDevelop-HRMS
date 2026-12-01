@@ -38,6 +38,7 @@ def minute(value,end=False):
     return t.hour*60+t.minute
 
 class LeaveDetail(DateRange):
+    proof_id: UUID | None = None
     leave_type: str = Field(min_length=1, max_length=24, pattern=r'^[a-z][a-z0-9_]*$')
     days: Decimal=Field(default=Decimal('1'),gt=0,le=366)
     start_time: str='00:00'
@@ -206,7 +207,7 @@ class ResignDetail(Detail):
 
 
 SCHEMAS={'salary_adjust':SalaryAdjustDetail,'contract':ContractDetail,'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail,'resign':ResignDetail,'regular':RegularDetail,'transfer':TransferDetail}
-LABELS={'salary_kind':'调薪方式','new_amount':'调整后金额','expected_salary_version':'原薪资依据','contract_action':'合同办理方式','contract_id':'原合同','expected_contract_version':'原合同','contract_no':'合同编号','contract_category':'合同性质','contract_type':'合同期限类型','probation_months':'试用月数','signed_date':'签订日期','remark':'合同备注','last_work_date':'最后工作日期','last_pay_date':'最后计薪日期','start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划','effective_date':'生效日期','department_id':'目标部门','position_id':'目标岗位'}
+LABELS={'proof_id':'请假证明','salary_kind':'调薪方式','new_amount':'调整后金额','expected_salary_version':'原薪资依据','contract_action':'合同办理方式','contract_id':'原合同','expected_contract_version':'原合同','contract_no':'合同编号','contract_category':'合同性质','contract_type':'合同期限类型','probation_months':'试用月数','signed_date':'签订日期','remark':'合同备注','last_work_date':'最后工作日期','last_pay_date':'最后计薪日期','start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划','effective_date':'生效日期','department_id':'目标部门','position_id':'目标岗位'}
 
 def reject_reserved(detail):
     def walk(value):
@@ -236,6 +237,8 @@ def normalize_detail(kind,detail):
     out=obj.model_dump(mode='json', exclude_none=kind == 'contract')
     for key,v in obj.model_dump().items():
         if isinstance(v,Decimal):out[key]=format(v.normalize(),'f')
+    if kind == 'leave' and out.get('proof_id') is None:
+        out.pop('proof_id', None)
     if out.get('note') is None:out.pop('note',None)
     if kind == 'makeup' and not out.get('correct_existing'):
         out.pop('correct_existing', None)

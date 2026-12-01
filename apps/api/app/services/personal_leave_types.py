@@ -47,6 +47,8 @@ async def catalog(db, employee_id, day):
     items = []
     for kind in kinds:
         item = dict(key=kind.key, name=kind.name, special_kind=kind.special_kind, **public_settings(kind))
+        if kind.require_proof:
+            item['require_proof'] = True
         if kind.special_kind == 'compensatory':
             try:
                 item.update(await personal_comp_balance(db, employee_id, kind, day), balance_state='available')

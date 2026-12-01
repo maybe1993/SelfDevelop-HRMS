@@ -85,7 +85,7 @@ async def require_eligible_employee(db, employee_id, kind):
 
 def supports_personal_application(kind):
     return (kind.status == 'active' and not kind.is_public_rest and kind.special_kind in ('normal', 'compensatory')
-            and not kind.require_proof and kind.gender_limit in ('none', 'male', 'female')
+            and kind.gender_limit in ('none', 'male', 'female')
             and (kind.special_kind == 'compensatory' or not kind.expiry_months))
 
 
@@ -103,6 +103,8 @@ async def calculate(db,employee_id,detail):
             raise LeaveUsageError('请先核对公司当前启用的调休假别。')
     if not supports_personal_application(lt):
         raise LeaveUsageError('该假别还需要证明、人员限制、到期规则或调休来源核对，暂不能自动处理')
+    if lt.require_proof and not detail.get('proof_id'):
+        raise LeaveUsageError('该假别需要请假证明，请先上传证明原件。')
     await require_eligible_employee(db, employee_id, lt)
     shifts={}
     if lt.count_mode=='workday':
@@ -129,7 +131,7 @@ async def calculate(db,employee_id,detail):
             raise LeaveUsageError('调休时长不符合此假别的申请步长，请调整起止时间。')
     elif lt.balance_step is not None:
         amount = Decimal(calc['minutes']) / 60 if settings(lt)['balance_unit'] == 'hour' else days
-        if amount % lt.balance_step:
+        if amount % Decimal(str(lt.balance_step)):
             raise LeaveUsageError('请假时长不符合该假别的申请步长，请调整起止时间。')
     elif lt.min_unit=='day' or not lt.allow_half_day:
         if days!=days.to_integral_value():raise LeaveUsageError('该假别要求按整天请假，请调整起止时间')
@@ -138,6 +140,8 @@ async def calculate(db,employee_id,detail):
     if lt.min_minutes and calc['minutes']<lt.min_minutes:raise LeaveUsageError('本次请假少于该假别规定的最短时间')
     if lt.step_minutes and calc['minutes']%lt.step_minutes:raise LeaveUsageError('请假时长不符合该假别规定的时间步长，请调整起止时间')
     policy={k:str(getattr(lt,k)) for k in ('count_mode','min_unit','allow_half_day','min_minutes','step_minutes','max_continuous_days','advance_notice_days','quota_mode','quota_calc_mode','annual_quota','special_kind')}
+    if detail.get('proof_id'):
+        policy['has_proof'] = 'yes'
     if lt.gender_limit != 'none':
         policy['gender_limit'] = lt.gender_limit
     if comp:
@@ -215,6 +219,12 @@ async def reserve(db,inst):
         raise LeaveUsageError('这张历史申请缺少可靠来源，请核对后重新发起，不能直接预占额度')
     owner=await _owner(db,inst)
     detail=dict(inst.form_snapshot);calc,lt=await calculate(db,owner,detail)
+    if detail.get('proof_id'):
+        from app.services.leave_proofs import bind_proof
+        try:
+            await bind_proof(db, detail['proof_id'], employee_id=owner, instance_id=inst.id)
+        except ValueError as exc:
+            raise LeaveUsageError(str(exc)) from None
     if lt.advance_notice_days and date.fromisoformat(detail['start_date'])<inst.created_at.astimezone(ZoneInfo("Asia/Shanghai")).date()+timedelta(days=lt.advance_notice_days):raise LeaveUsageError('未满足该假别规定的提前申请天数，请核对后重新发起')
     old=(await db.execute(select(LeaveUsage).where(LeaveUsage.instance_id==inst.id))).scalar_one_or_none()
     if old and old.state=='used':raise LeaveUsageError('该申请已经生效，不能重新占用额度')
@@ -240,6 +250,12 @@ async def consume(db,inst,row):
     u.leave_record_id=row.id
     await db.flush()
     calc,lt=await calculate(db,u.employee_id,inst.form_snapshot)
+    if inst.form_snapshot.get('proof_id'):
+        from app.services.leave_proofs import require_bound_proof
+        try:
+            await require_bound_proof(db, inst.form_snapshot['proof_id'], employee_id=u.employee_id, instance_id=inst.id)
+        except ValueError as exc:
+            raise LeaveUsageError(str(exc)) from None
     if calc.get('quota_day_policy') != u.calculation.get('quota_day_policy'):
         raise LeaveUsageError('请假额度分年方案已变化，请驳回后重新提交核对；本次审批未保存')
     if calc['fingerprint']!=u.calculation['fingerprint']:raise LeaveUsageError('排班或假别规则已变化，请驳回后重新提交核对；本次审批未保存')
@@ -272,20 +288,26 @@ async def release_record(db,row):
         await lock_employee(db,row.employee_id)
         await _release_locked(db,u)
 
-async def record_manual(db,row,calculate_from_times=False):
+async def record_manual(db,row,calculate_from_times=False,proof_id=None):
     """有额度管理的HR代录也走同一账本；不绕过审批中预占。"""
     await lock_employee(db,row.employee_id)
     quotas=await _quota_rows(db,row.employee_id,row.leave_type)
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==row.leave_type))).scalar_one_or_none()
     old=(await db.execute(select(LeaveUsage).where(LeaveUsage.leave_record_id==row.id))).scalar_one_or_none() if row.id else None
     managed=bool(quotas) or (lt and manages_quota(lt))
-    if old is None and not managed and not calculate_from_times and not (lt and lt.balance_step is not None):
+    if old is not None:
+        proof_id = old.calculation.get('manual_proof_id')
+    if lt and lt.require_proof and not proof_id:
+        raise LeaveUsageError('该假别需要请假证明，请先上传证明原件。')
+    if old is None and not proof_id and not managed and not calculate_from_times and not (lt and lt.balance_step is not None):
         if lt:
             await require_eligible_employee(db, row.employee_id, lt)
         await _check_overlap(db,row.employee_id,{'interval':[row.start_date.toordinal()*1440+row.start_minute,row.end_date.toordinal()*1440+row.end_minute]},ignore_record_id=row.id)
         return
     detail={'leave_type':row.leave_type,'start_date':row.start_date.isoformat(),'end_date':row.end_date.isoformat(),
         'start_time':f'{row.start_minute//60:02d}:{row.start_minute%60:02d}','end_time':f'{row.end_minute//60:02d}:{row.end_minute%60:02d}'}
+    if proof_id:
+        detail['proof_id'] = str(proof_id)
     calc,lt=await calculate(db,row.employee_id,detail)
     if row.id is not None and old is None:raise LeaveUsageError('这条历史请假没有可靠的额度生效记录，请先核对，不能直接恢复占用')
     await _check_overlap(db,row.employee_id,calc,old)
@@ -296,6 +318,14 @@ async def record_manual(db,row,calculate_from_times=False):
         q=quotas[int(year)];amount=Decimal(days)
         q.used_days+=amount
     calc['managed']=charges;row.leave_days=Decimal(calc['days']);db.add(row);await db.flush()
+    if proof_id:
+        calc['manual_proof_id'] = str(proof_id)
+        from app.services.leave_proofs import bind_proof, require_bound_proof
+        try:
+            check = require_bound_proof if old else bind_proof
+            await check(db, proof_id, employee_id=row.employee_id, leave_record_id=row.id)
+        except ValueError as exc:
+            raise LeaveUsageError(str(exc)) from None
     u=old or LeaveUsage(employee_id=row.employee_id,leave_record_id=row.id)
     u.leave_type=row.leave_type;u.state='used';u.calculation=calc
     if old is None:db.add(u)

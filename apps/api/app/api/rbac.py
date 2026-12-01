@@ -51,6 +51,8 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "查看考勤工作台、班次与日考勤明细。"},
     {"code": "attendance:write", "name": "维护排班", "group": "考勤",
      "description": "维护班次与排班计划。"},
+    {"code": "attendance:leave_proof_read", "name": "查看请假证明原件", "group": "考勤",
+     "description": "查看管理范围内员工的请假证明。替员工上传还需要代录请假权限。"},
     {"code": "attendance:overtime_rule_manage", "name": "管理加班规则", "group": "考勤",
      "description": "维护管理范围内的加班规则。全公司范围可保存核对版本，启停计时另需考勤重算权限。"},
     {"code": "attendance:import", "name": "考勤导入", "group": "考勤",

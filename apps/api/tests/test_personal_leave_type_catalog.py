@@ -39,7 +39,7 @@ async def test_custom_types_and_amounts_follow_account_employee_and_selected_yea
             response=await client.get('/api/v1/my/leave-types',params={'on_date':f'{year}-02-01'})
             assert response.status_code==200 and response.json()['on_date']==f'{year}-02-01'
             items={x['key']:x for x in response.json()['items']}
-            assert inactive not in items and evidence not in items
+            assert inactive not in items and items[evidence]['require_proof'] is True
             assert items[manual]['balance_state'] == manual_state
             assert items[manual]['remaining_amount'] is None
             assert set(items[key]) == {'key','name','special_kind','balance_unit','balance_step','allow_overdraft',

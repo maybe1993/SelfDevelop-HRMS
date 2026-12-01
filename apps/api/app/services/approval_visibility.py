@@ -86,6 +86,8 @@ def _project(kind, form, principal, *, instance_id=None):
                     display_value(row,modes[inherited]) if inherited else unknown(row) for row in value]
         result = {}
         for key, item in value.items():
+            if kind == 'leave' and key == 'proof_id':
+                continue
             if key in PUBLIC:
                 result[key] = walk(item) if isinstance(item,(dict,list)) else deepcopy(item)
                 continue
