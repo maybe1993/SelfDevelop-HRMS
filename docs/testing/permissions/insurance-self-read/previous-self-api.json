@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "scope": "SELF_INSURANCE_READ",
+  "candidate": "parallel-payroll-check-e97c688-20261201-insurance-self-r2",
+  "image": "sha256:c415981f980f40e65f2b8576525043a4632e6c1b02713f6117393de9d956b409",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    5,
+    5
+  ],
+  "files": [
+    "test_employee_insurance_self_read.py",
+    "test_insurance_piecework_visibility.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 796,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "e97c688698add9192ebb123a63020c380e8059d4",
+  "log_sha256": "98ff7c514343a0cf50f8658f669e306301cfb379bbe21306a83a71dfd1c60c1b"
+}

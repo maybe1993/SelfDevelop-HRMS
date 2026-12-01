@@ -13,7 +13,6 @@
 """
 from __future__ import annotations
 
-from calendar import monthrange
 import json
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4, uuid5, NAMESPACE_URL
@@ -1107,45 +1106,6 @@ async def resubmit_request(
 
 
 # ---------- 我的合同 ----------
-
-@router.get('/insurance')
-async def my_insurance(period: str, db: DbSession, principal: CurrentPrincipal) -> dict:
-    """员工中心按本人身份核对所选月份的参保和预计个人缴费。"""
-    from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
-    from app.services.insurance import InsuranceConfigError, assemble_policy, calc_employee_insurance
-
-    emp = await _require_employee(db, principal)
-    try:
-        first = date.fromisoformat(period + '-01')
-        if first.strftime('%Y-%m') != period:
-            raise ValueError
-    except ValueError:
-        raise ApiError('INVALID_PERIOD', '请选择有效的参保月份。', 422) from None
-    settle = first.replace(day=monthrange(first.year, first.month)[1])
-    rows = (await db.scalars(select(EmployeeInsurance).where(
-        EmployeeInsurance.employee_id == emp.id, EmployeeInsurance.status == 'active',
-        EmployeeInsurance.effective_from <= settle,
-        (EmployeeInsurance.effective_to.is_(None) | (EmployeeInsurance.effective_to > settle)),
-    ).limit(2))).all()
-    if not rows:
-        return {'period': period, 'status': 'no_enrollment'}
-    if len(rows) != 1:
-        return {'period': period, 'status': 'needs_review'}
-    enrollment = rows[0]
-    code = select(SiPolicy.code).where(SiPolicy.id == enrollment.policy_id).scalar_subquery()
-    policy = await db.scalar(select(SiPolicy).where(SiPolicy.code == code, SiPolicy.effective_from <= settle)
-                             .order_by(SiPolicy.effective_from.desc()).limit(1))
-    if policy is None:
-        return {'period': period, 'status': 'needs_review'}
-    rates = (await db.scalars(select(SiPolicyRate).where(SiPolicyRate.policy_id == policy.id))).all()
-    try:
-        result = calc_employee_insurance(policy=assemble_policy(policy, rates), declared_base=enrollment.declared_base)
-    except InsuranceConfigError:
-        return {'period': period, 'status': 'needs_review'}
-    return {'period': period, 'status': 'covered', 'policy_name': policy.name,
-            'declared_base': str(enrollment.declared_base), 'base_used': result['base_used'],
-            'si_employee': result['si_employee'], 'hf_employee': result['hf_employee']}
-
 
 @router.get("/contracts", response_model=list[dict])
 async def my_contracts(

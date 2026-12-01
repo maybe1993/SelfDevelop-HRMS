@@ -1,6 +1,6 @@
 import { api } from '../api/client'
 export interface StaffOption { id: number; employee_no: string; name: string }
-export async function loadStaffOptions(purpose: 'insurance' | 'training' | 'payroll' | 'payroll-tax' | 'attendance' | 'leave' | 'piecework' | 'salary-profiles'): Promise<StaffOption[]> {
+export async function loadStaffOptions(purpose: 'insurance' | 'insurance-coverage' | 'training' | 'payroll' | 'payroll-tax' | 'attendance' | 'leave' | 'piecework' | 'salary-profiles'): Promise<StaffOption[]> {
   const items: StaffOption[] = []
   let expected: number | null = null
   for (let page = 1; ; page++) {

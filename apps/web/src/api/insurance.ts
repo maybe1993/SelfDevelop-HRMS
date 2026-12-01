@@ -55,7 +55,21 @@ export interface InsurancePreviewRow {
   items?: Record<string, string>
 }
 
+export type CoveragePart = 'si' | 'hf'
+export type CoverageStatus = 'active' | 'stopped' | 'missing'
+export const coverageLabels: Record<CoverageStatus, string> = { active: '参缴', stopped: '已停缴', missing: '待核对' }
+export interface CoverageLine { status: CoverageStatus; policy_name?: string | null; declared_base?: string | null; base_used?: string | null }
+export interface InsuranceChangeLine { component: CoveragePart; status: 'active' | 'stopped'; policy_id?: number; policy_name?: string; declared_base?: string }
+export interface InsuranceChanges {
+  employee_id: number; effective_month: string; configuration_token: string
+  coverage: Record<CoveragePart, CoverageLine>
+  items: { id: number; effective_month: string; reason: string; components: InsuranceChangeLine[]; created_at: string }[]
+}
 export const insuranceApi = {
+  changes: (employee: number, month: string) => api.get<InsuranceChanges>(
+    '/v1/insurance/monthly-changes?' + new URLSearchParams({ employee_id: String(employee), effective_month: month })),
+  saveChanges: (body: { employee_id: number; effective_month: string; request_id: string; expected_configuration_token: string;
+    reason: string; components: InsuranceChangeLine[] }) => api.post<{ id: number; idempotent: boolean; message: string }>('/v1/insurance/monthly-changes', body),
   listPolicies: () => api.get<SiPolicy[]>('/v1/insurance/policies'),
   createPolicy: (body: {
     policy: { code: string; name: string; effective_from: string; remark?: string }

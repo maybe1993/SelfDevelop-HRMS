@@ -304,7 +304,7 @@ async def get_employee(
 async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal,
                         page: int = Query(default=1, ge=1),
                         page_size: int = Query(default=200, ge=1, le=200)) -> dict:
-    permissions = {"insurance": "insurance:write", "training": "training:write",
+    permissions = {"insurance": "insurance:write", "insurance-coverage": "insurance:read", "training": "training:write",
                    "payroll": "payroll:calculate", "attendance": "attendance:write",
                    "leave": "leave:write", "payroll-tax": "payroll:write",
                    "piecework": "payroll:piecework_write", "salary-profiles": "payroll:read"}

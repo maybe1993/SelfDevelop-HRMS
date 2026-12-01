@@ -1,3 +1,4 @@
+import { MonthlyInsuranceChanges } from '../components/MonthlyInsuranceChanges'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { canViewField } from '../utils/role-access'
@@ -219,7 +220,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
         <Space direction="vertical" size={4}>
           <span>结束日期为今天（{dayjs().format('YYYY-MM-DD')}）。</span>
           <Text type="secondary">
-            之后月份算薪会因"无参保记录"被阻断，直到为其配置新的参保方案。
+            此操作结束原参保记录。要让五险或公积金从指定月份停缴，请使用「按月变更」。某项缺少有效资料时，需补齐后才能计算工资。
           </Text>
         </Space>
       ),
@@ -374,6 +375,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
           options={[
             { value: 'preview', label: '月度预览' },
             { value: 'enrollments', label: '员工参保' },
+            { value: 'monthly_changes', label: '按月变更' },
             { value: 'policies', label: '参保地政策' },
           ]}
         />
@@ -386,6 +388,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
         <RoleButton permission="insurance:read" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
+      {tab === 'monthly_changes' && <MonthlyInsuranceChanges policies={policies} visible={amountsVisible} />}
       {tab === 'preview' && (
         <Card
           title={`${period} 社保预览`}
@@ -410,7 +413,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
               showIcon
               style={{ marginBottom: 12 }}
               message={`${problemCount} 名员工缺少参保配置`}
-              description="这些员工算薪时会被阻断。请切到「员工参保」为其配置。"
+              description="请到「员工参保」或「按月变更」核对五险和公积金，补齐资料后再计算工资。"
             />
           )}
           <Table

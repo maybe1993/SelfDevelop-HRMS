@@ -8,12 +8,14 @@ import PortalPage from '../pages/PortalPage'
 
 configure({ asyncUtilTimeout: 90000 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
-it.each([['portal:access'], ['portal:access','insurance:read']])('从员工中心只读本人参保，普通角色或兼任经办均适用 %s', async (...permissions) => {
+it.each([['portal:access'], ['portal:access','insurance:read']])('从员工中心只读本人参保，普通员工或兼任人事均适用 %s', async (...permissions) => {
   const result = vi.spyOn(api, 'get').mockImplementation(async path => {
-    if (path.includes('/my/insurance?period=')) return { period: path.split('period=')[1], status: 'covered', policy_name: '本人的合成参保政策',
-      declared_base: '6500.00', base_used: '6000.00', si_employee: '590.00', hf_employee: '300.00' } as never
+    if (path.includes('/my/insurance-coverage?effective_month=')) return { effective_month: path.split('effective_month=')[1], coverage: { si: {status:'active',policy_name:'本人的合成参保政策',declared_base:'6500.00',base_used:'6000.00'}, hf:{status:'stopped'} }, si_employee:'590.00',hf_employee:'0.00' } as never
     if (path.includes('/attendance/summary')) return { summary: {}, days: [] } as never
-    if (path.includes('/my/requests/page?')) return { page: 1, page_size: 50, items: [], total: 0 } as never
+    if (path.includes('/my/requests/page?')) return { page: 1, page_size: 50, total: 2, items: [
+      {instance_id:81,business_type:'si_change',status:'rejected',title:'以前退回的参保申请'},
+      {instance_id:80,business_type:'si_change',status:'pending',title:'以前待办的参保申请'},
+    ] } as never
     if (path.includes('/capabilities')) return { items: [] } as never
     return [] as never
   })
@@ -22,17 +24,27 @@ it.each([['portal:access'], ['portal:access','insurance:read']])('从员工中�
   fireEvent.click(await screen.findByRole('tab', {name:'更多'}))
   expect(await screen.findByText('本人的合成参保政策')).toBeInTheDocument()
   expect(screen.getByText('6500.00')).toBeInTheDocument(); expect(screen.getByText('6000.00')).toBeInTheDocument()
-  expect(result.mock.calls.some(([path]) => path.includes('/v1/my/insurance?period='))).toBe(true)
+  expect(result.mock.calls.some(([path]) => path.includes('/v1/my/insurance-coverage?effective_month='))).toBe(true)
   expect(post.mock.calls.some(([path]) => path.includes('/insurance/preview'))).toBe(false)
+  fireEvent.click(screen.getByRole('button',{name:'查看本人工资条'}))
+  expect(await screen.findByRole('tab',{name:'工资条',selected:true})).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('tab',{name:'我的申请'}))
+  expect(await screen.findByText('以前退回的参保申请')).toBeInTheDocument()
+  expect(screen.getByText('以前待办的参保申请')).toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:/重新提交|催办|撤回/})).not.toBeInTheDocument()
 })
-it('待核对、无记录和临时读取失败分别显示，重试时不带入上一个月', async () => {
-  const fetch = vi.spyOn(portalApi,'insurance').mockResolvedValueOnce({period:'2026-11',status:'no_enrollment'})
-    .mockRejectedValueOnce(new Error('读取失败')).mockResolvedValueOnce({period:'2026-12',status:'needs_review'})
-  const view = render(<MyInsurancePanel key="11" period="2026-11" />)
-  expect(await screen.findByText('本月月底没有适用的本人参保记录。')).toBeInTheDocument()
-  view.rerender(<MyInsurancePanel key="12" period="2026-12" />)
-  expect(await screen.findByText('读取失败')).toBeInTheDocument(); expect(screen.queryByText('本月月底没有适用的本人参保记录。')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name:'重新读取' }))
-  expect(await screen.findByText('本月的参保资料需要 HR 核对。')).toBeInTheDocument()
+it('分开显示五险和公积金，没有参保资料不猜零，授权范围外不显示基数', async () => {
+  const fetch = vi.spyOn(portalApi,'insurance').mockResolvedValueOnce({effective_month:'2026-11',coverage:{si:{status:'missing'},hf:{status:'stopped'}},si_employee:null,hf_employee:'0.00'})
+    .mockRejectedValueOnce(new Error('读取失败')).mockResolvedValueOnce({effective_month:'2026-12',coverage:{si:{status:'active'},hf:{status:'active'}},si_employee:'321.00',hf_employee:'123.00'})
+  const payslips = vi.fn()
+  const view = render(<MyInsurancePanel key="11" period="2026-11" openPayslips={payslips} />)
+  expect(await screen.findByText('已停缴')).toBeInTheDocument()
+  expect(screen.getByText('0.00')).toBeInTheDocument(); expect(screen.getAllByText('待核对')).toHaveLength(2)
+  expect(screen.queryByText('申报基数（元）')).not.toBeInTheDocument()
+  view.rerender(<MyInsurancePanel key="12" period="2026-12" openPayslips={payslips} />)
+  expect(await screen.findByText('读取失败')).toBeInTheDocument(); expect(screen.queryByText('0.00')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name:'重新读取'}))
+  expect(await screen.findByText('321.00')).toBeInTheDocument()
   expect(fetch).toHaveBeenLastCalledWith('2026-12')
+  fireEvent.click(screen.getByRole('button',{name:'查看本人工资条'})); expect(payslips).toHaveBeenCalledOnce()
 })

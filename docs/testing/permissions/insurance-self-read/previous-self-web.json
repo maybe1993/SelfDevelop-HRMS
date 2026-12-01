@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "SELF_INSURANCE_AND_PORTAL_ROLE_DISPLAY",
+  "candidate": "parallel-payroll-web-cd36851-20261201-insurance-self-r1",
+  "completed_files": {
+    "src/test/employee-insurance-view.test.tsx": 3,
+    "src/test/portal-permission.test.tsx": 5
+  },
+  "total_tests": 8,
+  "builder_image": "sha256:43b54435716d8bf2b666b0902bbafb2ca9be5524806123fcb40f711fd7a19ed9",
+  "runtime_image": "sha256:7784a9415b193e17590f61c835e80d18c8403633a08cdb70aac3d87f549ba28b",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-CFpfR6WW.js": "4b68fe6499f332bcd94afc8b892e64fc8de86498f9fa9e11971a81bcc34acff3",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "f268c9efce799c6fd98356765c448086d70cb57c2ea79c5648ec9dca4d4d4361"
+  },
+  "source_files": 796,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

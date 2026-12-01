@@ -1,3 +1,4 @@
+import type { CoveragePart, CoverageLine } from './insurance'
 /**
  * 员工端自助 API（契约对齐 app/api/employee.py + 已有 my 端点）。
  */
@@ -81,9 +82,7 @@ export function makeupTargetText(form: TodoItem['form']): string {
   return `排班日期 ${form.work_date}，实际打卡 ${String(form.date ?? '')} ${String(form.time ?? '')}（${kind}）`
 }
 
-export type MyInsurance = { period: string; status: 'no_enrollment' | 'needs_review' } | {
-  period: string; status: 'covered'; policy_name: string; declared_base: string; base_used: string; si_employee: string; hf_employee: string
-}
+export interface MyInsurance { effective_month: string; coverage: Record<CoveragePart, CoverageLine>; si_employee: string | null; hf_employee: string | null }
 export interface MyContract {
   id?: number
   contract_version?: string
@@ -163,7 +162,7 @@ export interface PersonnelOptions {
 }
 
 export const portalApi = {
-  insurance: (period: string) => api.get<MyInsurance>('/v1/my/insurance?period=' + encodeURIComponent(period)),
+  insurance: (period: string) => api.get<MyInsurance>('/v1/my/insurance-coverage?effective_month=' + encodeURIComponent(period)),
   salaryAdjustmentBasis: (date: string) => api.get<SalaryAdjustmentBasis>(
     '/v1/my/salary-adjust-basis?effective_date=' + encodeURIComponent(date),
   ),

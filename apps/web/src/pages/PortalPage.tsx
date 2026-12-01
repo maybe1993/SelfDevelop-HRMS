@@ -613,13 +613,13 @@ function PortalContent() {
           {r.business_type === 'contract' && <Button size="small" type="link" onClick={() => setContractRequest({ id: r.instance_id, edit: false })}>查看合同申请</Button>}
           {r.business_type === 'resign' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看离职安排</Button>}
           {['outing', 'business_trip'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPublicSourceRequest(r.instance_id)}>批准来源</Button>}
-          {r.status === 'pending' && (
+          {r.business_type !== 'si_change' && r.status === 'pending' && (
             <Button size="small" type="link" onClick={() => void urgeReq(r)}>催办</Button>
           )}
-          {r.status === 'pending' && (
+          {r.business_type !== 'si_change' && r.status === 'pending' && (
             <Button size="small" type="link" danger onClick={() => withdrawReq(r)}>撤回</Button>
           )}
-          {r.status === 'rejected' && (
+          {r.business_type !== 'si_change' && r.status === 'rejected' && (
             <Button size="small" type="link" onClick={() => resubmitReq(r)}>{r.business_type === 'overtime' ? '修改时段后重提' : '重新提交'}</Button>
           )}
         </Space>
@@ -996,7 +996,7 @@ function PortalContent() {
                     ))
                   )}
                 </Card>
-                {tab === 'more' && <MyInsurancePanel key={period} period={period} />}
+                {tab === 'more' && <MyInsurancePanel key={period} period={period} openPayslips={() => setTab('payslip')} />}
                 <Card title="我的培训" size="small" extra={
                   catalog.length > 0 ? <Text type="secondary" style={{ fontSize: 12 }}>以下为可报名课程</Text> : undefined
                 }>
