@@ -45,7 +45,9 @@ export interface InsurancePreviewRow {
   ok: boolean
   problem?: string
   policy_name?: string
-  base_used?: string
+  base_used?: string | null
+  si_base?: string | null
+  hf_base?: string | null
   si_employee?: string
   si_employer?: string
   hf_employee?: string

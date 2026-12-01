@@ -305,8 +305,16 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
     },
     {
       title: '缴费基数', dataIndex: 'base_used',
-      render: (v: string | undefined, r) =>
-        r.ok ? `¥ ${v}` : <Text type="danger">{r.problem}</Text>,
+      render: (v: string | null | undefined, r) => {
+        if (!r.ok) return <Text type="danger">{r.problem}</Text>
+        if (!amountsVisible || v === '***') return '***'
+        if (r.si_base == null && r.hf_base == null) return v == null ? '请核对参保资料' : `¥ ${v}`
+        return <Space direction="vertical" size={0}>
+          <span>五险申报基数：{r.si_base ?? '待核对'}</span>
+          <span>公积金申报基数：{r.hf_base ?? '待核对'}</span>
+          {v != null && <span>计算采用的基数：{v}</span>}
+        </Space>
+      },
     },
     {
       title: '个人五险', dataIndex: 'si_employee',

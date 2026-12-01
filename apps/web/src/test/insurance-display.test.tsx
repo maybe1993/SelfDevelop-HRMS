@@ -44,3 +44,13 @@ it('仅收回金额显示许可也关闭参保表单，不更改原有功能权�
   await screen.findByRole('button', {name: /员工参保/}, {timeout: 90000})
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
+
+it.each([null,'6000.00'])('五险与公积金分开列出申报基数，保留可核对的共同计算基数 %s',async used=>{
+  vi.mocked(api.post).mockResolvedValue([{employee_id:11,employee_name:'合成参保员工',employee_no:'S11',ok:true,
+    si_base:'6500.00',hf_base:'7800.00',base_used:used,si_employee:'321.00',hf_employee:'90.00',employer_total:'88.00'}] as never)
+  render(page({...user,field_visibility:{'insurance:view_base':{insurance:'visible'}}}))
+  expect(await screen.findByText('五险申报基数：6500.00', {}, {timeout:90000})).toBeVisible()
+  expect(screen.getByText('公积金申报基数：7800.00')).toBeVisible()
+  if (used) expect(screen.getByText('计算采用的基数：6000.00')).toBeVisible()
+  else expect(screen.queryByText(/计算采用的基数：|¥ null/)).not.toBeInTheDocument()
+})
