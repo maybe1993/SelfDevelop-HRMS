@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "candidate": "d20dd7f248fd7ad2fea19fbb2e61b1ac269c0e63",
+  "scope": "INSURANCE_HR_AND_OWNER_MONTH_WEB",
+  "builder_image": "sha256:777d74369de7ebd60eaf687765f7b924ebea81dc3d2b05f3978252fdb92909ed",
+  "runtime_image": "sha256:b68e345ef4de6f4fa5e092fb15fb66d45569cb7c6ba125b6388d82be8f903ab5",
+  "selected_files": [
+    "src/test/insurance-monthly-changes.test.tsx",
+    "src/test/employee-insurance-view.test.tsx"
+  ],
+  "passed": {
+    "src/test/insurance-monthly-changes.test.tsx": 6,
+    "src/test/employee-insurance-view.test.tsx": 4
+  },
+  "test_exit": 0,
+  "unhandled_errors": false,
+  "checked_before_and_after": 235,
+  "runtime_assets_equal": true,
+  "matched_assets": 5,
+  "log_sha256": "06dabaeedc0c94a8d5b769b6d84f662f6786b054094409f99144ab2068acbb66",
+  "previous_summary_sha256": "7405043df719ee09eb7f1e3ee485bfefeeb6c0659de5de2a8aedc1c3e22c6936",
+  "actual_total": 10,
+  "correct_summary_based_on_original_log": true,
+  "tests_rerun": false
+}
