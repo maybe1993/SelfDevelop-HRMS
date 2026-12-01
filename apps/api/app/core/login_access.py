@@ -26,6 +26,11 @@ async def current_login(request: Request,db,*,allow_password_change=False,lock=F
     query=select(User).where(User.id==sess['user_id']).execution_options(populate_existing=True)
     if lock:query=query.with_for_update()
     user=(await db.execute(query)).scalar_one_or_none()
+    if lock:
+        # 等账号行锁期间可能已经退出或过期，不能继续采用等待前读到的登录。
+        latest=await load_session(get_redis(),sid)
+        if latest!=sess or is_session_expired(sess['issued_at'],get_settings().SESSION_ABSOLUTE_TTL):
+            raise LoginAccessError()
     if user is None or user.status!='active' or sess.get('session_version')!=user.session_version:
         raise LoginAccessError()
     if user.must_change_password and not allow_password_change:
