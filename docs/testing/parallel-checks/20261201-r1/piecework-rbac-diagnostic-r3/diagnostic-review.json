@@ -1,0 +1,97 @@
+{
+  "status": "PASS",
+  "scope": "ORIGINAL_R17_DIAGNOSTIC_SQL_CANCEL_AND_CLEANUP_PROOFS_ONLY",
+  "original_r2_assertions_passed_but_success_output_not_retained": true,
+  "only_success_output_cli_added": true,
+  "test_fingerprint": {
+    "piecework_rbac_wait_chain_probe_r2.py": "2a26f94f49629350dace66b8032ec8601ed64cea18b86cdffb48203d42d0e9fb"
+  },
+  "image": "sha256:57694059354eb1746dd3506f85730d0d0ad85fb834c6f6e21b66ea3186727fb2",
+  "existing_source_count": 648,
+  "existing_sources_unchanged": true,
+  "tests_each_completed_mode": [
+    2
+  ],
+  "proofs": [
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC_R2",
+      "change": "none",
+      "diagnostic_only": true,
+      "operation": "piece_batch",
+      "source_table": "payroll_piecework_version",
+      "account_table": "app_user",
+      "holder_pid": 125,
+      "batch_pid": 127,
+      "role_pid": null,
+      "actual_source_insert_wait": true,
+      "source_transaction_edge": true,
+      "batch_user_table_row_share": true,
+      "actor_update_nowait_blocked": true,
+      "created_by_model_fk_verified": true,
+      "role_chain_observed": false,
+      "role_change_completed": false,
+      "original_permission_assertion_evaluated": false
+    },
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC_CLEANUP_R2",
+      "change": "none",
+      "diagnostic_only": true,
+      "role_sql_cancelled_before_source_release": false,
+      "all_accounts_unchanged": true,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "old_piecework_sources_unchanged": true,
+      "original_permission_assertion_evaluated": false
+    },
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC_R2",
+      "change": "permission",
+      "diagnostic_only": true,
+      "operation": "piece_batch",
+      "source_table": "payroll_piecework_version",
+      "account_table": "app_user",
+      "holder_pid": 185,
+      "batch_pid": 187,
+      "role_pid": 195,
+      "actual_source_insert_wait": true,
+      "source_transaction_edge": true,
+      "batch_user_table_row_share": true,
+      "actor_update_nowait_blocked": true,
+      "created_by_model_fk_verified": true,
+      "role_chain_observed": true,
+      "role_change_completed": false,
+      "original_permission_assertion_evaluated": false
+    },
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_SQL_CLEANUP_R2",
+      "change": "permission",
+      "diagnostic_only": true,
+      "role_pid": 195,
+      "auth_fields_unchanged": true,
+      "source_holder_not_released": true,
+      "sql_cancel_sent": true,
+      "query_cancel_57014": true,
+      "role_request_ended": true,
+      "outer_task_cancelled": false,
+      "transaction_ended": true,
+      "advisory_locks_released": true,
+      "transaction_locks_released": true
+    },
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC_CLEANUP_R2",
+      "change": "permission",
+      "diagnostic_only": true,
+      "role_sql_cancelled_before_source_release": true,
+      "all_accounts_unchanged": true,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "old_piecework_sources_unchanged": true,
+      "original_permission_assertion_evaluated": false
+    }
+  ],
+  "no_original_permission_assertions_evaluated": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "original_r1_intervention_still_preserved": true,
+  "formal_and_demo_unchanged": true,
+  "log_sha256": "451c7a994a76587a6a9a64672b155e00d7de1fc56c1bf2620f7099cd25df1ba4"
+}

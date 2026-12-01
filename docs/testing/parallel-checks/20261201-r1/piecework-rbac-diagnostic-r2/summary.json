@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "R17_ORIGINAL_VERSION_WAIT_CHAIN_WITH_SQL_CANCEL_CLEANUP_R2_ONLY",
+  "base_candidate": "parallel-auth-piece-portal-679d234-20261201-r17",
+  "image": "sha256:57694059354eb1746dd3506f85730d0d0ad85fb834c6f6e21b66ea3186727fb2",
+  "runner_exit": 0,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    2
+  ],
+  "cases": {
+    "tests/piecework_rbac_wait_chain_probe_r2.py::test_piece_batch_role_wait_chain_diagnostic_only[none]": "PASSED",
+    "tests/piecework_rbac_wait_chain_probe_r2.py::test_piece_batch_role_wait_chain_diagnostic_only[permission]": "PASSED"
+  },
+  "failed_cases": [],
+  "error_cases": [],
+  "selected_test_files": [
+    "piecework_rbac_wait_chain_probe_r2.py"
+  ],
+  "new_test_fingerprints": {
+    "piecework_rbac_wait_chain_probe_r2.py": "2a26f94f49629350dace66b8032ec8601ed64cea18b86cdffb48203d42d0e9fb"
+  },
+  "existing_source_count": 648,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "4763b7c0a2622cfd8411d9c898a4fb154badef150cbe9667152489d0fb208898"
+}

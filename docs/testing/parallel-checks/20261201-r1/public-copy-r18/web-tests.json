@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "PUBLIC_ATTENDANCE_COPY_AND_ROLE_UI_TARGETED_ONLY",
+  "candidate": "parallel-public-copy-6423bbe-20261201-r18",
+  "completed_files": {
+    "src/test/attendance-records-pagination.test.tsx": 28,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/public-attendance-execution.test.tsx": 8,
+    "src/test/portal-exempt-attendance.test.tsx": 5,
+    "src/test/portal-trip-attendance.test.tsx": 3,
+    "src/test/portal-outing-attendance.test.tsx": 3,
+    "src/test/exempt-attendance-display.test.ts": 2
+  },
+  "total_tests": 82,
+  "builder_image": "sha256:f7088cad9497eb2825d252e94bcc3291b5894b0f17ed189f83c87593ea87f410",
+  "runtime_image": "sha256:5c768edbb047a6d65dfbab611b67fe239c9e038c5c0f6331ab942678e498a3a3",
+  "assets": {
+    "assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-DF1o8JrH.js": "6a09618bc94e68c817e9c60b32595a811d4dbd288f053f4abe97e71f3eba960d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "d45a5147740c8494b8ab8fbd2a01ca85ac65a18767150955bb8b0432fe84ffc3"
+  },
+  "source_files": 657,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "not_full_regression": true
+}
