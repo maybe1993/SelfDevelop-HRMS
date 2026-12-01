@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "TRAINING_RESERVED_SEATS_AND_DIRECT_ENROLLMENT",
+  "candidate": "parallel-payroll-check-36165c8-20261201-r41",
+  "affected_cases": [
+    [
+      "ERROR",
+      "tests/test_training_reservation_capacity.py::test_held_seat_is_not_enrollment_or_exam_access"
+    ],
+    [
+      "ERROR",
+      "tests/test_training_reservation_capacity.py::test_returned_seat_can_be_used_by_next_applicant"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "6",
+      "passed"
+    ],
+    [
+      "2",
+      "errors"
+    ]
+  ],
+  "log_sha256": "f9a34e7de0e5b081d43ef3746b09f516e52f5e5e9461b559648df93245f0ec1d"
+}
