@@ -7,7 +7,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
-from app.models.attendance import AttendancePeriod, PunchRecord, ShiftSchedule
+from app.models.attendance import AttendancePeriod, AttendanceShift, DailyAttendance, PunchRecord, ShiftSchedule
 from app.models.hr import SalaryProfile
 from app.models.payroll import PayrollDetail, PayrollDetailItem, SalaryItem
 from app.models.payroll_attendance_period import PayrollAttendancePeriod
@@ -32,6 +32,19 @@ async def period_case(payroll_transactions):
         profile.monthly_salary = Decimal('8700')
         db.add(SalaryProfile(employee_id=s.eid, effective_from=date(2026, 11, 16),
                              monthly_salary=Decimal('17400'), status='active'))
+        db.add(SalaryProfile(employee_id=s.eid, effective_from=date(2026, 11, 29),
+                             monthly_salary=Decimal('26100'), status='active'))
+        rest = AttendanceShift(code=uuid4().hex[:16], name='尾期休息班', shift_kind='rest',
+                               start_minute=0, end_minute=0, status='active')
+        db.add(rest)
+        await db.flush()
+        rest_id = rest.id
+        for n in (27, 28):
+            rest_date = date(2026, 11, n)
+            schedule = await db.scalar(select(ShiftSchedule).where(ShiftSchedule.employee_id == s.eid,
+                ShiftSchedule.work_date == rest_date))
+            schedule.shift_id = rest_id
+            await db.execute(delete(PunchRecord).where(PunchRecord.employee_id == s.eid, PunchRecord.work_date == rest_date))
         period = AttendancePeriod(name='合成跨月考勤' + uuid4().hex[:10], start_day=26, end_day=56,
                                   cross_month=True, scope_type='all', status='active')
         db.add(period)
@@ -46,7 +59,7 @@ async def period_case(payroll_transactions):
             for side, minute in [('punch_in', 540), ('punch_out', 1140 if i == 0 else 1080)]:
                 db.add(PunchRecord(employee_id=s.eid, work_date=day, punch_type=side, punch_minute=minute,
                                    source_system='csv', external_id=uuid4().hex, content_hash='a' * 64))
-        for day in [16, 26]:
+        for day in [16, 26, 29]:
             punch = await db.scalar(select(PunchRecord).where(PunchRecord.employee_id == s.eid,
                 PunchRecord.work_date == date(2026, 11, day), PunchRecord.punch_type == 'punch_out'))
             punch.punch_minute = 1140
@@ -63,6 +76,11 @@ async def period_case(payroll_transactions):
         async with s.factory() as db:
             await db.execute(delete(PayrollAttendancePeriod).where(PayrollAttendancePeriod.employee_id == s.eid))
             await db.execute(delete(AttendancePeriod).where(AttendancePeriod.id == period_id))
+            await db.execute(delete(DailyAttendance).where(DailyAttendance.employee_id == s.eid,
+                                                           DailyAttendance.shift_id == rest_id))
+            await db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id == s.eid,
+                                                         ShiftSchedule.shift_id == rest_id))
+            await db.execute(delete(AttendanceShift).where(AttendanceShift.id == rest_id))
             await db.commit()
 
 
@@ -99,9 +117,10 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
         employee.status = 'left'
         employee.leave_date = datetime(2026, 11, 30, tzinfo=timezone.utc)
         employee.last_pay_date = date(2026, 11, 30)
-        if prorated_scheme:
-            line = await db.scalar(select(SalaryItem).where(SalaryItem.scheme_id == s.schemes[0], SalaryItem.code == 'BASE'))
-            line.formula = 'base_salary * attendance_factor'
+        line = await db.scalar(select(SalaryItem).where(SalaryItem.scheme_id == s.schemes[0], SalaryItem.code == 'BASE'))
+        db.add(SalaryItem(scheme_id=s.schemes[0], code='MONTHLY', name='月薪标准', formula='ROUND((base_salary), 2)',
+                          item_type='statistical'))
+        line.formula = 'MONTHLY * attendance_factor' if prorated_scheme else 'ROUND(MONTHLY, 2) - hourly_rate * absent_minutes / 60'
         await db.commit()
     assert (await assign(s, pid, NOV, '2026-10-26', '2026-11-25')).status_code == 200
     assert (await assign(s, pid, DEC, '2026-11-26', '2026-12-25')).status_code == 200
@@ -128,9 +147,11 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
     tail_task = response.json()['task_id']
     tail = await amounts(s, tail_task)
     assert tail['window']['start_date'] == '2026-11-26' and tail['attendance']['days'] == 5
-    assert tail['lines']['OT'] == Decimal('150')          # 11月26日只计入12月
-    expected = Decimal('2900.58') if prorated_scheme else Decimal('4000')  # 17400×0.1667 或 17400÷21.75×5
-    assert tail['lines']['BASE'] == expected and tail['gross'] == expected + Decimal('150')
+    assert [(Decimal(r['monthly']), r['workdays']) for r in tail['rates']['segments']] == [
+        (Decimal('17400'), 1), (Decimal('26100'), 2)]
+    assert tail['lines']['OT'] == Decimal('375')          # 11月26日150元，29日225元
+    expected = Decimal('3867.44') if prorated_scheme else Decimal('3200')  # 23200×0.1667 或 800×1＋1200×2
+    assert tail['lines']['BASE'] == expected and tail['gross'] == expected + Decimal('375')
     assert tail['tax_basis']['period'] == tail['insurance']['period'] == DEC
     assert tail['tax_basis']['employment']['months'] == 2  # 10月、11月在职
     assert (await trial(s, DEC)).status_code == 200

@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.services.expr import ExpressionError, evaluate_expression, parse
+from app.services.expr import ExpressionError, evaluate, evaluate_expression, parse
 
 # 金额上限：|x| < 10,000,000（设计文档 §4.4 第 7 条）
 MAX_SALARY_AMOUNT = Decimal("10000000")
@@ -357,6 +357,31 @@ class PayrollSummary:
         }
 
 
+def _tail_formula(node, fixed_values, prorating_names):
+    """仅替换直接发放的月底薪；按出勤折算的部分仍用完整月薪。"""
+    operator = node[0]
+    if operator == 'var' and node[1] in fixed_values:
+        return ('num', fixed_values[node[1]])
+    if operator == 'binary':
+        _, op, left, right = node
+        if op not in ('+', '-', '*', '/'):
+            return node
+        if op in ('*', '/'):
+            references = set()
+            _walk_vars(node, references)
+            if references & prorating_names:
+                return node
+        return (operator, op, _tail_formula(left, fixed_values, prorating_names),
+                _tail_formula(right, fixed_values, prorating_names))
+    if operator == 'call':
+        _, name, arguments = node
+        return (operator, name, [argument if name == 'IF' and i == 0 else
+                _tail_formula(argument, fixed_values, prorating_names) for i, argument in enumerate(arguments)])
+    if operator == 'neg':
+        return (operator, _tail_formula(node[1], fixed_values, prorating_names))
+    return node
+
+
 def run_payroll(
     items: list[SalaryItem], fields: dict, tax: Decimal | None = None, *, item_overrides: dict[str, Decimal] | None = None
 ) -> PayrollSummary:
@@ -375,15 +400,25 @@ def run_payroll(
     # 字段与已算出的薪资项合并为统一命名空间，供后续项引用
     variables: dict[str, Decimal] = dict(ctx.fields)
 
+    tail_values = {'base_salary': ctx.fields['_fixed_tail_pay']} if '_fixed_tail_pay' in ctx.fields else {}
+    prorating_names = {'attendance_factor', 'actual_days', 'actual_minutes', 'employed_days', 'standard_days',
+                       'standard_minutes', 'calendar_days', 'standard_workdays', 'monthly_salary_days',
+                       'daily_work_hours', 'absent_minutes', 'absent_days', 'leave_minutes'}
     results: list[ItemResult] = []
     for item in ordered:
         variables.update(ctx.items)
         try:
-            if (item.item_type == "income" and item.formula.strip() == "base_salary"
-                    and "_fixed_tail_pay" in ctx.fields):
-                raw = ctx.fields["_fixed_tail_pay"]
-            else:
-                raw = evaluate_expression(item.formula, variables)
+            raw = evaluate_expression(item.formula, variables)
+            if tail_values and item.item_type in ('income', 'statistical'):
+                references = collect_references(item.formula)
+                if references & tail_values.keys():
+                    adjusted = evaluate(_tail_formula(parse(item.formula), tail_values, prorating_names), variables)
+                    if item.item_type == 'income':
+                        raw = adjusted
+                    elif adjusted != raw:
+                        tail_values[item.code] = q2(Decimal(adjusted))
+                if item.item_type == 'statistical' and references & prorating_names:
+                    prorating_names.add(item.code)
         except ExpressionError as e:
             raise PayrollRuleError(
                 f"薪资项「{item.name}」求值失败：{e}。"

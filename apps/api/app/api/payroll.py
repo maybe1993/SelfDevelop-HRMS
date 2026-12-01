@@ -931,7 +931,7 @@ async def calculate(
         from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, salary_basis, used_overtime_rates
         try:
             rate_basis = salary_basis(emp, histories[emp.id], att_map[emp.id], window.start, window.end,
-                                      explicit_period=window.basis is not None)
+                                      pay_month=payload.period if window.basis is not None else None)
             check_formula_rates(emp, used_overtime_rates(rate_basis), calc_items)
             if await disputed_basis(db,emp.id,rate_basis):
                 raise PayrollBasisError('本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。')

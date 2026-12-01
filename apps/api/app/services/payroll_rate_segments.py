@@ -25,9 +25,10 @@ def reference_rate(profile):
     return rate
 
 
-def salary_basis(employee, profiles, rows, start, end, *, explicit_period=False):
+def salary_basis(employee, profiles, rows, start, end, *, pay_month=None):
     pay_end = last_pay_day(employee)
-    fixed_tail = explicit_period and pay_end is not None and start <= pay_end < end
+    fixed_tail = (pay_month is not None and pay_end is not None and start <= pay_end <= end
+                  and pay_end < date.fromisoformat(pay_month + '-01'))
     if employee.hire_date:
         start = max(start, employment_day(employee.hire_date))
     end = min(end, last_pay_day(employee) or end)
@@ -195,7 +196,7 @@ async def rate_status(db, detail, start, end):
         DailyAttendance.work_date.between(start,end)))).all()
     try:
         await check_records(db, attendance_rows(employee, rows))
-        current = salary_basis(employee, profiles, rows, start, end, explicit_period=detail.attendance_period_basis is not None)
+        current = salary_basis(employee, profiles, rows, start, end, pay_month=detail.period if detail.attendance_period_basis is not None else None)
         rates = used_overtime_rates(current)
         if any(len(values) > 1 for values in rates.values()):
             from app.models.payroll import PayrollTask, SalaryItem
