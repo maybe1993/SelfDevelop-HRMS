@@ -1,0 +1,18 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "bc53b5511edc4fca08eadeca7ad59690960ca9ba",
+  "web_production_commit": "cf51020158b48a2334e9cc093b56dff17f0c9f90",
+  "api_dependency": "接口负责人待提交；按实际模块契约静态核对，须主任务同批整合",
+  "api_module_snapshot_sha256": "d47bfccdaa731e79d9d181eb5b7a79ac291e68e23852196d93488c7916ad1e07",
+  "prepared_normal_cases_parameter_expanded": 9,
+  "local_build_run": false,
+  "local_tests_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "sha256": {
+    "apps/web/src/api/legacy-payroll-document-links.ts": "13a93f5d4f7860533bec14ee766a4ecc1b58907472e63e3c542b46fa904165be",
+    "apps/web/src/components/LegacyPayrollDocumentLinks.tsx": "be198331b35e710b34119d2b01dc29d565ff6e27a960d37a30e3c79ccf266307",
+    "apps/web/src/pages/SalaryProfilesPage.tsx": "f14abcc39707e4de9d53ea79e21fd5fe9b354280cb28b10b5a7850dd4d2094f4",
+    "apps/web/src/test/legacy-payroll-document-links.test.tsx": "dc3d4ba290e3f88bb0d0fd9df2c4b7b3b0178d63cbbc404d5a509120c4c1225b"
+  }
+}
