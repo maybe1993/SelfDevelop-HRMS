@@ -83,6 +83,8 @@ def visible_coverage(groups, show_base):
     output = {}
     for key, group in groups.items():
         row = {k:group[k] for k in ('status','policy_name','policy_id','change_id')}
+        if group.get('problem'):
+            row['review_message'] = group['problem']
         if show_base:
             row.update(declared_base=group['declared_base'],base_used=group['base_used'])
         output[key] = row

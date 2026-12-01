@@ -64,3 +64,19 @@ it.each([[false,true],[true,false]])('只读或隐藏基数的角色只查看变
   await open(write,money);expect(screen.queryByRole('button',{name:'登记本月变更'})).not.toBeInTheDocument()
   if(!money){expect(screen.queryByText(/6123.01/)).not.toBeInTheDocument();expect(screen.queryByText('内部合成原因')).not.toBeInTheDocument()}
 })
+it('人事补办旧月份时，能看到缺项提示，政策列表只含当月已生效的选择', async () => {
+  vi.mocked(insuranceApi.changes).mockResolvedValue({ ...state, coverage: {
+    si: { status: 'active', review_message: '五险的缴费比例没有填齐。' }, hf: { status: 'stopped' },
+  } })
+  vi.mocked(insuranceApi.listPolicies).mockResolvedValue([
+    { id: 5, code: 'OLD', name: '当月生效政策', effective_from: '2024-04-30', status: 'active', rates: [] },
+    { id: 6, code: 'FUTURE', name: '下月政策', effective_from: '2024-05-01', status: 'active', rates: [] },
+  ])
+  await open()
+  expect(screen.getByText(/五险的缴费比例没有填齐/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: '登记本月变更' }))
+  fireEvent.click(screen.getByLabelText('公积金'))
+  await choose('公积金办理方式', '参缴或变更基数')
+  await choose('公积金政策', '当月生效政策（2024-04-30 起）')
+  expect(screen.queryByText(/下月政策/)).not.toBeInTheDocument()
+})

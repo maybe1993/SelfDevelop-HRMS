@@ -50,3 +50,23 @@ it('分开显示五险和公积金，没有参保资料不猜零，授权范围�
   expect(fetch).toHaveBeenLastCalledWith('2026-12')
   fireEvent.click(screen.getByRole('button',{name:'查看本人工资条'})); expect(payslips).toHaveBeenCalledOnce()
 })
+it('员工直接在我的社保切换月份，停缴和待核对分别显示，清空月份时收起旧记录', async () => {
+  const fetch = vi.spyOn(portalApi, 'insurance').mockResolvedValueOnce({
+    effective_month: '2027-02', coverage: { si: { status: 'active' }, hf: { status: 'active' } },
+    si_employee: '250.00', hf_employee: '70.00',
+  }).mockResolvedValueOnce({
+    effective_month: '2027-01', coverage: { si: { status: 'active', review_message: '五险的缴费比例没有填齐。' }, hf: { status: 'stopped' } },
+    si_employee: null, hf_employee: '0.00',
+  })
+  render(<MyInsurancePanel period="2027-02" openPayslips={() => {}} />)
+  expect(await screen.findByText('250.00')).toBeInTheDocument()
+  const month = screen.getByLabelText('参保月份')
+  fireEvent.change(month, { target: { value: '2027-01' } })
+  expect(await screen.findByText(/五险的缴费比例没有填齐/)).toBeInTheDocument()
+  expect(screen.getByText('已停缴')).toBeInTheDocument()
+  expect(screen.queryByText('250.00')).not.toBeInTheDocument()
+  fireEvent.change(month, { target: { value: '' } })
+  expect(screen.getByText('请选择要查看的参保月份。')).toBeInTheDocument()
+  expect(screen.queryByText('0.00')).not.toBeInTheDocument()
+  expect(fetch.mock.calls).toEqual([['2027-02'], ['2027-01']])
+})

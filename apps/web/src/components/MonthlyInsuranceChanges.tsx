@@ -59,7 +59,8 @@ function MonthDetail({ employee, month, policies, visible }: { employee: number;
     {(['si','hf'] as const).map(part => {
       const line = data.coverage[part]
       return <p key={part}>{partNames[part]}：{coverageLabels[line.status] ?? '待核对'}{line.policy_name && '，' + line.policy_name}
-        {visible && line.declared_base != null && line.declared_base !== '***' && '，申报基数 ' + line.declared_base + ' 元'}</p>
+        {visible && line.declared_base != null && line.declared_base !== '***' && '，申报基数 ' + line.declared_base + ' 元'}
+        {line.review_message && <span>。{line.review_message}</span>}</p>
     })}
     {visible && access.can('insurance:write') && !editing && <Button type="primary" onClick={() => {
       form.resetFields(); setEditing(true); setSaveError(''); setNotice(''); request.current = newRequestId()
@@ -74,7 +75,7 @@ function MonthDetail({ employee, month, policies, visible }: { employee: number;
         </Form.Item>
         {(part === 'si' ? si : hf) === 'active' && <>
           <Form.Item name={[part, 'policy_id']} label={partNames[part] + '政策'} rules={[{ required: true, message: '请选择适用的参保政策' }]}>
-            <Select options={policies.filter(p => p.status === 'active').map(p => ({ value: p.id, label: p.name + '（' + p.effective_from + ' 起）' }))} />
+            <Select options={policies.filter(p => p.status === 'active' && p.effective_from.slice(0, 7) <= month).map(p => ({ value: p.id, label: p.name + '（' + p.effective_from + ' 起）' }))} />
           </Form.Item>
           <Form.Item name={[part, 'declared_base']} label={partNames[part] + '申报基数（元）'} rules={[{ required: true, message: '请填写申报基数' },
             { validator: (_, v) => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0 ? Promise.resolve() : Promise.reject(new Error('请输入大于零的金额，最多保留两位小数')) }]}>

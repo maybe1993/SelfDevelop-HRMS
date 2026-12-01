@@ -60,7 +60,7 @@ export interface InsurancePreviewRow {
 export type CoveragePart = 'si' | 'hf'
 export type CoverageStatus = 'active' | 'stopped' | 'missing'
 export const coverageLabels: Record<CoverageStatus, string> = { active: '参缴', stopped: '已停缴', missing: '待核对' }
-export interface CoverageLine { status: CoverageStatus; policy_name?: string | null; declared_base?: string | null; base_used?: string | null }
+export interface CoverageLine { status: CoverageStatus; review_message?: string; policy_name?: string | null; declared_base?: string | null; base_used?: string | null }
 export interface InsuranceChangeLine { component: CoveragePart; status: 'active' | 'stopped'; policy_id?: number; policy_name?: string; declared_base?: string }
 export interface InsuranceChanges {
   employee_id: number; effective_month: string; configuration_token: string
