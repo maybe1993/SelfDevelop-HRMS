@@ -156,3 +156,35 @@ async def test_legacy_duplicate_types_do_not_choose_or_create_another(completion
     conflicted = await s.client.get('/api/v1/my/comp-leave-types')
     assert conflicted.status_code == 409 and '多项' in conflicted.text
     assert (await s.db.get(LeaveType,lt.id)).status == 'active'
+
+
+@pytest.mark.asyncio
+async def test_hr_changes_expiry_only_for_new_credits(completion):
+    s = completion
+    path = '/api/v1/attendance/leave-types'
+    body = dict(key='comp_expiry_qa', name='调休', special_kind='compensatory',
+                min_unit='hour', balance_unit='hour', balance_step=.5,
+                comp_expiry_mode='year_end')
+    response = await s.client.post(path, json=body)
+    assert response.status_code == 201, response.text
+    kind_id = response.json()['id']
+    lt = await s.db.get(LeaveType, kind_id)
+    await credit(s, lt, date(2026, 12, 25), 60)
+    assert await balance(s, date(2026, 12, 31)) == 1
+    assert await balance(s, date(2027, 1, 1)) == 0
+
+    body.update(comp_expiry_mode='designated_month', expiry_months=24,
+                comp_expiry_anchor_year=2028, comp_expiry_month=6)
+    saved = await s.client.put(f'{path}/{kind_id}', json=body)
+    assert saved.status_code == 200, saved.text
+    await s.db.refresh(lt)
+    await credit(s, lt, date(2026, 12, 26), 90)
+    assert await balance(s, date(2026, 12, 31)) == Decimal('2.5')
+    assert await balance(s, date(2027, 1, 1)) == Decimal('1.5')
+    assert await balance(s, date(2028, 6, 30)) == Decimal('1.5')
+    assert await balance(s, date(2028, 7, 1)) == 0
+
+    body.update(comp_expiry_mode='period_end', expiry_months=25)
+    denied = await s.client.put(f'{path}/{kind_id}', json=body)
+    assert denied.status_code == 404 and '24' in denied.text
+    assert await balance(s, date(2028, 6, 30)) == Decimal('1.5')
