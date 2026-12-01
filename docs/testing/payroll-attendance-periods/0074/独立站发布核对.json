@@ -1,0 +1,29 @@
+{
+  "source_revision": "ef660b16ffb6c33bed93a2b23d4fc1c50c3b594a",
+  "source_database": "0073_leave_proof_original",
+  "active_database": "0074_payroll_attendance_period",
+  "api_image": "sha256:36d464fe196c0d91b2e883bce730a22567699acbb8925b930c46cd5833a9e65a",
+  "web_image": "sha256:def2b87c0d2e3880e4ad4c395587a9dadf2eafbb8595dc180a464dfd1bb4ce4f",
+  "api_tests_each_mode": [
+    158,
+    158
+  ],
+  "web_tests": 56,
+  "period_copy_checked": true,
+  "reported_site_directory": "demo-period-0074-safari-20261202-r1",
+  "entry_checks": {
+    "status": "PASS",
+    "database_and_cache_ready": true,
+    "candidate_database_revision": "0074_payroll_attendance_period",
+    "entry_artifacts_compared": 5,
+    "all_entry_files_match_tested_image": true,
+    "old_database_api_web_cache_running": true,
+    "old_proxy_pair_retained": true,
+    "formal_8080_identity_and_start_unchanged": true
+  },
+  "rollback_command": "python3 /opt/hrms-release-backups/demo-period-0074-tools-20261202-r2/demo-candidate-switch.py rollback --execute --state /opt/hrms-release-backups/demo-period-0074-safari-20261202-r1",
+  "active_report_sha256": "9de1f2bbf6d6459cdbf76a08a64e512c9b2d91f11990cb9d40dc74f9b6e729ad",
+  "switch_tool_sha256": "bcde716842a5c5941824d1b49e919eb70a8fafda167869df597001d27fd66130",
+  "copy_checker_sha256": "8fd575b0936ea48d91384ffb13f129629afef6ab4d4504350ad83fd88fb20ce3",
+  "verification_sha256": "7a2bb4ba723fb904a119c30f6bb34a2e58a37df83b27afd3124ca020b0308693"
+}
