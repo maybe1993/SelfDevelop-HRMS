@@ -6,6 +6,7 @@ import pytest,pytest_asyncio
 from sqlalchemy import select,delete,func
 from app.main import app
 from app.api.deps import get_current_principal
+from tests.outing_rule_write_client import accounts, hr_rule_client  # noqa: F401
 from app.models.attendance import DailyAttendance,AttendanceSpecial,ShiftSchedule,OutingRule
 from app.models.trip_execution import TripExecutionVersion,TripExecutionEvent
 from app.models.outing_execution import OutingExecutionVersion,OutingExecutionEvent
@@ -135,7 +136,7 @@ async def test_other_person_unknown_does_not_poison_separate_person_version(trip
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('scenario',['trip_first','outing_first','rule_write'])
-async def test_real_cross_kind_or_rule_write_lock_wait(scenario):
+async def test_real_cross_kind_or_rule_write_lock_wait(scenario,hr_rule_client):
  import asyncio,secrets,json
  from sqlalchemy import text
  from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
@@ -165,20 +166,18 @@ async def test_real_cross_kind_or_rule_write_lock_wait(scenario):
     r,_=await services[kind].save(db,name=prefix+kind,rule_version_id=review.id,expected_rule_digest=review.digest,day_version_id=v.id,expected_day_digest=v.digest,day_event_id=ev.id,employee_ids=[emp.id],start_date=date(2026,11,2),end_date=date(2026,11,2),replaces_id=None,actor=1);rows[kind]=(r.id,r.digest)
    await db.commit()
   first_kind='outing' if scenario=='outing_first' else 'trip';second_kind='trip' if first_kind=='outing' else 'outing'
+  if scenario=='rule_write':rule_client,rule_path=await hr_rule_client(cleanup['sources'][0],pids,started)
   async def first():
    async with factory() as db:
     rid,checksum=rows[first_kind];await services[first_kind].action(db,version_id=rid,checksum=checksum,expected_event_id=0,action='enabled',reason='先行核对',actor=1)
     if scenario=='rule_write':assert (await service.context(db,[cleanup['emp']],date(2026,11,2),date(2026,11,2)))[(cleanup['emp'],date(2026,11,2))]['minutes']==0
     ready.set();await release.wait();await db.commit()
   async def second():
-   async with factory() as db:
-    pids['second']=await db.scalar(text('select pg_backend_pid()'));started.set()
-    if scenario=='rule_write':
-     from app.api.attendance_settings import update_outing_rule,OutingRuleIn
-     from app.services.permissions import Principal
-     await update_outing_rule(cleanup['sources'][0],OutingRuleIn(name=prefix+'trip',kind='trip',scope_type='employee',scope_values=[cleanup['emp']],punch_required=False,count_rest_days=False,max_minutes=60),db,Principal(1,'isolated',None,frozenset(),is_super=True,scopes=(('company',frozenset()),)))
-     await db.commit()
-    else:
+   if scenario=='rule_write':
+    response=await rule_client.put(rule_path,json=dict(name=prefix+'trip',kind='trip',scope_type='employee',scope_values=[cleanup['emp']],punch_required=False,count_rest_days=False,max_minutes=60));assert response.status_code==200,response.text
+   else:
+    async with factory() as db:
+     pids['second']=await db.scalar(text('select pg_backend_pid()'));started.set()
      rid,checksum=rows[second_kind]
      with pytest.raises(ValueError,match='另一类公出'):
       await services[second_kind].action(db,version_id=rid,checksum=checksum,expected_event_id=0,action='enabled',reason='后行互斥核对',actor=1)

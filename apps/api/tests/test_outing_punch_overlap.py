@@ -13,6 +13,7 @@ from app.models.attendance_lock import AttendanceLock,AttendanceLockEvent
 from tests.test_outing_execution import (execution,created,acted,daily,minute_sample,version_preview,
     preview_sample,public,completion,requests_sample,sample)
 from tests.test_business_trip_preview import data
+from tests.outing_rule_write_client import accounts, hr_rule_client  # noqa: F401
 BASE='/api/v1/attendance/outing-execution/punch-overlap-preview'
 DAY=date(2026,11,2)
 
@@ -125,7 +126,7 @@ async def test_conflicting_sources_reuse_regular_selection_and_stored_basis(over
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('scenario',['preview_first','stop_first','rule_write'])
-async def test_real_overlap_transaction_wait(scenario):
+async def test_real_overlap_transaction_wait(scenario,hr_rule_client):
  import asyncio,secrets,json
  from sqlalchemy import text
  from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
@@ -154,23 +155,23 @@ async def test_real_overlap_transaction_wait(scenario):
    row,_=await service.save(db,name='第一个方案',**params);other,_=await service.save(db,name='冲突方案',**params);cleanup['versions']=[row.id,other.id];a=(row.id,row.digest);b=(other.id,other.digest);_,enabled,_=await service.action(db,version_id=a[0],checksum=a[1],expected_event_id=0,action='enabled',reason='先启用',actor=1);enabled_id=enabled.id;await db.commit()
   from app.services.outing_punch_overlap import preview as overlap_preview
   body=dict(version_id=a[0],expected_digest=a[1],expected_event_id=enabled_id,employee_ids=[cleanup['emp']],start_date=date(2026,11,2),end_date=date(2026,11,2))
+  if scenario=='rule_write':rule_client,rule_path=await hr_rule_client(cleanup['source'],pids,second_started)
   async def first():
    async with factory() as db:
     if scenario in ('preview_first','rule_write'):assert (await overlap_preview(db,**body))['totals'] is None
     else:await service.action(db,version_id=a[0],checksum=a[1],expected_event_id=enabled_id,action='stopped',reason='并发暂停',actor=1)
     ready.set();await release.wait();await db.commit()
   async def second():
-   async with factory() as db:
-    pids['second']=await db.scalar(text('select pg_backend_pid()'));second_started.set()
-    if scenario=='rule_write':
-     from app.api.attendance_settings import update_outing_rule,OutingRuleIn
-     from app.services.permissions import Principal
-     payload=OutingRuleIn(name=prefix,kind='outing',scope_type='employee',scope_values=[cleanup['emp']],min_minutes=None,step_minutes=None,max_minutes=60,punch_required=False,count_rest_days=False)
-     await update_outing_rule(cleanup['source'],payload,db,Principal(1,'isolated',None,frozenset(),is_super=True,scopes=(('company',frozenset()),)))
-    elif scenario=='preview_first':await service.action(db,version_id=a[0],checksum=a[1],expected_event_id=enabled_id,action='stopped',reason='后行暂停',actor=1)
-    else:
-     with pytest.raises(ValueError,match='已暂停|启停记录'):await overlap_preview(db,**body)
-    await db.commit()
+   if scenario=='rule_write':
+    payload=dict(name=prefix,kind='outing',scope_type='employee',scope_values=[cleanup['emp']],min_minutes=None,step_minutes=None,max_minutes=60,punch_required=False,count_rest_days=False)
+    response=await rule_client.put(rule_path,json=payload);assert response.status_code==200,response.text
+   else:
+    async with factory() as db:
+     pids['second']=await db.scalar(text('select pg_backend_pid()'));second_started.set()
+     if scenario=='preview_first':await service.action(db,version_id=a[0],checksum=a[1],expected_event_id=enabled_id,action='stopped',reason='后行暂停',actor=1)
+     else:
+      with pytest.raises(ValueError,match='已暂停|启停记录'):await overlap_preview(db,**body)
+     await db.commit()
   task1=asyncio.create_task(first());await asyncio.wait_for(ready.wait(),10);task2=asyncio.create_task(second());await asyncio.wait_for(second_started.wait(),10)
   observed=False
   async with factory() as db:
