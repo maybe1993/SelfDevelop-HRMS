@@ -86,7 +86,7 @@ async function request<T>(
     throw new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: '' })
   }
 
-  if (response.status === 401) {
+  if (response.status === 401 && path !== '/v1/auth/login') {
     unauthorizedListeners.forEach((fn) => fn())
     throw new ApiError(401, {
       code: 'UNAUTHENTICATED',
