@@ -18,7 +18,7 @@ import re
 import hashlib
 import json
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +27,7 @@ from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound, Unaut
 from app.api.auth import ApiError
 from app.core.cache import get_redis
 from app.core.security import hash_password
-from app.core.login_access import bump_session_versions, clean_user_sessions as invalidate_sessions_for_users
+from app.core.login_access import current_login, bump_session_versions, clean_user_sessions as invalidate_sessions_for_users
 from app.models.system import DataScopeRule, Department, Employee, Permission, Role, User, UserRole
 
 router = APIRouter(prefix="/api/v1", tags=["rbac"])
@@ -124,6 +124,32 @@ async def _check_waiting_login(db: AsyncSession, principal: CurrentPrincipal) ->
             User.id == principal.user_id, User.status == 'active'))
         if version != principal.session_version:
             raise Unauthenticated()
+
+
+async def _commit_rbac_write(
+    request: Request, db: AsyncSession, principal: CurrentPrincipal, *,
+    affected_user_ids=(), user_changes=None,
+) -> None:
+    """实际业务等待完成后核登录，再执行本次主动失效，避免误拒本人正常修改。"""
+    await db.flush()
+    affected = set(affected_user_ids)
+    lock_ids = affected | {principal.user_id}
+    if user_changes is not None:
+        lock_ids.add(user_changes[0].id)
+    if affected or user_changes is not None:
+        # 主动失效/本人账号字段必须延后；先取得其UPDATE所需表锁，避免复核后才等维护事务。
+        await db.execute(text('LOCK TABLE "app_user" IN ROW EXCLUSIVE MODE'))
+    await db.execute(select(User.id).where(User.id.in_(lock_ids)).order_by(User.id).with_for_update())
+    # 先锁齐账号，再读Redis；不能先读会话后等User行锁而漏掉等待期间的退出。
+    _, actor = await current_login(request, db, lock=True)
+    if actor.id != principal.user_id:
+        raise Unauthenticated()
+    if user_changes is not None:
+        user, changes = user_changes
+        for field, value in changes.items():
+            setattr(user, field, value)
+    await bump_session_versions(db, affected)
+    await db.commit()
 
 
 async def _lock_rbac_read(db: AsyncSession, principal: CurrentPrincipal) -> None:
@@ -291,7 +317,7 @@ class RoleUpdate(BaseModel):
 
 @router.post("/rbac/roles", status_code=201)
 async def create_role(
-    payload: RoleCreate, db: DbSession, principal: CurrentPrincipal
+    payload: RoleCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """新增角色（非超管），可带初始权限集与数据范围。"""
     _require_rbac(principal)
@@ -329,14 +355,14 @@ async def create_role(
     if payload.data_scope_type == "dept_custom":
         for department_id in sorted(set(payload.department_ids)):
             db.add(DataScopeRule(role_id=role.id, scope_type="dept_custom", target_department_id=department_id))
-    await db.commit()
+    await _commit_rbac_write(request, db, principal)
     return {"id": role.id, "code": role.code, "name": role.name,
             "message": f"角色「{role.name}」已创建"}
 
 
 @router.patch("/rbac/roles/{role_id}")
 async def update_role(
-    role_id: int, payload: RoleUpdate,
+    role_id: int, payload: RoleUpdate, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """改名/描述/数据范围/启停。超级管理员角色拒绝写。"""
@@ -393,8 +419,7 @@ async def update_role(
     affected = (await db.execute(
         select(UserRole.user_id).where(UserRole.role_id == role_id)
     )).scalars().all()
-    await bump_session_versions(db, affected)
-    await db.commit()
+    await _commit_rbac_write(request, db, principal, affected_user_ids=affected)
     if affected:
         await invalidate_sessions_for_users(get_redis(), affected)
     return {"id": role.id, "message": f"角色「{role.name}」已更新，相关用户重新登录后生效"}
@@ -407,7 +432,7 @@ class GrantIn(BaseModel):
 
 @router.post("/rbac/roles/{role_id}/permissions", response_model=dict)
 async def grant_role_permissions(
-    role_id: int, payload: GrantIn,
+    role_id: int, payload: GrantIn, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """覆盖式设置角色权限（全量替换传入的权限码集合）。
@@ -438,8 +463,7 @@ async def grant_role_permissions(
     affected = (
         await db.execute(select(UserRole.user_id).where(UserRole.role_id == role_id))
     ).scalars().all()
-    await bump_session_versions(db, affected)
-    await db.commit()
+    await _commit_rbac_write(request, db, principal, affected_user_ids=affected)
     invalidated = await invalidate_sessions_for_users(get_redis(), affected)
 
     return {
@@ -546,7 +570,7 @@ class UserUpdate(BaseModel):
 
 @router.post("/rbac/users", status_code=201)
 async def create_user(
-    payload: UserCreate, db: DbSession, principal: CurrentPrincipal
+    payload: UserCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """建号：初始密码由管理员给，首登强制改密。"""
     _require_rbac(principal)
@@ -578,14 +602,14 @@ async def create_user(
     await db.flush()
     for r in roles:
         db.add(UserRole(user_id=user.id, role_id=r.id))
-    await db.commit()
+    await _commit_rbac_write(request, db, principal)
     return {"id": user.id, "username": user.username,
             "message": f"账号「{user.username}」已创建，首次登录需修改密码"}
 
 
 @router.patch("/rbac/users/{user_id}")
 async def update_user(
-    user_id: int, payload: UserUpdate,
+    user_id: int, payload: UserUpdate, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """改显示名/关联员工/分配角色/重置密码/启停。"""
@@ -598,25 +622,26 @@ async def update_user(
     _require_token(payload.expected_configuration_token, _user_token(user, role_ids), account=True)
     chosen_roles = await _assigned_roles(db, payload.role_ids, payload.expected_role_tokens) if payload.role_ids is not None else []
 
+    # 先保存待改值，不提前改变本人状态/密码/登录版本；末端复核仍核对原有效登录。
+    changes = {}
     if payload.reset_password is not None:
-        user.password_hash = hash_password(payload.reset_password)
-        user.must_change_password = True
-        user.failed_attempts = 0
-        user.locked_until = None
+        changes.update(password_hash=hash_password(payload.reset_password), must_change_password=True,
+                       failed_attempts=0, locked_until=None)
 
     if payload.display_name is not None:
-        user.display_name = payload.display_name
+        changes['display_name'] = payload.display_name
 
     if payload.clear_employee:
-        user.employee_id = None
+        changes['employee_id'] = None
     elif payload.employee_id is not None:
-        emp = await db.get(Employee, payload.employee_id)
+        emp = (await db.scalars(select(Employee).where(Employee.id == payload.employee_id)
+                               .with_for_update(read=True, key_share=True))).one_or_none()
         if emp is None:
             raise NotFound("关联的员工不存在")
-        user.employee_id = payload.employee_id
+        changes['employee_id'] = payload.employee_id
 
     if payload.status is not None:
-        user.status = payload.status
+        changes['status'] = payload.status
 
     invalidate = False
     if payload.role_ids is not None:
@@ -627,9 +652,8 @@ async def update_user(
         invalidate = True
 
     revoke = payload.reset_password is not None or payload.status is not None or invalidate or payload.clear_employee or payload.employee_id is not None
-    if revoke:
-        user.session_version += 1
-    await db.commit()
+    await _commit_rbac_write(request, db, principal,
+        affected_user_ids=[user_id] if revoke else [], user_changes=(user, changes))
     if revoke:
         await invalidate_sessions_for_users(get_redis(), [user_id])
     return {"id": user.id, "message": f"账号「{user.username}」已更新"}
@@ -646,7 +670,7 @@ class MatchAccountsRequest(BaseModel):
 
 @router.post("/rbac/users/match-employees")
 async def match_employee_accounts(
-    payload: MatchAccountsRequest, db: DbSession, principal: CurrentPrincipal
+    payload: MatchAccountsRequest, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """为还没有账号的在职员工批量生成登录账号（用户名=工号）。
 
@@ -663,6 +687,7 @@ async def match_employee_accounts(
         select(Employee).where(Employee.status != "left").order_by(Employee.id)
     )).scalars().all()
     if not emps:
+        await _commit_rbac_write(request, db, principal)
         return {"created": 0, "skipped": 0, "items": [], "message": "没有在职员工"}
 
     existing_usernames = set((await db.execute(select(User.username))).scalars().all())
@@ -692,7 +717,7 @@ async def match_employee_accounts(
         linked.add(e.id)
         created += 1
         items.append({"username": e.employee_no, "name": e.name})
-    await db.commit()
+    await _commit_rbac_write(request, db, principal)
     msg = f"已为 {created} 名员工创建账号（用户名=工号，首登强制改密）"
     if skipped:
         msg += f"，跳过 {skipped} 名（已有账号或已关联）"
