@@ -61,7 +61,7 @@ async function request<T>(
   method: string,
   path: string,
   body?: unknown,
-  options: { skipCsrf?: boolean } = {}
+  options: { skipCsrf?: boolean; formData?: FormData; download?: boolean } = {}
 ): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -79,7 +79,8 @@ async function request<T>(
     headers,
     // 会话走 Cookie
     credentials: 'same-origin',
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: options.formData ?? (body === undefined ? undefined : JSON.stringify(body)),
+    ...(options.formData || options.download ? { cache: 'no-store' as const } : {}),
     })
   } catch {
     throw new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: '' })
@@ -117,8 +118,12 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T
+  if (options.download) return { blob: await response.blob(), contentType: response.headers.get('Content-Type') ?? '',
+    disposition: response.headers.get('Content-Disposition') ?? '' } as unknown as T
   return (await response.json()) as T
 }
+
+export interface DownloadResponse { blob: Blob; contentType: string; disposition: string }
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
@@ -127,6 +132,9 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   delete: <T>(path: string) => request<T>('DELETE', path),
+  // 文件只走相同会话和错误处理；multipart边界由浏览器填写。
+  upload: <T>(path: string, formData: FormData) => request<T>('POST', path, undefined, { formData }),
+  download: (path: string) => request<DownloadResponse>('GET', path, undefined, { download: true }),
 }
 
 /* ---------------- 认证 ---------------- */

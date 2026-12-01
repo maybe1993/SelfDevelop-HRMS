@@ -62,7 +62,7 @@ export function AppShell({ user, onLogout, children }: Props) {
           ],
         }]
       : []),
-    ...(can('payroll:read') || can('insurance:read') || can('training:read') || can('payroll:piecework_read') || can('payroll:piecework_write') || can('payroll:piecework_review')
+    ...(can('payroll:read') || can('insurance:read') || can('training:read') || can('payroll:piecework_read') || can('payroll:piecework_write') || can('payroll:piecework_review') || can('payroll:document_register') || can('payroll:document_read')
       ? [{
           key: '/payroll',
           icon: <PayCircleOutlined />,
@@ -72,6 +72,8 @@ export function AppShell({ user, onLogout, children }: Props) {
               ? [{ key: '/payroll', label: <Link to="/payroll">算薪与方案</Link> }] : []),
             ...(can('payroll:read')
               ? [{ key: '/payroll/salary-profiles', label: <Link to="/payroll/salary-profiles">薪资档案</Link> }] : []),
+            ...(can('payroll:document_register') || can('payroll:document_read')
+              ? [{ key: '/payroll/source-documents', label: <Link to="/payroll/source-documents">工资原件</Link> }] : []),
             ...(can('payroll:piecework_read') || can('payroll:piecework_write') || can('payroll:piecework_review')
               ? [{ key: '/payroll/piecework', label: <Link to="/payroll/piecework">计件工资资料</Link> }] : []),
             ...(can('insurance:read')

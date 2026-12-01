@@ -8,6 +8,8 @@ const PERMISSION_GROUPS: Record<string, string> = {
 
 export function permissionText(code?: string): string {
   if (!code) return '这项功能'
+  if (code === 'payroll:document_register') return '工资原件的登记权限'
+  if (code === 'payroll:document_read') return '工资原件的查看权限'
   if (code === 'attendance:overtime_rule_manage') return '加班规则的管理权限'
   const piecework: Record<string, string> = {
     'payroll:piecework_read': '计件资料的查看权限',

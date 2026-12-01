@@ -16,6 +16,7 @@ import ShiftSettingsPage from './pages/ShiftSettingsPage'
 import PayrollPage from './pages/PayrollPage'
 import PieceworkPage from './pages/PieceworkPage'
 import SalaryProfilesPage from './pages/SalaryProfilesPage'
+import PayrollSourceDocumentsPage from './pages/PayrollSourceDocumentsPage'
 import InsurancePage from './pages/InsurancePage'
 import TrainingPage from './pages/TrainingPage'
 import PortalPage from './pages/PortalPage'
@@ -125,6 +126,7 @@ export default function App() {
               <Route path="/payroll" element={<PayrollPage user={user} />} />
               <Route path="/payroll/piecework" element={<PieceworkPage user={user} />} />
               <Route path="/payroll/salary-profiles" element={<SalaryProfilesPage user={user} />} />
+              <Route path="/payroll/source-documents" element={<PayrollSourceDocumentsPage user={user} />} />
               <Route path="/insurance" element={<InsurancePage user={user} />} />
               <Route path="/training" element={<TrainingPage user={user} />} />
               <Route path="/portal" element={<PortalPage user={user} />} />
