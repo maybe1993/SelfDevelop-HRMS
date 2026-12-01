@@ -294,3 +294,5 @@ R18 的 5 项失败和 45 项准备错误经修正后，R21 在服务器两种�
 本轮收齐两个早期版本各自的完整检查结果。R21 后台在两种设置下各通过 3324 项；R24 网页 81 个文件共 766 项通过。两批均早于本轮培训报名审批和工资原件变更。[R21 后台记录](../testing/parallel-checks/20261201-r1/attendance-prep-r21/api-full-verification.json) · [R24 网页记录](../testing/parallel-checks/20261201-r1/rule-web-r24/web-full-verification.json)
 
 实操库新备份的临时副本已从 0055 升到 0061。原有 109 张表和 1054 条记录保留，旧培训计划继续直接报名，12 张新增表均为空。[实操库副本核对](../testing/training-reservations/upgrade-copy/verification.json)
+
+两名员工同时申请最后一个培训名额时只有一人预留成功，驳回或撤回后另一人可申请，批准只产生一条正式报名。两种服务器设置各通过 12 项。 [两名员工实际办理的检查记录](../testing/training-reservations/concurrent-verification.json)
