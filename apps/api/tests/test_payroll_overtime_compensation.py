@@ -11,7 +11,6 @@ from app.models.attendance import AttendanceShift, DailyAttendance, HolidayCalen
 from app.models.payroll import PayrollDetail, SalaryItem
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
 from app.services.payroll_overtime_compensation import verified_compensation_views
-from app.services.rule_versions import digest, snapshot
 from tests.test_annual_payroll_api import annual_api  # noqa: F401
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_monthly_salary_rate_segments_flow import (
@@ -96,8 +95,11 @@ async def enable(case, date_number, mode, ratio, kind='workday'):
         db.add(source)
         await db.commit()
         await db.refresh(source)
-        body = dict(source_id=source.id, expected_digest=digest(snapshot(source)),
-                    effective_from=day(date_number).isoformat(), effective_to=day(date_number).isoformat())
+        source_id = source.id
+    reviewed = await case.a.get(f'/api/v1/attendance/rule-versions/sources/{source_id}')
+    assert reviewed.status_code == 200, reviewed.text
+    body = dict(source_id=source_id, expected_digest=reviewed.json()['digest'],
+                effective_from=day(date_number).isoformat(), effective_to=day(date_number).isoformat())
     result = await case.a.post('/api/v1/attendance/rule-versions', json=body)
     assert result.status_code == 201, result.text
     version = result.json()
