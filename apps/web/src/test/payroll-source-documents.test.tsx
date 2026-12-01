@@ -113,7 +113,7 @@ it('行内容可看但整件未获准时，只显示实际坐标与原值', asyn
   render(page(who([READ]))); await screen.findByRole('button', { name: '查看这份登记' })
   fireEvent.click(screen.getByRole('button', { name: '查看这份登记' })); await screen.findByLabelText('当前原件保管编号')
   fireEvent.click(screen.getByRole('button', { name: '查阅所选行' })); await screen.findByText('1234.5600')
-  expect(screen.getByText('单元格和原表内容')).toBeInTheDocument()
+  expect(screen.getByRole('columnheader', { name: '单元格和原表内容' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '下载整份原件' })).not.toBeInTheDocument()
   expect(screen.queryByText('B3')).not.toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith(`/v1/payroll/source-documents/${ID}/rows?sheet_index=0&start_row=1&end_row=10`)
