@@ -9,6 +9,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, or_, select, text
 
+from app.core.employment_dates import employment_day
 from app.models.hr import Contract, LifecycleEvent, PersonnelProfile, TransferRecord
 from app.models.system import Department, Employee, Position
 from tests.rbac_client import patch_role
@@ -187,7 +188,7 @@ def assert_normal_save(s, operation, payload, before, after, today):
         ids = set(after['employee']) - set(before['employee'])
         assert len(ids) == 1
         hire_date = after['employee'][next(iter(ids))]['hire_date']
-        assert isinstance(hire_date, datetime) and hire_date.date() == date(2026, 12, 1)
+        assert isinstance(hire_date, datetime) and employment_day(hire_date) == date(2026, 12, 1)
         employee = add(Employee, dict(employee_no=payload['employee_no'], name=payload['name'],
             department_id=s.org_hr_department, position_id=s.org_hr_position, hire_date=hire_date,
             status='probation', version=1))
