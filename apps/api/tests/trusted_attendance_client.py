@@ -44,13 +44,27 @@ SIX_SETTINGS_TARGET_PATTERNS = (
     ('PUT', re.compile(r'/api/v1/attendance/settings/exempts/[1-9][0-9]*')),
     ('DELETE', re.compile(r'/api/v1/attendance/settings/exempts/[1-9][0-9]*')),
 )
+NINE_SETTINGS_FIXED_TARGETS = {
+    ('POST', '/api/v1/attendance/settings/makeup-rules'),
+    ('POST', '/api/v1/attendance/settings/periods'),
+    ('POST', '/api/v1/attendance/settings/outing-rules'),
+    ('POST', '/api/v1/attendance/settings/exempts'),
+}
+NINE_SETTINGS_TARGET_PATTERNS = (
+    ('PUT', re.compile(r'/api/v1/attendance/settings/outing-rules/[1-9][0-9]*')),
+    ('PUT', re.compile(r'/api/v1/attendance/settings/alert-rules/[1-9][0-9]*')),
+    ('PUT', re.compile(r'/api/v1/attendance/settings/compliances/[1-9][0-9]*')),
+    ('PUT', re.compile(r'/api/v1/attendance/settings/comprehensive-hours/[1-9][0-9]*')),
+    ('POST', re.compile(r'/api/v1/attendance/settings/comprehensive-hours/[1-9][0-9]*/enable')),
+)
 
 
 def _supported_target(identity):
     method, path = identity
     return (identity in TARGETS or identity in P2_FIXED_TARGETS or identity in SIX_SETTINGS_FIXED_TARGETS
+            or identity in NINE_SETTINGS_FIXED_TARGETS
             or any(method == expected and pattern.fullmatch(path)
-                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS))
+                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS))
 
 
 def register_trusted_override(client, override):
