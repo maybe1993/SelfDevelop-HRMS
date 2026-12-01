@@ -40,5 +40,14 @@
     "all_requested_tests_completed": false,
     "unhandled_errors": 1,
     "log_sha256": "a42de6ed428d8092f385f335b8697d78a64d5e73759f58d1ccf3d916e8222dd1"
+  },
+  "proof_pre_cleanup_fix": {
+    "candidate": "parallel-payroll-web-28d96ab-20261201-hr-proof-and-record-r4",
+    "status": "NEEDS-FIX",
+    "exit": 1,
+    "passed": 26,
+    "files_passed": 4,
+    "unhandled_errors": 1,
+    "log_sha256": "ae1d3ae5de18355024f81e27de0982319f11d60f7b0459e04675aeeeaa98e13d"
   }
 }
