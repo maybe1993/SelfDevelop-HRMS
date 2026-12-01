@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
-from app.services.overtime_execution import reference
+from app.services.overtime_execution import reference, supported
 from app.services.payroll_basis import OVERTIME_MULTIPLIERS
 from app.services.payroll_insurance import PayrollBasisError
 
@@ -41,20 +41,25 @@ def compensation(row):
         raise PayrollBasisError(REVIEW)
     if minutes != getattr(row, kind+'_ot_minutes') or any(getattr(row, k+'_ot_minutes') for k in SCENES if k != kind):
         raise PayrollBasisError(REVIEW)
-    return dict(day=row.work_date.isoformat(), scene=kind, effective_minutes=minutes, pay_mode=mode,
-                ratio=str(decimal_ratio(basis.get('ratio'))), compensatory_ratio=str(decimal_ratio(basis.get('compensatory_ratio'))),
-                version_id=basis.get('version_id'), event_id=basis.get('event_id'), digest=basis.get('digest'))
+    result = dict(day=row.work_date.isoformat(), scene=kind, effective_minutes=minutes, pay_mode=mode,
+                  ratio=str(decimal_ratio(basis.get('ratio'))), compensatory_ratio=str(decimal_ratio(basis.get('compensatory_ratio'))),
+                  version_id=basis.get('version_id'), event_id=basis.get('event_id'), digest=basis.get('digest'))
+    if mode == 'compensatory':
+        if type(basis.get('comp_leave_type_id')) is not int:
+            raise PayrollBasisError(REVIEW)
+        result['comp_leave_type_id'] = basis['comp_leave_type_id']
+    return result
 
 
 def _verified_view(row, basis, record, verified_versions):
-    from app.services.rule_versions import scope, validate_version
+    from app.services.rule_versions import scope
     if not record:
         raise PayrollBasisError(REVIEW)
     event, version = record
     if event.action != 'enabled' or version.id != basis['version_id'] or version.digest != basis.get('digest'):
         raise PayrollBasisError(REVIEW)
     if version.id not in verified_versions:
-        validate_version(version)
+        supported(version)
         verified_versions.add(version.id)
     scope_kind, employees = scope(version.snapshot)
     if scope_kind != 'employee' or row.rule_version != reference(basis) or row.employee_id not in employees:
@@ -72,7 +77,9 @@ def _verified_view(row, basis, record, verified_versions):
     if entry is None:
         if mode != 'ot_pay' or decimal_ratio(settings.get('ratio')) != OVERTIME_MULTIPLIERS[kind]:
             raise PayrollBasisError(REVIEW)
-    elif entry['pay_mode'] != mode or Decimal(entry['compensatory_ratio']) != decimal_ratio(settings.get('compensatory_ratio')):
+    elif (entry['pay_mode'] != mode
+          or (mode == 'compensatory' and entry['comp_leave_type_id'] != settings.get('comp_leave_type_id'))
+          or Decimal(entry['compensatory_ratio']) != decimal_ratio(settings.get('compensatory_ratio'))):
         raise PayrollBasisError(REVIEW)
     return dict(state='verified', pay_mode=mode, effective_minutes=minutes, ratio=str(decimal_ratio(settings['ratio'])),
                 compensatory_ratio=str(decimal_ratio(settings['compensatory_ratio'])))
