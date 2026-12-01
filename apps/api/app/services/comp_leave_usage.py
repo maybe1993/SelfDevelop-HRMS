@@ -1,6 +1,6 @@
 """按可用日期和到期先后占用调休。预占和释放沿用原请假使用记录。"""
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from sqlalchemy import select
@@ -74,11 +74,34 @@ def make_book(quotas, events, usage_rows):
         book[f'old:{year}'] = Lot(year, date(year,1,1), None, legacy)
         book[f'advance:{year}'] = Lot(year, date(year,1,1), None, Decimal(0))
     for key, minutes in held.items():
+        if key.startswith('advance:') and key not in book:
+            _, year, day = key.split(':')
+            if int(year) in quotas:
+                book[key] = Lot(int(year), date.fromisoformat(day), None, Decimal(0))
         if key not in book:
             from app.services.leave_usage import LeaveUsageError
             raise LeaveUsageError('原调休占用找不到对应额度，请联系 HR 核对。')
         book[key].minutes -= minutes
     return book
+
+
+def settle_overdraft(book, day):
+    """用已到账的额度偿还过去的透支；曾用于偿还的分钟不能在到期时再扣一次。"""
+    settled = {key:replace(lot) for key,lot in book.items()}
+    owed = sorted((lot for lot in settled.values() if lot.start <= day and lot.minutes < 0),
+                  key=lambda lot:lot.start)
+    earned = sorted((lot for lot in settled.values() if lot.start <= day and lot.minutes > 0),
+                    key=lambda lot:(lot.end or date.max, lot.start))
+    for debt in owed:
+        for source in earned:
+            if source.end is not None and source.end < debt.start:
+                continue
+            covered = min(source.minutes, -debt.minutes)
+            source.minutes -= covered
+            debt.minutes += covered
+            if debt.minutes == 0:
+                break
+    return settled
 
 
 def eligible(book, day):
@@ -96,7 +119,7 @@ async def usable_at(db, employee_id, kind, day):
     rows = (await db.scalars(select(LeaveQuota).where(LeaveQuota.employee_id == employee_id,
         LeaveQuota.leave_type == kind.key))).all()
     book = await lots(db, employee_id, kind, {q.year:q for q in rows})
-    return sum((lot.minutes for key,lot in eligible(book, day)), Decimal(0))
+    return sum((lot.minutes for key,lot in eligible(settle_overdraft(book, day), day)), Decimal(0))
 
 
 async def annual_views(db, rows, kinds, day):
@@ -126,7 +149,7 @@ async def annual_views(db, rows, kinds, day):
         kind = kinds[pair[1]]
         factor = Decimal(60) if settings(kind)['balance_unit'] == 'hour' else Decimal(480)
         try:
-            book = make_book(accounts[pair], credit_rows[pair], held[pair])
+            book = settle_overdraft(make_book(accounts[pair], credit_rows[pair], held[pair]), day)
         except LeaveUsageError:
             for row in accounts[pair].values():
                 out[row.id] = dict(on_date=day, remaining_amount=None, expired_unused_minutes=None,
@@ -151,19 +174,16 @@ async def assign(db, employee_id, kind, calc, quotas):
     charges = defaultdict(Decimal)
     sources = defaultdict(Decimal)
     for day, requested in sorted(daily_minutes(calc).items()):
-        choices = eligible(book, day)
+        choices = eligible(settle_overdraft(book, day), day)
         net = sum((lot.minutes for key,lot in choices), Decimal(0))
         if requested > net + overdraft_minutes(kind):
             raise LeaveUsageError(f'{day} 可用调休不足，请核对已转入、已预占、到期和可透支的额度。')
         remaining = Decimal(requested)
-        debt = -sum((min(lot.minutes, Decimal(0)) for key, lot in choices), Decimal(0))
         for key, lot in choices:
             positive = max(lot.minutes, Decimal(0))
-            cover = min(positive, debt)
-            debt -= cover
-            take = min(remaining, positive-cover)
+            take = min(remaining, positive)
             if take:
-                lot.minutes -= take
+                book[key].minutes -= take
                 sources[key] += take
                 charges[lot.year] += take
                 remaining -= take
@@ -173,9 +193,9 @@ async def assign(db, employee_id, kind, calc, quotas):
             year = day.year
             if year not in quotas:
                 quotas[year] = await quota_for_year(db, employee_id, kind, year)
-            key = f'advance:{year}'
+            key = f'advance:{year}:{day}'
             if key not in book:
-                book[key] = Lot(year, date(year,1,1), None, Decimal(0))
+                book[key] = Lot(year, day, None, Decimal(0))
             book[key].minutes -= remaining
             sources[key] += remaining
             charges[year] += remaining

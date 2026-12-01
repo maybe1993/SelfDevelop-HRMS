@@ -233,3 +233,21 @@ async def test_locked_payroll_does_not_switch_between_cash_and_comp_leave(comple
     assert await balance(s,day) == (1 if locked_mode == 'compensatory' else 0)
     await s.db.refresh(detail)
     assert detail.net_pay==net and detail.status=='locked'
+
+
+@pytest.mark.asyncio
+async def test_later_credit_covers_prior_overdraft_and_only_unused_minutes_expire(completion):
+    s = completion
+    lt = await kind(s, expiry_months=1, allow_overdraft=True, overdraft_limit=Decimal('1'))
+    response = await request(s,lt,date(2026,11,2))
+    assert response.status_code == 201, response.text
+    assert (await act(s,response.json()['instance_id'])).status_code == 200
+    assert await balance(s,date(2026,11,2)) == Decimal('-.5')
+    await credit(s,lt,date(2026,11,3),60)
+    assert await balance(s,date(2026,12,3)) == Decimal('.5')
+    assert await balance(s,date(2026,12,4)) == 0
+    q = await s.db.scalar(select(LeaveQuota).where(LeaveQuota.employee_id==s.people[0].id, LeaveQuota.leave_type==lt.key))
+    history = await s.client.get(f'/api/v1/attendance/leave-quotas/{q.id}/overtime-credits',
+                                 params={'on_date':'2026-12-04'})
+    assert history.status_code == 200, history.text
+    assert Decimal(history.json()['expired_unused_minutes']) == 30

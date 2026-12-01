@@ -50,11 +50,12 @@ def credited_minutes(basis):
 
 async def history(db, quota, as_of):
     from app.models.attendance import LeaveQuota
-    from app.services.comp_leave_usage import lots
+    from app.services.comp_leave_usage import lots, settle_overdraft
     kind = await db.scalar(select(LeaveType).where(LeaveType.key == quota.leave_type))
     quotas = (await db.scalars(select(LeaveQuota).where(LeaveQuota.employee_id == quota.employee_id,
         LeaveQuota.leave_type == quota.leave_type))).all()
     balances = await lots(db, quota.employee_id, kind, {q.year:q for q in quotas}) if kind else {}
+    balances = settle_overdraft(balances, as_of)
     quota_id = quota.id
     events = (await db.scalars(select(Credit).where(Credit.quota_id == quota_id)
                                .order_by(Credit.work_date.desc(), Credit.id.desc()))).all()
