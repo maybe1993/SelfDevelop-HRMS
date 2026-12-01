@@ -1,0 +1,140 @@
+{
+  "kind": "static_source_inspection_only",
+  "base_commit": "ae16fe153428ad90834746a7e11593b09f09690e",
+  "python_version": "3.9.6",
+  "local_or_server_tests_run": false,
+  "helper": {
+    "path": "apps/api/tests/trusted_attendance_client.py",
+    "base_sha256": "188a4cff0cb0f70f1d6665e63684beb6263f5a120a7fe991a6cf96a939402456",
+    "new_sha256": "e67e7bc8dca594dd7ed75f7774df4fd8ed8708acad23e686b2334799203b17b1",
+    "old_constant_asts_unchanged": true,
+    "register_function_ast_unchanged": true,
+    "nested_dispatch_request_close_asts_unchanged": true,
+    "normalizing_only_explicit_payroll_allowlist_and_alias_restores_base_bytes": true
+  },
+  "new_boundary": {
+    "path": "apps/api/tests/test_trusted_attendance_payroll_management.py",
+    "sha256": "0731f919ee747e74695662063816da98361cc850c05a47084cff6e5acdae4d2e",
+    "parameterized_management_items": 8,
+    "standalone_portal_items": 1
+  },
+  "management_method_paths": [
+    [
+      "POST",
+      "/api/v1/payroll/schemes"
+    ],
+    [
+      "POST",
+      "/api/v1/payroll/schemes/17/publish"
+    ],
+    [
+      "POST",
+      "/api/v1/payroll/schemes/17/unpublish"
+    ],
+    [
+      "POST",
+      "/api/v1/payroll/schemes/17/items"
+    ],
+    [
+      "PUT",
+      "/api/v1/payroll/schemes/17/items/23"
+    ],
+    [
+      "DELETE",
+      "/api/v1/payroll/schemes/17/items/23"
+    ],
+    [
+      "POST",
+      "/api/v1/payroll/details/17/payslip"
+    ],
+    [
+      "POST",
+      "/api/v1/payroll/tasks/17/issue-payslips"
+    ]
+  ],
+  "matches_eight_production_route_decorators": true,
+  "portal_path_added_to_private_support": false,
+  "new_identity_registrations": 0,
+  "protected_files": [
+    {
+      "path": "apps/api/tests/test_trusted_attendance_cancellations.py",
+      "sha256": "02f77c9094e48bbceca0321310ee60797011629d0bc19b1be925c67149f917b2",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_client.py",
+      "sha256": "4e77ab6e56f1128df1d3c42941107c2edf145556b1d97ec49ffb76b9b5ff8980",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_four_settings.py",
+      "sha256": "f74d51416b7bced0a541ed261d9436a96c9bca2c59432b6fdacc085433170918",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_leave_overtime.py",
+      "sha256": "312008440eaa4d52a02609494afbb599f0b628d695a647fc1f677cd77c1b742f",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_nine_settings.py",
+      "sha256": "3bf8ab933505b0cd861329c7e9231502da4ffcb66e041cf15079ea571be1b623",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_p2_client.py",
+      "sha256": "04a6b9cbe32f52462f840bec54826eff53d16b9ca6e4f43acb22f4a22aad6bae",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_six_settings.py",
+      "sha256": "84aed57a7ffc045f8376333a9e0a8d94eee33a16754a302648e6de41a27f347c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_hs01_scope.py",
+      "sha256": "d32910663033c062e890a28c9f5148f75eeb06625fa8664ca69689bc580efc04",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_request_contract.py",
+      "sha256": "7374510d7c85392b87b5bd8499dcdd73e3defbdee7bc5bf9c3adcefdb5a7100f",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_approval_completion.py",
+      "sha256": "1b7e83faec29e9bba804faef318ceafbe88c76e941e41e4602fd890c463d3524",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_overtime_intervals.py",
+      "sha256": "95a16d67ac423f922abd482dca4be9e43173a29395fee1f39a83bd1c93b969f7",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_leave_record_actions.py",
+      "sha256": "4d2075f796551329f19a52de08a43366bd6883ae81b73696cf4246def9842632",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_payroll_remaining_waiting_access.py",
+      "sha256": "164f2a06f97479be3b33032d07df6067decc57a6c9f2e93ed275a4438d2fe6c7",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/e2e_acceptance_w9.py",
+      "sha256": "26a33a55028c36d8ba513485ffddba3a8bccafefe67bae1417e68a5aaa1e2369",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "sha256": "7a6b3cfc8b92b83bd8eefd5b0072d71bb5ac759c93041755e5c1989b223a39ff",
+      "byte_identical_to_base": true
+    }
+  ],
+  "limitations": [
+    "仅静态检查；九项独立边界尚未在服务器执行",
+    "Cookie委托探针不是实际登录或工资确认验收",
+    "生产九项修复与测试兼容管理八项分别记录；本人确认必须真实登录"
+  ]
+}

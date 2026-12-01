@@ -83,6 +83,16 @@ LEAVE_OVERTIME_TARGET_PATTERNS = (
     ('POST', re.compile(r'/api/v1/attendance/rule-versions/[1-9][0-9]*/execution/(?:enabled|stopped)')),
     ('POST', re.compile(r'/api/v1/attendance/settings/overtime-cap-versions/[1-9][0-9]*/action')),
 )
+PAYROLL_MANAGEMENT_FIXED_TARGETS = {('POST', '/api/v1/payroll/schemes')}
+PAYROLL_MANAGEMENT_TARGET_PATTERNS = (
+    ('POST', re.compile(r'/api/v1/payroll/schemes/[1-9][0-9]*/publish')),
+    ('POST', re.compile(r'/api/v1/payroll/schemes/[1-9][0-9]*/unpublish')),
+    ('POST', re.compile(r'/api/v1/payroll/schemes/[1-9][0-9]*/items')),
+    ('PUT', re.compile(r'/api/v1/payroll/schemes/[1-9][0-9]*/items/[1-9][0-9]*')),
+    ('DELETE', re.compile(r'/api/v1/payroll/schemes/[1-9][0-9]*/items/[1-9][0-9]*')),
+    ('POST', re.compile(r'/api/v1/payroll/details/[1-9][0-9]*/payslip')),
+    ('POST', re.compile(r'/api/v1/payroll/tasks/[1-9][0-9]*/issue-payslips')),
+)
 
 
 def _supported_target(identity):
@@ -91,8 +101,9 @@ def _supported_target(identity):
             or identity in NINE_SETTINGS_FIXED_TARGETS
             or identity in FOUR_SETTINGS_FIXED_TARGETS
             or identity in LEAVE_OVERTIME_FIXED_TARGETS
+            or identity in PAYROLL_MANAGEMENT_FIXED_TARGETS
             or any(method == expected and pattern.fullmatch(path)
-                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS))
+                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS + PAYROLL_MANAGEMENT_TARGET_PATTERNS))
 
 
 def register_trusted_override(client, override):
@@ -105,7 +116,7 @@ def register_trusted_override(client, override):
 
 def install_trusted_attendance_requests(client, monkeypatch):
     """并发请求独立持有标记；仅接受夹具逐一明确登记的身份闭包。"""
-    from app.api import attendance_schedule, attendance_settings, rule_versions, scheduling
+    from app.api import attendance_schedule, attendance_settings, payroll, rule_versions, scheduling
 
     live = {}
     registered = set()
@@ -127,6 +138,7 @@ def install_trusted_attendance_requests(client, monkeypatch):
     monkeypatch.setattr(attendance_settings, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(scheduling, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(rule_versions, 'current_login', dispatch, raising=False)
+    monkeypatch.setattr(payroll, 'current_login', dispatch, raising=False)
 
     async def request(method, url, **kwargs):
         identity = (method.upper(), URL(str(url)).path)
