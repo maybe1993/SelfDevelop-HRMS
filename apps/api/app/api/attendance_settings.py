@@ -7,13 +7,15 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from types import SimpleNamespace
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictInt, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.core.login_access import current_login
 from app.models.attendance import (
     AttendanceExempt,
     AttendanceGroup,
@@ -31,6 +33,19 @@ from app.services.employee_access import employee_access
 from app.services.settings_access import MESSAGE, visible_settings, require_settings_access, validate_settings_people
 
 router = APIRouter(prefix="/api/v1/attendance/settings", tags=["attendance-settings"])
+
+
+async def _recheck_settings_write(request, db, principal, *, original_scope=None, payload=None):
+    # 不能只在来源闸门后检查：默认值切换及目标行写入也可能继续等待。
+    await db.flush()
+    await current_login(request, db, lock=True)
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    if original_scope is not None:
+        await require_settings_access(db, principal, original_scope)
+    if payload is not None:
+        await validate_settings_people(db, principal, payload)
 
 
 @router.get('/selector-options')
@@ -180,7 +195,7 @@ async def create_calendar(payload: CalendarIn, db: DbSession, principal: Current
 
 @router.put("/calendars/{cal_id}")
 async def update_calendar(
-    cal_id: int, payload: CalendarIn, db: DbSession, principal: CurrentPrincipal,
+    cal_id: int, payload: CalendarIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
@@ -201,6 +216,7 @@ async def update_calendar(
             if r.id != cal_id:
                 r.is_default = False
     row.is_default = payload.is_default
+    await _recheck_settings_write(request, db, principal)
     await db.commit()
     return {"id": row.id, "message": f"工作日历「{row.name}」已保存。"}
 
@@ -487,7 +503,7 @@ async def create_makeup_rule(
 
 @router.put("/makeup-rules/{rule_id}")
 async def update_makeup_rule(
-    rule_id: int, payload: MakeupRuleIn, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, payload: MakeupRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
@@ -497,6 +513,7 @@ async def update_makeup_rule(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     await validate_settings_people(db, principal, payload)
+    original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values)
     row.name = payload.name
     row.is_default = payload.is_default
     row.allow_makeup = payload.allow_makeup
@@ -523,6 +540,7 @@ async def update_makeup_rule(
     row.work_time_only = payload.work_time_only
     row.scope_type = payload.scope_type
     row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"补卡规则「{row.name}」已保存。"}
 
@@ -592,7 +610,7 @@ async def create_period(payload: PeriodIn, db: DbSession, principal: CurrentPrin
 
 @router.put("/periods/{period_id}")
 async def update_period(
-    period_id: int, payload: PeriodIn, db: DbSession, principal: CurrentPrincipal,
+    period_id: int, payload: PeriodIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
@@ -602,6 +620,8 @@ async def update_period(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     await validate_settings_people(db, principal, payload)
+    original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values,
+                                     exclude_employee_ids=row.exclude_employee_ids)
     if (row.start_day, row.end_day) != (payload.start_day, payload.end_day):
         raise NotFound("考勤周期创建后起止时间不可修改；如需调整请停用本周期后重新创建（对标 iHR360）")
     row.name = payload.name
@@ -617,13 +637,14 @@ async def update_period(
     row.scope_type = payload.scope_type
     row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
     row.is_default = payload.is_default
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"考勤周期「{row.name}」已保存。"}
 
 
 @router.post("/periods/{period_id}/lock", status_code=200)
 async def lock_period(
-    period_id: int, db: DbSession, principal: CurrentPrincipal,
+    period_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """锁定周期（运行态）：锁定后按配置限制单据申请。幂等。"""
     _require_write(principal)
@@ -634,6 +655,7 @@ async def lock_period(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     row.locked = True
+    await _recheck_settings_write(request, db, principal, original_scope=row)
     await db.commit()
     from app.services.attendance_capabilities import notice
     return {"id": row.id, "message": f"考勤周期「{row.name}」已保存锁定标记。" + notice('period')}
@@ -641,7 +663,7 @@ async def lock_period(
 
 @router.post("/periods/{period_id}/unlock", status_code=200)
 async def unlock_period(
-    period_id: int, db: DbSession, principal: CurrentPrincipal,
+    period_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
@@ -651,6 +673,7 @@ async def unlock_period(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     row.locked = False
+    await _recheck_settings_write(request, db, principal, original_scope=row)
     await db.commit()
     from app.services.attendance_capabilities import notice
     return {"id": row.id, "message": f"考勤周期「{row.name}」已清除锁定标记。" + notice('period')}

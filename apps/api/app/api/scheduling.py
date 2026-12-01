@@ -54,6 +54,16 @@ async def _recheck_recalculation_access(request, db, principal, employee_ids):
     await access.require_ids(db, employee_ids)
 
 
+async def _recheck_shift_write(request, db, principal):
+    # 班次目标行、引用和规则检查的实际等待全部结束后，再确认登录和当前人员范围。
+    await db.flush()
+    await current_login(request, db, lock=True)
+    from app.models.system import Employee
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+
+
 # ---------- Schemas ----------
 class ShiftCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
@@ -152,13 +162,13 @@ async def list_shifts(db: DbSession, principal: CurrentPrincipal) -> list[ShiftO
 
 @router.post("/attendance/shifts", response_model=ShiftOut, status_code=201)
 async def create_shift(
-    payload: ShiftCreate, db: DbSession, principal: CurrentPrincipal
+    payload: ShiftCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> ShiftOut:
-    return await _create_or_replace_shift(payload, db, principal)
+    return await _create_or_replace_shift(payload, request, db, principal)
 
 
 async def _create_or_replace_shift(
-    payload: ShiftCreate, db: DbSession, principal: CurrentPrincipal, *, replace_id: int | None = None
+    payload: ShiftCreate, request: Request, db: DbSession, principal: CurrentPrincipal, *, replace_id: int | None = None
 ) -> ShiftOut:
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
@@ -220,6 +230,7 @@ async def _create_or_replace_shift(
         await check_shift(db, replace_id)
         from app.services.schedule_calendar import check_shift as check_calendar
         await check_calendar(db, replace_id)
+    await _recheck_shift_write(request, db, principal)
     warning_check = None
     if replace_id is not None:
         from app.services.shift_schedule_warnings import check
@@ -255,15 +266,15 @@ def _shift_out(row: AttendanceShift) -> ShiftOut:
 
 @router.put("/attendance/shifts/{shift_id}", response_model=ShiftOut)
 async def update_shift(
-    shift_id: int, payload: ShiftCreate, db: DbSession, principal: CurrentPrincipal,
+    shift_id: int, payload: ShiftCreate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> ShiftOut:
     """修改班次（含多班段/弹性/不定时配置）。"""
-    return await _create_or_replace_shift(payload, db, principal, replace_id=shift_id)
+    return await _create_or_replace_shift(payload, request, db, principal, replace_id=shift_id)
 
 
 @router.delete("/attendance/shifts/{shift_id}", response_model=dict)
 async def delete_shift(
-    shift_id: int, db: DbSession, principal: CurrentPrincipal,
+    shift_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """停用班次（软删：排班历史引用仍在，重算不中断）。"""
     if not principal.has_permission("attendance:write"):
@@ -282,6 +293,7 @@ async def delete_shift(
     row.status = "disabled"
     from app.services.schedule_calendar import check_shift as check_calendar
     await check_calendar(db, shift_id)
+    await _recheck_shift_write(request, db, principal)
     from app.services.shift_schedule_warnings import check
     warning_check = await check(db, principal, shift_id)
     await db.commit()
@@ -290,7 +302,7 @@ async def delete_shift(
 
 @router.post("/attendance/shifts/{shift_id}/enable", response_model=dict)
 async def enable_shift(
-    shift_id: int, db: DbSession, principal: CurrentPrincipal,
+    shift_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """重新启用已停用的班次（W14 反馈②：停用后可恢复）。"""
     if not principal.has_permission("attendance:write"):
@@ -310,6 +322,7 @@ async def enable_shift(
     if row.status == "active":
         from app.services.schedule_calendar import check_shift as check_calendar
         await check_calendar(db, shift_id)
+        await _recheck_shift_write(request, db, principal)
         from app.services.shift_schedule_warnings import check
         warning_check = await check(db, principal, shift_id)
         await db.commit()
@@ -319,6 +332,7 @@ async def enable_shift(
     row.status = "active"
     from app.services.schedule_calendar import check_shift as check_calendar
     await check_calendar(db, shift_id)
+    await _recheck_shift_write(request, db, principal)
     from app.services.shift_schedule_warnings import check
     warning_check = await check(db, principal, shift_id)
     await db.commit()
