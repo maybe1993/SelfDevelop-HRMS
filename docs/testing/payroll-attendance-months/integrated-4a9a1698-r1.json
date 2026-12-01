@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "SAFARI_0074_API",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_payroll_attendance_period_flow.py::test_shifted_windows_keep_two_pay_months_and_settle_departure_once[False]"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "116",
+      "passed"
+    ],
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "115",
+      "passed"
+    ]
+  ],
+  "log_sha256": "4002f1a55d3d400edf85520034d40a550d54063d4fc82743b9ced23a9c705fa3",
+  "candidate": "demo-period-4a9a1698-20261202-r1-api"
+}
