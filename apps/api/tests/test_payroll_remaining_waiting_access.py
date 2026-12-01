@@ -81,10 +81,36 @@ async def payroll_writer(payroll_transactions):
         result = await post_ok(s, '/api/v1/attendance/calculate', dict(
             employee_ids=[s.payroll_other], start_date='2026-11-01', end_date='2026-11-30'))
         assert result['computed_days'] == 30
+        # 原夹具的两份单人工资草稿保留，不能在同一任务中改换人员范围。
+        async def original_drafts():
+            async with s.factory() as db:
+                details = select(PayrollDetail.id).where(PayrollDetail.task_id.in_(s.tids))
+                conditions = {PayrollTask: PayrollTask.id.in_(s.tids),
+                    PayrollDetail: PayrollDetail.task_id.in_(s.tids),
+                    PayrollDetailItem: PayrollDetailItem.detail_id.in_(details)}
+                result = {}
+                for model, condition in conditions.items():
+                    rows = (await db.scalars(select(model).where(condition).order_by(model.id))).all()
+                    result[model.__tablename__] = [deepcopy({c.name: getattr(row, c.name)
+                        for c in model.__table__.columns}) for row in rows]
+                return result
+        drafts_before = await original_drafts()
+        wage_scheme = await post_ok(s, ROOT + '/schemes', dict(code=prefix + '-WAGE',
+            name='两人工资条权限专用方案', effective_from='2026-01-01'), 201)
+        wage_scheme_id = wage_scheme['id']
+        s.schemes.append(wage_scheme_id)
+        for code, name, formula, kind in [
+            ('BASE', '核对应发工资', 'base_salary', 'income'),
+            ('SIHF', '个人社保公积金', 'si_employee + hf_employee', 'deduction'),
+        ]:
+            await post_ok(s, f'{ROOT}/schemes/{wage_scheme_id}/items', dict(
+                code=code, name=name, formula=formula, item_type=kind), 201)
+        await post_ok(s, f'{ROOT}/schemes/{wage_scheme_id}/publish', {})
         calculated = await post_ok(s, ROOT + '/calculate', dict(period='2026-11',
-            scheme_id=s.schemes[0], employee_ids=[s.eid, s.payroll_other]))
+            scheme_id=wage_scheme_id, employee_ids=[s.eid, s.payroll_other]))
         s.payroll_task = calculated['task_id']
         await post_ok(s, f'{ROOT}/tasks/{s.payroll_task}/lock', {})
+        assert await original_drafts() == drafts_before
         async with s.factory() as db:
             details = (await db.scalars(select(PayrollDetail).where(PayrollDetail.task_id == s.payroll_task)
                        .order_by(PayrollDetail.id))).all()
