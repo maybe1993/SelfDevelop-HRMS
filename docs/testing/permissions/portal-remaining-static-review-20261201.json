@@ -1,0 +1,49 @@
+{
+  "base_commit": "a04fcbaefdc37212a9bae15e8186a7638d7527f8",
+  "execution": "NOT_RUN",
+  "production_commit": "708de81",
+  "production_sha256": "e5077c876bdf51c5046c3bc34ef1e0f9d39a10596336cfa98360d9b31cb4e313",
+  "changed_production_functions": [
+    "urge_request",
+    "resubmit_request",
+    "self_enroll",
+    "submit_my_exam"
+  ],
+  "unchanged_original_functions": 21,
+  "original_business_AST_identical_after_removing_new_auth_calls": true,
+  "common_guard_unchanged": true,
+  "legacy_test": {
+    "path": "apps/api/tests/test_hs01_training.py",
+    "old_sha256": "fd1ffabc89c2e3c6c06947712b667ed4af38bae05967f0a0693aa3d5b3b49442",
+    "new_sha256": "9b78237a72ec0bbf05ee865bf511bd589e0ea9058727287effa751fd6eed2eb9",
+    "changed_functions": [
+      "test_exam_read_and_submit_cannot_choose_another_employee"
+    ],
+    "original_assertions_total": 54,
+    "original_assertions_unchanged": true,
+    "training_sample_unchanged": true
+  },
+  "protected_files_unchanged": [
+    "apps/api/tests/test_portal_remaining_waiting_sessions.py",
+    "apps/api/tests/test_portal_leave_waiting_sessions.py",
+    "apps/api/tests/test_portal_request_actor_busy.py",
+    "apps/api/tests/test_request_contract.py",
+    "apps/api/tests/portal_cookie_fixtures.py",
+    "apps/api/tests/trusted_attendance_client.py",
+    "apps/api/tests/test_trusted_attendance_day_period_holiday.py",
+    "apps/api/tests/test_trusted_attendance_four_settings.py",
+    "apps/api/tests/test_trusted_attendance_client.py",
+    "apps/api/tests/test_trusted_rbac_management.py",
+    "apps/api/tests/test_trusted_schedule_named_versions.py",
+    "apps/api/tests/test_trusted_attendance_payroll_management.py",
+    "apps/api/tests/test_trusted_attendance_nine_settings.py",
+    "apps/api/tests/test_trusted_payroll_tax_client.py",
+    "apps/api/tests/test_trusted_attendance_six_settings.py",
+    "apps/api/tests/test_trusted_attendance_p2_client.py",
+    "apps/api/tests/test_trusted_public_named_versions.py",
+    "apps/api/tests/test_trusted_attendance_cancellations.py",
+    "apps/api/tests/test_trusted_attendance_leave_overtime.py"
+  ],
+  "capacity_or_attempt_race_reproduced": false,
+  "capacity_or_attempt_lock_changed": false
+}

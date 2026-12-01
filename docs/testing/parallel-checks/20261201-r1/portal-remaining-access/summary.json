@@ -1,0 +1,46 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PORTAL_URGE_RESUBMIT_SELF_ENROLL_EXAM_SUBMIT_FOUR_REAL_SAVE_WAIT_LOGOUT_BASELINE",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    4
+  ],
+  "cases": {
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[urge-none]": "PASSED",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[urge-logout]": "FAILED",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[resubmit-none]": "PASSED",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[resubmit-logout]": "FAILED",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[self-enroll-none]": "PASSED",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[self-enroll-logout]": "FAILED",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[exam-submit-none]": "PASSED",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[exam-submit-logout]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[urge-logout]",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[resubmit-logout]",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[self-enroll-logout]",
+    "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[exam-submit-logout]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_portal_remaining_waiting_sessions.py"
+  ],
+  "new_test_fingerprints": {
+    "test_portal_remaining_waiting_sessions.py": "9f1566d7d7c39a2f3ece51d7a0570a877519b0101ce47647b81dc47702ea9368",
+    "test_portal_leave_waiting_sessions.py": "178b656c49fc19a0b1e6f943cda69bff1e35c667f58b6b28248f9599d3fe51a7",
+    "test_leave_management_waiting_access.py": "4215cca7cf22c72b59d6aff46971e79fe4e7de324bbd9561732448e1576038ed"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "793b854d361d77ec39526b764f7e78af96492cac391a9c7e5728ec1b02316e61"
+}

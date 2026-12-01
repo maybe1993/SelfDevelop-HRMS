@@ -1,0 +1,316 @@
+{
+  "status": "REPRODUCED",
+  "scope": "DAY_PERIOD_HOLIDAY_SANITIZED_FAILURE_PROOFS_ONLY",
+  "business_gate": {
+    "normal_passed": 6,
+    "authorization_failed": 18
+  },
+  "maintenance_insert": {
+    "normal_passed": 1,
+    "authorization_failed": 1
+  },
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_save",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_plan",
+        "attendance_day_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_enable",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_stop",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "period_lock",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_lock",
+        "attendance_lock_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "period_unlock",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_lock_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "holidays",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "holiday_calendar"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_save",
+      "change": "scope",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_plan",
+        "attendance_day_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_enable",
+      "change": "scope",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_stop",
+      "change": "scope",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "period_lock",
+      "change": "scope",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_lock",
+        "attendance_lock_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "period_unlock",
+      "change": "scope",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_lock_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "holidays",
+      "change": "scope",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "holiday_calendar"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_save",
+      "change": "disabled",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_plan",
+        "attendance_day_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_enable",
+      "change": "disabled",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "day_stop",
+      "change": "disabled",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "period_lock",
+      "change": "disabled",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_lock",
+        "attendance_lock_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "period_unlock",
+      "change": "disabled",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_lock_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_PERIOD_HOLIDAY_SOURCE_WAIT",
+      "operation": "holidays",
+      "change": "disabled",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "holiday_calendar"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "DAY_VERSION_MAINTENANCE_INSERT_WAIT",
+      "operation": "day_save",
+      "change": "permission",
+      "stage": "database_maintenance_table_share",
+      "table": "attendance_day_version",
+      "actual_insert_wait": true,
+      "holder_mode": "ShareLock",
+      "waiter_mode": "RowExclusiveLock",
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_day_plan",
+        "attendance_day_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    }
+  ],
+  "original_627_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "7ab62aca8fb4172f9c617151bf8c1ad4332c207e91e750a3a282592621f1ac5b"
+}

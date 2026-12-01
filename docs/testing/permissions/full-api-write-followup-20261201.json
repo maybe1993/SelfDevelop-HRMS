@@ -1,0 +1,1856 @@
+{
+  "kind": "STATIC_TRACKING_WITH_RECORDED_SERVER_RESULTS",
+  "snapshot_commit": "efef10fa8ac226489c3a5fd4f8e8f7e3150467a7",
+  "original_inventory_commit": "ae16fe153428ad90834746a7e11593b09f09690e",
+  "original_audit_commit": "e398d35",
+  "original_inventory_preserved": [
+    {
+      "path": "docs/testing/permissions/full-api-write-static-inventory-20261201.json",
+      "sha256": "8d1e1b07960fa5d60fee58302469d267e7348fd58af5cd3ca944064b9a0e361d",
+      "content_unchanged": true
+    },
+    {
+      "path": "docs/testing/permissions/full-api-write-static-review-20261201.md",
+      "sha256": "0ad2b73d5a6bc2bfc6c45507c5c9ffef193431aa1bc8c59a2896fc5aee54ed38",
+      "content_unchanged": true
+    }
+  ],
+  "original_counts": {
+    "api_modules": 37,
+    "direct_commit_functions": 139,
+    "direct_commit_routes": 137,
+    "indirect_commit_routes": 16,
+    "database_write_routes": 153,
+    "mutation_verb_routes": 171,
+    "excluded_already_scoped": 99,
+    "existing_actor_gate": 9,
+    "static_pending": 37,
+    "partial_rbac": 6,
+    "separate_auth_boundary": 2,
+    "nonwriting_or_redis_only": 18
+  },
+  "current_endpoint_set_comparison": {
+    "method_path_pairs": 171,
+    "added": [],
+    "removed": [],
+    "scope": "只比较原枚举POST/PUT/PATCH/DELETE集合；不把139旧commit函数数量当成当前代码数量"
+  },
+  "static_coverage": {
+    "original_37_gate_present": 37,
+    "original_rbac_6_gate_present": 6,
+    "runtime_pass_count": null,
+    "completion_percentage": null
+  },
+  "document_work_ran_tests": false,
+  "groups": {
+    "public": {
+      "name": "外出、出差、豁免和合并出勤版本",
+      "fix": "bb547ff",
+      "jobs": [
+        "22156"
+      ],
+      "normal": 10,
+      "failed": 10,
+      "errors": 0,
+      "per_normal": 1,
+      "per_failed": 1,
+      "tests": "apps/api/tests/test_public_named_versions_waiting_access.py",
+      "evidence": "named-version-baselines/public-fix-candidate-20261201.md",
+      "candidate_job": null,
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_public_named_versions_waiting_access.py",
+          "sha256": "33f3ea0f6d064069f1b1224c75745b1353fcfc3da098012f2bfcdffbcdbf36da"
+        }
+      ],
+      "baseline_local_archive_status": "SOURCE_NOTE_OR_PENDING_R22_LINK",
+      "candidate_runtime_status": "unknown",
+      "baseline_public_archive": null
+    },
+    "schedule": {
+      "name": "排班限制和工时预警版本",
+      "fix": "14dbca0",
+      "jobs": [
+        "28073"
+      ],
+      "normal": 10,
+      "failed": 10,
+      "errors": 0,
+      "per_normal": 1,
+      "per_failed": 1,
+      "tests": "apps/api/tests/test_schedule_named_versions_waiting_access.py",
+      "evidence": "named-version-baselines/schedule-fix-20261201.md",
+      "candidate_job": null,
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_schedule_named_versions_waiting_access.py",
+          "sha256": "30d2e737661da31db3a49d6179291bc37f0f93a830eeb72d22a2bb2fd0aa9378"
+        }
+      ],
+      "baseline_local_archive_status": "SOURCE_NOTE_OR_PENDING_R22_LINK",
+      "candidate_runtime_status": "unknown",
+      "baseline_public_archive": null
+    },
+    "day": {
+      "name": "考勤归属、期间锁定和节假日",
+      "fix": "343817e",
+      "jobs": [],
+      "normal": 7,
+      "failed": 19,
+      "errors": 0,
+      "tests": [
+        "apps/api/tests/test_day_period_waiting_access.py",
+        "apps/api/tests/test_day_period_maintenance_waiting_access.py"
+      ],
+      "evidence": "../parallel-checks/20261201-r1/day-period-access/summary.json",
+      "candidate_job": "23921",
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_day_period_waiting_access.py",
+          "sha256": "2162efcfaec4a07f7b1a796a8b345a4a676c2367533c4c32577b15831e022226"
+        },
+        {
+          "path": "apps/api/tests/test_day_period_maintenance_waiting_access.py",
+          "sha256": "abcfa64cebdc1d4b67d608f15e6f37c3e998136473f3262945d4431c8001b40e"
+        }
+      ],
+      "baseline_local_archive_status": "ROOT_R21_ORIGINALS_PENDING_DOCUMENT_COMMIT",
+      "candidate_runtime_status": "unknown",
+      "baseline_public_archive": "docs/testing/parallel-checks/20261201-r1/day-period-access/"
+    },
+    "piece_tax": {
+      "name": "计件和个税",
+      "fix": "4a1e33c",
+      "jobs": [],
+      "normal": 4,
+      "failed": 11,
+      "errors": 0,
+      "tests": "apps/api/tests/test_piecework_tax_waiting_access.py",
+      "evidence": "../parallel-checks/20261201-r1/piecework-tax-access/summary.json",
+      "candidate_job": "36023",
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_piecework_tax_waiting_access.py",
+          "sha256": "d39cd8f33a6a3459d23e93fd6a95fd35bc71cec15642ce7c0b3b887aaf97f9c8"
+        }
+      ],
+      "baseline_local_archive_status": "ROOT_R21_ORIGINALS_PENDING_DOCUMENT_COMMIT",
+      "candidate_runtime_status": "unknown",
+      "baseline_public_archive": "docs/testing/parallel-checks/20261201-r1/piecework-tax-access/"
+    },
+    "portal3": {
+      "name": "员工申请、审批和撤回",
+      "fix": "c27873e",
+      "jobs": [],
+      "normal": 3,
+      "failed": 3,
+      "errors": 0,
+      "per_normal": 1,
+      "per_failed": 1,
+      "tests": "apps/api/tests/test_portal_leave_waiting_sessions.py",
+      "evidence": "../parallel-checks/20261201-r1/portal-session-r2/summary.json",
+      "candidate_job": "36023",
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_portal_leave_waiting_sessions.py",
+          "sha256": "178b656c49fc19a0b1e6f943cda69bff1e35c667f58b6b28248f9599d3fe51a7"
+        }
+      ],
+      "baseline_local_archive_status": "ROOT_R21_ORIGINALS_PENDING_DOCUMENT_COMMIT",
+      "candidate_runtime_status": "unknown",
+      "baseline_public_archive": "docs/testing/parallel-checks/20261201-r1/portal-session-r2/"
+    },
+    "employee4": {
+      "name": "催办、重提、自报名和交卷",
+      "fix": "c3e4c9c",
+      "jobs": [
+        "58870"
+      ],
+      "normal": 4,
+      "failed": 4,
+      "errors": 0,
+      "per_normal": 1,
+      "per_failed": 1,
+      "tests": "apps/api/tests/test_portal_remaining_waiting_sessions.py",
+      "evidence": "portal-remaining-login-fix-20261201.md",
+      "candidate_job": null,
+      "log_sha256_prefix": "793b854d",
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_portal_remaining_waiting_sessions.py",
+          "sha256": "9f1566d7d7c39a2f3ece51d7a0570a877519b0101ce47647b81dc47702ea9368"
+        }
+      ],
+      "baseline_local_archive_status": "SOURCE_NOTE_OR_PENDING_R22_LINK",
+      "candidate_runtime_status": "unknown",
+      "baseline_public_archive": null
+    },
+    "browser": {
+      "name": "浏览器导入打卡",
+      "fix": "24f5067",
+      "jobs": [
+        "53330"
+      ],
+      "normal": 1,
+      "failed": 4,
+      "errors": 0,
+      "per_normal": 1,
+      "per_failed": 4,
+      "tests": "apps/api/tests/test_browser_punch_import_waiting_access.py",
+      "evidence": null,
+      "candidate_job": null,
+      "log_sha256_prefix": "4ad1bb95",
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_browser_punch_import_waiting_access.py",
+          "sha256": "70ec6517874f9d7588c3fb965ea6b6d34f7c4f0e0b190f51a1df020cddaf6e98"
+        }
+      ],
+      "baseline_local_archive_status": "SOURCE_NOTE_OR_PENDING_R22_LINK",
+      "candidate_runtime_status": "unknown",
+      "baseline_public_archive": null
+    },
+    "rbac": {
+      "name": "账号角色六入口",
+      "fix": "5f3a65a",
+      "followup": "e3ff218",
+      "jobs": [],
+      "normal": 2,
+      "failed": 1,
+      "preparation_failed": 1,
+      "errors": 0,
+      "tests": "apps/api/tests/test_rbac_self_write_and_late_wait.py",
+      "evidence": "rbac-waiting-login-fix-20261201.md",
+      "candidate_job": "23921",
+      "test_source_fingerprints": [
+        {
+          "path": "apps/api/tests/test_rbac_self_write_and_late_wait.py",
+          "sha256": "788cc3375f260b785724fdf937572c9300192c3c75be9af7e7a366a80cf06702"
+        }
+      ],
+      "baseline_local_archive_status": "ROOT_R21_ORIGINALS_PENDING_DOCUMENT_COMMIT",
+      "candidate_runtime_status": "unknown",
+      "separate_corrected_single_case": {
+        "normal_pass": 0,
+        "permission_assertion_fail": 1,
+        "preparation_failed": 0,
+        "test_rerun_scope": "仅原改密准备纠正的角色行等待单项；不与原4项拼成新完整运行",
+        "log_sha256": "62fc187258d7e0ca3a5d188cb62bd59b38095684a5ddce29d38417d912fafa9f"
+      },
+      "baseline_public_archive": "docs/testing/parallel-checks/20261201-r1/rbac-session-r1/"
+    }
+  },
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/punches",
+      "source": "apps/api/app/api/attendance.py",
+      "function": "import_punches",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "browser",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 4,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "24f5067",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 177,
+      "guard_calls": [
+        {
+          "line": 189,
+          "function": "_recheck_browser_import"
+        },
+        {
+          "line": 191,
+          "function": "persist_import"
+        }
+      ],
+      "ast_sha256": "161411b277c5f392905922bd5896f46f34cb721cd836b85e67f9ad8d1661c598"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks",
+      "source": "apps/api/app/api/attendance_locks.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "day",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 3,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "343817e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 74,
+      "guard_calls": [
+        {
+          "line": 115,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "09c72f425f0c8fb5d78c32457a755948a10aedbd3fcde1c7ebed779266b0e8f1"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks/{lock_id}/unlock",
+      "source": "apps/api/app/api/attendance_locks.py",
+      "function": "unlock",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "day",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 3,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "343817e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 126,
+      "guard_calls": [
+        {
+          "line": 148,
+          "function": "_recheck_manager_write"
+        },
+        {
+          "line": 137,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "74cf094f47585ecbc12ddc2f46d43eef7b4f0f4585969795205b6cd31530fe0b"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/holidays",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "upsert_holidays",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "day",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 3,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "343817e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 331,
+      "guard_calls": [
+        {
+          "line": 354,
+          "function": "_recheck_schedule_access"
+        }
+      ],
+      "ast_sha256": "83ae1a77cd160f47f567294dd66c35fdcb9720d6849caf2415a0a3256f5fa884"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "source": "apps/api/app/api/day_policies.py",
+      "function": "save",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "day",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 2,
+        "permission_assertion_fail": 4,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "343817e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 55,
+      "guard_calls": [
+        {
+          "line": 60,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "7e27c2b0fa9885227c981277b6af1204f61fe720e8f1559f5608b469965a94da"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+      "source": "apps/api/app/api/day_policies.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "day",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 2,
+        "permission_assertion_fail": 6,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "343817e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 69,
+      "guard_calls": [
+        {
+          "line": 74,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "0d3897fbb6946dfa41e15b5beae140a0c96b85267be29b50def3c33463bbd200"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests",
+      "source": "apps/api/app/api/employee.py",
+      "function": "create_request",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "portal3",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "c27873e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "36023",
+      "current_function_line": 292,
+      "guard_calls": [
+        {
+          "line": 404,
+          "function": "_commit_request_write"
+        },
+        {
+          "line": 336,
+          "function": "_commit_request_write"
+        }
+      ],
+      "ast_sha256": "10c1ba5dca3187dc90dd1142d8eddda6c55679812ccc0e35623a4f4fb3f92502"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/todo/{node_id}/act",
+      "source": "apps/api/app/api/employee.py",
+      "function": "act_on_todo",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "portal3",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "c27873e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "36023",
+      "current_function_line": 561,
+      "guard_calls": [
+        {
+          "line": 685,
+          "function": "_commit_request_write"
+        },
+        {
+          "line": 631,
+          "function": "_commit_request_write"
+        },
+        {
+          "line": 651,
+          "function": "_commit_request_write"
+        },
+        {
+          "line": 661,
+          "function": "_commit_request_write"
+        }
+      ],
+      "ast_sha256": "2c0ad204d5af635cdc701a9359152022297234992c9e33825a9a25613fcad5cb"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/withdraw",
+      "source": "apps/api/app/api/employee.py",
+      "function": "withdraw_request",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "portal3",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "c27873e",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "36023",
+      "current_function_line": 706,
+      "guard_calls": [
+        {
+          "line": 744,
+          "function": "_commit_request_write"
+        }
+      ],
+      "ast_sha256": "3cd4b232f7df0c02a61e0c94630f284dc1d11413338dc369b3ba97beb6bbd953"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/urge",
+      "source": "apps/api/app/api/employee.py",
+      "function": "urge_request",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "employee4",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "c3e4c9c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 753,
+      "guard_calls": [
+        {
+          "line": 785,
+          "function": "_commit_request_write"
+        }
+      ],
+      "ast_sha256": "20b210b6704d1338daa2f3e37847fbc107b66c49e1ccce0d5bbc9d521bb1ac53"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/resubmit",
+      "source": "apps/api/app/api/employee.py",
+      "function": "resubmit_request",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "employee4",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "c3e4c9c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 794,
+      "guard_calls": [
+        {
+          "line": 928,
+          "function": "_commit_request_write"
+        }
+      ],
+      "ast_sha256": "1155c9e79b6ea1a547710df74067cac5722316b324202f5f605d064a290f3b3d"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/self-enroll",
+      "source": "apps/api/app/api/employee.py",
+      "function": "self_enroll",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "employee4",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "c3e4c9c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 1046,
+      "guard_calls": [
+        {
+          "line": 1081,
+          "function": "_commit_request_write"
+        },
+        {
+          "line": 1067,
+          "function": "_commit_request_write"
+        }
+      ],
+      "ast_sha256": "bc40936e1b643a3c1e60191315f1864f8fc26f28ce4ad2da801f67d634c25efe"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/exam/submit",
+      "source": "apps/api/app/api/employee.py",
+      "function": "submit_my_exam",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "employee4",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "c3e4c9c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 1189,
+      "guard_calls": [
+        {
+          "line": 1285,
+          "function": "_commit_request_write"
+        }
+      ],
+      "ast_sha256": "1381bc3b5618c440dc01f306974dd607eb05e0402437e6ba7e0f2633fa3fe10d"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution",
+      "source": "apps/api/app/api/exempt_execution.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 41,
+      "guard_calls": [
+        {
+          "line": 45,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "310e3f4c0224f7ac5c37d6067b2366555ce66c149cf0818ce0793956c8321a10"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution/{version_id}/actions",
+      "source": "apps/api/app/api/exempt_execution.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 50,
+      "guard_calls": [
+        {
+          "line": 55,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "44e7a7cad62b9fa95bd2e20f95257b111d2f33851fd729ef6630f4c3621026a5"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-review-versions",
+      "source": "apps/api/app/api/exempt_versions.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 57,
+      "guard_calls": [
+        {
+          "line": 61,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "e7d01998859b8948ac822686f9eddc865285c9061fb5913f490e29c0fdc48c80"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution",
+      "source": "apps/api/app/api/outing_execution.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 41,
+      "guard_calls": [
+        {
+          "line": 45,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "29ad979fb7b4e885812c0069eba81a2b2a330a384c649f43def6376691cf1d07"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution/{version_id}/actions",
+      "source": "apps/api/app/api/outing_execution.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 50,
+      "guard_calls": [
+        {
+          "line": 55,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "579a033bb8f7436dd364429fedf9eecef940102aedaeab5fb30a5103635dad1a"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/policies",
+      "source": "apps/api/app/api/payroll_tax.py",
+      "function": "create_policy",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "piece_tax",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 2,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "4a1e33c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "36023",
+      "current_function_line": 75,
+      "guard_calls": [
+        {
+          "line": 83,
+          "function": "_recheck_tax_write"
+        }
+      ],
+      "ast_sha256": "d17935aaf6676e5bdbf5dbee063fa085cca272a55a0bc63e2be216b3399fa91d"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/inputs",
+      "source": "apps/api/app/api/payroll_tax.py",
+      "function": "create_input",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "piece_tax",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 3,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "4a1e33c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "36023",
+      "current_function_line": 104,
+      "guard_calls": [
+        {
+          "line": 124,
+          "function": "_recheck_tax_write"
+        },
+        {
+          "line": 119,
+          "function": "_recheck_tax_write"
+        }
+      ],
+      "ast_sha256": "264f22f675e56162f6b72e684cb3a5c3c6d4ee82b4c987bdd0f9ca42488c31cd"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/batches",
+      "source": "apps/api/app/api/piecework.py",
+      "function": "create_batch",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "piece_tax",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 3,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "4a1e33c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "36023",
+      "current_function_line": 118,
+      "guard_calls": [
+        {
+          "line": 174,
+          "function": "_recheck_piecework_write"
+        },
+        {
+          "line": 153,
+          "function": "_recheck_piecework_write"
+        }
+      ],
+      "ast_sha256": "afb9b5ed90bff62418b69112e4df29c566db3276d0f72408442ca0a11d462014"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/versions/{version_id}/review",
+      "source": "apps/api/app/api/piecework.py",
+      "function": "review_version",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "piece_tax",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 3,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "4a1e33c",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "36023",
+      "current_function_line": 208,
+      "guard_calls": [
+        {
+          "line": 237,
+          "function": "_recheck_piecework_write"
+        },
+        {
+          "line": 230,
+          "function": "_recheck_piecework_write"
+        }
+      ],
+      "ast_sha256": "859dcc2f1dc92fa12fa74698001b9696b5be2be8c5b6568e93324118fb3e36de"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance",
+      "source": "apps/api/app/api/public_attendance.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 53,
+      "guard_calls": [
+        {
+          "line": 58,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "8121c81f2ae7cc1bbfabb1aab3dd84e43818cf8a232fa54e1c9c2bd3eba03763"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance/{version_id}/actions",
+      "source": "apps/api/app/api/public_attendance.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 64,
+      "guard_calls": [
+        {
+          "line": 70,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "e4633bf7b617a92ab3a74905c29910d85fa343a225c577a7a15c4b7c0c18a839"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions",
+      "source": "apps/api/app/api/public_outing_versions.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 51,
+      "guard_calls": [
+        {
+          "line": 55,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "503dad6c76d8a8feea24021143b8645cc6b332aeec6f1381aee9b85525403a42"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "create_role",
+      "original_status": "PARTIAL_GATE_STATIC_REVIEW",
+      "group": "rbac",
+      "baseline": {
+        "status": "unknown",
+        "normal_pass": null,
+        "permission_assertion_fail": null,
+        "errors": null,
+        "note": "PATCH角色有原全局闸退出及单独改密反例；其余五条不可借共享提交助手写成已独立复现"
+      },
+      "fix_commit": "5f3a65a",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 317,
+      "guard_calls": [
+        {
+          "line": 356,
+          "function": "_commit_rbac_write"
+        }
+      ],
+      "ast_sha256": "7f72078af134d90713d401f55495a0e80439b40816fa5c8a6c7f296c0b0a6d08"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/roles/{role_id}",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "update_role",
+      "original_status": "PARTIAL_GATE_STATIC_REVIEW",
+      "group": "rbac",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": null,
+        "permission_assertion_fail": null,
+        "errors": null,
+        "note": "PATCH角色有原全局闸退出及单独改密反例；其余五条不可借共享提交助手写成已独立复现"
+      },
+      "fix_commit": "5f3a65a",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 362,
+      "guard_calls": [
+        {
+          "line": 420,
+          "function": "_commit_rbac_write"
+        }
+      ],
+      "ast_sha256": "c723851f9e30e2f39d72a530b0ed9ba10bfd2ac190b2fcb5d2b76f3dbc7a5e81"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles/{role_id}/permissions",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "grant_role_permissions",
+      "original_status": "PARTIAL_GATE_STATIC_REVIEW",
+      "group": "rbac",
+      "baseline": {
+        "status": "unknown",
+        "normal_pass": null,
+        "permission_assertion_fail": null,
+        "errors": null,
+        "note": "PATCH角色有原全局闸退出及单独改密反例；其余五条不可借共享提交助手写成已独立复现"
+      },
+      "fix_commit": "5f3a65a",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 432,
+      "guard_calls": [
+        {
+          "line": 464,
+          "function": "_commit_rbac_write"
+        }
+      ],
+      "ast_sha256": "3d776920d8d6140260f728828f56ce07a9a4439e3040fca4a75dd832ee8b8e80"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "create_user",
+      "original_status": "PARTIAL_GATE_STATIC_REVIEW",
+      "group": "rbac",
+      "baseline": {
+        "status": "unknown",
+        "normal_pass": null,
+        "permission_assertion_fail": null,
+        "errors": null,
+        "note": "PATCH角色有原全局闸退出及单独改密反例；其余五条不可借共享提交助手写成已独立复现"
+      },
+      "fix_commit": "5f3a65a",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 570,
+      "guard_calls": [
+        {
+          "line": 603,
+          "function": "_commit_rbac_write"
+        }
+      ],
+      "ast_sha256": "7255688942266a10ba1a50a9e05dd14276f75da4c838934298ddd5411e0b8525"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/users/{user_id}",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "update_user",
+      "original_status": "PARTIAL_GATE_STATIC_REVIEW",
+      "group": "rbac",
+      "baseline": {
+        "status": "unknown",
+        "normal_pass": null,
+        "permission_assertion_fail": null,
+        "errors": null,
+        "note": "PATCH角色有原全局闸退出及单独改密反例；其余五条不可借共享提交助手写成已独立复现"
+      },
+      "fix_commit": "5f3a65a",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 609,
+      "guard_calls": [
+        {
+          "line": 653,
+          "function": "_commit_rbac_write"
+        }
+      ],
+      "ast_sha256": "d41767638475b81dbf17dad26a9fc95d9304abe70ce85c89b4e95fce5104657a"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users/match-employees",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "match_employee_accounts",
+      "original_status": "PARTIAL_GATE_STATIC_REVIEW",
+      "group": "rbac",
+      "baseline": {
+        "status": "unknown",
+        "normal_pass": null,
+        "permission_assertion_fail": null,
+        "errors": null,
+        "note": "PATCH角色有原全局闸退出及单独改密反例；其余五条不可借共享提交助手写成已独立复现"
+      },
+      "fix_commit": "5f3a65a",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": "23921",
+      "current_function_line": 670,
+      "guard_calls": [
+        {
+          "line": 718,
+          "function": "_commit_rbac_write"
+        },
+        {
+          "line": 688,
+          "function": "_commit_rbac_write"
+        }
+      ],
+      "ast_sha256": "7a837d571a551233f991ebc0cf06a9736f9437714c21e4bd78cdf692f7ba669f"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+      "source": "apps/api/app/api/schedule_calendar.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 91,
+      "guard_calls": [
+        {
+          "line": 103,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "c0ac9543c55f5d574d975a68eaffae19eb972126ba38c8f7d7f213c92b384ff0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_calendar.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 125,
+      "guard_calls": [
+        {
+          "line": 152,
+          "function": "_recheck_manager_write"
+        },
+        {
+          "line": 148,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "c42ec397b123f965ed0f125787d348cacb2df1dc2007b9c8cf01f0eba2d33031"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions",
+      "source": "apps/api/app/api/schedule_edit.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 67,
+      "guard_calls": [
+        {
+          "line": 89,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "b2413870d079ed1e3b283d3ab82020e49571f55f77c421b7bc4cdb62f8e7e886"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_edit.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 101,
+      "guard_calls": [
+        {
+          "line": 130,
+          "function": "_recheck_manager_write"
+        },
+        {
+          "line": 112,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "940f6e9a8311f250f160d803298d2a46f0e84ddcf19bf04e4d05ce1bc3aa674d"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions",
+      "source": "apps/api/app/api/schedule_overlap.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 62,
+      "guard_calls": [
+        {
+          "line": 82,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "ad9d00a7c5ea67866365a9697743d4619ceb696d691818a95a45b0c9e678d42a"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_overlap.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 94,
+      "guard_calls": [
+        {
+          "line": 122,
+          "function": "_recheck_manager_write"
+        },
+        {
+          "line": 105,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "9acecc9b7ea2b4888a0c41e85f6b679e48c9298c28f4f49cf62c5b0124c990fc"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions",
+      "source": "apps/api/app/api/schedule_period.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 78,
+      "guard_calls": [
+        {
+          "line": 111,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "0c5aae7d0d1061750859f1ec097ba3f9ab9747f04ca737eee879182aaeafa7a6"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_period.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 123,
+      "guard_calls": [
+        {
+          "line": 158,
+          "function": "_recheck_manager_write"
+        },
+        {
+          "line": 134,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "e0c37bec0cb74f207bbb6480d57d4003f78402c44055fbba81e1d8420667517f"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions",
+      "source": "apps/api/app/api/schedule_week.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 64,
+      "guard_calls": [
+        {
+          "line": 88,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "030894636e773adfdf0bb30b794843972ae84b344adb066581e7dc0009ab5950"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_week.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "schedule",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "14dbca0",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 100,
+      "guard_calls": [
+        {
+          "line": 129,
+          "function": "_recheck_manager_write"
+        },
+        {
+          "line": 111,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "e3d806f6b30ad9e83abd07d9f98b46442fbe67c141df0fab149a7c91e2d0475f"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution",
+      "source": "apps/api/app/api/trip_execution.py",
+      "function": "create",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 41,
+      "guard_calls": [
+        {
+          "line": 45,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "daa31270205cfb416830890f54976daa9672a61025a70717ac648defb9a47311"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution/{version_id}/actions",
+      "source": "apps/api/app/api/trip_execution.py",
+      "function": "action",
+      "original_status": "STATIC_PENDING_REAL_VERIFICATION",
+      "group": "public",
+      "baseline": {
+        "status": "REPRODUCED",
+        "normal_pass": 1,
+        "permission_assertion_fail": 1,
+        "errors": 0,
+        "note": "原镜像正常对照通过；失效请求仍返回200/201并改变业务资料"
+      },
+      "fix_commit": "bb547ff",
+      "candidate_source_status": "ACTOR_GATE_PRESENT_STATIC_ONLY",
+      "candidate_runtime_status": "unknown",
+      "candidate_job": null,
+      "current_function_line": 50,
+      "guard_calls": [
+        {
+          "line": 55,
+          "function": "_recheck_manager_write"
+        }
+      ],
+      "ast_sha256": "0dc59cfbd62ed1dfb55109d3db2e3945f2d5d395f8f58382589ffb952c0217b3"
+    }
+  ],
+  "source_fingerprints": [
+    {
+      "path": "apps/api/app/api/attendance.py",
+      "sha256": "eff29aa4efc3937c6ca0c18584801a5acfabcb166ffd08ebc9509507298d9a20"
+    },
+    {
+      "path": "apps/api/app/api/attendance_locks.py",
+      "sha256": "1c354bfc3dd29abb0df80c230c223af28548af5e7db20a1d8895508715c55bfd"
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "sha256": "37a4608985b99cea8769c51fbb0edef19b4a4f75d6eb0eb1bc5400f7bc2ceaae"
+    },
+    {
+      "path": "apps/api/app/api/day_policies.py",
+      "sha256": "662e0a8e9a07e80e727781f7fd03dd226acb55be646b2805ceceeb25fa68c511"
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "sha256": "e5077c876bdf51c5046c3bc34ef1e0f9d39a10596336cfa98360d9b31cb4e313"
+    },
+    {
+      "path": "apps/api/app/api/exempt_execution.py",
+      "sha256": "ccbf9f36f866ab250b139fd0ffdae5142faf0a8de0333e093662ebbf2b5a388c"
+    },
+    {
+      "path": "apps/api/app/api/exempt_versions.py",
+      "sha256": "767814b39926d34afd458520a881283c6dc6b335952e53fc4b732f73cee14ce5"
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "sha256": "c259a6db8f8d1b86793d23d62509f59f15676a364273ae815d7988570e1b1e24"
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "sha256": "e5b02abc650cd448b790c01ef4ac672fc907c8bd0de36597806c3461bac71d59"
+    },
+    {
+      "path": "apps/api/app/api/outing_execution.py",
+      "sha256": "08d62c40628dee5a1fd6e486920b4858058799688bf410ef9e1da275c4042364"
+    },
+    {
+      "path": "apps/api/app/api/payroll_tax.py",
+      "sha256": "347272018edfd0b54f5b9ca260850f4991902c67d31e0712dd146bf18131f22a"
+    },
+    {
+      "path": "apps/api/app/api/piecework.py",
+      "sha256": "2205a14b118a59d24534bf1ac336bc3c34dde1cb44f997d9396db28e90b88b57"
+    },
+    {
+      "path": "apps/api/app/api/public_attendance.py",
+      "sha256": "40f84ff569685b8e0396baef999e83ea061f7ff7da8c44ebb4b99b68881b190c"
+    },
+    {
+      "path": "apps/api/app/api/public_outing_versions.py",
+      "sha256": "6cab623fb1142862468d7b4836be304893fc29e45e967e4945ef502c9a056d7d"
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "sha256": "1252aa3a417c6e19768278b493ca4b8287d1e7b87d7d24edab3ff721ac94952b"
+    },
+    {
+      "path": "apps/api/app/api/rule_versions.py",
+      "sha256": "a74d0a499a50b79236b6e132ebd92a1ed25aa5b002a85c0d46fb9357394b701c"
+    },
+    {
+      "path": "apps/api/app/api/schedule_calendar.py",
+      "sha256": "0503a02c4308a0ba0e1ca9096cf9261b2fa76dc6b600f9f55d1bddbdd32d6559"
+    },
+    {
+      "path": "apps/api/app/api/schedule_edit.py",
+      "sha256": "81d90eb7af6aae4ee00a75ec76c725816b03b7869a923c0fd05407704003913a"
+    },
+    {
+      "path": "apps/api/app/api/schedule_overlap.py",
+      "sha256": "ef1c2ab417603ece06e9669ac2f33aa3270d6c91f17526599d15694fb1074bc2"
+    },
+    {
+      "path": "apps/api/app/api/schedule_period.py",
+      "sha256": "f9c714a637cc06aaaeefbdd46155825d82eafc621d9e7a96de4d31041f3c324e"
+    },
+    {
+      "path": "apps/api/app/api/schedule_week.py",
+      "sha256": "f0d2c0732ffd688e9b149c00bf2456b95ba5781054856c3ea7939b59e6c50138"
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "sha256": "dabdcf813425bea53449e088019dfbe60fbdbb625e991248e27c36b31949eb9e"
+    },
+    {
+      "path": "apps/api/app/api/trip_execution.py",
+      "sha256": "697bec31da6f4a5121c30c4840372bdfd8bc199b3065d8a4feccd1224b0c4fbb"
+    },
+    {
+      "path": "apps/api/app/core/login_access.py",
+      "sha256": "49580f968c9563917ddcd6599f2a7674fcb3218f8e66f361cb781a8c6754454c"
+    },
+    {
+      "path": "apps/api/app/services/punch_import.py",
+      "sha256": "679ba301df58dfda7b92b337b415e6cd4b645525dc13eaa4bfc2c065ac0179ac"
+    }
+  ],
+  "separate_followups": [
+    {
+      "source": "apps/api/app/api/hr.py",
+      "function": "terminate_contract",
+      "line": 888,
+      "status": "STATIC_RESPONSE_BOUNDARY_UNKNOWN",
+      "note": "已解除分支提前成功返回，未经过末端认证；此分支不写业务，不计为新增保存漏洞",
+      "proposed_verification": "真实Cookie正常重复操作；另以目标表维护事务阻塞实际SELECT、pg观察确认后退出或收权，再核响应。属于维护SELECT等待，不能冒充普通业务行锁或写入变化。"
+    },
+    {
+      "source": "apps/api/app/api/training.py",
+      "function": "publish_plan",
+      "line": 482,
+      "status": "STATIC_RESPONSE_BOUNDARY_UNKNOWN",
+      "note": "已发布/关闭分支提前成功返回，未经过末端认证；此分支不写业务，不计为新增保存漏洞",
+      "proposed_verification": "真实Cookie正常重复操作；另以目标表维护事务阻塞实际SELECT、pg观察确认后退出或收权，再核响应。属于维护SELECT等待，不能冒充普通业务行锁或写入变化。"
+    },
+    {
+      "source": "apps/api/app/api/flow.py",
+      "function": "terminate_instance",
+      "status": "STATIC_LOCK_ORDER_UNKNOWN",
+      "note": "现有管理员终止先Instance后考勤来源闸，与员工链相反；尚无实际反例，不混入权限通过或失败数量"
+    }
+  ],
+  "limitations": [
+    "各baseline来自各自原镜像及独立运行，不拼成一次完整测试",
+    "RBAC原准备失败及单项修正复验分别保留",
+    "R15/R16/R17尚无整组终态；37和6均只是源代码候选覆盖数",
+    "原99和9只沿用原清单证据，公共认证变化不自动升级为通过",
+    "未归档的R22公开报告只记录主任务确认的服务器作业和日志前缀，本地链接为null",
+    "真实Cookie、同版完整、统一Safari、正式环境及公司业务对账仍未全部完成",
+    "原47事项及H2-04 PARTIAL保持"
+  ],
+  "cross_cutting_core": {
+    "fix_commit": "b6c13ba",
+    "baseline_job": "59563",
+    "baseline_candidate": "parallel-payroll-integration-df34e39-20261201-r15",
+    "baseline_sources": 633,
+    "normal_pass": 2,
+    "logout_assertion_fail": 2,
+    "errors": 0,
+    "log_sha256_prefix": "2968417",
+    "test": "apps/api/tests/test_login_user_waiting_logout.py",
+    "candidate_job": "36023",
+    "candidate_runtime_status": "unknown",
+    "new_api_count": 0,
+    "note": "薪资档案和年度计划现有入口；等到经办User锁后仍使用等待前Redis资料。非新增API，不能使原99/9自动通过"
+  },
+  "runtime_snapshots": [
+    {
+      "name": "R13",
+      "sources": 631,
+      "files": 31,
+      "job": null,
+      "status": "PASS",
+      "tests_each_mode": 579,
+      "local_archive": "docs/testing/parallel-checks/20261201-r1/leave-overtime-r13/",
+      "note": "两设置已终态0；具体job由原报告核对，不填猜测值"
+    },
+    {
+      "name": "Web623",
+      "sources": 623,
+      "files": 80,
+      "status": "PASS",
+      "tests": 740,
+      "local_archive": "docs/testing/parallel-checks/20261201-r1/copy-web-r11-full/",
+      "note": "同构建10文件101项+70文件639项；只是补生成报告，没有重跑"
+    },
+    {
+      "name": "R15",
+      "candidate": "parallel-payroll-integration-df34e39-20261201-r15",
+      "sources": 633,
+      "files": 54,
+      "job": "34397",
+      "status": "RUNNING_NO_FINAL_RESULT_CONFIRMED",
+      "development_pass": 896
+    },
+    {
+      "name": "R16",
+      "candidate": "parallel-rbac-day-931c85a-20261201-r16",
+      "sources": 644,
+      "files": 27,
+      "job": "23921",
+      "status": "RUNNING_NO_FINAL_RESULT_CONFIRMED",
+      "development_pass": 334
+    },
+    {
+      "name": "R17",
+      "candidate": "parallel-auth-piece-portal-679d234-20261201-r17",
+      "sources": 648,
+      "files": 25,
+      "job": "36023",
+      "status": "RUNNING_NO_FINAL_RESULT_CONFIRMED",
+      "development_pass": null
+    }
+  ],
+  "subsequent_updates": [
+    {
+      "kind": "SUBSEQUENT_RESULTS_NOT_ORIGINAL_SNAPSHOT_REWRITE",
+      "base_commit": "6423bbe6af17d369cb8bee55816036ee5f818fae",
+      "original_snapshot_commit": "efef10fa8ac226489c3a5fd4f8e8f7e3150467a7",
+      "scope": "仅追加后续实际结果，不修改43行原逐项状态、原快照来源指纹或ae16原153/171清单",
+      "document_work_ran_tests": false,
+      "code_modified": false,
+      "server_actions_performed": false,
+      "results": [
+        {
+          "name": "R13",
+          "candidate": "parallel-leave-overtime-cba4bc8-20261201-r13",
+          "source_files": 631,
+          "test_files": 31,
+          "status": "PASS",
+          "tests_each_mode": [
+            579,
+            579
+          ],
+          "modes": [
+            "development",
+            "production"
+          ],
+          "terminal_exit": 0,
+          "scope": "OWN_TARGETED_CANDIDATE_ONLY"
+        },
+        {
+          "name": "R16",
+          "candidate": "parallel-rbac-day-931c85a-20261201-r16",
+          "source_files": 644,
+          "test_files": 27,
+          "status": "PASS",
+          "tests_each_mode": [
+            334,
+            334
+          ],
+          "modes": [
+            "development",
+            "production"
+          ],
+          "terminal_exit": 0,
+          "scope": "OWN_TARGETED_CANDIDATE_ONLY"
+        },
+        {
+          "name": "WebR11",
+          "candidate": "parallel-copy-web-ad51e74-20261201-r11",
+          "source_files": 623,
+          "test_files": 80,
+          "status": "PASS",
+          "tests": 740,
+          "original_test_exit": 0,
+          "report_restored_after_original_test": true,
+          "test_rerun": false,
+          "scope": "OWN_SAME_BUILD_FULL_WEB_ONLY"
+        },
+        {
+          "name": "R15",
+          "candidate": "parallel-payroll-integration-df34e39-20261201-r15",
+          "source_files": 633,
+          "test_files": 54,
+          "status": "PASS",
+          "tests_each_mode": [
+            896,
+            896
+          ],
+          "modes": [
+            "development",
+            "production"
+          ],
+          "terminal_exit": 0,
+          "scope": "OWN_TARGETED_CANDIDATE_NOT_LATEST_FULL",
+          "report_local_path": null,
+          "confirmation": "主任务确认原作业终态0；公开原件链接待补"
+        },
+        {
+          "name": "R17",
+          "candidate": "parallel-auth-piece-portal-679d234-20261201-r17",
+          "image": "sha256:57694059354eb1746dd3506f85730d0d0ad85fb834c6f6e21b66ea3186727fb2",
+          "source_files": 648,
+          "test_files": 25,
+          "status": "PREPARATION_LIMITATIONS",
+          "first_mode_passed": 272,
+          "first_mode_failed": 3,
+          "pytest_setup_errors": 0,
+          "other_mode_executed": false,
+          "actual_test_exit": 1,
+          "failed_case_stage": "waiting_for_normal_administrator_role_change_to_finish",
+          "failure_location": "tests/test_piecework_tax_waiting_access.py:314",
+          "final_batch_business_assertions_reached": false,
+          "new_unauthorized_write_proven": false,
+          "log_sha256": "9a8e557a02ee5983bf4cf88bd3f5e07642ceaf1b7858b92a3031e4e35c42b7e2"
+        }
+      ],
+      "diagnostic_R1": {
+        "wait_chain_confirmed": true,
+        "scope": "原R17的permission诊断链，不扩成另两种变更已分别实证",
+        "outer_task_cancel_rolled_back_role_transaction": false,
+        "automatic_cleanup_pass": false,
+        "precise_isolated_connection_handling_by_root_required": true,
+        "root_completed_after_handling": true,
+        "original_r17_failures_retained": true,
+        "original_permission_assertion_evaluated": false,
+        "report_local_path": null
+      },
+      "new_candidate": {
+        "name": "R18",
+        "source_commit": "6423bbe6af17d369cb8bee55816036ee5f818fae",
+        "source_files": 657,
+        "status": "STARTED_NO_RESULT",
+        "api_critical_test_files": 5,
+        "api_expected_tests_each_mode": 40,
+        "api_actual_tests_each_mode": null,
+        "web_test_files": 7,
+        "web_actual_tests": null,
+        "server_job_ids": null,
+        "patches": [
+          "2850f42",
+          "6e5a821",
+          "6423bbe"
+        ],
+        "scope": "EXPECTED_COUNTS_ONLY_NOT_PASS_RESULTS"
+      },
+      "reports_read": [
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/leave-overtime-r13/api-targeted-verification.json",
+          "sha256": "9a2065ed2a42647da59f290165babbd921a80a054e4783bcea35a6fa01f7359e",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/copy-web-r11-full/web-full-verification.json",
+          "sha256": "5118268b545a605db8056ba832c1349f82ea57fe3639a4f89185e1b7a5db7d07",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/rbac-day-r16/api-targeted-verification.json",
+          "sha256": "f855766a552787276eb370867042b194a17f5042387266f0af0a7f1f0bce3efa",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/auth-piece-portal-r17/failure-summary.json",
+          "sha256": "b4abaa8523a9cd389a0ca58798b5aab91b44c2f27803cf2122815a3b34963179",
+          "status": "PREPARATION_LIMITATIONS",
+          "original_bytes_modified": false
+        }
+      ],
+      "conclusions": {
+        "original_37_have_production_candidate": true,
+        "rbac_6_have_production_candidate": true,
+        "all_43_runtime_passed": false,
+        "all_43_runtime_pass_count": null,
+        "latest_same_version_full_status": "unknown",
+        "safari_status": "unknown",
+        "formal_release_status": "unknown",
+        "original47_ids_unchanged": true,
+        "h2_04": "PARTIAL"
+      },
+      "read_only_public_report_sources": [
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/leave-overtime-r13/api-targeted-verification.json",
+          "sha256": "9a2065ed2a42647da59f290165babbd921a80a054e4783bcea35a6fa01f7359e",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/copy-web-r11-full/web-full-verification.json",
+          "sha256": "5118268b545a605db8056ba832c1349f82ea57fe3639a4f89185e1b7a5db7d07",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/rbac-day-r16/api-targeted-verification.json",
+          "sha256": "f855766a552787276eb370867042b194a17f5042387266f0af0a7f1f0bce3efa",
+          "status": "PASS",
+          "original_bytes_modified": false
+        },
+        {
+          "path": "docs/testing/parallel-checks/20261201-r1/auth-piece-portal-r17/failure-summary.json",
+          "sha256": "b4abaa8523a9cd389a0ca58798b5aab91b44c2f27803cf2122815a3b34963179",
+          "status": "PREPARATION_LIMITATIONS",
+          "original_bytes_modified": false
+        }
+      ]
+    }
+  ]
+}

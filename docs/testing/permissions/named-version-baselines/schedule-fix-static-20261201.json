@@ -1,0 +1,38 @@
+{
+  "kind": "STATIC_CANDIDATE_REVIEW_ONLY",
+  "server_tests_run": false,
+  "changed_original_functions": 10,
+  "pre_commit_and_success_replay_gates": 15,
+  "files": [
+    {
+      "path": "apps/api/app/api/schedule_calendar.py",
+      "old_sha256": "c54a857765365e7ea659e8e81b8c5a62e1033606e71ee64903510505c6bc9376",
+      "new_sha256": "0503a02c4308a0ba0e1ca9096cf9261b2fa76dc6b600f9f55d1bddbdd32d6559",
+      "normalized_business_asts_unchanged": true
+    },
+    {
+      "path": "apps/api/app/api/schedule_edit.py",
+      "old_sha256": "89be9a6093eb04fbaaf55f4cf63e16ccdb6b9cd859a1ab37f889178261307b76",
+      "new_sha256": "81d90eb7af6aae4ee00a75ec76c725816b03b7869a923c0fd05407704003913a",
+      "normalized_business_asts_unchanged": true
+    },
+    {
+      "path": "apps/api/app/api/schedule_overlap.py",
+      "old_sha256": "f215c09378124a99aea3703a6716d3146d55960ab0743496bb6d9eadcde3af95",
+      "new_sha256": "ef1c2ab417603ece06e9669ac2f33aa3270d6c91f17526599d15694fb1074bc2",
+      "normalized_business_asts_unchanged": true
+    },
+    {
+      "path": "apps/api/app/api/schedule_period.py",
+      "old_sha256": "2e2ecaeac5ab5ede3d59db5dd8a658801ea4fa275ea6cc20f35d7af0f9122248",
+      "new_sha256": "f9c714a637cc06aaaeefbdd46155825d82eafc621d9e7a96de4d31041f3c324e",
+      "normalized_business_asts_unchanged": true
+    },
+    {
+      "path": "apps/api/app/api/schedule_week.py",
+      "old_sha256": "13f1d689b2e51483efca17791d0b24017790562fba997c580b057256a4acba95",
+      "new_sha256": "f0d2c0732ffd688e9b149c00bf2456b95ba5781054856c3ea7939b59e6c50138",
+      "normalized_business_asts_unchanged": true
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "kind": "STATIC_FIX_CANDIDATE_ONLY",
+  "base_commit": "b9a11c6e120bab28fb57d406c2853fcaee81de39",
+  "local_or_server_tests_run": false,
+  "modules": [
+    {
+      "path": "apps/api/app/api/piecework.py",
+      "base_sha256": "e39d2782808e08e0e02c06beea6d721b6a90a9c0b67a0985c6001d7de3a2fd1f",
+      "new_sha256": "2205a14b118a59d24534bf1ac336bc3c34dde1cb44f997d9396db28e90b88b57",
+      "changed_existing_functions": [
+        "create_batch",
+        "review_version"
+      ],
+      "new_private_functions": [
+        "_recheck_piecework_write"
+      ],
+      "normalizing_only_request_and_recheck_restores_business_asts": true
+    },
+    {
+      "path": "apps/api/app/api/payroll_tax.py",
+      "base_sha256": "4b16d583a68dc9706cbeaf34f6b1d0b4e7b201a973ebdeaccf61f888c4536b6b",
+      "new_sha256": "347272018edfd0b54f5b9ca260850f4991902c67d31e0712dd146bf18131f22a",
+      "changed_existing_functions": [
+        "create_input",
+        "create_policy"
+      ],
+      "new_private_functions": [
+        "_recheck_tax_write"
+      ],
+      "normalizing_only_request_and_recheck_restores_business_asts": true
+    }
+  ],
+  "protected_files": [
+    {
+      "path": "apps/api/tests/test_piecework_tax_waiting_access.py",
+      "sha256": "d39cd8f33a6a3459d23e93fd6a95fd35bc71cec15642ce7c0b3b887aaf97f9c8",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_hs02_sessions.py",
+      "sha256": "84e9b27f05556cd59f4465323db4a0977a26a56b2fa64c63eb5d435a2594680c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_payroll_transactions.py",
+      "sha256": "12ec06a56d69e1075bdd6bec7e5b1b02dfbcf94191e64e2e529d4868c1bb5256",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/trusted_attendance_client.py",
+      "sha256": "e67e7bc8dca594dd7ed75f7774df4fd8ed8708acad23e686b2334799203b17b1",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/core/login_access.py",
+      "sha256": "d312b9a0d0655df7b96241ff9f503967a5ef4729947b3d1f90029a3d280f00ee",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/employee_access.py",
+      "sha256": "089e3ff4dacfe475caf1e4823951c964da355112bf6c56c7f26a5a27f50a1366",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/piecework.py",
+      "sha256": "3fdedbd018ff78520936068ebda3105af39cd66f72191d190de71c840166a314",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/payroll_tax_settlement.py",
+      "sha256": "3bc2a9c8577da922f195792febd39915f8d54f4e7e4a8ecf9e581678d8ee4160",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/models/piecework.py",
+      "sha256": "4fdd8377421789c1f4762abe0589eb1e9651c4a0d8208ec1e0b76cf002ad8be6",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/models/payroll_tax_config.py",
+      "sha256": "6b0ac20d3e80fcd0d6b249419dd6d242b5033797a0416ae4045cb10de0ba1126",
+      "byte_identical_to_base": true
+    }
+  ],
+  "limits": [
+    "生产仅四个已证入口，3处幂等返回也复核",
+    "User行等待先结束，再重新读取Redis和版本；原业务及FK锁在前",
+    "计件batch两次复核均传原ids，不切片或过滤",
+    "公司个税政策调用employee_ids默认None，不加人员限制",
+    "静态检查不是修复后服务器验收"
+  ]
+}

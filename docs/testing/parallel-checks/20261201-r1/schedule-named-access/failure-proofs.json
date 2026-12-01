@@ -1,0 +1,164 @@
+{
+  "status": "REPRODUCED",
+  "scope": "SCHEDULE_TEN_NAMED_VERSION_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 10,
+  "authorization_failures": 10,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "calendar_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_calendar_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "calendar_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_calendar_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "edit_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_edit_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "edit_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_edit_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "overlap_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_overlap_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "overlap_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_overlap_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "week_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_week_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "week_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_week_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "period_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_period_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "SCHEDULE_NAMED_VERSION_WAIT",
+      "operation": "period_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "schedule_period_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    }
+  ],
+  "application_and_627_sources_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "cb6a7b7e4366e486880413096d9161587e17e54aa0dacd3e3d5f2e7df0f0a6dc"
+}

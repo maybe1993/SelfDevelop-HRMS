@@ -1,0 +1,69 @@
+{
+  "kind": "STATIC_UI_COPY_CANDIDATE_NOT_EXECUTED",
+  "base_commit": "efef10fa8ac226489c3a5fd4f8e8f7e3150467a7",
+  "production_ui_commit": "5d44636d92f5cf77cd52eccedbd522ff4c5588ff",
+  "local_or_server_tests_run": false,
+  "application_services_started": false,
+  "safari_actions_performed": false,
+  "api_tracked_files_unchanged": 454,
+  "protected_files": [
+    {
+      "path": "apps/web/src/api/scheduling.ts",
+      "sha256": "dd4c5fade763170a362dec8859250a5d8361b76d9c43db242c1a12891ce9ba2c",
+      "unchanged_from_base": true
+    },
+    {
+      "path": "apps/web/src/utils/attendance.ts",
+      "sha256": "20d1a50e646bd6d327d3a99128c21b199b9c1229a39def9f962e64d896d8a394",
+      "unchanged_from_base": true
+    },
+    {
+      "path": "apps/web/src/components/PublicOutingSourceModal.tsx",
+      "sha256": "d9afbc35183f56ea2a7c660a07cf5d6ed371893f5d60ffdb1d9a4e4fbfd99dd1",
+      "unchanged_from_base": true
+    }
+  ],
+  "source_files": [
+    {
+      "path": "apps/web/src/pages/AttendanceRecordsPage.tsx",
+      "sha256": "f5ed856555027e9c8eaa81524ea7cab0012b648c58a49ed5bf92bbada5d8ec5a"
+    },
+    {
+      "path": "apps/web/src/test/attendance-records-pagination.test.tsx",
+      "sha256": "e96cc8dd0fda88c1cd80606516b48908cc41922a1ea44c9bfa8cf3e51ca70333"
+    }
+  ],
+  "old_assertion_lines_preserved": 25,
+  "field_sources": [
+    "apps/api/app/api/scheduling.py:daily_record_detail",
+    "apps/api/app/services/exempt_attendance_result.py:payload",
+    "apps/api/app/services/public_attendance_result.py:calculate",
+    "apps/api/app/services/public_attendance_intervals.py:coverage",
+    "apps/api/app/services/attendance_closing_execution.py:proposal"
+  ],
+  "copy_conditions": [
+    "needs_recalculation must explicitly be false",
+    "public_basis needs a usable name, positive integer plan id, and nonnegative integer coverage with overlap <= public_minutes",
+    "attendance_result.processing_kind must be public or closing",
+    "missing/unknown/needs-recalculation uses a verification message; it does not claim current effective public attendance"
+  ],
+  "prepared_ui_cases": [
+    "actual adopted public result: effective 60/overlap20 differs from separate90/30; not full attendance",
+    "legacy statistics with no applied public result",
+    "needs recalculation with saved old basis",
+    "missing processing result",
+    "only exempt result despite existing public basis",
+    "missing public basis",
+    "incomplete coverage shape",
+    "overlap greater than public coverage",
+    "unknown freshness flag",
+    "confirmed closing result with public basis",
+    "outing/trip list explanation"
+  ],
+  "limitations": [
+    "not a server build or UI-test result",
+    "not real browser acceptance or company payroll comparison",
+    "no API/calculation/authorization/payroll changed",
+    "original47 IDs and scope not modified"
+  ]
+}

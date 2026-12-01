@@ -1,0 +1,97 @@
+{
+  "status": "REPRODUCED",
+  "scope": "BROWSER_IMPORT_REAL_INPUT_GATE_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 1,
+  "authorization_failures": 4,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "BROWSER_PUNCH_IMPORT_SOURCE_WAIT",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "holder_pid": 150,
+      "status": 200,
+      "expected_status": 401,
+      "original_cookie_status_before_release": 401,
+      "session_version_changed": true,
+      "all_records_unchanged": false,
+      "business_changed": true,
+      "changed_tables": [
+        "punch_record",
+        "attendance_import_batch"
+      ],
+      "authorized_account_changes_preserved": true,
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "BROWSER_PUNCH_IMPORT_SOURCE_WAIT",
+      "change": "scope",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "holder_pid": 194,
+      "status": 200,
+      "expected_status": 401,
+      "original_cookie_status_before_release": 401,
+      "session_version_changed": true,
+      "all_records_unchanged": false,
+      "business_changed": true,
+      "changed_tables": [
+        "punch_record",
+        "attendance_import_batch"
+      ],
+      "authorized_account_changes_preserved": true,
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "BROWSER_PUNCH_IMPORT_SOURCE_WAIT",
+      "change": "disabled",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "holder_pid": 239,
+      "status": 200,
+      "expected_status": 401,
+      "original_cookie_status_before_release": 401,
+      "session_version_changed": true,
+      "all_records_unchanged": false,
+      "business_changed": true,
+      "changed_tables": [
+        "punch_record",
+        "attendance_import_batch"
+      ],
+      "authorized_account_changes_preserved": true,
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "BROWSER_PUNCH_IMPORT_SOURCE_WAIT",
+      "change": "logout",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "holder_pid": 282,
+      "status": 200,
+      "expected_status": 401,
+      "original_cookie_status_before_release": 401,
+      "session_version_changed": false,
+      "all_records_unchanged": false,
+      "business_changed": true,
+      "changed_tables": [
+        "punch_record",
+        "attendance_import_batch"
+      ],
+      "authorized_account_changes_preserved": true,
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    }
+  ],
+  "application_and_627_sources_unchanged": true,
+  "external_hmac_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "4ad1bb955e1128cc887b4b97e804904e5096531be318d730545b2b80c355ec70"
+}

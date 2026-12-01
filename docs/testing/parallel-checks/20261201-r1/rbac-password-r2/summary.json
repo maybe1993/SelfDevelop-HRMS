@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "RBAC_ORIGINAL_PASSWORD_CASE_TEST_PREPARATION_ONLY_CORRECTION",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [],
+  "cases": {},
+  "failed_cases": [
+    "tests/test_rbac_waiting_session_boundaries.py::test_role_write_uses_valid_session_after_real_wait[role-row-password-change]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_rbac_waiting_session_boundaries.py": "87e36e75f656707f09e6256e32c49e29ac4b9cced969ebf412271c64621f4a1b"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "62fc187258d7e0ca3a5d188cb62bd59b38095684a5ddce29d38417d912fafa9f"
+}

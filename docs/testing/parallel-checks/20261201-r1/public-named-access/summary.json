@@ -1,0 +1,64 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PUBLIC_AND_EXEMPT_TEN_NAMED_WRITES_REAL_SOURCE_WAIT_BASELINE",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    10
+  ],
+  "cases": {
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-public_review_create]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-exempt_review_create]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-outing_create]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-outing_action]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-trip_create]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-trip_action]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-exempt_create]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-exempt_action]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-public_create]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[none-public_action]": "PASSED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-public_review_create]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-exempt_review_create]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-outing_create]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-outing_action]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-trip_create]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-trip_action]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-exempt_create]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-exempt_action]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-public_create]": "FAILED",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-public_action]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-public_review_create]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-exempt_review_create]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-outing_create]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-outing_action]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-trip_create]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-trip_action]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-exempt_create]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-exempt_action]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-public_create]",
+    "tests/test_public_named_versions_waiting_access.py::test_public_named_versions_recheck_real_actor_after_business_wait[permission-public_action]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_public_named_versions_waiting_access.py"
+  ],
+  "new_test_fingerprints": {
+    "test_public_named_versions_waiting_access.py": "33f3ea0f6d064069f1b1224c75745b1353fcfc3da098012f2bfcdffbcdbf36da",
+    "named_version_waiting_helpers.py": "ed3c0c35705b479687722589e2865bf3f4aea0a1817fcc000b256a29cc6b5031",
+    "test_day_period_waiting_access.py": "2162efcfaec4a07f7b1a796a8b345a4a676c2367533c4c32577b15831e022226"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "e65d316bb1d42dd55701c2281a30b4dffed2ab63765db96dc8d3f59f7de17f45"
+}

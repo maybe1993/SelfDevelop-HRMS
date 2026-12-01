@@ -1,0 +1,38 @@
+{
+  "status": "REPRODUCED",
+  "scope": "CORE_LOGIN_ACTOR_USER_WAIT_LOGOUT_BASELINE_ON_R15_SOURCE_633",
+  "base_candidate": "parallel-payroll-integration-df34e39-20261201-r15",
+  "image": "sha256:20aeb5c717e6881be9b38f093e485c96c41c6772dc1b7cd550ff6c45f855b060",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    2
+  ],
+  "cases": {
+    "tests/test_login_user_waiting_logout.py::test_salary_login_rechecks_logout_after_actor_user_wait[profile-none]": "PASSED",
+    "tests/test_login_user_waiting_logout.py::test_salary_login_rechecks_logout_after_actor_user_wait[profile-logout]": "FAILED",
+    "tests/test_login_user_waiting_logout.py::test_salary_login_rechecks_logout_after_actor_user_wait[annual-plan-none]": "PASSED",
+    "tests/test_login_user_waiting_logout.py::test_salary_login_rechecks_logout_after_actor_user_wait[annual-plan-logout]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_login_user_waiting_logout.py::test_salary_login_rechecks_logout_after_actor_user_wait[profile-logout]",
+    "tests/test_login_user_waiting_logout.py::test_salary_login_rechecks_logout_after_actor_user_wait[annual-plan-logout]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_login_user_waiting_logout.py"
+  ],
+  "new_test_fingerprints": {
+    "test_login_user_waiting_logout.py": "4006a5683c4246f017d4b581408e616b121232060d301a6276113cda23894665"
+  },
+  "existing_source_count": 633,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "2968417f2fef73d60034b063eb7b3f73611ed9c52e535404c506598647912882"
+}

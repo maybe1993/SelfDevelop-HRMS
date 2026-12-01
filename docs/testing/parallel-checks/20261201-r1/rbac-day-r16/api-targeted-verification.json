@@ -1,0 +1,67 @@
+{
+  "status": "PASS",
+  "scope": "RBAC_SIX_WRITES_DAY_PERIOD_HOLIDAY_AND_RELATED_REAL_AUTH_TARGETED_ONLY",
+  "candidate": "parallel-rbac-day-931c85a-20261201-r16",
+  "image": "sha256:74753a047777fb82eaf00adc72df562575af848a851204f1dbd5712265a619d2",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    334,
+    334
+  ],
+  "files": [
+    "test_trusted_attendance_client.py",
+    "test_trusted_attendance_p2_client.py",
+    "test_trusted_attendance_cancellations.py",
+    "test_trusted_attendance_six_settings.py",
+    "test_trusted_attendance_nine_settings.py",
+    "test_trusted_attendance_four_settings.py",
+    "test_trusted_attendance_leave_overtime.py",
+    "test_trusted_attendance_payroll_management.py",
+    "test_trusted_rbac_management.py",
+    "test_trusted_attendance_day_period_holiday.py",
+    "test_rbac_waiting_session_boundaries.py",
+    "test_rbac_self_write_and_late_wait.py",
+    "test_role_configuration_race.py",
+    "test_role_system.py",
+    "test_role_field_visibility.py",
+    "test_rbac_stale_forms.py",
+    "test_hs02_sessions.py",
+    "test_day_period_waiting_access.py",
+    "test_day_period_maintenance_waiting_access.py",
+    "test_day_policies.py",
+    "test_attendance_locks.py",
+    "test_attendance_closing_execution.py",
+    "test_attendance_closing_review.py",
+    "test_attendance_closing_consumers.py",
+    "test_attendance_closing_transactions.py",
+    "test_attendance_closing_result.py",
+    "test_salary_actor_department_waiting_access.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 644,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "new_payroll_write_fix_included": true,
+  "employee_portal_and_named_version_remaining_fixes_not_included": true,
+  "log_sha256": "a10677109574dfaeec2c752b583715081c52bc3d867de07c824b3a7e8052e6d9"
+}

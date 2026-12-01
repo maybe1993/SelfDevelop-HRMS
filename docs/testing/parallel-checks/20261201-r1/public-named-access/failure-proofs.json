@@ -1,0 +1,164 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PUBLIC_TEN_NAMED_VERSION_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 10,
+  "authorization_failures": 10,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "public_review_create",
+      "change": "permission",
+      "stage": "source_row_for_update",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "public_outing_rule_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "exempt_review_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "attendance_exempt_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "outing_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "outing_execution_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "outing_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "outing_execution_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "trip_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "trip_execution_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "trip_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "trip_execution_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "exempt_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "exempt_execution_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "exempt_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "exempt_execution_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "public_create",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 201,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "public_attendance_version"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    },
+    {
+      "proof": "PUBLIC_NAMED_VERSION_WAIT",
+      "operation": "public_action",
+      "change": "permission",
+      "stage": "attendance_input_advisory",
+      "actual_wait": true,
+      "status": 200,
+      "all_records_unchanged": false,
+      "changed_tables": [
+        "public_attendance_event"
+      ],
+      "old_rows_unchanged": true,
+      "payroll_and_tax_unchanged": true,
+      "daily_results_unchanged": true
+    }
+  ],
+  "application_and_627_sources_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "e65d316bb1d42dd55701c2281a30b4dffed2ab63765db96dc8d3f59f7de17f45"
+}

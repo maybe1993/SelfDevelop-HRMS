@@ -1,0 +1,55 @@
+{
+  "status": "REPRODUCED_WITH_SEPARATE_PREPARATION_FAILURE",
+  "scope": "RBAC_GLOBAL_GATE_LOGOUT_SANITIZED_PROOF_AND_PASSWORD_PREPARATION_FAILURE",
+  "normal_controls_passed": 2,
+  "authorization_failures": 1,
+  "preparation_assertion_failures": 1,
+  "pytest_setup_errors": 0,
+  "proofs": [
+    {
+      "actual_status": 200,
+      "blocker_pid": 89,
+      "boundary": "role_row",
+      "change": "none",
+      "expected_status": 200,
+      "only_authorized_changes": true,
+      "original_cookie_invalidated_before_release": false,
+      "real_blocker_observed": true,
+      "requester_pid": 91,
+      "same_request_still_waited_after_action": true
+    },
+    {
+      "actual_status": 200,
+      "blocker_pid": 121,
+      "boundary": "global_gate",
+      "change": "none",
+      "expected_status": 200,
+      "only_authorized_changes": true,
+      "original_cookie_invalidated_before_release": false,
+      "real_blocker_observed": true,
+      "requester_pid": 123,
+      "same_request_still_waited_after_action": true
+    },
+    {
+      "actual_status": 200,
+      "blocker_pid": 139,
+      "boundary": "global_gate",
+      "change": "logout",
+      "expected_status": 401,
+      "only_authorized_changes": false,
+      "original_cookie_invalidated_before_release": true,
+      "real_blocker_observed": true,
+      "requester_pid": 141,
+      "same_request_still_waited_after_action": true
+    }
+  ],
+  "password_preparation_failure": {
+    "path": "tests/test_rbac_waiting_session_boundaries.py",
+    "line": 49,
+    "reason": "verify_password arguments reversed relative to static app/core/security.py signature",
+    "business_assertion_reached": false
+  },
+  "log_sha256": "3ddd0a6befba52b32f01a51c536a04de1156301541e9df198416da69974dc684",
+  "application_and_627_sources_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true
+}

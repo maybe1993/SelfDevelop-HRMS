@@ -1,0 +1,130 @@
+{
+  "kind": "STATIC_PRODUCTION_CANDIDATE_ONLY",
+  "base_commit": "b6c13ba37b3c42d54b75e329afd12c08f499e9fd",
+  "local_or_server_tests_run": false,
+  "modules": [
+    {
+      "path": "apps/api/app/api/public_outing_versions.py",
+      "base_sha256": "faddfa091d929e05350e196a8d88f2922e5d42e4c3027e137a50f30c68003246",
+      "new_sha256": "6cab623fb1142862468d7b4836be304893fc29e45e967e4945ef502c9a056d7d",
+      "changed_existing_functions": [
+        "create"
+      ],
+      "normalized_business_asts_match": true
+    },
+    {
+      "path": "apps/api/app/api/exempt_versions.py",
+      "base_sha256": "0e8e8c515a857a58db08ddcda5c5ac08cb52870bdb1237b4f913c01253afc1ca",
+      "new_sha256": "767814b39926d34afd458520a881283c6dc6b335952e53fc4b732f73cee14ce5",
+      "changed_existing_functions": [
+        "create"
+      ],
+      "normalized_business_asts_match": true
+    },
+    {
+      "path": "apps/api/app/api/outing_execution.py",
+      "base_sha256": "cc9a42284fce81dbef1ef2c097cf6a12128d6ceeebf29b8b0a3267ca14544d80",
+      "new_sha256": "08d62c40628dee5a1fd6e486920b4858058799688bf410ef9e1da275c4042364",
+      "changed_existing_functions": [
+        "action",
+        "create"
+      ],
+      "normalized_business_asts_match": true
+    },
+    {
+      "path": "apps/api/app/api/trip_execution.py",
+      "base_sha256": "6df652f26e5e25cae4f3047f660544a8cf5f0fbf8151fd64cc54bdd0d6f1e5f4",
+      "new_sha256": "697bec31da6f4a5121c30c4840372bdfd8bc199b3065d8a4feccd1224b0c4fbb",
+      "changed_existing_functions": [
+        "action",
+        "create"
+      ],
+      "normalized_business_asts_match": true
+    },
+    {
+      "path": "apps/api/app/api/exempt_execution.py",
+      "base_sha256": "d8a8a6ef6817842046df0a313401fcd5d1b57d1255648dd4ef07f1e1c36c32be",
+      "new_sha256": "ccbf9f36f866ab250b139fd0ffdae5142faf0a8de0333e093662ebbf2b5a388c",
+      "changed_existing_functions": [
+        "action",
+        "create"
+      ],
+      "normalized_business_asts_match": true
+    },
+    {
+      "path": "apps/api/app/api/public_attendance.py",
+      "base_sha256": "eb0f264ca714d2c87cc4610888682b8b14c1bbb2086af1048a4590bb0a2ceebc",
+      "new_sha256": "40f84ff569685b8e0396baef999e83ea061f7ff7da8c44ebb4b99b68881b190c",
+      "changed_existing_functions": [
+        "action",
+        "create"
+      ],
+      "normalized_business_asts_match": true
+    }
+  ],
+  "protected_sources": [
+    {
+      "path": "apps/api/app/core/login_access.py",
+      "sha256": "49580f968c9563917ddcd6599f2a7674fcb3218f8e66f361cb781a8c6754454c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/api/rule_versions.py",
+      "sha256": "a74d0a499a50b79236b6e132ebd92a1ed25aa5b002a85c0d46fb9357394b701c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_public_named_versions_waiting_access.py",
+      "sha256": "33f3ea0f6d064069f1b1224c75745b1353fcfc3da098012f2bfcdffbcdbf36da",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/named_version_waiting_helpers.py",
+      "sha256": "ed3c0c35705b479687722589e2865bf3f4aea0a1817fcc000b256a29cc6b5031",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_hs02_sessions.py",
+      "sha256": "84e9b27f05556cd59f4465323db4a0977a26a56b2fa64c63eb5d435a2594680c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/trusted_attendance_client.py",
+      "sha256": "5b73b5ca5540dc9ac49848e5d51e81876320a830a2a436f56bae6642c6d83753",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/public_outing_versions.py",
+      "sha256": "d71cdba13ff28c01030bbe115dc05025cc59983fee93fec41596821ae2d29872",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/exempt_versions.py",
+      "sha256": "92b6c58376d6e2fbad70b15fa7ae1b0c6cbf7264633ad8fdb42b4ba622f7a559",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/outing_execution.py",
+      "sha256": "7b82f83b9a1f311bf56c01313e6d44d062b006c88a348988ccef9b1d8647e236",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/trip_execution.py",
+      "sha256": "fb34659407962b838e41185713bfc11a3c5babb41352add7ee6bba7ec595c89a",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/exempt_execution.py",
+      "sha256": "35292b8253e700fca9c484d922075b02f3699ca1a92657d67c6a9ec154a84c7d",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/services/public_attendance_execution.py",
+      "sha256": "867662be577687a1cb2540de06e68186e0d0892dfb8cbfeef271d7948a2da8de",
+      "byte_identical_to_base": true
+    }
+  ],
+  "changed_original_function_count": 10,
+  "all_original_success_paths_reach_gate_before_commit": true,
+  "service_replay_and_stop_paths_also_reach_api_gate": true
+}

@@ -1,0 +1,9 @@
+{
+  "status": "DIAGNOSTIC_CLEANUP_REQUIRED_INTERVENTION",
+  "scope": "ONLY_THIS_ISOLATED_DIAGNOSTIC_ROLE_TRANSACTION",
+  "original_role_pid": 201,
+  "role_chain_already_observed": true,
+  "terminated_only_recorded_idle_test_transaction": true,
+  "production_and_demo_not_participating": true,
+  "does_not_prove_automatic_cleanup": true
+}
