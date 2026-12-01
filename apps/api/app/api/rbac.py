@@ -139,7 +139,14 @@ async def _commit_rbac_write(
     if affected or user_changes is not None:
         # 主动失效/本人账号字段必须延后；先取得其UPDATE所需表锁，避免复核后才等维护事务。
         await db.execute(text('LOCK TABLE "app_user" IN ROW EXCLUSIVE MODE'))
-    await db.execute(select(User.id).where(User.id.in_(lock_ids)).order_by(User.id).with_for_update())
+    for ids, no_key in (
+        (sorted(uid for uid in lock_ids if uid < principal.user_id), True),
+        ([principal.user_id], False),
+        (sorted(uid for uid in lock_ids if uid > principal.user_id), True),
+    ):
+        if ids:
+            await db.execute(select(User.id).where(User.id.in_(ids)).order_by(User.id)
+                             .with_for_update(key_share=no_key))
     # 先锁齐账号，再读Redis；不能先读会话后等User行锁而漏掉等待期间的退出。
     await current_login(request, db, lock=True)
     if user_changes is not None:
