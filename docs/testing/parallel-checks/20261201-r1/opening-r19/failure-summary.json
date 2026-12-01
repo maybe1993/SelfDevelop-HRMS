@@ -1,0 +1,63 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "R19_FIRST_MODE_SIX_FILES_PARTIAL_RESULT",
+  "candidate": "parallel-opening-b864d01-20261201-r19",
+  "image": "sha256:c48a5d49e30e9c3ed80e1397ba62b8e16a237c46d743722c17cdb02b38760033",
+  "tests_passed": 62,
+  "tests_failed": 1,
+  "preparation_errors": 0,
+  "modes_completed": [
+    "development"
+  ],
+  "production_not_executed": true,
+  "source_files": 660,
+  "source_fingerprints_checked_before_and_after": true,
+  "failed_cases": [
+    "tests/test_annual_payroll_api.py::test_employee_write_lock_keeps_account_reference_compatible[False]"
+  ],
+  "failure_location": "test_annual_payroll_api.py:264/266",
+  "old_update_query_not_observed_message_present": true,
+  "observer_mismatch_suspected_not_yet_confirmed": true,
+  "no_production_fix_inferred_from_observer_failure": true,
+  "new_opening_four_cases_passed_first_mode": [
+    {
+      "type": "ANNUAL_OPENING_YEAR_BOUNDARY",
+      "actual_status": 422,
+      "annual_plan_added": 0,
+      "business_unchanged": true,
+      "case": "prior_year_positive",
+      "expected_status": 422,
+      "old_wage_tax_and_annual_sources_unchanged": true
+    },
+    {
+      "type": "ANNUAL_OPENING_YEAR_BOUNDARY",
+      "actual_status": 201,
+      "annual_plan_added": 1,
+      "business_unchanged": false,
+      "case": "prior_year_zero_with_debt",
+      "expected_status": 201,
+      "old_wage_tax_and_annual_sources_unchanged": true
+    },
+    {
+      "type": "ANNUAL_OPENING_YEAR_BOUNDARY",
+      "actual_status": 201,
+      "annual_plan_added": 1,
+      "business_unchanged": false,
+      "case": "current_year_positive",
+      "expected_status": 201,
+      "old_wage_tax_and_annual_sources_unchanged": true
+    },
+    {
+      "type": "LEGACY_INCONSISTENT_OPENING_READ",
+      "all_financial_rows_unchanged": true,
+      "calculate_status": 409,
+      "history_status": 200,
+      "legacy_fixture_signed_row": true,
+      "legacy_plan_all_fields_unchanged": true,
+      "recovery_status": 409
+    }
+  ],
+  "formal_and_demo_unchanged": true,
+  "not_full_safari_or_release_acceptance": true,
+  "log_sha256": "412ea6a7e081bb0e35d4cd5a31681dc0efa9942ec3897cb8a155f3590df598da"
+}

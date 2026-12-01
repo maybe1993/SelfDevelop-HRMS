@@ -1,0 +1,85 @@
+{
+  "status": "CONFIRMED_OBSERVER_STAGE_MISMATCH",
+  "scope": "ORIGINAL_R19_EMPLOYEE_REFERENCE_DIAGNOSTIC_ONLY",
+  "image": "sha256:c48a5d49e30e9c3ed80e1397ba62b8e16a237c46d743722c17cdb02b38760033",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2,
+    2
+  ],
+  "proofs": [
+    {
+      "proof": "EMPLOYEE_REFERENCE_WAIT_DIAGNOSTIC",
+      "employee_table": "employee",
+      "account_table": "app_user",
+      "holder_pid": 96,
+      "no_key": false,
+      "completed_before_holder_release": false,
+      "employee_key_share_wait_observed": true,
+      "account_association_correct": true,
+      "original_wages_taxes_business_unchanged": true,
+      "only_expected_account_fields_changed": true,
+      "diagnostic_passed": true,
+      "request_pid": 100,
+      "transaction_ended": true,
+      "same_holder_transaction_edge": true,
+      "legacy_update_observer_match": false
+    },
+    {
+      "proof": "EMPLOYEE_REFERENCE_WAIT_DIAGNOSTIC",
+      "employee_table": "employee",
+      "account_table": "app_user",
+      "holder_pid": 125,
+      "no_key": true,
+      "completed_before_holder_release": true,
+      "employee_key_share_wait_observed": false,
+      "account_association_correct": true,
+      "original_wages_taxes_business_unchanged": true,
+      "only_expected_account_fields_changed": true,
+      "diagnostic_passed": true
+    },
+    {
+      "proof": "EMPLOYEE_REFERENCE_WAIT_DIAGNOSTIC",
+      "employee_table": "employee",
+      "account_table": "app_user",
+      "holder_pid": 152,
+      "no_key": false,
+      "completed_before_holder_release": false,
+      "employee_key_share_wait_observed": true,
+      "account_association_correct": true,
+      "original_wages_taxes_business_unchanged": true,
+      "only_expected_account_fields_changed": true,
+      "diagnostic_passed": true,
+      "request_pid": 156,
+      "transaction_ended": true,
+      "same_holder_transaction_edge": true,
+      "legacy_update_observer_match": false
+    },
+    {
+      "proof": "EMPLOYEE_REFERENCE_WAIT_DIAGNOSTIC",
+      "employee_table": "employee",
+      "account_table": "app_user",
+      "holder_pid": 181,
+      "no_key": true,
+      "completed_before_holder_release": true,
+      "employee_key_share_wait_observed": false,
+      "account_association_correct": true,
+      "original_wages_taxes_business_unchanged": true,
+      "only_expected_account_fields_changed": true,
+      "diagnostic_passed": true
+    }
+  ],
+  "existing_source_count": 660,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "original_failed_test_unchanged": true,
+  "old_wait_selector_did_not_match_actual_key_share_stage": true,
+  "no_application_bug_concluded_from_original_observation_failure": true,
+  "original_R19_62_pass_1_failure_preserved": true,
+  "formal_and_demo_unchanged": true,
+  "not_full_or_safari_acceptance": true,
+  "log_sha256": "0ec72fd1c859ba49007ec2b8d25e29344d7d3132000b7fac5bf2452f237171cd"
+}

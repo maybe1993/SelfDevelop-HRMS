@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "MONTHLY_OPENING_SOURCE_PURE_RULES_ONLY",
+  "image": "sha256:c48a5d49e30e9c3ed80e1397ba62b8e16a237c46d743722c17cdb02b38760033",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    47,
+    47
+  ],
+  "files": {
+    "annual_opening_source_review.py": "f7b5230c029177f2012ea493850fec7f6cac8a8f216ad5cb1f4c48960af1445d",
+    "test_annual_opening_source_review.py": "f4517d05b8088b4954c3aa92c66c73f73ba44c864dac27bfb19c7877aec8536d"
+  },
+  "base_source_files": 660,
+  "base_sources_unchanged": true,
+  "module_and_test_checked_before_and_after": true,
+  "no_database_or_network": true,
+  "no_api_permission_storage_payroll_or_safari_acceptance": true,
+  "original_economic_opening_and_existing_application_unchanged": true,
+  "formal_and_demo_unchanged": true,
+  "logs_sha256": {
+    "development": "f1fda8924f95b7bcca210d44ae96db97d7467e3fd4d8904886873c94041ba5c8",
+    "production": "4fe5cdf79640fa8bab250b39bdb0ad7d88b524daf1511a912aa0bee0bf1dbcc4"
+  }
+}

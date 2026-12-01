@@ -1,3 +1,13 @@
+# R19限定结果、新备份副本和逐月来源基础
+
+公开清单扩至[archive-manifest-r27.json](archive-manifest-r27.json)，共186份；原件不改。
+
+- [R19原失败](opening-r19/failure-summary.json)：首种62通过、1观察未通过，另一设置未跑；新期初4个场景在首种通过，不拼作整组通过。
+- [新备份副本升级](fresh-upgrade-r2/verification.json)：109类1054条原资料和年度签名保持，迁移标记更新、新两表空、源库及清理核对通过。不是正式升级。此前[指纹准备错误](fresh-upgrade-preparation-r1/preparation-failure.json)及原执行脚本保留。
+- [逐月来源基础](opening-source-rules/verification.json)：两设置各47项，无数据库和网络，仅纯规则；保存、权限、工资接续和页面未验收。
+
+原R18完整继续，R19观察失败另用原镜像诊断，不直接改判。统一Safari、正式发布和公司资料对账继续保留。
+
 # 期初年度基线与诊断清理后续
 
 公开原件扩至[archive-manifest-r26.json](archive-manifest-r26.json)，共174份。原R18上的[期初年度基线](opening-year-baseline-r1/summary.json)实际2正常通过、1失败、零准备错误；[证明](opening-year-baseline-r1/failure-proofs.json)确认截止上年却填本年已发正数仍保存，原工资税费保持，修复待复验。
@@ -266,3 +276,7 @@ R15由82份扩至90份公开原件。原清单和失败保持，不收原始日�
 - 最后九设置[原汇总](last-settings/summary.json)、[重分类](last-settings/summary-r2.json)及[业务变化证明](last-settings/failure-proofs.json)：2961收集终态0、实际pytest退出1，原R8镜像613来源保持，9正常通过、17等待收功能或缩范围失败，无准备错误。8条新建201、9条200，原业务均改变；旧汇总NEEDS_REVIEW保留，重分类只识别正常后缀，不重跑。
 
 623来源的R11后台29文件和网页10文件已在服务器安排；结果待实际终态。独立53项角色/当前范围/客户端提交前收权，和四项新建的维护占表场景分别安排，不冒充普通业务来源等待。九入口最小修复909aa7d及限定测试衔接80f55ec已合，原26项不改，尚待服务器复验。正式0050、独立实操0055、原47项及最终Safari与发布要求保持。
+
+## 原完整检查和本轮工资、角色读取结果
+
+R28收录原后台完整检查失败摘要和网页751项通过的报告。R29补收工资与角色读取两种设置各177项、当时来源、员工关联检查结论和原后台结束后的来源核对。原失败摘要保留。[R29清单](archive-manifest-r29.json)

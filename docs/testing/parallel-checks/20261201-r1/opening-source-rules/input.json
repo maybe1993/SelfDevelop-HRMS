@@ -1,0 +1,8 @@
+{
+  "files": {
+    "annual_opening_source_review.py": "f7b5230c029177f2012ea493850fec7f6cac8a8f216ad5cb1f4c48960af1445d",
+    "test_annual_opening_source_review.py": "f4517d05b8088b4954c3aa92c66c73f73ba44c864dac27bfb19c7877aec8536d"
+  },
+  "image": "sha256:c48a5d49e30e9c3ed80e1397ba62b8e16a237c46d743722c17cdb02b38760033",
+  "base": "parallel-opening-b864d01-20261201-r19"
+}
