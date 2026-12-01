@@ -1,6 +1,6 @@
 import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import { hrApi, type ContractRowItem } from '../api/hr'
@@ -56,6 +56,6 @@ it.each([true, false])('合同当前及历史备注按HR角色显示 %s', async 
     { ...note, before_terms: { remark: privateNote }, after_terms: { remark: privateNote } },
   ] })
   await open({ ...who, field_visibility: { 'employee:view_other_sensitive': { personnel: visible ? 'visible' : 'hidden' } } })
-  expect(await screen.findAllByText(visible ? privateNote : '已隐藏')).toHaveLength(3)
+  await waitFor(() => expect(screen.getAllByText(visible ? privateNote : '已隐藏')).toHaveLength(3))
   if (!visible) expect(screen.queryByText(privateNote)).not.toBeInTheDocument()
 })
