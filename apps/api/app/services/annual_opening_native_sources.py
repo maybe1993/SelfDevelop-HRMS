@@ -160,10 +160,12 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
         .execution_options(populate_existing=True))
     grouped = {}
     for detail, task, item, adjustment, record in (await db.execute(query)).all():
-        group = grouped.setdefault(detail.id, dict(detail=_snapshot(detail), task=_task_snapshot(task),
-            items={}, adjustments={}, adoptions={}))
+        if detail.id not in grouped:
+            grouped[detail.id] = dict(detail=_snapshot(detail), task=_task_snapshot(task),
+                items={}, adjustments={}, adoptions={})
+        group = grouped[detail.id]
         for name, row in (('items', item), ('adjustments', adjustment), ('adoptions', record)):
-            if row is not None:
+            if row is not None and row.id not in group[name]:
                 group[name][row.id] = _snapshot(row)
     wages, excluded = [], []
     for group in grouped.values():
