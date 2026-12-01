@@ -45,7 +45,7 @@ def assert_password_change_only(s, before, after):
     user = expected[User.__tablename__][s.uid]
     changed = after[User.__tablename__][s.uid]
     password_changed = (changed['password_hash'] != user['password_hash']
-                        and verify_password(s.new, changed['password_hash']))
+                        and verify_password(changed['password_hash'], s.new))
     assert password_changed, '必须由正常改密保存新口令'
     user['password_hash'] = changed['password_hash']
     user['session_version'] += 1
