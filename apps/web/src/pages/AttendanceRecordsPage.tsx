@@ -57,6 +57,33 @@ function fmtMin(m: number | null | undefined): string {
   return h > 0 ? `${h}h${mm ? ` ${mm}m` : ''}` : `${mm}m`
 }
 
+function publicAttendanceNote(record: RecordDetail['record']): string {
+  if (record.needs_recalculation) return '当天考勤需要重算，公出是否计入出勤请在重算后核对。'
+  const basis = record.public_basis
+  const result = record.attendance_result
+  const coverage = basis?.day?.coverage
+  if (record.needs_recalculation !== false) return '公出出勤状态待核对，请联系HR核对当天方案和计算结果。'
+  if (basis == null && result?.processing_kind !== 'public' && result?.processing_kind !== 'closing') {
+    return '本页没有公出出勤处理依据；单列分钟只供统计，是否计入出勤请核对当天方案。'
+  }
+  if (!basis || typeof basis.execution_name !== 'string' || !basis.execution_name.trim()
+    || !Number.isSafeInteger(basis.execution_version_id) || basis.execution_version_id <= 0
+    || !coverage || !Number.isSafeInteger(coverage.public_minutes) || coverage.public_minutes < 0
+    || !Number.isSafeInteger(coverage.punch_public_overlap_minutes) || coverage.punch_public_overlap_minutes < 0
+    || coverage.punch_public_overlap_minutes > coverage.public_minutes
+    || (result?.processing_kind !== 'public' && result?.processing_kind !== 'closing')) {
+    return '公出出勤依据不完整，暂不能确认是否计入出勤。请联系HR核对方案和来源。'
+  }
+  const applied = result?.processing_kind === 'closing' ? '锁定时已按公出有效覆盖核定出勤' : '已按公出有效覆盖计入当天出勤'
+  return `${basis.execution_name}（方案编号${basis.execution_version_id}），${applied}；公出有效覆盖${coverage.public_minutes}分钟，与打卡重复${coverage.punch_public_overlap_minutes}分钟，重复部分只计一次。当天是否全勤、是否仍缺卡，请看本页考勤结果。`
+}
+
+function publicStatisticNote(minutes: number | null | undefined, needsRecalculation?: boolean): string {
+  if (minutes == null) return '暂无单列统计（不表示无公出）；出勤请看公出出勤依据。'
+  const value = needsRecalculation ? `待重算（原统计${minutes}分钟）` : `${minutes}分钟（单列统计）`
+  return `${value}；单列分钟不能直接作为出勤分钟，出勤请看公出出勤依据。`
+}
+
 const TAB_LABEL: Record<TabKey, string> = {
   daily: '日报', leave: '请假', overtime: '加班',
   business_trip: '出差', outing: '外出',
@@ -283,7 +310,7 @@ export default function AttendanceRecordsPage() {
         title="考勤日报"
         description="日报为每人每天的考勤统计；点「详情」查看当天打卡/请假/加班/出差明细。加班/出差/外出等专项记录按类型分开查看。"
       />
-      {['outing', 'business_trip'].includes(tab) && <Alert style={{ marginBottom: 16 }} showIcon type="info" message="公出记录保留原申请及批准来源；外出单列分钟请查看日报，不会自动补卡、消除异常或产生工资。" />}
+      {['outing', 'business_trip'].includes(tab) && <Alert style={{ marginBottom: 16 }} showIcon type="info" message="外出、出差保留原申请和批准记录。是否计入出勤、是否仍缺卡，请查看当天日报采用的方案和处理结果；单列分钟不能直接作为出勤分钟。" />}
           <Space style={{ marginBottom: 16 }} wrap>
             <RangePicker
               value={range}
@@ -377,7 +404,7 @@ export default function AttendanceRecordsPage() {
                 ...(detail.record.attendance_result ? [{ key: 'exempt-full', label: detail.record.attendance_result.processing_kind === 'closing' ? '锁定时核定结果' : detail.record.attendance_result.processing_kind === 'public' ? '公出处理后结果' : '豁免后结果', children: detail.record.attendance_result.rest_day ? '休息班，不补工时' : detail.record.attendance_result.is_full_attendance ? '按排班全勤' : '未达到排班全勤' }] : []),
                 ...(detail.record.attendance_result?.processing_kind === 'closing' ? [{ key: 'closed-absence', label: '已核定旷工时间', children: `${detail.record.attendance_result.absent_minutes ?? 0} 分钟（只计算仍无出勤依据的时间）` }] : []),
                 ...(detail.record.attendance_result?.processing_kind === 'public' ? [{ key: 'unproved', label: '未计入出勤的工作时间', children: fmtMin(detail.record.attendance_result.unproved_minutes ?? 0) }] : []),
-                ...(detail.record.public_basis ? [{ key: 'public-basis', label: '公出出勤依据', children: `${detail.record.public_basis.execution_name}（方案编号${detail.record.public_basis.execution_version_id}），按所选排班日归属核对；公出有效覆盖${detail.record.public_basis.day.coverage.public_minutes}分钟，与打卡重复${detail.record.public_basis.day.coverage.punch_public_overlap_minutes}分钟，重复部分只计一次。` }] : []),
+                { key: 'public-basis', label: '公出出勤依据', children: publicAttendanceNote(detail.record) },
                 ...(detail.record.punch_selection_basis ?? []).map(card => ({
                   key: `normal-selection-${card.side}`, label: '普通出勤选卡',
                   children: formatPunchSelection(card),
@@ -388,8 +415,8 @@ export default function AttendanceRecordsPage() {
                     label: `加班选卡 ${selectionClock(item.interval[0])} 至 ${selectionClock(item.interval[1])}`,
                     children: formatPunchSelection(card),
                   }))),
-                { key: 'outing', label: '外出单列分钟', children: detail.record.outing_minutes == null ? '未接入（不表示无外出）' : `${detail.record.outing_minutes}分钟；尚未并入出勤与工资` },
-                { key: 'trip', label: '出差单列分钟', children: detail.record.trip_minutes == null ? '未接入（不表示无出差）' : `${detail.record.trip_minutes}分钟；尚未并入出勤与工资` },
+                { key: 'outing', label: '外出单列分钟', children: publicStatisticNote(detail.record.outing_minutes, detail.record.needs_recalculation) },
+                { key: 'trip', label: '出差单列分钟', children: publicStatisticNote(detail.record.trip_minutes, detail.record.needs_recalculation) },
                 ...(detail.record.outing_basis ? [{ key: 'outing-basis', label: '外出计时依据', children: `${detail.record.outing_basis.execution_name}；规则存档${detail.record.outing_basis.rule_version_id}；归属版本${detail.record.outing_basis.day_version_id}；启用记录${detail.record.outing_basis.event_id}。原始时长${detail.record.outing_basis.calculation.candidate_minutes}分钟 → 封顶${detail.record.outing_basis.calculation.after_cap_minutes} → 取整${detail.record.outing_basis.calculation.after_step_minutes} → 单列${detail.record.outing_basis.calculation.trial_minutes}分钟；减少${detail.record.outing_basis.calculation.reduced_minutes}分钟，${detail.record.outing_basis.calculation.reason}；扣请假${detail.record.outing_basis.coverage.deducted_leave_minutes}分钟。${detail.record.outing_basis.basis}` }] : []),
                 ...(detail.record.trip_basis ? [{ key: 'trip-basis', label: '出差计时依据', children: `${detail.record.trip_basis.execution_name}；规则存档${detail.record.trip_basis.rule_version_id}；归属版本${detail.record.trip_basis.day_version_id}；启用记录${detail.record.trip_basis.event_id}。原始时长${detail.record.trip_basis.calculation.candidate_minutes}分钟 → 封顶${detail.record.trip_basis.calculation.after_cap_minutes} → 取整${detail.record.trip_basis.calculation.after_step_minutes} → 单列${detail.record.trip_basis.calculation.trial_minutes}分钟；减少${detail.record.trip_basis.calculation.reduced_minutes}分钟，${detail.record.trip_basis.calculation.reason}；扣请假${detail.record.trip_basis.coverage.deducted_leave_minutes}分钟。${detail.record.trip_basis.basis}` }] : []),
                 { key: 'day-basis', label: '考勤归属依据', children: detail.record.day_ownership_basis?.basis ?? '沿用原考勤口径' },
