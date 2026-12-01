@@ -1,0 +1,116 @@
+{
+  "original_five_days": {
+    "server_directory": "parallel-payroll-check-0672dc3-20261201-period1",
+    "original_report_sha256": "ffc55fd585caac330b60bd3e3b66094bb8fdb9d9951259ad85979e875a24479a",
+    "status": "PASS",
+    "scope": "SHIFTED_PAYROLL_ATTENDANCE",
+    "source_revision": "0672dc3e701ea6625cb6141b2a036e5676fddaa7",
+    "tests_each_mode": [
+      7,
+      7
+    ],
+    "source_files": 849,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true
+  },
+  "original_weekend_expectation": {
+    "server_directory": "parallel-payroll-check-e3615e4-20261201-period2",
+    "original_report_sha256": "4056c839d32360a35a50087737e50ccb554014a2f2b5b7999988f163df200185",
+    "status": "NEEDS_REVIEW",
+    "scope": "SHIFTED_PAYROLL_FINAL_THREE_WORKDAYS",
+    "summary_counts": [
+      [
+        "2",
+        "failed"
+      ],
+      [
+        "5",
+        "passed"
+      ]
+    ],
+    "affected_cases": [
+      [
+        "FAILED",
+        "tests/test_payroll_attendance_period_flow.py::test_shifted_windows_keep_two_pay_months_and_settle_departure_once[False]"
+      ],
+      [
+        "FAILED",
+        "tests/test_payroll_attendance_period_flow.py::test_shifted_windows_keep_two_pay_months_and_settle_departure_once[True]"
+      ]
+    ]
+  },
+  "original_weekend_and_missing_punch": {
+    "server_directory": "parallel-payroll-check-1ae16e8-20261201-period3",
+    "original_report_sha256": "83210dca1340819d514aebf431d758c483e845d79ca95419d7c4b05522821e80",
+    "status": "NEEDS_REVIEW",
+    "scope": "SHIFTED_PAYROLL_MISSING_PUNCH_AND_FINAL_DAYS",
+    "summary_counts": [
+      [
+        "2",
+        "failed"
+      ],
+      [
+        "6",
+        "passed"
+      ]
+    ],
+    "affected_cases": [
+      [
+        "FAILED",
+        "tests/test_payroll_attendance_period_flow.py::test_shifted_windows_keep_two_pay_months_and_settle_departure_once[False]"
+      ],
+      [
+        "FAILED",
+        "tests/test_payroll_attendance_period_flow.py::test_shifted_windows_keep_two_pay_months_and_settle_departure_once[True]"
+      ]
+    ]
+  },
+  "corrected_three_scheduled_days": {
+    "server_directory": "parallel-payroll-check-91e0e17-20261201-period4",
+    "original_report_sha256": "b424bce9ecbebeb9ef9023945afc48407e2ad600820122735cfe08f092b26573",
+    "status": "PASS",
+    "scope": "SHIFTED_PAYROLL_MISSING_PUNCH_AND_FINAL_DAYS",
+    "source_revision": "91e0e17f960662f4b8e935d1becc0ebf6cd0ea88",
+    "tests_each_mode": [
+      8,
+      8
+    ],
+    "source_files": 849,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true
+  },
+  "new_backup_restoration": {
+    "server_directory": "demo-period-0073-0074-restore-20261202-r1",
+    "original_report_sha256": "05f04c2ee4def40d02c695caffe2e32223b097a1fac443f8ed44553d7df3af6e",
+    "status": "PASS",
+    "scope": "FRESH_DEMO_0073_TO_0074_WITH_INDEPENDENT_0073_RESTORE",
+    "source_revision": "0073_leave_proof_original",
+    "candidate_revision": "4a9a169842b03a81581387584f4dae6737eca09f",
+    "target_revision": "0074_payroll_attendance_period",
+    "original_tables": 131,
+    "original_rows": 1152,
+    "new_columns_verified": 1,
+    "original_fields_rows_constraints_indexes_and_payroll_preserved": true,
+    "original_payroll_signatures_verified": true,
+    "assignment_uniqueness_verified": true,
+    "added_tables_empty": [
+      "payroll_attendance_period"
+    ],
+    "existing_web_update_verified": true,
+    "independent_restore_on_source_revision_verified": true,
+    "source_rows_fields_and_running_containers_unchanged": true,
+    "temporary_resources_cleaned": true,
+    "old_wage_periods_null": true,
+    "original_scope_counts": {
+      "app_user": 10,
+      "leave_proof": 2,
+      "leave_proof_download": 4,
+      "leave_quota": 2,
+      "leave_record": 1,
+      "leave_type": 10,
+      "overtime_leave_credit": 0,
+      "payroll_detail": 6,
+      "payroll_task": 6
+    }
+  }
+}
