@@ -34,7 +34,8 @@ def _identity(instance):
     form = instance.form_snapshot or {}
     plan_id = form.get('training_plan_id')
     employee_id = form.get('applicant_employee_id')
-    if type(employee_id) is not int or type(plan_id) is not int or min(employee_id, plan_id) < 1:
+    if (type(employee_id) is not int or type(plan_id) is not int
+            or not 1 <= plan_id <= 2_147_483_647 or not 1 <= employee_id <= 2_147_483_647):
         raise conflict('这份申请缺少明确的培训计划或员工，请重新选择培训并提交。')
     return plan_id, employee_id
 
