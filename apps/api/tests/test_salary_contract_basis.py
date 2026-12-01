@@ -11,7 +11,7 @@ from app.models.hr import Contract, SalaryProfile
 from app.models.contract_effect import ContractManualChange
 from app.models.salary_contract_basis import SalaryContractBasis
 from app.services.salary_contract_basis import disputed_profile_ids
-from tests.rbac_client import patch_role
+from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts
 from tests.test_personnel_field_visibility import personnel_state
 from tests.test_insurance_piecework_visibility import role_login
@@ -123,10 +123,11 @@ async def test_basis_uses_salary_roles_scope_and_amount_display(sample,mode):
     role=['payroll:read'] if read else ['portal:access'] if mode=='ordinary_employee' else ['payroll:read','salary:write']
     policy={} if mode=='hidden' else {'payroll:view_amount':{'approval':'visible'}} if mode=='approval_amount_only' else FULL
     if mode=='outside':
+        assert (await patch_user(s.a,s.uid,{'employee_id':s.other_eid})).status_code==200
         assert (await patch_role(s.a,s.rid,{'data_scope_type':'self'})).status_code==200
     client=await role_login(s,role,policy)
-    target=s.other_eid if mode=='outside' else s.eid
-    url=path(target,s.first)
+    url=path(s.eid,s.first)
+    assert (await s.a.get(url)).status_code==200
     r=await client.get(url)
     assert r.status_code==(200 if read else 404 if mode=='outside' else 403)
     if read:
