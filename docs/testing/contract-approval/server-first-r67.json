@@ -1,0 +1,54 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "CONTRACT_APPROVAL_EFFECTS",
+  "candidate": "parallel-payroll-check-3230c77-20261201-r67",
+  "affected_cases": [
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_contract_approval_records_the_selected_action_once[sign]"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_contract_approval_records_the_selected_action_once[renew]"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_contract_approval_records_the_selected_action_once[amend]"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_contract_approval_records_the_selected_action_once[terminate]"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_each_employee_selects_their_own_original_contract"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_contract_changed_by_hr_requires_rechecking_before_new_approval"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_unapproved_contract_does_not_change_terms[reject]"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_unapproved_contract_does_not_change_terms[withdraw]"
+    ],
+    [
+      "ERROR",
+      "tests/test_contract_request_business_flow.py::test_legacy_free_text_contract_request_stays_readable_and_leaves_contract_untouched"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "2",
+      "passed"
+    ],
+    [
+      "9",
+      "errors"
+    ]
+  ],
+  "log_sha256": "5dfff8b0a630a8775fd4b8f415104b9e6dbe072a65fb1495a1b8546cfe42f355"
+}
