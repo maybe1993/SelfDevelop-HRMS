@@ -14,8 +14,8 @@ const row = (id = 21) => ({ id, employee_no: `S${id}`, employee_name: `合成人
     regular_monthly_base: '0.00', daily_monthly_base: '10000.00', applied_total: '1200.00', carry_total: '0.00', message: '保留本次扣回说明',
     applied: [{ source: { period: '2026-11', category: 'social_insurance', label: '十一月公司垫付个人社保', amount: '500.00', tax_source_token: 'private-token-never-display' }, applied: '500.00' }], outstanding: [] } })
 const result = () => ({ task_id: 10, total: 1, read_token: 'a'.repeat(64), items: [row()] })
-const page = (user = who()) => <ConfigProvider locale={zhCN}><App><RoleAccessProvider user={user} read="payroll:read" permission="payroll:write" writeField={{ code: 'payroll:view_amount', context: 'payroll' }}>
-  <TaskSalaryReview task={task} /></RoleAccessProvider></App></ConfigProvider>
+const page = (user = who(), status = 'calculated') => <ConfigProvider locale={zhCN}><App><RoleAccessProvider user={user} read="payroll:read" permission="payroll:write" writeField={{ code: 'payroll:view_amount', context: 'payroll' }}>
+  <TaskSalaryReview task={{...task,status}} /></RoleAccessProvider></App></ConfigProvider>
 beforeEach(() => { vi.spyOn(api, 'get').mockResolvedValue(result() as never) })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 async function open() { fireEvent.click(screen.getByRole('button', { name: '核对工资明细' })); await screen.findByText('合成人员21') }
@@ -66,4 +66,18 @@ it.each([true, false])('经办只在工资金额可见时查看月内分段说�
     expect(screen.queryByText('6400.00')).not.toBeInTheDocument()
     expect(screen.queryByText('本期月薪分段计算')).not.toBeInTheDocument()
   }
+})
+
+it.each([
+  { visible: true, status: 'calculated', expected: '本人的公积金依据已变化，请重新试算。' },
+  { visible: false, status: 'calculated', expected: '工资依据有变化，请由可查看金额的薪资专员核对后重新试算。' },
+  { visible: true, status: 'locked', expected: null },
+])('工资明细仅提示当前员工需重算的缴费 $status $visible', async ({ visible, status, expected }) => {
+  const reason = '本人的公积金依据已变化，请重新试算。'
+  vi.mocked(api.get).mockResolvedValue({ ...result(), items: [{ ...row(), insurance_needs_refresh: true, insurance_message: reason }] } as never)
+  render(page(who(visible), status)); await open()
+  fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
+  await screen.findByText(visible ? '年度发放与待扣款说明' : '年度金额和扣回说明已隐藏。')
+  if (expected) expect(screen.getByText(expected)).toBeVisible()
+  if (!visible || status === 'locked') expect(screen.queryByText(reason)).not.toBeInTheDocument()
 })

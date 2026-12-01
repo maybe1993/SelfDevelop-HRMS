@@ -7,10 +7,11 @@ import { ErrorState } from './States'
 import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
+  insurance_needs_refresh?: boolean; insurance_message?: string | null
   salary_rate_explanation?: SalaryRateBasis | null; annual_explanation?: AnnualExplanation | null; items: { name: string; amount: string; item_type: string }[] }
 interface Result { task_id: number; total: number; read_token: string; items: Row[] }
 const kinds: Record<string, string> = { income: '收入', deduction: '扣款', statistical: '仅统计', tax: '计税' }
-export default function TaskSalaryReview({ task }: { task: { id: number; period: string } }) {
+export default function TaskSalaryReview({ task }: { task: { id: number; period: string; status?: string } }) {
   const access = useRoleAccess(), alive = useCurrentPage(), visible = access.canView('payroll:view_amount', 'payroll')
   const [open, setOpen] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState<unknown>(null)
   const [rows, setRows] = useState<Row[]>([]), [total, setTotal] = useState(0), [page, setPage] = useState(1)
@@ -44,6 +45,8 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           { title: '应发（元）', render: (_, r) => amount(r.gross_pay) }, { title: '个税（元）', render: (_, r) => amount(r.tax) },
           { title: '实发含调整（元）', render: (_, r) => amount(r.final_net_pay) }]}
         expandable={{ expandedRowRender: row => <Space direction="vertical" style={{ width: '100%' }}>
+          {task.status === 'calculated' && row.insurance_needs_refresh && <Alert type="warning" showIcon
+            message={visible && row.insurance_message ? row.insurance_message : '工资依据有变化，请由可查看金额的薪资专员核对后重新试算。'} />}
           <SalaryRateExplanation value={row.salary_rate_explanation} visible={visible} />
           <AnnualPayExplanation value={row.annual_explanation} visible={visible} />
           <Table size="small" pagination={false} rowKey="key" dataSource={row.items.map((r, key) => ({ ...r, key }))} columns={[
