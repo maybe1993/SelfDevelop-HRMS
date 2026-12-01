@@ -24,7 +24,7 @@ BUSINESS_FIELDS = {'title','note','reason','effective_date','department_id','pos
                    'contract_no','contract_type','start_date','end_date','signed_date','probation_months',
                    'course_id','training_plan_id','plan_id','date'}
 WRAPPERS = {'detail','details','data','form','parameters','payload'}
-INTERNAL_KEYS = {'_request','_definition','_leave_charge','_overtime_cap_submit','_makeup_target','_makeup_result'}
+INTERNAL_KEYS = {'_request','_definition','_leave_charge','_overtime_cap_submit','_makeup_target','_makeup_result','_personnel'}
 
 
 def _base(kind):

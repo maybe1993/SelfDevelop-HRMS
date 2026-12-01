@@ -539,47 +539,32 @@ async def employee_lifecycle(
         raise Forbidden("employee:write")
     require_personnel_fields(principal, {'effective_date': payload.effective_date})
 
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     access = await employee_access(db, principal)
     emp = await access.employee(db, employee_id)
+    emp = await db.scalar(select(Employee).where(Employee.id == emp.id)
+        .with_for_update().execution_options(populate_existing=True))
 
     if payload.department_id is not None and payload.department_id != emp.department_id:
         await access.require_department(db, payload.department_id)
 
+    from app.services.personnel_approval_effects import shanghai_today
+    from app.services.personnel_changes import record_change
+    from app.api.auth import ApiError
+    if payload.action in (EVENT_CONFIRM, EVENT_TRANSFER) and payload.effective_date > shanghai_today():
+        raise ApiError('PERSONNEL_FUTURE_APPROVAL_REQUIRED',
+                       '未来日期的转正、调动请提交带有生效日期的审批，批准后到期办理；本次未修改员工档案', status=409)
     before_status = emp.status
     before_dept, before_pos = emp.department_id, emp.position_id
-
-    # 非法迁移 → 400 + 可读原因（"在职状态下不能执行转正"），不是 500
     try:
-        apply_event(
-            emp, payload.action, effective_date=payload.effective_date,
+        await record_change(db, emp, payload.action, effective_date=payload.effective_date,
             department_id=payload.department_id, position_id=payload.position_id,
-        )
-    except InvalidTransition as e:
+            reason=payload.reason, operated_by=principal.employee_id)
+    except InvalidTransition as exc:
         await db.rollback()
-        raise NotFound(e.message)
+        raise NotFound(exc.message)
 
-    db.add(
-        LifecycleEvent(
-            employee_id=emp.id, action=payload.action,
-            status_before=before_status, status_after=emp.status,
-            effective_date=payload.effective_date,
-            department_before=before_dept, department_after=emp.department_id,
-            position_before=before_pos, position_after=emp.position_id,
-            reason=payload.reason, operated_by=principal.employee_id,
-        )
-    )
-
-    if payload.action == EVENT_TRANSFER:
-        db.add(
-            TransferRecord(
-                employee_id=emp.id, effective_date=payload.effective_date,
-                department_before=before_dept, department_after=emp.department_id,
-                position_before=before_pos, position_after=emp.position_id,
-                reason=payload.reason, operated_by=principal.employee_id,
-            )
-        )
-
-    await db.flush()
     access = await _current_employee_access(request, db, principal)
     await access.employee(db, employee_id)
     # 他人调动前后的部门都须仍在范围内；本人不新增原本没有的部门限制。
@@ -1002,3 +987,112 @@ async def upsert_salary_profile(
         "configuration_token": _salary_configuration_token(employee_id, [*profiles, profile]),
         "message": "薪资档案已保存（带生效日期，历史不被覆盖）",
     }
+
+
+# ---------- 已批准的转正、调动安排 ----------
+class PersonnelEffectCancellation(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+async def _effect_access(db, principal, row, *, write=False):
+    code = 'employee:write' if write else 'employee:read'
+    if not principal.has_permission(code):
+        raise Forbidden(code)
+    require_personnel_fields(principal, {'effective_date': row.effective_date})
+    access = await employee_access(db, principal)
+    await access.employee(db, row.employee_id)
+    if write and row.business_type == 'transfer':
+        await access.require_department(db, row.target_department_id)
+    return access
+
+
+async def _effect_view(db, principal, access, row):
+    from app.models.system import Department
+    from app.services.personnel_approval_effects import shanghai_today, view
+    from app.services.field_visibility import display_value, field_mode
+    emp = await db.get(Employee, row.employee_id)
+    dept = await db.get(Department, row.target_department_id) if row.target_department_id else None
+    pos = await db.get(Position, row.target_position_id) if row.target_position_id else None
+    writable = principal.has_permission('employee:write')
+    if writable and row.business_type == 'transfer':
+        try:
+            await access.require_department(db, row.target_department_id)
+        except NotFound:
+            writable = False
+    result = view(row)
+    result['cancellation_reason'] = display_value(result['cancellation_reason'],
+        field_mode(principal, 'employee:view_other_sensitive', 'personnel'))
+    return {**result, 'employee_name': emp.name,
+            'target_department_name': dept.name if dept else None, 'target_position_name': pos.name if pos else None,
+            'can_apply': writable and row.status == 'pending' and row.effective_date <= shanghai_today(),
+            'can_cancel': writable and row.status in ('pending', 'needs_review')}
+
+
+@router.get('/hr/personnel-effects')
+async def list_personnel_effects(db: DbSession, principal: CurrentPrincipal,
+        status: str | None = Query(default=None, pattern='^(pending|applied|needs_review|cancelled)$'),
+        page: int = Query(default=1, ge=1, le=2147483647),
+        page_size: int = Query(default=20, ge=1, le=100)):
+    from app.models.personnel_effect import PersonnelApprovalEffect as Effect
+    from app.services.personnel_approval_effects import shanghai_today
+    from sqlalchemy import case
+    if not principal.has_permission('employee:read'):
+        raise Forbidden('employee:read')
+    require_personnel_fields(principal, {'effective_date': shanghai_today()})
+    access = await employee_access(db, principal)
+    predicate = [Effect.employee_id.in_(access.employee_ids())]
+    if status is not None:
+        predicate.append(Effect.status == status)
+    total = await db.scalar(select(func.count()).select_from(Effect).where(*predicate))
+    rows = (await db.scalars(select(Effect).where(*predicate).order_by(
+        case((Effect.status == 'needs_review', 0), else_=1), Effect.effective_date, Effect.id)
+        .offset((page - 1) * page_size).limit(page_size))).all()
+    return {'items': [await _effect_view(db, principal, access, row) for row in rows],
+            'total': total, 'page': page, 'page_size': page_size, 'as_of': shanghai_today().isoformat()}
+
+
+@router.post('/hr/personnel-effects/{effect_id}/apply')
+async def apply_personnel_effect(effect_id: int, request: Request, db: DbSession, principal: CurrentPrincipal):
+    from app.models.personnel_effect import PersonnelApprovalEffect
+    from app.services.personnel_approval_effects import apply_effect
+    row = await db.get(PersonnelApprovalEffect, effect_id)
+    if row is None:
+        raise NotFound('人事安排不存在或无权办理')
+    await _effect_access(db, principal, row, write=True)
+    row = await apply_effect(db, effect_id)
+    await db.flush()
+    await _current_employee_access(request, db, principal)
+    await _effect_access(db, principal, row, write=True)
+    access = await employee_access(db, principal)
+    result = await _effect_view(db, principal, access, row)
+    await db.commit()
+    return result
+
+
+@router.post('/hr/personnel-effects/{effect_id}/cancel')
+async def cancel_personnel_effect(effect_id: int, payload: PersonnelEffectCancellation,
+                                  request: Request, db: DbSession, principal: CurrentPrincipal):
+    from app.models.personnel_effect import PersonnelApprovalEffect
+    from app.models.approval import FlowInstance
+    from app.services.attendance_freshness import lock_sources
+    from app.api.auth import ApiError
+    if not payload.reason.strip():
+        raise ApiError('PERSONNEL_REASON_REQUIRED', '请填写取消原安排的原因', status=422)
+    row = await db.get(PersonnelApprovalEffect, effect_id)
+    if row is None:
+        raise NotFound('人事安排不存在或无权办理')
+    await _effect_access(db, principal, row, write=True)
+    await lock_sources(db)
+    await db.scalar(select(FlowInstance).where(FlowInstance.id == row.instance_id).with_for_update())
+    row = await db.scalar(select(PersonnelApprovalEffect).where(PersonnelApprovalEffect.id == effect_id)
+        .with_for_update().execution_options(populate_existing=True))
+    if row.status not in ('pending', 'needs_review'):
+        raise ApiError('PERSONNEL_NOT_CANCELLABLE', '这项安排已办理或已取消，不能再次取消；原审批和办理记录保留', status=409)
+    row.status, row.message = 'cancelled', '原待生效安排已取消，原审批保留；如需变更，请重新提交审批。'
+    row.cancelled_by, row.cancellation_reason = principal.user_id, payload.reason.strip()
+    await db.flush()
+    await _current_employee_access(request, db, principal)
+    access = await _effect_access(db, principal, row, write=True)
+    result = await _effect_view(db, principal, access, row)
+    await db.commit()
+    return result

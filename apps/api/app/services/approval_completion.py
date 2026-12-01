@@ -120,6 +120,9 @@ async def finish_advance(db, inst, result):
         elif inst.business_type == 'training':
             from app.services.training_reservations import confirm
             await confirm(db, inst)
+        elif inst.business_type in ('regular', 'transfer'):
+            from app.services.personnel_approval_effects import complete
+            await complete(db, inst)
     inst.status = result.finished_status or 'approved'
     inst.finished_at = datetime.now(timezone.utc)
     if inst.status == 'terminated':

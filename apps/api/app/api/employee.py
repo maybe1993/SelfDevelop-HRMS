@@ -291,6 +291,26 @@ REQUEST_TYPE_TO_BUSINESS = {
 }
 
 
+@router.get('/personnel-options')
+async def personnel_options(db: DbSession, principal: CurrentPrincipal,
+                            department_id: int | None = Query(default=None, ge=1, le=2147483647)):
+    emp = await _require_employee(db, principal)
+    if emp.status not in ('active', 'probation'):
+        raise NotFound('当前员工状态不能提交转正或调动申请')
+    from app.models.system import Department, Position
+    departments = (await db.scalars(select(Department).where(Department.status == 'active')
+        .order_by(Department.sort_no, Department.id))).all()
+    positions = []
+    if department_id is not None:
+        if department_id not in {row.id for row in departments}:
+            raise NotFound('目标部门已停用或不存在，请重新选择')
+        positions = (await db.scalars(select(Position).where(Position.status == 'active',
+            (Position.department_id == department_id) | Position.department_id.is_(None))
+            .order_by(Position.id))).all()
+    return {'departments': [{'id': row.id, 'name': row.name} for row in departments],
+            'positions': [{'id': row.id, 'name': row.name, 'department_id': row.department_id} for row in positions]}
+
+
 @router.post("/requests", status_code=201)
 async def create_request(
     payload: LeaveRequest, request: Request, db: DbSession, principal: CurrentPrincipal
@@ -368,6 +388,13 @@ async def create_request(
         await reserve(db, inst)
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
+    if inst.business_type in ('regular', 'transfer'):
+        from app.services.personnel_approval_effects import capture
+        from app.services.approval_completion import CompletionError
+        try:
+            await capture(db, inst)
+        except (CompletionError, ValueError) as exc:
+            raise ApiError('PERSONNEL_REQUEST_INVALID', str(exc), status=409) from None
     form = dict(inst.form_snapshot)
     if business_type == 'leave':
         metadata = dict(form['_request'])
@@ -490,8 +517,16 @@ async def my_request_detail(
         select(FlowNodeInstance).where(FlowNodeInstance.instance_id == instance_id)
         .order_by(FlowNodeInstance.id)
     )).scalars().all()
+    personnel_effect = None
+    if inst.business_type in ('regular', 'transfer'):
+        from app.models.personnel_effect import PersonnelApprovalEffect
+        from app.services.personnel_approval_effects import view
+        effect = await db.scalar(select(PersonnelApprovalEffect).where(PersonnelApprovalEffect.instance_id == inst.id))
+        if effect is not None:
+            personnel_effect = view(effect)
     return {
         "instance_id": inst.id, "business_type": inst.business_type,
+        **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer') else {}),
         "status": inst.status,
         "reject_strategy": inst.reject_strategy,
         "action_count": inst.action_count,
@@ -879,6 +914,13 @@ async def resubmit_request(
     inst.form_snapshot = normalized
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
+    if inst.business_type in ('regular', 'transfer'):
+        from app.services.personnel_approval_effects import capture
+        from app.services.approval_completion import CompletionError
+        try:
+            await capture(db, inst)
+        except (CompletionError, ValueError) as exc:
+            raise ApiError('PERSONNEL_REQUEST_INVALID', str(exc), status=409) from None
     normalized = dict(inst.form_snapshot)
     metadata = dict(normalized['_request'])
     business = {k: v for k, v in normalized.items() if k not in RESERVED and not k.startswith('_')}
