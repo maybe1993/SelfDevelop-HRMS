@@ -1,0 +1,24 @@
+{
+  "status": "NEEDS-FIX",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 1,
+  "candidate": "4fff6ec4bec268bdfd8c200884a002595996d7c2",
+  "baseline": "93b18902140edd5b2e465158530cb7d07e469f90",
+  "image": "sha256:6635e7611f058516e9369f66b508dd9be9d9be067e56bb0e4b31ae15b793b35b",
+  "deployment_files": 605,
+  "application_image_files_checked": 319,
+  "reviewed_code_diffs": 8,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_flexible_shift_workflows.py"
+  ],
+  "mode_results": [
+    "1 failed, 6 passed"
+  ],
+  "affected_cases": [
+    "tests/test_flexible_shift_workflows.py::test_late_extra_device_card_cannot_move_the_accepted_arrival_or_excuse_lateness"
+  ],
+  "log_sha256": "217ae97f61bd8fc589d676a21d4c00b0839ade06743e149d5403ffd5a861157c",
+  "cleanup_script_exit": 1
+}

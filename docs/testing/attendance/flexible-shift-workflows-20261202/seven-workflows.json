@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 0,
+  "candidate": "4415e5c6ed03eebfe2ad8f79453ad516f5f0346a",
+  "baseline": "4fff6ec4bec268bdfd8c200884a002595996d7c2",
+  "image": "sha256:6e4d258bf47b1a17b92694adccadf24f15a6cdffaf225327cd956562119df864",
+  "deployment_files": 605,
+  "application_image_files_checked": 319,
+  "reviewed_code_diffs": 1,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_flexible_shift_workflows.py"
+  ],
+  "mode_results": [
+    "7 passed",
+    "7 passed"
+  ],
+  "affected_cases": [],
+  "log_sha256": "86541ffe66e306df4bf50fe42e37a9a206439d83e504eaa29c0a5144a60ea192",
+  "cleanup_script_exit": 0
+}
