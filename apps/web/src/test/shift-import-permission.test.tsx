@@ -72,3 +72,20 @@ it.each(['成功','失败'] as const)('旧导入前检查%s不恢复新账号的
  const r=render(view('import',importer));upload();fireEvent.click(await screen.findByTestId('run-precheck'));await waitFor(()=>expect(attendanceImportApi.precheck).toHaveBeenCalledTimes(1));r.rerender(view('import',reader));r.rerender(view('import',importer))
  await act(async()=>{if(kind==='成功')resolve(report);else reject(new Error('旧导入前检查失败'))});expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(screen.queryByTestId('confirm-import')).not.toBeInTheDocument();expect(screen.queryByText('旧导入前检查失败')).not.toBeInTheDocument();expect(attendanceImportApi.commit).not.toHaveBeenCalled()
 })
+
+it('人事可以设置允许延后到岗的分钟数，午休时刻照常', async () => {
+  render(view('shift',writer))
+  fireEvent.click(await screen.findByRole('button',{name:/新增班次/}))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText('班次编码'),{target:{value:'FLEX-DEMO'}})
+  fireEvent.change(dialog.getByLabelText('班次名称'),{target:{value:'弹性白班'}})
+  fireEvent.mouseDown(dialog.getByLabelText('班次类型'))
+  fireEvent.click(await screen.findByText('弹性班次',{selector:'.ant-select-item-option-content'}))
+  const minutes=dialog.getByRole('spinbutton',{name:'允许延后到岗'})
+  fireEvent.change(minutes,{target:{value:'60'}})
+  expect(dialog.getByText(/午休时间照常/)).toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button',{name:/创\s*建/}))
+  await waitFor(()=>expect(schedulingApi.createShift).toHaveBeenCalledWith(expect.objectContaining({
+    shift_kind:'flexible',flexible_minutes:60,break_start_minute:720,break_end_minute:780,
+  })))
+})
