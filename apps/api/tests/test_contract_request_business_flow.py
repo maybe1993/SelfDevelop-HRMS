@@ -239,7 +239,8 @@ async def test_unapproved_contract_does_not_change_terms(contract_case, end):
 
 
 @pytest.mark.asyncio
-async def test_legacy_free_text_contract_request_stays_readable_and_leaves_contract_untouched(contract_case):
+@pytest.mark.parametrize('private_remark', [False, True], ids=['only-known-fields', 'old-unconfirmed-remark'])
+async def test_legacy_free_text_contract_request_stays_readable_and_leaves_contract_untouched(contract_case, private_remark):
     s = contract_case
     await direct_contract(s, s.people[0])
     before = await stored_contracts(s)
@@ -247,10 +248,13 @@ async def test_legacy_free_text_contract_request_stays_readable_and_leaves_contr
     key = 'legacy-contract-' + uuid4().hex
     async with s.factory() as db:
         template = await db.get(FlowTemplate, s.contract_template)
+        old_form = {'title': '原合同事项', 'note': '历史自由填写',
+                    'applicant_employee_id': s.people[0], 'applicant_name': s.tf_applicant_name}
+        if private_remark:
+            old_form['remark'] = '未经核实的旧事项说明'
         instance = FlowInstance(business_type='contract', business_id=key, template_version_id=template.current_version_id,
             applicant_id=s.uid, status='pending', current_node_key='review', idempotency_key=key,
-            form_snapshot={'title': '原合同事项', 'note': '历史自由填写',
-                           'applicant_employee_id': s.people[0], 'applicant_name': s.tf_applicant_name})
+            form_snapshot=old_form)
         db.add(instance)
         await db.flush()
         iid = instance.id
@@ -259,8 +263,16 @@ async def test_legacy_free_text_contract_request_stays_readable_and_leaves_contr
         await db.commit()
     initial = await read_request(s, iid)
     assert initial['form']['note'] == '历史自由填写' and initial['contract_effect'] is None
-    node = await assigned_node(s, iid)
-    assert (await handle(s, node)).status_code == 409
+    if private_remark:
+        assert initial['form']['remark'] == old_form['remark']
+        todo = await s.tf_reviewer.get('/api/v1/my/todo')
+        assert todo.status_code == 200
+        assigned = next(row for row in todo.json() if row['instance_id'] == iid)
+        assert 'remark' not in assigned['form'] and old_form['remark'] not in str(assigned)
+        assert assigned['can_act'] is False and assigned['content_hidden']
+    else:
+        node = await assigned_node(s, iid)
+        assert (await handle(s, node)).status_code == 409
     assert (await read_request(s, iid))['status'] == 'pending'
     same(await stored_contracts(s), before)
 
