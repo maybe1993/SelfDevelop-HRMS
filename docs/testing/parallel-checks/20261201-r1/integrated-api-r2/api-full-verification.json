@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "candidate": "parallel-access-5eabae5-20261201-r2",
+  "image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2606,
+    2606
+  ],
+  "source_files": 598,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_recovery_integration": true,
+  "log_sha256": "71d8213e29f9be6e599ea6100b2dbadef6dd04cf9dcdc0baeb83c41af5edd585"
+}
