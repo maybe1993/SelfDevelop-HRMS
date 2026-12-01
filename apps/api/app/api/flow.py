@@ -457,7 +457,7 @@ async def terminate_instance(
         raise NotFound("审批实例不存在或无权访问")
     if inst.status != "pending":
         raise NotFound("该实例已结束，无需终止")
-    require_approval_contents(principal, inst.business_type, inst.form_snapshot)
+    require_approval_contents(principal, inst.business_type, inst.form_snapshot, instance_id=inst.id)
     now = datetime.now(timezone.utc)
     inst.status = "terminated"
     inst.finished_at = now
@@ -486,7 +486,7 @@ async def terminate_instance(
         .execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None:
         raise NotFound("审批实例不存在或无权访问")
-    require_approval_contents(principal, inst.business_type, inst.form_snapshot)
+    require_approval_contents(principal, inst.business_type, inst.form_snapshot, instance_id=inst.id)
     await db.commit()
     return {"instance_id": inst.id, "status": inst.status,
             "message": "审批实例已终止。"}

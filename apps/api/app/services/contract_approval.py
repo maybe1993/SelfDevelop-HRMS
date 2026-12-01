@@ -84,14 +84,14 @@ async def _owner(db, inst, employee_id):
         raise CompletionError('申请员工或账号状态已变，请联系 HR 核对后再办理。')
 
 
-async def _source(db, employee_id, detail):
+async def _source(db, employee_id, detail, *, submitting=False):
     if detail['contract_action'] == 'sign':
         return None
     row = await locked_contract(db, detail['contract_id'], employee_id)
     if row is None:
         raise CompletionError('没有找到本人的这份合同，请重新选择。')
     if contract_version(row) != detail['expected_contract_version']:
-        raise CompletionError(STALE)
+        raise CompletionError('原合同已变更，请刷新合同清单，核对最新条款后重新提交。' if submitting else STALE)
     return row
 
 
@@ -153,7 +153,7 @@ async def capture(db, inst):
     proof = _identity(inst, digest)
     owner = proof['employee_id']
     await _owner(db, inst, owner)
-    row = await _source(db, owner, detail)
+    row = await _source(db, owner, detail, submitting=True)
     proposed = _prospective(owner, row, detail)
     if detail['contract_action'] in ('sign', 'renew'):
         await ensure_number_available(db, proposed.contract_no)
@@ -170,6 +170,16 @@ def verified_proof(instance_id, form):
     if not isinstance(signature, str) or proof.get('instance_id') != instance_id:
         return None
     if not hmac.compare_digest(signature, _signature(b'contract-request-v1', proof)):
+        return None
+    meta = form.get('_request')
+    if not isinstance(meta, dict) or meta.get('owner_employee_id') != proof.get('employee_id') or meta.get('source_id') != proof.get('source_id'):
+        return None
+    business = {k:v for k,v in form.items() if k not in RESERVED and not k.startswith('_')}
+    try:
+        detail = normalize_detail('contract', business)
+    except ValueError:
+        return None
+    if payload_hash('contract', form.get('title'), detail, form.get('applicant_employee_id')) != proof.get('payload_hash'):
         return None
     return {**proof, 'signature': signature}
 

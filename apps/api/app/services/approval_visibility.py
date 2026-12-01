@@ -49,12 +49,17 @@ def _field(key, kind, known):
     return None, 'text'
 
 
-def _project(kind, form, principal):
+def _project(kind, form, principal, *, instance_id=None):
     if not isinstance(form, dict):
         return {}, False, {OTHER}, {OTHER}, 1
     modes = {code:field_mode(principal, code, 'approval') for code in APPROVAL_CODES}
     all_visible = all(mode == 'visible' for mode in modes.values())
     known = set(SCHEMAS[kind].model_fields) if kind in SCHEMAS else set()
+    if kind == 'contract':
+        from app.services.contract_approval import verified_proof
+        if not verified_proof(instance_id, form):
+            # 旧合同申请可自由填写；未经核对的旧备注仍沿用原来的严格显示范围。
+            known = set()
     if kind == 'business_trip':
         known.update(TimedTripDetail.model_fields)
     required = {_base(kind)}
@@ -116,7 +121,8 @@ def _project(kind, form, principal):
 def approval_row_view(row, principal, *, assigned=False):
     result = deepcopy(row)
     malformed = not isinstance(row.get('form'),dict)
-    form, readable, hidden, _, unregistered = _project(row['business_type'],row.get('form'),principal)
+    form, readable, hidden, _, unregistered = _project(row['business_type'],row.get('form'),principal,
+        instance_id=row.get('instance_id', row.get('id')))
     if row['business_type'] == 'contract':
         from app.services.contract_approval import verified_proof
         form.pop('_contract', None)
@@ -146,11 +152,11 @@ def approval_row_view(row, principal, *, assigned=False):
     return result
 
 
-def require_approval_contents(principal, kind, form):
+def require_approval_contents(principal, kind, form, *, instance_id=None):
     from app.api.deps import Forbidden, NotFound
     if not isinstance(form,dict):
         raise NotFound('申请内容格式不完整，请先由HR核对原单。')
-    _, readable, _, missing, _ = _project(kind,form,principal)
+    _, readable, _, missing, _ = _project(kind,form,principal,instance_id=instance_id)
     if not readable:
         code = sorted(missing or {OTHER})[0]
         raise Forbidden(code,'申请中需要核对的内容当前不能完整查看，请联系管理员调整角色设置后再处理。')

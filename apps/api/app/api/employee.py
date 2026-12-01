@@ -668,7 +668,7 @@ async def act_on_todo(
         raise NotFound("该申请不在待审批状态")
     if node.status != "pending":
         raise NotFound("该待办已被处理")
-    require_approval_contents(principal, inst.business_type, inst.form_snapshot)
+    require_approval_contents(principal, inst.business_type, inst.form_snapshot, instance_id=inst.id)
 
     if not can_transition(inst.status, payload.action):
         raise NotFound(
