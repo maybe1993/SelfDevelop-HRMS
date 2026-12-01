@@ -4,6 +4,12 @@ set -euo pipefail
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/hrms}"
 cd "$DEPLOY_DIR"
 : "${API_IMAGE:?请指定待验证的 API_IMAGE；不再默认使用 latest}"
+# 可在带公开报告的发布检查中，同时核对既有报告是否完整。
+if [[ -n "${CHECK_ARCHIVE_DIR:-}" || -n "${CHECK_ARCHIVE_SHA256:-}" ]]; then
+  : "${CHECK_ARCHIVE_DIR:?请指定要核对的报告目录}"
+  : "${CHECK_ARCHIVE_SHA256:?请从已确认的代码版本指定清单核对码}"
+  python3 "$DEPLOY_DIR/infra/scripts/verify-check-archive.py" "$CHECK_ARCHIVE_DIR" --expected-sha256 "$CHECK_ARCHIVE_SHA256"
+fi
 api_image=$(docker image inspect "$API_IMAGE" --format '{{.Id}}')
 pg_image="${POSTGRES_IMAGE:-$(docker inspect hrms-postgres-1 --format '{{.Image}}')}"
 redis_image="${REDIS_IMAGE:-$(docker inspect hrms-redis-1 --format '{{.Image}}')}"

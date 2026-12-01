@@ -1,0 +1,38 @@
+{
+  "status": "PASS",
+  "scope": "ANNUAL_OPENING_NATIVE_ORIGINAL_SOURCES_AND_CONFIRMATION_ADAPTER",
+  "candidate": "parallel-rule-role-f02f45f-20261201-r25",
+  "image": "sha256:258d86b97e3ec404b904d6a02835ac224f408c9c518cbc45e2fede44c2528057",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    78,
+    78
+  ],
+  "files": [
+    "test_annual_opening_native_sources.py",
+    "test_annual_opening_source_adapter.py",
+    "test_annual_opening_source_review.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 680,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "f02f45f431e9733c0645a494675a90e4102ba4a3",
+  "log_sha256": "fc2aa372682f6ecc2f3e721620876a11260b207606b88b87172810c8fddb2015"
+}
