@@ -1,0 +1,12 @@
+{
+  "run": "fresh-demo-0065-to-0072-20261202-r1",
+  "status": "NEEDS-FIX",
+  "step": "核对当前0065实操容器及候选镜像来源",
+  "error_type": "NameError",
+  "reason": "检查脚本引用了未载入的迁移摘要清单，在读取业务资料和备份之前退出。",
+  "backup_created": false,
+  "copy_upgraded": false,
+  "temporary_resources_cleaned": true,
+  "source_rows_compared": false,
+  "first_script_sha256": "35bf0f5201d9460bf2b6cf345a4f3921a8cc6c8efd347c6a492230b64e8f33aa"
+}
