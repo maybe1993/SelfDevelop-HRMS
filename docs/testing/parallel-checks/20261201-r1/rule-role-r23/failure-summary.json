@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "OVERTIME_ROLE_AND_PORTAL_TARGETED",
+  "candidate": "parallel-rule-role-5b12df3-20261201-r23",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_annual_opening_native_sources.py::test_adjustments_are_separate_original_records_and_do_not_reduce_gross_annual_sources"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "85",
+      "passed"
+    ]
+  ],
+  "log_sha256": "6a6314dd995648e3f61e43c0170b7ac828f73a5f4a00891c2c6bbd94ed732ae8"
+}

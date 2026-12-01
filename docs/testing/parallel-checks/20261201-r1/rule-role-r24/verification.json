@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "scope": "OVERTIME_RULE_ROLE_AND_EMPLOYEE_TRAINING_FLOW_NORMAL_READS",
+  "candidate": "parallel-rule-role-efc67a5-20261201-r24",
+  "image": "sha256:3635b9cebae721bf9d3494ef61d46b9d954930255858e52898494ea7b95ecf0c",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    86,
+    86
+  ],
+  "files": [
+    "test_overtime_rule_management_role.py",
+    "test_rule_versions.py",
+    "test_overtime_execution.py",
+    "test_company_attendance_scope.py",
+    "test_employee_training_flow_real_get_matrix.py",
+    "test_read_role_scope_matrix.py",
+    "test_annual_opening_native_sources.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 678,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "efc67a520e6c01bd60b52bcf2af0061a3697f506",
+  "log_sha256": "4cfaf7a66b9d8b3b4cce8238cc5b2897aead5f582f49ecf8a90302c8fd3c7fe7"
+}

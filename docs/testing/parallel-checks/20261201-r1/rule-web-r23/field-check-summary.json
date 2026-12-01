@@ -1,0 +1,15 @@
+{
+  "scope": "ORIGINAL_ROLE_WEB_R23_AND_FIELD_DIAGNOSTICS",
+  "test_exit": 1,
+  "passed": 36,
+  "failed": 1,
+  "full_check": false,
+  "original_log_sha256": "6d19bc9b97e8fcc62f636f2dc8c7296f86dd0ed0b7bbb3c1b1f5433daf4a595a",
+  "single_unchanged_test_exit": 1,
+  "original_assert_line": 85,
+  "diagnostic_error_text_seen": true,
+  "requests_sent_without_scope": 0,
+  "longer_field_wait_test_exit": 1,
+  "original_diagnostic_sha256": "55921f09f346965eb885cf79f31a9a44f664f97db3f48f284ee4fe289875ee8a",
+  "field_diagnostic_sha256": "a5e1c004344c079b94925c4dfb744327638e49590e460c071e74339288e69287"
+}
