@@ -208,15 +208,20 @@ function EmployeeDetailDrawer({
             {detail.lifecycle.length === 0 && (
               <Descriptions.Item label="暂无记录">—</Descriptions.Item>
             )}
-            {detail.lifecycle.map((ev, i) => (
-              <Descriptions.Item key={i} label={ev.effective_date}>
-                <Space>
-                  <Tag>{ACTION_META[ev.action as LifecycleAction]?.text ?? ev.action}</Tag>
-                  <Text>→ {STATUS_META[ev.status_after]?.text ?? ev.status_after}</Text>
+            {detail.lifecycle.map((ev, i) => {
+              const departure = ev.action === 'schedule_resign' || ev.action === 'resign'
+              const actionText = ev.action === 'schedule_resign' ? '已登记离职安排' : ACTION_META[ev.action as LifecycleAction]?.text ?? '其他人事变动'
+              return <Descriptions.Item key={i} label={departure ? actionText : ev.effective_date}>
+                <Space wrap>
+                  {departure ? <>
+                    <Text>最后工作日期：{canDates ? resignationDateText(ev.effective_date) : '已隐藏'}</Text>
+                    <Text>最后计薪日期：{canDates ? resignationDateText(ev.last_pay_date) : '已隐藏'}</Text>
+                  </> : <Tag>{actionText}</Tag>}
+                  <Text>办理后状态：{STATUS_META[ev.status_after]?.text ?? '待 HR 核对'}</Text>
                   {ev.reason && <Text type="secondary">{ev.reason}</Text>}
                 </Space>
               </Descriptions.Item>
-            ))}
+            })}
           </Descriptions>
         </Space>
       )}

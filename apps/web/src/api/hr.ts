@@ -55,7 +55,7 @@ export interface EmployeeDetail extends RosterItem {
   }[]
   lifecycle: {
     action: string; status_after: string
-    effective_date: string; reason: string | null
+    effective_date: string; last_pay_date?: string | null; reason: string | null
   }[]
 }
 

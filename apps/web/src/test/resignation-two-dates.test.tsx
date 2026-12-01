@@ -79,7 +79,7 @@ it('员工从我的申请打开待批离职单，回看分别填写的未来日�
   render(wrap(<PortalPage user={who()} />)); fireEvent.click(await screen.findByRole('tab', { name: '我的申请' }))
   fireEvent.click(await screen.findByRole('button', { name: '查看离职安排' }))
   await screen.findByText('最后工作日期：2026-12-20'); expect(screen.getByText('最后计薪日期：2026-12-31')).toBeInTheDocument()
-  expect(screen.getByText(/此后的工资明细由HR提供/)).toBeInTheDocument(); expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
+  expect(screen.getByText(/工资按员工原工资方案算到最后计薪日当天。最后计薪日的次日，原账号停用，工资明细由 HR 提供/)).toBeInTheDocument(); expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
 })
 
 it('本人办理记录缺最后计薪日期时明确显示未记录，不回落到其他日期', async () => {
@@ -152,4 +152,25 @@ it('人事日期隐藏时两日期保持隐藏，不提供直接离职操作', a
   await screen.findByText('合成离职员工')
   expect(screen.queryByText('2026-12-31')).not.toBeInTheDocument(); expect(screen.queryByText('2026-12-20')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^离\s*职$/ })).not.toBeInTheDocument(); expect(hrApi.lifecycle).not.toHaveBeenCalled()
+})
+
+it.each([true, false])('人事变动记录分清离职登记和实际离职，并按查看权限显示原记录日期 %s', async (dates) => {
+  const original = roster({ leave_date: '2026-12-20', last_pay_date: '2026-12-31' })
+  vi.spyOn(hrApi, 'employeeDetail').mockResolvedValue({
+    ...original, profile: {}, contracts: [], lifecycle: [
+      { action: 'schedule_resign', effective_date: '2026-12-20', last_pay_date: '2026-12-31', status_after: 'active', reason: null },
+      { action: 'resign', effective_date: '2024-11-06', last_pay_date: null, status_after: 'left', reason: null },
+    ],
+  } as EmployeeDetail)
+  render(wrap(<HrRosterPage user={who(['employee:read'], dates)} />))
+  const row = (await screen.findByText('合成离职员工')).closest('tr')!
+  fireEvent.click(within(row).getByRole('button', { name: /详情/ }))
+  const planned = (await screen.findByText('已登记离职安排')).closest('tr')!
+  expect(within(planned).getByText('办理后状态：在职')).toBeInTheDocument()
+  expect(within(planned).getByText('最后工作日期：' + (dates ? '2026-12-20' : '已隐藏'))).toBeInTheDocument()
+  expect(within(planned).getByText('最后计薪日期：' + (dates ? '2026-12-31' : '已隐藏'))).toBeInTheDocument()
+  const old = screen.getByText('办理后状态：已离职').closest('tr')!
+  expect(within(old).getByText('离职')).toBeInTheDocument()
+  expect(within(old).getByText('最后计薪日期：' + (dates ? '未记录，请由HR核对' : '已隐藏'))).toBeInTheDocument()
+  expect(screen.queryByText('schedule_resign')).not.toBeInTheDocument()
 })
