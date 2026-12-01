@@ -1331,7 +1331,7 @@ async def list_overtime_rules(db: DbSession, principal: CurrentPrincipal) -> lis
 
 @router.post("/attendance/overtime-rules", status_code=201, response_model=dict)
 async def create_overtime_rule(
-    payload: OvertimeRuleIn, db: DbSession, principal: CurrentPrincipal,
+    payload: OvertimeRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
@@ -1350,13 +1350,14 @@ async def create_overtime_rule(
     )
     _apply_ot_v2(row, payload)
     db.add(row)
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已创建。"}
 
 
 @router.put("/attendance/overtime-rules/{rule_id}", response_model=dict)
 async def update_overtime_rule(
-    rule_id: int, payload: OvertimeRuleIn, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, payload: OvertimeRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
@@ -1381,13 +1382,14 @@ async def update_overtime_rule(
     row.max_minutes_per_month = payload.max_minutes_per_month
     row.remark = payload.remark
     _apply_ot_v2(row, payload)
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已保存。"}
 
 
 @router.delete("/attendance/overtime-rules/{rule_id}", response_model=dict)
 async def disable_overtime_rule(
-    rule_id: int, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
@@ -1395,13 +1397,14 @@ async def disable_overtime_rule(
     if row is None:
         raise NotFound("加班规则不存在")
     row.status = "disabled"
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"message": f"加班规则「{row.name}」已停用。"}
 
 
 @router.post("/attendance/overtime-rules/{rule_id}/enable", response_model=dict)
 async def enable_overtime_rule(
-    rule_id: int, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """重新启用已停用的加班规则（W16：停用规则此前无法恢复/编辑）。"""
     if not principal.has_permission("attendance:write"):
@@ -1410,8 +1413,10 @@ async def enable_overtime_rule(
     if row is None:
         raise NotFound("加班规则不存在")
     if row.status == "active":
+        await _recheck_schedule_access(request, db, principal, [])
         return {"id": row.id, "message": f"加班规则「{row.name}」已是启用状态，本次未重复处理。", "idempotent": True}
     row.status = "active"
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已启用。", "idempotent": False}
 

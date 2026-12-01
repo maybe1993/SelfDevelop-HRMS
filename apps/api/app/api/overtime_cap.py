@@ -1,11 +1,11 @@
 """周期加班申请上限的核对、保存版本与明确启停。"""
 from datetime import date
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel,Field,StrictInt
 from sqlalchemy import select,func
 from app.api.auth import ApiError
 from app.api.deps import DbSession,CurrentPrincipal,NotFound
-from app.api.rule_versions import require_manager
+from app.api.rule_versions import require_manager, _recheck_manager_write
 from app.api.overtime_cap_preview import PreviewIn,preview as source_preview
 from app.models.overtime_cap import OvertimeCapVersion,OvertimeCapEvent
 from app.models.attendance import ScheduleCompliance,AttendancePeriod
@@ -64,7 +64,7 @@ class CreateIn(PreviewIn):
 
 
 @router.post('',status_code=201)
-async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
+async def create(payload:CreateIn,request:Request,db:DbSession,principal:CurrentPrincipal):
  result=await preview(PreviewIn(**payload.model_dump(exclude={'expected_review_digest'})),db,principal)
  if result['review_digest']!=payload.expected_review_digest:raise NotFound('核对后资料已变化，请重新生成预览；版本未保存')
  source=await db.get(ScheduleCompliance,payload.source_id,populate_existing=True)
@@ -77,7 +77,9 @@ async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
  version=1+(await db.scalar(select(func.max(OvertimeCapVersion.version)).where(OvertimeCapVersion.source_id==source.id)) or 0)
  row=OvertimeCapVersion(source_id=source.id,version=version,start_date=payload.start_date,end_date=payload.end_date,
    employee_ids=ids,snapshot=value,digest=digest(value),created_by=principal.user_id)
- db.add(row);await db.commit();return out(row,[])
+ db.add(row)
+ await _recheck_manager_write(request,db,principal)
+ await db.commit();return out(row,[])
 
 
 @router.post('/{version_id}/preview')
@@ -96,13 +98,15 @@ class ActionIn(BaseModel):
 
 
 @router.post('/{version_id}/action')
-async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentPrincipal):
+async def action(version_id:int,payload:ActionIn,request:Request,db:DbSession,principal:CurrentPrincipal):
  await require_manager(db,principal);await lock_sources(db)
  if not payload.reason.strip():raise NotFound('请填写启停原因')
  row=await db.get(OvertimeCapVersion,version_id,populate_existing=True)
  if row is None:raise NotFound('加班上限版本不存在')
  events=(await db.scalars(select(OvertimeCapEvent).where(OvertimeCapEvent.version_id==row.id).order_by(OvertimeCapEvent.id))).all()
- if events and events[-1].action==payload.action:return out(row,events)
+ if events and events[-1].action==payload.action:
+  await _recheck_manager_write(request,db,principal)
+  return out(row,events)
  if (events[-1].id if events else 0)!=payload.expected_event_id:raise ApiError('OVERTIME_CAP_VERSION_CHANGED','上限版本启停已变化，请刷新；本次未保存',409)
  if payload.action=='enabled':
   try:
@@ -115,4 +119,6 @@ async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentP
     if set(row.employee_ids)&set(other.employee_ids):raise ValueError('同一员工和日期已有加班上限版本，请先停止原版本；本次未启用')
   except (ValueError,TypeError,KeyError) as exc:raise NotFound(str(exc))
  event=OvertimeCapEvent(version_id=row.id,action=payload.action,actor_id=principal.user_id,reason=payload.reason.strip())
- db.add(event);await db.commit();return out(row,events+[event])
+ db.add(event)
+ await _recheck_manager_write(request,db,principal)
+ await db.commit();return out(row,events+[event])
