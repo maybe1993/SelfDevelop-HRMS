@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "image": "sha256:0292f2ebd3e67950d2bf0a4e8918f8d6ee9fa6e5efb6b37eae76d5a91ca76770",
+  "probe_sha256": "e64c01a6200affd1ad37e460ed94265c2c6d3cdb36e5152fb5c7e0be2845f6e2",
+  "old_version": "0069_insurance_monthly_changes",
+  "new_version": "0070_payroll_insurance_basis",
+  "original_business_tables": 127,
+  "original_business_rows": 18,
+  "locked_and_draft_payroll_details": 2,
+  "old_basis_is_null": true,
+  "original_columns_and_rows_equal": true,
+  "synthetic_tax_ledgers": 1,
+  "synthetic_pay_lines": 2,
+  "containers_cleared": true,
+  "network_cleared": true
+}

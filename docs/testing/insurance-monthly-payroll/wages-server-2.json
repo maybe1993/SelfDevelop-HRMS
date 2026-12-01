@@ -1,0 +1,62 @@
+{
+  "status": "PASS",
+  "scope": "INSURANCE_MONTHLY_REAL_PAYROLL_DUPLICATE_SAFE",
+  "candidate": "parallel-payroll-check-f681df6-20261201-insurance-monthly-wages-r2",
+  "image": "sha256:0292f2ebd3e67950d2bf0a4e8918f8d6ee9fa6e5efb6b37eae76d5a91ca76770",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    29,
+    29
+  ],
+  "files": [
+    "test_insurance_payroll_months.py",
+    "test_payroll_transactions.py",
+    "test_annual_payroll_api.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 805,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "f681df6dd9fb327c5fc17c5bd52a81c7829fdfa3",
+  "log_sha256": "748cbdd1be0b8702d5748736110045991277d10ff646040f4c0bbbab686b35c4"
+}
