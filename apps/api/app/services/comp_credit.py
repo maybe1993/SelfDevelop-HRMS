@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.models.attendance import LeaveType
 from app.models.comp_credit import OvertimeLeaveCredit as Credit
+from app.services.comp_expiry_policy import expiry_date as credit_expiry
 
 
 LEGACY_APPLICATION = '旧调休申请只有日期和小时数。请在员工中心重新选择“调休”，填写假别和起止时间。'
@@ -121,7 +122,7 @@ async def sync_daily_credits(db, results, actor_id):
         totals[quota.id] += change
         affected[quota.id] = quota
         expires = (before.expires_on if before and (not desired or before.quota_id == quota.id)
-                   else expiry_date(day, active.expiry_months))
+                   else credit_expiry(active, day))
         records.append(Credit(expires_on=expires, employee_id=employee_id, work_date=day, previous_id=before.id if before else None,
                               quota_id=quota.id, credited_minutes=desired, change_minutes=change,
                               overtime_basis=basis, actor_id=actor_id))
