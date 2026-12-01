@@ -2,6 +2,7 @@
 from decimal import Decimal
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import select
 
 from app.models.insurance import EmployeeInsurance
@@ -13,11 +14,24 @@ from tests.test_insurance_piecework_visibility import role_login
 PATH = '/api/v1/my/insurance'
 
 
+@pytest_asyncio.fixture
+async def self_read_account(payroll_transactions):
+    s = payroll_transactions
+    account = await s.a.get(f'/api/v1/rbac/users?user_id={s.uid}')
+    assert account.status_code == 200
+    original = account.json()['items'][0]['employee_id']
+    assert (await patch_user(s.a, s.uid, {'employee_id': s.eid})).status_code == 200
+    try:
+        yield s
+    finally:
+        restore = {'clear_employee': True} if original is None else {'employee_id': original}
+        assert (await patch_user(s.a, s.uid, restore)).status_code == 200
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize('manager', [False, True])
-async def test_employee_self_view_is_bound_to_current_person_and_month(payroll_transactions, manager):
-    s = payroll_transactions
-    assert (await patch_user(s.a, s.uid, {'employee_id': s.eid})).status_code == 200
+async def test_employee_self_view_is_bound_to_current_person_and_month(self_read_account, manager):
+    s = self_read_account
     assert (await patch_role(s.a, s.rid, {'data_scope_type': 'company' if manager else 'self'})).status_code == 200
     reader = await role_login(s, ['portal:access', 'insurance:read'] if manager else ['portal:access'], {})
     data = await reader.get(PATH, params={'period': '2026-11'})
@@ -37,9 +51,8 @@ async def test_employee_self_view_is_bound_to_current_person_and_month(payroll_t
 
 
 @pytest.mark.asyncio
-async def test_employee_insurance_exclusive_end_and_period_checks(payroll_transactions):
-    s = payroll_transactions
-    assert (await patch_user(s.a, s.uid, {'employee_id': s.eid})).status_code == 200
+async def test_employee_insurance_exclusive_end_and_period_checks(self_read_account):
+    s = self_read_account
     async with s.factory() as db:
         enrollment = await db.scalar(select(EmployeeInsurance.id).where(EmployeeInsurance.employee_id == s.eid))
     ended = await s.a.post(f'/api/v1/insurance/enrollments/{enrollment}/close', params={'effective_to': '2026-12-31'})
