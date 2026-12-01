@@ -91,6 +91,8 @@ async def sample(monkeypatch):
                         field_visibility=policy_pairs(legacy_policy(PERMISSIONS)))
     app.dependency_overrides[get_current_principal] = lambda: current
     client = AsyncClient(transport=ASGITransport(app=app), base_url='https://scope.test', headers={'Origin': 'https://scope.test'})
+    from tests.trusted_attendance_client import install_trusted_attendance_requests
+    install_trusted_attendance_requests(client, monkeypatch, app.dependency_overrides[get_current_principal])
 
     def set_scope(scope, custom=(), own=True, superuser=False, permissions=PERMISSIONS):
         nonlocal current
