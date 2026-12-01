@@ -1,0 +1,74 @@
+{
+  "scope": "ISOLATED_0074_SAFARI_FIXTURE_ONLY",
+  "seed": {
+    "status": "PASS",
+    "employees": [
+      "PER74-A",
+      "PER74-X"
+    ],
+    "scheme": "演示跨月工资和离职尾款",
+    "original_accounts_used": false
+  },
+  "readback": {
+    "status": "PASS",
+    "daily_rows": 68,
+    "flexible_actual_late_early": {
+      "2026-10-22": [
+        480,
+        30,
+        0
+      ],
+      "2026-10-23": [
+        450,
+        30,
+        30
+      ]
+    },
+    "confirmed_overtime_days": [
+      "2026-10-26",
+      "2026-11-16",
+      "2026-11-26",
+      "2026-11-30"
+    ],
+    "weekend_records_with_rest_overtime": 17,
+    "salary_input_check": [
+      {
+        "employee_no": "PER74-A",
+        "month": "2026-11",
+        "base": "8700.00",
+        "workday_overtime": "0.00",
+        "gross": "8700.00"
+      },
+      {
+        "employee_no": "PER74-X",
+        "month": "2026-11",
+        "base": "11506.45",
+        "workday_overtime": "225.00",
+        "gross": "11731.45"
+      },
+      {
+        "employee_no": "PER74-X",
+        "month": "2026-12",
+        "base": "3200.00",
+        "workday_overtime": "375.00",
+        "gross": "3575.00"
+      }
+    ],
+    "no_missing_punches": true,
+    "new_account_final_role": "本人",
+    "salary_tasks_created": false
+  },
+  "initial_tests": [
+    {
+      "stage": "validate_database",
+      "result": "STOPPED_BEFORE_WRITES",
+      "reason": "ADDRESS_INCLUDED_PREFIX_LENGTH"
+    },
+    {
+      "stage": "read_daily_rows",
+      "result": "ASSERTION_FAILED",
+      "reason": "LIVE_DEMO_CALENDAR_MARKS_WORKED_WEEKENDS_AS_REST_OVERTIME"
+    }
+  ],
+  "safari_completed_in_this_check": false
+}
