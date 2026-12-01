@@ -1,0 +1,29 @@
+{
+  "status": "PASS_SCOPED",
+  "scope": "ACCOUNT_CANCEL_REOPEN_DIAGNOSTICS",
+  "builder": "sha256:27a14e6cc19bd426c1a9e4f6b9dc7a32c7ce64247855ccb91ebcc4734f5d4ab4",
+  "original_full_case_result": "TIMEOUT",
+  "original_case_ms": 228440,
+  "original_timeout_ms": 180000,
+  "application_unchanged": true,
+  "narrowed_test_source_sha256": "c210c3a780f8244fa46065b44f3f2767b683fa5398dd3c89a17b3e0699b8c998",
+  "runs": [
+    {
+      "run": 1,
+      "passed": 1,
+      "skipped": 10,
+      "cancel_case_ms": 114575,
+      "test_timeout_ms": 180000,
+      "log_sha256": "9f3928437a0d2adbc3d3a2e47ee277a7bf670054cde00fbbc61ea1d629d51da5"
+    },
+    {
+      "run": 2,
+      "passed": 3,
+      "skipped": 8,
+      "cancel_case_ms": 26206,
+      "test_timeout_ms": 180000,
+      "log_sha256": "97039024a28813a72fffbbbf66efda7cd43441bb9fdcffb18343be5cea2e640c"
+    }
+  ],
+  "full_suite_pass_claimed": false
+}
