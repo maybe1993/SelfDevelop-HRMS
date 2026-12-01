@@ -334,3 +334,6 @@ app.include_router(annual_balances_router)
 
 from app.api.annual_recoveries import router as annual_recoveries_router
 app.include_router(annual_recoveries_router)
+
+from app.api.salary_contract_basis import router as salary_contract_basis_router
+app.include_router(salary_contract_basis_router)

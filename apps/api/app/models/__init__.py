@@ -93,3 +93,4 @@ from .legacy_payroll_document import LegacyPayrollDocumentLink, LegacyPayrollDoc
 from .personnel_effect import PersonnelApprovalEffect
 from .contract_effect import ContractApprovalEffect
 from .salary_adjust_effect import SalaryAdjustApprovalEffect
+from .salary_contract_basis import SalaryContractBasis
