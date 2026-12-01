@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 
 from app.api.auth import ApiError
 from app.models.approval import FlowInstance, FlowTemplate, FlowTemplateVersion
-from app.models.training import TrainingEnrollment, TrainingPlan, TrainingReservation
+from app.models.training import TrainingEnrollment, TrainingPlan, TrainingPlanCourse, TrainingReservation
 from app.services import training_reservations as seats
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_training_write_access import training_writer  # noqa: F401
@@ -46,7 +46,10 @@ async def approval_plan(training_writer):
         async with s.factory() as db:
             await db.execute(delete(TrainingReservation).where(TrainingReservation.plan_id == pid))
             await db.execute(delete(FlowInstance).where(FlowInstance.id.in_(tids)))
+            await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.template_id == template_id))
             await db.execute(delete(FlowTemplate).where(FlowTemplate.id == template_id))
+            await db.execute(delete(TrainingEnrollment).where(TrainingEnrollment.plan_id == pid))
+            await db.execute(delete(TrainingPlanCourse).where(TrainingPlanCourse.plan_id == pid))
             await db.execute(delete(TrainingPlan).where(TrainingPlan.id == pid))
             await db.commit()
 
