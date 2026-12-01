@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
@@ -26,10 +26,20 @@ from app.api.deps import (
 )
 from app.services.employee_access import employee_access
 from app.services.field_visibility import personnel_view
+from app.core.login_access import current_login
 from app.models.system import Department, Employee
 from app.services.org_tree import build_path, compute_level
 
 router = APIRouter(prefix="/api/v1", tags=["org"])
+
+
+async def _current_department_scope(request, db, principal):
+    # 所有业务写入等待结束后复核；角色已变更时，旧登录不能提交。
+    await current_login(request, db, lock=True)
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    return await visible_departments(db, principal)
 
 
 # ---------- Schemas ----------
@@ -96,7 +106,7 @@ async def list_departments(db: DbSession, principal: CurrentPrincipal) -> list[D
 
 @router.post("/departments", response_model=DepartmentOut, status_code=201)
 async def create_department(
-    payload: DepartmentCreate, db: DbSession, principal: CurrentPrincipal
+    payload: DepartmentCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> Department:
     if not principal.has_permission("department:create"):
         raise Forbidden("department:create")
@@ -127,6 +137,10 @@ async def create_department(
     await db.flush()
     # flush 后拿到真实 id，回填物化路径
     dept.path = build_path(dept.id, parent_path)
+    await db.flush()
+    visible = await _current_department_scope(request, db, principal)
+    if visible is not None and (payload.parent_id is None or payload.parent_id not in visible):
+        raise NotFound("上级部门不存在或无权处理")
     await db.commit()
     await db.refresh(dept)
     return dept
@@ -136,6 +150,7 @@ async def create_department(
 async def update_department(
     department_id: int,
     payload: DepartmentUpdate,
+    request: Request,
     db: DbSession,
     principal: CurrentPrincipal,
 ) -> Department:
@@ -179,6 +194,13 @@ async def update_department(
         # 级联更新所有后代的 path 与 level
         await _cascade_path(db, dept)
 
+    await db.flush()
+    visible = await _current_department_scope(request, db, principal)
+    if visible is not None:
+        if department_id not in visible:
+            raise NotFound("部门不存在或无权访问")
+        if moving and (payload.parent_id not in visible or not descendants.issubset(visible)):
+            raise NotFound("目标部门或下级部门不存在或无权处理")
     await db.commit()
     await db.refresh(dept)
     return dept

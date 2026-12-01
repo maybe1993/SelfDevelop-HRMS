@@ -58,6 +58,15 @@ from app.services.hr_lifecycle import (
 router = APIRouter(prefix="/api/v1", tags=["hr"])
 
 
+async def _current_employee_access(request, db, principal):
+    # flush 已完成本次 SQL/FK 等待，复核失败由请求事务整体回滚。
+    await current_login(request, db, lock=True)
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    return await employee_access(db, principal)
+
+
 # ---------- Schemas ----------
 class PositionCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
@@ -190,7 +199,7 @@ async def list_positions(db: DbSession, principal: CurrentPrincipal) -> list[dic
 
 @router.post("/hr/positions", status_code=201)
 async def create_position(
-    payload: PositionCreate, db: DbSession, principal: CurrentPrincipal
+    payload: PositionCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     if not principal.has_permission("employee:write"):
         raise Forbidden("employee:write")
@@ -207,6 +216,9 @@ async def create_position(
         department_id=payload.department_id, status="active",
     )
     db.add(pos)
+    await db.flush()
+    access = await _current_employee_access(request, db, principal)
+    await access.require_department(db, payload.department_id)
     await db.commit()
     await db.refresh(pos)
     return {"id": pos.id, "code": pos.code, "name": pos.name, "level": pos.level}
@@ -354,7 +366,7 @@ async def roster(
 # ---------- 生命周期 ----------
 @router.post("/hr/employees", status_code=201)
 async def create_employee(
-    payload: EmployeeCreate, db: DbSession, principal: CurrentPrincipal
+    payload: EmployeeCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """入职。可选带手机号/证件号，直接建人事档案。"""
     if not principal.has_permission("employee:write"):
@@ -399,6 +411,10 @@ async def create_employee(
             operated_by=principal.employee_id,
         )
     )
+    await db.flush()
+    access = await _current_employee_access(request, db, principal)
+    await access.require_department(db, payload.department_id)
+    await access.employee(db, emp.id)
     await db.commit()
     await db.refresh(emp)
     return {"id": emp.id, "employee_no": emp.employee_no, "status": emp.status}
@@ -482,7 +498,7 @@ async def employee_detail(
 
 @router.put("/hr/employees/{employee_id}/profile")
 async def upsert_profile(
-    employee_id: int, payload: ProfileUpsert,
+    employee_id: int, payload: ProfileUpsert, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """维护人事档案扩展字段（手机/邮箱/紧急联系人/证件号等）。"""
@@ -503,6 +519,9 @@ async def upsert_profile(
         db.add(prof)
     for k, v in data.items():
         setattr(prof, k, v)
+    await db.flush()
+    access = await _current_employee_access(request, db, principal)
+    await access.employee(db, employee_id)
     await db.commit()
     return {"employee_id": employee_id, "message": f"{emp.name} 的档案已保存"}
 
@@ -511,6 +530,7 @@ async def upsert_profile(
 async def employee_lifecycle(
     employee_id: int,
     payload: LifecycleRequest,
+    request: Request,
     db: DbSession,
     principal: CurrentPrincipal,
 ) -> dict:
@@ -559,6 +579,14 @@ async def employee_lifecycle(
             )
         )
 
+    await db.flush()
+    access = await _current_employee_access(request, db, principal)
+    await access.employee(db, employee_id)
+    # 他人调动前后的部门都须仍在范围内；本人不新增原本没有的部门限制。
+    if payload.action == EVENT_TRANSFER and employee_id != principal.employee_id:
+        await access.require_department(db, before_dept)
+    if payload.department_id is not None and payload.department_id != before_dept:
+        await access.require_department(db, payload.department_id)
     await db.commit()
     return {
         "employee_id": emp.id,
@@ -621,6 +649,7 @@ async def list_expiring_contracts(
 async def create_contract(
     employee_id: int,
     payload: ContractCreate,
+    request: Request,
     db: DbSession,
     principal: CurrentPrincipal,
 ) -> dict:
@@ -649,6 +678,9 @@ async def create_contract(
         renewal_count=0, terminated=False,
     )
     db.add(contract)
+    await db.flush()
+    access = await _current_employee_access(request, db, principal)
+    await access.employee(db, employee_id)
     await db.commit()
     await db.refresh(contract)
     return {
@@ -784,7 +816,7 @@ async def update_contract(
 
 @router.post("/hr/contracts/{contract_id}/renew", status_code=201, response_model=dict)
 async def renew_contract(
-    contract_id: int, payload: ContractRenew,
+    contract_id: int, payload: ContractRenew, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """续签：生成一份新的续签合同（renewal_count+1），原合同保持不变。"""
@@ -830,6 +862,10 @@ async def renew_contract(
         remark=payload.remark,
     )
     db.add(row)
+    await db.flush()
+    access = await _current_employee_access(request, db, principal)
+    await access.record(db, Contract, contract_id, "合同不存在或无权访问")
+    await access.employee(db, row.employee_id)
     await db.commit()
     await db.refresh(row)
     return {
@@ -840,7 +876,7 @@ async def renew_contract(
 
 @router.post("/hr/contracts/{contract_id}/terminate", response_model=dict)
 async def terminate_contract(
-    contract_id: int, payload: dict,
+    contract_id: int, payload: dict, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """解除合同（标记 terminated，保留历史）。"""
@@ -857,6 +893,9 @@ async def terminate_contract(
     remark = payload.get("remark")
     if remark:
         c.remark = remark
+    await db.flush()
+    access = await _current_employee_access(request, db, principal)
+    await access.record(db, Contract, contract_id, "合同不存在或无权访问")
     await db.commit()
     return {
         "id": c.id, "contract_no": c.contract_no,

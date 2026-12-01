@@ -226,7 +226,11 @@ async def test_department_writes_respect_configured_scope_and_leave_records(samp
     assert (await s.db.execute(select(func.count(Department.id)))).scalar_one()==3
 
 @pytest.mark.asyncio
-async def test_allowed_department_create_and_move_update_all_descendants(sample):
+async def test_allowed_department_create_and_move_update_all_descendants(sample,monkeypatch):
+    # 此旧样本只验证部门树；真实登录和等待收权由独立专项核对。
+    import app.api.org as org_api
+    async def trusted_scope_identity(*args,**kwargs):return None
+    monkeypatch.setattr(org_api,'current_login',trusted_scope_identity)
     from app.models.system import Department
     from app.services.org_tree import build_path
     s=sample;s.set_scope('company',permissions=frozenset({'department:create','department:update','department:read'}))
