@@ -30,7 +30,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY apps/api/requirements.txt ./requirements.txt
+COPY apps/api/requirements.txt apps/api/constraints.txt ./
 
 # 正常安装，允许在必要时回落到源码编译。不加 --only-binary 限制。
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt

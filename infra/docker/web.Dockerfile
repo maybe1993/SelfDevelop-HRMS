@@ -10,9 +10,9 @@ ENV NPM_CONFIG_REGISTRY=${NPM_REGISTRY}
 
 WORKDIR /build
 
-# 依赖层单独缓存：仅 package.json 变化时才重装
-COPY apps/web/package.json ./
-RUN npm install --no-audit --no-fund
+# 依赖层单独缓存：依赖声明或锁定清单变化时才重装
+COPY apps/web/package.json apps/web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 COPY apps/web/ .
 RUN npm run build

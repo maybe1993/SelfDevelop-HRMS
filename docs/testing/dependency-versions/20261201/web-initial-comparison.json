@@ -1,0 +1,10 @@
+{
+  "status": "NEEDS_REVIEW",
+  "log_sha256": "924b695f25447c5dd6ef5c5f245be85b257347ff2eae551357c304fbadffc2de",
+  "stage": "COMPARE_WITH_OLD_WEB_IMAGE",
+  "build_exit": 0,
+  "comparison_exit": 1,
+  "reference_installed": 255,
+  "clean_installed": 256,
+  "extra_package": "@rollup/rollup-linux-x64-gnu"
+}
