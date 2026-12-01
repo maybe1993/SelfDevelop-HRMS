@@ -1,3 +1,4 @@
+import { PersonnelEffectsPanel } from '../components/PersonnelEffectsPanel'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
@@ -487,6 +488,7 @@ function HrRosterContent() {
       />
 
       {(!canDates || !canContact) && <Alert type="info" showIcon message="部分个人资料已按角色设置隐藏或部分显示；编辑其他资料时，这些原内容会保留。" />}
+      {canDates && <PersonnelEffectsPanel onApplied={load} />}
       {/* 合同预警：HR 最需要先处理的 */}
       {expiring.length > 0 && (
         <Alert
@@ -603,6 +605,8 @@ function HrRosterContent() {
           <Form.Item
             name="effective_date"
             label="生效日期"
+            extra={lifecycleTarget && ['confirm', 'transfer'].includes(lifecycleTarget.action)
+              ? '如需将来生效，请通过转正或调动申请办理。' : undefined}
             rules={[{ required: true, message: '请选择生效日期' }]}
           >
             <DatePicker style={{ width: '100%' }} />

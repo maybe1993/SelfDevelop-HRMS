@@ -43,6 +43,8 @@ import {
 import { insuranceApi } from '../api/insurance'
 import { ErrorState, PageHeader } from '../components/States'
 import { RoleAccessProvider, useRoleConfirm } from '../components/RoleAccess'
+import { PersonnelRequestResult } from '../components/PersonnelRequestResult'
+import { PersonnelRequestFields } from '../components/PersonnelRequestFields'
 import { ApprovalContent } from '../components/ApprovalContent'
 import type { CurrentUser } from '../api/client'
 
@@ -152,6 +154,7 @@ export default function PortalPage({ user }: { user?: CurrentUser | null }) {
 function PortalContent() {
   const isCurrentPage = useCurrentPage()
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
+  const [personnelRequest, setPersonnelRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
   const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
@@ -374,6 +377,12 @@ function PortalContent() {
         detail.out_time = String(values.punch_out_time)
       }
       detail.time = values.punch_time ? String(values.punch_time) : undefined
+    } else if (t === 'regular' || t === 'transfer') {
+      detail.effective_date = values.personnel_date
+      if (t === 'transfer') {
+        detail.department_id = values.personnel_department
+        if (values.personnel_position != null) detail.position_id = values.personnel_position
+      }
     } else if (t === 'training') {
       detail.training_plan_id = Number(values.training_plan_id)
     }
@@ -564,6 +573,7 @@ function PortalContent() {
   }
 
   const resubmitReq = (r: MyRequest) => {
+    if (['regular', 'transfer'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
     if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
     confirmations.confirm({
       title: '重新提交该申请？',
@@ -608,6 +618,7 @@ function PortalContent() {
       title: '操作', key: 'act', width: 200,
       render: (_, r) => (
         <Space size={0}>
+          {['regular', 'transfer'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看生效情况</Button>}
           {['outing', 'business_trip'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPublicSourceRequest(r.instance_id)}>批准来源</Button>}
           {r.status === 'pending' && (
             <Button size="small" type="link" onClick={() => void urgeReq(r)}>催办</Button>
@@ -1074,6 +1085,7 @@ function PortalContent() {
       />
 
       {publicSourceRequest != null && <PublicOutingSourceModal requestId={publicSourceRequest} onClose={() => setPublicSourceRequest(null)} />}
+      {personnelRequest !== null && <PersonnelRequestResult key={personnelRequest} id={personnelRequest} onClose={() => setPersonnelRequest(null)} onSaved={() => { reloadRequests(); void load() }} />}
       <OvertimeResubmitModal requestId={overtimeResubmit} onClose={() => setOvertimeResubmit(null)} onSubmitted={async () => { reloadRequests(); await load() }} />
 
       {/* 申请 Modal */}
@@ -1095,6 +1107,8 @@ function PortalContent() {
                 { value: 'outing', label: '外出' },
                 { value: 'compensatory', label: '调休' },
                 { value: 'punch_correction', label: '补卡' },
+                { value: 'regular', label: '转正' },
+                { value: 'transfer', label: '调动' },
                 { value: 'training', label: '培训' },
               ]}
               placeholder="选择申请类型"
@@ -1115,6 +1129,7 @@ function PortalContent() {
           <Form.Item noStyle shouldUpdate={(p, c) => p.request_type !== c.request_type}>
             {({ getFieldValue }) => {
               const t = getFieldValue('request_type')
+              if (t === 'regular' || t === 'transfer') return <PersonnelRequestFields transfer={t === 'transfer'} />
               if (t === 'training') return <>
                 <Alert type="info" showIcon style={{ marginBottom: 12 }} message="提交后先预留名额，审批通过后正式报名。驳回或撤回会释放名额；审批期间不能直接报名或考试。" />
                 <Form.Item name="training_plan_id" label="培训计划" rules={[{ required: true, message: '请选择需要审批的培训计划' }]}>

@@ -1,0 +1,47 @@
+"""按上海业务日期办理已批准的转正、调动，到期判断由同一业务服务负责。"""
+import asyncio
+from contextlib import asynccontextmanager, suppress
+
+from sqlalchemy import text
+
+from app.core.db import get_sessionmaker
+from app.core.logging import get_logger
+
+logger = get_logger('hrms.personnel_effects')
+
+
+async def process_due_changes():
+    from app.services.personnel_approval_effects import run_due
+
+    factory = get_sessionmaker()
+    async with factory() as db:
+        # 更新服务早于数据库升级时，待新表就绪再开始。
+        ready = await db.scalar(text("SELECT to_regclass('public.personnel_approval_effect') IS NOT NULL"))
+        if not ready:
+            return
+    while True:
+        async with factory.begin() as db:
+            result = await run_due(db, limit=100)
+        if result['examined'] < 100:
+            return
+
+
+async def _run():
+    while True:
+        try:
+            await process_due_changes()
+        except Exception as exc:
+            # 不把员工档案、数据库参数或连接资料写进运行日志。
+            logger.warning('本次到期人事变动暂未办完，将自动重试', extra={'error_type': type(exc).__name__})
+        await asyncio.sleep(60)
+
+
+@asynccontextmanager
+async def personnel_lifespan(app):
+    worker = asyncio.create_task(_run(), name='due-personnel-changes')
+    try:
+        yield
+    finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker

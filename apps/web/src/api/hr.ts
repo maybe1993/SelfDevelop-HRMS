@@ -101,7 +101,32 @@ export interface ExpiringContract {
 /** 生命周期动作。与后端 hr_lifecycle 的事件名一致。 */
 export type LifecycleAction = 'hire' | 'confirm' | 'transfer' | 'rehire' | 'resign'
 
+export interface PersonnelEffect {
+  id: number
+  instance_id: number
+  employee_id: number
+  employee_name: string
+  business_type: 'regular' | 'transfer'
+  effective_date: string
+  status: string
+  target_department_name: string | null
+  target_position_name: string | null
+  message: string
+  cancellation_reason: string | null
+  can_apply: boolean
+  can_cancel: boolean
+}
+
 export const hrApi = {
+  personnelEffects: (status: string, page: number) => {
+    const query = new URLSearchParams({ page: String(page), page_size: '10' })
+    if (status) query.set('status', status)
+    return api.get<{ items: PersonnelEffect[]; total: number; as_of: string }>(
+      `/v1/hr/personnel-effects?${query}`,
+    )
+  },
+  applyPersonnelEffect: (id: number) => api.post(`/v1/hr/personnel-effects/${id}/apply`, {}),
+  cancelPersonnelEffect: (id: number, reason: string) => api.post(`/v1/hr/personnel-effects/${id}/cancel`, { reason }),
   roster: (params: {
     keyword?: string
     department_id?: number

@@ -143,7 +143,15 @@ export interface MakeupHints {
   days: { work_date: string; missing_punch: boolean; late_minutes: number; early_leave_minutes: number }[]
 }
 
+export interface PersonnelOptions {
+  departments: { id: number; name: string }[]
+  positions: { id: number; name: string; department_id: number | null }[]
+}
+
 export const portalApi = {
+  personnelOptions: (department?: number) => api.get<PersonnelOptions>(
+    '/v1/my/personnel-options' + (department ? `?department_id=${department}` : ''),
+  ),
   makeupHints: () => api.get<MakeupHints>('/v1/my/makeup-hints'),
   attendanceSummary: (period: string) =>
     api.get<MyAttendanceSummary>(`/v1/my/attendance/summary?period=${period}`),
@@ -168,6 +176,7 @@ export const portalApi = {
       business_type: string
       status: string
       form: Record<string, unknown>
+      personnel_effect?: { status: string; effective_date: string | null; message: string } | null
       nodes: { node_key: string; name: string; status: string }[]
       timeline: { action: string; actor_id: number; comment: string | null; at: string | null }[]
     }>(`/v1/my/requests/${instanceId}`),

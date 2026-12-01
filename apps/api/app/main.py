@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
 from app.core.security import is_same_origin
+from app.services.personnel_effect_clock import personnel_lifespan
 from app.api.attendance import router as attendance_router
 from app.api.attendance_settings import router as attendance_settings_router
 from app.api.attendance_schedule import router as attendance_schedule_router
@@ -38,6 +39,7 @@ logger = get_logger("hrms.api")
 settings = get_settings()
 
 app = FastAPI(
+    lifespan=personnel_lifespan,
     title=settings.APP_NAME,
     version="0.1.0",
     docs_url="/api/docs" if not settings.is_production else None,
