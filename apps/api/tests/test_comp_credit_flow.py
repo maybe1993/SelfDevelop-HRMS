@@ -23,6 +23,8 @@ async def kind(s, **settings):
 
 
 async def credit(s, lt, day, minutes, ratio='1'):
+    await s.db.refresh(lt)
+    await s.db.refresh(s.people[0])
     basis = dict(pay_mode='compensatory', effective_minutes=minutes, comp_leave_type_id=lt.id,
                  compensatory_ratio=ratio, version_id=1, event_id=1, digest='a'*64, name='休息日')
     await sync_daily_credits(s.db, [(s.people[0].id, day, basis)], s.actor)
@@ -36,6 +38,7 @@ async def balance(s, day):
 
 
 async def request(s, lt, day, start='09:00', end='09:30'):
+    await s.db.refresh(lt)
     return (await s.create(detail={'leave_type':lt.key, 'start_date':str(day), 'end_date':str(day),
                                    'start_time':start, 'end_time':end}))[0]
 
@@ -63,6 +66,7 @@ async def test_real_daily_calculation_repeats_and_locked_employee_keeps_original
         pay_mode='compensatory', min_minutes=0, step_minutes=1, round_minutes=1))
     s.db.add(rule)
     await s.db.commit()
+    await s.db.refresh(rule)
     expected = digest(await reviewed_source(s.db, rule))
     created = await s.client.post('/api/v1/attendance/rule-versions', json={
         'source_id':rule.id, 'expected_digest':expected, 'effective_from':str(day), 'effective_to':str(day)})
