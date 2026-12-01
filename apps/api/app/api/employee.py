@@ -390,7 +390,7 @@ async def create_request(
         from app.services.comp_credit import LEGACY_APPLICATION
         raise ApiError('COMP_LEAVE_USE_TIMED_APPLICATION', LEGACY_APPLICATION, status=409)
     if business_type == 'si_change':
-        raise Forbidden('insurance:write', '参保变更由 HR 办理，请联系社保经办人。')
+        raise Forbidden('insurance:write', '如需调整社保或公积金，请联系负责社保的 HR。')
 
     tpl = (await db.execute(
         select(FlowTemplate).where(
