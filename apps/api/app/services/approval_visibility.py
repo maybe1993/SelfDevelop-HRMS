@@ -22,7 +22,7 @@ BASES = {'declared_base','si_base','hf_base','si_employee','hf_employee','employ
          'insurance_base','base_used','old_base','new_base','社保基数','公积金基数'}
 BUSINESS_FIELDS = {'title','note','reason','effective_date','department_id','position_id','manager_id',
                    'contract_no','contract_type','start_date','end_date','signed_date','probation_months',
-                   'course_id','training_plan_id','plan_id','date'}
+                   'course_id','training_plan_id','plan_id','date','target_department_name','target_position_name'}
 WRAPPERS = {'detail','details','data','form','parameters','payload'}
 INTERNAL_KEYS = {'_request','_definition','_leave_charge','_overtime_cap_submit','_makeup_target','_makeup_result','_personnel'}
 

@@ -89,8 +89,14 @@ async def capture(db, inst):
     proof = dict(version=1, instance_id=inst.id, applicant_id=inst.applicant_id,
         employee_id=emp.id, business_type=inst.business_type, payload_hash=digest,
         employee_state=_state(emp), target_department_id=target_dept, target_position_id=target_pos)
+    names = {}
+    if inst.business_type == 'transfer':
+        dept = await db.get(Department, target_dept)
+        pos = await db.get(Position, target_pos) if target_pos is not None else None
+        names = {'target_department_name': dept.name, 'target_position_name': pos.name if pos else None}
+        proof.update(names)
     proof['signature'] = _signature(proof)
-    inst.form_snapshot = {**form, '_personnel': proof}
+    inst.form_snapshot = {**form, **names, '_personnel': proof}
 
 
 def _checked_proof(inst):
@@ -106,6 +112,7 @@ def _checked_proof(inst):
             or proof.get('applicant_id') != inst.applicant_id
             or proof.get('employee_id') != form.get('applicant_employee_id')
             or proof.get('business_type') != inst.business_type or proof.get('payload_hash') != digest
+            or any(form.get(key) != proof.get(key) for key in ('target_department_name', 'target_position_name'))
             or not hmac.compare_digest(proof['signature'], _signature(raw))):
         raise CompletionError('原申请的生效日期或部门、岗位信息已变化，请修改后重新审批')
     return proof, detail, digest

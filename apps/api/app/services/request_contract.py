@@ -6,7 +6,7 @@ from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel,ConfigDict,Field,StrictInt,ValidationError,field_validator,model_validator
 
-RESERVED=frozenset({'employee_id','employee_no','user_id','applicant_id','applicant_employee_id','applicant_name','request_type','business_type','business_id','status','idempotency_key','source_request_id','title','action_count','template_version_id'})
+RESERVED=frozenset({'employee_id','employee_no','user_id','applicant_id','applicant_employee_id','applicant_name','request_type','business_type','business_id','status','idempotency_key','source_request_id','title','action_count','template_version_id','target_department_name','target_position_name'})
 class Detail(BaseModel):
     model_config=ConfigDict(extra='forbid',str_strip_whitespace=True)
     note: str|None=Field(default=None,max_length=2000)
