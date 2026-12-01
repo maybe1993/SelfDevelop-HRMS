@@ -193,7 +193,7 @@ def payroll_management_view(value, principal):
                  'final_net_pay', 'total_net', 'total_tax', 'amount', 'formula',
                  'monthly_salary', 'annual_salary', 'monthly_payout_ratio', 'annual_payout_mode', 'absence_payroll_effect',
                  'absence_tax_income_reduction', 'description', 'reason'}
-    opaque = {'tax_explanation', 'piecework_explanation', 'annual_explanation', 'parameters', 'ledger'}
+    opaque = {'tax_explanation', 'piecework_explanation', 'salary_rate_explanation', 'annual_explanation', 'parameters', 'ledger'}
     def leaves(item):
         if isinstance(item, dict):
             return {key: leaves(val) for key, val in item.items()}

@@ -1,4 +1,5 @@
 """普通月薪按各段排班工作日分摊，加班采用发生日的计薪标准。"""
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -32,8 +33,8 @@ def salary_basis(employee, profiles, rows, start, end):
                      key=lambda p: (p.effective_from, p.id))
     # 同日有多份档案时沿用原试算选择最后保存一份的规则。
     by_day = {max(start, p.effective_from): p for p in ordered}
-    if not by_day:
-        return None
+    if not by_day or min(by_day) > start:
+        raise PayrollBasisError('计薪期间开始时没有已生效的工资标准，请先按劳动合同核对薪资档案和生效日期。')
     periods = []
     for day, profile in by_day.items():
         periods.append({'start': day.isoformat(), 'profile_id': profile.id,
@@ -55,7 +56,7 @@ def salary_basis(employee, profiles, rows, start, end):
         segment['workdays'] += daily.scheduled_days
         for kind in ('workday', 'restday', 'holiday'):
             segment[kind+'_ot'] += getattr(daily,kind+'_ot_minutes')
-    return {'version': 1, 'segments': periods}
+    return {'version': 1, 'through': end.isoformat(), 'segments': periods}
 
 
 def apply_segments(fields, basis):
@@ -81,6 +82,27 @@ def apply_segments(fields, basis):
         result[kind+'_ot_pay'] = q2(total * fields[kind+'_ot_rate'] / 60)
     result['total_ot_pay'] = sum(result[k+'_ot_pay'] for k in ('workday','restday','holiday'))
     return result
+
+
+def explanation(detail):
+    basis = detail.salary_rate_basis
+    if not isinstance(basis, dict) or len(basis.get('segments', [])) < 2:
+        return None
+    segments = basis['segments']
+    if any(s['monthly'] is None or (not Decimal(s['monthly']) and Decimal(s['annual'] or 0)) for s in segments):
+        return None
+    days = sum(s['workdays'] for s in segments)
+    if not days:
+        return None
+    weighted = q2(sum(Decimal(s['monthly']) * s['workdays'] for s in segments) / days)
+    public = []
+    for index, segment in enumerate(segments):
+        end = basis['through']
+        if index + 1 < len(segments):
+            end = (date.fromisoformat(segments[index+1]['start']) - timedelta(days=1)).isoformat()
+        public.append({'start': segment['start'], 'end': end, 'monthly': segment['monthly'],
+                       'workdays': segment['workdays']})
+    return {'workdays': days, 'weighted_monthly': str(weighted), 'segments': public}
 
 
 async def rate_status(db, detail, start, end):

@@ -32,6 +32,7 @@ from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.services.field_visibility import payroll_management_view, require_visible
 from app.services.exempt_attendance_result import payroll_explanation
+from app.services.payroll_rate_segments import explanation as salary_rate_explanation
 from app.services.piecework import explanation as piecework_explanation
 from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
@@ -808,7 +809,11 @@ async def calculate(
     ).scalars().all()
     profile_map: dict[int, SalaryProfile] = {}
     histories: dict[int, list[SalaryProfile]] = {}
+    from app.services.payroll_employment import last_pay_day
+    pay_cutoffs = {employee.id: min(last_pay_day(employee) or end, end) for employee in employees}
     for p in profiles:
+        if p.effective_from > pay_cutoffs[p.employee_id]:
+            continue
         histories.setdefault(p.employee_id, []).append(p)
         # 取生效日期最新的一条
         cur = profile_map.get(p.employee_id)
@@ -1356,6 +1361,7 @@ async def get_detail(
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "attendance_explanation": payroll_explanation(detail),
         "piecework_explanation": piecework_explanation(detail),
+        "salary_rate_explanation": salary_rate_explanation(detail),
         "annual_explanation": annual_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(final_net),
@@ -1603,6 +1609,7 @@ async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
             "attendance_explanation": payroll_explanation(detail),
             "piecework_explanation": piecework_explanation(detail),
+        "salary_rate_explanation": salary_rate_explanation(detail),
         "annual_explanation": annual_explanation(detail),
             "net_pay": str(detail.net_pay),
             "final_net_pay": str(final_net),
@@ -1659,6 +1666,7 @@ async def my_payslip_detail(
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
         "attendance_explanation": payroll_explanation(detail),
         "piecework_explanation": piecework_explanation(detail),
+        "salary_rate_explanation": salary_rate_explanation(detail),
         "annual_explanation": annual_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(net_after_adjustments(
