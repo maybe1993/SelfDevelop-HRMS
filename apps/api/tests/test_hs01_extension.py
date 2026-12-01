@@ -191,6 +191,17 @@ async def test_all_allowed_bulk_writes_and_import_retry(expanded,monkeypatch):
 @pytest.mark.asyncio
 async def test_explicit_cross_department_approval_assignment_still_works(expanded):
     s=expanded
+    # 只把本项原固定账号1改为已建第一人的实际账号；部门与跨部门目标不变。
+    from dataclasses import replace
+    from app.api.deps import get_current_principal
+    from app.main import app
+    from tests.portal_cookie_fixtures import login_existing_portal_user
+    actor=s.users[0]
+    principal=replace(app.dependency_overrides[get_current_principal](),user_id=actor.id)
+    def assigned_test_actor():return principal
+    app.dependency_overrides[get_current_principal]=assigned_test_actor
+    s.node.assignee_id=actor.id;await s.db.flush()
+    await login_existing_portal_user(s,actor,actor_id=actor.id,employee_id=s.people[0].id)
     r=await s.client.post(f'/api/v1/my/todo/{s.node.id}/act',json={'action':'reject','comment':'隔离测试'})
     assert r.status_code==200,r.text
     await s.db.refresh(s.flows[3]);assert s.flows[3].status=='rejected'

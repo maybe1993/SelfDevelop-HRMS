@@ -16,6 +16,7 @@ from tests.test_hs01_extension import expanded
 from app.models.attendance import OvertimeRule,PunchRecord,AttendanceSpecial,DailyAttendance,ShiftSchedule
 from app.models.approval import FlowTemplate,FlowTemplateVersion,FlowNodeInstance,FlowInstance,OvertimeApprovalEffect
 from app.models.system import User
+from tests.portal_cookie_fixtures import login_existing_portal_user
 from app.services.rule_versions import snapshot,digest
 
 SHIFT=Shift('DAY','日班',(ShiftSegment(540,720),ShiftSegment(720,780,'rest'),ShiftSegment(780,1080)))
@@ -79,6 +80,7 @@ async def approved(basis,request):
    r=await s.client.post(f'/api/v1/my/todo/{n.id}/act',json={'action':'approve'});assert r.status_code==200,r.text
   return iid
  s.create=create
+ await login_existing_portal_user(s,user,actor_id=uid,employee_id=s.eid)
  yield s
 
 @pytest.mark.asyncio

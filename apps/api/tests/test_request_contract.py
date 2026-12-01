@@ -5,6 +5,7 @@ import pytest,pytest_asyncio
 from sqlalchemy import select,func
 from app.models.approval import FlowTemplate,FlowTemplateVersion,FlowInstance,FlowNodeInstance
 from tests.test_hs01_scope import sample,PERMISSIONS
+from tests.portal_cookie_fixtures import login_existing_portal_user
 DETAILS={
  'leave':{'leave_type':'personal','start_date':'2026-11-02','end_date':'2026-11-02','days':1},
  'overtime':{'ot_date':'2026-11-02','start_time':'18:00','end_time':'20:00','hours':2,'ot_kind':'workday'},
@@ -41,6 +42,7 @@ async def requests_sample(sample):
  await s.db.flush()
  def body(kind='leave',**kw):return dict(request_type=kind,title='同名申请',detail=deepcopy(DETAILS[kind]),request_id=str(uuid4()),**kw)
  s.body=body
+ await login_existing_portal_user(s,user,actor_id=user.id,employee_id=s.people[0].id)
  yield s
 @pytest.mark.asyncio
 @pytest.mark.parametrize('kind',DETAILS)

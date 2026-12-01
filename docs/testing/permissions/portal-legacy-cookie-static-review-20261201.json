@@ -1,0 +1,82 @@
+{
+  "base_commit": "35c68dae7c4624aad9ae66d3c5fd8483fffb629d",
+  "scope": "test_preparation_only",
+  "execution": "NOT_RUN",
+  "local_application_or_test_started": false,
+  "production_unchanged": true,
+  "concurrent_requests_source_unchanged": true,
+  "concurrent_requests_sha256": "03fef808a5bf26812ef5877e90ff032907d1095414a171d15d0d9710ed6ef467",
+  "original_assertions_total": 222,
+  "legacy_changes": [
+    {
+      "path": "apps/api/tests/test_request_contract.py",
+      "original_sha256": "7374510d7c85392b87b5bd8499dcdd73e3defbdee7bc5bf9c3adcefdb5a7100f",
+      "new_sha256": "9606626274dbac8a8690d7868e4813dbb33312c198ef94e8d0a12d42f7a62503",
+      "original_assertions": 41,
+      "all_original_assertions_unchanged": true,
+      "changed_functions": [
+        "requests_sample"
+      ]
+    },
+    {
+      "path": "apps/api/tests/test_approval_completion.py",
+      "original_sha256": "1b7e83faec29e9bba804faef318ceafbe88c76e941e41e4602fd890c463d3524",
+      "new_sha256": "8fcc1f5fc80c04f6468edf526c460bf01a8e456efa2c2576eeadfdca0605c5b3",
+      "original_assertions": 44,
+      "all_original_assertions_unchanged": true,
+      "changed_functions": [
+        "completion",
+        "test_all_quorum_waits_and_prevents_withdraw_after_first_vote"
+      ]
+    },
+    {
+      "path": "apps/api/tests/test_overtime_intervals.py",
+      "original_sha256": "95a16d67ac423f922abd482dca4be9e43173a29395fee1f39a83bd1c93b969f7",
+      "new_sha256": "456e0c0659f15bcd89ac83910fd48419a3da1bee1717a156dd635f52164efe56",
+      "original_assertions": 31,
+      "all_original_assertions_unchanged": true,
+      "changed_functions": [
+        "approved"
+      ]
+    },
+    {
+      "path": "apps/api/tests/test_makeup_completion.py",
+      "original_sha256": "b0fc1af342aeb323cd383ba8aec84a5d6fe93dbaef40189295235846c059ed84",
+      "new_sha256": "4acd1b3173f339d7d954917b44b20dead3c019301b0aed8b8f6c20eb00043c76",
+      "original_assertions": 66,
+      "all_original_assertions_unchanged": true,
+      "changed_functions": [
+        "test_both_missing_punches_apply_and_revoke_as_one",
+        "test_device_correction_replaces_and_restores_original"
+      ]
+    },
+    {
+      "path": "apps/api/tests/test_hs01_extension.py",
+      "original_sha256": "c5f19773601f70bf73d2eb72f2812a181fdd60edf81506e0c86faadef4921027",
+      "new_sha256": "e480fef5cb6c3b56a8392d9384dd7af265969770515deb39aecc4ffc6357b12d",
+      "original_assertions": 40,
+      "all_original_assertions_unchanged": true,
+      "changed_functions": [
+        "test_explicit_cross_department_approval_assignment_still_works"
+      ]
+    }
+  ],
+  "protected_files_unchanged": [
+    "apps/api/tests/trusted_attendance_client.py",
+    "apps/api/tests/test_portal_leave_waiting_sessions.py",
+    "apps/api/tests/test_portal_request_actor_busy.py",
+    "apps/api/tests/test_trusted_attendance_four_settings.py",
+    "apps/api/tests/test_trusted_attendance_client.py",
+    "apps/api/tests/test_trusted_attendance_payroll_management.py",
+    "apps/api/tests/test_trusted_attendance_nine_settings.py",
+    "apps/api/tests/test_trusted_attendance_six_settings.py",
+    "apps/api/tests/test_trusted_attendance_p2_client.py",
+    "apps/api/tests/test_trusted_attendance_cancellations.py",
+    "apps/api/tests/test_trusted_attendance_leave_overtime.py"
+  ],
+  "new_helper_sha256": "5d401c6756a785d5dc9be3e950d30e28ff17220e585603db4c8c37f5bffc0cf2",
+  "fake_id_preparation_corrections": [
+    "quorum_999_to_created_second_reviewer_id",
+    "cross_department_1_to_existing_first_user_id"
+  ]
+}

@@ -17,6 +17,7 @@ from tests.test_approval_completion import act, completion
 from tests.test_day_policies import BASE, enable
 from tests.test_hs01_scope import sample
 from tests.test_request_contract import requests_sample
+from tests.portal_cookie_fixtures import login_existing_portal_user
 
 
 def test_makeup_count_window_clamps_short_month_and_crosses_year():
@@ -290,6 +291,7 @@ async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypa
     monkeypatch.setitem(app.dependency_overrides, get_current_principal, lambda: Principal(
         reviewer_id, 'isolated-reviewer', None, frozenset({'portal:access'}),
         is_super=True, scopes=(('company', frozenset()),)))
+    await login_existing_portal_user(s,reviewer,actor_id=reviewer_id,employee_id=None)
     result = await act(s, iid)
     assert result.status_code == 200 and result.json()['status'] == 'approved', result.text
     cards = (await s.db.execute(select(PunchRecord).where(
@@ -372,6 +374,7 @@ async def test_device_correction_replaces_and_restores_original(completion, monk
     monkeypatch.setitem(app.dependency_overrides, get_current_principal, lambda: Principal(
         reviewer_id, 'isolated-reviewer', None, frozenset({'portal:access'}),
         is_super=True, scopes=(('company', frozenset()),)))
+    await login_existing_portal_user(s,reviewer,actor_id=reviewer_id,employee_id=None)
     result = await act(s, iid)
     assert result.status_code == 200 and result.json()['status'] == 'approved', result.text
     corrected = (await s.db.execute(select(PunchRecord).where(PunchRecord.source_system == SOURCE))).scalar_one()

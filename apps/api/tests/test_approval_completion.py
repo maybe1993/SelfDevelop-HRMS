@@ -14,6 +14,7 @@ from app.main import app
 from tests.test_request_contract import requests_sample, DETAILS, concurrent_requests
 from tests.test_hs02_sessions import accounts
 from tests.test_hs01_scope import sample
+from tests.portal_cookie_fixtures import login_existing_portal_user
 
 @pytest_asyncio.fixture
 async def completion(requests_sample):
@@ -36,6 +37,7 @@ async def completion(requests_sample):
         r=await s.client.post('/api/v1/my/requests', json=body)
         return r, body
     s.create=create
+    await login_existing_portal_user(s,user,actor_id=s.actor,employee_id=eid)
     yield s
 
 async def act(s, iid, action='approve'):
@@ -193,13 +195,17 @@ async def test_approved_historical_record_is_not_backfilled(completion):
 @pytest.mark.asyncio
 async def test_all_quorum_waits_and_prevents_withdraw_after_first_vote(completion):
     s=completion
-    r,b=await s.create([{'id':'review','type':'approval','need_all_or':'all','approver_rule':{'type':'specified_user','user_ids':[s.user.id,999]}},{'id':'end','type':'end'}])
+    # 原999并无对应账号；只更正第二位审批人的准备ID，原会签业务断言保持。
+    second=User(username=s.prefix+'-quorum-reviewer',employee_id=s.people[0].id,password_hash='unused',status='active')
+    s.db.add(second);await s.db.flush()
+    r,b=await s.create([{'id':'review','type':'approval','need_all_or':'all','approver_rule':{'type':'specified_user','user_ids':[s.user.id,second.id]}},{'id':'end','type':'end'}])
     iid=r.json()['instance_id']
     node=(await s.db.execute(select(FlowNodeInstance).where(FlowNodeInstance.instance_id==iid,FlowNodeInstance.assignee_id==s.user.id))).scalar_one()
     r=await s.client.post(f'/api/v1/my/todo/{node.id}/act',json={'action':'approve'})
     assert r.status_code==200 and r.json()['status']=='pending'
     assert not (await s.db.execute(select(LeaveRecord))).scalars().all()
     r=await s.client.post(f'/api/v1/my/requests/{iid}/withdraw',json={});assert r.status_code==404
-    s.actor=999
+    s.actor=second.id
+    await login_existing_portal_user(s,second,actor_id=s.actor,employee_id=s.people[0].id)
     r=await act(s,iid);assert r.status_code==200 and r.json()['status']=='approved',r.text
     assert (await s.db.execute(select(func.count(LeaveRecord.id)))).scalar_one()==1
