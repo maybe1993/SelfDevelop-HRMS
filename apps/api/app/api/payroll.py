@@ -36,7 +36,6 @@ from app.services.payroll_rate_segments import explanation as salary_rate_explan
 from app.services.piecework import explanation as piecework_explanation
 from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
-from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.payroll import (
     PayrollAdjustment,
     PayrollDetail,
@@ -48,12 +47,9 @@ from app.models.payroll import (
     TaxLedger,
 )
 from app.models.system import Employee
-from app.services.insurance import (
-    assemble_policy,
-    calc_employee_insurance,
-    hit_enrollment,
-    pick_policy,
-)
+from app.services.insurance import InsuranceConfigError
+from app.services.insurance_coverage import monthly_contributions
+from app.services.payroll_contribution_basis import payroll_amounts, review_message as contribution_review, snapshot as contribution_snapshot
 from app.services.payroll_inputs import (
     aggregate_attendance,
     build_payroll_fields,
@@ -872,38 +868,11 @@ async def calculate(
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_PIECEWORK_REVIEW_REQUIRED', str(exc), status=409) from None
 
-    # ---- 社保公积金联动（W6）----
-    # 结算日 = 期间最后一天。按区间命中参保，按结算日取已生效最新政策。
-    settle_date = end
-    enroll_rows = (
-        await db.execute(
-            select(EmployeeInsurance).where(
-                EmployeeInsurance.employee_id.in_([e.id for e in employees]),
-                EmployeeInsurance.status == "active",
-            )
-        )
-    ).scalars().all()
-    policy_rows = (await db.execute(select(SiPolicy))).scalars().all()
-    rate_rows = (await db.execute(select(SiPolicyRate))).scalars().all()
-    policies_by_code: dict[str, list] = {}
-    for pol in policy_rows:
-        policies_by_code.setdefault(pol.code, []).append(pol)
-    rates_by_policy: dict[int, list] = {}
-    for rr in rate_rows:
-        rates_by_policy.setdefault(rr.policy_id, []).append(rr)
-    policy_by_id: dict[int, SiPolicy] = {p.id: p for p in policy_rows}
-
-    # 先校验全员参保配置，再写任何草稿（与考勤同策略）
-    missing_insurance: list[str] = []
-    for emp in employees:
-        enr = hit_enrollment(enroll_rows, emp.id, settle_date)
-        if enr is None:
-            missing_insurance.append(emp.employee_no)
-    if missing_insurance:
-        raise NotFound(
-            f"以下员工在 {settle_date.year}年{settle_date.month}月没有参保记录，"
-            f"无法算薪：{missing_insurance}。请先在「社保福利」为其配置参保方案。"
-        )
+    # 社保与公积金分别按工资所属月份办理，全员资料齐全后才保存试算。
+    try:
+        contributions = await monthly_contributions(db, [employee.id for employee in employees], end)
+    except InsuranceConfigError as exc:
+        raise NotFound(str(exc)) from exc
 
     from app.services.annual_payroll import context as annual_context,fields_for,perform as annual_perform
     try:
@@ -932,26 +901,9 @@ async def calculate(
         piecework_basis = piecework_bases.get(emp.id)
         fields['piecework_pay'] = Decimal(piecework_basis['amount']) if piecework_basis else Decimal(0)
 
-        # 社保公积金：基数上下限 CLAMP + 分险种比例（来自参保地政策）
-        enr = hit_enrollment(enroll_rows, emp.id, settle_date)
-        pol = pick_policy(
-            policies_by_code.get(policy_by_id[enr.policy_id].code, []),
-            settle_date,
-        )
-        if pol is None:
-            raise NotFound(
-                f"员工「{emp.name}」的参保政策在结算日还没有生效版本，"
-                f"无法算薪。请检查参保地政策的生效日期。"
-            )
-        try:
-            ins = calc_employee_insurance(
-                policy=assemble_policy(pol, rates_by_policy.get(pol.id, [])),
-                declared_base=Decimal(enr.declared_base),
-            )
-        except Exception as e:  # noqa: BLE001 — 配置错误要带着员工名暴露
-            raise NotFound(f"员工「{emp.name}」社保计算失败：{e}")
-        fields["si_employee"] = Decimal(ins["si_employee"])
-        fields["hf_employee"] = Decimal(ins["hf_employee"])
+        contribution = contributions[emp.id]
+        contribution_fields = payroll_amounts(contribution)
+        fields.update(contribution_fields)
         annual_ctx=annual_contexts[emp.id]
         from app.services.payroll_rate_segments import apply_segments, disputed_basis, salary_basis
         from app.services.payroll_insurance import PayrollBasisError
@@ -972,6 +924,7 @@ async def calculate(
             restored_fields=build_payroll_fields(profile=prof,attendance=restored_attendance,
                 period=payload.period,employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),
                 si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+            restored_fields.update(contribution_fields)
             restored_fields = continue_salary_fields(restored_fields,emp,start,end)
             restored_fields['piecework_pay'] = fields['piecework_pay']
             restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis)
@@ -982,6 +935,7 @@ async def calculate(
                     absent_minutes=0,absent_days=Decimal(0),confirmed_absent_days=Decimal(0),leave_minutes=0,late_minutes=0,early_leave_minutes=0)
                 normal_fields=build_payroll_fields(profile=prof,attendance=normal_attendance,period=payload.period,
                     employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+                normal_fields.update(contribution_fields)
                 normal_fields = continue_salary_fields(normal_fields,emp,start,end)
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
@@ -1003,6 +957,7 @@ async def calculate(
 
         stmt_detail = pg_insert(PayrollDetail).values(
             task_id=task.id, employee_id=emp.id, period=payload.period,
+            insurance_basis=contribution_snapshot(payload.period, contribution),
             salary_rate_basis=rate_basis, attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
             piecework_payroll_basis=piecework_basis,
@@ -1014,6 +969,7 @@ async def calculate(
         stmt_detail = stmt_detail.on_conflict_do_update(
             constraint="uq_payroll_detail_task_emp",
             set_={
+                "insurance_basis": stmt_detail.excluded.insurance_basis,
                 "salary_rate_basis": stmt_detail.excluded.salary_rate_basis,
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
@@ -1211,6 +1167,12 @@ async def lock_task(
             await db.rollback()
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_ABSENCE_REVIEW_REQUIRED',str(exc),status=409) from None
+
+    insurance_message = await contribution_review(db, task, details, end)
+    if insurance_message:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_INSURANCE_CHANGED', insurance_message, status=409)
 
     from app.services.payroll_tax_settlement import validate_locked_basis, TaxSettlementError
     try:
@@ -1417,6 +1379,10 @@ async def list_tasks(
         start,end = period_bounds(task.period)
         visible_details = (await db.execute(select(PayrollDetail).where(
             PayrollDetail.task_id==task.id, PayrollDetail.employee_id.in_(access.employee_ids())))).scalars().all()
+        insurance_message = await contribution_review(db, task, visible_details, end)
+        if insurance_message:
+            freshness[task.id] = insurance_message
+            continue
         for detail in visible_details:
             message = await detail_status(db, detail, start, end)
             if not message:
