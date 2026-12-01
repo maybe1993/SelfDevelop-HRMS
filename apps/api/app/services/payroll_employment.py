@@ -94,6 +94,14 @@ async def checked_snapshot(db, *args):
 
 
 async def detail_status(db, detail, start, end):
+    message = await attendance_detail_status(db, detail, start, end)
+    if message:
+        return message
+    from app.services.payroll_rate_segments import rate_status
+    return await rate_status(db, detail, start, end)
+
+
+async def attendance_detail_status(db, detail, start, end):
     from app.services.attendance_freshness import detail_status as original_status, status, AttendanceInputError
     employee = await db.get(Employee, detail.employee_id)
     if not explicit_pay_end(employee) and not (detail.attendance_snapshot or {}).get('payroll_employment'):

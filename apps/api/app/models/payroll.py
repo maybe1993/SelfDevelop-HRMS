@@ -147,6 +147,7 @@ class PayrollDetail(Base, TimestampMixin):
     # draft草稿 / locked已锁定 / adjusted已调整
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", server_default="draft")
 
+    salary_rate_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     attendance_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     absence_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     piecework_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)

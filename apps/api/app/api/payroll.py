@@ -807,7 +807,9 @@ async def calculate(
         )
     ).scalars().all()
     profile_map: dict[int, SalaryProfile] = {}
+    histories: dict[int, list[SalaryProfile]] = {}
     for p in profiles:
+        histories.setdefault(p.employee_id, []).append(p)
         # 取生效日期最新的一条
         cur = profile_map.get(p.employee_id)
         if cur is None or (p.effective_from, p.id) > (cur.effective_from, cur.id):
@@ -947,7 +949,13 @@ async def calculate(
         fields["si_employee"] = Decimal(ins["si_employee"])
         fields["hf_employee"] = Decimal(ins["hf_employee"])
         annual_ctx=annual_contexts[emp.id]
-        fields=fields_for(fields,annual_ctx)
+        from app.services.payroll_rate_segments import apply_segments, salary_basis
+        from app.services.payroll_insurance import PayrollBasisError
+        try:
+            rate_basis = salary_basis(emp,histories[emp.id],att_map.get(emp.id, []),start,end)
+            fields = apply_segments(fields_for(fields,annual_ctx), rate_basis)
+        except PayrollBasisError as exc:
+            raise NotFound(str(exc)) from exc
 
         from app.services.payroll_tax_settlement import calculate as calculate_tax, TaxSettlementError
         try:
@@ -960,7 +968,7 @@ async def calculate(
                 si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
             restored_fields = continue_salary_fields(restored_fields,emp,start,end)
             restored_fields['piecework_pay'] = fields['piecework_pay']
-            restored_fields=fields_for(restored_fields,annual_ctx)
+            restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis)
             annual_basis=None
             if annual_ctx is not None:
                 extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
@@ -971,7 +979,7 @@ async def calculate(
                 normal_fields = continue_salary_fields(normal_fields,emp,start,end)
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
-                    fields_for(normal_fields,annual_ctx),attendance_snapshots[emp.id],annual_ctx)
+                    apply_segments(fields_for(normal_fields,annual_ctx),rate_basis),attendance_snapshots[emp.id],annual_ctx)
             else:
                 absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
                 summary = run_payroll(calc_items, fields, tax=None)
@@ -989,7 +997,7 @@ async def calculate(
 
         stmt_detail = pg_insert(PayrollDetail).values(
             task_id=task.id, employee_id=emp.id, period=payload.period,
-            attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
+            salary_rate_basis=rate_basis, attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
             piecework_payroll_basis=piecework_basis,
             annual_payroll_basis=annual_basis,
@@ -1000,6 +1008,7 @@ async def calculate(
         stmt_detail = stmt_detail.on_conflict_do_update(
             constraint="uq_payroll_detail_task_emp",
             set_={
+                "salary_rate_basis": stmt_detail.excluded.salary_rate_basis,
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
                 "piecework_payroll_basis": stmt_detail.excluded.piecework_payroll_basis,
