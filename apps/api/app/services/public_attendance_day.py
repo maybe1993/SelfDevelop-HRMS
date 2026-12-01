@@ -5,7 +5,7 @@ from app.services.attendance_calc import pair_punches
 from app.services.actual_attendance_shifts import late_span
 from app.services.leave_work_minutes import work_intervals
 from app.services.overtime_intervals import merge, subtract
-from app.services.public_attendance_intervals import approved_coverage, coverage, intersect, normalized
+from app.services.public_attendance_intervals import approved_coverage, coverage, intersect, minutes, normalized
 from app.services.public_attendance_source import ApprovedPublicSource, on_axis
 from app.services.punch_selection import select_cards
 
@@ -49,7 +49,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
     # 沿用分段基础对豁免重叠和时间格式的检查，不能静默选择优先级。
     coverage(work=work, exempt_leave=exempt, deducted_leave=deducted,
              punch_exempt=punch_exempt)
-    late_window = late_span(shift, cards)
+    late_window = late_span(shift)
     excused_late = list(approved_leave)
     public = {'outing': [], 'business_trip': []}
     evidence = []
@@ -105,7 +105,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
                      deducted_leave=deducted, punch_exempt=punch_exempt)
     extra = {}
     if shift.latest_arrival is not None and start is not None and required and not punch_exempt:
-        extra['flex_late_minutes'] = minutes(subtract([(shift.latest_arrival,start)],merge(excused_late))) if start > shift.latest_arrival else 0
+        extra['flex_late_minutes'] = minutes(subtract(late_window,merge(excused_late)))
     return dict(**extra, algorithm=ALGORITHM, coverage=value,
                 normal_punch_bounds=[start, end], normal_selected_card_ids=selected,
                 normal_selection_basis=selection, public_sources=evidence,

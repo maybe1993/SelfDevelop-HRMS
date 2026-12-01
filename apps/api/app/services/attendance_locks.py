@@ -84,14 +84,12 @@ async def protect_leave(db, row):
     if previous_lock:
         if shift is None:
             await _reject(db, previous_lock, '前一日排班资料缺失，无法确认跨夜请假的影响')
-        from app.services.shift_definition import shift_from_row
-        from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift
+        from app.services.actual_attendance_shifts import leave_hits_previous_shift
         try:
-            affected = leave_minutes_for_shift(previous, shift_from_row(shift), [
-                LeaveInterval(row.start_date, row.end_date, row.start_minute, row.end_minute)])
+            affected = await leave_hits_previous_shift(db, row, previous, shift)
         except (ValueError, TypeError, KeyError):
             await _reject(db, previous_lock, '前一日班次资料无法核对，已暂停本次请假变更')
-        if affected > 0:
+        if affected:
             start = previous
     end = date.fromordinal(max(date.min.toordinal(), row.end_date.toordinal()-1)) if row.end_minute == 0 else row.end_date
     await protect(db, [row.employee_id], start, max(start, end), neighbors=True)

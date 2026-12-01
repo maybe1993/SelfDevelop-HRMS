@@ -102,7 +102,7 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
                     other=work_intervals(actual_shift(eid,day+timedelta(days=delta)))
                     if work and other and max(work[0][0],other[0][0]+delta*1440)<min(work[-1][1],other[-1][1]+delta*1440):
                         raise ValueError('相邻排班重叠，请先核对')
-                relevant_work = work + late_span(shift, cards_by_day.get(key, []))
+                relevant_work = work + late_span(shift)
                 deduct=[];valid_leaves=[]
                 for leave in leaves:
                     if leave.employee_id!=eid or leave.status!='approved':continue

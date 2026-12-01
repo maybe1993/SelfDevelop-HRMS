@@ -111,3 +111,42 @@ def test_exemption_uses_shifted_work_and_preserves_lateness_unless_punch_is_exem
     for exempt, expected, late in [(False,390,30),(True,420,None)]:
         v=candidate(DAY,shift,cards,[leave],dict(punch_exempt=exempt,leave_type_keys=[]))
         assert (v['candidate_minutes'],v['deducted_leave_minutes'],v.get('flex_late_minutes'))==(expected,60,late)
+
+
+def test_late_extra_device_card_cannot_move_the_accepted_arrival_or_excuse_lateness():
+    from app.services.actual_attendance_shifts import late_span
+    cards=[card('punch_in',600,1,source_system='makeup_approval'),
+           card('punch_in',660,2,source_system='device',authenticated_device=True),card('punch_out',1140,3)]
+    shift=shift_for_cards(DAY,shift_from_row(row(shift_kind='flexible',flexible_minutes=60)),cards,[])
+    assert shift.selected_arrival==600 and late_span(shift)==[]
+    day=run(cards,[source(600,630)],shift=shift)
+    assert day['flex_late_minutes']==0
+    value,_=result(day)
+    assert value['late_minutes']==0 and value['actual_minutes']==480
+
+
+@pytest.mark.asyncio
+async def test_next_day_leave_checks_the_flexible_tail_only_with_clear_ownership(public_calc):
+    from datetime import timedelta
+    from app.services.actual_attendance_shifts import leave_hits_previous_shift
+    from app.services.day_policy_rules import DEFAULTS
+    s=public_calc
+    await change_to_flex(s.db,s.eid)
+    raw=await s.db.scalar(select(AttendanceShift).join(ShiftSchedule).where(
+        ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==DAY))
+    s.db.add(PunchRecord(employee_id=s.eid,work_date=DAY,punch_type='punch_in',punch_minute=1000,
+        source_system='csv',external_id=uuid4().hex,content_hash='2'*64))
+    await s.db.commit()
+    tomorrow=DAY+timedelta(days=1)
+    leave=SimpleNamespace(employee_id=s.eid,start_date=tomorrow,end_date=tomorrow,start_minute=5,end_minute=35)
+    with pytest.raises(ValueError,match='归属'):
+        await leave_hits_previous_shift(s.db,leave,DAY,raw)
+    path='/api/v1/attendance/settings/day-policies'
+    for scene,method in [('schedule','schedule_day'),('punch','provided_work_date')]:
+        saved=good(await s.client.post(path,json=dict(DEFAULTS,name='合成弹性归属'+scene,scenario=scene,
+            method=method,scope_type='employee',scope_values=[s.eid],effective_from=str(DAY),effective_to=str(DAY))),201)
+        good(await s.client.post(f"{path}/{saved['id']}/enabled",json=dict(expected_digest=saved['digest'],
+            expected_event_id=saved['event_id'])))
+    assert await leave_hits_previous_shift(s.db,leave,DAY,raw)
+    leave.start_minute,leave.end_minute=45,60
+    assert not await leave_hits_previous_shift(s.db,leave,DAY,raw)

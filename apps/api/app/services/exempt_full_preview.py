@@ -52,7 +52,7 @@ def candidate(day,shift,cards,leaves,policy):
     net=minutes(work);count=minutes(accepted)
     extra = {}
     if shift.latest_arrival is not None and a is not None and not policy['punch_exempt'] and required:
-        extra['flex_late_minutes'] = minutes(subtract([(shift.latest_arrival,a)],excused_late)) if a > shift.latest_arrival else 0
+        extra['flex_late_minutes'] = minutes(subtract(late_span(shift),excused_late))
     return dict(**extra, scheduled_minutes=net,approved_leave_minutes=minutes(all_spans),exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deduct),punch_work_minutes=minutes(punch) if not policy['punch_exempt'] else None,candidate_minutes=count,full_attendance_candidate=net>0 and count==net,rest_day=net==0,missing_punch=missing,intervals=dict(work=work,exempt_leave=exempt,deducted_leave=deduct,accepted=accepted),punch_bounds=[a,b],selected_card_ids=[r.record_id for r in selected],selection_basis=selection)
 
 async def preview(db,version_id,expected_digest,day_version_id,expected_day_digest,employee_ids,start_date,end_date,*,locking=True):
@@ -104,7 +104,7 @@ async def preview(db,version_id,expected_digest,day_version_id,expected_day_dige
                         continue
                     other=work_intervals(actual_shift(employee.id,day+timedelta(days=delta)))
                     if work and other and max(work[0][0],other[0][0]+delta*1440)<min(work[-1][1],other[-1][1]+delta*1440):raise ValueError('相邻排班重叠，请先核对')
-                relevant_work = work + late_span(shift, grouped.get((employee.id,day), []))
+                relevant_work = work + late_span(shift)
                 for r in leaves:
                     if r.employee_id!=employee.id or r.status!='approved':continue
                     span=list(leave_intervals_on_axis(day,[LeaveInterval(r.start_date,r.end_date,r.start_minute,r.end_minute)]))

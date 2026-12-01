@@ -8,12 +8,16 @@ from app.services.punch_selection import from_record, shift_for_cards
 from app.services.shift_definition import shift_from_row
 
 
-def late_span(shift, cards):
-    limit = getattr(shift, 'latest_arrival', None)
-    if limit is None:
-        return []
-    last = max((c.punch_minute for c in cards if c.punch_type == 'punch_in'), default=limit)
-    return [(limit, last)] if last > limit else []
+def late_span(shift):
+    limit, arrival = shift.latest_arrival, shift.selected_arrival
+    return [(limit, arrival)] if limit is not None and arrival is not None and arrival > limit else []
+
+
+async def leave_hits_previous_shift(db, leave, day, raw):
+    from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift
+    lookup = await for_schedule(db, {(leave.employee_id, day):raw})
+    interval = LeaveInterval(leave.start_date, leave.end_date, leave.start_minute, leave.end_minute)
+    return leave_minutes_for_shift(day, lookup(leave.employee_id, day), [interval]) > 0
 
 
 async def for_schedule(db, schedule, *, proposed=None):
