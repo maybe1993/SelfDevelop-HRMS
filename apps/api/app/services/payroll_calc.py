@@ -379,7 +379,11 @@ def run_payroll(
     for item in ordered:
         variables.update(ctx.items)
         try:
-            raw = evaluate_expression(item.formula, variables)
+            if (item.item_type == "income" and item.formula.strip() == "base_salary"
+                    and "_fixed_tail_pay" in ctx.fields):
+                raw = ctx.fields["_fixed_tail_pay"]
+            else:
+                raw = evaluate_expression(item.formula, variables)
         except ExpressionError as e:
             raise PayrollRuleError(
                 f"薪资项「{item.name}」求值失败：{e}。"

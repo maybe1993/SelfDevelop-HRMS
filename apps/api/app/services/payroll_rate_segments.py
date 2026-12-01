@@ -25,7 +25,9 @@ def reference_rate(profile):
     return rate
 
 
-def salary_basis(employee, profiles, rows, start, end):
+def salary_basis(employee, profiles, rows, start, end, *, explicit_period=False):
+    pay_end = last_pay_day(employee)
+    fixed_tail = explicit_period and pay_end is not None and start <= pay_end < end
     if employee.hire_date:
         start = max(start, employment_day(employee.hire_date))
     end = min(end, last_pay_day(employee) or end)
@@ -70,6 +72,10 @@ def salary_basis(employee, profiles, rows, start, end):
             segment[kind+'_ot'] += getattr(daily,kind+'_ot_minutes')
     result = {'version': 1, 'through': end.isoformat(), 'segments': periods,
               'overtime_days': daily_compensations}
+    if fixed_tail and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or
+                          not Decimal(s['annual'] or 0)) for s in periods):
+        total = sum(Decimal(s['monthly']) * s['workdays'] for s in periods)
+        result['fixed_tail_pay'] = str(q2(total / Decimal('21.75')))
     if choices:
         result['overtime_compensation'] = choices
     return result
@@ -109,13 +115,15 @@ def check_formula_rates(employee, rates, items):
                                     f'请把工资项目中的“{scene}加班倍率”改为使用逐日算好的“{scene}加班费”，再重新试算。')
 
 
-def apply_segments(fields, basis):
-    if not basis or (len(basis['segments']) < 2 and not basis.get('overtime_compensation')):
+def apply_segments(fields, basis, *, explicit_period=False):
+    if not basis or (len(basis['segments']) < 2 and not explicit_period and not basis.get('overtime_compensation')):
         return fields
     segments = basis['segments']
     result = dict(fields)
+    if 'fixed_tail_pay' in basis:
+        result['_fixed_tail_pay'] = Decimal(basis['fixed_tail_pay'])
     # 年薪按原方案分段；这里只更改普通月薪的固定月基数。
-    if len(segments) > 1 and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in segments):
+    if (len(segments) > 1 or explicit_period) and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in segments):
         amounts = {Decimal(s['monthly']) for s in segments}
         days = sum(s['workdays'] for s in segments)
         if days:
@@ -128,7 +136,7 @@ def apply_segments(fields, basis):
                       hourly_rate=hourly_rate(base,fields['standard_workdays'],fields['daily_work_hours']))
     rates = {segment['profile_id']:hourly_rate(Decimal(segment['reference']),fields['standard_workdays'],
                                                fields['daily_work_hours']) for segment in segments}
-    if len(segments) == 1:
+    if len(segments) == 1 and not explicit_period:
         rates[segments[0]['profile_id']] = fields['hourly_rate']
     choices = basis.get('overtime_compensation', [])
     actual_rates = used_overtime_rates(basis)
@@ -187,7 +195,7 @@ async def rate_status(db, detail, start, end):
         DailyAttendance.work_date.between(start,end)))).all()
     try:
         await check_records(db, attendance_rows(employee, rows))
-        current = salary_basis(employee,profiles,rows,start,end)
+        current = salary_basis(employee, profiles, rows, start, end, explicit_period=detail.attendance_period_basis is not None)
         rates = used_overtime_rates(current)
         if any(len(values) > 1 for values in rates.values()):
             from app.models.payroll import PayrollTask, SalaryItem

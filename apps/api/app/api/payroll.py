@@ -18,13 +18,17 @@ from datetime import date, datetime, timezone
 from dataclasses import replace
 from decimal import Decimal
 from app.core.employment_dates import employment_day
-from app.services.payroll_employment import last_pay_day, explicit_pay_end, employment_context, attendance_rows as payroll_attendance_rows, continue_salary_fields, ensure_payroll_sources
+from app.services.payroll_employment import (
+    attendance_rows as payroll_attendance_rows, employment_context, ensure_payroll_sources,
+    explicit_pay_end, last_pay_day, period_fields,
+)
+from app.services.payroll_attendance_periods import attendance_windows
 from app.services.annual_payment_projection import AnnualPaymentError
 from app.services.annual_payroll import explanation as annual_explanation
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import and_, delete, func, insert, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -55,7 +59,6 @@ from app.services.payroll_contribution_basis import (
 )
 from app.services.payroll_inputs import (
     aggregate_attendance,
-    build_payroll_fields,
     period_bounds,
 )
 from app.services.payroll_calc import (
@@ -706,9 +709,21 @@ async def calculate(
     if uncertain:
         raise NotFound(f"以下员工的任职日期不完整，请先补齐入职、离职日期再试算：{uncertain}")
     try:
+        from app.models.payroll_attendance_period import PayrollAttendancePeriod
+        selected = (await db.scalars(select(PayrollAttendancePeriod).where(
+            PayrollAttendancePeriod.active, PayrollAttendancePeriod.pay_month == payload.period,
+            PayrollAttendancePeriod.employee_id.in_([e.id for e in candidates]),
+        ))).all()
+        dates = {record.employee_id: (record.start_date, record.end_date) for record in selected}
+        employees = []
         for employee in candidates:
-            await ensure_payroll_sources(db,employee,start,end)
-        employees = [e for e in candidates if employment_day(e.hire_date) <= end and (last_pay_day(e) is None or last_pay_day(e) >= start)]
+            hire = employment_day(employee.hire_date)
+            pay_end = last_pay_day(employee)
+            first, last = dates.get(employee.id, (start, end))
+            if hire <= last and (pay_end is None or pay_end >= first):
+                employees.append(employee)
+            else:
+                await ensure_payroll_sources(db, employee, start, end, attendance_dates=(first, last))
     except ValueError as exc:
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_EMPLOYMENT_REVIEW_REQUIRED',str(exc),409) from None
@@ -765,8 +780,13 @@ async def calculate(
     access=await employee_access(db,principal)
     await access.require_ids(db,[e.id for e in employees])
     try:
+        windows = await attendance_windows(db, [e.id for e in employees], payload.period)
         for employee in employees:
-            await ensure_payroll_sources(db,employee,start,end,items=calc_items)
+            window = windows[employee.id]
+            if employment_context(employee, window.start, window.end)['employed_days'] == 0:
+                raise ValueError('员工的任职日期或考勤周期已变化，请重新选定本次工资的员工范围。')
+            await ensure_payroll_sources(db, employee, start, end, items=calc_items,
+                                         attendance_dates=(window.start, window.end))
     except ValueError as exc:
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_EMPLOYMENT_REVIEW_REQUIRED',str(exc),409) from None
@@ -802,7 +822,7 @@ async def calculate(
             select(SalaryProfile).where(
                 SalaryProfile.employee_id.in_([e.id for e in employees]),
                 SalaryProfile.status == "active",
-                SalaryProfile.effective_from <= end,
+                SalaryProfile.effective_from <= max(end, max(window.end for window in windows.values())),
             )
         )
     ).scalars().all()
@@ -810,9 +830,9 @@ async def calculate(
     histories: dict[int, list[SalaryProfile]] = {}
     pay_cutoffs = {employee.id: min(last_pay_day(employee) or end, end) for employee in employees}
     for p in profiles:
+        histories.setdefault(p.employee_id, []).append(p)
         if p.effective_from > pay_cutoffs[p.employee_id]:
             continue
-        histories.setdefault(p.employee_id, []).append(p)
         # 取生效日期最新的一条
         cur = profile_map.get(p.employee_id)
         if cur is None or (p.effective_from, p.id) > (cur.effective_from, cur.id):
@@ -825,39 +845,37 @@ async def calculate(
             f"请先在「人事档案」中补齐。"
         )
 
-    # 取当月考勤（算薪联动考勤的真实来源）
-    attendance_rows = (
-        await db.execute(
-            select(DailyAttendance).where(
-                DailyAttendance.employee_id.in_([e.id for e in employees]),
-                DailyAttendance.work_date >= start,
-                DailyAttendance.work_date <= end,
-            )
-        )
-    ).scalars().all()
-    att_map: dict[int, list] = {}
-    for r in attendance_rows:
-        att_map.setdefault(r.employee_id, []).append(r)
-
+    # 同一工资月可涵盖不同员工各自的考勤日期。
+    ranges = {}
+    for employee_id, window in windows.items():
+        ranges.setdefault((window.start, window.end), []).append(employee_id)
+    selected_ranges = [
+        and_(DailyAttendance.employee_id.in_(ids), DailyAttendance.work_date.between(first, last))
+        for (first, last), ids in ranges.items()
+    ]
+    attendance_rows = (await db.scalars(select(DailyAttendance).where(or_(*selected_ranges)))).all()
+    att_map = {e.id: [] for e in employees}
+    for row in attendance_rows:
+        att_map[row.employee_id].append(row)
     for employee in employees:
-        att_map[employee.id] = payroll_attendance_rows(employee, att_map.get(employee.id, []))
+        att_map[employee.id] = payroll_attendance_rows(employee, att_map[employee.id])
 
     # 先校验全员考勤齐全，再写任何草稿——
     # 避免"算了一半才发现有人缺考勤"的半成品状态。
     missing_attendance = [
         e.employee_no
         for e in employees
-        if not (explicit_pay_end(e) and employment_context(e,start,end)['work_calendar_days'] == 0)
+        if not (explicit_pay_end(e) and employment_context(e,windows[e.id].start,windows[e.id].end)['work_calendar_days'] == 0)
         and not any(int(r.standard_minutes or 0)>0 for r in att_map.get(e.id, []))
     ]
     if missing_attendance:
         raise NotFound(
-            f"以下员工本月没有考勤汇总记录，无法算薪：{missing_attendance}。"
+            f"以下员工在本次考勤期间没有考勤汇总记录，无法算薪：{missing_attendance}。"
             f"请先在「考勤工作台」执行重算，再回来算薪。"
-            f"（若本月确实无排班，请先配置班次或导入考勤数据。）"
+            f"（若本次考勤期间确实无排班，请先配置班次或导入考勤数据。）"
         )
 
-    attendance_snapshots = {emp.id: await checked_snapshot(db, emp.id, start, end) for emp in employees}
+    attendance_snapshots = {emp.id: await checked_snapshot(db, emp.id, windows[emp.id].start, windows[emp.id].end) for emp in employees}
     from app.services.payroll_overtime_compensation import check_records as check_overtime_records
     from app.services.payroll_insurance import PayrollBasisError
     try:
@@ -901,13 +919,8 @@ async def calculate(
         prof = profile_map[emp.id]
         agg = aggregate_attendance(att_map.get(emp.id, []))
 
-        fields = build_payroll_fields(
-            profile=prof,
-            attendance=agg,
-            period=payload.period,
-            employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp, start, end),
-        )
-        fields = continue_salary_fields(fields, emp, start, end)
+        window = windows[emp.id]
+        fields = period_fields(prof, agg, payload.period, emp, window)
         piecework_basis = piecework_bases.get(emp.id)
         fields['piecework_pay'] = Decimal(piecework_basis['amount']) if piecework_basis else Decimal(0)
 
@@ -917,11 +930,12 @@ async def calculate(
         annual_ctx=annual_contexts[emp.id]
         from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, salary_basis, used_overtime_rates
         try:
-            rate_basis = salary_basis(emp,histories[emp.id],att_map.get(emp.id, []),start,end)
+            rate_basis = salary_basis(emp, histories[emp.id], att_map[emp.id], window.start, window.end,
+                                      explicit_period=window.basis is not None)
             check_formula_rates(emp, used_overtime_rates(rate_basis), calc_items)
             if await disputed_basis(db,emp.id,rate_basis):
                 raise PayrollBasisError('本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。')
-            fields = apply_segments(fields_for(fields,annual_ctx), rate_basis)
+            fields = apply_segments(fields_for(fields,annual_ctx), rate_basis, explicit_period=window.basis is not None)
         except PayrollBasisError as exc:
             raise NotFound(str(exc)) from exc
 
@@ -931,25 +945,20 @@ async def calculate(
             restored_attendance=replace(agg,actual_minutes=agg.actual_minutes+agg.absent_minutes,
                 absent_minutes=0,absent_days=Decimal(agg.absent_days)-agg.confirmed_absent_days,
                 confirmed_absent_days=Decimal(0))
-            restored_fields=build_payroll_fields(profile=prof,attendance=restored_attendance,
-                period=payload.period,employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),
-                si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+            restored_fields = period_fields(prof, restored_attendance, payload.period, emp, window)
             restored_fields.update(contribution_fields)
-            restored_fields = continue_salary_fields(restored_fields,emp,start,end)
             restored_fields['piecework_pay'] = fields['piecework_pay']
-            restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis)
+            restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis, explicit_period=window.basis is not None)
             annual_basis=None
             if annual_ctx is not None:
                 extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
                 normal_attendance=replace(agg,actual_minutes=min(agg.standard_minutes,agg.actual_minutes+extra),
                     absent_minutes=0,absent_days=Decimal(0),confirmed_absent_days=Decimal(0),leave_minutes=0,late_minutes=0,early_leave_minutes=0)
-                normal_fields=build_payroll_fields(profile=prof,attendance=normal_attendance,period=payload.period,
-                    employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+                normal_fields = period_fields(prof, normal_attendance, payload.period, emp, window)
                 normal_fields.update(contribution_fields)
-                normal_fields = continue_salary_fields(normal_fields,emp,start,end)
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
-                    apply_segments(fields_for(normal_fields,annual_ctx),rate_basis),attendance_snapshots[emp.id],annual_ctx)
+                    apply_segments(fields_for(normal_fields,annual_ctx),rate_basis,explicit_period=window.basis is not None),attendance_snapshots[emp.id],annual_ctx)
             else:
                 absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
                 summary = run_payroll(calc_items, fields, tax=None)
@@ -968,7 +977,7 @@ async def calculate(
         stmt_detail = pg_insert(PayrollDetail).values(
             task_id=task.id, employee_id=emp.id, period=payload.period,
             insurance_basis=contribution_snapshot(payload.period, contribution),
-            salary_rate_basis=rate_basis, attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
+            attendance_period_basis=window.basis, salary_rate_basis=rate_basis, attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
             piecework_payroll_basis=piecework_basis,
             annual_payroll_basis=annual_basis,
@@ -980,6 +989,7 @@ async def calculate(
             constraint="uq_payroll_detail_task_emp",
             set_={
                 "insurance_basis": stmt_detail.excluded.insurance_basis,
+                "attendance_period_basis": stmt_detail.excluded.attendance_period_basis,
                 "salary_rate_basis": stmt_detail.excluded.salary_rate_basis,
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
@@ -1071,26 +1081,6 @@ def datetime_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _employed_days_in_period(emp, start, end) -> int:
-    """员工在算薪期间的在册天数（用于入离职折算）。
-
-    - 全月在职 → 整月天数
-    - 月中入职 → 从入职日到月末
-    - 月中离职 → 从月初到离职日
-    两端都没有则退回整月（表示无考勤记录，由上层拦截报错）。
-    """
-    from datetime import date as _date
-
-    hire = employment_day(emp.hire_date) if emp.hire_date else None
-    leave = last_pay_day(emp)
-
-    eff_start = max(start, hire) if hire else start
-    eff_end = min(end, leave) if leave else end
-    if eff_end < eff_start:
-        return 0
-    return (eff_end - eff_start).days + 1
-
-
 # ---------- 锁定 ----------
 @router.post("/payroll/tasks/{task_id}/lock", response_model=dict)
 async def lock_task(
@@ -1150,6 +1140,11 @@ async def lock_task(
                                      .execution_options(populate_existing=True))).all()
     piecework_items = [CalcItem(code=r.code, name=r.name, formula=r.formula, item_type=r.item_type,
         calc_order=r.calc_order, taxable=r.taxable, allow_negative=r.allow_negative) for r in current_items]
+    try:
+        windows = await attendance_windows(db, ids, task.period)
+    except ValueError as exc:
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_ATTENDANCE_CHANGED', str(exc), status=409) from None
     for detail in details:
         try:
             await validate_piecework(db, task, detail, piecework_items)
@@ -1157,7 +1152,7 @@ async def lock_task(
             await db.rollback()
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_PIECEWORK_CHANGED', str(exc), status=409) from None
-        message = await detail_status(db, detail, start, end)
+        message = await detail_status(db, detail, start, end, windows[detail.employee_id])
         if message:
             await db.rollback()
             from app.api.auth import ApiError
@@ -1302,8 +1297,12 @@ async def _draft_refresh_message(db, task, details):
     message = await contribution_review(db, task, details, end)
     if message:
         return message
+    try:
+        windows = await attendance_windows(db, [d.employee_id for d in details], task.period)
+    except ValueError as exc:
+        return str(exc)
     for detail in details:
-        message = await detail_status(db, detail, start, end)
+        message = await detail_status(db, detail, start, end, windows[detail.employee_id])
         if message:
             return message
         try:
