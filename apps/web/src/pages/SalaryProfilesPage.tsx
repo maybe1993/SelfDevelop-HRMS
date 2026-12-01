@@ -1,3 +1,4 @@
+import { SalaryContractBasis } from '../components/SalaryContractBasis'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, DatePicker, Form, InputNumber, Select, Space, Table, Tag } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -30,6 +31,7 @@ function SalaryProfilesContent() {
   const [open, setOpen] = useState(false), [preparing, setPreparing] = useState(false), [busy, setBusy] = useState(false)
   const [token, setToken] = useState(''), [formError, setFormError] = useState<unknown>(null), [form] = Form.useForm<Values>()
   const serial = useRef(0), [peopleReload, setPeopleReload] = useState(0)
+  const [basisProfile, setBasisProfile] = useState<SalaryProfile>()
   const [annualOpen, setAnnualOpen] = useState(false)
   const [balanceOpen, setBalanceOpen] = useState(false)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
@@ -38,7 +40,7 @@ function SalaryProfilesContent() {
   const [documentLinksOpen, setDocumentLinksOpen] = useState(false)
   useEffect(() => {
     let current = true
-    setPeople([]); setPeopleLoading(true); setPeopleError(null); setEmployee(undefined)
+    setPeople([]); setPeopleLoading(true); setPeopleError(null); setEmployee(undefined); setBasisProfile(undefined)
     loadStaffOptions('salary-profiles').then(value => { if (current) setPeople(value) }, () => {
       if (current) setPeopleError(salaryProfileError('人员名单未读完整，请重试。'))
     }).finally(() => { if (current) setPeopleLoading(false) })
@@ -90,7 +92,7 @@ function SalaryProfilesContent() {
     {!visible && <Alert type="info" showIcon message="当前角色可以查看档案日期和状态，工资金额及计算方式已隐藏。修改前需由管理员开通完整的工资内容显示权限。" />}
     {peopleError ? <ErrorState error={peopleError} onRetry={() => setPeopleReload(n => n + 1)} /> : <Card>
       <Space wrap><Select aria-label="选择员工" showSearch optionFilterProp="label" placeholder="请选择员工" style={{ minWidth: 260 }} loading={peopleLoading}
-        disabled={peopleLoading || busy || preparing} value={employee} onChange={setEmployee} options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))} />
+        disabled={peopleLoading || busy || preparing} value={employee} onChange={id => { setBasisProfile(undefined); setEmployee(id) }} options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))} />
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setReload(n => n + 1)}>重新读取</Button>
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setAnnualOpen(n => !n)}>年度发放计划</Button>
         {visible && <Button disabled={!employee || loading || busy || preparing} onClick={() => setNativeOpen(n => !n)}>查看原工资</Button>}
@@ -107,9 +109,18 @@ function SalaryProfilesContent() {
           { title: '年薪发放方式', render: (_, r) => visible ? modes[r.annual_payout_mode] ?? '待核对' : '***' },
           { title: '年薪月发比例', render: (_, r) => !visible || r.monthly_payout_ratio === '***' ? '***' : `${Number(r.monthly_payout_ratio) * 100}%` },
           { title: '状态', render: (_, r) => <Tag>{r.status === 'active' ? '有效档案' : '待核对'}</Tag> },
-          { title: '操作', render: (_, r) => <RoleButton disabled={busy || preparing || loading} onClick={() => void start(r.id)}>复制为新档案</RoleButton> },
+          { title: '操作', render: (_, r) => <Space wrap>
+            {visible && r.monthly_salary != null && <Button type="link" onClick={() => setBasisProfile(r)}>月薪合同依据</Button>}
+            <RoleButton disabled={busy || preparing || loading} onClick={() => void start(r.id)}>复制为新档案</RoleButton>
+          </Space> },
         ]} />}
     </Card>}
+    {employee && visible && basisProfile?.employee_id === employee && <SalaryContractBasis key={basisProfile.id} employee={employee} profile={basisProfile}
+      close={() => setBasisProfile(undefined)} selectRoot={id => {
+        const original = rows.find(r => r.id === id)
+        if (original) setBasisProfile(original)
+        else { setBasisProfile(undefined); message.info('首份档案已变化，请重新选择员工后核对。'); setReload(n => n + 1) }
+      }} />}
     {annualOpen && employee && <AnnualPaymentPlans key={employee} employee={employee} />}
     {nativeOpen && visible && employee && <AnnualNativeSources key={employee} employee={employee} />}
     {reviewsOpen && visible && employee && <AnnualOpeningReviews key={employee} employee={employee} />}

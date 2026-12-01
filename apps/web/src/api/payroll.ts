@@ -1,3 +1,4 @@
+import type { SalaryRateBasis } from '../components/SalaryRateExplanation'
 /**
  * 薪资管理 API。
  *
@@ -77,6 +78,7 @@ export interface PayslipItem {
 }
 
 export interface MyPayslipDetail extends MyPayslip {
+  salary_rate_explanation?: SalaryRateBasis | null
   annual_explanation?: AnnualExplanation | null
   piecework_explanation?: PieceworkExplanation | null
   attendance_explanation?: { processing_kind?: 'public' | 'closing'; absent_minutes?: number; absence_payroll_effect?: string | null; absence_tax_income_reduction?: string | null; public_minutes?: number; unproved_minutes?: number; version: number; days: number; actual_minutes: number; exempt_leave_minutes: number; deducted_leave_minutes: number } | null

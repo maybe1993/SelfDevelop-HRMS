@@ -1,3 +1,4 @@
+import { SalaryRateExplanation, type SalaryRateBasis } from './SalaryRateExplanation'
 import { useRef, useState } from 'react'
 import { Alert, Button, Modal, Space, Table } from 'antd'
 import { api, ApiError } from '../api/client'
@@ -6,7 +7,7 @@ import { ErrorState } from './States'
 import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
-  annual_explanation?: AnnualExplanation | null; items: { name: string; amount: string; item_type: string }[] }
+  salary_rate_explanation?: SalaryRateBasis | null; annual_explanation?: AnnualExplanation | null; items: { name: string; amount: string; item_type: string }[] }
 interface Result { task_id: number; total: number; read_token: string; items: Row[] }
 const kinds: Record<string, string> = { income: '收入', deduction: '扣款', statistical: '仅统计', tax: '计税' }
 export default function TaskSalaryReview({ task }: { task: { id: number; period: string } }) {
@@ -43,6 +44,7 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           { title: '应发（元）', render: (_, r) => amount(r.gross_pay) }, { title: '个税（元）', render: (_, r) => amount(r.tax) },
           { title: '实发含调整（元）', render: (_, r) => amount(r.final_net_pay) }]}
         expandable={{ expandedRowRender: row => <Space direction="vertical" style={{ width: '100%' }}>
+          <SalaryRateExplanation value={row.salary_rate_explanation} visible={visible} />
           <AnnualPayExplanation value={row.annual_explanation} visible={visible} />
           <Table size="small" pagination={false} rowKey="key" dataSource={row.items.map((r, key) => ({ ...r, key }))} columns={[
             { title: '工资项目', dataIndex: 'name' }, { title: '金额（元）', render: (_, r) => amount(r.amount) },

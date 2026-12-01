@@ -49,3 +49,21 @@ it('后续页结果变化时清空旧金额并要求重新核对', async () => {
   await screen.findByText('试算结果已有变化或未读完整，请重新打开核对。')
   expect(screen.queryByText('合成人员21')).not.toBeInTheDocument()
 })
+
+it.each([true, false])('经办只在工资金额可见时查看月内分段说明 %s', async visible => {
+  vi.mocked(api.get).mockResolvedValue({ ...result(), items: [{ ...row(), salary_rate_explanation: {
+    segments: [{ start: '2026-12-01', end: '2026-12-15', monthly: '6400.00', workdays: 10 },
+      { start: '2026-12-16', end: '2026-12-31', monthly: '6800.00', workdays: 10 }], workdays: 20, weighted_monthly: '6600.00',
+  } }] } as never)
+  render(page(who(visible))); await open()
+  fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
+  await screen.findByText(visible ? '年度发放与待扣款说明' : '年度金额和扣回说明已隐藏。')
+  if (visible) {
+    expect(screen.getByText('本期月薪分段计算')).toBeInTheDocument()
+    expect(screen.getByText(/折算月薪为 6600.00 元/)).toBeInTheDocument()
+    expect(screen.getByText('6400.00')).toBeInTheDocument()
+  } else {
+    expect(screen.queryByText('6400.00')).not.toBeInTheDocument()
+    expect(screen.queryByText('本期月薪分段计算')).not.toBeInTheDocument()
+  }
+})
