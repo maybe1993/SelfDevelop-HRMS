@@ -8,7 +8,8 @@ from app.services.comp_credit import active_type
 from app.services.comp_leave_usage import usable_at
 from app.services.leave_balance_settings import HOURS_PER_DAY, display_amounts, settings
 from app.services.leave_reconciliation import require_review
-from app.services.leave_usage import LeaveUsageError, manages_quota, supports_personal_application
+from app.services.leave_usage import (LeaveUsageError, eligible_by_gender, manages_quota,
+                                      profile_gender, supports_personal_application)
 
 
 def public_settings(kind):
@@ -36,9 +37,10 @@ async def catalog(db, employee_id, day):
     except ValueError:
         comp = None
         note = '调休假别需要由人事核对，其他已列出的假别可以单独选择。'
+    gender = await profile_gender(db, employee_id) if any(k.gender_limit != 'none' for k in kinds) else None
     items = []
     for kind in kinds:
-        if not supports_personal_application(kind):
+        if not supports_personal_application(kind) or not eligible_by_gender(kind, gender):
             continue
         item = dict(key=kind.key, name=kind.name, special_kind=kind.special_kind, **public_settings(kind))
         if kind.special_kind == 'compensatory':

@@ -6,6 +6,7 @@ import hashlib,json
 from sqlalchemy import select
 from app.models.attendance import LeaveUsage,LeaveQuota,LeaveRecord,LeaveType,ShiftSchedule,AttendanceShift
 from app.models.system import Employee,User
+from app.models.hr import PersonnelProfile
 from app.services.leave_charge import calculate_charge,shift_from_row,bounds
 from app.services import day_policies,day_policy_rules
 from app.services.leave_balance_settings import overdraft_days, settings
@@ -60,9 +61,31 @@ def manages_quota(leave_type):
             or leave_type.annual_quota is not None)
 
 
+async def profile_gender(db, employee_id, *, lock=False):
+    query = select(PersonnelProfile.gender).where(PersonnelProfile.employee_id == employee_id)
+    if lock:
+        query = query.with_for_update(read=True)
+    value = (await db.scalar(query) or '').strip().lower()
+    return {'male':'male', 'm':'male', '男':'male', 'female':'female', 'f':'female', '女':'female'}.get(value)
+
+
+def eligible_by_gender(kind, gender):
+    return kind.gender_limit == 'none' or (gender is not None and kind.gender_limit == gender)
+
+
+async def require_eligible_employee(db, employee_id, kind):
+    if kind.gender_limit == 'none':
+        return
+    gender = await profile_gender(db, employee_id, lock=True)
+    if gender is None:
+        raise LeaveUsageError('员工档案中的性别尚未确认，请联系 HR 核对后再办理。')
+    if not eligible_by_gender(kind, gender):
+        raise LeaveUsageError(f'按当前员工档案，此员工不适用“{kind.name}”。请核对所选假别。')
+
+
 def supports_personal_application(kind):
     return (kind.status == 'active' and not kind.is_public_rest and kind.special_kind in ('normal', 'compensatory')
-            and not kind.require_proof and kind.gender_limit == 'none'
+            and not kind.require_proof and kind.gender_limit in ('none', 'male', 'female')
             and (kind.special_kind == 'compensatory' or not kind.expiry_months))
 
 
@@ -80,6 +103,7 @@ async def calculate(db,employee_id,detail):
             raise LeaveUsageError('请先核对公司当前启用的调休假别。')
     if not supports_personal_application(lt):
         raise LeaveUsageError('该假别还需要证明、人员限制、到期规则或调休来源核对，暂不能自动处理')
+    await require_eligible_employee(db, employee_id, lt)
     shifts={}
     if lt.count_mode=='workday':
         first=date.fromisoformat(detail['start_date'])-timedelta(days=1);last=date.fromisoformat(detail['end_date'])
@@ -114,6 +138,8 @@ async def calculate(db,employee_id,detail):
     if lt.min_minutes and calc['minutes']<lt.min_minutes:raise LeaveUsageError('本次请假少于该假别规定的最短时间')
     if lt.step_minutes and calc['minutes']%lt.step_minutes:raise LeaveUsageError('请假时长不符合该假别规定的时间步长，请调整起止时间')
     policy={k:str(getattr(lt,k)) for k in ('count_mode','min_unit','allow_half_day','min_minutes','step_minutes','max_continuous_days','advance_notice_days','quota_mode','quota_calc_mode','annual_quota','special_kind')}
+    if lt.gender_limit != 'none':
+        policy['gender_limit'] = lt.gender_limit
     if comp:
         policy.update({k:str(config[k]) for k in ('balance_unit','balance_step')})
     elif lt.balance_unit is not None or lt.balance_step is not None:
@@ -253,6 +279,8 @@ async def record_manual(db,row):
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==row.leave_type))).scalar_one_or_none()
     managed=bool(quotas) or (lt and manages_quota(lt))
     if not managed and not (lt and lt.balance_step is not None):
+        if lt:
+            await require_eligible_employee(db, row.employee_id, lt)
         await _check_overlap(db,row.employee_id,{'interval':[row.start_date.toordinal()*1440+row.start_minute,row.end_date.toordinal()*1440+row.end_minute]},ignore_record_id=row.id)
         return
     detail={'leave_type':row.leave_type,'start_date':row.start_date.isoformat(),'end_date':row.end_date.isoformat(),

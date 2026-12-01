@@ -467,18 +467,6 @@ async def create_leave(
             raise NotFound(f"假期类型「{lt.name}」已停用，不能新增请假")
         if lt.is_public_rest:
             raise NotFound(f"「{lt.name}」是公休假类（随排班休息日），不需要也不应该提交请假单")
-        if lt.gender_limit != "none":
-            from app.models.hr import PersonnelProfile
-            profile = (await db.execute(
-                select(PersonnelProfile).where(PersonnelProfile.employee_id == emp.id)
-            )).scalar_one_or_none()
-            emp_gender = (profile.gender or "").strip().lower() if profile else ""
-            # gender 值兼容 male/m/男
-            gender_norm = {"male": "male", "m": "male", "男": "male",
-                           "female": "female", "f": "female", "女": "female"}.get(emp_gender)
-            if gender_norm and gender_norm != lt.gender_limit:
-                gname = "男性" if lt.gender_limit == "male" else "女性"
-                raise NotFound(f"「{lt.name}」仅限{gname}员工申请")
         if lt.max_continuous_days and payload.leave_days > float(lt.max_continuous_days):
             raise NotFound(
                 f"「{lt.name}」单次连续请假不能超过 {float(lt.max_continuous_days):g} 天，"

@@ -326,7 +326,11 @@ async def my_comp_leave_types(db: DbSession, principal: CurrentPrincipal, on_dat
         kind = await active_type(db)
     except ValueError as exc:
         raise ApiError('COMP_LEAVE_TYPE_CONFLICT', str(exc), status=409) from None
-    if kind is None:
+    from app.services.leave_usage import eligible_by_gender, profile_gender, supports_personal_application
+    if kind is not None and kind.gender_limit != 'none':
+        if not eligible_by_gender(kind, await profile_gender(db, employee.id)):
+            return {'on_date': day, 'items': []}
+    if kind is None or not supports_personal_application(kind):
         return {'on_date': day, 'items': []}
     from app.services.leave_usage import LeaveUsageError
     try:
