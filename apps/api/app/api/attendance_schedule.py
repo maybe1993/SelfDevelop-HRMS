@@ -690,6 +690,11 @@ async def update_leave_type(
     row = await db.get(LeaveType, type_id)
     if row is None:
         raise NotFound("假期类型不存在")
+    if row.special_kind == 'compensatory' and (payload.special_kind != 'compensatory' or payload.is_public_rest):
+        from app.models.comp_credit import OvertimeLeaveCredit
+        if await db.scalar(select(OvertimeLeaveCredit.id).join(LeaveQuota)
+                           .where(LeaveQuota.leave_type == row.key).limit(1)):
+            raise NotFound('这个调休假别已有转入记录。请保留假别类型，避免影响原余额和截止日期。')
     if row.status == 'active' and payload.special_kind == 'compensatory' and row.special_kind != 'compensatory':
         from app.services.comp_credit import ensure_new_comp_type
         await ensure_new_comp_type(db, payload.is_public_rest)
@@ -980,8 +985,11 @@ async def calculate_annual_quota(
             LeaveType.quota_calc_mode == "tenure", LeaveType.status == "active",
         )
     )).scalars().all()
-    if any(lt.key == 'annual' for lt in tenure_types):
-        raise NotFound('法定年休假需要核对员工的累计工作年限。请在假期额度中按人登记，确认后再发放。')
+    has_statutory_annual = any(lt.key == 'annual' for lt in tenure_types)
+    tenure_types = [lt for lt in tenure_types if lt.key != 'annual']
+    annual_note = '法定年休假请按员工累计工作年限核实后，单独登记额度。' if has_statutory_annual else ''
+    if not tenure_types and has_statutory_annual:
+        raise NotFound(annual_note)
     if not tenure_types:
         raise NotFound("没有配置「按司龄计算」的假期类型。请先在假期类型中设置额度计算方式。")
     employees = (await db.execute(
@@ -1005,7 +1013,7 @@ async def calculate_annual_quota(
     await db.commit()
     return {
         "count": count,
-        "message": f"已按司龄计算 {len(employees)} 名员工的 {count} 条额度（{year} 年度）",
+        "message": f"已按司龄计算 {len(employees)} 名员工的 {count} 条额度（{year} 年度）。{annual_note}",
     }
 
 

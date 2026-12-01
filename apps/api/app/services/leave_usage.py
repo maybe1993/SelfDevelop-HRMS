@@ -252,7 +252,7 @@ async def record_manual(db,row):
     quotas=await _quota_rows(db,row.employee_id,row.leave_type)
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==row.leave_type))).scalar_one_or_none()
     managed=bool(quotas) or (lt and manages_quota(lt))
-    if not managed:
+    if not managed and not (lt and lt.balance_step is not None):
         await _check_overlap(db,row.employee_id,{'interval':[row.start_date.toordinal()*1440+row.start_minute,row.end_date.toordinal()*1440+row.end_minute]},ignore_record_id=row.id)
         return
     detail={'leave_type':row.leave_type,'start_date':row.start_date.isoformat(),'end_date':row.end_date.isoformat(),

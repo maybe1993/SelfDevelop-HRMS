@@ -8,10 +8,9 @@ ROLLING = 'rolling_months'
 def validate(kind):
     mode = kind.comp_expiry_mode or ROLLING
     months = kind.expiry_months or 0
-    if mode == ROLLING:
-        if not 0 <= months <= 24:
-            raise ValueError('调休期限最长为24个月，请重新选择。已有调休按原日期使用。')
-    elif mode == 'year_end':
+    if not 0 <= months <= 24:
+        raise ValueError('调休期限最长为24个月，请重新选择。已有调休按原日期使用。')
+    if mode in (ROLLING, 'year_end'):
         return
     elif mode == 'period_end':
         if not 1 <= months <= 24:

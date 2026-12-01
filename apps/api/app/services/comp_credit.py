@@ -92,7 +92,7 @@ async def quota_for_year(db, employee_id, kind, year):
 
 
 async def sync_daily_credits(db, results, actor_id, *, actual_minutes=None):
-    """重算已锁好员工及来源；由调用方将日报、额度和经办记录一起提交。"""
+    """重算已锁好员工及来源；由调用方将日报、额度和办理记录一起保存。"""
     from collections import defaultdict
     from sqlalchemy import func
     from app.models.attendance import LeaveQuota

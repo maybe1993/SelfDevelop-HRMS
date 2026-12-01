@@ -201,6 +201,9 @@ async def test_hr_changes_expiry_only_for_new_credits(completion):
     body.update(comp_expiry_mode='period_end', expiry_months=25)
     denied = await s.client.put(f'{path}/{kind_id}', json=body)
     assert denied.status_code == 404 and '24' in denied.text
+    body.update(special_kind='normal', expiry_months=0)
+    denied = await s.client.put(f'{path}/{kind_id}', json=body)
+    assert denied.status_code == 404 and '转入记录' in denied.text
     assert await balance(s, date(2028, 6, 30)) == Decimal('1.5')
 
 
