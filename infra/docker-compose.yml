@@ -15,7 +15,7 @@ name: hrms
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
     restart: unless-stopped
     environment:
       # 普通插值：保持 `docker compose ps` 等只读命令可用。
@@ -53,7 +53,7 @@ services:
         max-file: "3"
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
     restart: unless-stopped
     # 注意：口令必须作为独立参数传入。若写成 --requirepass ${REDIS_PASSWORD} 且该变量
     # 在此处未定义，会展开成空值，导致 redis 把后续参数当成口令
@@ -129,7 +129,7 @@ services:
     logging: *logopt
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     restart: unless-stopped
     ports:
       # 宿主机 80 已被 nginx 占用，故使用 8080

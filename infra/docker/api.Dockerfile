@@ -5,7 +5,7 @@
 # 来"优化"——否则等于为了构建速度牺牲系统的可扩展性。
 # 慢的正确解法是构建缓存与后台构建，而不是让镜像装不上该装的依赖。
 
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -36,7 +36,7 @@ COPY apps/api/requirements.txt apps/api/constraints.txt ./
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
