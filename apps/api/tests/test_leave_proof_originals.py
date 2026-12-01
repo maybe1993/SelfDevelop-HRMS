@@ -272,3 +272,44 @@ async def test_concurrent_binding_one_original_only_used_once(proof_roles):
     async with c.s.factory() as db:
         stored = await db.get(LeaveProof, UUID(doc))
         assert stored.active and stored.instance_id in c.flows
+
+
+async def test_current_reviewer_reads_proof_without_other_sensitive_field_permission(proof_roles):
+    from tests.rbac_client import patch_role
+    c = proof_roles
+    changed = await patch_role(c.admin, c.roles['reviewer'], {'field_visibility': {}})
+    assert changed.status_code == 200, changed.text
+    async with c.s.factory() as db:
+        username = (await db.get(User, c.ids['reviewer'])).username
+    authenticated = await c.reviewer.post('/api/v1/auth/login',json={'username':username,'password':c.s.password})
+    assert authenticated.status_code == 200
+    c.reviewer.headers['X-CSRF-Token'] = c.reviewer.cookies.get('csrf_token')
+    doc = (await upload(c.worker)).json()['id']
+    async with c.s.factory() as db:
+        await bind_proof(db, doc, employee_id=c.people['worker'], instance_id=c.flows[0])
+        await db.commit()
+    row = next(r for r in (await c.reviewer.get('/api/v1/my/todo')).json() if r['instance_id']==c.flows[0])
+    assert row['content_hidden'] and not row['can_act']
+    assert (await download(c.reviewer,doc)).content == png()
+    denied = await c.reviewer.post(f"/api/v1/my/todo/{row['node_id']}/act", json={'action':'approve'})
+    assert denied.status_code == 403
+    ended = await c.admin.post(f'/api/v1/flow/instances/{c.flows[0]}/terminate', json={'reason':'合成节点结束核对'})
+    assert ended.status_code == 200, ended.text
+    assert (await download(c.reviewer,doc)).status_code == 404
+
+
+async def test_hr_department_changes_take_effect_with_existing_login(proof_roles):
+    c = proof_roles
+    doc = (await upload(c.worker)).json()['id']
+    async with c.s.factory() as db:
+        await bind_proof(db, doc, employee_id=c.people['worker'], leave_record_id=c.records[0])
+        await db.commit()
+    assert (await download(c.hr,doc)).content == png()
+    async with c.s.factory() as db:
+        other = await db.get(Employee,c.people['other'])
+        hr = await db.get(Employee,c.people['hr'])
+        hr.department_id = other.department_id
+        await db.commit()
+    assert (await c.hr.get('/api/v1/auth/me')).status_code == 200
+    assert (await download(c.hr,doc)).status_code == 404
+    assert (await download(c.worker,doc)).content == png()

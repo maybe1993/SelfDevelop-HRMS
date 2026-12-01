@@ -5,12 +5,11 @@ from uuid import UUID
 from sqlalchemy import or_, select
 from sqlalchemy.orm import undefer
 
-from app.api.deps import Forbidden, NotFound
+from app.api.deps import NotFound
 from app.models.approval import ApprovalBusinessEffect, FlowInstance, FlowNodeInstance
 from app.models.attendance import LeaveRecord
 from app.models.leave_proof import LeaveProof
 from app.models.system import Employee
-from app.services.approval_visibility import require_approval_contents
 from app.services.employee_access import employee_access
 
 READ = 'attendance:leave_proof_read'
@@ -119,10 +118,6 @@ async def _access_reasons(db, principal, documents):
         for flow in flows:
             doc = pending[flow.id]
             if (flow.form_snapshot or {}).get('applicant_employee_id') != doc.employee_id:
-                continue
-            try:
-                require_approval_contents(principal, flow.business_type, flow.form_snapshot, instance_id=flow.id)
-            except (Forbidden, NotFound):
                 continue
             result[doc.id] = 'approver'
     return result
