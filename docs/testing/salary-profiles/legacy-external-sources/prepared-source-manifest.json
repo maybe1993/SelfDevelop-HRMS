@@ -1,0 +1,131 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base_commit": "7f509f4daf002be365bcb2ada22da4150fc08093",
+  "source_review": "STATIC_REVIEW_ONLY",
+  "local_tests_executed": false,
+  "server_or_safari_operated": false,
+  "migration": {
+    "revision": "0057_legacy_payroll_sources",
+    "down_revision": "0056_annual_recovery",
+    "new_tables": [
+      "legacy_payroll_employee",
+      "legacy_payroll_employee_version",
+      "legacy_payroll_wage",
+      "legacy_payroll_wage_version"
+    ],
+    "model_migration_columns_unique_indexes_match": true
+  },
+  "service_has_commit_or_rollback": false,
+  "service_imports_api_or_0058": false,
+  "prepared_parametrized_cases": 32,
+  "tests": [
+    {
+      "function": "test_saved_external_identity_file_tax_and_income_roundtrip_without_native_payroll",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_same_request_retries_and_new_batch_cannot_duplicate_original_wage",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_correction_appends_version_preserves_old_income_document_and_actor",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_employee_mapping_correction_pauses_old_wage_until_explicit_new_review",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_explicit_same_original_identity_cannot_be_imported_through_another_system",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_same_file_row_cannot_change_identity_but_different_rows_remain_separate",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_incomplete_external_records_never_default_to_zero_or_write_partial_rows",
+      "prepared_parametrized_cases": 8
+    },
+    {
+      "function": "test_no_annual_income_and_year_boundary_are_explicit_not_missing_history",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_changed_saved_mapping_income_or_file_digest_refuses_read",
+      "prepared_parametrized_cases": 4
+    },
+    {
+      "function": "test_caller_rollback_removes_both_mapping_and_wage_without_touching_native_wages",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_two_real_connections_wait_then_only_one_old_source_correction_saves",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_review_read_keeps_one_source_version_until_its_transaction_finishes",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_database_itself_preserves_raw_and_canonical_identity_uniqueness",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_explicit_saved_reference_reads_original_after_correction_but_cannot_reuse_it_as_current",
+      "prepared_parametrized_cases": 1
+    },
+    {
+      "function": "test_reference_claims_do_not_replace_actual_database_source_checks",
+      "prepared_parametrized_cases": 7
+    },
+    {
+      "function": "test_new_zero_annual_wage_must_not_be_omitted_from_current_complete_reference_set",
+      "prepared_parametrized_cases": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "apps/api/app/models/legacy_payroll.py",
+      "sha256": "cb08e56b761f935bebbf7b330072bae770a3a7b1f1d7ccc83833fb981ed79e3d"
+    },
+    {
+      "path": "apps/api/app/models/__init__.py",
+      "sha256": "083a28ae0b5f1da0fd804368896e4d53648657dcd724ad309098fdd27d62dfac"
+    },
+    {
+      "path": "apps/api/alembic/versions/0057_legacy_payroll_sources.py",
+      "sha256": "8445deb80c099284e532d6bb7e81953cf994267029e9a32d0575e88c207653e2"
+    },
+    {
+      "path": "apps/api/app/services/legacy_payroll_sources.py",
+      "sha256": "5009d2bdc82609f6943659ee3ae24d18d0e3be42f2d2e2d660ed65f90aa0b7aa"
+    },
+    {
+      "path": "apps/api/tests/test_legacy_payroll_sources.py",
+      "sha256": "4f3ba593d880b39f3709a673975a239702a655db523a48f736b3129e2dc8cd59"
+    },
+    {
+      "path": "apps/api/tests/legacy_payroll_migration_probe.py",
+      "sha256": "d18a7fcfcb60c4b51c77c0eb1a4827746fa11ca8f7a1af2561334beae3c554cd"
+    },
+    {
+      "path": "docs/design/pay02-external-history-contract-2026-12-01.md",
+      "sha256": "cac266ee4bbdd9ec0ed2f9f2b20345f93634a31088830ba8b5bbde3bd2de49bd"
+    },
+    {
+      "path": "docs/testing/salary-profiles/legacy-external-sources/README.md",
+      "sha256": "0e2c0f2571b0f74d3a7115e61d3ebc480560ee326eaf4f79f2f396bad2e16a44"
+    }
+  ],
+  "internal_contract_functions": [
+    "employee_history",
+    "external_source_references",
+    "historical_sources_by_reference",
+    "historical_wages_for_review",
+    "lock_sources",
+    "save_employee_mapping",
+    "save_external_wage",
+    "verified_historical_sources"
+  ]
+}

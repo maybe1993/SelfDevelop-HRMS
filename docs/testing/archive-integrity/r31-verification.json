@@ -1,0 +1,19 @@
+{
+  "archive_check": {
+    "status": "PASS",
+    "manifests": 31,
+    "originals": 205,
+    "latest_manifest": "archive-manifest-r31.json",
+    "latest_manifest_sha256": "92c3a5467e063a807c7113ec021adabc1be1c952e384a82629148e8c20f1c6fa"
+  },
+  "rejected_changes": [
+    "changed_report",
+    "missing_manifest",
+    "wrong_predecessor",
+    "changed_prior_entry",
+    "bad_additions",
+    "missing_tip"
+  ],
+  "isolated_copy_cleaned": true,
+  "status": "PASS"
+}
