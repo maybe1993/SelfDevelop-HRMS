@@ -1,0 +1,18 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "ab71b63922d87a0d36bade0f79c12f44832c51ce",
+  "prepared_normal_cases": [
+    "test_cross_month_unlocking_one_person_keeps_other_manual_results_and_old_payroll"
+  ],
+  "local_tests_run": false,
+  "local_build_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "sha256": {
+    "apps/api/tests/test_attendance_cross_month_selective_unlock.py": "5736fa13afcb35f11f244aad4376d1884005772debd0995a953432dd253e0d9b",
+    "apps/api/tests/test_attendance_cross_period_batch.py": "2aa27191064c7e91b40174e4a7a9e54a8f6ec36d46385b3a8c872804fcc52cda",
+    "apps/api/tests/test_attendance_locks.py": "956c4d5cecdaafec4422102d5930edbfab1beac335ad29f5bbd2ee6ba3f7576a",
+    "apps/api/tests/test_public_dual_exempt_cross_month.py": "83e1f16ace5a1c333b3e0cf517623d9269e93460f0d173682a89b9c0cf19d7b5",
+    "apps/api/app/services/training_reservations.py": "40c91348152fa27b1520d1c1de991e596bd81fb68c082d8612da989683de03b9"
+  }
+}
