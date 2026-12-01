@@ -9,6 +9,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete,select,text
 
+from app.models.contract_effect import ContractManualChange
 from app.models.hr import Contract
 from app.models.system import Employee
 from tests.test_hs02_sessions import accounts
@@ -29,6 +30,7 @@ async def contract_writer(training_writer):
         yield s
     finally:
         async with s.factory() as db:
+            await db.execute(delete(ContractManualChange).where(ContractManualChange.contract_id == s.contract))
             await db.execute(delete(Contract).where(Contract.id==s.contract));await db.commit()
 
 

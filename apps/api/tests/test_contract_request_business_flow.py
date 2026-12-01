@@ -6,6 +6,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
+from app.models.contract_effect import ContractManualChange
 from app.models.approval import FlowInstance, FlowNodeInstance, FlowTemplate, FlowTemplateVersion
 from app.models.hr import Contract
 from tests.test_hs02_sessions import accounts  # noqa: F401
@@ -40,6 +41,7 @@ async def contract_case(training_flow_case):
             template.current_version_id = None
             await db.flush()
             await db.delete(template)
+            await db.execute(delete(ContractManualChange).where(ContractManualChange.contract_id.in_(select(Contract.id).where(Contract.employee_id.in_(s.people[:2])))))
             await db.execute(delete(Contract).where(Contract.employee_id.in_(s.people[:2])))
             await db.commit()
 

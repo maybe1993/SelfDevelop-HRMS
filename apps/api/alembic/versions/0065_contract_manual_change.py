@@ -11,7 +11,7 @@ depends_on = None
 def upgrade():
     op.create_table('contract_manual_change',
         sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('contract_id', sa.Integer(), sa.ForeignKey('contract.id', ondelete='CASCADE'), nullable=False),
+        sa.Column('contract_id', sa.Integer(), sa.ForeignKey('contract.id', ondelete='RESTRICT'), nullable=False),
         sa.Column('operator_id', sa.Integer(), sa.ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False),
         sa.Column('before_terms', sa.JSON(), nullable=False),
         sa.Column('after_terms', sa.JSON(), nullable=False),

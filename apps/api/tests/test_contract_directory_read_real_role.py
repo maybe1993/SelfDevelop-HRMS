@@ -8,6 +8,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
+from app.models.contract_effect import ContractManualChange
 from app.models.hr import Contract, LifecycleEvent, PersonnelProfile
 from app.models.system import Department, Employee, Position
 from tests.rbac_client import patch_role, patch_user
@@ -68,6 +69,7 @@ async def contract_directory_reads(accounts):
     finally:
         assert (await patch_user(s.a, s.uid, {'clear_employee': True})).status_code == 200
         async with s.factory() as db:
+            await db.execute(delete(ContractManualChange).where(ContractManualChange.contract_id.in_(s.cd_contracts)))
             for model in (Contract, LifecycleEvent, PersonnelProfile):
                 await db.execute(delete(model).where(model.employee_id.in_(s.cd_people)))
             await db.execute(delete(Employee).where(Employee.id.in_(s.cd_people)))

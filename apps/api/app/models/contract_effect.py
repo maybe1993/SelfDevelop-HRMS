@@ -28,7 +28,7 @@ class ContractManualChange(Base):
     __tablename__ = 'contract_manual_change'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    contract_id: Mapped[int] = mapped_column(ForeignKey('contract.id', ondelete='CASCADE'), index=True)
+    contract_id: Mapped[int] = mapped_column(ForeignKey('contract.id', ondelete='RESTRICT'), index=True)
     operator_id: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
     before_terms: Mapped[dict] = mapped_column(JSON, nullable=False)
     after_terms: Mapped[dict] = mapped_column(JSON, nullable=False)
