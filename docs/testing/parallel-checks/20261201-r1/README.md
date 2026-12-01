@@ -1,3 +1,15 @@
+# 期初年度基线与诊断清理后续
+
+公开原件扩至[archive-manifest-r26.json](archive-manifest-r26.json)，共174份。原R18上的[期初年度基线](opening-year-baseline-r1/summary.json)实际2正常通过、1失败、零准备错误；[证明](opening-year-baseline-r1/failure-proofs.json)确认截止上年却填本年已发正数仍保存，原工资税费保持，修复待复验。
+
+诊断R2[两项断言通过](piecework-rbac-diagnostic-r2/summary.json)，但未保留成功输出；R3仅加输出的[两项复验](piecework-rbac-diagnostic-r3/summary.json)及[五条清理证明](piecework-rbac-diagnostic-r3/diagnostic-review.json)已归档。不把两次相同诊断相加成四项权限通过，不更改R1人工清理限制。R18两个完整检查仍运行。
+
+# R18专项通过，完整检查已启动
+
+同657份来源，[后台专项](final-access-r18/api-targeted-verification.json)两种设置各40项通过，[网页专项](public-copy-r18/web-tests.json)7文件82项通过；网页与后台[来源匹配](public-copy-r18/api-component-source-match.json)，五份网页产物一致。原R17三项超时及诊断人工清理限制仍保留。
+
+同一后台镜像和同一网页构建正在各自完整检查，尚无本节完整结果。公开原件扩至[archive-manifest-r25.json](archive-manifest-r25.json)共166份，不含原日志或私密资料。统一Safari、正式发布及公司业务对账未完成。
+
 # 本轮接续：原工资专项收齐，新权限修复在服务器验证
 
 公开原件清单扩至[archive-manifest-r24.json](archive-manifest-r24.json)，共156份，之前全部原件及失败不改。

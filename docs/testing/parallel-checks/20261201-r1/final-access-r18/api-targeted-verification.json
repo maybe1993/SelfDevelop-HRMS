@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "scope": "AFFECTED_USER_LOCK_AND_SAME_ACTOR_REAL_AUTH_CRITICAL_FIVE_FILES_ONLY",
+  "candidate": "parallel-final-access-6423bbe-20261201-r18",
+  "image": "sha256:41fc3762fcee361a4375e4406f2095ca099214c41fb8e41503bc2a6aa09ee469",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    40,
+    40
+  ],
+  "files": [
+    "test_piecework_tax_waiting_access.py",
+    "test_rbac_piecework_same_actor_lock_chain.py",
+    "test_login_user_waiting_logout.py",
+    "test_rbac_waiting_session_boundaries.py",
+    "test_rbac_self_write_and_late_wait.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 657,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "new_payroll_write_fix_included": true,
+  "employee_three_fixes_included": true,
+  "all_37_write_candidates_in_source": true,
+  "legacy_portal_fixture_updates_included": true,
+  "test_cpu_limit": 1,
+  "expected_critical_items_each_mode": 40,
+  "log_sha256": "71545dec90e69c07b311921e7aaf620774b4e0d2bfbe3cf63ae5e2b234101639"
+}

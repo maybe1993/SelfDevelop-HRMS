@@ -1,0 +1,11 @@
+{
+  "base": "parallel-auth-piece-portal-679d234-20261201-r17",
+  "scope": "R17_SAME_R2_DIAGNOSTIC_WITH_SUCCESS_PROOF_OUTPUT_ONLY",
+  "tests": {
+    "piecework_rbac_wait_chain_probe_r2.py": "2a26f94f49629350dace66b8032ec8601ed64cea18b86cdffb48203d42d0e9fb"
+  },
+  "modes": [
+    "development"
+  ],
+  "cpus": 0.5
+}

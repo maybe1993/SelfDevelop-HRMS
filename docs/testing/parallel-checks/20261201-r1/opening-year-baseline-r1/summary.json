@@ -1,0 +1,35 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "ANNUAL_OPENING_YEAR_BOUNDARY_OLD_APPLICATION_BASELINE_ONLY",
+  "base_candidate": "parallel-final-access-6423bbe-20261201-r18",
+  "image": "sha256:41fc3762fcee361a4375e4406f2095ca099214c41fb8e41503bc2a6aa09ee469",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    2
+  ],
+  "cases": {
+    "tests/test_annual_opening_year_boundary.py::test_opening_current_year_paid_cannot_precede_the_year[prior-december-positive-current-year-paid]": "FAILED",
+    "tests/test_annual_opening_year_boundary.py::test_opening_current_year_paid_cannot_precede_the_year[prior-december-zero-current-year-paid-keeps-old-debt]": "PASSED",
+    "tests/test_annual_opening_year_boundary.py::test_opening_current_year_paid_cannot_precede_the_year[current-year-positive-paid-normal]": "PASSED"
+  },
+  "failed_cases": [
+    "tests/test_annual_opening_year_boundary.py::test_opening_current_year_paid_cannot_precede_the_year[prior-december-positive-current-year-paid]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_annual_opening_year_boundary.py"
+  ],
+  "new_test_fingerprints": {
+    "test_annual_opening_year_boundary.py": "5a320c23d5e134573ba8ac46a6a32aee34214d25ea78a9b4594fb44045fa8f3f"
+  },
+  "existing_source_count": 657,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "23cf04d903cb4abe1e696fe3a868e65bf099b1c840ef3fa51650a8612aa4a312"
+}
