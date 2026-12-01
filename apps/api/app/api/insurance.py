@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 
 from app.services.employee_access import employee_access
 from app.core.login_access import current_login
-from app.services.attendance_freshness import lock_employees
+from app.services.attendance_freshness import lock_employees, lock_sources
 from app.services.field_visibility import insurance_personal_view, require_visible
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
@@ -118,6 +118,7 @@ async def create_policy(
     """
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
+    await lock_sources(db)
 
     try:
         validate_policy_rates(
@@ -208,6 +209,7 @@ async def update_policy(
     """
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
+    await lock_sources(db)
 
     p = await db.get(SiPolicy, policy_id)
     if p is None:
@@ -266,6 +268,7 @@ async def delete_policy(
     """删除政策。被员工参保引用时拒绝（历史不能悬空）。"""
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
+    await lock_sources(db)
 
     p = await db.scalar(select(SiPolicy).where(SiPolicy.id == policy_id).with_for_update())
     if p is None:
@@ -340,6 +343,7 @@ async def create_enrollment(
     """为员工建参保（区间制）。与既有区间重叠直接拒绝。"""
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
+    await lock_sources(db)
 
     require_visible(principal, 'insurance:view_base', 'insurance')
     access = await employee_access(db, principal)
@@ -401,6 +405,7 @@ async def close_enrollment(
     """结束参保区间（增减员）。历史保留，不删。"""
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
+    await lock_sources(db)
 
     access = await employee_access(db, principal)
     ei = await access.record(db, EmployeeInsurance, enrollment_id, "参保记录不存在或无权访问")

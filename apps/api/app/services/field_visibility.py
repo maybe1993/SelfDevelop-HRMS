@@ -150,7 +150,7 @@ def insurance_personal_view(value, principal):
     result = deepcopy(value)
     if field_mode(principal, 'insurance:view_base', 'insurance') == 'visible':
         return result
-    fields = {'declared_base', 'base_used', 'si_employee', 'si_employer',
+    fields = {'declared_base', 'base_used', 'si_base', 'hf_base', 'si_employee', 'si_employer',
               'hf_employee', 'hf_employer', 'employee_total', 'employer_total'}
     for row in result:
         for key in fields & row.keys():

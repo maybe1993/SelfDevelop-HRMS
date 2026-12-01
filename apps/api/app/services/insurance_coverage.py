@@ -96,7 +96,9 @@ def amounts(groups):
             raise InsuranceConfigError(groups[part]['problem'])
     si, hf = groups['si'], groups['hf']
     basis = {part:groups[part]['change_id'] for part in PARTS}
-    return dict(si_employee=si['employee'], si_employer=si['employer'], hf_employee=hf['employee'], hf_employer=hf['employer'],
+    return dict(si_base=si['declared_base'] if si['status']=='active' else '0.00',
+                hf_base=hf['declared_base'] if hf['status']=='active' else '0.00',
+                si_employee=si['employee'], si_employer=si['employer'], hf_employee=hf['employee'], hf_employer=hf['employer'],
                 employee_total=str(Decimal(si['employee'])+Decimal(hf['employee'])),
                 employer_total=str(Decimal(si['employer'])+Decimal(hf['employer'])),
                 policy_name='、'.join(dict.fromkeys(v['policy_name'] for v in (si,hf) if v['policy_name'])) or '已停缴',

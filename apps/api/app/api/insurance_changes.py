@@ -16,7 +16,7 @@ from app.core.config import get_settings
 from app.core.login_access import current_login
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.insurance_change import InsuranceMonthlyChange as Change, InsuranceMonthlyComponent as Component
-from app.services.attendance_freshness import lock_employees
+from app.services.attendance_freshness import lock_employees, lock_sources
 from app.services.employee_access import employee_access
 from app.services.field_visibility import field_mode, require_visible
 from app.services.insurance import InsuranceConfigError
@@ -118,6 +118,7 @@ async def save_change(body:MonthlyChange, request:Request, db:DbSession, princip
     end = check_month(body.effective_month)
     access = await employee_access(db,principal)
     await access.employee(db,body.employee_id)
+    await lock_sources(db)
     await lock_employees(db,[body.employee_id],no_key=True)
     policy_ids = {v.policy_id for v in body.components if v.policy_id is not None}
     policies = {p.id:p for p in (await db.scalars(select(SiPolicy).where(SiPolicy.id.in_(policy_ids))
