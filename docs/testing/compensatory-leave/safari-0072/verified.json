@@ -1,0 +1,49 @@
+{
+  "prepared": {
+    "status": "READY_FOR_REVIEW",
+    "source_revision": "0065_contract_manual_change",
+    "target_revision": "0072_comp_expiry_policy",
+    "comp_copy_checked": true,
+    "api_tests_each_mode": [
+      99,
+      99
+    ],
+    "web_tests": 19,
+    "backup_sha256": "9ac91ef959d5ec23e1ece44eb76d84361a3badcb5e6c88889e90d532ee196d44",
+    "original_containers_and_database_retained": true
+  },
+  "activated": {
+    "status": "ACTIVE",
+    "source_revision": "0065_contract_manual_change",
+    "target_revision": "0072_comp_expiry_policy",
+    "api_image": "sha256:3d01491687afa6c2bb6c17fc30c71efc6a4f5f4c8654e225154073cf6816dc9e",
+    "web_image": "sha256:385fdd1eae376b10da6c95209d5803f5bd568d65f1fa0da8c76c317d076c817d",
+    "comp_copy_checked": true,
+    "backup_sha256": "9ac91ef959d5ec23e1ece44eb76d84361a3badcb5e6c88889e90d532ee196d44",
+    "api_tests_each_mode": [
+      99,
+      99
+    ],
+    "web_tests": 19,
+    "original_containers_and_database_retained": true,
+    "no_formal_operations": true,
+    "no_additional_published_endpoints": true,
+    "original_addresses_and_ports_reused": true,
+    "public_safari_url": "http://47.103.70.98:18091/",
+    "public_safari_check_performed": false,
+    "server_loopback_ready": true,
+    "server_direct_expected_403": true,
+    "error_type": null,
+    "rollback_error_type": null
+  },
+  "after_switch": {
+    "status": "PASS",
+    "database_and_cache_ready": true,
+    "candidate_database_revision": "0072_comp_expiry_policy",
+    "entry_artifacts_compared": 5,
+    "all_entry_files_match_tested_image": true,
+    "old_database_api_web_cache_running": true,
+    "old_proxy_pair_retained": true,
+    "formal_8080_identity_and_start_unchanged": true
+  }
+}
