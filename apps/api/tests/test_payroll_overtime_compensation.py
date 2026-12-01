@@ -245,7 +245,11 @@ async def test_locked_wage_keeps_its_paid_overtime_after_later_compensation_regi
 
 async def test_annual_non_payment_month_uses_day_rate_without_paying_compensated_hours(annual_api):
     async with prepared_compensation(annual_api) as case:
+        weekends = [day(n) for n in range(1, 31) if day(n).weekday() >= 5]
         async with case.factory() as db:
+            # 共用的年薪样本每天都打卡。本例只让 2 日与 16 日发生加班。
+            await db.execute(delete(PunchRecord).where(
+                PunchRecord.employee_id == case.eid, PunchRecord.work_date.in_(weekends)))
             await db.execute(update(PunchRecord).where(PunchRecord.employee_id == case.eid,
                 PunchRecord.work_date.in_([day(2),day(16)]), PunchRecord.punch_type == 'punch_out')
                 .values(punch_minute=1140))
@@ -253,8 +257,15 @@ async def test_annual_non_payment_month_uses_day_rate_without_paying_compensated
                               formula='total_ot_pay',item_type='income'))
             await db.commit()
         await enable(case,2,'compensatory','2')
+        async with case.factory() as db:
+            rest_id = await db.scalar(select(ShiftSchedule.shift_id).where(
+                ShiftSchedule.employee_id == case.eid, ShiftSchedule.work_date == day(2)))
+        from tests.test_monthly_salary_rate_segments_flow import assign
+        await assign(case, [(weekend.day, rest_id) for weekend in weekends])
         await enable(case,16,'ot_pay','2.5')
         await recalculate_attendance(case)
+        assert (await result_day(case,2)).restday_ot_minutes == 60
+        assert (await result_day(case,16)).workday_ot_minutes == 60
         response = await wage(case)
         assert response.status_code == 200, response.text
         calc = await statement(case)
