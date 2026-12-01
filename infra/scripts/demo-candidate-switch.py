@@ -1,0 +1,630 @@
+"""仅服务器独立实操：准备副本、保留旧容器切换、恢复旧容器；默认不执行。
+
+prepare/activate/rollback 都须显式 --execute。本工具不调用compose，不构建镜像，
+不打开新端口，不恢复/升级原库，不连接正式8080。所有原件留在受保护目录。
+"""
+from __future__ import annotations
+import argparse
+from datetime import datetime, timezone
+import fcntl
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path, PurePosixPath
+import platform
+import re
+import secrets
+import select
+import shutil
+import subprocess
+import sys
+import time
+from urllib.parse import quote, unquote, urlsplit
+from uuid import uuid4
+
+ROOT = Path('/opt/hrms-release-backups')
+DEMO = Path('/opt/hrms-test-work/mk-select-demo')
+NETWORK = 'mk-select-demo-net'
+API, WEB, PG = ('mk-select-demo-' + x for x in ('api', 'web', 'pg'))
+PROXIES = ('mk-select-demo-proxy', 'mk-select-demo-direct')
+SOURCE_REVISION = '0055_annual_balance_events'
+TARGET_REVISION = '0062_personnel_approval_effects'
+LABEL = 'io.hrms.demo-switch'
+NEW_TABLES = {'payroll_annual_recovery', 'payroll_annual_recovery_event',
+    'legacy_payroll_employee', 'legacy_payroll_employee_version', 'legacy_payroll_wage',
+    'legacy_payroll_wage_version', 'payroll_annual_opening_review', 'payroll_source_blob',
+    'payroll_source_document', 'training_reservation', 'legacy_payroll_document_link',
+    'legacy_payroll_document_cell', 'personnel_approval_effect'}
+
+
+class SwitchCheckError(ValueError):
+    pass
+
+
+def safe_error(exc):
+    if isinstance(exc, SwitchCheckError): return str(exc)
+    if isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)): return '本步骤检查超时，请核对服务器受保护记录后重试'
+    if isinstance(exc, subprocess.CalledProcessError): return '受控容器或内部检查命令未成功，详细记录仅保存在服务器'
+    return '本步骤未完成，请根据错误类型核对服务器受保护记录'
+
+
+def require(ok, message):
+    if not ok:
+        raise SwitchCheckError(message)
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def save(path, value):
+    temporary = path.with_name(path.name + '.tmp')
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, path)
+
+
+def protected(value):
+    path = Path(value).resolve()
+    require(path != ROOT and path.is_relative_to(ROOT), '资料须位于服务器受保护备份目录')
+    return path
+
+
+def environment(info):
+    return dict(value.split('=', 1) for value in info['Config']['Env'])
+
+
+def manifest(path):
+    data = json.loads(path.read_text())
+    require(re.fullmatch(r'[0-9a-f]{40}', data.get('revision', '')), '来源须有完整提交编号')
+    require(isinstance(data.get('files'), dict) and data['files'], '源码清单为空')
+    for name, digest in data['files'].items():
+        p = PurePosixPath(name)
+        require(not p.is_absolute() and '..' not in p.parts and p.as_posix() == name, '清单路径无效')
+        require(re.fullmatch(r'[0-9a-f]{64}', digest or ''), '文件核对码无效')
+        require(not any(x.startswith('._') or x == '.DS_Store' or x.endswith('.local.md') or x.startswith('.env') and x != '.env.example' for x in p.parts), '源码清单包含私密或临时文件')
+    return data
+
+
+def application_files(data):
+    return {name: digest for name, digest in data['files'].items()
+        if name.startswith(('apps/api/app/', 'apps/api/alembic/', 'infra/nginx/', 'infra/docker/'))
+        or name in ('apps/api/alembic.ini', 'apps/api/requirements.txt', 'apps/api/constraints.txt')
+        or name.startswith('apps/web/') and not any(part in ('test', '__tests__', 'node_modules', 'dist') for part in PurePosixPath(name).parts)
+        and not name.endswith(('.test.ts', '.test.tsx', '.md', '.tsbuildinfo'))}
+
+
+class Switch:
+    def __init__(self, output):
+        self.output = output
+        self.log = (output / 'operations.private.log').open('ab')
+        self.path = output / 'state.private.json'
+        self.state = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.helper = None
+
+    def run(self, args, *, data=None, timeout=180, check=True):
+        return subprocess.run(args, input=data, stdout=subprocess.PIPE, stderr=self.log,
+                              timeout=timeout, check=check).stdout
+
+    def docker(self, *args, **kwargs):
+        return self.run(['docker', *args], **kwargs)
+
+    def inspect(self, name, kind='container'):
+        return json.loads(self.docker(kind, 'inspect', name))[0]
+
+    def optional_inspect(self, name, kind='container'):
+        result = subprocess.run(['docker',kind,'inspect',name],stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
+        if result.returncode == 0:
+            return json.loads(result.stdout)[0]
+        if result.returncode == 1 and any(x in result.stderr for x in (b'No such object',b'No such container',b'No such network',b'no such volume')):
+            return None
+        raise RuntimeError('不能确认本次资源是否仍然存在')
+
+    def step(self, label):
+        self.state['step'] = label
+        save(self.path,self.state)
+
+    def store(self, phase):
+        self.state['phase'] = phase
+        save(self.path, self.state)
+
+    def helper_module(self):
+        path = Path(__file__).with_name('verify-backup-restore.py')
+        require(sha(path) == self.state['restore_helper_sha256'], '只读恢复助手已变化')
+        spec = importlib.util.spec_from_file_location('demo_restore_reader', path)
+        helper = importlib.util.module_from_spec(spec)
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(helper)
+        self.helper = helper
+        return helper
+
+    def envfile(self, name, values):
+        require(all('\n' not in v and '\r' not in v for v in values.values()), '配置含不可直接复制的换行')
+        path = self.output / name
+        path.write_text(''.join(key + '=' + value + '\n' for key, value in values.items()))
+        os.chmod(path, 0o600)
+        return path
+
+    def readonly_run(self, image, entrypoint, arguments, *, network='none', env=None, data=None, memory='512m'):
+        name = self.state['key']+'-reader-'+uuid4().hex[:8]
+        self.state.setdefault('readers', []).append(name)
+        self.store(self.state['phase'])
+        args = ['run','--rm','--pull=never','--name',name,'--label',LABEL+'='+self.state['key'],
+                '--network',network,'--read-only','--tmpfs','/tmp:rw,nosuid,size=64m',
+                '--cpus','.25','--memory',memory,'--pids-limit','128','--cap-drop','ALL',
+                '--security-opt','no-new-privileges']
+        if env: args += ['--env-file',str(env)]
+        try:
+            return self.docker(*args,'-i','--entrypoint',entrypoint,image,*arguments,data=data)
+        finally:
+            info = self.optional_inspect(name)
+            if info is not None:
+                require((info['Config'].get('Labels') or {}).get(LABEL) == self.state['key'], '不能清理其他检查的读容器')
+                self.docker('rm','-f',info['Id'])
+
+    def probe(self, image, code, *, network, env=None):
+        return json.loads(self.readonly_run(image,'python',['-'],network=network,env=env,data=code.encode()))
+
+    def snapshot(self, *, source=False, projected=False):
+        code = self.helper.SNAPSHOT_CODE
+        if projected:
+            needle = '    rows=(await connection.execute'
+            require(code.count(needle) == 1, '原表核对助手接口不符')
+            code = code.replace(needle,
+                "    if name == 'training_plan':\n"
+                "     assert columns[-1][:4] == ('approval_required','boolean','NO','false')\n"
+                "     assert sum(c[0]=='approval_required' for c in columns)==1\n"
+                "     assert await connection.scalar(text('SELECT count(*) FROM training_plan WHERE approval_required IS DISTINCT FROM false')) == 0\n"
+                "     columns=columns[:-1]\n"
+                "     rows=(await connection.execute(text(\"SELECT (to_jsonb(t) - 'approval_required')::text FROM training_plan t\"))).scalars().all()\n"
+                "    else:\n     rows=(await connection.execute")
+        return self.probe(self.state['original'][API]['Image'] if source else self.state['api_image'], code,
+            network=NETWORK if source else self.state['network'],
+            env=self.output / ('source.private.env' if source else 'candidate.private.env'))
+
+    def equal(self, left, right):
+        for section in ('tables', 'database_properties', 'constraints', 'indexes'):
+            a, b = left[section], right[section]
+            if section == 'constraints':
+                a, b = (sorted([*r[:2], self.helper.canonical_constraint(r[2])] for r in x) for x in (a, b))
+            require(a == b, '资料或结构不一致：' + section)
+
+    def annual_history(self, image, network, env):
+        code = '''import asyncio,json
+from sqlalchemy import select,text
+from app.core.db import get_sessionmaker
+from app.models.annual_payment import AnnualPaymentPlan,AnnualPayrollRecord
+from app.api.annual_payments import _verify
+from app.services.annual_payment_ledger import history
+async def main():
+ async with get_sessionmaker()() as db:
+  await db.execute(text('SET TRANSACTION READ ONLY'))
+  plans=(await db.scalars(select(AnnualPaymentPlan).order_by(AnnualPaymentPlan.employee_id,AnnualPaymentPlan.year,AnnualPaymentPlan.version))).all()
+  groups={}
+  for row in plans:groups.setdefault((row.employee_id,row.year),[]).append(row)
+  for rows in groups.values():_verify(rows)
+  records=(await db.scalars(select(AnnualPayrollRecord))).all()
+  pairs={(r.employee_id,int(r.period[:4])) for r in records}
+  for eid,year in sorted(pairs):await history(db,eid,year)
+  print(json.dumps(dict(plans=len(plans),groups=len(groups),records=len(records),histories=len(pairs),signatures_valid=True)))
+asyncio.run(main())'''
+        return self.probe(image, code, network=network, env=env)
+
+    def verify_evidence(self):
+        self.step('核对候选来源、镜像和专项结果')
+        record_path = protected(self.state['evidence'])
+        require(sha(record_path) == self.state['evidence_sha256'], '候选输入记录已变化')
+        evidence = json.loads(record_path.read_text())
+        api_manifest, web_manifest = (manifest(protected(evidence[k]['path'])) for k in ('api_manifest', 'web_manifest'))
+        for key in ('api_manifest', 'web_manifest', 'api_tests', 'web_tests'):
+            require(sha(protected(evidence[key]['path'])) == evidence[key]['sha256'], '候选来源或报告已变化：' + key)
+        apps = application_files(api_manifest)
+        require(apps and apps == application_files(web_manifest), '后台与网页不是同一份应用代码')
+        require(any(n.startswith('apps/api/app/') for n in apps) and any(n.startswith('apps/web/src/') for n in apps), '应用来源不完整')
+        for kind, data in (('api', api_manifest), ('web', web_manifest)):
+            image = evidence[kind + '_image']
+            require(re.fullmatch(r'sha256:[0-9a-f]{64}', image or ''), '须使用不可变的完整镜像编号')
+            info = self.inspect(image, 'image')
+            labels = info['Config'].get('Labels') or {}
+            require(info['Id'] == image and labels.get('io.hrms.source-manifest-sha256') == evidence[kind + '_manifest']['sha256']
+                    and labels.get('org.opencontainers.image.revision') == data['revision'], '镜像来源标记不符')
+            for key, value in environment(info).items():
+                require(not value or not (key in ('DATABASE_URL', 'REDIS_URL', 'ATTENDANCE_IMPORT_CLIENT_KEYS')
+                    or any(x in key.upper() for x in ('PASSWORD', 'SECRET', 'TOKEN', 'API_KEY'))), '镜像含运行密钥')
+        builder = evidence.get('web_builder','')
+        require(re.fullmatch(r'sha256:[0-9a-f]{64}',builder), '网页构建镜像须使用完整编号')
+        builder_info = self.inspect(builder,'image')
+        require(builder_info['Id'] == builder, '网页构建镜像编号不符')
+        for key, value in environment(builder_info).items():
+            require(not value or not any(x in key.upper() for x in ('PASSWORD','SECRET','TOKEN','API_KEY')), '网页构建镜像含运行密钥')
+        api = json.loads(protected(evidence['api_tests']['path']).read_text())
+        web = json.loads(protected(evidence['web_tests']['path']).read_text())
+        require(api.get('status') == 'PASS' and api.get('image') == evidence['api_image']
+            and api.get('modes') == ['development','production'] and len(api.get('tests_each_mode', [])) == 2
+            and all(type(n) is int and n > 0 for n in api['tests_each_mode'])
+            and api['tests_each_mode'] == evidence['api_tests'].get('tests_each_mode')
+            and api.get('source_fingerprints_checked_before_and_after') is True
+            and api.get('temporary_resources_cleaned') is True, '后台两设置专项未按本镜像收尾')
+        require(web.get('status') == 'PASS' and web.get('runtime_image') == evidence['web_image']
+            and web.get('builder_image') == evidence['web_builder'] and web.get('total_tests', 0) > 0
+            and web.get('total_tests') == evidence['web_tests'].get('total_tests')
+            and web.get('source_fingerprints_checked_before_and_after') is True
+            and web.get('five_artifacts_equal') is True and isinstance(web.get('assets'), dict), '网页专项或产物记录不符')
+        expected = {'/app/' + n.removeprefix('apps/api/'): h for n, h in api_manifest['files'].items()
+                    if n.startswith(('apps/api/app/', 'apps/api/alembic/')) or n == 'apps/api/alembic.ini'}
+        code = """import pathlib,hashlib,json
+actual={}
+for root in ('/app/app','/app/alembic'):
+ for p in pathlib.Path(root).rglob('*'):
+  if '__pycache__' in p.parts or p.suffix=='.pyc':continue
+  if p.is_symlink():raise ValueError('Unexpected symbolic link')
+  if p.is_file():actual[str(p)]=hashlib.sha256(p.read_bytes()).hexdigest()
+p=pathlib.Path('/app/alembic.ini');actual[str(p)]=hashlib.sha256(p.read_bytes()).hexdigest()
+for p in pathlib.Path('/app').rglob('*'):
+ if p.name.startswith('._') or p.name in ('.env','.DS_Store') or p.name.endswith('.local.md'):raise ValueError('Unexpected private file')
+print(json.dumps(actual))"""
+        require(self.probe(evidence['api_image'], code, network='none') == expected, '后台实际完整文件清单不符')
+        web_files = {n.removeprefix('apps/web/'): h for n, h in web_manifest['files'].items() if n.startswith('apps/web/') and not n.endswith('.md')}
+        node = """const fs=require('fs'),c=require('crypto'),p=require('path');const a={};
+function walk(d){for(const x of fs.readdirSync(d,{withFileTypes:true})){
+if(['node_modules','dist','.git'].includes(x.name)||x.name.endsWith('.md')||x.name.endsWith('.tsbuildinfo'))continue;
+const f=p.join(d,x.name);if(x.isSymbolicLink())throw Error('Unexpected symbolic link');
+if(x.isDirectory())walk(f);else if(x.isFile())a[f.slice('/build/'.length)]=c.createHash('sha256').update(fs.readFileSync(f)).digest('hex');}}
+walk('/build');process.stdout.write(JSON.stringify(a));"""
+        require(json.loads(self.readonly_run(evidence['web_builder'],'node',['-e',node],memory='256m')) == web_files, '网页构建源码不符')
+        actual = {}
+        for image, root in ((evidence['web_builder'], '/build/dist'), (evidence['web_image'], '/usr/share/nginx/html')):
+            raw = self.readonly_run(image,'sh',['-c','find "$1" -type f -exec sha256sum {} +','sh',root],memory='128m').decode()
+            files = {}
+            for line in raw.splitlines():
+                digest, name = line.split(None, 1)
+                require(name.startswith(root + '/') and re.fullmatch(r'[0-9a-f]{64}', digest), '网页文件核对结果无效')
+                files[name.removeprefix(root + '/')] = digest
+            require(files and 'index.html' in files and files == web['assets'], '网页运行产物与已测产物不同')
+            actual[image] = files
+        self.state.update(api_image=evidence['api_image'], web_image=evidence['web_image'], web_builder=evidence['web_builder'],
+                          artifact_files=web['assets'], api_tests_each_mode=api['tests_each_mode'], web_tests=web['total_tests'])
+        return evidence
+
+    def original_state(self, redis_name):
+        self.step('核对原独立实操容器、代理配置和端口')
+        names = (API, WEB, PG, redis_name, *PROXIES)
+        require(re.fullmatch(r'mk-select-demo-[A-Za-z0-9_.-]+', redis_name), '仅允许独立实操Redis')
+        original = {name: self.inspect(name) for name in names}
+        for name, info in original.items():
+            require(info['State']['Running'] and NETWORK in info['NetworkSettings']['Networks'], '实操容器或网络不符：' + name)
+        for name in (API, WEB, PG, redis_name):
+            require(not original[name]['HostConfig'].get('PortBindings'), '后台、网页、库或缓存不得有对外端口')
+        bindings = [binding['HostPort'] for name in PROXIES for entries in
+                    (original[name]['HostConfig'].get('PortBindings') or {}).values() for binding in entries or []]
+        require(bindings and set(bindings) == {'18091'}, '两个原代理须保持18091；不能包含8080或其他端口')
+        self.state['entry_urls'] = []
+        for name in PROXIES:
+            own = [b for entries in original[name]['HostConfig']['PortBindings'].values() for b in entries or []]
+            require(len(own) == 1 and own[0]['HostPort'] == '18091', '原代理绑定不符')
+            host = own[0]['HostIp']
+            require(host in ('127.0.0.1','172.24.6.73'), '原代理地址不同，须先核对再准备')
+            self.state['entry_urls'].append('http://'+host+':18091')
+        require(set(self.state['entry_urls']) == {'http://127.0.0.1:18091','http://172.24.6.73:18091'}, '独立实操内外入口不符')
+        for name in PROXIES:
+            config = self.docker('exec', name, 'nginx', '-T').decode()
+            require(re.search(r'\b(?:api|mk-select-demo-api):8000\b', config)
+                and re.search(r'\b(?:web|mk-select-demo-web):80\b', config), '原代理不是已核对的实操API/Web别名，请先人工核对')
+            self.state.setdefault('proxy_config_sha256', {})[name] = hashlib.sha256(config.encode()).hexdigest()
+        api_env, pg_env = environment(original[API]), environment(original[PG])
+        for key, container in (('DATABASE_URL', PG), ('REDIS_URL', redis_name)):
+            url = urlsplit(api_env[key]); aliases = set(original[container]['NetworkSettings']['Networks'][NETWORK].get('Aliases') or []) | {container}
+            require(url.hostname in aliases and url.port in (None, 5432 if container == PG else 6379), '实操配置与指定服务不符')
+        require(unquote(urlsplit(api_env['DATABASE_URL']).path.lstrip('/')) == pg_env['POSTGRES_DB'], '原实操数据库名不符')
+        require(unquote(urlsplit(api_env['DATABASE_URL']).username or '') == pg_env['POSTGRES_USER'], '原实操数据库用户不符')
+        self.state['original'] = original
+        self.envfile('source.private.env', api_env)
+        return api_env, pg_env
+
+    def create(self, name, image, *, network, env=None, aliases=(), volume=None, command=(), cpu='.25', memory='256m'):
+        args = ['create','--pull=never','--name',name,'--label',LABEL+'='+self.state['key'],'--network',network,
+                '--cpus',cpu,'--memory',memory,'--pids-limit','128','--restart','unless-stopped','--log-opt','max-size=10m','--log-opt','max-file=2']
+        for alias in aliases: args += ['--network-alias', alias]
+        if env: args += ['--env-file',str(env)]
+        if volume: args += ['--mount','type=volume,src='+volume+',dst=/var/lib/postgresql/data']
+        self.docker(*args,image,*command)
+        self.docker('start',name)
+        require(not self.inspect(name)['HostConfig'].get('PortBindings'), '候选不能开放端口')
+
+    def ready(self, api_name, web_name):
+        code = "import json,urllib.request;print(json.dumps(json.load(urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=3))))"
+        for _ in range(45):
+            try:
+                result = json.loads(self.docker('exec',api_name,'python','-c',code,timeout=8))
+                if result.get('checks') == {'database':'ok','redis':'ok'}: break
+            except (subprocess.SubprocessError, json.JSONDecodeError): pass
+            time.sleep(1)
+        else: raise TimeoutError('候选后台未就绪')
+        index = self.docker('exec',web_name,'wget','-qO-','http://127.0.0.1/',timeout=10)
+        require(hashlib.sha256(index).hexdigest() == self.state['artifact_files']['index.html'], '实际首页与已测产物不符')
+
+    def source_unchanged(self):
+        expected = json.loads((self.output/'source-fingerprints.private.json').read_text())
+        self.equal(expected, self.snapshot(source=True))
+        for name, old in self.state['original'].items():
+            current = self.inspect(old['Id'])
+            require(current['Image'] == old['Image'] and current['Config'] == old['Config']
+                and current['HostConfig'] == old['HostConfig'], '原容器配置发生变化')
+
+    def prepare(self, evidence_path, evidence_sha, redis_name):
+        self.state = {'key':'mk-select-demo-next-'+uuid4().hex[:12], 'evidence':str(evidence_path),
+            'evidence_sha256':evidence_sha, 'created_at':datetime.now(timezone.utc).isoformat(),
+            'restore_helper_sha256':sha(Path(__file__).with_name('verify-backup-restore.py')),
+            'script_sha256':sha(__file__), 'source_revision':SOURCE_REVISION, 'target_revision':TARGET_REVISION}
+        self.store('PREPARING')
+        self.verify_evidence(); self.helper_module()
+        available = int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines() if line.startswith('MemAvailable:')))
+        require(available >= 1536*1024 and shutil.disk_usage(self.output).free >= 3*1024**3, '服务器当前空闲内存或磁盘不足，请先等现有检查收尾')
+        api_env, pg_env = self.original_state(redis_name)
+        self.external_ready()
+        self.run(['curl','-fsS','--max-time','5','http://127.0.0.1:18091/'])
+        self.state.update(network=self.state['key']+'-net', postgres=self.state['key']+'-pg', redis=self.state['key']+'-redis',
+            api=self.state['key']+'-api', web=self.state['key']+'-web', volume=self.state['key']+'-data')
+        self.store('BACKUP')
+        self.step('导出本次0055新备份并核对原资料')
+        revision = self.docker('exec',PG,'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
+        require(revision == SOURCE_REVISION, '原实操库不是0055，不能套用此切换方案')
+        exporter = subprocess.Popen(['docker','exec','-i','-e','HOLD_SNAPSHOT=1',API,'python','-u','-c',self.helper.SNAPSHOT_CODE],
+            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.log)
+        try:
+            require(select.select([exporter.stdout],[],[],60)[0], '新备份快照未就绪')
+            before = json.loads(exporter.stdout.readline())
+            require(re.fullmatch(r'[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9]+',before['snapshot']), '新快照编号无效')
+            require(datetime.fromisoformat(before['time_utc']) >= datetime.fromisoformat(self.state['created_at']), '不能采用本次开始前的快照')
+            save(self.output/'source-fingerprints.private.json',before)
+            with (self.output/'fresh-demo.dump').open('xb') as stream:
+                subprocess.run(['docker','exec',PG,'sh','-ec','exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --snapshot="$1"','sh',before['snapshot']],
+                    stdout=stream,stderr=self.log,check=True,timeout=180)
+        finally:
+            self.helper.stop_export(exporter)
+        require(exporter.returncode == 0 and (self.output/'fresh-demo.dump').stat().st_size > 0, '新备份未完整结束')
+        self.state['backup_sha256'] = sha(self.output/'fresh-demo.dump')
+        self.equal(before,self.snapshot(source=True))
+        original_history = self.annual_history(self.state['original'][API]['Image'],NETWORK,self.output/'source.private.env')
+        password, redis_password = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+        pg_values = {k:v for k,v in pg_env.items() if k.startswith('POSTGRES_') or k in ('TZ','PGTZ','LANG','LC_ALL')}
+        pg_values['POSTGRES_PASSWORD'] = password
+        pg_values['POSTGRES_HOST_AUTH_METHOD'] = 'scram-sha-256'
+        require(pg_env.get('PGDATA','/var/lib/postgresql/data') in ('/var/lib/postgresql/data','/var/lib/postgresql/data/pgdata'), '原数据库目录需另行核对')
+        if 'PGDATA' in pg_env: pg_values['PGDATA'] = pg_env['PGDATA']
+        pg_file = self.envfile('postgres.private.env',pg_values)
+        redis_file = self.envfile('redis.private.env',{'REDIS_PASSWORD':redis_password})
+        candidate_env = dict(api_env, DATABASE_URL='postgresql+asyncpg://'+quote(pg_env['POSTGRES_USER'],safe='')+':'+quote(password,safe='')+'@candidate-db:5432/'+quote(pg_env['POSTGRES_DB'],safe=''),
+            REDIS_URL='redis://:'+quote(redis_password,safe='')+'@candidate-cache:6379/0',POSTGRES_PASSWORD=password,REDIS_PASSWORD=redis_password)
+        candidate_file = self.envfile('candidate.private.env',candidate_env)
+        self.docker('network','create','--internal','--label',LABEL+'='+self.state['key'],self.state['network'])
+        self.docker('volume','create','--label',LABEL+'='+self.state['key'],self.state['volume'])
+        self.create(self.state['postgres'],self.state['original'][PG]['Image'],network=self.state['network'],env=pg_file,
+                    aliases=('candidate-db',),volume=self.state['volume'],memory='512m')
+        for _ in range(45):
+            try:
+                self.docker('exec',self.state['postgres'],'sh','-ec','PGPASSWORD="$POSTGRES_PASSWORD" exec psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT 1"',timeout=10)
+                break
+            except subprocess.SubprocessError: time.sleep(1)
+        else: raise TimeoutError('副本数据库未就绪')
+        self.step('恢复独立副本，核对恢复后原字段和记录')
+        with (self.output/'fresh-demo.dump').open('rb') as stream:
+            subprocess.run(['docker','exec','-i',self.state['postgres'],'sh','-ec','exec pg_restore --exit-on-error --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
+                stdin=stream,stdout=self.log,stderr=self.log,check=True,timeout=180)
+        self.equal(before,self.snapshot())
+        self.step('仅升级副本至0062，核对原资料和年度签名')
+        self.probe(self.state['api_image'], "import subprocess,json;subprocess.run(['alembic','upgrade','"+TARGET_REVISION+"'],check=True,stdout=subprocess.DEVNULL);print('{}')",
+            network=self.state['network'],env=candidate_file)
+        revision = self.docker('exec',self.state['postgres'],'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
+        require(revision == TARGET_REVISION, '副本没有到0062')
+        after = self.snapshot(projected=True)
+        require(set(after['tables']) == set(before['tables']) | NEW_TABLES and not NEW_TABLES & set(before['tables']), '升级表范围不符')
+        require(all(after['tables'][name]['count'] == 0 for name in NEW_TABLES), '新增业务表应为空')
+        after['tables'] = {k:v for k,v in after['tables'].items() if k not in NEW_TABLES}
+        require(after['tables']['alembic_version']['count'] == before['tables']['alembic_version']['count'] == 1, '迁移记录不符')
+        after['tables']['alembic_version'] = before['tables']['alembic_version']
+        for section in ('constraints','indexes'):
+            after[section] = [row for row in after[section] if row[0] not in NEW_TABLES]
+            added = [row for row in after[section] if row[:2] == ['payroll_annual_plan','uq_annual_plan_employee_year_id']]
+            require(len(added) == 1 and ('UNIQUE (employee_id, year, id)' in added[0][2] if section == 'constraints' else '(employee_id, year, id)' in added[0][2]), '新增年度计划归属约束不符')
+            after[section] = [row for row in after[section] if row not in added]
+        self.equal(before,after)
+        require(self.annual_history(self.state['api_image'],self.state['network'],candidate_file) == original_history, '原年度工资与签名核对未通过')
+        self.step('启动无外部端口的候选后台网页与独立缓存')
+        self.create(self.state['redis'],self.state['original'][redis_name]['Image'],network=self.state['network'],env=redis_file,
+            aliases=('candidate-cache',),memory='128m',command=('sh','-ec','exec redis-server --maxmemory 64mb --maxmemory-policy noeviction --appendonly no --requirepass "$REDIS_PASSWORD"'))
+        self.create(self.state['api'],self.state['api_image'],network=self.state['network'],env=candidate_file,cpu='.5',memory='768m')
+        self.create(self.state['web'],self.state['web_image'],network=self.state['network'],cpu='.125',memory='128m')
+        self.ready(self.state['api'],self.state['web'])
+        self.source_unchanged()
+        self.state['candidate_ids'] = {k:self.inspect(self.state[k])['Id'] for k in ('api','web','postgres','redis')}
+        self.store('READY_FOR_REVIEW')
+
+    def proxy_reload(self):
+        self.step('保持原代理配置和端口，核对后重载')
+        for name in PROXIES:
+            info = self.inspect(name); old = self.state['original'][name]
+            require(info['Id'] == old['Id'] and info['HostConfig'] == old['HostConfig'] and info['Config'] == old['Config'], '原代理配置或端口变化')
+            conf = self.docker('exec',name,'nginx','-T')
+            require(hashlib.sha256(conf).hexdigest() == self.state['proxy_config_sha256'][name], '原代理文本变化，不能自动改写')
+            self.docker('exec',name,'nginx','-t')
+            self.docker('exec',name,'nginx','-s','reload')
+
+    def external_ready(self):
+        self.step('核对原18091内外两个就绪入口')
+        for base in self.state['entry_urls']:
+            for _ in range(45):
+                try:
+                    response = json.loads(self.run(['curl','-fsS','--max-time','3',base+'/readyz'],timeout=5))
+                    if response.get('checks') == {'database':'ok','redis':'ok'}: break
+                except (subprocess.SubprocessError,json.JSONDecodeError): pass
+                time.sleep(1)
+            else: raise SwitchCheckError('原18091内外入口未全部恢复就绪')
+
+    def activate(self):
+        require(self.state['phase'] == 'READY_FOR_REVIEW', '仅就绪候选可切换')
+        require(sha(__file__) == self.state['script_sha256'], '切换脚本已变化，请重新审阅')
+        self.helper_module(); self.verify_evidence(); self.source_unchanged()
+        self.ready(self.state['api'],self.state['web'])
+        require(sha(self.output/'fresh-demo.dump') == self.state['backup_sha256'], '本次新备份已变化')
+        self.store('CUTOVER_STARTED')
+        try:
+            self.step('暂停原独立实操后台和网页')
+            self.docker('stop',API,WEB)
+            self.step('从独立只读容器再次核对已停机的原库')
+            self.source_unchanged()
+            self.step('保留旧容器，切换原独立实操网络别名')
+            for key, canonical, alias in (('api',API,'api'),('web',WEB,'web')):
+                old_id = self.state['original'][canonical]['Id']
+                self.docker('rename',old_id,self.state['key']+'-retained-'+key)
+                self.docker('network','disconnect',NETWORK,old_id)
+                new_id = self.state['candidate_ids'][key]
+                self.docker('rename',new_id,canonical)
+                self.docker('network','connect','--alias',alias,'--alias',canonical,NETWORK,new_id)
+            self.proxy_reload()
+            for proxy in PROXIES:
+                for key, alias in (('api','api'),('web','web')):
+                    address = self.inspect(self.state['candidate_ids'][key])['NetworkSettings']['Networks'][NETWORK]['IPAddress']
+                    resolved = self.docker('exec',proxy,'getent','hosts',alias).decode().splitlines()
+                    require(resolved and {row.split()[0] for row in resolved} == {address}, '代理上游仍指向其他容器')
+            self.ready(API,WEB); self.external_ready()
+            for base in self.state['entry_urls']:
+                entry = self.run(['curl','-fsS','--max-time','5',base+'/'])
+                require(hashlib.sha256(entry).hexdigest() == self.state['artifact_files']['index.html'], '原18091首页不是已测网页')
+            self.store('ACTIVE')
+        except BaseException as exc:
+            self.state.update(error_type=type(exc).__name__,error_reason=safe_error(exc),error_step=self.state.get('step'))
+            self.store('CUTOVER_FAILED')
+            self.rollback()
+            raise
+
+    def rollback(self):
+        require(self.state['phase'] in ('ACTIVE','CUTOVER_STARTED','CUTOVER_FAILED','ROLLBACK_FAILED'), '此状态没有待恢复的入口切换')
+        self.helper_module()
+        self.step('恢复保留的原容器、原库和原网络别名')
+        try:
+            # 新资料留在副本，不合并、不覆盖原库；只解除本候选的入口别名。
+            for key, canonical in (('api',API),('web',WEB)):
+                new_id = self.state['candidate_ids'][key]
+                current = self.inspect(new_id)
+                require((current['Config'].get('Labels') or {}).get(LABEL) == self.state['key'], '候选归属无法核对')
+                self.docker('stop',new_id)
+                if NETWORK in current['NetworkSettings']['Networks']:
+                    self.docker('network','disconnect',NETWORK,new_id)
+                if current['Name'].lstrip('/') == canonical:
+                    self.docker('rename',new_id,self.state[key])
+                old = self.state['original'][canonical]; now = self.inspect(old['Id'])
+                require(now['Image'] == old['Image'] and now['Config'] == old['Config'] and now['HostConfig'] == old['HostConfig'], '原容器镜像或配置不一致')
+                if now['Name'].lstrip('/') != canonical: self.docker('rename',old['Id'],canonical)
+                if NETWORK not in now['NetworkSettings']['Networks']:
+                    aliases = old['NetworkSettings']['Networks'][NETWORK].get('Aliases') or []
+                    args = ['network','connect']
+                    for alias in aliases: args += ['--alias',alias]
+                    self.docker(*args,NETWORK,old['Id'])
+            # 原库可能已有正常新记录；回退保留这些最新资料，绝不恢复旧备份覆盖它。
+            baseline = json.loads((self.output/'source-fingerprints.private.json').read_text())
+            current = self.snapshot(source=True)
+            require(set(current['tables']) == set(baseline['tables']), '原库表范围已变化，不能自动启动旧程序')
+            for name, table in baseline['tables'].items():
+                require(current['tables'][name]['columns'] == table['columns'], '原库字段结构已变化')
+            for section in ('constraints','indexes','database_properties'):
+                require(current[section] == baseline[section], '原库结构已变化，不能自动回退')
+            revision = self.docker('exec',PG,'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
+            require(revision == SOURCE_REVISION, '原库已不是0055，须人工核对')
+            self.state['rollback_original_data_equals_backup'] = current['tables'] == baseline['tables']
+            self.docker('start',API,WEB)
+            self.proxy_reload(); self.external_ready()
+            self.docker('stop',self.state['candidate_ids']['postgres'],self.state['candidate_ids']['redis'])
+            self.store('ROLLED_BACK')
+        except BaseException as exc:
+            self.state.update(rollback_error_type=type(exc).__name__,rollback_error_reason=safe_error(exc),rollback_error_step=self.state.get('step'))
+            self.store('ROLLBACK_FAILED')
+            raise
+
+    def cleanup_failed_prepare(self):
+        clean = True
+        names = [self.state[k] for k in ('api','web','redis','postgres') if k in self.state]
+        for name in names + self.state.get('readers', []):
+            try:
+                info = self.optional_inspect(name)
+                if info is not None:
+                    require((info['Config'].get('Labels') or {}).get(LABEL) == self.state['key'], '禁止清理非本次资源')
+                    self.docker('rm','-f',info['Id'])
+                    require(self.optional_inspect(name) is None, '本次容器没有清理完')
+            except Exception: clean = False
+        for kind, key in (('volume','volume'),('network','network')):
+            if key not in self.state: continue
+            try:
+                info = self.optional_inspect(self.state[key],kind)
+                if info is not None:
+                    require((info.get('Labels') or {}).get(LABEL) == self.state['key'], '禁止清理非本次资源')
+                    self.docker(kind,'rm',self.state[key])
+                    require(self.optional_inspect(self.state[key],kind) is None, '本次资源没有清理完')
+            except Exception: clean = False
+        self.state['failed_prepare_resources_cleaned'] = clean
+        self.store('PREPARE_FAILED')
+
+    def public_report(self):
+        phase = self.state.get('phase','PREPARE_FAILED')
+        return {'status':phase,'scope':'ISOLATED_DEMO_18091_ONLY','target_revision':TARGET_REVISION,
+            'api_image':self.state.get('api_image'),'web_image':self.state.get('web_image'),
+            'backup_sha256':self.state.get('backup_sha256'),'api_tests_each_mode':self.state.get('api_tests_each_mode'),
+            'web_tests':self.state.get('web_tests'),'original_containers_and_database_retained':True,
+            'no_formal_operations':True,'no_new_published_ports':True,'not_safari_or_company_acceptance':True,
+            'step':self.state.get('step'),'error_step':self.state.get('error_step'),
+            'error_type':self.state.get('error_type'),'error_reason':self.state.get('error_reason'),
+            'rollback_error_type':self.state.get('rollback_error_type'),'rollback_error_reason':self.state.get('rollback_error_reason'),
+            'rollback_error_step':self.state.get('rollback_error_step'),
+            'rollback_original_data_equals_backup':self.state.get('rollback_original_data_equals_backup'),
+            'failed_prepare_resources_cleaned':self.state.get('failed_prepare_resources_cleaned')}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=('prepare','activate','rollback'))
+    parser.add_argument('--state',required=True,help='服务器新目录；prepare不得复用旧目录')
+    parser.add_argument('--execute',action='store_true',help='审阅后由主负责人在服务器显式执行')
+    parser.add_argument('--evidence',help='prepare必填：去敏候选输入JSON，含来源、镜像和实际专项报告')
+    parser.add_argument('--evidence-sha256',help='prepare必填：独立核定的输入JSON摘要')
+    parser.add_argument('--source-redis',help='prepare必填：当前mk-select-demo-前缀Redis容器名，不能猜测')
+    args = parser.parse_args()
+    if not args.execute:
+        raise SystemExit('本脚本当前仅准备，审阅后须显式--execute；未执行任何Docker操作')
+    require(platform.system() == 'Linux' and Path('/opt/hrms-release-backups').is_dir() and DEMO.is_dir(), '仅允许现有服务器独立实操环境')
+    os.umask(0o077)
+    output = protected(args.state)
+    if args.action == 'prepare':
+        require(not output.exists(), '新备份/候选目录已存在，请使用新目录')
+        require(args.evidence and args.evidence_sha256 and args.source_redis, 'prepare缺少已核对输入')
+        evidence = protected(args.evidence)
+        require(sha(evidence) == args.evidence_sha256, '候选输入摘要不符')
+        output.mkdir(mode=0o700)
+    else:
+        require(output.is_dir() and (output/'state.private.json').is_file(), '没有可核对的实操切换记录')
+    with (DEMO/'candidate-switch.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        switch = Switch(output)
+        try:
+            if args.action == 'prepare': switch.prepare(evidence,args.evidence_sha256,args.source_redis)
+            elif args.action == 'activate': switch.activate()
+            else: switch.rollback()
+        except BaseException as exc:
+            if not switch.state.get('error_type'):
+                switch.state.update(error_type=type(exc).__name__,error_reason=safe_error(exc),error_step=switch.state.get('step'))
+            if args.action == 'prepare': switch.cleanup_failed_prepare()
+            elif args.action == 'activate' and switch.state.get('phase') == 'READY_FOR_REVIEW': switch.store('ACTIVATE_BLOCKED')
+            save(output/'verification.json',switch.public_report())
+            raise SystemExit('本次步骤未完成，已保留服务器受保护记录；请核对状态再继续。') from None
+        finally:
+            switch.log.close()
+        report = switch.public_report(); save(output/'verification.json',report)
+        print(json.dumps(report,ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()
