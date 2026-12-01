@@ -1,11 +1,12 @@
 """服务器真实工资样本的任职日期边界；既有离职反例保持原样。"""
 from copy import deepcopy
-from datetime import date, timezone
+from datetime import date
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
+from app.core.employment_dates import employment_day
 from app.models.attendance import (
     AttendanceChange, AttendanceMonthSummary, DailyAttendance, PunchRecord, ShiftSchedule,
 )
@@ -48,10 +49,13 @@ async def last_day_hire(historical_employee):
         created = await post_ok(s, '/api/v1/hr/employees', dict(
             employee_no=prefix, name='上海日期月末入职对照', hire_date='2026-12-31'), 201)
         employee_id = created['id']
+        detail = await s.a.get(f'/api/v1/hr/employees/{employee_id}')
+        assert detail.status_code == 200, detail.text
+        assert detail.json()['hire_date'] == '2026-12-31'
         async with s.factory() as db:
             employee = await db.get(Employee, employee_id)
-            # 正常入口保存的上海12/31在UTC中仍是12/30，不能直接取UTC日期。
-            assert employee.hire_date.astimezone(timezone.utc).date() == date(2026, 12, 30)
+            # 核对业务日，不假设日期接口保存后必定变成UTC前一天。
+            assert employment_day(employee.hire_date) == date(2026, 12, 31)
             shift_id = await db.scalar(select(ShiftSchedule.shift_id).where(
                 ShiftSchedule.employee_id == s.eid).limit(1))
         await post_ok(s, '/api/v1/attendance/schedule/assign', dict(items=[dict(
