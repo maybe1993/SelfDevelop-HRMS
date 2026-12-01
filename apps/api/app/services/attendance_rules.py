@@ -58,6 +58,7 @@ class Shift:
     day_type: str = DAY_TYPE_WORK
     flexible_minutes: int = 0
     latest_arrival: int | None = None
+    selected_arrival: int | None = None
 
     @property
     def is_cross_day(self) -> bool:
@@ -89,7 +90,7 @@ def flexible_shift(shift, arrival, expected_arrival=None):
     delay = max(0, arrival - expected)
     limit = max(expected, first + shift.flexible_minutes)
     if not delay:
-        return replace(shift, flexible_minutes=0, latest_arrival=limit)
+        return replace(shift, flexible_minutes=0, latest_arrival=limit, selected_arrival=arrival)
     remaining = shift.work_minutes
     segments = []
     cursor = first + delay
@@ -107,7 +108,7 @@ def flexible_shift(shift, arrival, expected_arrival=None):
         cursor = rest.end_minute
     if remaining:
         segments.append(ShiftSegment(cursor, cursor + remaining, 'work'))
-    return replace(shift, segments=tuple(segments), flexible_minutes=0, latest_arrival=limit)
+    return replace(shift, segments=tuple(segments), flexible_minutes=0, latest_arrival=limit, selected_arrival=arrival)
 
 
 def minutes_of(hhmm: str) -> int:
