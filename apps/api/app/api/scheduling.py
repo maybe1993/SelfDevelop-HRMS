@@ -64,6 +64,20 @@ async def _recheck_shift_write(request, db, principal):
                         .execution_options(populate_existing=True))
 
 
+def _recalculation_employment_days(employee, start, end):
+    """只计算明确在职的日历日期；旧在职资料缺入职日时不缩小范围。"""
+    from app.core.employment_dates import employment_day
+    if employee.status == 'left' and (not employee.hire_date or not employee.leave_date):
+        raise ValueError('已离职员工的入职或离职日期不完整，请先补齐后重算')
+    hire = employment_day(employee.hire_date) if employee.hire_date else None
+    leave = employment_day(employee.leave_date) if employee.leave_date else None
+    if hire and leave and leave < hire:
+        raise ValueError('离职日期早于入职日期，请先核对后重算')
+    first = max(start, hire) if hire else start
+    last = min(end, leave) if leave else end
+    return days_in_range(first, last) if first <= last else []
+
+
 # ---------- Schemas ----------
 class ShiftCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
@@ -353,7 +367,7 @@ async def recalculate(
     - 日类型：holiday_calendar（节假日/调休）优先 → 排班班次 → 周末
     - 每人每天用**自己的排班班次**与容忍参数（倒班场景不再全员一个班次）
     - 已批准请假折算 leave_minutes；请假当天无打卡不算旷工
-    - 所有目标员工每天必须有有效排班；休息日也须安排休息班，缺少时整批暂停
+    - 所有目标员工的在职日期必须有有效排班；休息日也须安排休息班，缺少时整批暂停
     """
     if not principal.has_permission("attendance:calculate"):
         raise Forbidden("attendance:calculate")
@@ -365,7 +379,7 @@ async def recalculate(
     await lock_sources(db)
     from app.models.system import Employee
     access = await employee_access(db, principal)
-    emp_stmt = select(Employee).where(Employee.status != "left")
+    emp_stmt = select(Employee)
     if payload.employee_ids is not None:
         if not payload.employee_ids:
             raise NotFound("请选择需要重算的员工")
@@ -390,6 +404,22 @@ async def recalculate(
 
     from app.services.attendance_freshness import lock_employees, events, revision
     employees = await lock_employees(db, [e.id for e in employees])
+    # 任职日期须在拿到员工锁后读取，不能沿用等待前的离职状态和日期。
+    employee_dates = {}
+    for employee in employees:
+        try:
+            employee_dates[employee.id] = _recalculation_employment_days(
+                employee, payload.start_date, payload.end_date)
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise NotFound(f'{employee.employee_no}：{exc}。本次整批未重算') from None
+    required_keys = {(eid, day) for eid, dates in employee_dates.items() for day in dates}
+    employees = [employee for employee in employees if employee_dates[employee.id]]
+    if not employees:
+        await _recheck_recalculation_access(request, db, principal, requested_ids)
+        await db.commit()
+        return dict(computed_days=0, start_date=str(payload.start_date), end_date=str(payload.end_date),
+                    scheduled_employees_days=0, skipped_locked_employees=skipped,
+                    message='所选日期没有需要重算的在职日期，原考勤结果保留。')
     basis_changes = await events(db, [e.id for e in employees], payload.start_date, payload.end_date)
     from app.services.attendance_inputs import signatures
     input_signatures,_=await signatures(db,[e.id for e in employees],payload.start_date,payload.end_date)
@@ -408,16 +438,16 @@ async def recalculate(
     shifts = {s.id: s for s in shift_rows}
 
     # 授权检查完成后再核对全批排班；任何缺失均在写入前拒绝。
-    dates = days_in_range(payload.start_date, payload.end_date)
     sched_rows = (await db.execute(select(ShiftSchedule).where(
         ShiftSchedule.employee_id.in_([e.id for e in employees]),
         ShiftSchedule.work_date >= payload.start_date,
         ShiftSchedule.work_date <= payload.end_date,
     ))).scalars().all()
     schedule_map = {(s.employee_id, s.work_date): shifts[s.shift_id]
-                    for s in sched_rows if s.shift_id in shifts}
-    missing = required_schedule_gaps([emp.id for emp in employees], dates,
-                                     {(s.employee_id, s.work_date): s.shift_id for s in sched_rows}, set(shifts))
+                    for s in sched_rows if s.shift_id in shifts and (s.employee_id, s.work_date) in required_keys}
+    missing = [key for emp in employees for key in required_schedule_gaps(
+        [emp.id], employee_dates[emp.id],
+        {(s.employee_id, s.work_date): s.shift_id for s in sched_rows}, set(shifts))]
     if missing:
         employee_id, day = missing[0]
         emp = next(emp for emp in employees if emp.id == employee_id)
@@ -498,7 +528,7 @@ async def recalculate(
     computed = 0
     calculations = []
     for emp in employees:
-        for day in days_in_range(payload.start_date, payload.end_date):
+        for day in employee_dates[emp.id]:
             try:assignment_basis=day_assignment_context.basis(assignments.get((emp.id,day)))
             except (ValueError,TypeError,KeyError) as exc:
                 raise NotFound(f'{emp.employee_no} {day}归属无法核对：{exc}。本次整批未重算') from None
