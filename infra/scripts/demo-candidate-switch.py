@@ -360,7 +360,7 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         self.state = {'key':'mk-select-demo-next-'+uuid4().hex[:12], 'evidence':str(evidence_path),
             'evidence_sha256':evidence_sha, 'created_at':datetime.now(timezone.utc).isoformat(),
             'restore_helper_sha256':sha(Path(__file__).with_name('verify-backup-restore.py')),
-            'script_sha256':sha(__file__), 'source_revision':SOURCE_REVISION, 'target_revision':TARGET_REVISION}
+            'script_sha256':sha(__file__), 'prepare_contract_version':2, 'source_revision':SOURCE_REVISION, 'target_revision':TARGET_REVISION}
         self.store('PREPARING')
         self.verify_evidence(); self.helper_module()
         available = int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines() if line.startswith('MemAvailable:')))
@@ -456,17 +456,26 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             self.docker('exec',name,'nginx','-s','reload')
 
     def external_ready(self):
-        self.step('核对原18091内外两个就绪入口')
-        for base in self.state['entry_urls']:
-            for _ in range(45):
-                try:
-                    response = json.loads(self.run(['curl','-fsS','--max-time','3',base+'/readyz'],timeout=5))
-                    if response.get('checks') == {'database':'ok','redis':'ok'}: break
-                except (subprocess.SubprocessError,json.JSONDecodeError): pass
-                time.sleep(1)
-            else: raise SwitchCheckError('原18091内外入口未全部恢复就绪')
+        self.step('核对18091回环可用和直接入口的既有来源限制')
+        base = 'http://127.0.0.1:18091'
+        for _ in range(45):
+            try:
+                response = json.loads(self.run(['curl','-fsS','--max-time','3',base+'/readyz'],timeout=5))
+                if response.get('checks') == {'database':'ok','redis':'ok'}: break
+            except (subprocess.SubprocessError,json.JSONDecodeError): pass
+            time.sleep(1)
+        else: raise SwitchCheckError('原18091回环入口未恢复就绪')
+        self.run(['curl','-fsS','--max-time','3',base+'/'],timeout=5)
+        direct = 'http://172.24.6.73:18091'
+        for path in ('/','/readyz'):
+            status = self.run(['curl','-sS','--max-time','3','-o','/dev/null','-w','%{http_code}',direct+path],timeout=5).decode().strip()
+            require(status == '403', '直接入口对本机的原来源限制发生变化，请核对；不能自动开放')
+        self.state['server_loopback_ready'] = True
+        self.state['server_direct_expected_403'] = True
+        self.state['public_safari_url'] = 'http://47.103.70.98:18091/'
 
     def activate(self):
+        raise SwitchCheckError('R2仅准备独立副本；代理衔接审阅完成前不允许切换入口')
         require(self.state['phase'] == 'READY_FOR_REVIEW', '仅就绪候选可切换')
         require(sha(__file__) == self.state['script_sha256'], '切换脚本已变化，请重新审阅')
         self.helper_module(); self.verify_evidence(); self.source_unchanged()
@@ -576,6 +585,9 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             'backup_sha256':self.state.get('backup_sha256'),'api_tests_each_mode':self.state.get('api_tests_each_mode'),
             'web_tests':self.state.get('web_tests'),'original_containers_and_database_retained':True,
             'no_formal_operations':True,'no_new_published_ports':True,'not_safari_or_company_acceptance':True,
+            'public_safari_url':self.state.get('public_safari_url'),'public_safari_check_performed':False,
+            'server_loopback_ready':self.state.get('server_loopback_ready'),'server_direct_expected_403':self.state.get('server_direct_expected_403'),
+            'activation_supported':False,
             'step':self.state.get('step'),'error_step':self.state.get('error_step'),
             'error_type':self.state.get('error_type'),'error_reason':self.state.get('error_reason'),
             'rollback_error_type':self.state.get('rollback_error_type'),'rollback_error_reason':self.state.get('rollback_error_reason'),
