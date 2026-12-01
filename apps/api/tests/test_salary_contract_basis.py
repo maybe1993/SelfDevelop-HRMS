@@ -181,3 +181,16 @@ async def test_approved_new_salary_reads_original_basis_without_attaching_old_di
         async with s.factory() as db:
             await clear(db,s.eid)
             await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_two_confirmations_of_same_version_keep_exactly_one_result(sample):
+    import asyncio
+    s=sample
+    url=path(s.eid,s.first)
+    left,right=await asyncio.gather(s.a.post(url,json=paper()),s.a.post(url,json={**paper(),'archive_no':'另一纸本归档号'}))
+    assert sorted([left.status_code,right.status_code])==[201,409]
+    current=(await s.a.get(url)).json()
+    winner=left if left.status_code==201 else right
+    assert current['version']==1 and len(current['items'])==1
+    assert current['items']==winner.json()['items']
