@@ -1,11 +1,11 @@
 """排班合规中另行保存并启用相邻排班检查版本。"""
 from datetime import date
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select,func
 from app.api.auth import ApiError
 from app.api.deps import CurrentPrincipal,DbSession,NotFound
-from app.api.rule_versions import require_manager
+from app.api.rule_versions import require_manager, _recheck_manager_write
 from app.models.attendance import ScheduleCompliance
 from app.models.system import Employee
 from app.models.schedule_overlap import ScheduleOverlapVersion,ScheduleOverlapEvent
@@ -59,7 +59,7 @@ class CreateIn(BaseModel):
 
 
 @router.post('',status_code=201)
-async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
+async def create(payload:CreateIn,request:Request,db:DbSession,principal:CurrentPrincipal):
     await require_manager(db,principal)
     await lock_sources(db)
     source=await db.get(ScheduleCompliance,payload.source_id)
@@ -78,7 +78,9 @@ async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
                  method='whole_shift',touching_allowed=True)
     row=ScheduleOverlapVersion(source_id=source.id,version=version,start_date=payload.start_date,
         end_date=payload.end_date,employee_ids=ids,snapshot=value,digest=digest(value),created_by=principal.user_id)
-    db.add(row);await db.commit()
+    db.add(row)
+    await _recheck_manager_write(request,db,principal)
+    await db.commit()
     return out(row,[])
 
 
@@ -89,7 +91,7 @@ class ActionIn(BaseModel):
 
 
 @router.post('/{version_id}/action')
-async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentPrincipal):
+async def action(version_id:int,payload:ActionIn,request:Request,db:DbSession,principal:CurrentPrincipal):
     await require_manager(db,principal)
     if not payload.reason.strip():raise NotFound('请填写操作原因')
     await lock_sources(db)
@@ -99,7 +101,9 @@ async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentP
     except (ValueError,TypeError,KeyError) as exc:raise NotFound(str(exc))
     events=(await db.scalars(select(ScheduleOverlapEvent).where(
         ScheduleOverlapEvent.version_id==row.id).order_by(ScheduleOverlapEvent.id))).all()
-    if events and events[-1].action==payload.action:return out(row,events)
+    if events and events[-1].action==payload.action:
+        await _recheck_manager_write(request,db,principal)
+        return out(row,events)
     if (events[-1].id if events else 0)!=payload.expected_event_id:
         raise ApiError('OVERLAP_VERSION_CHANGED','检查版本已变化，请刷新后核对',409)
     from app.services.attendance_locks import protect
@@ -114,5 +118,7 @@ async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentP
                 raise ApiError('OVERLAP_VERSION_CONFLICT','同一员工和日期已有启用的检查版本，请先核对或停止原版本',409)
         await service.check_existing(db,row)
     event=ScheduleOverlapEvent(version_id=row.id,action=payload.action,actor_id=principal.user_id,reason=payload.reason.strip())
-    db.add(event);await db.commit()
+    db.add(event)
+    await _recheck_manager_write(request,db,principal)
+    await db.commit()
     return out(row,events+[event])
