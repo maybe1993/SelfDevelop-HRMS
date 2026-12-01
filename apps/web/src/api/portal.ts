@@ -82,6 +82,12 @@ export function makeupTargetText(form: TodoItem['form']): string {
 }
 
 export interface MyContract {
+  id?: number
+  contract_version?: string
+  contract_category?: string
+  signed_date?: string | null
+  probation_months?: number | null
+  remark?: string | null
   contract_no: string
   contract_type: string
   start_date: string
@@ -176,6 +182,8 @@ export const portalApi = {
       business_type: string
       status: string
       form: Record<string, unknown>
+      contract_effect?: { operation: string; source_contract_no: string | null; result_contract_no: string | null;
+        before_terms: Record<string, unknown> | null; after_terms: Record<string, unknown> | null } | null
       personnel_effect?: { status: string; effective_date: string | null; last_work_date?: string | null; last_pay_date?: string | null; message: string } | null
       nodes: { node_key: string; name: string; status: string }[]
       timeline: { action: string; actor_id: number; comment: string | null; at: string | null }[]

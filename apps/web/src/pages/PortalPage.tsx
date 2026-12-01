@@ -1,3 +1,5 @@
+import { ContractRequestFields, contractDetail } from '../components/ContractRequestFields'
+import { ContractRequestResult } from '../components/ContractRequestResult'
 import { useCurrentPage } from '../utils/use-current-page'
 import { attendanceDisplay } from '../utils/attendance'
 import { requestTitle, requestTypeLabel } from '../utils/request-labels'
@@ -155,6 +157,7 @@ export default function PortalPage({ user }: { user?: CurrentUser | null }) {
 function PortalContent() {
   const isCurrentPage = useCurrentPage()
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
+  const [contractRequest, setContractRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [personnelRequest, setPersonnelRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
@@ -336,6 +339,7 @@ function PortalContent() {
     const t = String(values.request_type)
     const detail: Record<string, unknown> = {}
     if (values.detail) detail.note = String(values.detail)
+    if (t === 'contract') return contractDetail(values)
     if (t === 'leave') {
       detail.leave_type = String(values.leave_type ?? 'personal')
       detail.start_date = values.leave_start ? String(values.leave_start) : undefined
@@ -577,6 +581,7 @@ function PortalContent() {
   }
 
   const resubmitReq = (r: MyRequest) => {
+    if (r.business_type === 'contract') { setContractRequest({ id: r.instance_id, edit: true }); return }
     if (['regular', 'transfer', 'resign'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
     if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
     confirmations.confirm({
@@ -623,6 +628,7 @@ function PortalContent() {
       render: (_, r) => (
         <Space size={0}>
           {['regular', 'transfer'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看生效情况</Button>}
+          {r.business_type === 'contract' && <Button size="small" type="link" onClick={() => setContractRequest({ id: r.instance_id, edit: false })}>查看合同申请</Button>}
           {r.business_type === 'resign' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看离职安排</Button>}
           {['outing', 'business_trip'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPublicSourceRequest(r.instance_id)}>批准来源</Button>}
           {r.status === 'pending' && (
@@ -999,10 +1005,10 @@ function PortalContent() {
                         <Descriptions.Item label="起止">
                           {c.start_date} ~ {c.end_date ?? '无固定期限'}
                         </Descriptions.Item>
-                        <Descriptions.Item label="剩余">
-                          {c.days_left == null ? '-' : c.days_left <= 30
-                            ? <Text type="danger">{c.days_left} 天</Text>
-                            : `${c.days_left} 天`}
+                        <Descriptions.Item label="合同状态">
+                          {c.terminated ? '已解除' : c.days_left == null ? '无固定期限' : c.days_left < 0 ? '已到期' : c.days_left <= 30
+                            ? <Text type="danger">{c.days_left === 0 ? '今天到期' : `还剩 ${c.days_left} 天`}</Text>
+                            : `还剩 ${c.days_left} 天`}
                         </Descriptions.Item>
                       </Descriptions>
                     ))
@@ -1090,6 +1096,8 @@ function PortalContent() {
       />
 
       {publicSourceRequest != null && <PublicOutingSourceModal requestId={publicSourceRequest} onClose={() => setPublicSourceRequest(null)} />}
+      {contractRequest && <ContractRequestResult key={contractRequest.id} id={contractRequest.id} edit={contractRequest.edit}
+        close={() => setContractRequest(null)} saved={() => { reloadRequests(); void load() }} />}
       {personnelRequest !== null && <PersonnelRequestResult key={personnelRequest} id={personnelRequest} onClose={() => setPersonnelRequest(null)} onSaved={() => { reloadRequests(); void load() }} />}
       <OvertimeResubmitModal requestId={overtimeResubmit} onClose={() => setOvertimeResubmit(null)} onSubmitted={async () => { reloadRequests(); await load() }} />
 
@@ -1115,6 +1123,7 @@ function PortalContent() {
                 { value: 'regular', label: '转正' },
                 { value: 'transfer', label: '调动' },
                 { value: 'resign', label: '离职' },
+                { value: 'contract', label: '合同' },
                 { value: 'training', label: '培训' },
               ]}
               placeholder="选择申请类型"
@@ -1136,6 +1145,7 @@ function PortalContent() {
             {({ getFieldValue }) => {
               const t = getFieldValue('request_type')
               if (t === 'regular' || t === 'transfer') return <PersonnelRequestFields transfer={t === 'transfer'} />
+              if (t === 'contract') return <ContractRequestFields />
               if (t === 'resign') return <ResignationDateFields />
               if (t === 'training') return <>
                 <Alert type="info" showIcon style={{ marginBottom: 12 }} message="提交后先预留名额，审批通过后正式报名。驳回或撤回会释放名额；审批期间不能直接报名或考试。" />
