@@ -138,7 +138,7 @@ async def check_records(db, rows):
         raise PayrollBasisError(REVIEW)
 
 
-def _locked_choice(basis, day):
+def _locked_choice(basis, day, window=None):
     if not isinstance(basis, dict):
         return 'unknown', None
     complete = 'overtime_days' in basis
@@ -148,7 +148,9 @@ def _locked_choice(basis, day):
     try:
         for entry in entries:
             source_day = date.fromisoformat(entry['day'])
-            if (source_day.strftime('%Y-%m') != day.strftime('%Y-%m') or entry.get('scene') not in SCENES
+            in_period = (window.start <= source_day <= window.end if window is not None else
+                         source_day.strftime('%Y-%m') == day.strftime('%Y-%m'))
+            if (not in_period or entry.get('scene') not in SCENES
                     or entry.get('pay_mode') not in ('ot_pay', 'compensatory')
                     or type(entry.get('effective_minutes')) is not int or not 0 <= entry['effective_minutes'] <= 1440):
                 return 'unknown', None
@@ -182,19 +184,23 @@ async def locked_day_compensations(db, employee_dates):
     """查询指定日期所有已锁工资采用的加班方式，调整单仍保留原工资口径。"""
     from collections import defaultdict
     from app.models.payroll import PayrollDetail, PayrollTask
+    from app.services.payroll_attendance_periods import saved_window
     days = defaultdict(set)
     for employee_id, day in employee_dates:
-        days[(employee_id, day.strftime('%Y-%m'))].add(day)
+        days[employee_id].add(day)
     if not days:
         return {}
     result = {}
-    rows = (await db.execute(select(PayrollDetail.employee_id, PayrollDetail.period,
-            PayrollDetail.task_id, PayrollDetail.salary_rate_basis).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
-            .where(PayrollTask.status == 'locked', PayrollDetail.employee_id.in_({key[0] for key in days}),
-                   PayrollDetail.period.in_({key[1] for key in days})).order_by(PayrollDetail.task_id))).all()
-    for employee_id, period, task_id, basis in rows:
-        for day in days.get((employee_id, period), ()):
-            mode, minutes = _locked_choice(basis, day)
-            result.setdefault((employee_id, day), []).append(dict(task_id=task_id, pay_mode=mode,
-                                                                  effective_minutes=minutes))
+    rows = (await db.execute(select(PayrollDetail.employee_id, PayrollDetail.period, PayrollDetail.task_id,
+            PayrollDetail.salary_rate_basis, PayrollDetail.attendance_period_basis)
+            .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
+            .where(PayrollTask.status == 'locked', PayrollDetail.employee_id.in_(days))
+            .order_by(PayrollDetail.task_id))).all()
+    for employee_id, period, task_id, basis, period_basis in rows:
+        window = saved_window(period, period_basis)
+        for day in days[employee_id]:
+            if window.start <= day <= window.end:
+                mode, minutes = _locked_choice(basis, day, window)
+                result.setdefault((employee_id, day), []).append(dict(task_id=task_id, pay_mode=mode,
+                                                                      effective_minutes=minutes))
     return result

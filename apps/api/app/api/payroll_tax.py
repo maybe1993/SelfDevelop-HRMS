@@ -12,7 +12,7 @@ from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.services.field_visibility import payroll_management_view, require_visible, field_mode, display_value
 from app.services.attendance_freshness import lock_sources,lock_employees
-from app.services.payroll_tax_settlement import policy_parameters,input_parameters,employment_months,TaxSettlementError,BALANCES
+from app.services.payroll_tax_settlement import policy_parameters,input_parameters,months_for_payment,TaxSettlementError,BALANCES
 
 router=APIRouter(prefix='/api/v1/payroll/tax',tags=['payroll'])
 
@@ -52,6 +52,13 @@ def checked(call,*args):
     try:return call(*args)
     except TaxSettlementError as exc:raise NotFound(str(exc))
     except ValueError:raise NotFound('所填日期或金额无效，请重新核对')
+
+
+async def checked_months(db, employee, period):
+    try:
+        return await months_for_payment(db, employee, period)
+    except (TaxSettlementError, ValueError) as exc:
+        raise NotFound(str(exc)) from None
 
 
 def policy_view(row):
@@ -112,7 +119,7 @@ async def create_input(payload:InputCreate,request:Request,db:DbSession,principa
     if policy is None or policy.effective_from>period_date:raise NotFound('个税参数不存在或在该期间尚未生效')
     checked(policy_parameters,policy.parameters)
     await lock_sources(db);await lock_employees(db,[employee.id])
-    checked(employment_months,employee,payload.period)
+    await checked_months(db,employee,payload.period)
     previous=(await db.execute(select(PayrollTaxInput).where(PayrollTaxInput.employee_id==employee.id,
         PayrollTaxInput.period==payload.period).order_by(PayrollTaxInput.version.desc()).limit(1))).scalar_one_or_none()
     if previous and previous.policy_id==payload.policy_id and previous.parameters==parameters and previous.reason==payload.reason.strip():
@@ -130,7 +137,7 @@ async def employee_basis(employee_id:int,db:DbSession,principal:CurrentPrincipal
                          period:str=Query(pattern=r'^\d{4}-(0[1-9]|1[0-2])$')):
     if not principal.has_permission('payroll:read'):raise Forbidden('payroll:read')
     employee=await (await employee_access(db,principal)).employee(db,employee_id)
-    checked(date.fromisoformat,period+'-01');months=checked(employment_months,employee,period)
+    checked(date.fromisoformat,period+'-01');months=await checked_months(db,employee,period)
     ledger=(await db.execute(select(TaxLedger).where(TaxLedger.employee_id==employee.id,TaxLedger.tax_year==int(period[:4])))).scalar_one_or_none()
     return payroll_management_view(dict(employee_id=employee.id,employee_no=employee.employee_no,name=employee.name,period=period,
         employed_months=display_value(months,field_mode(principal,'employee:view_dates','payroll')),

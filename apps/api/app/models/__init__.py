@@ -97,3 +97,4 @@ from .salary_contract_basis import SalaryContractBasis
 from .insurance_change import InsuranceMonthlyChange, InsuranceMonthlyComponent
 from .comp_credit import OvertimeLeaveCredit
 from .leave_proof import LeaveProof, LeaveProofDownload
+from app.models.payroll_attendance_period import PayrollAttendancePeriod

@@ -342,3 +342,6 @@ app.include_router(salary_contract_basis_router)
 
 from app.api.leave_proofs import router as leave_proofs_router
 app.include_router(leave_proofs_router)
+
+from app.api.payroll_attendance_periods import router as payroll_attendance_periods_router
+app.include_router(payroll_attendance_periods_router)

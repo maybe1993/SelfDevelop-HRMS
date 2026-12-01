@@ -149,6 +149,7 @@ class PayrollDetail(Base, TimestampMixin):
 
     insurance_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     salary_rate_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    attendance_period_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     attendance_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     absence_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     piecework_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)

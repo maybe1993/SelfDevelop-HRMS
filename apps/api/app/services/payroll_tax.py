@@ -181,12 +181,13 @@ class TaxResult:
 
 def compute_tax(inp: TaxInput, ledger: TaxLedgerState, *,
                 monthly_threshold: Decimal = MONTHLY_THRESHOLD,
-                brackets: tuple[TaxBracket, ...] = TAX_BRACKETS) -> TaxResult:
+                brackets: tuple[TaxBracket, ...] = TAX_BRACKETS,
+                allow_zero_employment_months: bool = False) -> TaxResult:
     """累计预扣法计算本月个税。
 
     只返回结果，**不修改**传入的 ledger——由调用方在锁定时才落库（P3/P4）。
     """
-    if not 1 <= inp.month_index <= 12:
+    if not (0 if allow_zero_employment_months else 1) <= inp.month_index <= 12:
         raise TaxRuleError(f"月份序号必须在 1-12 之间，收到 {inp.month_index}")
 
     new = ledger.copy()

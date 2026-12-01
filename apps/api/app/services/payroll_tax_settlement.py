@@ -97,6 +97,27 @@ def employment_months(employee, period):
     return month-(first.month if first.year==year else 1)+1
 
 
+async def months_for_payment(db, employee, period):
+    """有明确考勤归属时离职后仍可发薪，累计减除月份只计实际任职。"""
+    end = date.fromisoformat(period+'-01')
+    try:
+        last = last_pay_day(employee)
+    except ValueError as exc:
+        raise TaxSettlementError(str(exc)) from None
+    if last is None or last >= end or not employee.hire_date or not employee.leave_date:
+        return employment_months(employee, period)
+    from app.services.payroll_attendance_periods import explicitly_covers_employment
+    hire = employment_day(employee.hire_date)
+    if not await explicitly_covers_employment(db, employee, period, hire, last):
+        return employment_months(employee, period)
+    last_employed = min(end, employment_day(employee.leave_date))
+    if hire > last_employed:
+        raise TaxSettlementError('任职日期无法核对，请先检查员工档案。')
+    if last_employed.year < end.year:
+        return 0
+    return last_employed.month - (hire.month if hire.year == end.year else 1) + 1
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
 
@@ -134,7 +155,7 @@ async def basis(db,employee,period):
                 raise TaxSettlementError('历史累计月份与原台账不一致，请先核对')
     if opening['months_paid']>int(period[5:7]):
         raise TaxSettlementError('本年已有较晚期间累计，不能倒序锁定较早工资；请核对历史期间')
-    months=employment_months(employee,period)
+    months=await months_for_payment(db,employee,period)
     state=TaxLedgerState(tax_year=int(period[:4]),**{k:Decimal(opening[k]) for k in BALANCES})
     data=dict(version=1,input_id=row.id,input_version=row.version,input_digest=digest(row.parameters),
         policy_id=policy.id,policy_digest=digest(parameters),policy_source=policy.source,period=period,
@@ -175,7 +196,8 @@ async def calculate(db,employee,period,summary,*,absence_basis=None,annual_adjus
         other_deduction=Decimal(inputs['other_deduction']),month_index=data['employment']['months'])
     brackets=tuple(TaxBracket(Decimal(x['lower']),Decimal(x['upper']) if x['upper'] is not None else None,
         Decimal(x['rate']),Decimal(x['quick_deduction'])) for x in parameters['brackets'])
-    result=compute_tax(inp,state,monthly_threshold=Decimal(parameters['monthly_threshold']),brackets=brackets)
+    result=compute_tax(inp,state,monthly_threshold=Decimal(parameters['monthly_threshold']),brackets=brackets,
+                       allow_zero_employment_months=data['employment']['months']==0)
     data.update(month_tax=money_text(result.month_tax),explanation={k:money_text(v) for k,v in result.to_dict().items()},
         after={k:money_text(getattr(result.ledger_after,k)) for k in BALANCES})
     return result.month_tax,data
