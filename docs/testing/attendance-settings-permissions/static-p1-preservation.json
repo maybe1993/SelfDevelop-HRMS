@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "scope": "STATIC_SOURCE_COMPARISON_ONLY_NOT_RUNTIME",
+  "python_ast_version": "3.9.6",
+  "production_base": "d50fc69",
+  "production_patch": "8e1cda7",
+  "p1_checks": [
+    {
+      "file": "apps/api/app/api/attendance_schedule.py",
+      "whole_file_unchanged": true,
+      "current_file_sha256": "8cd23b8c2cba88fa4e4836fe2075e06adb3208d48e20b99a465365f312c8e7d7",
+      "functions": [
+        {
+          "name": "assign_schedule",
+          "ast_unchanged": true,
+          "ast_sha256": "468c5c09b57a8d07f1b110afa7cf3bf954031a2271d79bc6da7d71305993519c"
+        },
+        {
+          "name": "cycle_schedule",
+          "ast_unchanged": true,
+          "ast_sha256": "caf952ba2e381a94fc0b3aa59cc8a467569cde5353c7a0ec3c132fdf34ad3228"
+        },
+        {
+          "name": "clear_schedule",
+          "ast_unchanged": true,
+          "ast_sha256": "81be4227ff1cf98cd70e9827975efaf000e6db7bdd4a444a3d2264c4bfd5daf2"
+        },
+        {
+          "name": "generate_monthly_report",
+          "ast_unchanged": true,
+          "ast_sha256": "1371b7850d7c7ee65d9005fa8a2a58f53c20c1d03b7dab95b0ceb2b0160301d6"
+        },
+        {
+          "name": "_recheck_schedule_access",
+          "ast_unchanged": true,
+          "ast_sha256": "fa04818f90e80bfa3c1d24362510cb3731bcd62ef8bdb2c95b5d3588a79eaebe"
+        }
+      ]
+    },
+    {
+      "file": "apps/api/app/api/scheduling.py",
+      "whole_file_unchanged": false,
+      "current_file_sha256": "65ea366757559abc23cc2f1ec8336fda91170b88f9ea9dbc617b53db8c4b8f33",
+      "functions": [
+        {
+          "name": "recalculate",
+          "ast_unchanged": true,
+          "ast_sha256": "c6ab1f7d56207fbfe613124f8a9f1863ee425ca76fa56667a8d602d03e1c365e"
+        },
+        {
+          "name": "_recheck_recalculation_access",
+          "ast_unchanged": true,
+          "ast_sha256": "712aaaf0f4804f6dcb58f8e439378d890cb62a39693fc50ff1a08fc11f6d4f2a"
+        }
+      ]
+    }
+  ],
+  "original_boundary_base": "7e045ba",
+  "original_boundary_file": "apps/api/tests/test_trusted_attendance_client.py",
+  "original_boundary_bytes_unchanged": true,
+  "original_boundary_sha256": "4e77ab6e56f1128df1d3c42941107c2edf145556b1d97ec49ffb76b9b5ff8980",
+  "local_tests_or_builds_run": false
+}
