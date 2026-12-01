@@ -106,7 +106,7 @@ async def test_adjustments_are_separate_original_records_and_do_not_reduce_gross
     before = await sources(s)
     value = (await read(s))['wages'][0]
     assert value['snapshot']['detail']['status'] == 'adjusted'
-    assert [row['amount'] for row in value['snapshot']['adjustments']] == ['20.00', '-5.00']
+    assert [row['amount'] for row in value['snapshot']['adjustments']] == ['20.0000', '-5.0000']
     assert value['snapshot']['detail']['gross_pay'] == initial['wages'][0]['snapshot']['detail']['gross_pay']
     assert value['original_tax'] == initial['wages'][0]['original_tax']
     assert value['candidate_annual_amount'] is None and value['no_annual_income'] is None
