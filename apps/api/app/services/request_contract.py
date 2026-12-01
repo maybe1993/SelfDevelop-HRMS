@@ -4,7 +4,7 @@ from decimal import Decimal,ROUND_HALF_UP
 import hashlib,json
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel,ConfigDict,Field,ValidationError,field_validator,model_validator
+from pydantic import BaseModel,ConfigDict,Field,StrictInt,ValidationError,field_validator,model_validator
 
 RESERVED=frozenset({'employee_id','employee_no','user_id','applicant_id','applicant_employee_id','applicant_name','request_type','business_type','business_id','status','idempotency_key','source_request_id','title','action_count','template_version_id'})
 class Detail(BaseModel):
@@ -120,8 +120,12 @@ class MakeupDetail(DatedDetail):
                 raise ValueError('实际日期须为排班当天，跨夜下班卡可选次日')
         return self
 
-SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail}
-LABELS={'start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明'}
+class TrainingDetail(Detail):
+    training_plan_id: StrictInt = Field(gt=0)
+
+
+SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail}
+LABELS={'start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划'}
 
 def reject_reserved(detail):
     def walk(value):

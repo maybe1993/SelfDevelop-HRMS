@@ -471,6 +471,9 @@ async def terminate_instance(
     inst.finished_at = now
     from app.api.leave_actions import apply_leave_usage
     await apply_leave_usage(db, "release_instance", inst)
+    if inst.business_type == 'training':
+        from app.services.training_reservations import release
+        await release(db, inst)
     pend = (await db.execute(
         select(FlowNodeInstance).where(
             FlowNodeInstance.instance_id == inst.id,

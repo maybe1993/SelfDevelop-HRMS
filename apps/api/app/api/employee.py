@@ -362,6 +362,9 @@ async def create_request(
     db.add(inst)
     await db.flush()
 
+    if business_type == 'training':
+        from app.services.training_reservations import reserve
+        await reserve(db, inst)
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
     form = dict(inst.form_snapshot)
@@ -406,9 +409,11 @@ async def create_request(
     await _commit_request_write(request, db, principal)
     return {
         "instance_id": inst.id, "status": inst.status,
-        "message": "申请已提交，等待审批。" if inst.status == "pending"
+        "message": ("培训申请已提交，名额已预留；批准后正式报名。" if inst.business_type == "training"
+                    else "申请已提交，等待审批。") if inst.status == "pending"
         else ("申请已自动通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave"
               else "申请已自动通过并补入打卡；考勤需重新计算。" if inst.business_type == "makeup"
+              else "培训申请已通过，已正式报名。" if inst.business_type == "training"
               else "申请已提交（流程自动通过）。"),
         "idempotent": False,
     }
@@ -630,6 +635,9 @@ async def act_on_todo(
         inst.status = "rejected"
         inst.finished_at = now
         await apply_leave_usage(db, 'release_instance', inst)
+        if inst.business_type == 'training':
+            from app.services.training_reservations import release
+            await release(db, inst)
         await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
@@ -660,6 +668,9 @@ async def act_on_todo(
         inst.status = "rejected"
         inst.finished_at = now
         await apply_leave_usage(db, 'release_instance', inst)
+        if inst.business_type == 'training':
+            from app.services.training_reservations import release
+            await release(db, inst)
         await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
@@ -694,6 +705,10 @@ async def act_on_todo(
         msg = "已通过并生成请假记录；考勤需重新计算。"
     elif inst.status == "approved" and inst.business_type == "makeup":
         msg = "已通过并补入打卡；考勤需重新计算。"
+    elif inst.status == "approved" and inst.business_type == "training":
+        msg = "培训申请已通过，已正式报名。"
+    elif inst.status == "terminated" and inst.business_type == "training":
+        msg = "培训审批已终止，预留名额不再保留。"
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": msg,
@@ -728,6 +743,9 @@ async def withdraw_request(
     inst.status = "withdrawn"
     inst.finished_at = now
     await apply_leave_usage(db, 'release_instance', inst)
+    if inst.business_type == 'training':
+        from app.services.training_reservations import release
+        await release(db, inst)
     # 撤回所有 pending 待办
     pend = (await db.execute(
         select(FlowNodeInstance).where(
@@ -883,6 +901,9 @@ async def resubmit_request(
     inst.status = "pending"
     inst.finished_at = None
 
+    if inst.business_type == 'training':
+        from app.services.training_reservations import reserve
+        await reserve(db, inst)
     start_key = None  # to_applicant / 默认：从头重跑
     if inst.reject_strategy == "to_previous" and inst.current_node_key:
         # 直接返回被驳回的节点：重新为该节点生成待办
@@ -930,9 +951,11 @@ async def resubmit_request(
     await _commit_request_write(request, db, principal)
     return {
         "instance_id": inst.id, "status": inst.status,
-        "message": "申请已重新提交。" if inst.status != "approved" else (
+        "message": ("培训申请已重新提交并预留名额，等待审批。" if inst.business_type == "training"
+                    else "申请已重新提交。") if inst.status != "approved" else (
             "申请已通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave"
             else "申请已通过并补入打卡；考勤需重新计算。" if inst.business_type == "makeup"
+            else "培训申请已通过，已正式报名。" if inst.business_type == "training"
             else "申请已通过。"),
     }
 

@@ -117,8 +117,14 @@ async def finish_advance(db, inst, result):
         elif inst.business_type == 'makeup':
             from app.services.makeup_completion import complete_makeup
             await complete_makeup(db, inst)
+        elif inst.business_type == 'training':
+            from app.services.training_reservations import confirm
+            await confirm(db, inst)
     inst.status = result.finished_status or 'approved'
     inst.finished_at = datetime.now(timezone.utc)
     if inst.status == 'terminated':
         from app.services.leave_usage import release_instance
         await release_instance(db, inst)
+        if inst.business_type == 'training':
+            from app.services.training_reservations import release
+            await release(db, inst)
