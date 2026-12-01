@@ -1,0 +1,27 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "082a311b0400dedba7010a1d8775a082378d888d",
+  "production_commit": "b025980db58d6f2354d4d0198370f2d927187f93",
+  "production_files": 5,
+  "new_test_files": 2,
+  "prepared_api_cases_parameter_expanded": 6,
+  "prepared_web_cases": 3,
+  "local_build_run": false,
+  "local_tests_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "sha256": {
+    "apps/api/app/services/training_request_names.py": "3ad85df0cd9073d5d16b59de820a150b339e6a054a3cacbbe023ec6e9507d31c",
+    "apps/api/app/services/training_reservations.py": "31e0e4034190f3f4260dd3a3ccef74c2e75363b0d45c3ad45c782f0a1043589e",
+    "apps/api/app/services/approval_visibility.py": "8b797f802a939c6872b8815ee41b0e69932683535615e9811f7234351dfaa9e6",
+    "apps/api/app/api/employee.py": "dda12a0f95d31abcecde54a72c103994e33e72ce240bf63e9670c033f07924f6",
+    "apps/web/src/components/ApprovalContent.tsx": "83e45e5c87ad2f947e042f264626af8bebd8824a70332d534f1d68ce51b065e3",
+    "apps/api/tests/test_training_request_names.py": "0996ff6ac35023cf6a2b4938b2aeb24db5fc0c48e4bd9b3597c2097a4d2942b0",
+    "apps/web/src/test/training-request-name-display.test.tsx": "2089f40c0aff5afa85b5be54c35206941570e23e0a4370ff0df0802a215ccbcc"
+  },
+  "unchanged_source_sha256": {
+    "apps/api/app/services/request_contract.py": "ae1351e7f035dd4fd3e0b11c6431f8687cc281f496b65300f921757c411c3fdc",
+    "apps/api/tests/training_approval_fixtures.py": "aced3de17be2cd5955680bf07f5f0202a09788bc9d2372bb599ca700a99c3d67",
+    "apps/api/tests/test_training_approval_flow.py": "ee3e68a1f4e41eac942ccebcabdd2afe1524c5d4f983dbf8d12c77fbd6f38afd"
+  }
+}
