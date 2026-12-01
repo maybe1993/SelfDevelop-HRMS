@@ -120,6 +120,49 @@ class MakeupDetail(DatedDetail):
                 raise ValueError('实际日期须为排班当天，跨夜下班卡可选次日')
         return self
 
+class ContractDetail(Detail):
+    contract_action: Literal['sign', 'renew', 'amend', 'terminate']
+    contract_id: StrictInt | None = Field(default=None, gt=0, le=2147483647)
+    expected_contract_version: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
+    contract_no: str | None = Field(default=None, min_length=1, max_length=64)
+    contract_type: Literal['fixed_term', 'open_ended'] | None = None
+    contract_category: Literal['labor', 'labor_renewal', 'intern', 'part_time', 'labor_service',
+                               'confidentiality', 'non_compete', 'other'] | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    signed_date: date | None = None
+    probation_months: StrictInt | None = Field(default=None, ge=0, le=72)
+    remark: str | None = Field(default=None, max_length=500)
+
+    @field_validator('start_date', 'end_date', 'signed_date', mode='before')
+    @classmethod
+    def exact_date(cls, value):
+        return None if value is None else DateRange.exact_date(value)
+
+    @model_validator(mode='after')
+    def action_fields(self):
+        terms = {'start_date', 'end_date', 'signed_date', 'probation_months'}
+        amend = terms | {'contract_type', 'contract_category', 'remark'}
+        allowed = {'sign': terms | {'contract_type', 'contract_category', 'contract_no'},
+                   'renew': terms | {'remark'}, 'amend': amend, 'terminate': {'remark'}}
+        selected = self.model_fields_set - {'contract_action', 'note'}
+        if self.contract_action != 'sign':
+            if self.contract_id is None or not self.expected_contract_version:
+                raise ValueError('请从本人的合同中选择要办理的原合同')
+            selected = selected - {'contract_id', 'expected_contract_version'}
+        if selected - allowed[self.contract_action]:
+            raise ValueError('这项合同办理方式包含不适用的项目，请核对后提交')
+        if self.contract_action == 'sign' and not self.contract_no:
+            raise ValueError('新签合同请填写合同编号')
+        if self.contract_action in ('sign', 'renew') and self.start_date is None:
+            raise ValueError('请填写合同起始日期')
+        if self.contract_action == 'amend' and not any(getattr(self, k) is not None for k in selected):
+            raise ValueError('请至少填写一项需要变更的合同条款')
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValueError('合同到期日不能早于起始日')
+        return self
+
+
 class TrainingDetail(Detail):
     training_plan_id: StrictInt = Field(gt=0, le=2147483647)
 
@@ -147,8 +190,8 @@ class ResignDetail(Detail):
         return DateRange.exact_date(value)
 
 
-SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail,'resign':ResignDetail,'regular':RegularDetail,'transfer':TransferDetail}
-LABELS={'last_work_date':'最后工作日期','last_pay_date':'最后计薪日期','start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划','effective_date':'生效日期','department_id':'目标部门','position_id':'目标岗位'}
+SCHEMAS={'contract':ContractDetail,'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail,'resign':ResignDetail,'regular':RegularDetail,'transfer':TransferDetail}
+LABELS={'contract_action':'合同办理方式','contract_id':'原合同','expected_contract_version':'原合同','contract_no':'合同编号','contract_category':'合同性质','contract_type':'合同期限类型','probation_months':'试用月数','signed_date':'签订日期','remark':'合同备注','last_work_date':'最后工作日期','last_pay_date':'最后计薪日期','start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划','effective_date':'生效日期','department_id':'目标部门','position_id':'目标岗位'}
 
 def reject_reserved(detail):
     def walk(value):
@@ -175,7 +218,7 @@ def normalize_detail(kind,detail):
         if error['type']=='value_error':raise ValueError(str(error['ctx']['error']))
         if error['type']=='extra_forbidden':raise ValueError('申请包含不支持的字段，请核对表单')
         raise ValueError('请核对'+LABELS.get(field,'申请内容')+'，必填内容不能留空，日期、时间和数值需有效')
-    out=obj.model_dump(mode='json')
+    out=obj.model_dump(mode='json', exclude_none=kind == 'contract')
     for key,v in obj.model_dump().items():
         if isinstance(v,Decimal):out[key]=format(v.normalize(),'f')
     if out.get('note') is None:out.pop('note',None)

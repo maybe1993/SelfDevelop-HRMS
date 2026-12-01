@@ -675,6 +675,11 @@ async def create_contract(
         # 签订日期晚于起始日允许（先入职后补签），但给出提示性语义——不阻断
         pass
 
+    from app.services.contract_approval import CompletionError, ensure_number_available
+    try:
+        await ensure_number_available(db, payload.contract_no)
+    except CompletionError as exc:
+        raise NotFound(str(exc)) from None
     contract = Contract(
         employee_id=employee_id,
         contract_no=payload.contract_no,
@@ -834,6 +839,10 @@ async def renew_contract(
 
     access = await employee_access(db, principal)
     c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
+    from app.services.contract_approval import CompletionError, ensure_number_available, locked_contract
+    c = await locked_contract(db, c.id, c.employee_id)
+    if c is None:
+        raise NotFound("合同不存在或无权访问")
     if c.terminated:
         raise NotFound("合同已解除，不能续签。请走新签。")
     if payload.start_date < c.start_date:
@@ -846,11 +855,10 @@ async def renew_contract(
 
     n = c.renewal_count + 1
     new_no = f"{c.contract_no}-R{n}"
-    exists = (
-        await db.execute(select(Contract).where(Contract.contract_no == new_no))
-    ).scalar_one_or_none()
-    if exists is not None:
-        raise NotFound(f"合同编号「{new_no}」已存在")
+    try:
+        await ensure_number_available(db, new_no)
+    except CompletionError as exc:
+        raise NotFound(str(exc)) from None
 
     # 连续续签两次固定期限 → 提示无固定期限合规要求（不阻断）
     hint = ""
@@ -894,6 +902,10 @@ async def terminate_contract(
 
     access = await employee_access(db, principal)
     c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
+    from app.services.contract_approval import locked_contract
+    c = await locked_contract(db, c.id, c.employee_id)
+    if c is None:
+        raise NotFound("合同不存在或无权访问")
     if c.terminated:
         return {"id": c.id, "message": "该合同此前已解除，本次未重复处理。", "idempotent": True}
 

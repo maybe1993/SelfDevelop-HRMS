@@ -79,6 +79,15 @@ async def _finish_advance(db, inst, result):
         raise ApiError("APPROVAL_NOT_APPLIED", str(exc), status=409)
 
 
+async def _capture_contract(db, inst):
+    if inst.business_type == 'contract':
+        from app.services.contract_approval import capture, CompletionError
+        try:
+            await capture(db, inst)
+        except CompletionError as exc:
+            raise ApiError('CONTRACT_REQUEST_INVALID', str(exc), status=409) from None
+
+
 async def _check_overtime_cap(db,emp,detail,*,instance_id=None,old_form=None):
     from app.services.overtime_cap import check,reduction
     shortened=False
@@ -388,6 +397,7 @@ async def create_request(
         await reserve(db, inst)
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
+    await _capture_contract(db, inst)
     if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.services.personnel_approval_effects import capture
         from app.services.approval_completion import CompletionError
@@ -441,7 +451,8 @@ async def create_request(
                     else "申请已提交，等待审批。") if inst.status == "pending"
         else ("申请已自动通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave"
               else "申请已自动通过并补入打卡；考勤需重新计算。" if inst.business_type == "makeup"
-              else "培训申请已通过，已正式报名。" if inst.business_type == "training"
+              else "合同申请已通过，已登记合同办理结果。" if inst.business_type == "contract"
+            else "培训申请已通过，已正式报名。" if inst.business_type == "training"
               else "申请已提交（流程自动通过）。"),
         "idempotent": False,
     }
@@ -525,6 +536,14 @@ async def my_request_detail(
         select(FlowNodeInstance).where(FlowNodeInstance.instance_id == instance_id)
         .order_by(FlowNodeInstance.id)
     )).scalars().all()
+    contract_effect = None
+    contract_form = None
+    if inst.business_type == 'contract':
+        from app.services.contract_approval import ContractApprovalEffect, effect_view, public_form
+        contract_form = public_form(inst.id, inst.form_snapshot)
+        effect = await db.get(ContractApprovalEffect, inst.id)
+        if effect is not None and effect.employee_id == emp.id:
+            contract_effect = effect_view(effect)
     personnel_effect = None
     training_form = None
     if inst.business_type == 'training':
@@ -543,12 +562,13 @@ async def my_request_detail(
             }
     return {
         "instance_id": inst.id, "business_type": inst.business_type,
+        **({'contract_effect': contract_effect} if inst.business_type == 'contract' else {}),
         **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer', 'resign') else {}),
         "status": inst.status,
         "reject_strategy": inst.reject_strategy,
         "action_count": inst.action_count,
         "form": ({k: v for k, v in (inst.form_snapshot or {}).items() if not k.startswith('_')}
-                 if inst.business_type in ('regular', 'transfer', 'resign') else training_form if inst.business_type == 'training' else inst.form_snapshot),
+                 if inst.business_type in ('regular', 'transfer', 'resign') else contract_form if inst.business_type == 'contract' else training_form if inst.business_type == 'training' else inst.form_snapshot),
         "nodes": [{
             "node_key": n.node_key, "name": n.name,
             "status": n.status,
@@ -759,6 +779,8 @@ async def act_on_todo(
         msg = "已通过并生成请假记录；考勤需重新计算。"
     elif inst.status == "approved" and inst.business_type == "makeup":
         msg = "已通过并补入打卡；考勤需重新计算。"
+    elif inst.status == "approved" and inst.business_type == "contract":
+        msg = "合同申请已通过，已登记合同办理结果。"
     elif inst.status == "approved" and inst.business_type == "training":
         msg = "培训申请已通过，已正式报名。"
     elif inst.status == "terminated" and inst.business_type == "training":
@@ -897,6 +919,10 @@ async def resubmit_request(
     nodes = ((ver_def or {}).get("nodes")) or []
 
     saved = dict(inst.form_snapshot or {})
+    if inst.business_type == 'contract':
+        from app.services.contract_approval import LEGACY, verified_proof
+        if not verified_proof(inst.id, saved):
+            raise ApiError('CONTRACT_REQUEST_INVALID', LEGACY, status=409)
     raw_metadata = saved.get('_request')
     if raw_metadata is not None and not isinstance(raw_metadata, dict):
         raise ApiError("REQUEST_OWNER_CONFLICT", "原申请处理信息异常，请联系管理员核对", status=409)
@@ -916,6 +942,8 @@ async def resubmit_request(
                 raise ValueError('旧出差单保持仅日期模式；如需申报时刻，请另发新申请')
             if original_timed and payload.detail.get('time_mode', 'specified') != 'specified':
                 raise ValueError('出差重提须保留完整申报时刻')
+        if inst.business_type == 'contract' and payload.detail.get('contract_action', business['contract_action']) != business['contract_action']:
+            business = {}
         business.update(payload.detail)
         normalized = normalize_detail(inst.business_type, business)
     except ValueError as exc:
@@ -932,6 +960,7 @@ async def resubmit_request(
     inst.form_snapshot = normalized
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
+    await _capture_contract(db, inst)
     if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.services.personnel_approval_effects import capture
         from app.services.approval_completion import CompletionError
@@ -1016,6 +1045,7 @@ async def resubmit_request(
                     else "申请已重新提交。") if inst.status != "approved" else (
             "申请已通过并生成请假记录；考勤需重新计算。" if inst.business_type == "leave"
             else "申请已通过并补入打卡；考勤需重新计算。" if inst.business_type == "makeup"
+            else "合同申请已通过，已登记合同办理结果。" if inst.business_type == "contract"
             else "培训申请已通过，已正式报名。" if inst.business_type == "training"
             else "申请已通过。"),
     }
@@ -1032,14 +1062,11 @@ async def my_contracts(
         select(Contract).where(Contract.employee_id == emp.id)
         .order_by(Contract.start_date.desc())
     )).scalars().all()
+    from app.services.contract_approval import contract_version, terms
     today = date.today()
     return [{
-        "contract_no": c.contract_no,
-        "contract_type": c.contract_type,
-        "start_date": c.start_date.isoformat(),
-        "end_date": c.end_date.isoformat() if c.end_date else None,
+        **terms(c), "id": c.id, "contract_version": contract_version(c),
         "days_left": (c.end_date - today).days if c.end_date else None,
-        "terminated": c.terminated,
     } for c in rows]
 
 
