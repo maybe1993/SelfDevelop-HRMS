@@ -751,7 +751,7 @@ class UrgeBody(BaseModel):
 
 @router.post("/requests/{instance_id}/urge", response_model=dict)
 async def urge_request(
-    instance_id: int, payload: UrgeBody,
+    instance_id: int, payload: UrgeBody, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """催办（明道云：允许发起人催办）——向当前待办审批人追加一条提醒日志。
@@ -782,7 +782,7 @@ async def urge_request(
         comment=payload.comment or "发起人催办",
         form_snapshot={}, created_at=datetime.now(timezone.utc),
     ))
-    await db.commit()
+    await _commit_request_write(request, db, principal)
     return {"instance_id": inst.id, "message": "已提醒审批人尽快处理。"}
 
 
@@ -792,7 +792,7 @@ class ResubmitBody(BaseModel):
 
 @router.post("/requests/{instance_id}/resubmit", response_model=dict)
 async def resubmit_request(
-    instance_id: int, payload: ResubmitBody,
+    instance_id: int, payload: ResubmitBody, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """被驳回后重新提交（明道云：退回后再次提交）。
@@ -925,7 +925,7 @@ async def resubmit_request(
         comment="重新提交", form_snapshot={"status_after": inst.status},
         created_at=now,
     ))
-    await db.commit()
+    await _commit_request_write(request, db, principal)
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": "申请已重新提交。" if inst.status != "approved" else (
@@ -1044,7 +1044,7 @@ async def training_catalog(
 
 @router.post("/training/catalog/{plan_id}/self-enroll", status_code=201, response_model=dict)
 async def self_enroll(
-    plan_id: int, db: DbSession, principal: CurrentPrincipal,
+    plan_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """员工自主报名（幂等：重复报名返回已报名）。"""
     if not principal.has_permission("portal:access"):
@@ -1064,6 +1064,7 @@ async def self_enroll(
         )
     )).scalar_one_or_none()
     if exists is not None:
+        await _commit_request_write(request, db, principal)
         return {"enrollment_id": exists.id, "message": "你已报名过该培训，本次未重复处理。", "idempotent": True}
 
     enrolled = (
@@ -1077,7 +1078,7 @@ async def self_enroll(
 
     row = TrainingEnrollment(plan_id=plan_id, employee_id=emp.id, status="enrolled")
     db.add(row)
-    await db.commit()
+    await _commit_request_write(request, db, principal)
     return {
         "enrollment_id": row.id,
         "message": f"报名成功：{p.title}（{p.training_date} {p.location or ''}）。",
@@ -1186,7 +1187,7 @@ class ExamSubmit(BaseModel):
 
 @router.post("/training/catalog/{plan_id}/exam/submit", response_model=dict)
 async def submit_my_exam(
-    plan_id: int, payload: ExamSubmit, db: DbSession, principal: CurrentPrincipal,
+    plan_id: int, payload: ExamSubmit, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """交卷判分：客观题后端比对答案，成绩回填培训报名记录。"""
     if not principal.has_permission("portal:access"):
@@ -1281,7 +1282,7 @@ async def submit_my_exam(
     if enr is not None:
         enr.score = score
 
-    await db.commit()
+    await _commit_request_write(request, db, principal)
     return {
         "attempt_id": attempt.id, "score": score,
         "correct_count": correct, "total_questions": total,
