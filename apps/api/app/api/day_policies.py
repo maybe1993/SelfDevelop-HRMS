@@ -1,9 +1,9 @@
 """考勤设置下的跨天归属统一入口；配置能力与实际消费者分别说明。"""
 from datetime import date
-from fastapi import APIRouter
+from fastapi import APIRouter,Request
 from pydantic import BaseModel,Field,StrictInt
 from app.api.deps import CurrentPrincipal,DbSession,Forbidden,NotFound
-from app.api.rule_versions import require_manager
+from app.api.rule_versions import require_manager,_recheck_manager_write
 from app.services import day_policies as service,day_policy_rules as rules
 router=APIRouter(prefix='/api/v1/attendance/settings/day-policies',tags=['day-policies'])
 
@@ -52,11 +52,12 @@ class SaveIn(BaseModel):
  effective_to:date
 
 @router.post('',status_code=201)
-async def save(payload:SaveIn,db:DbSession,principal:CurrentPrincipal):
+async def save(payload:SaveIn,request:Request,db:DbSession,principal:CurrentPrincipal):
  await require_manager(db,principal)
  value=payload.model_dump(exclude={'plan_id','effective_from','effective_to'})
  try:row=await service.save(db,plan_id=payload.plan_id,value=value,start=payload.effective_from,end=payload.effective_to,actor=principal.user_id)
  except (ValueError,TypeError,KeyError) as exc:raise NotFound(str(exc)) from None
+ await _recheck_manager_write(request,db,principal)
  await db.commit();return out(row)
 
 class ActionIn(BaseModel):
@@ -65,11 +66,12 @@ class ActionIn(BaseModel):
  expected_event_id:StrictInt=Field(ge=0)
 
 @router.post('/{version_id}/{kind}')
-async def action(version_id:int,kind:str,payload:ActionIn,db:DbSession,principal:CurrentPrincipal):
+async def action(version_id:int,kind:str,payload:ActionIn,request:Request,db:DbSession,principal:CurrentPrincipal):
  await require_manager(db,principal)
  if not principal.has_permission('attendance:calculate'):raise Forbidden('attendance:calculate')
  try:row,event,repeated=await service.action(db,version_id=version_id,kind=kind,checksum=payload.expected_digest,expected=payload.expected_event_id,actor=principal.user_id)
  except (ValueError,TypeError,KeyError) as exc:raise NotFound(str(exc)) from None
+ await _recheck_manager_write(request,db,principal)
  await db.commit();return dict(out(row,event),idempotent=repeated)
 
 

@@ -1,12 +1,12 @@
 """考勤设置中的具体期间锁定。"""
 from datetime import date
 from hmac import compare_digest
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select
 from app.api.deps import CurrentPrincipal, DbSession, NotFound, Forbidden
 from app.api.auth import ApiError
-from app.api.rule_versions import require_manager
+from app.api.rule_versions import require_manager, _recheck_manager_write
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.system import Employee
 from app.services.attendance_freshness import lock_sources
@@ -71,7 +71,7 @@ async def listing(db: DbSession, principal: CurrentPrincipal):
 
 
 @router.post('', status_code=201)
-async def create(payload: CreateIn, db: DbSession, principal: CurrentPrincipal):
+async def create(payload: CreateIn, request: Request, db: DbSession, principal: CurrentPrincipal):
     await require_manager(db, principal)
     if payload.end_date < payload.start_date or (payload.end_date - payload.start_date).days > 370:
         raise NotFound('锁定日期须按先后填写，单次最长 371 天')
@@ -112,6 +112,7 @@ async def create(payload: CreateIn, db: DbSession, principal: CurrentPrincipal):
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         raise ApiError('ATTENDANCE_CLOSING_REVIEW_REQUIRED', str(exc) if isinstance(exc, ValueError)
                        else '核定依据不完整，请重新核对；本次未锁定', 409) from None
+    await _recheck_manager_write(request, db, principal)
     await db.commit()
     return out(row, [event])
 
@@ -122,7 +123,7 @@ class UnlockIn(BaseModel):
 
 
 @router.post('/{lock_id}/unlock')
-async def unlock(lock_id: int, payload: UnlockIn, db: DbSession, principal: CurrentPrincipal):
+async def unlock(lock_id: int, payload: UnlockIn, request: Request, db: DbSession, principal: CurrentPrincipal):
     await require_manager(db, principal)
     if not payload.reason.strip():
         raise NotFound('请填写解锁原因')
@@ -133,6 +134,7 @@ async def unlock(lock_id: int, payload: UnlockIn, db: DbSession, principal: Curr
     events = (await db.scalars(select(AttendanceLockEvent).where(
         AttendanceLockEvent.lock_id == lock_id).order_by(AttendanceLockEvent.id))).all()
     if events[-1].action == 'unlocked':
+        await _recheck_manager_write(request, db, principal)
         return out(row, events)
     if events[-1].id != payload.expected_event_id:
         raise ApiError('ATTENDANCE_LOCK_CHANGED', '锁定记录已变化，请刷新后核对', 409)
@@ -143,5 +145,6 @@ async def unlock(lock_id: int, payload: UnlockIn, db: DbSession, principal: Curr
         raise ApiError('ATTENDANCE_CLOSING_REVIEW_REQUIRED', str(exc), 409) from None
     event = AttendanceLockEvent(lock_id=row.id, action='unlocked', actor_id=principal.user_id, reason=payload.reason.strip())
     db.add(event)
+    await _recheck_manager_write(request, db, principal)
     await db.commit()
     return out(row, events + [event])

@@ -329,7 +329,7 @@ async def list_holidays(
 
 @router.post("/attendance/holidays")
 async def upsert_holidays(
-    payload: HolidayBulkRequest, db: DbSession, principal: CurrentPrincipal,
+    payload: HolidayBulkRequest, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """批量维护节假日/调休（覆盖写）。kind=holiday 假日 / workday 调休补班。"""
     if not principal.has_permission("attendance:write"):
@@ -351,6 +351,7 @@ async def upsert_holidays(
                   "year": pg_insert(HolidayCalendar).excluded.year},
         )
         await db.execute(stmt)
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条节假日/调休"}
 
