@@ -1056,7 +1056,7 @@ async def generate_monthly_report(
     from app.services.attendance_freshness import lock_sources, lock_employees
     from app.models.system import Employee
     await lock_sources(db)
-    await lock_employees(db, list((await db.execute(select(Employee.id))).scalars()))
+    month_people = await lock_employees(db, list((await db.execute(select(Employee.id))).scalars()))
     start, end = period_bounds(period)
     day_rows = (await db.execute(
         select(DailyAttendance).where(
@@ -1098,7 +1098,7 @@ async def generate_monthly_report(
         day_rows = await filter_work_rows(db, day_rows)
     except ValueError as exc:
         raise ApiError('MONTHLY_EMPLOYMENT_DATES',str(exc),status=409) from None
-    people = {person.id:person for person in (await db.scalars(select(Employee).where(Employee.id.in_(target_ids)))).all()}
+    people = {person.id:person for person in month_people if person.id in target_ids}
     # 聚合日表
     agg: dict[int, dict] = {}
     for r in day_rows:
