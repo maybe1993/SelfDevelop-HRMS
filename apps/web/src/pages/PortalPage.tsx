@@ -45,6 +45,7 @@ import { ErrorState, PageHeader } from '../components/States'
 import { RoleAccessProvider, useRoleConfirm } from '../components/RoleAccess'
 import { PersonnelRequestResult } from '../components/PersonnelRequestResult'
 import { PersonnelRequestFields } from '../components/PersonnelRequestFields'
+import { ResignationDateFields } from '../components/ResignationDateFields'
 import { ApprovalContent } from '../components/ApprovalContent'
 import type { CurrentUser } from '../api/client'
 
@@ -383,6 +384,9 @@ function PortalContent() {
         detail.department_id = values.personnel_department
         if (values.personnel_position != null) detail.position_id = values.personnel_position
       }
+    } else if (t === 'resign') {
+      detail.last_work_date = values.last_work_date
+      detail.last_pay_date = values.last_pay_date
     } else if (t === 'training') {
       detail.training_plan_id = Number(values.training_plan_id)
     }
@@ -573,7 +577,7 @@ function PortalContent() {
   }
 
   const resubmitReq = (r: MyRequest) => {
-    if (['regular', 'transfer'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
+    if (['regular', 'transfer', 'resign'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
     if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
     confirmations.confirm({
       title: '重新提交该申请？',
@@ -619,6 +623,7 @@ function PortalContent() {
       render: (_, r) => (
         <Space size={0}>
           {['regular', 'transfer'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看生效情况</Button>}
+          {r.business_type === 'resign' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看离职安排</Button>}
           {['outing', 'business_trip'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPublicSourceRequest(r.instance_id)}>批准来源</Button>}
           {r.status === 'pending' && (
             <Button size="small" type="link" onClick={() => void urgeReq(r)}>催办</Button>
@@ -1109,6 +1114,7 @@ function PortalContent() {
                 { value: 'punch_correction', label: '补卡' },
                 { value: 'regular', label: '转正' },
                 { value: 'transfer', label: '调动' },
+                { value: 'resign', label: '离职' },
                 { value: 'training', label: '培训' },
               ]}
               placeholder="选择申请类型"
@@ -1130,6 +1136,7 @@ function PortalContent() {
             {({ getFieldValue }) => {
               const t = getFieldValue('request_type')
               if (t === 'regular' || t === 'transfer') return <PersonnelRequestFields transfer={t === 'transfer'} />
+              if (t === 'resign') return <ResignationDateFields />
               if (t === 'training') return <>
                 <Alert type="info" showIcon style={{ marginBottom: 12 }} message="提交后先预留名额，审批通过后正式报名。驳回或撤回会释放名额；审批期间不能直接报名或考试。" />
                 <Form.Item name="training_plan_id" label="培训计划" rules={[{ required: true, message: '请选择需要审批的培训计划' }]}>

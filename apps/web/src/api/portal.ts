@@ -176,7 +176,7 @@ export const portalApi = {
       business_type: string
       status: string
       form: Record<string, unknown>
-      personnel_effect?: { status: string; effective_date: string | null; message: string } | null
+      personnel_effect?: { status: string; effective_date: string | null; last_work_date?: string | null; last_pay_date?: string | null; message: string } | null
       nodes: { node_key: string; name: string; status: string }[]
       timeline: { action: string; actor_id: number; comment: string | null; at: string | null }[]
     }>(`/v1/my/requests/${instanceId}`),

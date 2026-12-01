@@ -1,4 +1,5 @@
 import { PersonnelEffectsPanel } from '../components/PersonnelEffectsPanel'
+import { directResignationNote, resignationDateNote, resignationDateText } from '../components/ResignationDateFields'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
@@ -47,6 +48,7 @@ function EmployeeDetailDrawer({
   const access = useRoleAccess()
   const canContact = access.canView('employee:view_contact', 'personnel')
   const canOther = access.canView('employee:view_other_sensitive', 'personnel')
+  const canDates = access.canView('employee:view_dates', 'personnel')
   const alive = useRef(true), sequence = useRef(0)
   useEffect(() => { alive.current = true; return () => { alive.current = false; sequence.current++ } }, [])
   const [detail, setDetail] = useState<EmployeeDetail | null>(null)
@@ -168,6 +170,8 @@ function EmployeeDetailDrawer({
             <Descriptions.Item label="部门">{detail.department_name ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="岗位">{detail.position_name ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="入职日期">{detail.hire_date ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="最后工作日期">{!canDates ? '已隐藏' : detail.leave_date || detail.status === 'left' ? resignationDateText(detail.leave_date) : '—'}</Descriptions.Item>
+            <Descriptions.Item label="最后计薪日期">{!canDates ? '已隐藏' : detail.last_pay_date || detail.status === 'left' ? resignationDateText(detail.last_pay_date) : '—'}</Descriptions.Item>
             <Descriptions.Item label="证件号">{detail.profile.id_card_masked ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="性别">
               {detail.profile.gender ? GENDER_LABEL[detail.profile.gender] ?? detail.profile.gender : '—'}
@@ -247,6 +251,7 @@ function HrRosterContent() {
   const [lifecycleTarget, setLifecycleTarget] = useState<
     { row: RosterItem; action: LifecycleAction } | null
   >(null)
+  const [lifecycleResult, setLifecycleResult] = useState<{ message: string; status: string }>()
   const [hireModal, setHireModal] = useState(false)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [lifeForm] = Form.useForm()
@@ -288,6 +293,7 @@ function HrRosterContent() {
 
   const submitLifecycle = async (values: {
     effective_date: Dayjs
+    last_pay_date?: Dayjs
     department_id?: number
     position_id?: number
     reason?: string
@@ -298,11 +304,13 @@ function HrRosterContent() {
       const res = await hrApi.lifecycle(lifecycleTarget.row.id, {
         action: lifecycleTarget.action,
         effective_date: values.effective_date.format('YYYY-MM-DD'),
+        ...(lifecycleTarget.action === 'resign' ? { last_pay_date: values.last_pay_date?.format('YYYY-MM-DD') } : {}),
         department_id: values.department_id ?? null,
         position_id: values.position_id ?? null,
         reason: values.reason ?? null,
       })
       message.success(res.message)
+      if (lifecycleTarget.action === 'resign') setLifecycleResult({ message: res.message, status: res.status_after })
       setLifecycleTarget(null)
       lifeForm.resetFields()
       await load()
@@ -313,12 +321,13 @@ function HrRosterContent() {
   }
 
   const openLifecycle = (row: RosterItem, action: LifecycleAction) => {
+    setLifecycleResult(undefined)
     const meta = ACTION_META[action]
     if (meta.danger) {
       confirmations.confirm({
         ...confirmDanger({
           title: `确认办理${meta.text}？`,
-          content: `该操作会变更「${row.name}」的在职状态，且不可撤销。如为误操作请联系管理员恢复。`,
+          content: action === 'resign' ? resignationDateNote : `该操作会变更「${row.name}」的在职状态，且不可撤销。如为误操作请联系管理员恢复。`,
           okText: `确认${meta.text}`,
         }),
         onOk: () => {
@@ -427,6 +436,8 @@ function HrRosterContent() {
       render: (v: RosterItem['tenure']) =>
         v ? <Tooltip title={`共 ${v.days} 天`}>{v.text}</Tooltip> : '—',
     },
+    { title: '最后工作日期', render: (_, r) => !canDates ? '已隐藏' : r.leave_date || r.status === 'left' ? resignationDateText(r.leave_date) : '—' },
+    { title: '最后计薪日期', render: (_, r) => !canDates ? '已隐藏' : r.last_pay_date || r.status === 'left' ? resignationDateText(r.last_pay_date) : '—' },
     {
       title: '合同',
       render: (_, r: RosterItem) => {
@@ -474,7 +485,7 @@ function HrRosterContent() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <PageHeader
         title="人事花名册"
-        description="显示司龄与合同剩余天数等常用信息。转正、调动和离职操作会记入员工档案，提交后不能直接撤销。"
+        description="显示司龄与合同剩余天数等常用信息。转正、调动和离职按实际办理结果及日期生效，原记录保留。"
         extra={
           <Space>
             <RoleButton permission="employee:read" icon={<ReloadOutlined />} onClick={() => void load()}>
@@ -486,6 +497,9 @@ function HrRosterContent() {
           </Space>
         }
       />
+
+      {lifecycleResult && <Alert data-testid="personnel-lifecycle-result" type="info" showIcon message={lifecycleResult.message}
+        description={`保存后员工状态：${STATUS_META[lifecycleResult.status]?.text ?? '待HR核对'}`} />}
 
       {(!canDates || !canContact) && <Alert type="info" showIcon message="部分个人资料已按角色设置隐藏或部分显示；编辑其他资料时，这些原内容会保留。" />}
       {canDates && <PersonnelEffectsPanel onApplied={load} />}
@@ -578,7 +592,7 @@ function HrRosterContent() {
 
       {/* 生命周期操作 */}
       <RoleModal
-        title={lifecycleTarget ? `${ACTION_META[lifecycleTarget.action]}：${lifecycleTarget.row.name}` : ''}
+        title={lifecycleTarget ? `${ACTION_META[lifecycleTarget.action].text}：${lifecycleTarget.row.name}` : ''}
         open={lifecycleTarget !== null && canDates}
         onCancel={() => setLifecycleTarget(null)}
         onOk={() => lifeForm.submit()}
@@ -596,7 +610,7 @@ function HrRosterContent() {
               <Alert
                 type="warning"
                 showIcon
-                message="离职后该员工将不再参与考勤与薪资计算"
+                message={resignationDateNote}
               />
             )}
           </Space>
@@ -604,13 +618,17 @@ function HrRosterContent() {
         <Form form={lifeForm} layout="vertical" onFinish={submitLifecycle}>
           <Form.Item
             name="effective_date"
-            label="生效日期"
-            extra={lifecycleTarget && ['confirm', 'transfer'].includes(lifecycleTarget.action)
+            label={lifecycleTarget?.action === 'resign' ? '最后工作日期' : '生效日期'}
+            extra={lifecycleTarget?.action === 'resign' ? directResignationNote : lifecycleTarget && ['confirm', 'transfer'].includes(lifecycleTarget.action)
               ? '如需将来生效，请通过转正或调动申请办理。' : undefined}
-            rules={[{ required: true, message: '请选择生效日期' }]}
+            rules={[{ required: true, message: lifecycleTarget?.action === 'resign' ? '请选择最后工作日期' : '请选择生效日期' }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
+          {lifecycleTarget?.action === 'resign' && <Form.Item name="last_pay_date" label="最后计薪日期" preserve={false}
+            rules={[{ required: true, message: '请选择最后计薪日期' }]}>
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>}
           {lifecycleTarget?.action === 'transfer' && (
             <>
               <Form.Item name="department_id" label="调入部门">

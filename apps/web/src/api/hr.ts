@@ -18,6 +18,7 @@ export interface RosterItem {
   status_label: string
   hire_date: string | null
   leave_date: string | null
+  last_pay_date?: string | null
   tenure: { days: number | '***'; years: number | '***'; months: number | '***'; text: string } | null
   contract: {
     contract_no: string
@@ -106,8 +107,10 @@ export interface PersonnelEffect {
   instance_id: number
   employee_id: number
   employee_name: string
-  business_type: 'regular' | 'transfer'
+  business_type: 'regular' | 'transfer' | 'resign'
   effective_date: string
+  last_work_date?: string | null
+  last_pay_date?: string | null
   status: string
   target_department_name: string | null
   target_position_name: string | null
@@ -184,6 +187,7 @@ export const hrApi = {
     body: {
       action: LifecycleAction
       effective_date: string
+      last_pay_date?: string
       department_id?: number | null
       position_id?: number | null
       reason?: string | null

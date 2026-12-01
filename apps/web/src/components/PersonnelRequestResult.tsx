@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Alert, App, Button, Form, Input, Modal, Spin } from 'antd'
 import { portalApi } from '../api/portal'
 import { PersonnelRequestFields } from './PersonnelRequestFields'
+import { ResignationDateFields, resignationDateNote, resignationDateText } from './ResignationDateFields'
 
 export function PersonnelRequestResult({ id, onClose, onSaved }: { id: number; onClose: () => void; onSaved: () => void }) {
   const [value, setValue] = useState<Awaited<ReturnType<typeof portalApi.requestDetail>>>()
@@ -14,7 +15,7 @@ export function PersonnelRequestResult({ id, onClose, onSaved }: { id: number; o
     let active = true
     portalApi.requestDetail(id).then(result => {
       if (!active) return
-      if (!['transfer', 'regular'].includes(result.business_type)) throw new Error('请重新打开这份人事申请。')
+      if (!['transfer', 'regular', 'resign'].includes(result.business_type)) throw new Error('请重新打开这份人事申请。')
       setValue(result)
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : '暂时无法读取这份申请。') })
     return () => { active = false }
@@ -28,7 +29,11 @@ export function PersonnelRequestResult({ id, onClose, onSaved }: { id: number; o
     if (!v) return
     setBusy(true); setError('')
     try {
-      const detail: Record<string, unknown> = { effective_date: v.personnel_date, note: v.note ?? '' }
+      const detail: Record<string, unknown> = { note: v.note ?? '' }
+      if (value.business_type === 'resign') {
+        detail.last_work_date = v.last_work_date
+        detail.last_pay_date = v.last_pay_date
+      } else detail.effective_date = v.personnel_date
       if (value.business_type === 'transfer') {
         detail.department_id = v.personnel_department
         detail.position_id = v.personnel_position ?? null
@@ -48,11 +53,19 @@ export function PersonnelRequestResult({ id, onClose, onSaved }: { id: number; o
       personnel_date: typeof value.form.effective_date === 'string' && value.form.effective_date !== '***' ? value.form.effective_date : undefined,
       personnel_department: typeof value.form.department_id === 'number' ? value.form.department_id : undefined,
       personnel_position: typeof value.form.position_id === 'number' ? value.form.position_id : undefined,
+      last_work_date: typeof value.form.last_work_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.form.last_work_date) ? value.form.last_work_date : undefined,
+      last_pay_date: typeof value.form.last_pay_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.form.last_pay_date) ? value.form.last_pay_date : undefined,
       note: typeof value.form.note === 'string' && value.form.note !== '***' ? value.form.note : '',
     }}>
-      <PersonnelRequestFields transfer={value.business_type === 'transfer'} />
+      {value.business_type === 'resign' ? <ResignationDateFields /> : <PersonnelRequestFields transfer={value.business_type === 'transfer'} />}
       <Form.Item name="note" label="说明"><Input.TextArea maxLength={500} /></Form.Item>
-    </Form> : effect ? <>
+    </Form> : value.business_type === 'resign' ? <>
+      <p>{effect ? '以下为离职办理记录中的日期。' : '以下为申请填写的日期，尚未形成离职办理记录。'}</p>
+      <p>最后工作日期：{resignationDateText(effect ? effect.last_work_date : value.form.last_work_date)}</p>
+      <p>最后计薪日期：{resignationDateText(effect ? effect.last_pay_date : value.form.last_pay_date)}</p>
+      <Alert type={effect?.status === 'needs_review' ? 'warning' : 'info'} showIcon message={effect?.message ?? '请在原申请查看审批进度。'} />
+      <p>{resignationDateNote}</p>
+    </> : effect ? <>
       <p>生效日期：{effect.effective_date || '未提供'}</p>
       <Alert type={effect.status === 'needs_review' ? 'warning' : 'info'} showIcon message={effect.message} />
     </> : <p>这份申请尚无可显示的生效记录。如需了解档案变动，请联系 HR。</p>)}
