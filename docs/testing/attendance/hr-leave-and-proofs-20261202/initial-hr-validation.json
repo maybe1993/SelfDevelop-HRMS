@@ -1,0 +1,44 @@
+{
+  "initial": {
+    "candidate": "parallel-payroll-web-676ad50-20261201-hr-leave-per-employee-r1",
+    "status": "NEEDS-FIX",
+    "exit": 1,
+    "passed": 8,
+    "failed": 1,
+    "all_requested_tests_completed": false,
+    "log_sha256": "ee997af0db5833687299a68c0ab8817cbf73621c46be7fef167bf748ecb09d48"
+  },
+  "observation": {
+    "same_original_builder": true,
+    "extra_test_file_mounted_read_only": true,
+    "extra_app_changes": false,
+    "status": "PASS",
+    "exit": 0,
+    "passed": 1,
+    "not_selected_in_file": 2,
+    "start_date": "2026-12-10",
+    "end_date": "2026-12-10",
+    "start_time": "09:00",
+    "invalid_end_time": "08:00",
+    "save_calls_with_invalid_end": 0,
+    "corrected_end_time": "09:30",
+    "log_sha256": "d770e637c9a0cd0df9c80ca18f73c4983e4028f98b0b013d04f3c8dff46f6a13"
+  },
+  "proof_setup": {
+    "candidate": "parallel-payroll-web-9423751-20261201-leave-proof-views-r2",
+    "status": "FAILED",
+    "stage": "source-verification",
+    "missing_baseline_file": "apps/api/constraints.txt",
+    "tests_started": false
+  },
+  "proof_initial": {
+    "candidate": "parallel-payroll-web-9423751-20261201-leave-proof-views-r3",
+    "status": "NEEDS-FIX",
+    "exit": 1,
+    "passed": 8,
+    "failed": 1,
+    "all_requested_tests_completed": false,
+    "unhandled_errors": 1,
+    "log_sha256": "a42de6ed428d8092f385f335b8697d78a64d5e73759f58d1ccf3d916e8222dd1"
+  }
+}
