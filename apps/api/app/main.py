@@ -327,6 +327,8 @@ from app.api.annual_opening_reviews import router as annual_opening_reviews_rout
 app.include_router(annual_opening_reviews_router)
 from app.api.payroll_source_documents import router as payroll_source_documents_router
 app.include_router(payroll_source_documents_router)
+from app.api.legacy_payroll_document_links import router as legacy_payroll_document_links_router
+app.include_router(legacy_payroll_document_links_router)
 from app.api.annual_balances import router as annual_balances_router
 app.include_router(annual_balances_router)
 
