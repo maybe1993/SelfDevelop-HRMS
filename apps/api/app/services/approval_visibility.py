@@ -117,6 +117,13 @@ def approval_row_view(row, principal, *, assigned=False):
     result = deepcopy(row)
     malformed = not isinstance(row.get('form'),dict)
     form, readable, hidden, _, unregistered = _project(row['business_type'],row.get('form'),principal)
+    if row['business_type'] == 'training':
+        from app.services.training_request_names import NAME, verified_name
+        # 旧自由字段不当作名称；原有未知内容的严格显示判断仍保留。
+        form.pop(NAME, None)
+        name = verified_name(row.get('instance_id', row.get('id')), row.get('form'))
+        if name is not None:
+            form[NAME] = display_value(name, field_mode(principal, OTHER, 'approval'))
     result['form'] = form
     if 'title' in result:
         result['title'] = form.get('title','')

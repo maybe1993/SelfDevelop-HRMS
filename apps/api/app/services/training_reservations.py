@@ -76,6 +76,8 @@ async def reserve(db, instance):
         raise conflict('这项培训的名额已满，申请未提交。可稍后查看是否有空余名额。')
     db.add(TrainingReservation(instance_id=instance.id, plan_id=plan_id, employee_id=employee_id, status='held'))
     await db.flush()
+    from app.services.training_request_names import capture
+    capture(instance, plan)
 
 
 async def confirm(db, instance):

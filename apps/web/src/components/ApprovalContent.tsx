@@ -18,6 +18,7 @@ const labels: Record<string,string> = {
   last_work_date:'最后工作日期',last_pay_date:'最后计薪日期',
   contract_no:'合同编号',contract_type:'合同类型',start_date:'开始日期',end_date:'结束日期',
   signed_date:'签订日期',probation_months:'试用期月数',course_id:'所选课程',training_plan_id:'所选培训计划',plan_id:'所选计划',
+  training_plan_name:'所选培训计划',
   date:'日期',ot_date:'加班日期',days:'请假天数',hours:'小时数',start_time:'开始时刻',end_time:'结束时刻',time:'实际打卡时刻',
   work_date:'排班日期',out_date:'实际下班日期',out_time:'下班时刻',punch_type:'打卡类型',
   leave_type:'假别',ot_kind:'加班类型',time_mode:'申报时间方式',destination:'目的地',correct_existing:'更正已有打卡',
@@ -38,6 +39,7 @@ function fields(value: Record<string,unknown>) {
     if (key.startsWith('_') || hiddenKeys.has(key)) return false
     if (key === 'department_id' && value.target_department_name) return false
     if (key === 'position_id' && value.target_position_name) return false
+    if (key === 'training_plan_id' && typeof value.training_plan_name === 'string' && value.training_plan_name.trim()) return false
     return true
   })
 }

@@ -526,6 +526,10 @@ async def my_request_detail(
         .order_by(FlowNodeInstance.id)
     )).scalars().all()
     personnel_effect = None
+    training_form = None
+    if inst.business_type == 'training':
+        from app.services.training_request_names import own_form
+        training_form = own_form(inst.id, inst.form_snapshot)
     if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.models.personnel_effect import PersonnelApprovalEffect
         effect = await db.scalar(select(PersonnelApprovalEffect).where(PersonnelApprovalEffect.instance_id == inst.id))
@@ -544,7 +548,7 @@ async def my_request_detail(
         "reject_strategy": inst.reject_strategy,
         "action_count": inst.action_count,
         "form": ({k: v for k, v in (inst.form_snapshot or {}).items() if not k.startswith('_')}
-                 if inst.business_type in ('regular', 'transfer', 'resign') else inst.form_snapshot),
+                 if inst.business_type in ('regular', 'transfer', 'resign') else training_form if inst.business_type == 'training' else inst.form_snapshot),
         "nodes": [{
             "node_key": n.node_key, "name": n.name,
             "status": n.status,
