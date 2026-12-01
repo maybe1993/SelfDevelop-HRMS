@@ -10,8 +10,24 @@ function ChooseProof({ employeeId, onChange }: {
   const sequence = useRef(0)
   const [message, setMessage] = useState('')
   const [error, setError] = useState(false)
+  const [pending, setPending] = useState<File>()
+  const [uploading, setUploading] = useState(false)
+  const sending = useRef(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   useEffect(() => () => { sequence.current++ }, [])
-  const upload = async (file: File) => {
+  const choose = (file?: File) => {
+    if (sending.current) return
+    onChange?.(undefined)
+    setPending(file)
+    if (!file && fileInput.current) fileInput.current.value = ''
+    setMessage('')
+    setError(false)
+  }
+  const upload = async () => {
+    if (!pending || sending.current) return
+    const file = pending
+    sending.current = true
+    setUploading(true)
     const turn = ++sequence.current
     onChange?.(undefined)
     setError(false)
@@ -19,27 +35,39 @@ function ChooseProof({ employeeId, onChange }: {
     try {
       const proof = await leaveProofApi.upload(file, employeeId)
       if (turn !== sequence.current) return
+      setPending(undefined)
+      if (fileInput.current) fileInput.current.value = ''
       setMessage('已上传：' + proof.filename)
       onChange?.(proof.id)
     } catch (e) {
       if (turn !== sequence.current) return
       setError(true)
-      setMessage(e instanceof Error ? e.message : '证明暂未上传成功，请重新选择文件。')
+      setMessage(e instanceof Error ? e.message : '证明暂未上传成功，请重试或重新选择文件。')
+    } finally {
+      if (turn === sequence.current) {
+        sending.current = false
+        setUploading(false)
+      }
     }
   }
   return <div>
-    <input aria-label="选择请假证明" type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={event => {
+    <input ref={fileInput} aria-label="选择请假证明" type="file" disabled={uploading} accept=".pdf,.jpg,.jpeg,.png" onChange={event => {
       const file = event.target.files?.[0]
-      event.target.value = ''
-      if (file) void upload(file)
+      if (file) choose(file)
     }} />
+    {pending && !uploading && <div>
+      <p style={{overflowWrap:'anywhere'}}>待上传文件：{pending.name}</p>
+      <Button htmlType="button" onClick={() => void upload()}
+        style={{whiteSpace:'normal', overflowWrap:'anywhere', height:'auto', maxWidth:'100%'}}>确认上传〔{pending.name}〕</Button>
+      <Button htmlType="button" type="text" onClick={() => choose()}>取消选择</Button>
+    </div>}
     {message && <div role={error ? 'alert' : 'status'}>{message}</div>}
   </div>
 }
 
 export function LeaveProofField({ employeeId }: { employeeId?: number }) {
   return <Form.Item name="proof_id" label="请假证明" preserve={false}
-    extra="请上传一份 PDF、JPG 或 PNG 原件，最大为 5 MB。"
+    extra="请选择一份 PDF、JPG 或 PNG 原件（最大 5 MB），核对文件名后点击确认上传。"
     rules={[{ required: true, message: '请先上传这次请假的证明。' }]}>
     <ChooseProof employeeId={employeeId} />
   </Form.Item>

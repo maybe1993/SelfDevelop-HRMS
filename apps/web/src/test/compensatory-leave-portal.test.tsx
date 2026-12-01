@@ -65,6 +65,8 @@ it('从调休快捷入口发起需要证明的假别也须先上传原件', asyn
   await screen.findByText('请先上传这次请假的证明。')
   expect(portalApi.createRequest).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('选择请假证明'),{target:{files:[file]}})
+  expect(api.upload).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button',{name:'确认上传〔'+file.name+'〕'}))
   await screen.findByText('已上传：调休证明.png');fireEvent.click(screen.getByRole('button',{name:/^提\s*交$/}))
   await waitFor(()=>expect(portalApi.createRequest).toHaveBeenCalledWith(expect.objectContaining({request_type:'leave',
     detail:{leave_type:'company_rest',start_date:day,end_date:day,start_time:'10:00',end_time:'10:30',proof_id:id}})))
