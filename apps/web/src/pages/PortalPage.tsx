@@ -1119,7 +1119,7 @@ function PortalContent() {
       >
         <Form form={applyForm} layout="vertical" onFinish={submitApply}>
           <Form.Item name="request_type" label="类型" rules={[{ required: true, message: '请选择类型' }]}>
-            <Select
+            <Select virtual={false}
               options={[
                 { value: 'leave', label: '请假' },
                 { value: 'overtime', label: '加班' },
