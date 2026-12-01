@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 0,
+  "candidate": "4415e5c6ed03eebfe2ad8f79453ad516f5f0346a",
+  "baseline": "4fff6ec4bec268bdfd8c200884a002595996d7c2",
+  "image": "sha256:6e4d258bf47b1a17b92694adccadf24f15a6cdffaf225327cd956562119df864",
+  "deployment_files": 605,
+  "application_image_files_checked": 319,
+  "reviewed_code_diffs": 1,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_flexible_shift_arrival.py",
+    "test_attendance_closing_execution.py",
+    "test_public_attendance_day.py",
+    "test_public_attendance_execution.py",
+    "test_exempt_full_preview.py",
+    "test_outing_punch_overlap.py",
+    "test_makeup_completion.py",
+    "test_day_assignment.py",
+    "test_leave_usage.py"
+  ],
+  "mode_results": [
+    "202 passed",
+    "202 passed"
+  ],
+  "affected_cases": [],
+  "log_sha256": "17cd4e7988ff18c92d3ad1e95462c33ba71382ead82935b3141fcd23b37d65b9",
+  "cleanup_script_exit": 0
+}
