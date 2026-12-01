@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.system import Employee
+from app.services import training_reservations as seats
 from app.services.employee_access import employee_access
 from app.core.login_access import current_login
 from app.services.attendance_freshness import lock_employees
@@ -23,6 +24,7 @@ from app.models.training import (
     PlanExamPaper,
     TrainingCourse,
     TrainingEnrollment,
+    TrainingReservation,
     TrainingExamAttempt,
     TrainingPlan,
     TrainingPlanCourse,
@@ -139,6 +141,14 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             )
         ).all():
             counts[plan_id] = cnt
+    approval_plans = [plan.id for plan, _ in rows if plan.approval_required]
+    reserved = {}
+    if approval_plans:
+        reserved = dict((await db.execute(
+            select(TrainingReservation.plan_id, func.count(TrainingReservation.id))
+            .join(Employee, Employee.id == TrainingReservation.employee_id)
+            .where(TrainingReservation.plan_id.in_(approval_plans), TrainingReservation.status == "held", access.predicate())
+            .group_by(TrainingReservation.plan_id))).all())
     # 计划的多课程（W13 反馈⑫）+ 挂接试卷（W14 展示）
     course_names_map: dict[int, list[str]] = {}
     paper_map: dict[int, dict] = {}
@@ -161,7 +171,8 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         "courses": course_names_map.get(p.id, [c.name]),
         "title": p.title, "training_date": p.training_date.isoformat(),
         "location": p.location, "capacity": p.capacity,
-        "enrolled": counts.get(p.id, 0),
+        "enrolled": counts.get(p.id, 0), "approval_required": p.approval_required,
+        "reserved_count": reserved.get(p.id, 0),
         "status": p.status,
         "max_exam_attempts": getattr(p, "max_exam_attempts", 1),
         "exam_paper": paper_map.get(p.id),
@@ -221,6 +232,7 @@ class CourseUpdate(BaseModel):
 
 
 class PlanUpdate(BaseModel):
+    approval_required: bool | None = None
     title: str | None = Field(default=None, min_length=1, max_length=128)
     training_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     location: str | None = Field(default=None, max_length=128)
@@ -301,6 +313,13 @@ async def update_plan(
     await current_login(request, db, lock=True)
     if p is None:
         raise NotFound("培训计划不存在")
+    if payload.approval_required is not None and payload.approval_required != p.approval_required:
+        if await db.scalar(select(TrainingReservation.id).where(
+                TrainingReservation.plan_id == p.id, TrainingReservation.status == "held").limit(1)):
+            raise seats.conflict("还有待审批的报名，请先处理这些申请，再更改报名方式。")
+        p.approval_required = payload.approval_required
+    if payload.capacity is not None and payload.capacity < p.capacity and payload.capacity < await seats.occupied(db, p.id):
+        raise seats.conflict("新名额少于已报名和已预留的人数，请提高名额。")
     if payload.title is not None:
         p.title = payload.title
     if payload.training_date is not None:
@@ -324,7 +343,7 @@ async def delete_plan(
     """取消培训计划（有报名时置 cancelled 而非删除，报名历史保留）。"""
     if not principal.has_permission("training:write"):
         raise Forbidden("training:write")
-    p = await db.get(TrainingPlan, plan_id)
+    p = await seats.locked_plan(db, plan_id)
     if p is None:
         raise NotFound("培训计划不存在")
     enrolled = (
@@ -333,6 +352,14 @@ async def delete_plan(
             .where(TrainingEnrollment.plan_id == plan_id)
         )
     ).scalar_one()
+    history = await db.scalar(select(TrainingReservation.id).where(TrainingReservation.plan_id == plan_id).limit(1))
+    if history is not None:
+        if await db.scalar(select(TrainingReservation.id).where(
+                TrainingReservation.plan_id == plan_id, TrainingReservation.status == "held").limit(1)):
+            raise seats.conflict("该计划还有待审批的报名，请先处理后再取消计划。")
+        p.status = "cancelled"
+        await _commit_training_write(request, db)
+        return {"message": f"计划「{p.title}」已取消，原申请和报名记录已保留。"}
     if enrolled:
         p.status = "cancelled"
         await _commit_training_write(request, db)
@@ -401,6 +428,7 @@ async def delete_question(
 # ---------- 培训计划与报名 ----------
 
 class PlanCreate(BaseModel):
+    approval_required: bool = False
     course_id: int = Field(description="首课程（兼容旧契约）")
     course_ids: list[int] | None = Field(
         default=None, max_length=50,
@@ -460,7 +488,7 @@ async def create_plan(
     p = TrainingPlan(
         course_id=course_ids[0], title=payload.title,
         training_date=_date.fromisoformat(payload.training_date),
-        location=payload.location, capacity=payload.capacity,
+        location=payload.location, capacity=payload.capacity, approval_required=payload.approval_required,
         max_exam_attempts=payload.max_exam_attempts,
     )
     db.add(p)
@@ -517,6 +545,8 @@ async def enroll(
     if exists is not None:
         return {"enrollment_id": exists.id, "message": "该员工已报名，本次未重复处理。", "idempotent": True}
 
+    if p.approval_required:
+        raise seats.conflict("这项培训需要审批，请员工在培训工作台提交报名申请。")
     count = (await db.execute(
         select(func.count(TrainingEnrollment.id)).where(
             TrainingEnrollment.plan_id == plan_id)

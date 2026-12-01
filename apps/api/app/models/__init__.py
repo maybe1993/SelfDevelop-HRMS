@@ -47,6 +47,7 @@ from app.models.training import (  # noqa: F401
     PlanExamPaper,
     TrainingCourse,
     TrainingEnrollment,
+    TrainingReservation,
     TrainingExamAttempt,
     TrainingPlan,
     TrainingPlanCourse,

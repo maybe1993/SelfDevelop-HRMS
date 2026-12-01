@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
+    BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,6 +59,7 @@ class TrainingPlan(Base, TimestampMixin):
     training_date: Mapped[date] = mapped_column(Date, nullable=False)
     location: Mapped[str | None] = mapped_column(String(128), nullable=True)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=50, server_default="50")
+    approval_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="draft", server_default="draft"
     )
@@ -153,6 +154,27 @@ class TrainingEnrollment(Base, TimestampMixin):
         String(16), nullable=False, default="enrolled", server_default="enrolled"
     )
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class TrainingReservation(Base, TimestampMixin):
+    """培训申请的名额记录。每次重新提交均保留上一次的结果。"""
+    __tablename__ = "training_reservation"
+    __table_args__ = (
+        CheckConstraint("status IN ('held','released','confirmed')", name="training_reservation_status"),
+        CheckConstraint("(status = 'confirmed') = (enrollment_id IS NOT NULL)", name="training_reservation_enrollment"),
+        Index("uq_training_reservation_held_person", "plan_id", "employee_id", unique=True,
+              postgresql_where=text("status = 'held'")),
+        Index("uq_training_reservation_held_flow", "instance_id", unique=True,
+              postgresql_where=text("status = 'held'")),
+        Index("ix_training_reservation_flow", "instance_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    instance_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("flow_instance.id", ondelete="RESTRICT"))
+    plan_id: Mapped[int] = mapped_column(ForeignKey("training_plan.id", ondelete="RESTRICT"))
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employee.id", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    enrollment_id: Mapped[int | None] = mapped_column(ForeignKey("training_enrollment.id", ondelete="RESTRICT"), unique=True)
 
 
 class ExamQuestion(Base, TimestampMixin):

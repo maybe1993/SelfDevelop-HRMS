@@ -33,11 +33,13 @@ from app.models.approval import (
 from app.models.attendance import DailyAttendance, PunchRecord
 from app.models.hr import Contract
 from app.models.system import Employee, User
+from app.services import training_reservations as seats
 from app.models.training import (
     ExamPaper,
     ExamQuestion,
     TrainingCourse,
     TrainingEnrollment,
+    TrainingReservation,
     TrainingExamAttempt,
     TrainingPlan,
 )
@@ -1026,6 +1028,16 @@ async def training_catalog(
         ).all():
             mine.add(plan_id)
 
+    approval_plans = [plan.id for plan, _ in rows if plan.approval_required]
+    held_counts = {}
+    held_by_me = set()
+    if approval_plans:
+        held = select(TrainingReservation.plan_id).where(
+            TrainingReservation.plan_id.in_(approval_plans), TrainingReservation.status == "held")
+        held_counts = dict((await db.execute(held.add_columns(func.count(TrainingReservation.id))
+                                            .group_by(TrainingReservation.plan_id))).all())
+        held_by_me = set((await db.scalars(held.where(TrainingReservation.employee_id == emp.id))).all())
+
     return [{
         "plan_id": p.id,
         "title": p.title,
@@ -1037,7 +1049,9 @@ async def training_catalog(
         "location": p.location,
         "capacity": p.capacity,
         "enrolled": counts.get(p.id, 0),
-        "seats_left": max(0, p.capacity - counts.get(p.id, 0)),
+        "seats_left": max(0, p.capacity - counts.get(p.id, 0) - held_counts.get(p.id, 0)),
+        "approval_required": p.approval_required,
+        "reservation_status": "held" if p.id in held_by_me else None,
         "enrolled_by_me": p.id in mine,
     } for p, c in rows]
 
@@ -1070,6 +1084,8 @@ async def self_enroll(
         await _commit_request_write(request, db, principal)
         return {"enrollment_id": exists.id, "message": "你已报名过该培训，本次未重复处理。", "idempotent": True}
 
+    if p.approval_required:
+        raise ApiError('TRAINING_APPROVAL_REQUIRED', '这项培训需要审批，请在培训工作台提交报名申请。', 409)
     enrolled = (
         await db.execute(
             select(func.count(TrainingEnrollment.id))
@@ -1113,6 +1129,8 @@ async def get_my_exam(
     p = await db.get(TrainingPlan, plan_id)
     if p is None:
         raise NotFound("培训计划不存在")
+    if p.approval_required and not await seats.enrollment(db, plan_id, emp.id):
+        raise ApiError('TRAINING_APPROVAL_REQUIRED', '这项培训需要先通过报名审批，批准后才能参加考试。', 409)
     paper = await _plan_paper(db, plan_id)
     if paper is None:
         raise NotFound("该培训还没有配置考试试卷。")
@@ -1197,9 +1215,11 @@ async def submit_my_exam(
         raise Forbidden("portal:access", "员工中心访问权限（portal:access）未授予。")
     emp = await _require_employee(db, principal)
 
-    p = await db.get(TrainingPlan, plan_id)
+    p = await seats.locked_plan(db, plan_id)
     if p is None:
         raise NotFound("培训计划不存在")
+    if p.approval_required and not await seats.enrollment(db, plan_id, emp.id):
+        raise ApiError('TRAINING_APPROVAL_REQUIRED', '这项培训需要先通过报名审批，批准后才能参加考试。', 409)
     paper = await _plan_paper(db, plan_id)
     if paper is None:
         raise NotFound("该培训还没有配置考试试卷。")
