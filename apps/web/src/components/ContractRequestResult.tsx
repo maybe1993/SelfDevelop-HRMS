@@ -44,6 +44,8 @@ export function ContractRequestResult({ id, edit, close, saved }: { id: number; 
         {effect.before_terms && <ContractTerms title="办理前合同" value={effect.before_terms} />}
         {effect.after_terms && <ContractTerms title="办理后合同" value={effect.after_terms} />}
       </> : <p>{detail.status === 'pending' ? '正在审批，尚未办理。' : '这份申请没有合同办理记录。'}</p>}
+      {detail.timeline.filter(step => step.action === 'reject' && step.comment).map((step, i) =>
+        <p key={i}>驳回说明：{step.comment}</p>)}
       {editing && <Form form={form} layout="vertical" disabled={busy} onFinish={save} initialValues={{
         contract_action: op ? requested.contract_action : undefined,
         detail: requested.note === '***' ? '' : requested.note,

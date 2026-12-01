@@ -3,7 +3,7 @@ import zhCN from 'antd/locale/zh_CN'
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
-import { portalApi, type MyContract, type TodoItem } from '../api/portal'
+import { portalApi, type MyContract } from '../api/portal'
 import { ApprovalContent } from '../components/ApprovalContent'
 import { ContractRequestResult } from '../components/ContractRequestResult'
 import PortalPage from '../pages/PortalPage'
@@ -81,9 +81,11 @@ it('已变更的合同能从本人申请回看当时的前后条款', async () =
 })
 
 it('原合同已变且申请被驳回后必须重新选择当前合同并核对条款', async () => {
-  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...detail, status: 'rejected', form: { ...detail.form, expected_contract_version: 'b'.repeat(64) } })
+  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...detail, status: 'rejected', form: { ...detail.form, expected_contract_version: 'b'.repeat(64) },
+    timeline: [{ action: 'reject', actor_id: 4, at: null, comment: '合同条款已变，请核对后重提' }] })
   show(<ContractRequestResult id={12} edit close={() => {}} saved={() => {}} />)
   fireEvent.click(await screen.findByRole('button', { name: '重新提交合同申请' }))
+  expect(screen.getByText('驳回说明：合同条款已变，请核对后重提')).toBeInTheDocument()
   expect(await screen.findByText('请选择本人合同')).toBeInTheDocument(); expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
   await select('原合同', '合成合同甲'); fill('合同备注', '已核对现行条款')
   fireEvent.click(screen.getByRole('button', { name: '重新提交合同申请' }))
@@ -100,8 +102,8 @@ it('旧批准单缺少办理记录时保留真实状态', async () => {
 })
 
 it('合同审批只展示可读的合同内容，保留原合同编号', () => {
-  show(<ApprovalContent item={{ business_type: 'contract', form: { source_contract_no: '合成合同甲', contract_id: 31,
-    expected_contract_version: version, contract_action: 'amend', contract_category: 'intern', remark: '更改条款' } } as TodoItem} />)
+  show(<ApprovalContent item={{ node_id: 4, instance_id: 12, node_name: '合同审批', applicant_id: 3, submitted_at: null, business_type: 'contract', form: { source_contract_no: '合成合同甲', contract_id: 31,
+    expected_contract_version: version, contract_action: 'amend', contract_category: 'intern', remark: '更改条款' } }} />)
   expect(screen.getByText('变更')).toBeInTheDocument()
   expect(screen.getByText('实习协议')).toBeInTheDocument()
   expect(screen.getByText('合成合同甲')).toBeInTheDocument()
