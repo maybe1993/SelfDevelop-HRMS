@@ -1103,8 +1103,20 @@ class CancelOvertimeIn(BaseModel):
     reason: str = Field(min_length=1,max_length=300)
 
 
+async def _recheck_cancellation_access(request, db, principal, employee_id):
+    # 同单双卡写入、来源凭据及期间保护的等待全部完成后，才可复核并提交。
+    await db.flush()
+    await current_login(request, db, lock=True)
+    from app.models.system import Employee
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    access = await employee_access(db, principal)
+    await access.require_ids(db, [employee_id])
+
+
 @router.post('/attendance/punch-records/{record_id}/revoke-makeup')
-async def revoke_makeup_punch(record_id: int, payload: CancelOvertimeIn, db: DbSession, principal: CurrentPrincipal):
+async def revoke_makeup_punch(record_id: int, payload: CancelOvertimeIn, request: Request, db: DbSession, principal: CurrentPrincipal):
     if not principal.has_permission('attendance:write'):
         raise Forbidden('attendance:write')
     reason = payload.reason.strip()
@@ -1121,12 +1133,13 @@ async def revoke_makeup_punch(record_id: int, payload: CancelOvertimeIn, db: DbS
         repeated = await revoke_makeup(db, row, principal.user_id, reason)
     except CompletionError as exc:
         raise NotFound(str(exc)) from None
+    await _recheck_cancellation_access(request, db, principal, row.employee_id)
     await db.commit()
     return {'id': row.id, 'idempotent': repeated, 'message': '补卡已撤销，请重算受影响的考勤。'}
 
 
 @router.post('/attendance/overtime-records/{record_id}/cancel')
-async def cancel_overtime(record_id: int, payload: CancelOvertimeIn, db: DbSession, principal: CurrentPrincipal):
+async def cancel_overtime(record_id: int, payload: CancelOvertimeIn, request: Request, db: DbSession, principal: CurrentPrincipal):
     if not principal.has_permission('attendance:write'):raise Forbidden('attendance:write')
     if not payload.reason.strip():raise NotFound('请填写取消原因')
     from app.services.attendance_freshness import lock_sources
@@ -1138,6 +1151,7 @@ async def cancel_overtime(record_id: int, payload: CancelOvertimeIn, db: DbSessi
     from app.services.overtime_completion import cancel,CompletionError
     try:repeated=await cancel(db,row,principal.user_id,payload.reason.strip())
     except CompletionError as exc:raise NotFound(str(exc)) from None
+    await _recheck_cancellation_access(request, db, principal, row.employee_id)
     await db.commit()
     return {'id':row.id,'idempotent':repeated,'message':'加班记录已取消，原审批和取消原因保留；请核对受影响考勤。'}
 
@@ -1154,7 +1168,7 @@ async def public_outing_source(record_id:int,db:DbSession,principal:CurrentPrinc
 
 
 @router.post('/attendance/public-outing-records/{record_id}/cancel')
-async def cancel_public_outing(record_id:int,payload:CancelOvertimeIn,db:DbSession,principal:CurrentPrincipal):
+async def cancel_public_outing(record_id:int,payload:CancelOvertimeIn,request:Request,db:DbSession,principal:CurrentPrincipal):
     if not principal.has_permission('attendance:write'):raise Forbidden('attendance:write')
     reason=payload.reason.strip()
     if not reason:raise NotFound('请填写取消公出的原因')
@@ -1167,5 +1181,6 @@ async def cancel_public_outing(record_id:int,payload:CancelOvertimeIn,db:DbSessi
     from app.services.public_outing_completion import cancel,CompletionError
     try:repeated=await cancel(db,row,principal.user_id,reason)
     except CompletionError as exc:raise NotFound(str(exc)) from None
+    await _recheck_cancellation_access(request, db, principal, row.employee_id)
     await db.commit()
     return dict(id=row.id,idempotent=repeated,message='公出来源已取消，原审批及原因保留；本批不会自动改变考勤或工资。')
