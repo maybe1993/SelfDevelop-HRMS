@@ -52,7 +52,11 @@ async def source_digest(source_id: int, db: DbSession, principal: CurrentPrincip
     await require_manager(db, principal, OVERTIME_RULE_MANAGE)
     row = await db.get(OvertimeRule, source_id)
     if row is None: raise NotFound()
-    return {'digest': service.digest(service.snapshot(row)), 'message': service.MESSAGE}
+    try:
+        value = await service.reviewed_source(db, row)
+    except ValueError as exc:
+        raise NotFound(str(exc)) from None
+    return {'digest': service.digest(value), 'message': service.MESSAGE}
 
 
 class VersionIn(BaseModel):

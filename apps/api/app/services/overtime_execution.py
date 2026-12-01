@@ -3,7 +3,7 @@
 仅明确启用的指定人员快照进入；审批交集另用可信来源，跨日仍拒绝。
 """
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from app.models.attendance import AttendanceSpecial, LeaveRecord
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
@@ -25,17 +25,36 @@ FIXED={'scope_type':'employee','judge_mode':'punch_only','need_approval':False,
 def supported(row):
     validate_version(row)
     value=row.snapshot
-    if any(value.get(k)!=v for k,v in FIXED.items() if k not in ('judge_mode','need_approval')) or (value.get('judge_mode'),value.get('need_approval')) not in (('punch_only',False),('approval_n_punch_intersection',True)):
+    if any(value.get(k)!=v for k,v in FIXED.items() if k not in ('judge_mode','need_approval','pay_mode')) or (value.get('judge_mode'),value.get('need_approval')) not in (('punch_only',False),('approval_n_punch_intersection',True)):
         raise ValueError('首批只支持指定人员、当天归属的实际出勤（不需审批）或审批与打卡交集（需审批）；其他组合请先保持仅核对')
-    if Decimal(str(value.get('min_apply_hours',0)))!=0 or Decimal(str(value.get('compensatory_ratio',1)))!=1 or value.get('rest_fixed_segments') not in (None,'[]',[]):
-        raise ValueError('申请限制、调休或额外休息设置尚未接入，不能启用此版本')
-    if Decimal(str(value.get('ratio'))) != OVERTIME_MULTIPLIERS[value['rule_type']]:
-        raise ValueError('首批倍率须与现行工作日1.5、休息日2、节假日3一致；自定义倍率待工资规则接入')
+    if Decimal(str(value.get('min_apply_hours',0)))!=0 or value.get('rest_fixed_segments') not in (None,'[]',[]):
+        raise ValueError('申请限制或额外休息设置尚未接入，不能启用此版本')
+    from app.services.overtime_engine import validate_pay_mode
+    validate_pay_mode(value.get('pay_mode'))
+    try:
+        ratio = Decimal(str(value.get('ratio')))
+        conversion = Decimal(str(value.get('compensatory_ratio')))
+    except (InvalidOperation, ValueError):
+        raise ValueError('请核对加班费倍率和调休换算比例。') from None
+    if value['pay_mode'] == 'ot_pay':
+        if not ratio.is_finite() or not OVERTIME_MULTIPLIERS[value['rule_type']] <= ratio <= 10:
+            raise ValueError('请核对加班费倍率。标准工时工作日、休息日和法定节假日分别至少为1.5、2和3倍。')
+    elif value['rule_type'] != 'restday' or type(value.get('comp_leave_type_id')) is not int:
+        raise ValueError('标准工时仅休息日加班可选择调休，请先核对场景和调休假别。')
+    if not conversion.is_finite() or not Decimal('.1') <= conversion <= 10:
+        raise ValueError('请核对调休换算比例。')
     for key,lo,hi in [('min_minutes',0,480),('step_minutes',1,480),('max_minutes_per_day',0,1440)]:
         if type(value.get(key)) is not int or not lo<=value[key]<=hi:
             raise ValueError('起算、步长或单日上限无法确认，请先核对规则')
     if value.get('round_minutes')!=value['step_minutes']:
         raise ValueError('两处取整步长不一致，请先核对原规则')
+
+
+def compensation_fields(value):
+    fields = {key: value[key] for key in ('pay_mode', 'compensatory_ratio')}
+    if value['pay_mode'] == 'compensatory':
+        fields['comp_leave_type_id'] = value['comp_leave_type_id']
+    return fields
 
 
 def effective_minutes(raw, value):
@@ -121,7 +140,7 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
         final=effective_minutes(raw,row.snapshot);setattr(result,field,final)
         if any(b[0]!='attendance_special' or b[1] not in {r['record_id'] for r in context['records']} for b in blocked.get((eid,day),[])):
             raise ValueError('当天有已批准请假或其他专项，当前归属方案尚不能合并处理')
-        return {'policy':'approved-crossday-v1','version_id':row.id,'version':row.version,'name':row.snapshot['name'],'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],'ownership':context['token'],'accepted_intervals':intervals,**({'punch_selection': selection} if selection else {}),'source_records':context['records'],'basis':explanation+'；归属方案：'+context['name']+'，版本'+str(context['token']['version'])+'；审批编号：'+(', '.join(str(r['instance_id']) for r in context['records'] if r['status']=='approved' and not r.get('tail')) or '无有效审批')}
+        return {'policy':'approved-crossday-v1','version_id':row.id,'version':row.version,'name':row.snapshot['name'],'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],**compensation_fields(row.snapshot),'ownership':context['token'],'accepted_intervals':intervals,**({'punch_selection': selection} if selection else {}),'source_records':context['records'],'basis':explanation+'；归属方案：'+context['name']+'，版本'+str(context['token']['version'])+'；审批编号：'+(', '.join(str(r['instance_id']) for r in context['records'] if r['status']=='approved' and not r.get('tail')) or '无有效审批')}
     from app.services.attendance_calc import pair_punches
     a,b=pair_punches(rows)
     if shift.is_cross_day or any(not 0<=p.punch_minute<1440 for p in rows) or (a is not None and b is not None and b<a):
@@ -143,9 +162,9 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
     return {'policy':'approved-interval-v1' if approval_mode else POLICY,'version_id':row.id,'version':row.version,'name':row.snapshot['name'],
         'digest':row.digest,'event_id':event.id,'scene':scene,'raw_minutes':raw,'effective_minutes':final,
         'min_minutes':row.snapshot['min_minutes'],'step_minutes':row.snapshot['step_minutes'],
-        'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],
+        'max_minutes_per_day':row.snapshot['max_minutes_per_day'],'ratio':row.snapshot['ratio'],**compensation_fields(row.snapshot),
         'source_records':source['records'] if approval_mode else [],'accepted_intervals':intervals,**({'punch_selection': selection} if selection else {}),
-        'basis':(explanation+'；审批编号：'+(', '.join(str(r['instance_id']) for r in source['records'] if r['status']=='approved') or '无有效审批')) if approval_mode else '沿用现有出勤扣休后的候选加班时长，再按本版本起算、取整和限制单日上限；不生成调休'}
+        'basis':(explanation+'；审批编号：'+(', '.join(str(r['instance_id']) for r in source['records'] if r['status']=='approved') or '无有效审批')) if approval_mode else '沿用现有出勤扣休后的候选加班时长，再按本版本起算、取整和限制单日上限，按当天生效的规则办理加班补偿'}
 
 
 def reference(basis):

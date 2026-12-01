@@ -549,7 +549,14 @@ async def update_leave_status(
 
 # ---------- W11：假期类型配置（用户反馈⑨ 假期灵活设置） ----------
 
+from app.services import leave_balance_settings
+
+
 class LeaveTypeCreate(BaseModel):
+    balance_unit: str | None = Field(default=None, pattern="^(hour|day)$")
+    balance_step: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=6)
+    allow_overdraft: bool = False
+    overdraft_limit: Decimal = Field(default=Decimal(0), ge=0, max_digits=12, decimal_places=6)
     key: str = Field(min_length=1, max_length=24, pattern="^[a-z][a-z0-9_]*$")
     name: str = Field(min_length=1, max_length=32)
     paid: bool = False
@@ -595,7 +602,7 @@ async def list_leave_types(db: DbSession, principal: CurrentPrincipal) -> list[d
     return [
         {
             "id": r.id, "key": r.key, "name": r.name, "paid": r.paid,
-            "unit": r.unit,
+            "unit": r.unit, **leave_balance_settings.settings(r),
             "annual_quota": str(r.annual_quota) if r.annual_quota is not None else None,
             "quota_mode": r.quota_mode, "allow_half_day": r.allow_half_day,
             "gender_limit": r.gender_limit,
@@ -655,6 +662,10 @@ async def create_leave_type(
         is_public_rest=payload.is_public_rest,
         remark=payload.remark,
     )
+    try:
+        leave_balance_settings.apply_settings(row, payload)
+    except ValueError as exc:
+        raise NotFound(str(exc)) from None
     db.add(row)
     await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
@@ -709,6 +720,10 @@ async def update_leave_type(
     row.ot_type_scope = payload.ot_type_scope if payload.special_kind == "compensatory" else None
     row.ot_to_leave_ratio = Decimal(str(payload.ot_to_leave_ratio))
     row.expiry_months = payload.expiry_months
+    try:
+        leave_balance_settings.apply_settings(row, payload)
+    except ValueError as exc:
+        raise NotFound(str(exc)) from None
     row.is_public_rest = payload.is_public_rest
     row.remark = payload.remark
     await _recheck_schedule_access(request, db, principal, [])
@@ -813,11 +828,13 @@ class QuotaGrantRequest(BaseModel):
     items: list[QuotaGrantItem] = Field(min_length=1, max_length=500)
 
 
-def _leave_quota_row_out(r, name_map: dict[str, str]) -> dict:
+def _leave_quota_row_out(r, types) -> dict:
+    kind = types.get(r.leave_type)
     return {
+        **leave_balance_settings.display_amounts(r, kind),
         "id": r.id, "employee_id": r.employee_id,
         "leave_type": r.leave_type,
-        "leave_type_label": name_map.get(r.leave_type, r.leave_type),
+        "leave_type_label": kind.name if kind else r.leave_type,
         "year": r.year,
         "granted_days": float(r.granted_days),
         "used_days": float(r.used_days),
@@ -847,7 +864,7 @@ async def list_leave_quotas(
     rows = (await db.execute(
         select(LeaveQuota).where(*conds).order_by(LeaveQuota.employee_id, LeaveQuota.leave_type)
     )).scalars().all()
-    name_map = {r.key: r.name for r in (
+    name_map = {r.key: r for r in (
         await db.execute(select(LeaveType))).scalars().all()}
     from app.models.system import Employee
     employee_names = dict((await db.execute(select(Employee.id, Employee.name).where(

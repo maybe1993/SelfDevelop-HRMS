@@ -328,6 +328,10 @@ class LeaveType(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(32), nullable=False)
     paid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     unit: Mapped[str] = mapped_column(String(8), nullable=False, default="day", server_default="day")
+    balance_unit: Mapped[str | None] = mapped_column(String(8))
+    balance_step: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    allow_overdraft: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    overdraft_limit: Mapped[Decimal] = mapped_column(Numeric(12, 6), nullable=False, default=Decimal(0), server_default="0")
     annual_quota: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     quota_mode: Mapped[str] = mapped_column(
         String(16), nullable=False, default="none", server_default="none",

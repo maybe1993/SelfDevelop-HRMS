@@ -26,6 +26,17 @@ def snapshot(row):
     return result
 
 
+async def reviewed_source(db, row):
+    value = snapshot(row)
+    if value.get('pay_mode') == 'compensatory':
+        from app.services.comp_credit import active_type
+        kind = await active_type(db)
+        if kind is None or kind.ot_type_scope not in (None, 'all', value['rule_type']):
+            raise ValueError('请先启用唯一的调休假别，并核对允许转调休的加班类型。')
+        value['comp_leave_type_id'] = kind.id
+    return value
+
+
 def scope(value):
     kind = value.get('scope_type')
     if kind not in RANK: raise ValueError('适用范围类型无法确认，请先核对规则')
@@ -81,7 +92,7 @@ async def save_version(db, *, source_id, expected_digest, start, end, user_id):
     await db.execute(text('SELECT pg_advisory_xact_lock(20261101, 24)'))
     source = (await db.execute(select(OvertimeRule).where(OvertimeRule.id == source_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if source is None: raise ValueError('规则不存在或无权处理')
-    value = snapshot(source)
+    value = await reviewed_source(db, source)
     if digest(value) != expected_digest: raise ValueError('规则已变化，请刷新后重新核对')
     validate_pay_mode(value.get('pay_mode'))
     if source.status != 'active': raise ValueError('请先核对并启用原规则，再保存核对版本')

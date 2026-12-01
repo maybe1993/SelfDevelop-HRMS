@@ -24,7 +24,7 @@ def version(**kw):
     v=values(**kw);v['name']='合成分钟规则';return SimpleNamespace(snapshot=v,digest=digest(v),effective_from=date(2026,10,1),effective_to=date(2026,10,31))
 
 
-@pytest.mark.parametrize('change',[{'scope_type':'department'},{'judge_mode':'approval_only'},{'need_approval':True},{'pay_mode':'both'},{'belong_mode':'natural_split'},{'type_judge':'self'},{'ratio':'2'},{'max_minutes_per_month':2160},{'step_minutes':0},{'round_minutes':60},{'rest_deduct_mode':'direct'},{'punch_window_start_min':60},{'min_apply_hours':'1'}])
+@pytest.mark.parametrize('change',[{'scope_type':'department'},{'judge_mode':'approval_only'},{'need_approval':True},{'pay_mode':'both'},{'belong_mode':'natural_split'},{'type_judge':'self'},{'ratio':'1.4'},{'max_minutes_per_month':2160},{'step_minutes':0},{'round_minutes':60},{'rest_deduct_mode':'direct'},{'punch_window_start_min':60},{'min_apply_hours':'1'}])
 def test_unsupported_combinations_refused(change):
     with pytest.raises(ValueError):supported(version(**change))
 

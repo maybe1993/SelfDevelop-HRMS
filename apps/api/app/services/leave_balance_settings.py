@@ -1,0 +1,44 @@
+"""额度账本保留原天数，按假别设置显示和检查申请。"""
+from decimal import Decimal
+
+HOURS_PER_DAY = Decimal(8)
+
+
+def settings(row):
+    comp = row.special_kind == 'compensatory'
+    unit = row.balance_unit or ('hour' if comp else row.unit)
+    step = row.balance_step
+    if comp and step is None:
+        step = Decimal('.5') if unit == 'hour' else Decimal('.0625')
+    return dict(balance_unit=unit, balance_step=step, allow_overdraft=bool(row.allow_overdraft),
+                overdraft_limit=row.overdraft_limit or Decimal(0))
+
+
+def apply_settings(row, payload):
+    for key in ('balance_unit', 'balance_step', 'allow_overdraft', 'overdraft_limit'):
+        if key in payload.model_fields_set:
+            setattr(row, key, getattr(payload, key))
+    config = settings(row)
+    if row.special_kind == 'compensatory':
+        if config['balance_step'] * (1 if config['balance_unit'] == 'hour' else HOURS_PER_DAY) < Decimal('.5'):
+            raise ValueError('调休每次最少申请半小时，请调整申请步长。')
+    if config['allow_overdraft'] and config['overdraft_limit'] <= 0:
+        raise ValueError('允许透支时，请填写大于零的透支上限。')
+    if not config['allow_overdraft']:
+        row.overdraft_limit = Decimal(0)
+
+
+def day_factor(row):
+    return HOURS_PER_DAY if settings(row)['balance_unit'] == 'hour' else Decimal(1)
+
+
+def overdraft_days(row):
+    return row.overdraft_limit / day_factor(row) if row.allow_overdraft else Decimal(0)
+
+
+def display_amounts(quota, row):
+    config = settings(row) if row else dict(balance_unit='day', balance_step=None, allow_overdraft=False, overdraft_limit=0)
+    factor = day_factor(row) if row else Decimal(1)
+    amounts = dict(granted=quota.granted_days, used=quota.used_days, reserved=quota.reserved_days,
+                   remaining=quota.granted_days - quota.used_days - quota.reserved_days)
+    return {**config, **{key + '_amount': float(value * factor) for key, value in amounts.items()}}
