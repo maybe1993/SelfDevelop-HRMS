@@ -323,6 +323,8 @@ from app.api.annual_opening_sources import router as annual_opening_sources_rout
 app.include_router(annual_opening_sources_router)
 from app.api.annual_opening_reviews import router as annual_opening_reviews_router
 app.include_router(annual_opening_reviews_router)
+from app.api.payroll_source_documents import router as payroll_source_documents_router
+app.include_router(payroll_source_documents_router)
 from app.api.annual_balances import router as annual_balances_router
 app.include_router(annual_balances_router)
 
