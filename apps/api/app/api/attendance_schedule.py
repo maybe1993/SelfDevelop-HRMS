@@ -375,7 +375,8 @@ async def upsert_holidays(
 # ---------- 请假 ----------
 class LeaveItem(BaseModel):
     employee_id: int
-    leave_type: str = Field(pattern="^(sick|personal|annual|marriage|maternity|paternity|bereavement|injury)$")
+    leave_type: str = Field(min_length=1, max_length=24, pattern="^[a-z][a-z0-9_]*$")
+    calculate_from_times: bool = False
     start_date: date
     end_date: date
     # 半天假：上午 0-720 / 下午 720-1440；全天 0-1440
@@ -383,6 +384,17 @@ class LeaveItem(BaseModel):
     end_minute: int = Field(default=1440, ge=0, le=1440)
     leave_days: float = Field(default=1.0, ge=0.5, le=366)
     reason: str | None = Field(default=None, max_length=500)
+
+
+@router.get("/attendance/leaves/options")
+async def manual_leave_options(employee_id: int, db: DbSession, principal: CurrentPrincipal):
+    if not principal.has_permission("leave:write"):
+        raise Forbidden("leave:write")
+    access = await employee_access(db, principal)
+    await access.employee(db, employee_id)
+    from app.services.personal_leave_types import available_types
+    kinds, _ = await available_types(db, employee_id)
+    return {"items": [{"key": kind.key, "name": kind.name} for kind in kinds]}
 
 
 @router.get("/attendance/leaves")
@@ -427,14 +439,17 @@ async def list_leaves(
             select(Employee).where(Employee.id.in_(emp_ids))
         )).scalars().all():
             name_map[e.id] = e.name
+    leave_names = dict((await db.execute(select(LeaveType.key, LeaveType.name).where(
+        LeaveType.key.in_({r.leave_type for r in rows})))).all()) if rows else {}
     return {
         "total": total,
         "items": [{
             "id": r.id, "employee_id": r.employee_id,
             "employee_name": name_map.get(r.employee_id),
             "leave_type": r.leave_type,
-            "leave_type_label": LEAVE_TYPES.get(r.leave_type, r.leave_type),
+            "leave_type_label": leave_names.get(r.leave_type, LEAVE_TYPES.get(r.leave_type, r.leave_type)),
             "start_date": r.start_date.isoformat(), "end_date": r.end_date.isoformat(),
+            "start_minute": r.start_minute, "end_minute": r.end_minute,
             "leave_days": float(r.leave_days), "reason": r.reason,
             "status": r.status,
             "allowed_actions": allowed_actions(r, principal.has_permission("leave:write")),
@@ -456,28 +471,29 @@ async def create_leave(
         raise NotFound("请假时段无效：结束时间必须晚于开始时间")
     from app.models.system import Employee
     access = await employee_access(db, principal)
-    emp = await access.employee(db, payload.employee_id)
+    await access.employee(db, payload.employee_id)
 
     # W12 用户反馈⑪：按假期类型的规则校验
     lt = (await db.execute(
         select(LeaveType).where(LeaveType.key == payload.leave_type)
     )).scalar_one_or_none()
-    if lt is not None:
-        if lt.status != "active":
-            raise NotFound(f"假期类型「{lt.name}」已停用，不能新增请假")
-        if lt.is_public_rest:
-            raise NotFound(f"「{lt.name}」是公休假类（随排班休息日），不需要也不应该提交请假单")
-        if lt.max_continuous_days and payload.leave_days > float(lt.max_continuous_days):
-            raise NotFound(
-                f"「{lt.name}」单次连续请假不能超过 {float(lt.max_continuous_days):g} 天，"
-                f"本次申请 {float(payload.leave_days):g} 天"
-            )
-        if lt.advance_notice_days > 0 and payload.start_date < date.today() + timedelta(
-            days=lt.advance_notice_days
-        ):
-            raise NotFound(
-                f"「{lt.name}」需至少提前 {lt.advance_notice_days} 天申请"
-            )
+    if lt is None:
+        raise NotFound("找不到所选假别，请刷新列表后重选。")
+    if lt.status != "active":
+        raise NotFound(f"假期类型「{lt.name}」已停用，不能新增请假")
+    if lt.is_public_rest:
+        raise NotFound(f"「{lt.name}」是公休假类（随排班休息日），不需要也不应该提交请假单")
+    if not payload.calculate_from_times and lt.max_continuous_days and payload.leave_days > float(lt.max_continuous_days):
+        raise NotFound(
+            f"「{lt.name}」单次连续请假不能超过 {float(lt.max_continuous_days):g} 天，"
+            f"本次申请 {float(payload.leave_days):g} 天"
+        )
+    if lt.advance_notice_days > 0 and payload.start_date < date.today() + timedelta(
+        days=lt.advance_notice_days
+    ):
+        raise NotFound(
+            f"「{lt.name}」需至少提前 {lt.advance_notice_days} 天申请"
+        )
 
     # W14 反馈④：额度占用校验（有额度账本时按剩余额度拦截）
     # 有额度的代录由统一凭据服务核对可用额及审批中预占。
@@ -491,7 +507,7 @@ async def create_leave(
         reason=payload.reason, status="approved",
     )
     from app.api.leave_actions import apply_leave_usage
-    await apply_leave_usage(db, "record_manual", row)
+    await apply_leave_usage(db, "record_manual", row, payload.calculate_from_times)
     db.add(row)
     await db.flush()
     from app.services.attendance_freshness import leave_changed

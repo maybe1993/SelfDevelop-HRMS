@@ -24,13 +24,9 @@ async def personal_comp_balance(db, employee_id, kind, day):
     return {**config, 'remaining_amount': str((minutes / factor).quantize(Decimal('.000001')))}
 
 
-async def catalog(db, employee_id, day):
+async def available_types(db, employee_id):
     kinds = (await db.scalars(select(LeaveType).where(LeaveType.status == 'active',
         LeaveType.is_public_rest.is_(False)).order_by(LeaveType.id))).all()
-    quotas = {row.leave_type:row for row in (await db.scalars(select(LeaveQuota).where(
-        LeaveQuota.employee_id == employee_id, LeaveQuota.year == day.year))).all()}
-    previously_granted = set(await db.scalars(select(LeaveQuota.leave_type).where(
-        LeaveQuota.employee_id == employee_id, LeaveQuota.year != day.year).distinct()))
     note = None
     try:
         comp = await active_type(db)
@@ -38,14 +34,20 @@ async def catalog(db, employee_id, day):
         comp = None
         note = '调休假别需要由人事核对，其他已列出的假别可以单独选择。'
     gender = await profile_gender(db, employee_id) if any(k.gender_limit != 'none' for k in kinds) else None
+    return [kind for kind in kinds if supports_personal_application(kind) and eligible_by_gender(kind, gender)
+            and (kind.special_kind != 'compensatory' or (comp is not None and comp.id == kind.id))], note
+
+
+async def catalog(db, employee_id, day):
+    kinds, note = await available_types(db, employee_id)
+    quotas = {row.leave_type:row for row in (await db.scalars(select(LeaveQuota).where(
+        LeaveQuota.employee_id == employee_id, LeaveQuota.year == day.year))).all()}
+    previously_granted = set(await db.scalars(select(LeaveQuota.leave_type).where(
+        LeaveQuota.employee_id == employee_id, LeaveQuota.year != day.year).distinct()))
     items = []
     for kind in kinds:
-        if not supports_personal_application(kind) or not eligible_by_gender(kind, gender):
-            continue
         item = dict(key=kind.key, name=kind.name, special_kind=kind.special_kind, **public_settings(kind))
         if kind.special_kind == 'compensatory':
-            if comp is None or kind.id != comp.id:
-                continue
             try:
                 item.update(await personal_comp_balance(db, employee_id, kind, day), balance_state='available')
             except LeaveUsageError:

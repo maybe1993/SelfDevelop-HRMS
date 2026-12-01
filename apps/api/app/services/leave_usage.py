@@ -272,13 +272,14 @@ async def release_record(db,row):
         await lock_employee(db,row.employee_id)
         await _release_locked(db,u)
 
-async def record_manual(db,row):
+async def record_manual(db,row,calculate_from_times=False):
     """有额度管理的HR代录也走同一账本；不绕过审批中预占。"""
     await lock_employee(db,row.employee_id)
     quotas=await _quota_rows(db,row.employee_id,row.leave_type)
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==row.leave_type))).scalar_one_or_none()
+    old=(await db.execute(select(LeaveUsage).where(LeaveUsage.leave_record_id==row.id))).scalar_one_or_none() if row.id else None
     managed=bool(quotas) or (lt and manages_quota(lt))
-    if not managed and not (lt and lt.balance_step is not None):
+    if old is None and not managed and not calculate_from_times and not (lt and lt.balance_step is not None):
         if lt:
             await require_eligible_employee(db, row.employee_id, lt)
         await _check_overlap(db,row.employee_id,{'interval':[row.start_date.toordinal()*1440+row.start_minute,row.end_date.toordinal()*1440+row.end_minute]},ignore_record_id=row.id)
@@ -286,7 +287,6 @@ async def record_manual(db,row):
     detail={'leave_type':row.leave_type,'start_date':row.start_date.isoformat(),'end_date':row.end_date.isoformat(),
         'start_time':f'{row.start_minute//60:02d}:{row.start_minute%60:02d}','end_time':f'{row.end_minute//60:02d}:{row.end_minute%60:02d}'}
     calc,lt=await calculate(db,row.employee_id,detail)
-    old=(await db.execute(select(LeaveUsage).where(LeaveUsage.leave_record_id==row.id))).scalar_one_or_none() if row.id else None
     if row.id is not None and old is None:raise LeaveUsageError('这条历史请假没有可靠的额度生效记录，请先核对，不能直接恢复占用')
     await _check_overlap(db,row.employee_id,calc,old)
     if old and old.state=='used':return

@@ -78,3 +78,46 @@ async def test_profile_change_before_approval_preserves_reservation_until_reject
     assert rejected.status_code == 200, rejected.text
     await s.db.refresh(q)
     assert q.reserved_days == 0 and q.used_days == 0
+
+
+@pytest.mark.asyncio
+async def test_hr_can_record_configured_half_hour_and_read_it_back(completion):
+    s = completion
+    eid = s.people[0].id
+    kind = LeaveType(key='family_qa', name='合成家庭事务假', balance_unit='hour',
+                     balance_step='.5', min_unit='hour')
+    s.db.add(kind)
+    await s.db.commit()
+    path = '/api/v1/attendance/leaves'
+    options = await s.client.get(path+'/options', params={'employee_id':eid})
+    assert options.status_code == 200
+    assert {'key':kind.key, 'name':kind.name} in options.json()['items']
+    body = dict(employee_id=eid, leave_type=kind.key, start_date='2026-11-02',
+                end_date='2026-11-02', start_minute=780, end_minute=810,
+                calculate_from_times=True)
+    saved = await s.client.post(path, json=body)
+    assert saved.status_code == 201, saved.text
+    rid = saved.json()['id']
+    read = await s.client.get(path, params={'employee_id':eid})
+    row = next(r for r in read.json()['items'] if r['id'] == rid)
+    assert row['leave_type_label'] == '合成家庭事务假'
+    assert (row['start_minute'], row['end_minute'], row['leave_days']) == (780,810,.0625)
+    response = await s.client.patch(f'{path}/{rid}', json={'status':'cancelled'})
+    assert response.status_code == 200
+    response = await s.client.patch(f'{path}/{rid}', json={'status':'approved'})
+    assert response.status_code == 200, response.text
+    from app.models.attendance import LeaveUsage
+    usage = await s.db.scalar(select(LeaveUsage).where(LeaveUsage.leave_record_id == rid))
+    assert usage.state == 'used' and usage.calculation['minutes'] == 30
+
+
+@pytest.mark.asyncio
+async def test_options_follow_role_and_employee_scope(sample):
+    s = sample
+    path = '/api/v1/attendance/leaves/options'
+    own, other = s.people[0].id, s.people[3].id
+    s.set_scope('company', permissions=frozenset({'leave:read'}))
+    assert (await s.client.get(path, params={'employee_id':own})).status_code == 403
+    s.set_scope('self', permissions=frozenset({'leave:write'}))
+    assert (await s.client.get(path, params={'employee_id':own})).status_code == 200
+    assert (await s.client.get(path, params={'employee_id':other})).status_code == 404
