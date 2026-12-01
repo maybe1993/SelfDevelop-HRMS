@@ -43,7 +43,10 @@ it('批量和循环排班均包含第201名，第二页失败清除入口，重�
 it('代录请假名单失败禁保存，不留上次名单，重试完整恢复',async()=>{
  open('schedule');await screen.findByRole('button',{name:/批量排班/});fireEvent.click(screen.getByText('请假记录'));fireEvent.click(await screen.findByRole('button',{name:/代录请假/}));await screen.findByRole('option',{name:'E201 末位员工'});fireEvent.click(screen.getByRole('button',{name:/Cancel|取\s*消/}))
  vi.mocked(candidateApi.list).mockRejectedValue(new Error('offline'));fireEvent.click(screen.getByRole('button',{name:/代录请假/}));await screen.findByText('加载失败');expect(screen.getByRole('button',{name:/保\s*存/})).toBeDisabled();expect(screen.queryByRole('option',{name:'E201 末位员工'})).not.toBeInTheDocument()
- vi.mocked(candidateApi.list).mockImplementation(async p=>({total:201,items:p.page===1?people(1,200):people(201,1)}));fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));await screen.findByRole('option',{name:'E201 末位员工'});expect(screen.getByRole('button',{name:/保\s*存/})).toBeEnabled()
+ vi.mocked(candidateApi.list).mockImplementation(async p=>({total:201,items:p.page===1?people(1,200):people(201,1)}));fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));await screen.findByRole('option',{name:'E201 末位员工'});expect(screen.getByRole('button',{name:/保\s*存/})).toBeDisabled()
+ vi.spyOn(scheduleApi,'leaveOptions').mockResolvedValue({items:[{key:'study',name:'学习假'}]})
+ fireEvent.change(screen.getByLabelText('员工'),{target:{value:'201'}});await screen.findByRole('option',{name:'学习假'});fireEvent.change(screen.getByLabelText('假别'),{target:{value:'study'}})
+ await waitFor(()=>expect(screen.getByRole('button',{name:/保\s*存/})).toBeEnabled())
 })
 it('加班规则按员工和版本核对均包含第201名，失败后不保留名单或开放保存',async()=>{
  open('rule');await screen.findByText(/末位员工（E201）/);fireEvent.click(screen.getByRole('button',{name:/新增规则/}));fireEvent.change(screen.getByLabelText('适用范围'),{target:{value:'employee'}});expect(screen.getByRole('option',{name:'末位员工（E201）'})).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/Cancel|取\s*消/}))

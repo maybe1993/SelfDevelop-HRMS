@@ -19,7 +19,7 @@ import { ReloadOutlined, PlusOutlined, DeleteOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
-  LEAVE_STATUS_META, LEAVE_TYPE_OPTIONS, scheduleApi,
+  LEAVE_STATUS_META, scheduleApi,
   type EmployeeLite, type HolidayItem, type LeaveItem, type ScheduleItem,
   type ShiftOption,
 } from '../api/schedule'
@@ -406,6 +406,17 @@ function HolidayTab({ canWrite }: { canWrite: boolean }) {
 
 /* ---------------- Tab 3：请假记录 ---------------- */
 
+function clockMinutes(time: string) {
+  const [hour, minute] = time.split(':').map(Number)
+  return hour * 60 + minute
+}
+
+function leaveBoundary(day: string, minute?: number | null) {
+  if (minute == null || !Number.isInteger(minute) || minute < 0 || minute > 1440) return day
+  const hours = String(Math.floor(minute / 60)).padStart(2, '0')
+  return day + ' ' + hours + ':' + String(minute % 60).padStart(2, '0')
+}
+
 function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: boolean }) {
   const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<LeaveItem[]>([])
@@ -419,6 +430,25 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
   const [employeeError, setEmployeeError] = useState<unknown>(null)
   const employeeSequence = useRef(0)
   const [form] = Form.useForm()
+  const employeeId = Number(Form.useWatch('employee_id', form))
+  const selectedType = Form.useWatch('leave_type', form) as string | undefined
+  const [types, setTypes] = useState<{ employeeId: number; items: { key: string; name: string }[] }>()
+  const [typeError, setTypeError] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const currentTypes = employeeId === types?.employeeId ? types : undefined
+  useEffect(() => {
+    let current = true
+    setTypes(undefined)
+    setTypeError(false)
+    if (open && canCreate && employeesReady && employeeId) {
+      scheduleApi.leaveOptions(employeeId).then(result => {
+        if (!Array.isArray(result.items)) throw new Error()
+        if (current) setTypes({ employeeId, items: result.items })
+      }).catch(() => { if (current) setTypeError(true) })
+    }
+    return () => { current = false }
+  }, [open, canCreate, employeesReady, employeeId, retry])
+  const canSave = canCreate && employeesReady && !!currentTypes?.items.some(option => option.key === selectedType)
   const { message: toast } = App.useApp()
 
   const load = useCallback(async () => {
@@ -450,7 +480,7 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
     if (!canCreate) return
     const sequence = ++employeeSequence.current
     setEmployeesReady(false); setEmployeeError(null); setEmployees([])
-    form.setFieldValue('employee_id', undefined)
+    form.setFieldsValue({ employee_id: undefined, leave_type: undefined })
     try {
       const emp = await scheduleApi.employees()
       if (sequence !== employeeSequence.current) return
@@ -466,17 +496,20 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
   }
 
   const submit = async () => {
-    if (!canCreate || !employeesReady) return
+    if (!canSave || !currentTypes) return
     try {
       const v = await form.validateFields()
-      if (!isCurrentPage()) return
+      if (!isCurrentPage() || Number(v.employee_id) !== currentTypes.employeeId ||
+          !currentTypes.items.some(option => option.key === v.leave_type)) return
       const range: [Dayjs, Dayjs] = v.range
       const res = await scheduleApi.createLeave({
-        employee_id: v.employee_id,
+        employee_id: currentTypes.employeeId,
         leave_type: v.leave_type,
         start_date: range[0].format('YYYY-MM-DD'),
         end_date: range[1].format('YYYY-MM-DD'),
-        leave_days: v.leave_days,
+        start_minute: clockMinutes(v.start_time),
+        end_minute: clockMinutes(v.end_time),
+        calculate_from_times: true,
         reason: v.reason || undefined,
       })
       toast.success(res.message)
@@ -503,8 +536,8 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
     { title: '员工', dataIndex: 'employee_name', width: 100 },
     { title: '假别', dataIndex: 'leave_type_label', width: 90 },
     {
-      title: '日期', key: 'range', width: 200,
-      render: (_, r) => `${r.start_date} ~ ${r.end_date}`,
+      title: '请假起止时间', key: 'range', width: 245,
+      render: (_, r) => `${leaveBoundary(r.start_date, r.start_minute)} 至 ${leaveBoundary(r.end_date, r.end_minute)}`,
     },
     { title: '天数', dataIndex: 'leave_days', width: 70 },
     { title: '原因', dataIndex: 'reason', ellipsis: true },
@@ -564,7 +597,7 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
         open={open && canCreate}
         onOk={() => void submit()}
         onCancel={() => { employeeSequence.current++; setOpen(false) }}
-        okButtonProps={{ disabled: !employeesReady }}
+        okButtonProps={{ disabled: !canSave }}
         okText="保存"
         destroyOnClose
       >
@@ -574,22 +607,39 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
             <Select
               showSearch optionFilterProp="label"
               disabled={!employeesReady}
+              onChange={() => form.setFieldValue('leave_type', undefined)}
               options={employees.map((e) => ({ value: e.id, label: `${e.employee_no} ${e.name}` }))}
             />
           </Form.Item>
           <Form.Item name="leave_type" label="假别" rules={[{ required: true, message: '请选择假别' }]}>
-            <Select options={LEAVE_TYPE_OPTIONS} />
+            <Select showSearch optionFilterProp="label" disabled={!currentTypes?.items.length}
+              placeholder={employeeId ? '选择该员工可代录的假别' : '请先选择员工'}
+              options={currentTypes?.items.map(option => ({ value: option.key, label: option.name }))} />
           </Form.Item>
-          <Form.Item name="range" label="请假区间" rules={[{ required: true, message: '请选择区间' }]}>
+          {employeeId > 0 && typeError && <Alert type="warning" showIcon message="未能读取该员工可代录的假别。"
+            action={<Button onClick={() => setRetry(n => n+1)}>重新读取假别</Button>} />}
+          {currentTypes && !currentTypes.items.length && <Text>该员工当前没有可代录的假别，请核对假期设置。</Text>}
+          <Form.Item name="range" label="请假日期" rules={[{ required: true, message: '请选择区间' }]}>
             <DatePicker.RangePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item
-            name="leave_days" label="请假天数"
-            rules={[{ required: true, message: '请输入天数' }]}
-            initialValue={1}
-          >
-            <Input type="number" min={0.5} step={0.5} />
+          <Form.Item name="start_time" label="开始时间" initialValue="00:00"
+            rules={[{ required: true, message: '请填写开始时间' }, { pattern: /^(?:[01]\d|2[0-3]):[0-5]\d$/, message: '时间请按09:00这样的格式填写' }]}>
+            <Input placeholder="例如 09:00" maxLength={5} />
           </Form.Item>
+          <Form.Item name="end_time" label="结束时间" initialValue="24:00" dependencies={['range','start_time']}
+            extra="请按实际起止时间填写。当天结束可填24:00，跨过午夜请将结束日期选到次日。"
+            rules={[{ required: true, message: '请填写结束时间' },
+              { pattern: /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/, message: '请填写有效结束时间，当天结束可填24:00' },
+              ({getFieldValue}) => ({validator(_, value) {
+                const range = getFieldValue('range') as [Dayjs,Dayjs] | undefined
+                const start = getFieldValue('start_time')
+                if (range?.[0]?.isSame(range[1], 'day') && start && value && clockMinutes(value) <= clockMinutes(start))
+                  return Promise.reject(new Error('同一天请假的结束时间要晚于开始时间。'))
+                return Promise.resolve()
+              }})]}>
+            <Input placeholder="例如 17:30" maxLength={5} />
+          </Form.Item>
+          <p>保存时会按假别和实际请假时段计算时长。整天请假可保留 00:00 至 24:00。</p>
           <Form.Item name="reason" label="事由">
             <Input.TextArea rows={2} />
           </Form.Item>

@@ -36,6 +36,8 @@ export interface LeaveItem {
   employee_name: string | null
   leave_type: string
   leave_type_label: string
+  start_minute?: number | null
+  end_minute?: number | null
   start_date: string
   end_date: string
   leave_days: number
@@ -86,10 +88,12 @@ export const scheduleApi = {
     }
     return api.get<{ total: number; items: LeaveItem[] }>(`/v1/attendance/leaves?${qs}`)
   },
+  leaveOptions: (employeeId: number) =>
+    api.get<{ items: { key: string; name: string }[] }>(`/v1/attendance/leaves/options?employee_id=${employeeId}`),
   createLeave: (body: {
     employee_id: number; leave_type: string
     start_date: string; end_date: string
-    leave_days: number; reason?: string
+    start_minute: number; end_minute: number; calculate_from_times: true; reason?: string
   }) => api.post<{ id: number; message: string }>('/v1/attendance/leaves', body),
   setLeaveStatus: (id: number, status: 'approved' | 'rejected' | 'cancelled') =>
     api.patch<{ id: number; status: string; message: string }>(
@@ -101,17 +105,6 @@ export const scheduleApi = {
     return { total: items.length, items }
   },
 }
-
-export const LEAVE_TYPE_OPTIONS = [
-  { value: 'sick', label: '病假' },
-  { value: 'personal', label: '事假' },
-  { value: 'annual', label: '年假' },
-  { value: 'marriage', label: '婚假' },
-  { value: 'maternity', label: '产假' },
-  { value: 'paternity', label: '陪产假' },
-  { value: 'bereavement', label: '丧假' },
-  { value: 'injury', label: '工伤假' },
-]
 
 export const LEAVE_STATUS_META: Record<string, { text: string; color: string }> = {
   pending: { text: '待审批', color: 'blue' },

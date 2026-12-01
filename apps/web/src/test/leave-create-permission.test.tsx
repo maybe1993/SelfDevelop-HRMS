@@ -41,7 +41,8 @@ it.each([
   const before = vi.mocked(scheduleApi.employees).mock.calls.length
   fireEvent.click(screen.getByRole('button', {name: /代录请假/}))
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
-  await waitFor(() => expect(screen.getByRole('button', {name: /保\s*存/})).toBeEnabled())
+  await waitFor(() => expect(screen.getByLabelText('员工')).toBeEnabled())
+  expect(screen.getByRole('button', {name: /保\s*存/})).toBeDisabled()
   expect(scheduleApi.employees).toHaveBeenCalledTimes(before + 1)
 })
 it('撤去写权限会关闭表单，旧名单响应不会重新开放；恢复权限需重新打开', async () => {
@@ -59,5 +60,6 @@ it('撤去写权限会关闭表单，旧名单响应不会重新开放；恢复�
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', {name: /代录请假/}))
   expect(await screen.findByRole('dialog')).toBeInTheDocument()
-  await waitFor(() => expect(screen.getByRole('button', {name: /保\s*存/})).toBeEnabled())
+  await waitFor(() => expect(screen.getByLabelText('员工')).toBeEnabled())
+  expect(screen.getByRole('button', {name: /保\s*存/})).toBeDisabled()
 })
