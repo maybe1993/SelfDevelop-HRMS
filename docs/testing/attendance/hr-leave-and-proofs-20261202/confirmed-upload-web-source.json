@@ -1,0 +1,12 @@
+{
+  "candidate": "b09bbf1f",
+  "integrated": "0ae61f04",
+  "equal_git_objects": {
+    "apps/web": "7f4848f2b27bb6af08d4e307732a149b48a3a285",
+    "infra/docker/web.Dockerfile": "5eeb1e4f8a740f700d29214cf8f66ad5672edb19",
+    "infra/docker/web-tested.Dockerfile": "667f7bb2f86ac59496765524e4902d308d68d1e0"
+  },
+  "verified_runtime": "sha256:45667db0e75ef75d8b3245437a25d6cd9f94504ed6ff80ce1224d982f042bf36",
+  "scope": "WEB_AND_TESTS_AND_BUILD_FILES",
+  "full_suite_result_claimed": false
+}
