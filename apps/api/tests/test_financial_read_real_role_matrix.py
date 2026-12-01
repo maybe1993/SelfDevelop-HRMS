@@ -217,12 +217,20 @@ async def test_real_self_scope_filters_lists_without_hiding_existing_own_rows(fi
     s = financial_reads
     before = await business_state(s)
     company = await login_mode(s, 'company')
+    picker = ROOT + '/staff-options/insurance-coverage'
+    company_picker = await company.get(picker)
+    assert company_picker.status_code == 200
+    assert {s.eid, *s.pt_people} <= {row['id'] for row in company_picker.json()['items']}
     full_tax = await company.get(ROOT + '/payroll/tax/inputs', params={'period': '2026-11', 'page_size': 200})
     full_piece = await company.get(ROOT + '/payroll/piecework/sheets', params={'period': '2026-11', 'page_size': 100})
     assert full_tax.status_code == full_piece.status_code == 200
     assert {s.eid, s.pt_people[1]} <= {row['employee_id'] for row in full_tax.json()['items']}
     assert {s.eid, *s.pt_people[1:]} <= {row['employee_id'] for row in full_piece.json()['items']}
     own = await login_mode(s, 'self')
+    own_picker = await own.get(picker)
+    assert own_picker.status_code == 200 and own_picker.json()['total'] == 1
+    own_option, = own_picker.json()['items']
+    assert set(own_option) == {'id','name','employee_no'} and own_option['id'] == s.eid
     assert (await company.get(ROOT + '/payroll/tasks')).status_code == 401
     for path, params in [('/payroll/tax/inputs', {'period': '2026-11', 'page_size': 200}),
                          ('/payroll/piecework/sheets', {'period': '2026-11', 'page_size': 100})]:
@@ -234,6 +242,9 @@ async def test_real_self_scope_filters_lists_without_hiding_existing_own_rows(fi
         assert response.status_code == 200 and response.json()
         assert {row['employee_id'] for row in response.json()} == {s.eid}
     outside = await login_mode(s, 'outside')
+    reassigned_picker = await outside.get(picker)
+    assert reassigned_picker.status_code == 200 and reassigned_picker.json()['total'] == 1
+    assert [row['id'] for row in reassigned_picker.json()['items']] == [s.pt_people[0]]
     for path, params in [('/payroll/tax/inputs', {'period': '2026-11'}),
                          ('/payroll/piecework/sheets', {'period': '2026-11'})]:
         response = await outside.get(ROOT + path, params=params)
