@@ -136,7 +136,25 @@ async def test_compensated_rest_day_excluded_and_later_workday_paid_at_changed_h
     assert [(v['day'],v['pay_mode'],v['effective_minutes']) for v in entries] == [
         ('2026-11-02','compensatory',60),('2026-11-16','ot_pay',60)]
     assert (await lock(case)).status_code == 200
-    assert (await statement(case))['tax']
+    locked = await statement(case)
+    assert locked['tax']
+    # 已锁工资采用了调休。将同一天改成原工作班、让它按默认规则付费，也必须先核对。
+    async with case.factory() as db:
+        shift = await db.scalar(select(ShiftSchedule.shift_id).where(ShiftSchedule.employee_id == case.eid,
+                                                                    ShiftSchedule.work_date == day(16)))
+        await db.execute(update(PunchRecord).where(PunchRecord.employee_id == case.eid,
+            PunchRecord.work_date == day(2), PunchRecord.punch_type == 'punch_out').values(punch_minute=1140))
+        await db.commit()
+    scheduled = await case.a.post('/api/v1/attendance/schedule/assign', json={'items':[
+        dict(employee_id=case.eid,work_date=day(2).isoformat(),shift_id=shift)]})
+    assert scheduled.status_code == 200
+    recalculated = await case.a.post('/api/v1/attendance/calculate', json=dict(employee_ids=[case.eid],
+        start_date=day(1).isoformat(), end_date=day(30).isoformat()))
+    assert recalculated.status_code != 200 and '工资' in recalculated.text
+    assert await statement(case) == locked
+    async with case.factory() as db:
+        entries = (await db.scalars(select(OvertimeLeaveCredit).where(OvertimeLeaveCredit.employee_id == case.eid))).all()
+        assert len(entries) == 1 and entries[0].credited_minutes == 60
 
 
 async def test_distinct_actual_pay_rates_allow_daily_sum_and_minutes_but_single_rate_formula_needs_review(overtime_case):
@@ -264,7 +282,7 @@ async def test_partial_historical_credit_record_requires_reconciliation_before_w
     assert (await lock(case)).status_code == 409
     assert await statement(case) == before
 
-def test_legacy_or_incomplete_locked_salary_keeps_unproven_days_for_review():
+async def test_legacy_or_incomplete_locked_salary_keeps_unproven_days_for_review():
     from app.services.payroll_overtime_compensation import _locked_choice
     old = {'segments':[dict(workday_ot=120, restday_ot=0, holiday_ot=0)]}
     assert _locked_choice(old, day(2)) == ('unknown',None)
