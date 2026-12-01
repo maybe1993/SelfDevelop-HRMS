@@ -10,6 +10,7 @@ from sqlalchemy import delete, select, text, update
 from app.models.insurance import EmployeeInsurance
 from app.models.insurance_change import InsuranceMonthlyChange, InsuranceMonthlyComponent
 from app.models.payroll import PayrollDetail, SalaryItem
+from tests.test_annual_payroll_api import annual_api, december, get_detail, trial  # noqa: F401
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_monthly_salary_rate_segments_flow import statement
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
@@ -165,6 +166,28 @@ async def test_missing_other_component_never_counts_as_stopped(wages):
     final = await statement(case)
     assert final['detail']['si_employee'] == final['detail']['hf_employee'] == 0
     assert final['tax'][0]['cumulative_special_deduction'] == 0
+
+
+async def test_annual_non_payment_month_advances_only_ongoing_fund_then_recovers_once(annual_api, wages):
+    case = annual_api
+    await record(case, MONTH, [stop('si')])
+    assert (await trial(case)).status_code == 200
+    november = await get_detail(case, case.tids[0])
+    assert november.gross_pay == november.net_pay == 0
+    assert november.si_employee == 0 and november.hf_employee == 100
+    assert Decimal(november.annual_payroll_basis['sources']['allocation']['carry_total']) == 100
+    assert (await lock(case)).status_code == 200
+
+    await december(case)
+    result = await trial(case, period='2026-12')
+    assert result.status_code == 200
+    december_task = result.json()['task_id']
+    detail = await get_detail(case, december_task)
+    assert Decimal(detail.annual_payroll_basis['sources']['allocation']['applied_total']) == 200
+    assert (await case.a.post(f'{ROOT}/payroll/tasks/{december_task}/lock', json={})).status_code == 200
+    assert (await case.a.post(f'{ROOT}/payroll/tasks/{december_task}/lock', json={})).json()['idempotent']
+    state = await statement(case)
+    assert state['tax'][0]['cumulative_special_deduction'] == 200
 
 
 @pytest.mark.parametrize('change_first',[True,False])
