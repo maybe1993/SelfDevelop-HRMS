@@ -274,3 +274,7 @@ R18 的 5 项失败和 45 项准备错误经修正后，R21 在服务器两种�
 三份合成工资表分别使用新版 Excel、旧版 Excel 和 CSV。服务器把它们保存后做了备份，再恢复到另一个测试库。三份文件的每个字节、原文件名、登记编号和登记人都与备份前一致。 [查看服务器结果](../testing/salary-profiles/original-file-restore/verification.json)
 
 逐月核对页面已合并到 185698e。HR 可以按员工和年份逐笔填写原工资项目和核对依据，已有记录可回看。页面检查与同版整体验证分别记录，待服务器和 Safari 实际核对后再更新验收结果。
+
+考勤新增跨年组合已在服务器通过，两种设置各 4 项。新年前后员工的出勤、请假及待补分钟核对一致。[考勤组合结果](../testing/attendance-cross-period/year-end-public/verification.json)
+
+工资原件保存、读取和范围识别在 5e4c988 上两组各 78 项通过。[原件识别记录](../testing/salary-profiles/original-file-scope/README.md)

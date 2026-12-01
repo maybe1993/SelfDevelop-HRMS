@@ -1,0 +1,10 @@
+{
+  "status": "NEEDS_REVIEW",
+  "stage": "test preparation",
+  "source_files": 712,
+  "build_and_source_audit_passed": true,
+  "business_tests_executed": 0,
+  "reason": "Existing runner already accepts API_TEST_CPUS",
+  "first_attempt_exit": 1,
+  "log_sha256": "71bf10da559045bdfbd1384426af8bf9055c362ca595344e00ba997ca87ada9b"
+}
