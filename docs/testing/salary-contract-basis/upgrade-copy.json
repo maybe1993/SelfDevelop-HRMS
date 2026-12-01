@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "scope": "POPULATED_0067_COPY_TO_0068_SALARY_CONTRACT_BASIS",
+  "backup_revision": "0063_last_pay_date",
+  "source_revision": "0067_payroll_salary_rate_basis",
+  "target_revision": "0068_salary_contract_basis",
+  "source_archive_sha256": "72e32cd6302d38a8b04d293eb0b521e885c718d9d1615e5804fb4f7fa7c7b258",
+  "image": "sha256:e6558ba75e2c4304cbf6bb85bb7afe512489d6f92f536af9c9db64d123cb9e46",
+  "source_manifest_sha256": "738a158a4086c5bd297dcf9ee392b7e73fccefc19016579e114a7c3342e6fb4e",
+  "source_system_accessed": false,
+  "original_table_count": 125,
+  "original_row_count": 1094,
+  "salary_profiles": 4,
+  "payroll_details": 6,
+  "locked_or_adjusted_wages": 6,
+  "synthetic_old_contracts": 3,
+  "previous_rows_fields_constraints_indexes_preserved": true,
+  "new_salary_basis_table_empty": true,
+  "temporary_containers_removed": true,
+  "temporary_networks_removed": true
+}

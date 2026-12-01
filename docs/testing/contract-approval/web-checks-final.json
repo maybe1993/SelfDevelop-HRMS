@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "ORIGINAL_DOCUMENT_UI_AND_AUTHORIZED_REQUESTS",
+  "candidate": "parallel-payroll-web-918f7ca-20261201-r71",
+  "completed_files": {
+    "src/test/resignation-two-dates.test.tsx": 15,
+    "src/test/contract-request-effects.test.tsx": 9,
+    "src/test/contract-history.test.tsx": 4,
+    "src/test/training-request-name-display.test.tsx": 3
+  },
+  "total_tests": 31,
+  "builder_image": "sha256:99092ee19a584acc939cbbc12ae8e59ce5894ee1d3c4baf778f83b74a4fd3a67",
+  "runtime_image": "sha256:fc79132f9d3d5d75ec749bde881103872beecdc4f4e0c4542f1f207cb2f9cb09",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-CNeTk_7x.js": "bef51ae862d6057f9a62c981901f24f9ef81e359be954b6cfdf7b16110c493e8",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "f7386821ba5c9300806bdd8206c143269f704c5ddd299bcf8d06ab455f345a25"
+  },
+  "source_files": 775,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "not_full_regression": true
+}

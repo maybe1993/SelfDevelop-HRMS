@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "HR_CONTRACT_HISTORY_AND_REMARK_VISIBILITY",
+  "candidate": "parallel-payroll-web-38a3e0c-20261201-contracts-hr-r3",
+  "completed_files": {
+    "src/test/contract-history.test.tsx": 4
+  },
+  "total_tests": 4,
+  "builder_image": "sha256:99092ee19a584acc939cbbc12ae8e59ce5894ee1d3c4baf778f83b74a4fd3a67",
+  "runtime_image": "sha256:c86b78f4c55e34747adafdb9384ac921e78ba69c0e4e8de2669c2672fe3bb359",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-CNeTk_7x.js": "bef51ae862d6057f9a62c981901f24f9ef81e359be954b6cfdf7b16110c493e8",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "f7386821ba5c9300806bdd8206c143269f704c5ddd299bcf8d06ab455f345a25"
+  },
+  "source_files": 768,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

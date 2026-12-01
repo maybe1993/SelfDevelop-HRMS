@@ -1,0 +1,46 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "SALARY_ADJUST_SCHEDULED_WORKDAYS",
+  "candidate": "parallel-payroll-check-5574118-20261201-r72",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_salary_adjust_business_flow.py::test_salary_approval_keeps_previous_wages_and_applies_one_new_dated_profile[annual-234567.89-training_flow_case0]"
+    ],
+    [
+      "ERROR",
+      "tests/test_monthly_salary_rate_segments_flow.py::test_real_payroll_uses_scheduled_days_for_base_and_each_overtime_date_for_rate"
+    ],
+    [
+      "ERROR",
+      "tests/test_monthly_salary_rate_segments_flow.py::test_new_rate_after_trial_requires_recalculation_before_salary_lock"
+    ],
+    [
+      "ERROR",
+      "tests/test_monthly_salary_rate_segments_flow.py::test_new_salary_profile_keeps_already_locked_wage_items_and_tax"
+    ],
+    [
+      "ERROR",
+      "tests/test_monthly_salary_rate_segments_flow.py::test_missing_roster_day_blocks_split_salary_until_hr_assigns_actual_rest"
+    ],
+    [
+      "ERROR",
+      "tests/test_monthly_salary_rate_segments_flow.py::test_full_month_explicit_rest_with_two_rates_needs_hr_review"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "13",
+      "passed"
+    ],
+    [
+      "5",
+      "errors"
+    ]
+  ],
+  "log_sha256": "df8183fa02879b650ee2586d3518be4e22c42b2c0f5de9277d0a0e5561b045e2"
+}

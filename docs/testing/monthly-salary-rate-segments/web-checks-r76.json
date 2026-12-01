@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "ORIGINAL_DOCUMENT_UI_AND_AUTHORIZED_REQUESTS",
+  "candidate": "parallel-payroll-web-ce97cbd-20261201-r76",
+  "completed_files": {
+    "src/test/salary-adjust-request.test.tsx": 7,
+    "src/test/salary-contract-basis.test.tsx": 4
+  },
+  "total_tests": 11,
+  "builder_image": "sha256:e1438e4634f6ffc752ffe2b534eb655a1743a6589ddf584f880b954001e2a81c",
+  "runtime_image": "sha256:09f7b86d6b3663c9295ef83a68dfc1bf27c7b8a790c19c8dc7508004e81cd576",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-DK097Abl.js": "27d0e3d7e9a9c07eb2f0bf7999dae7c1abee4e095f666258bf73d53e4f87e150",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "2d85cde4d78d822bffe38f706714e3f5a0cc4d9790ca7cdc1aaa4ae56621bfad"
+  },
+  "source_files": 793,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "not_full_regression": true
+}
