@@ -56,3 +56,32 @@ python -m pytest /app/tests/test_flow_management_waiting_access.py -q -s -p no:c
 依赖已有迁移及隔离数据库/Redis登录配置、`test_hs02_sessions.accounts`、`rbac_client.patch_role`、`test_training_write_access.wait_for_holder`（仅复用实际等待观测，不依赖或创建培训夹具）及它们的公共配置。本文件自己维护独立模板/人员/实例，无工资模块或旧审批字段夹具依赖。
 
 当前状态 `PREPARED_NOT_RUN`，未提交生产修复。此次静态清点与20项准备不代表任何新通过结论，也不代表模板、审批、角色或全系统验收完成；员工自助审批、其他业务生效来源和其他参数组合保留各自检查范围。
+
+## 2026-12-01 原来源实证与修复范围
+
+主任务完成原945/602来源20项基线，2507收集任务终态0、实际pytest退出1：8个正常对照通过、12项失败，没有夹具准备错误。10条真实收权证明分别来自模板新建、改名、草稿定义、新版本、发布，及实例/待办/额度等待中终止收权、终止等待中缩为本人/隐藏内容；均实际返回200或201并改变业务资料。另两项普通草稿删除（正常和收权）均在 `fk_flow_template_version_template_id_flow_template` 抛出原始 `ForeignKeyViolation/IntegrityError`，没有业务响应证明，不能算两条已复现权限漏洞，也不能称夹具错误。原件分类 `NEEDS_REVIEW` 保留；日志SHA-256为 `ce26fe6cce5024d5e666fb6bf2f5d35496c2ac1c81e000248ed607d901bb8d6a`。
+
+本次只改 `flow.py` 五个业务函数和文件内收尾 `_check_flow_write`：`create_template`、`update_template`、`publish_template`、`delete_template`、`terminate_instance`。全部版本、节点、关联和额度变更先送入数据库并完成实际等待，再无条件复核真实登录；最后除必要范围/显示读取和提交外不再改变业务资料。没有空登录版本旁路，不改共享认证、迁移或其他业务模块。
+
+已存在模板的修改、发布和删除先取得同一模板行，删除继续按ID顺序取得其全部版本，保持模板、版本、节点的顺序。终止保持原实例、请假服务员工/额度、待办的处理顺序；实际变更全部完成后，再核对登录、重新按当前人员范围读同一已锁实例并核对审批内容可见，然后提交。失败由请求依赖回滚，临时终止、额度释放、待办取消和日志都不留下。
+
+删除根因在0003迁移：实际“版本引用模板”外键没有级联删除，不能靠ORM模型上的 `ondelete` 说明推算实际数据库行为。修复保留原已发布模板及进行中实例拒绝，再明确拒绝任何已结束或其他实例引用、任何发布过的版本；旧版本及审批日志不删。若旧资料把该版本挂在其他模板的当前指针，也明确要求先核对，不能顺带改其他模板。只有没有发布/实例历史的目标才按“清当前版本指针并送入数据库、删除节点、删除版本、删除模板”处理，不改数据库约束。原本由外键错误挡住的历史删除改成通俗拒绝，原记录保持。
+
+旧 `test_hs01_extension.test_all_allowed_bulk_writes_and_import_retry` 仅最后一次终止操作使用指定主体范围夹具，本次只用局部 `monkeypatch.context()` 明确模拟该次 `flow.current_login`；前面的考勤和导入不覆盖认证，随后立即恢复。补全HTTP调用搜索后，另发现 `test_leave_usage.test_endings_release_reserved_and_repeat_does_not_release_twice` 的 `terminate` 参数，经 `completion/requests_sample/sample` 指定主体而无真实Cookie；也只在该分支单次终止局部模拟模块登录，拒绝和撤回分支及其他请求不受影响。新真实20项文件及断言完全保持，不模拟登录。这两个旧用例仍不是本批身份或等待保护的证据。
+
+## 两项独立历史拒删对照
+
+新增 `apps/api/tests/test_flow_template_history_protection.py`，节点 `test_authorized_template_delete_preserves_published_or_completed_history`，正常有维护许可的账号检查两种情况：
+
+- 已发布后停用的模板，有一份已结束实例及原节点、原审批日志。删除应明确提示需保留审批记录，全部字段和时间戳不变。
+- 已发布后停用、没有任何实例引用的模板。删除仍应明确提示曾发布过，原发布版本、定义、节点及指针完整保留。
+
+两项都应404并显示通俗拒绝，正常查看仍读到原停用模板和发布版本；证明标记为 `FLOW_TEMPLATE_HISTORY_PRESERVED`。复用原 `flow_writer/flow_state`，新增自己的历史并纳入原逐字段快照和清理范围，不修改原20项文件或夹具。它们不是收权反例，也不能用普通草稿删除通过代替。
+
+建议新修复候选统一运行：
+
+```text
+python -m pytest /app/tests/test_flow_management_waiting_access.py /app/tests/test_flow_template_history_protection.py -q -s -p no:cacheprovider
+```
+
+再回归原审批显示、角色交错、旧范围、原审批引擎及模板校验等相关检查。原20项状态为 `PENDING_SERVER_REVERIFICATION`，新历史2项为 `PREPARED_NOT_RUN`，生产修复为 `PENDING_SERVER_VERIFICATION`。本机只做静态阅读和差异检查，不将局部修复写成审批或系统验收。

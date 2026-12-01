@@ -167,7 +167,7 @@ async def test_filtered_counts_and_unknown_flow_identity_fail_closed(expanded):
         assert (await s.client.get('/api/v1'+path,params=params)).status_code==403
 
 @pytest.mark.asyncio
-async def test_all_allowed_bulk_writes_and_import_retry(expanded):
+async def test_all_allowed_bulk_writes_and_import_retry(expanded,monkeypatch):
     s=expanded;own=s.people[0]
     body={'client_batch_no':s.prefix+'-allowed','source_system':'isolated','records':[
         {'external_id':s.prefix+'-allowed','employee_no':own.employee_no,'work_date':str(DAY),'punch_minute':'09:00'}]}
@@ -178,8 +178,14 @@ async def test_all_allowed_bulk_writes_and_import_retry(expanded):
     assert r.status_code==200,r.text
     r=await s.client.delete('/api/v1/attendance/schedule',params=dict(DATES,employee_id=own.id))
     assert r.status_code==200 and r.json()['deleted']==1
-    r=await s.client.post(f'/api/v1/flow/instances/{s.flows[0].id}/terminate',json={'reason':'隔离测试完成'})
-    assert r.status_code==200
+    # 前面的考勤/导入检查不覆盖认证；仅最后的旧范围矩阵终止使用其已指定主体。
+    # 真实登录及等待时收权由test_flow_management_waiting_access独立检查。
+    import app.api.flow as flow_api
+    async def trusted_scope_identity(*args,**kwargs):return None
+    with monkeypatch.context() as flow_scope:
+        flow_scope.setattr(flow_api,'current_login',trusted_scope_identity)
+        r=await s.client.post(f'/api/v1/flow/instances/{s.flows[0].id}/terminate',json={'reason':'隔离测试完成'})
+        assert r.status_code==200
 
 
 @pytest.mark.asyncio

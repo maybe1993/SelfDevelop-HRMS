@@ -19,11 +19,12 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.services.employee_access import employee_access
+from app.core.login_access import current_login
 from app.services.approval_visibility import approval_row_view, require_approval_contents
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.approval import (
@@ -42,6 +43,13 @@ from app.services.approval_template import (
 )
 
 router = APIRouter(prefix="/api/v1/flow", tags=["flow"])
+
+
+async def _check_flow_write(request: Request, db) -> None:
+    # 节点、版本引用及额度释放的实际等待全部结束后，再复核本次登录。
+    await db.flush()
+    await current_login(request, db, lock=True)
+
 
 BUSINESS_TYPE_LABELS: dict[str, str] = {
     "leave": "请假", "overtime": "加班", "makeup": "补卡",
@@ -114,7 +122,7 @@ async def list_templates(
 
 @router.post("/templates", status_code=201)
 async def create_template(
-    payload: TemplateCreate, db: DbSession, principal: CurrentPrincipal,
+    payload: TemplateCreate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """新建模板（draft）。同名业务类型已有模板时允许并存草稿，
     但发布后该业务类型以最新发布版本为准（发起申请取 published 的模板）。"""
@@ -152,6 +160,7 @@ async def create_template(
     await db.flush()
     await _sync_node_defs(db, ver.id, payload.definition)
     tpl.current_version_id = ver.id
+    await _check_flow_write(request, db)
     await db.commit()
     return {"id": tpl.id, "version_id": ver.id, "message": "模板已创建（草稿）"}
 
@@ -206,12 +215,13 @@ async def get_template(
 
 @router.put("/templates/{template_id}")
 async def update_template(
-    template_id: int, payload: TemplateUpdate,
+    template_id: int, payload: TemplateUpdate, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """更新草稿定义/改名。已发布模板修改会生成新草稿版本（发布时冻结）。"""
     _require_flow_write(principal)
-    tpl = await db.get(FlowTemplate, template_id)
+    tpl = await db.scalar(select(FlowTemplate).where(FlowTemplate.id == template_id)
+        .with_for_update().execution_options(populate_existing=True))
     if tpl is None:
         raise NotFound("模板不存在")
 
@@ -249,6 +259,7 @@ async def update_template(
         if tpl.current_version_id is not None:
             await _sync_node_defs(db, tpl.current_version_id, payload.definition)
 
+    await _check_flow_write(request, db)
     await db.commit()
     return {"id": tpl.id, "message": "模板已保存"}
 
@@ -279,12 +290,13 @@ class PublishRequest(BaseModel):
 
 @router.post("/templates/{template_id}/publish")
 async def publish_template(
-    template_id: int, payload: PublishRequest,
+    template_id: int, payload: PublishRequest, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """发布：校验 → 冻结当前版本 → 模板 status=published、指针指向该版本。"""
     _require_flow_write(principal)
-    tpl = await db.get(FlowTemplate, template_id)
+    tpl = await db.scalar(select(FlowTemplate).where(FlowTemplate.id == template_id)
+        .with_for_update().execution_options(populate_existing=True))
     if tpl is None:
         raise NotFound("模板不存在")
     ver = (await db.execute(
@@ -315,6 +327,7 @@ async def publish_template(
     ver.published_at = datetime.now(timezone.utc)
     tpl.status = "published"
     tpl.current_version_id = ver.id
+    await _check_flow_write(request, db)
     await db.commit()
     return {
         "id": tpl.id, "version": ver.version,
@@ -325,29 +338,49 @@ async def publish_template(
 
 @router.delete("/templates/{template_id}")
 async def delete_template(
-    template_id: int, db: DbSession, principal: CurrentPrincipal,
+    template_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """删除模板：仅草稿可删；发布过的模板停用而不删（历史实例可追溯）。"""
     _require_flow_write(principal)
-    tpl = await db.get(FlowTemplate, template_id)
+    tpl = await db.scalar(select(FlowTemplate).where(FlowTemplate.id == template_id)
+        .with_for_update().execution_options(populate_existing=True))
     if tpl is None:
         raise NotFound("模板不存在")
     if tpl.status == "published":
         raise NotFound("已发布的模板不能删除，只能停用或发布新版")
 
+    # 先锁模板，再按固定顺序锁其版本；历史引用检查期间不能再插入新的版本/实例引用。
+    versions = (await db.scalars(select(FlowTemplateVersion)
+        .where(FlowTemplateVersion.template_id == template_id).order_by(FlowTemplateVersion.id)
+        .with_for_update().execution_options(populate_existing=True))).all()
+    version_ids = [version.id for version in versions]
     running = (await db.execute(
         select(func.count(FlowInstance.id)).where(
-            FlowInstance.template_version_id.in_(
-                select(FlowTemplateVersion.id).where(
-                    FlowTemplateVersion.template_id == template_id)
-            ),
+            FlowInstance.template_version_id.in_(version_ids),
             FlowInstance.status == "pending",
         )
     )).scalar_one()
     if running:
         raise NotFound(f"该模板还有 {running} 个进行中的审批实例，不能删除")
 
+    referenced = await db.scalar(select(func.count(FlowInstance.id)).where(
+        FlowInstance.template_version_id.in_(version_ids)))
+    if referenced:
+        raise NotFound("该模板已有审批记录，需保留原流程和版本，不能删除")
+    if any(version.published or version.published_at is not None for version in versions):
+        raise NotFound("该模板曾发布过，需保留原流程和版本，不能删除")
+    other_reference = await db.scalar(select(func.count(FlowTemplate.id)).where(
+        FlowTemplate.id != template_id, FlowTemplate.current_version_id.in_(version_ids)))
+    if other_reference:
+        raise NotFound("该模板的版本还被其他流程引用，请先由HR核对，不能删除")
+
+    # 实际迁移中的版本→模板外键不级联：先解开当前指针，再删节点、版本，最后删草稿。
+    tpl.current_version_id = None
+    await db.flush()
+    await db.execute(delete(FlowNodeDef).where(FlowNodeDef.version_id.in_(version_ids)))
+    await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.id.in_(version_ids)))
     await db.delete(tpl)
+    await _check_flow_write(request, db)
     await db.commit()
     return {"message": f"模板「{tpl.name}」已删除"}
 
@@ -421,7 +454,7 @@ class TerminateBody(BaseModel):
 
 @router.post("/instances/{instance_id}/terminate")
 async def terminate_instance(
-    instance_id: int, payload: TerminateBody,
+    instance_id: int, payload: TerminateBody, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """管理员终止进行中的审批实例（对标明道云「中止流程」运维语义）。"""
@@ -452,6 +485,13 @@ async def terminate_instance(
         comment=payload.reason, form_snapshot={},
         created_at=now,
     ))
+    await _check_flow_write(request, db)
+    access = await employee_access(db, principal)
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id, _instance_scope(access))
+        .execution_options(populate_existing=True))).scalar_one_or_none()
+    if inst is None:
+        raise NotFound("审批实例不存在或无权访问")
+    require_approval_contents(principal, inst.business_type, inst.form_snapshot)
     await db.commit()
     return {"instance_id": inst.id, "status": inst.status,
             "message": "审批实例已终止。"}

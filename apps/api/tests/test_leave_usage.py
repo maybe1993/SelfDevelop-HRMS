@@ -77,11 +77,18 @@ async def test_reserve_approve_retry_and_cancel_release(completion):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('ending',['reject','withdraw','terminate'])
-async def test_endings_release_reserved_and_repeat_does_not_release_twice(completion,ending):
+async def test_endings_release_reserved_and_repeat_does_not_release_twice(completion,ending,monkeypatch):
     s=completion;q=await quota(s);r,b=await s.create();iid=r.json()['instance_id']
     if ending=='reject':r=await act(s,iid,'reject')
     elif ending=='withdraw':r=await s.client.post(f'/api/v1/my/requests/{iid}/withdraw',json={})
-    else:r=await s.client.post(f'/api/v1/flow/instances/{iid}/terminate',json={'reason':'隔离测试'})
+    else:
+        # completion指定主体只核对额度释放；真实登录及等待收权另有独立检查。
+        # 仅该次管理端终止覆盖模块登录，不影响reject/withdraw或其他请求。
+        import app.api.flow as flow_api
+        async def trusted_quota_identity(*args,**kwargs):return None
+        with monkeypatch.context() as quota_scope:
+            quota_scope.setattr(flow_api,'current_login',trusted_quota_identity)
+            r=await s.client.post(f'/api/v1/flow/instances/{iid}/terminate',json={'reason':'隔离测试'})
     assert r.status_code==200,r.text
     await s.db.refresh(q);assert q.reserved_days==q.used_days==0
     if ending=='reject':
