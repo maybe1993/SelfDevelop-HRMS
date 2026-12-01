@@ -121,7 +121,7 @@ class MakeupDetail(DatedDetail):
         return self
 
 class TrainingDetail(Detail):
-    training_plan_id: StrictInt = Field(gt=0)
+    training_plan_id: StrictInt = Field(gt=0, le=2147483647)
 
 
 SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail}
