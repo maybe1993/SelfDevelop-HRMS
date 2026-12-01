@@ -85,3 +85,5 @@ from .annual_payment import AnnualPaymentPlan, AnnualPayrollRecord, AnnualBalanc
 from .annual_recovery import AnnualRecoveryRegistration, AnnualRecoveryEvent
 from .legacy_payroll import (LegacyPayrollEmployee, LegacyPayrollEmployeeVersion,
     LegacyPayrollWage, LegacyPayrollWageVersion)
+
+from .annual_opening_review import AnnualOpeningReview

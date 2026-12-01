@@ -10,6 +10,7 @@ class AnnualPaymentPlan(Base):
     __tablename__ = 'payroll_annual_plan'
     __table_args__ = (
         UniqueConstraint('employee_id', 'year', 'version', name='uq_annual_employee_year_version'),
+        UniqueConstraint('employee_id', 'year', 'id', name='uq_annual_plan_employee_year_id'),
         CheckConstraint('year BETWEEN 1900 AND 9998', name='ck_annual_plan_year'),
         CheckConstraint('version > 0', name='ck_annual_plan_version'),
     )
