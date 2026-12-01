@@ -156,14 +156,23 @@ FIELDS = ('id','work_date','basis_event_id','input_signature','shift_id','standa
 
 async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资"):
     rows,pending = await status(db,[employee_id],start,end)
+    employee = await db.get(Employee, employee_id)
+    from app.services.employment_cutoffs import cutoff, work_range, workday_allowed
+    try:
+        new_cutoff = cutoff(employee) if employee is not None else None
+        first_new, last_new = work_range(employee,start,end) if new_cutoff else (start,end)
+        if new_cutoff:
+            rows = [row for row in rows if workday_allowed(employee,row.work_date)]
+            pending = {key:value for key,value in pending.items() if workday_allowed(employee,key[1])}
+    except ValueError as exc:
+        raise AttendanceInputError(str(exc)) from None
     if pending:
         first = min(day for _,day in pending)
         if any(r.work_date==first and (r.closing_result is not None or r.closing_basis is not None) for r in rows):
             raise AttendanceInputError(f'{first}：{pending[(employee_id,first)]}；之后{next_step}')
         raise AttendanceInputError(f'{first}的考勤需要重新计算。请先在考勤工作台重算，再{next_step}')
-    if not rows:
+    if not rows and not (new_cutoff and first_new > last_new):
         raise AttendanceInputError(f'本期间尚无考勤结果，请先完成考勤计算，再{next_step}')
-    employee = await db.get(Employee, employee_id)
     first, last = start, end
     if employee.hire_date:
         first = max(first, employment_day(employee.hire_date))
@@ -191,6 +200,8 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
         if row.closing_result is not None or row.closing_basis is not None:
             value.append(json.dumps([row.closing_result,row.closing_basis],sort_keys=True,ensure_ascii=False))
     result={'version':2,'digest':hashlib.sha256(json.dumps(values).encode()).hexdigest(),'days':len(rows)}
+    if new_cutoff is not None:
+        result['employment_cutoff'] = new_cutoff
     exempt_rows=[row for row in rows if row.exempt_result is not None]
     if exempt_rows:
         result['exempt_attendance']={
@@ -227,6 +238,11 @@ async def detail_status(db, detail, start, end):
     except AttendanceInputError as exc:
         return str(exc)
     rows,_ = await status(db,[detail.employee_id],start,end)
+    from app.services.employment_cutoffs import filter_work_rows
+    try:
+        rows = await filter_work_rows(db, rows)
+    except ValueError as exc:
+        return str(exc)
     from app.services.exempt_attendance_result import display
     unresolved=[r for r in rows if display(r)['is_missing_punch'] and getattr(r,'closing_result',None) is None]
     if unresolved:

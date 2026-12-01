@@ -128,6 +128,10 @@ async def login(
         # 尝试次数改由账号锁定机制体现，不在错误信息中泄露。
         raise ApiError("LOGIN_FAILED", GENERIC_LOGIN_ERROR)
 
+    from app.services.employment_cutoffs import login_account_expired
+    if await login_account_expired(db, user):
+        raise ApiError('LOGIN_FAILED', '原账号使用期已结束，请联系HR核对')
+
     # 登录成功：清零失败计数
     user.failed_attempts, user.locked_until = register_success()
     user.last_login_at = datetime.now(timezone.utc)

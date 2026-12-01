@@ -13,6 +13,11 @@ async def current(db, employee_id, start, end):
         return None
     rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==employee_id,
         DailyAttendance.work_date.between(start,end)).execution_options(populate_existing=True))).all()
+    from app.models.system import Employee
+    from app.services.employment_cutoffs import filter_work_rows, work_range
+    person = await db.get(Employee,employee_id)
+    rows = await filter_work_rows(db, rows)
+    first,last = work_range(person,start,end)
     totals=aggregate_attendance(rows)
     leaves=(await db.scalars(select(LeaveRecord).where(LeaveRecord.employee_id==employee_id,
         LeaveRecord.status=='approved',LeaveRecord.start_date<=end,LeaveRecord.end_date>=start))).all()
@@ -20,10 +25,10 @@ async def current(db, employee_id, start, end):
     leave_days={}
     for leave in leaves:
         days=float(leave.leave_days or 0)
-        if leave.start_date>=start and leave.end_date<=end:
+        if leave.start_date>=first and leave.end_date<=last:
             amount=days
         else:
-            span=(min(leave.end_date,end)-max(leave.start_date,start)).days+1
+            span=(min(leave.end_date,last)-max(leave.start_date,first)).days+1
             amount=round(days*span/max(1,(leave.end_date-leave.start_date).days+1),2)
         if amount>0:leave_days[leave.leave_type]=round(leave_days.get(leave.leave_type,0)+amount,2)
     closed=checked['closing_attendance']

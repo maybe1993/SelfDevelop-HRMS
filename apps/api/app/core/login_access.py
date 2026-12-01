@@ -33,6 +33,9 @@ async def current_login(request: Request,db,*,allow_password_change=False,lock=F
             raise LoginAccessError()
     if user is None or user.status!='active' or sess.get('session_version')!=user.session_version:
         raise LoginAccessError()
+    from app.services.employment_cutoffs import login_account_expired
+    if await login_account_expired(db, user):
+        raise LoginAccessError(message='原账号使用期已结束，请联系HR核对')
     if user.must_change_password and not allow_password_change:
         raise LoginAccessError('PASSWORD_CHANGE_REQUIRED','请先修改初始密码，再使用其他功能',403)
     from app.services.field_visibility import checked_policy, FieldVisibilityError

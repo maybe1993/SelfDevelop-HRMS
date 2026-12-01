@@ -109,6 +109,12 @@ async def month_snapshot(db, employee_id, start, end):
     from app.models.attendance import DailyAttendance
     from app.services.exempt_attendance_result import month_summary
     rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==employee_id,DailyAttendance.work_date.between(start,end)))).all()
+    from app.services.employment_cutoffs import filter_work_rows
+    from app.services.attendance_freshness import AttendanceInputError
+    try:
+        rows = await filter_work_rows(db, rows)
+    except ValueError as exc:
+        raise AttendanceInputError(str(exc)) from None
     value=month_summary(rows)
     if value is not None:result['exempt_summary_digest']=digest(value)
     from app.services.public_attendance_result import month_summary as public_summary

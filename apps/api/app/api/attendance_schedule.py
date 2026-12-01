@@ -166,6 +166,12 @@ async def assign_schedule(
             )
         seen[key] = it.shift_id
 
+    from app.services.employment_cutoffs import require_schedule_dates
+    try:
+        await require_schedule_dates(db, seen)
+    except ValueError as exc:
+        from app.api.auth import ApiError
+        raise ApiError('SCHEDULE_EMPLOYMENT_DATES', str(exc), status=409) from None
     from app.services.schedule_edit_window import check as check_edit_window
     await check_edit_window(db, [(it.employee_id, it.work_date) for it in payload.items])
     from app.services.schedule_overlap import check
@@ -246,6 +252,12 @@ async def cycle_schedule(
                 changes[(emp_id, day)] = shift_id
             day = date.fromordinal(day.toordinal() + 1)
             offset += 1
+    from app.services.employment_cutoffs import require_schedule_dates
+    try:
+        await require_schedule_dates(db, changes)
+    except ValueError as exc:
+        from app.api.auth import ApiError
+        raise ApiError('SCHEDULE_EMPLOYMENT_DATES', str(exc), status=409) from None
     from app.services.schedule_edit_window import check as check_edit_window
     await check_edit_window(db, changes)
     from app.services.schedule_overlap import check
@@ -1081,6 +1093,12 @@ async def generate_monthly_report(
     except AttendanceInputError as exc:
         await db.rollback()
         raise ApiError('MONTHLY_ATTENDANCE_NOT_CURRENT',str(exc),status=409)
+    from app.services.employment_cutoffs import filter_work_rows, work_range
+    try:
+        day_rows = await filter_work_rows(db, day_rows)
+    except ValueError as exc:
+        raise ApiError('MONTHLY_EMPLOYMENT_DATES',str(exc),status=409) from None
+    people = {person.id:person for person in (await db.scalars(select(Employee).where(Employee.id.in_(target_ids)))).all()}
     # 聚合日表
     agg: dict[int, dict] = {}
     for r in day_rows:
@@ -1115,11 +1133,12 @@ async def generate_monthly_report(
     for lv in leave_rows:
         days = float(lv.leave_days) or 0
         # 只计入落在该月的天数（跨月按整单天数近似：起止均月内则全计）
-        if lv.start_date >= start and lv.end_date <= end:
+        first,last = work_range(people[lv.employee_id],start,end)
+        if lv.start_date >= first and lv.end_date <= last:
             d = days
         else:
-            overlap_start = max(lv.start_date, start)
-            overlap_end = min(lv.end_date, end)
+            overlap_start = max(lv.start_date, first)
+            overlap_end = min(lv.end_date, last)
             span = (overlap_end - overlap_start).days + 1
             total = (lv.end_date - lv.start_date).days + 1
             d = round(days * span / max(1, total), 2)

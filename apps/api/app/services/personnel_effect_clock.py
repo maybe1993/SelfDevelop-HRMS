@@ -14,6 +14,8 @@ async def process_due_changes():
     from app.services.personnel_approval_effects import run_due
 
     factory = get_sessionmaker()
+    from app.services.employment_account_expiry import process_due_accounts
+    await process_due_accounts(factory=factory)
     async with factory() as db:
         # 更新服务早于数据库升级时，待新表就绪再开始。
         ready = await db.scalar(text("SELECT to_regclass('public.personnel_approval_effect') IS NOT NULL"))
