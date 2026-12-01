@@ -2,8 +2,10 @@
 from datetime import date
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
 
 from app.api.auth import ApiError
+from app.models.system import Employee, User
 from app.models.training import TrainingEnrollment, TrainingPlan, TrainingReservation
 
 
@@ -37,6 +39,21 @@ def _identity(instance):
     return plan_id, employee_id
 
 
+async def _check_applicant(db, instance, employee_id):
+    query = (select(User.id).join(Employee, Employee.id == User.employee_id)
+             .where(User.id == instance.applicant_id, User.status == 'active',
+                    Employee.id == employee_id, Employee.status.in_(['active', 'probation']))
+             .with_for_update(read=True, nowait=True))
+    try:
+        account = await db.scalar(query)
+    except DBAPIError as exc:
+        if getattr(exc.orig, 'sqlstate', None) != '55P03':
+            raise
+        raise conflict('申请人的账号或人事资料正在更新，请稍后重试。') from None
+    if account is None:
+        raise conflict('申请账号与原员工的对应关系或任职状态已变化，请先联系 HR 核对。')
+
+
 async def reserve(db, instance):
     plan_id, employee_id = _identity(instance)
     plan = await locked_plan(db, plan_id)
@@ -44,6 +61,7 @@ async def reserve(db, instance):
         raise conflict('该培训已结束或未开放报名，请重新选择开放的培训。')
     if not plan.approval_required:
         raise conflict('这项培训允许直接报名，请到培训工作台报名。')
+    await _check_applicant(db, instance, employee_id)
     if await enrollment(db, plan_id, employee_id):
         raise conflict('你已正式报名，无需再提交申请。')
     previous = await db.scalar(select(TrainingReservation).where(
@@ -72,6 +90,7 @@ async def confirm(db, instance):
         return
     if plan is None or plan.status != 'published' or not plan.approval_required:
         raise conflict('培训计划状态已变化，请先联系培训负责人核对。')
+    await _check_applicant(db, instance, employee_id)
     if await enrollment(db, plan_id, employee_id):
         raise conflict('已有另一条正式报名记录，请先核对原申请。')
     row = TrainingEnrollment(employee_id=employee_id, plan_id=plan_id, status='enrolled')

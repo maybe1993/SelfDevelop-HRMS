@@ -8,6 +8,8 @@ from sqlalchemy import delete, select
 
 from app.api.auth import ApiError
 from app.models.approval import FlowInstance, FlowTemplate, FlowTemplateVersion
+from app.models.system import User
+from app.core.security import hash_password
 from app.models.training import TrainingEnrollment, TrainingPlan, TrainingPlanCourse, TrainingReservation
 from app.services import training_reservations as seats
 from tests.test_hs02_sessions import accounts  # noqa: F401
@@ -31,10 +33,15 @@ async def approval_plan(training_writer):
         version = FlowTemplateVersion(template_id=template.id, version=1, definition={})
         db.add(version)
         await db.flush()
-        flows = [FlowInstance(business_type='training', business_id=str(uuid4()), applicant_id=s.uid,
+        users = [User(username=f'seats-{unique}-{i}', employee_id=eid, status='active',
+                      password_hash=hash_password(uuid4().hex)) for i, eid in enumerate(s.people[1:])]
+        db.add_all(users)
+        await db.flush()
+        user_ids = [user.id for user in users]
+        flows = [FlowInstance(business_type='training', business_id=str(uuid4()), applicant_id=actor,
                               template_version_id=version.id, idempotency_key=str(uuid4()), status='pending',
                               form_snapshot=dict(training_plan_id=pid, applicant_employee_id=eid))
-                 for eid in [s.people[0], s.people[1], s.people[2], s.people[0]]]
+                 for eid, actor in zip([*s.people, s.people[0]], [s.uid, *user_ids, s.uid])]
         db.add_all(flows)
         await db.flush()
         tids = [flow.id for flow in flows]
@@ -46,6 +53,7 @@ async def approval_plan(training_writer):
         async with s.factory() as db:
             await db.execute(delete(TrainingReservation).where(TrainingReservation.plan_id == pid))
             await db.execute(delete(FlowInstance).where(FlowInstance.id.in_(tids)))
+            await db.execute(delete(User).where(User.id.in_(user_ids)))
             await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.template_id == template_id))
             await db.execute(delete(FlowTemplate).where(FlowTemplate.id == template_id))
             await db.execute(delete(TrainingEnrollment).where(TrainingEnrollment.plan_id == pid))
@@ -120,3 +128,24 @@ async def test_returned_seat_can_be_used_by_next_applicant(approval_plan):
         records = (await db.scalars(select(TrainingReservation.status).where(
             TrainingReservation.instance_id == ids[0]))).all()
         assert records == ['released', 'released']
+
+@pytest.mark.asyncio
+async def test_changed_employee_binding_keeps_original_seat_pending(approval_plan):
+    s, pid, ids = approval_plan
+    await action(s, ids[0], seats.reserve)
+    try:
+        async with s.factory() as db:
+            user = await db.get(User, s.uid)
+            user.employee_id = None
+            await db.commit()
+        with pytest.raises(ApiError, match='对应关系'):
+            await action(s, ids[0], seats.confirm)
+        async with s.factory() as db:
+            hold = await db.scalar(select(TrainingReservation).where(TrainingReservation.instance_id == ids[0]))
+            assert hold.status == 'held' and hold.enrollment_id is None
+            assert await seats.enrollment(db, pid, s.people[0]) is None
+    finally:
+        async with s.factory() as db:
+            user = await db.get(User, s.uid)
+            user.employee_id = s.people[0]
+            await db.commit()
