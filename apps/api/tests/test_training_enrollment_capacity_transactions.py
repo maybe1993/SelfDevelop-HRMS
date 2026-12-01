@@ -113,16 +113,21 @@ async def observe_two_plan_waits(s, holder_pid, tasks):
     for _ in range(600):
         async with s.factory() as db:
             rows = (await db.execute(text(
-                "SELECT pid, query FROM pg_stat_activity WHERE datname=current_database() "
-                "AND wait_event_type='Lock' AND :holder=ANY(pg_blocking_pids(pid))"
+                # 第二个申请可能排在第一个申请后面，两者最终都在等同一个名额。
+                "WITH RECURSIVE waiters(pid) AS ("
+                " SELECT CAST(:holder AS integer) UNION "
+                " SELECT a.pid FROM pg_stat_activity a JOIN waiters w ON w.pid = ANY(pg_blocking_pids(a.pid)) "
+                " WHERE a.datname=current_database() AND a.wait_event_type='Lock') "
+                "SELECT a.pid, a.query, :holder=ANY(pg_blocking_pids(a.pid)) AS direct "
+                "FROM pg_stat_activity a JOIN waiters w ON w.pid=a.pid WHERE a.pid<>:holder"
             ), {'holder': holder_pid})).mappings().all()
         matched = []
         for row in rows:
             query = row['query'].lower()
             if re.search(r'\bfrom\s+"?training_plan"?\b', query) and 'for update' in query:
-                matched.append((row['pid'], 'plan_for_update'))
+                matched.append((row['pid'], 'plan_for_update', bool(row['direct'])))
             elif re.search(r'\binsert\s+into\s+"?training_enrollment"?\b', query):
-                matched.append((row['pid'], 'enrollment_insert_plan_fk'))
+                matched.append((row['pid'], 'enrollment_insert_plan_fk', bool(row['direct'])))
         if len(matched) == 2:
             assert all(not task.done() for task in tasks)
             return matched
