@@ -218,12 +218,16 @@ async def test_locked_payroll_does_not_switch_between_cash_and_comp_leave(comple
     detail = await s.db.scalar(select(PayrollDetail).where(PayrollDetail.employee_id==eid,PayrollDetail.period=='2026-01'))
     assert detail is not None
     if locked_mode == 'compensatory':
-        detail.salary_rate_basis={'overtime_days':[]}
+        detail.salary_rate_basis={'overtime_days':[], 'segments':[{'workday_ot':0,'restday_ot':0,'holiday_ot':0}]}
         await s.db.commit()
         await credit(s,lt,day,60)
-    detail.salary_rate_basis=({'overtime_days':[{'day':str(day),'pay_mode':locked_mode,'effective_minutes':60}]}
+    detail.salary_rate_basis=({'overtime_days':[{'day':str(day),'scene':'restday','pay_mode':locked_mode,'effective_minutes':60}],
+                               'segments':[{'workday_ot':0,'restday_ot':60 if locked_mode=='ot_pay' else 0,'holiday_ot':0}]}
                                if locked_mode != 'unknown' else None)
     await s.db.commit()
+    from app.services.payroll_overtime_compensation import locked_day_compensations
+    proof = await locked_day_compensations(s.db, [(eid,day)])
+    assert [item['pay_mode'] for item in proof[eid,day]] == [locked_mode]
     net=detail.net_pay
     with pytest.raises(ValueError, match='工资已锁定'):
         if locked_mode == 'compensatory':
