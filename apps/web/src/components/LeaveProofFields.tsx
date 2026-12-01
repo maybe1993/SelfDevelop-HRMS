@@ -49,7 +49,15 @@ export function LeaveProofDownload({ proof }: { proof: LeaveProof }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const sequence = useRef(0)
-  useEffect(() => () => { sequence.current++ }, [proof.id])
+  const downloads = useRef(new Map<number, () => void>())
+  useEffect(() => () => {
+    sequence.current++
+    for (const [timer, release] of downloads.current) {
+      window.clearTimeout(timer)
+      release()
+    }
+    downloads.current.clear()
+  }, [proof.id])
   async function download() {
     if (busy) return
     const turn = ++sequence.current
@@ -63,7 +71,12 @@ export function LeaveProofDownload({ proof }: { proof: LeaveProof }) {
       link.href = url
       link.download = proof.filename
       link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 2500)
+      const release = () => URL.revokeObjectURL(url)
+      const timer = window.setTimeout(() => {
+        release()
+        downloads.current.delete(timer)
+      }, 2500)
+      downloads.current.set(timer, release)
     } catch (e) {
       if (turn === sequence.current) setError(e instanceof Error ? e.message : '证明暂时无法下载，请重试。')
     } finally {

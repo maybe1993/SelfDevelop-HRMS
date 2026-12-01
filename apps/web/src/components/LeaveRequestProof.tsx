@@ -12,6 +12,7 @@ export function LeaveRequestProof({ id, edit, close, saved }: {
   const [replace, setReplace] = useState(false)
   const [busy, setBusy] = useState(false)
   const [form] = Form.useForm()
+  const newProof = Form.useWatch('proof_id', {form, preserve:true})
   const { message } = App.useApp()
   useEffect(() => {
     let current = true
@@ -45,7 +46,7 @@ export function LeaveRequestProof({ id, edit, close, saved }: {
   const start = [request.start_date, request.start_time].filter(Boolean).join(' ')
   const end = [request.end_date, request.end_time].filter(Boolean).join(' ')
   return <Modal open title={editing ? '核对请假后重新提交' : '请假申请详情'} onCancel={() => { if (!busy) close() }}
-    footer={editing ? <Button type="primary" loading={busy} onClick={() => form.submit()}>重新提交请假申请</Button> : null}>
+    footer={editing ? <Button type="primary" disabled={upload && !newProof} loading={busy} onClick={() => form.submit()}>重新提交请假申请</Button> : null}>
     {error && <Alert type="warning" message={error} action={!detail && <Button onClick={() => setAttempt(n => n+1)}>重试</Button>} />}
     {!detail && !error && <Spin />}
     {detail && <Space direction="vertical">
@@ -57,7 +58,10 @@ export function LeaveRequestProof({ id, edit, close, saved }: {
         {detail.proof && detail.require_proof && <Button onClick={() => setReplace(value => !value)}>
           {replace ? '继续使用原证明' : '更换请假证明'}
         </Button>}
-        {upload && <LeaveProofField />}
+        {upload && <>
+          {!newProof && <p>请先上传这次请假的证明。</p>}
+          <LeaveProofField />
+        </>}
       </Form>}
     </Space>}
   </Modal>

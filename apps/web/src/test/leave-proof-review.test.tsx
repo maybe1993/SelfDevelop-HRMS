@@ -28,6 +28,8 @@ it('当前审批人按返回的查看许可下载，原表单中的文件编号�
   fireEvent.click(screen.getByRole('button',{name:/下载请假证明/}))
   await waitFor(()=>expect(url).toHaveBeenCalled())
   expect(read).toHaveBeenCalledWith('/v1/leave-proofs/'+proof.id+'/download')
+  r.unmount()
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:proof')
 })
 
 it.each(['沿用','更换','补传'])('本人被驳回后%s证明再重提',async mode=>{
@@ -45,9 +47,12 @@ it.each(['沿用','更换','补传'])('本人被驳回后%s证明再重提',asyn
     return
   }
   if (mode==='更换') fireEvent.click(screen.getByRole('button',{name:'更换请假证明'}))
-  fireEvent.click(action());await screen.findByText('请先上传这次请假的证明。')
+  expect(action()).toBeDisabled()
+  await screen.findByText('请先上传这次请假的证明。')
+  expect(posted).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('选择请假证明'),{target:{files:[new File(['12345'],fresh.filename,{type:fresh.media_type})]}})
   await screen.findByText('已上传：新证明.jpg')
+  await waitFor(()=>expect(action()).toBeEnabled())
   fireEvent.click(action())
   await waitFor(()=>expect(posted).toHaveBeenCalledWith(10,{proof_id:fresh.id}))
 })
