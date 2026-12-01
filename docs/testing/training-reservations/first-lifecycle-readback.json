@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "TRAINING_APPROVAL_LIFECYCLE_AND_LAST_PLACE",
+  "candidate": "parallel-payroll-check-78a8798-20261201-r47",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_training_approval_flow.py::test_normal_role_approval_turns_hold_into_one_enrollment"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "34",
+      "passed"
+    ]
+  ],
+  "log_sha256": "2b8ebc0f166fd8c6a390c8a25bfde20d9d2dced714953ac0a2ab08c28d3a2a5e"
+}
