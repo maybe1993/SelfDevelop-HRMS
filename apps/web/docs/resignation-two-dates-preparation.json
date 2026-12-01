@@ -1,0 +1,24 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "6e9daaab5aeb609303d4c60142ff98ec07826ed2",
+  "web_production_commit": "b832aa0b4b5da7891276eaceeac14a9f6346f57c",
+  "prepared_normal_cases_parameter_expanded": 13,
+  "local_build_run": false,
+  "local_tests_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "web_only": true,
+  "final_hr_future_policy": "HR直接登记今天/未来安排，按response.message和status_after显示，不强制转员工审批",
+  "sha256": {
+    "apps/web/src/api/hr.ts": "2b59ab90f1e0bb39715269667ebc9803063d4efb874be7ec3b49bc449e871762",
+    "apps/web/src/api/portal.ts": "19c80af729926be16e9f69c30a0aae60682784c04d7059450d9aa4055989d536",
+    "apps/web/src/components/ApprovalContent.tsx": "7f77e4c1939b2cfb1737e8050d780254c0d2b584f2b43a2f350a830f0a7d6f56",
+    "apps/web/src/components/PersonnelEffectsPanel.tsx": "c23811e3123d57a9d338b56ee0b8d4c9e69d04564623b16dc0de7d8ff1f78aa9",
+    "apps/web/src/components/PersonnelRequestResult.tsx": "ca60a46b354bf873a4fecbb85b9ab603b974ea5d93e6d755b2bd40e0579ea377",
+    "apps/web/src/components/ResignationDateFields.tsx": "588aa591de4d8c69585a161f8ad317ca524d9e991f7eae5f09ec1a96753474f5",
+    "apps/web/src/pages/HrRosterPage.tsx": "884578d0de97c53970cfcc345224b46dba5e0e3c5c40b310c803df6f12aee165",
+    "apps/web/src/pages/PortalPage.tsx": "31ac3bf055badf2b137b2db44fa87d73fc6fb08c3caa15f23319b7ac2dc13118",
+    "apps/web/src/test/resignation-two-dates.test.tsx": "d86d71d9dd68199b2a56376958d4aca1755b8e2cea0e441fa2fc4d60db2b75b6",
+    "apps/web/src/test/personnel-request-effects.test.tsx": "3e3aee18e9fff37ed1f404ee4fe99f4b7ab9c24cec416a527351b5cde12d6625"
+  }
+}

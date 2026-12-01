@@ -97,7 +97,7 @@ it('更换调入部门后清除上一个岗位，重新读取候选，留空时�
 it('HR花名册保留已离职员工的待核对安排和说明，不冒充已生效', async () => {
   render(wrap(<HrRosterPage user={who(['employee:read'])} />))
   await screen.findByText('合成已离职员工')
-  expect(screen.getByText('有 1 项转正或调动需要核对，员工档案保留原内容。')).toBeInTheDocument()
+  expect(screen.getByText('有 1 项人事安排需要核对，员工档案保留原内容。')).toBeInTheDocument()
   expect(screen.getByText('员工已离职，这项安排暂未生效，请HR核对。')).toBeInTheDocument()
   expect(screen.getByText('2026-12-20')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '办理生效' })).not.toBeInTheDocument()
