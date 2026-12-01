@@ -87,3 +87,4 @@ from .legacy_payroll import (LegacyPayrollEmployee, LegacyPayrollEmployeeVersion
     LegacyPayrollWage, LegacyPayrollWageVersion)
 
 from .annual_opening_review import AnnualOpeningReview
+from .payroll_source_document import PayrollSourceBlob, PayrollSourceDocument
