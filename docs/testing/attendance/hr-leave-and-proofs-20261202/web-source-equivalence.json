@@ -1,0 +1,15 @@
+{
+  "scope": "GIT_WEB_AND_BUILD_INPUT_IDENTITY",
+  "candidate": "c456eacedd0349f0fea39063ee5b6df5f9839ec0",
+  "integrated": "27f5b15991cec8034336ce30d234f7bd038c7d24",
+  "equal_git_objects": {
+    "apps/web": "8a568f3b86893b1255abc33be327772d0386acbe",
+    "infra/docker/web.Dockerfile": "5eeb1e4f8a740f700d29214cf8f66ad5672edb19",
+    "infra/docker/web-tested.Dockerfile": "667f7bb2f86ac59496765524e4902d308d68d1e0",
+    "infra": "43079ae0e10165a08f88ecfd7f735fc68b633661"
+  },
+  "tracked_web_files": 235,
+  "test_files": 102,
+  "candidate_manifest_sha256": "cc84f275f6af165e33f28085159ac5465a7a45084359850c67d24a79cfe7f4b9",
+  "complete_tests_asserted": false
+}
