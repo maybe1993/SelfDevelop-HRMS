@@ -1,0 +1,230 @@
+"""读取系统内旧工资原件供HR核对；不确认、不保存、不增加年度收入。
+
+内部服务：调用方须先核对真实登录、工资读取/金额许可及员工范围。
+只返回从数据库实际读取的原件，客户端不能提交月份、状态或金额替代原件。
+"""
+from copy import deepcopy
+from decimal import Decimal
+import hashlib
+import json
+
+from sqlalchemy import select
+
+from app.models.annual_payment import AnnualPayrollRecord
+from app.models.payroll import PayrollAdjustment, PayrollDetail, PayrollDetailItem, PayrollTask
+from app.models.system import Employee
+from app.services.annual_payment_ledger import check_basis, checked_period
+from app.services.annual_payment_projection import AnnualPaymentError
+from app.services.expr import ExpressionError
+from app.services.payroll_calc import collect_references
+
+POLICY = 'annual-opening-native-read-v1'
+
+
+class NativeOpeningSourceError(ValueError):
+    pass
+
+
+def _snapshot(row):
+    if row is None:
+        return None
+    return json.loads(json.dumps({column.name: deepcopy(getattr(row, column.name))
+        for column in row.__table__.columns}, default=str, ensure_ascii=False, allow_nan=False))
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
+        separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+
+
+def _task_snapshot(row):
+    value = _snapshot(row)
+    if value is None:
+        return None
+    # 多人工资任务的总额不是本员工原件，不能随个人来源返回其他人的汇总。
+    return {key: value[key] for key in ('id', 'scheme_id', 'period', 'status', 'rule_version',
+        'rule_snapshot', 'locked_at', 'created_at', 'updated_at')}
+
+
+def _issue(code, message):
+    return {'code': code, 'message': message}
+
+
+def _formula_items(items, task_snapshot, rule_version):
+    """只分析锁定时原公式；名称、现行方案或净额不能证明年度收入。"""
+    issues = []
+    try:
+        rule = json.loads(task_snapshot) if isinstance(task_snapshot, str) else None
+        definitions = rule['items']
+        if not isinstance(definitions, list) or len(definitions) != len(items):
+            raise ValueError()
+        by_code = {row['code']: row for row in definitions}
+        if len(by_code) != len(definitions) or len({row['item_code'] for row in items}) != len(items):
+            raise ValueError()
+        for row in items:
+            source = by_code[row['item_code']]
+            if (source['name'] != row['item_name'] or source['formula'] != row['formula_used']
+                    or source['item_type'] != row['item_type'] or row['rule_version'] != rule_version):
+                raise ValueError()
+    except (ValueError, KeyError, TypeError):
+        issues.append(_issue('FORMULA_SNAPSHOT_INCOMPLETE', '原工资项目和当时的公式快照无法完整对应，请补原细项依据'))
+    references = {}
+    for row in items:
+        try:
+            if not isinstance(row['formula_used'], str) or not row['formula_used'].strip():
+                raise ValueError()
+            references[row['item_code']] = collect_references(row['formula_used'])
+        except (ValueError, TypeError, ExpressionError):
+            # 只处理原公式解析错误，不运行公式，不吞数据库或其他程序错误。
+            references[row['item_code']] = None
+    annual_codes = {row['item_code'] for row in items
+                    if references[row['item_code']] and 'annual_payment' in references[row['item_code']]}
+    for _ in items:
+        for code, refs in references.items():
+            if refs and refs & annual_codes:
+                annual_codes.add(code)
+    result = []
+    for row in items:
+        value = deepcopy(row)
+        value['item_key'] = f'payroll-detail-item:{row["id"]}'
+        if row['item_type'] != 'income':
+            classification = 'not_income'
+            message = '原扣款或统计项目保留供核对，不作为年度税前收入'
+        elif isinstance(row['formula_used'], str) and row['formula_used'].strip() == 'annual_payment' and not issues:
+            classification = 'annual_candidate'
+            message = '原收入项目单列年度集中发放，仍需HR确认并核对是否已采用'
+        elif row['item_code'] in annual_codes:
+            classification = 'original_detail_required'
+            message = '原公式混合或再次引用年度款，请补原细项，不把整项当作年度收入'
+        elif references[row['item_code']] is None or issues:
+            classification = 'original_detail_required'
+            message = '原公式或项目依据不齐，请补原细项后核对'
+        else:
+            classification = 'hr_review_required'
+            message = '仅凭这项原公式不能确认有无年度款，请核对原细项；无年度款也须明确确认'
+        value.update(classification=classification, message=message)
+        result.append(value)
+    if not items:
+        issues.append(_issue('INCOME_ITEMS_MISSING', '原工资没有可读取的收入细项，不能按没有年度款处理'))
+    return result, issues
+
+
+def _adoption(row, detail, task):
+    if row['employee_id'] != detail['employee_id']:
+        return {'id': row['id'], 'detail_id': row['detail_id'], 'snapshot_matches': False,
+                'message': '原年度采用的员工关联不一致，请核对原记录'}
+    matches = False
+    try:
+        check_basis(row['basis'])
+        proof = row['basis']
+        matches = (row['digest'] == proof['digest'] and proof == detail['annual_payroll_basis']
+            and row['period'] == detail['period'] == task['period']
+            and proof['employee_id'] == detail['employee_id'] and proof['period'] == detail['period']
+            and Decimal(proof['concentrated_amount']) == Decimal(row['concentrated_amount'])
+            and Decimal(proof['incurred_deductions']) == Decimal(row['incurred_deductions'])
+            and Decimal(proof['settlement']['applied']) == Decimal(row['applied_deductions'])
+            and Decimal(proof['settlement']['carry']) == Decimal(row['carry_balance']))
+    except (AnnualPaymentError, ValueError, KeyError, TypeError, ArithmeticError):
+        pass
+    return {**row, 'snapshot_matches': matches,
+            'message': '这份工资已有年度采用记录，不能再次归入旧期初来源' if matches else '原年度采用与工资无法对应，请核对原记录'}
+
+
+async def read_native_opening_wages(db, employee_id, year, through_period):
+    """读取完整候选；不接受项目金额、HR确认或客户端自报的锁定状态。
+
+    需干净的调用方事务；不flush/commit/改记录。源关系用同一SELECT读取，
+    返回内容摘要供后续同一保存操作重新读取核对，不能当成永久有效凭据。
+    """
+    if type(employee_id) is not int or employee_id <= 0 or type(year) is not int or not 1900 <= year <= 9998:
+        raise NativeOpeningSourceError('请选择有效的员工和年度')
+    try:
+        checked_period(through_period)
+    except AnnualPaymentError as exc:
+        raise NativeOpeningSourceError('接续月份无效，请重新核对') from exc
+    if not (through_period.startswith(f'{year}-') or through_period == f'{year - 1}-12'):
+        raise NativeOpeningSourceError('接续月份应为本年或上年12月')
+    if db.new or db.dirty or db.deleted:
+        raise NativeOpeningSourceError('请先完成本次资料修改，再读取原工资；本次没有保存或丢弃修改')
+    if await db.scalar(select(Employee.id).where(Employee.id == employee_id)) is None:
+        raise NativeOpeningSourceError('员工不存在或无权访问')
+    # 同一语句读取所有原关系，避免把调整前后的不同数据库时点拼成一份原件。
+    query = (select(PayrollDetail, PayrollTask, PayrollDetailItem, PayrollAdjustment, AnnualPayrollRecord)
+        .select_from(PayrollDetail)
+        .outerjoin(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
+        .outerjoin(PayrollDetailItem, PayrollDetailItem.detail_id == PayrollDetail.id)
+        .outerjoin(PayrollAdjustment, PayrollAdjustment.detail_id == PayrollDetail.id)
+        .outerjoin(AnnualPayrollRecord, AnnualPayrollRecord.detail_id == PayrollDetail.id)
+        .where(PayrollDetail.employee_id == employee_id, PayrollDetail.period.startswith(f'{year}-'))
+        .order_by(PayrollDetail.period, PayrollDetail.id, PayrollDetailItem.id, PayrollAdjustment.id)
+        .execution_options(populate_existing=True))
+    grouped = {}
+    for detail, task, item, adjustment, record in (await db.execute(query)).all():
+        group = grouped.setdefault(detail.id, dict(detail=_snapshot(detail), task=_task_snapshot(task),
+            items={}, adjustments={}, adoptions={}))
+        for name, row in (('items', item), ('adjustments', adjustment), ('adoptions', record)):
+            if row is not None:
+                group[name][row.id] = _snapshot(row)
+    wages, excluded = [], []
+    for group in grouped.values():
+        detail, task = group['detail'], group['task']
+        issues = []
+        try:
+            checked_period(detail['period'])
+        except AnnualPaymentError:
+            issues.append(_issue('INVALID_ORIGINAL_PERIOD', '原工资月份无效，请补原月份依据'))
+        if not issues and detail['period'] > through_period:
+            continue
+        if detail['status'] == 'draft' and task and task['status'] != 'locked':
+            excluded.append(dict(detail_id=detail['id'], task_id=detail['task_id'], period=detail['period'],
+                reason='NOT_LOCKED', message='此工资尚未锁定，不能作为已发来源'))
+            continue
+        if not task or task['status'] != 'locked' or detail['status'] not in ('locked', 'adjusted'):
+            issues.append(_issue('LOCK_STATE_MISMATCH', '原工资任务或明细尚未锁定，不能作为已发来源'))
+        if task and task['period'] != detail['period']:
+            issues.append(_issue('TASK_PERIOD_MISMATCH', '原工资任务和明细月份不一致，请核对原记录'))
+        if detail['original_detail_id'] is not None:
+            issues.append(_issue('ORIGINAL_WAGE_LINK_REQUIRES_REVIEW', '这份工资另有关联原单，请先核对是否同一发放，避免重复'))
+        items, item_issues = _formula_items(list(group['items'].values()),
+            task['rule_snapshot'] if task else None, task['rule_version'] if task else None)
+        issues.extend(item_issues)
+        if any(row['classification'] == 'original_detail_required' for row in items):
+            issues.append(_issue('ORIGINAL_INCOME_DETAIL_REQUIRED', '部分原收入项目无法单独确认，请补齐原细项后核对整份工资'))
+        if sum((Decimal(row['amount']) for row in items if row['item_type'] == 'income'), Decimal(0)) != Decimal(detail['gross_pay']):
+            issues.append(_issue('INCOME_TOTAL_MISMATCH', '原收入分项与原工资应发合计不一致，请补齐原细项'))
+        adoptions = [_adoption(row, detail, task or {}) for row in group['adoptions'].values()]
+        if any(not row['snapshot_matches'] for row in adoptions):
+            issues.append(_issue('ANNUAL_ADOPTION_MISMATCH', '原年度采用与本份工资无法完整对应，请核对原记录'))
+        if detail['annual_payroll_basis'] is not None and not adoptions:
+            issues.append(_issue('ANNUAL_ADOPTION_MISSING', '原工资有年度依据却没有对应采用记录，不自动补写或按旧工资采用'))
+        tax_values = {key: detail[key] for key in ('tax', 'si_employee', 'hf_employee', 'taxable_income', 'tax_snapshot')}
+        if not isinstance(detail['tax_snapshot'], dict) or not detail['tax_snapshot']:
+            issues.append(_issue('ORIGINAL_TAX_BASIS_MISSING', '原税费核对依据缺失，请补原税款和个人缴费资料'))
+        if any(Decimal(detail[key]) < 0 for key in ('tax', 'si_employee', 'hf_employee')):
+            issues.append(_issue('ORIGINAL_TAX_REQUIRES_REVIEW', '原税费含需单独核对的负数，请保留原记录并补核对依据'))
+        adoption_snapshots = [row if row['employee_id'] == employee_id else dict(
+            id=row['id'], detail_id=row['detail_id'], employee_link_matches=False, original_digest=_digest(row))
+            for row in group['adoptions'].values()]
+        raw = dict(task=task, detail=detail, items=list(group['items'].values()),
+                   adjustments=list(group['adjustments'].values()), annual_adoptions=adoption_snapshots)
+        candidates = [row for row in items if row['classification'] == 'annual_candidate']
+        blocked = bool(issues or adoptions)
+        wages.append(dict(detail_id=detail['id'], task_id=detail['task_id'], employee_id=employee_id,
+            period=detail['period'], original_identity=dict(system='hrms-native',
+                employee_key=f'employee:{employee_id}', wage_key=f'payroll-detail:{detail["id"]}'),
+            original_wage_digest=_digest(raw), native_snapshot_digest=_digest(raw), snapshot=raw,
+            original_tax=dict(income_tax=detail['tax'], si_employee=detail['si_employee'], hf_employee=detail['hf_employee'],
+                reference=f'payroll-detail:{detail["id"]}:original-tax', digest=_digest(tax_values)),
+            items=items, annual_adoptions=adoptions, issues=issues,
+            can_select_for_opening=not blocked,
+            annual_item_candidate_ids=[row['id'] for row in candidates] if not blocked else [],
+            candidate_annual_amount=format(sum((Decimal(row['amount']) for row in candidates), Decimal(0)), '.2f') if candidates and not blocked else None,
+            no_annual_income=None,
+            can_confirm_no_annual_income=not blocked and not candidates and not any(
+                row['classification'] == 'original_detail_required' for row in items),
+            message='已有年度采用，不重复归入旧期初' if adoptions else '请核对每个收入项目；无年度款也须明确确认，读取不会按0采用'))
+    value = dict(policy=POLICY, employee_id=employee_id, year=year, through_period=through_period,
+        status='NEEDS_REVIEW' if any(row['issues'] for row in wages) else 'REVIEW_REQUIRED',
+        wages=wages, excluded_wages=excluded, read_only=True, confirmation_saved=False)
+    value['revision'] = _digest(value)
+    return value
