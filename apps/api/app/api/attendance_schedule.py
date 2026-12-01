@@ -18,7 +18,8 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, Field
+from app.services.overtime_engine import validate_pay_mode
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -1294,7 +1295,12 @@ class OvertimeRuleIn(BaseModel):
     rule_type: str = Field(pattern="^(workday|restday|holiday)$")
     min_minutes: int = Field(default=30, ge=0, le=480)
     round_minutes: int = Field(default=30, ge=1, le=240)
-    pay_mode: str = Field(default="ot_pay", pattern="^(ot_pay|compensatory|both)$")
+    pay_mode: str = "ot_pay"
+
+    @field_validator("pay_mode")
+    @classmethod
+    def one_compensation_method(cls, value: str) -> str:
+        return validate_pay_mode(value)
     ratio: float = Field(default=1.5, ge=1.0, le=10)
     compensatory_ratio: float = Field(default=1.0, ge=0.1, le=10)
     need_approval: bool = True
@@ -1450,6 +1456,10 @@ async def enable_overtime_rule(
     if row is None:
         raise NotFound("加班规则不存在")
     await require_settings_access(db, principal, row)
+    try:
+        validate_pay_mode(row.pay_mode)
+    except ValueError as exc:
+        raise NotFound(str(exc)) from None
     if row.status == "active":
         await _recheck_schedule_access(request, db, principal, [])
         await require_settings_access(db, principal, row)

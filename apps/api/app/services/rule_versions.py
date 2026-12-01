@@ -4,6 +4,7 @@ import json
 from datetime import date
 from decimal import Decimal
 from sqlalchemy import select, text
+from app.services.overtime_engine import validate_pay_mode
 from app.models.attendance import OvertimeRule
 from app.models.rule_version import AttendanceRuleVersion
 from app.models.system import Department, Employee, Position
@@ -82,6 +83,7 @@ async def save_version(db, *, source_id, expected_digest, start, end, user_id):
     if source is None: raise ValueError('规则不存在或无权处理')
     value = snapshot(source)
     if digest(value) != expected_digest: raise ValueError('规则已变化，请刷新后重新核对')
+    validate_pay_mode(value.get('pay_mode'))
     if source.status != 'active': raise ValueError('请先核对并启用原规则，再保存核对版本')
     await validate_references(db, value)
     planned = value.get('effective_date')

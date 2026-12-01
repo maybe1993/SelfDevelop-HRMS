@@ -154,3 +154,42 @@ async def test_source_planned_date_can_save_clear_and_limits_version_start(sampl
     r=await s.client.put('/api/v1/attendance/overtime-rules/'+str(row.id),json=body);assert r.status_code==200,r.text
     await s.db.refresh(row);assert row.effective_date is None
     assert (await publish(s,row,start=date.today(),end=date.today()+timedelta(days=3))).status_code==201
+
+
+@pytest.mark.asyncio
+async def test_old_combined_compensation_must_be_changed_before_reuse(sample):
+    s = sample
+    s.set_scope('company', permissions=frozenset({'attendance:overtime_rule_manage', 'attendance:read'}))
+    employee_id = s.people[0].id
+    rule = await create(s, s.prefix.lower(), 'employee', [employee_id])
+    rule.pay_mode = 'both'
+    rule.status = 'disabled'
+    await s.db.commit()
+    path = '/api/v1/attendance/overtime-rules'
+    listed = await s.client.get(path)
+    assert listed.status_code == 200
+    assert next(r for r in listed.json() if r['id'] == rule.id)['pay_mode'] == 'both'
+
+    body = dict(code=rule.code, name=rule.name, rule_type='workday', scope_type='employee',
+                scope_values=[employee_id], pay_mode='both')
+    for response in (await s.client.post(path, json=body),
+                     await s.client.put(f'{path}/{rule.id}', json=body)):
+        assert response.status_code == 422
+        assert '只能选择一种' in response.text
+    enable = await s.client.post(f'{path}/{rule.id}/enable')
+    assert enable.status_code == 404 and '只能选择一种' in enable.text
+    await s.db.refresh(rule)
+    assert rule.status == 'disabled' and rule.pay_mode == 'both'
+
+    # 历史上已经处于启用状态的旧设置，也须先改选一种再另存。
+    rule.status = 'active'
+    await s.db.commit()
+    rejected = await publish(s, rule)
+    assert rejected.status_code == 404 and '只能选择一种' in rejected.text
+    body['pay_mode'] = 'ot_pay'
+    saved = await s.client.put(f'{path}/{rule.id}', json=body)
+    assert saved.status_code == 200, saved.text
+    await s.db.refresh(rule)
+    version = await publish(s, rule)
+    assert version.status_code == 201, version.text
+    assert version.json()['pay_mode'] == 'ot_pay'

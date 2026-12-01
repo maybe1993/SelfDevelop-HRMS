@@ -362,13 +362,11 @@ class TestCompensation:
         out = compute_compensation(rule=rule, effective_minutes=120)
         assert out["compensatory_hours"] == "2.00"
 
-    def test_both(self):
+    def test_old_combined_rule_requires_a_single_method(self):
         rule = mk_rule(pay_mode=OT_COMP_BOTH, ratio=Decimal("2"),
                        compensatory_ratio=Decimal("0.5"))
-        out = compute_compensation(
-            rule=rule, effective_minutes=60, hourly_salary=Decimal("100"))
-        assert out["ot_pay"] == "200.00"
-        assert out["compensatory_hours"] == "0.50"
+        with pytest.raises(ValueError, match="只能选择一种"):
+            compute_compensation(rule=rule, effective_minutes=60, hourly_salary=Decimal("100"))
 
 
 # ---------- 全流程 ----------

@@ -34,7 +34,7 @@ async def _recheck_manager_write(request, db, principal, permission='attendance:
 def out(row, event=None):
     return {'id': row.id, 'source_id': row.source_id, 'version': row.version,
             'name': row.snapshot['name'], 'code': row.snapshot['code'], 'rule_type': row.snapshot['rule_type'],
-            'scope_type': row.snapshot['scope_type'], 'effective_from': row.effective_from.isoformat(),
+            'pay_mode': row.snapshot.get('pay_mode'), 'scope_type': row.snapshot['scope_type'], 'effective_from': row.effective_from.isoformat(),
             'effective_to': row.effective_to.isoformat(), 'digest': row.digest,
             'consumer_state': event.action if event else 'preview_only',
             'execution_event_id': event.id if event else 0, 'message': service.MESSAGE}

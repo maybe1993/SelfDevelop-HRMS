@@ -698,6 +698,12 @@ def check_apply_rule(
 # ---------- §4 补偿计算 ----------
 
 
+def validate_pay_mode(value: str) -> str:
+    if value not in (OT_COMP_PAY, OT_COMP_LEAVE):
+        raise ValueError("请选择发加班费或转调休，同一段加班只能选择一种。")
+    return value
+
+
 def compute_compensation(
     *,
     rule: OvertimeRuleSpec,
@@ -708,15 +714,16 @@ def compute_compensation(
 
     - 转薪资：时薪 × 时长 × 倍率
     - 转调休：时长 × 调休比例（小时，0.5 粒度向下取整由调用方处理）
-    - both：两者都算
+    同一段加班只采用一种补偿方式。
     """
     out = {"ot_pay": "0.00", "compensatory_hours": "0.00"}
     hours = _full_hour(effective_minutes)
-    if rule.pay_mode in (OT_COMP_PAY, OT_COMP_BOTH) and hourly_salary is not None:
+    validate_pay_mode(rule.pay_mode)
+    if rule.pay_mode == OT_COMP_PAY and hourly_salary is not None:
         amount = (hourly_salary * hours * rule.ratio).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP)
         out["ot_pay"] = str(amount)
-    if rule.pay_mode in (OT_COMP_LEAVE, OT_COMP_BOTH):
+    if rule.pay_mode == OT_COMP_LEAVE:
         ch = (hours * rule.compensatory_ratio).quantize(
             Decimal("0.01"), rounding=ROUND_HALF_UP)
         out["compensatory_hours"] = str(ch)
