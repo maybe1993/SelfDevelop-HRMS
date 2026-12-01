@@ -26,7 +26,10 @@ async def requests_sample(sample):
  old_scope=s.set_scope;old_principal=app.dependency_overrides[get_current_principal]
  def set_scope(*args,**kw):
   old_scope(*args,**kw);principal=old_principal()
-  app.dependency_overrides[get_current_principal]=lambda:replace(principal,user_id=user.id)
+  override=lambda:replace(principal,user_id=user.id)
+  app.dependency_overrides[get_current_principal]=override
+  from tests.trusted_attendance_client import register_trusted_override
+  register_trusted_override(s.client,override)
  s.set_scope=set_scope;s.set_scope('self',permissions=PERMISSIONS|frozenset({'portal:access'}))
  shift=AttendanceShift(code=s.prefix+'shift',name='八小时班',start_minute=540,end_minute=1080,break_start_minute=720,break_end_minute=780,status='active');s.db.add(shift);await s.db.flush()
  for n in range(8):s.db.add(ShiftSchedule(employee_id=s.people[0].id,work_date=date(2026,11,1)+timedelta(days=n),shift_id=shift.id))

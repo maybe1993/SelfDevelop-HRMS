@@ -8,7 +8,7 @@ from app.api import attendance_schedule, scheduling
 from app.api.deps import get_current_principal
 from app.core.login_access import LoginAccessError
 from app.main import app
-from tests.trusted_attendance_client import HEADER, install_trusted_attendance_requests
+from tests.trusted_attendance_client import HEADER, install_trusted_attendance_requests, register_trusted_override
 
 
 def scope_request(method, path, headers=None):
@@ -45,7 +45,8 @@ async def test_trusted_requests_keep_independent_concurrent_tokens_and_never_adm
     expected = lambda: None
     monkeypatch.setitem(app.dependency_overrides, get_current_principal, expected)
     client = Client()
-    install_trusted_attendance_requests(client, monkeypatch, expected)
+    install_trusted_attendance_requests(client, monkeypatch)
+    register_trusted_override(client, expected)
     assign, calculate = client.started
     first = asyncio.create_task(client.request('POST', assign))
     second = asyncio.create_task(client.request('POST', calculate))
@@ -84,7 +85,8 @@ async def test_trusted_token_cannot_survive_changed_principal_override(monkeypat
     expected = lambda: None
     monkeypatch.setitem(app.dependency_overrides, get_current_principal, expected)
     client = Client()
-    install_trusted_attendance_requests(client, monkeypatch, expected)
+    install_trusted_attendance_requests(client, monkeypatch)
+    register_trusted_override(client, expected)
     path = '/api/v1/attendance/calculate'
     pending = asyncio.create_task(client.request('POST', path))
     try:
@@ -108,7 +110,8 @@ async def test_failed_trusted_request_removes_token_and_wrong_method_or_path_nev
     monkeypatch.setitem(app.dependency_overrides, get_current_principal, expected)
     client = Client()
     client.raise_after_check = True
-    install_trusted_attendance_requests(client, monkeypatch, expected)
+    install_trusted_attendance_requests(client, monkeypatch)
+    register_trusted_override(client, expected)
     path = '/api/v1/attendance/calculate'
     client.release[path].set()
     with pytest.raises(RuntimeError):
@@ -119,3 +122,29 @@ async def test_failed_trusted_request_removes_token_and_wrong_method_or_path_nev
         with pytest.raises(LoginAccessError):
             await scheduling.current_login(request, None, lock=True)
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_explicit_second_closure_requires_own_live_token_and_unmarked_requests_stay_real(monkeypatch):
+    first_identity = lambda: None
+    second_identity = lambda: None
+    monkeypatch.setitem(app.dependency_overrides, get_current_principal, first_identity)
+    client = Client()
+    install_trusted_attendance_requests(client, monkeypatch)
+    register_trusted_override(client, first_identity)
+    register_trusted_override(client, second_identity)
+    app.dependency_overrides[get_current_principal] = second_identity
+    path = '/api/v1/attendance/calculate'
+    pending = asyncio.create_task(client.request('POST', path))
+    try:
+        await asyncio.wait_for(client.started[path].wait(), 5)
+        with pytest.raises(LoginAccessError):
+            await scheduling.current_login(scope_request('POST', path), None, lock=True)
+        client.release[path].set()
+        assert await asyncio.wait_for(pending, 5) == 'accepted'
+        with pytest.raises(LoginAccessError):
+            await scheduling.current_login(client.captured[path], None, lock=True)
+    finally:
+        client.release[path].set()
+        await asyncio.gather(pending, return_exceptions=True)
+        await client.aclose()

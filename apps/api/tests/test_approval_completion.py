@@ -22,7 +22,10 @@ async def completion(requests_sample):
     s.db.add(user); await s.db.flush()
     uid=user.id;eid=s.people[0].id
     s.actor = uid
-    app.dependency_overrides[get_current_principal] = lambda: Principal(s.actor, 'isolated', eid, frozenset({'portal:access'}), is_super=True, scopes=(('company', frozenset()),))
+    override = lambda: Principal(s.actor, 'isolated', eid, frozenset({'portal:access'}), is_super=True, scopes=(('company', frozenset()),))
+    app.dependency_overrides[get_current_principal] = override
+    from tests.trusted_attendance_client import register_trusted_override
+    register_trusted_override(s.client, override)
     s.user = user
     async def create(nodes=None, detail=None):
         version = (await s.db.execute(select(FlowTemplateVersion).join(FlowTemplate, FlowTemplate.id == FlowTemplateVersion.template_id).where(FlowTemplate.business_type == 'leave'))).scalar_one()
