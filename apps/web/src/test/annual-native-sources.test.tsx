@@ -102,7 +102,7 @@ it('缺期初时显示服务器的下一步提示，重试仍只读取', async (
     message: '请先核对并保存本年的接续月份和期初资料，再读取原工资' }))
   render(component()); await screen.findByText('请先核对并保存本年的接续月份和期初资料，再读取原工资')
   expect(screen.queryByText('9876.54')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '重试' })); await screen.findByText('9876.54'); noWrites()
+  fireEvent.click(screen.getByRole('button', { name: /^重\s*试$/ })); await screen.findByText('9876.54'); noWrites()
 })
 
 it('缺细项和已有采用保持待核对，不把未知金额写成0，也不展示多余原证明', async () => {
