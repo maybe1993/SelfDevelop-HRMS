@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { ComponentType } from 'react'
 import { AttendanceAccessProvider } from '../components/AttendanceAccess'
 import { api } from '../api/client'
-import { attendanceTestWriter as writer } from './attendanceTestRender'
+import { attendanceTestWriter as writer, overtimeRuleTestManager } from './attendanceTestRender'
 import { AttendanceLocksPanel } from '../components/AttendanceLocksPanel'
 import { ScheduleOverlapPanel } from '../components/ScheduleOverlapPanel'
 import { ScheduleEditWindowPanel } from '../components/ScheduleEditWindowPanel'
@@ -31,9 +31,11 @@ it.each(panels.map((Panel,i)=>[i,Panel] as const))('只读子面板%s即使列�
 })
 it.each([
  ['只读',['attendance:read'],[],false,false],
- ['仅维护',['attendance:write'],[],true,false],
+ ['仅排班维护',['attendance:write'],[],false,false],
+ ['仅加班管理',['attendance:overtime_rule_manage'],[],true,false],
  ['仅重算',['attendance:calculate'],[],false,false],
- ['维护和重算',['attendance:write','attendance:calculate'],[],true,true],
+ ['排班维护和重算',['attendance:write','attendance:calculate'],[],false,false],
+ ['加班管理和重算',['attendance:overtime_rule_manage','attendance:calculate'],[],true,true],
  ['管理员',[],['super_admin'],true,true],
 ] as const)('加班规则存档权限分别核对：%s',async(_,permissions,roles,save,execute)=>{
  vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离规则存档',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64),consumer_state:'preview_only',execution_event_id:0}])
@@ -48,10 +50,10 @@ it.each([
 })
 it('撤销重算权限关闭确认弹窗，恢复权限不沿用旧确认',async()=>{
  vi.mocked(api.get).mockResolvedValue([{id:8,name:'隔离规则存档',version:1,scope_type:'employee',effective_from:'2026-11-01',effective_to:'2026-11-30',digest:'a'.repeat(64)}])
- const view=(permissions:string[])=> <App><AttendanceAccessProvider user={{...writer,permissions}}><RuleVersionPanel sources={[]} employees={[]}/></AttendanceAccessProvider></App>
- const r=render(view(writer.permissions));fireEvent.click(await screen.findByRole('button',{name:'用于重算'}));await screen.findByRole('dialog')
+ const view=(permissions:string[])=> <App><AttendanceAccessProvider user={{...overtimeRuleTestManager,permissions}}><RuleVersionPanel sources={[]} employees={[]}/></AttendanceAccessProvider></App>
+ const r=render(view(overtimeRuleTestManager.permissions));fireEvent.click(await screen.findByRole('button',{name:'用于重算'}));await screen.findByRole('dialog')
  r.rerender(view(['attendance:write']));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
- r.rerender(view(writer.permissions));await screen.findByRole('button',{name:'用于重算'});expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+ r.rerender(view(overtimeRuleTestManager.permissions));await screen.findByRole('button',{name:'用于重算'});expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
 })
 it.each([true,false,undefined])('期间锁定入口只对服务器确认的公司范围开放：%s',async(company)=>{
  render(<App><AttendanceAccessProvider user={{...writer,data_scope_unrestricted:company}}><AttendanceLocksPanel employees={[]}/></AttendanceAccessProvider></App>)

@@ -1,0 +1,32 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base_commit": "2f3663ee39d1e484a12847e11bf73c298d3569f0",
+  "project_build_or_tests_executed": false,
+  "server_or_safari_used": false,
+  "api_application_modified": false,
+  "new_ui_cases_parameter_expanded": 12,
+  "additional_archive_positive_case": 1,
+  "changed_files": {
+    "apps/web/src/api/scheduling.ts": "034dcb753047472d81acd2a96d95e834877c0a6be9f0a8a9f588269748625703",
+    "apps/web/src/components/AppShell.tsx": "f48be904e0ae2c9ecd92ec4399433af3c4b189d363f527b07c1b8f94515ac380",
+    "apps/web/src/components/AttendanceAccess.tsx": "06b8cba397996ebeb3fc61c7de0588b96b353826a6d9ed304db088cf6ef0cd05",
+    "apps/web/src/components/RuleVersionPanel.tsx": "514896b6f3374e1fa1d0f6659d054f98a1dad3e8ffa5eb4b20698a031df9c54c",
+    "apps/web/src/pages/OvertimeRulePage.tsx": "c8bd8876eea204f0bf92b9cf4ab129c7e34d2eecba59a14123fbff28159054cf",
+    "apps/web/src/test/attendance-access.test.tsx": "559b3cd9eee38760f136d20e8d75e07ba70838cd3e69a2928f133519116ac19d",
+    "apps/web/src/test/attendanceTestRender.tsx": "602d3af4688ceb5d9fc56ce212f996fd8ed717c6bdf4ed54ec238cc0e6c78496",
+    "apps/web/src/test/company-attendance-scope.test.tsx": "6483703d9010fd07b2b1a7d232e79f1181d8b58d1df1798503fc6fa532fe9aad",
+    "apps/web/src/test/overtime-rule-management.test.tsx": "410d5fdf85274c86ac5a6b672a26a32feb4a11d19db289cccce774d5a5adff8a",
+    "apps/web/src/test/rule-versions.test.tsx": "48aaaecc1d253b3b1dcd3cb74f14bdae9ae363c6fc9bdd9d2d0edc84d73ae514",
+    "apps/web/src/test/schedule-employee-candidates.test.tsx": "69e59965473e5bb1dcb3f703e462d18076a150ed5971b21615dd862b7c9a2474",
+    "apps/web/src/test/settings-write-permission.test.tsx": "9bf873ef7adee9a625af3215742b998ac1077bbcb49e742ea1c1e21c785d4613",
+    "apps/web/src/utils/user-text.ts": "2d72540a3746e6d8cc978944fd19c500ee53881ce79d5b0ddb3f13bc766a9391"
+  },
+  "unchanged_protected_files": {
+    "apps/web/src/components/CompanyAttendanceScope.tsx": "836835a995a743f1c19f4444abf761d5a8df1ce5eb966f35832003eb8f08fd80",
+    "apps/web/src/components/PublicOutingRuleVersionsPanel.tsx": "1bb22881a38dc7e73a72f56981131b18c82d4e29757020903c027eae5edd1c0f",
+    "apps/web/src/components/OvertimeCapVersionPanel.tsx": "b8a7444786502a6687b629b4ae5e17c57360a870f95d47f8be396484af891b2b",
+    "apps/web/src/api/employeeCandidates.ts": "0df1dba210dc69d0149dead62922d5b3f5d75fbcc4a8e3b52502c6322adc5818",
+    "apps/web/src/api/attendanceOptions.ts": "2aa88f3df2077799de2864b236f084781db92d3172182e7b4a2a9bf13ec92ef8",
+    "apps/web/src/App.tsx": "3cadec9cdcbbefee41d4a4a1a861f2544c14a234404bf132346305578209dd16"
+  }
+}

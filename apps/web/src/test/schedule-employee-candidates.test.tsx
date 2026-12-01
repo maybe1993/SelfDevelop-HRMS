@@ -3,7 +3,7 @@ import { candidateApi } from '../api/employeeCandidates'
 import { App } from 'antd'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { attendanceTestWriter } from './attendanceTestRender'
+import { overtimeRuleTestManager } from './attendanceTestRender'
 import SchedulePage from '../pages/SchedulePage'
 import OvertimeRulePage from '../pages/OvertimeRulePage'
 import { scheduleApi } from '../api/schedule'
@@ -20,7 +20,7 @@ vi.mock('antd',async()=>{
  return {...actual,Table:()=>null,Select:(p:{id?:string;disabled?:boolean;mode?:string;value?:number|number[]|string;onChange?:(v:unknown)=>void;options?:{value:number|string;label:string}[]})=><select id={p.id} disabled={p.disabled} multiple={p.mode==='multiple'} value={Array.isArray(p.value)?p.value.map(String):p.value??(p.mode==='multiple'?[]:'')} onChange={e=>p.onChange?.(p.mode==='multiple'?Array.from(e.target.selectedOptions).map(o=>Number(o.value)):e.target.value)}><option value="">请选择</option>{p.options?.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>}
 })
 const people=(start:number,count:number):RosterItem[]=>Array.from({length:count},(_,i)=>({id:start+i,employee_no:`E${start+i}`,name:start+i===201?'末位员工':'合成员工'} as RosterItem))
-const open=(kind:'schedule'|'rule')=>render(<App>{kind==='schedule'?<SchedulePage user={{user_id:1,username:'writer',employee_id:null,roles:[],permissions:['leave:write','attendance:write']}}/>:<OvertimeRulePage user={attendanceTestWriter}/>}</App>)
+const open=(kind:'schedule'|'rule')=>render(<App>{kind==='schedule'?<SchedulePage user={{user_id:1,username:'writer',employee_id:null,roles:[],permissions:['leave:write','attendance:write']}}/>:<OvertimeRulePage user={overtimeRuleTestManager}/>}</App>)
 beforeEach(()=>{
  vi.spyOn(attendanceOptionsApi,'load').mockResolvedValue({departments:[],positions:[]})
  vi.spyOn(candidateApi,'list').mockImplementation(async p=>({total:201,items:p.page===1?people(1,200):people(201,1)}))

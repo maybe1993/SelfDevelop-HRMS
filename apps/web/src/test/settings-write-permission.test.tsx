@@ -8,7 +8,7 @@ import { api, orgApi, type CurrentUser } from '../api/client'
 import { loadEmployeeCandidates } from '../api/employeeCandidates'
 import { hrApi } from '../api/hr'
 import { schedulingApi } from '../api/scheduling'
-import { attendanceTestWriter as writer } from './attendanceTestRender'
+import { attendanceTestWriter as writer, overtimeRuleTestManager } from './attendanceTestRender'
 vi.mock('../api/employeeCandidates',()=>({loadEmployeeCandidates:vi.fn().mockResolvedValue([])}))
 vi.mock('../components/AttendanceCapabilityNotice',()=>({AttendanceCapabilityNotice:()=>null}))
 vi.mock('../components/AttendanceLocksPanel',()=>({AttendanceLocksPanel:()=>null}))
@@ -31,7 +31,7 @@ vi.mock('../components/ScheduleWeekVersionPanel',()=>({ScheduleWeekVersionPanel:
 vi.mock('../components/TripExecutionPanel',()=>({TripExecutionPanel:()=>null}))
 vi.mock('../components/PublicAttendancePanel',()=>({PublicAttendancePanel:()=>null}))
 const readonly:CurrentUser={...writer,permissions:['attendance:read']}
-const row={id:1,name:'可读设置',status:'active',target_name:'隔离员工',target_type:'employee',target_id:1,scope_type:'employee',scope_values:[],rest_kind:'weekly',kind:'outing',start_day:1,end_day:31,enabled:true,locked:false}
+const row={id:1,name:'可读设置',status:'active',target_name:'隔离员工',target_type:'employee',target_id:1,can_manage:true,scope_type:'employee',scope_values:[],rest_kind:'weekly',kind:'outing',start_day:1,end_day:31,enabled:true,locked:false}
 beforeEach(()=>{
  vi.spyOn(attendanceOptionsApi,'load').mockResolvedValue({departments:[],positions:[]})
  vi.mocked(loadEmployeeCandidates).mockResolvedValue([])
@@ -44,6 +44,7 @@ beforeEach(()=>{
  vi.spyOn(schedulingApi,'disableOvertimeRule');vi.spyOn(schedulingApi,'enableOvertimeRule')
 })
 afterEach(()=>{cleanup();Modal.destroyAll();vi.restoreAllMocks()})
+const manager=(kind:'settings'|'overtime') => kind==='overtime'?overtimeRuleTestManager:writer
 const page=(kind:'settings'|'overtime',user?:CurrentUser)=> <App>{kind==='settings'?<AttendanceSettingsPage user={user}/>:<OvertimeRulePage user={user}/>}</App>
 const writes=/创建|新增|添加豁免|编辑|修改|移除|保存锁定标记|清除锁定标记|^启用$|^停用$/
 it.each(['工作日历','打卡方式','排班分组','补卡规则','考勤周期','异常提醒','排班合规','综合工时','公出规则','考勤豁免'])('只读考勤设置：%s保留记录而不开放写入',async tab=>{
@@ -64,14 +65,14 @@ it.each(['settings','overtime'] as const)('%s其他业务写权限不能代替�
  render(page(kind,{...readonly,permissions:['attendance:read','leave:write']}));await screen.findByText('可读设置');expect(screen.queryAllByRole('button',{name:writes})).toHaveLength(0)
 })
 it.each(['settings','overtime'] as const)('%s有权账号可打开表单，权限移除关闭且恢复后不重开',async kind=>{
- const r=render(page(kind,writer));await screen.findByText('可读设置')
+ const r=render(page(kind,manager(kind)));await screen.findByText('可读设置')
  fireEvent.click(screen.getByRole('button',{name:kind==='settings'?/创建日历/:/新增/}))
  expect(await screen.findByRole('dialog')).toBeInTheDocument()
  r.rerender(page(kind,readonly));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
- r.rerender(page(kind,writer));await screen.findByText('可读设置');expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+ r.rerender(page(kind,manager(kind)));await screen.findByText('可读设置');expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
 })
 it('移除权限会关闭加班停用确认，旧确认不能继续提交',async()=>{
- const r=render(page('overtime',writer));await screen.findByText('可读设置')
+ const r=render(page('overtime',overtimeRuleTestManager));await screen.findByText('可读设置')
  fireEvent.click(screen.getByRole('button',{name:'停用'}));expect(await screen.findByRole('dialog')).toBeInTheDocument()
  r.rerender(page('overtime',readonly));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
  expect(schedulingApi.disableOvertimeRule).not.toHaveBeenCalled()
@@ -85,11 +86,11 @@ it.each([undefined,readonly,{...writer,permissions:['leave:write','attendance:re
  expect(orgApi.listDepartments).not.toHaveBeenCalled();expect(hrApi.listPositions).not.toHaveBeenCalled()
  expect(screen.queryByText('加载失败')).not.toBeInTheDocument()
  expect(screen.queryByText(/员工、部门或职位名单未读全/)).not.toBeInTheDocument()
- expect(screen.getByText('全公司考勤方案由获授权的经办人维护')).toBeInTheDocument()
+ expect(screen.getByText('公司加班规则存档由获授权的经办人维护')).toBeInTheDocument()
 })
-it('只有考勤权限也可用考勤选项打开维护表单，不依赖人事管理权限',async()=>{
+it('只有加班管理专权也可用考勤选项打开维护表单，不依赖人事管理权限',async()=>{
  vi.mocked(attendanceOptionsApi.load).mockResolvedValue({departments:[{id:1,name:'可管理部门'}],positions:[{id:2,name:'可管理职位'}]})
- render(page('overtime',writer));await screen.findByText('可读设置')
+ render(page('overtime',{...overtimeRuleTestManager,permissions:['attendance:overtime_rule_manage']}));await screen.findByText('可读设置')
  await waitFor(()=>expect(screen.getByRole('button',{name:/新增规则/})).toBeEnabled())
  fireEvent.click(screen.getByRole('button',{name:/新增规则/}));expect(await screen.findByRole('dialog')).toBeInTheDocument()
  expect(attendanceOptionsApi.load).toHaveBeenCalled();expect(orgApi.listDepartments).not.toHaveBeenCalled();expect(hrApi.listPositions).not.toHaveBeenCalled()

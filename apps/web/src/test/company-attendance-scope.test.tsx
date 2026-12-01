@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AttendanceAccessProvider } from '../components/AttendanceAccess'
 import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { api, type CurrentUser } from '../api/client'
-import { attendanceTestWriter as writer } from './attendanceTestRender'
+import { attendanceTestWriter as writer, overtimeRuleTestManager } from './attendanceTestRender'
 import { DayOwnershipPanel } from '../components/DayOwnershipPanel'
 import { AttendanceLocksPanel } from '../components/AttendanceLocksPanel'
 import { ExemptExecutionPanel } from '../components/ExemptExecutionPanel'
@@ -62,7 +62,7 @@ it('收窄公司范围关闭旧维护表单；恢复后不带回旧输入', asyn
 })
 it('收窄范围关闭旧启用确认，恢复后必须重新发起', async () => {
   vi.mocked(api.get).mockResolvedValue([{ id: 8, name: '合成旧确认', version: 1, scope_type: 'employee', effective_from: '2026-11-01', effective_to: '2026-11-30', digest: 'a'.repeat(64), consumer_state: 'preview_only', execution_event_id: 0 }])
-  const view = (company: boolean) => <App><AttendanceAccessProvider user={{ ...writer, data_scope_unrestricted: company }}><RuleVersionPanel sources={[]} employees={[]} /></AttendanceAccessProvider></App>
+  const view = (company: boolean) => <App><AttendanceAccessProvider user={{ ...overtimeRuleTestManager, data_scope_unrestricted: company }}><RuleVersionPanel sources={[]} employees={[]} /></AttendanceAccessProvider></App>
   const r = render(view(true))
   fireEvent.click(await screen.findByRole('button', { name: '用于重算' }))
   await screen.findByRole('dialog')
@@ -76,7 +76,7 @@ it('收窄范围关闭旧启用确认，恢复后必须重新发起', async () =
 it('角色范围变化后旧请求返回不能复活旧目录', async () => {
   let resolve!: (rows: unknown[]) => void
   vi.mocked(api.get).mockReturnValueOnce(new Promise(r => { resolve = r }) as never)
-  const view = (company: boolean) => <App><AttendanceAccessProvider user={{ ...writer, data_scope_unrestricted: company }}><RuleVersionPanel sources={[]} employees={[]} /></AttendanceAccessProvider></App>
+  const view = (company: boolean) => <App><AttendanceAccessProvider user={{ ...overtimeRuleTestManager, data_scope_unrestricted: company }}><RuleVersionPanel sources={[]} employees={[]} /></AttendanceAccessProvider></App>
   const r = render(view(true))
   await waitFor(() => expect(api.get).toHaveBeenCalled())
   r.rerender(view(false))
