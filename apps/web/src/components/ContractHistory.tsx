@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Card, Space, Spin } from 'antd'
+import { useRoleAccess } from './RoleAccess'
 import { hrApi } from '../api/hr'
 import { contractActions, ContractTerms } from './ContractRequestFields'
 
@@ -7,6 +8,7 @@ const localTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', 
   hour: '2-digit', minute: '2-digit', hour12: false })
 
 export function ContractHistory({ contractId }: { contractId: number }) {
+  const canViewRemark = useRoleAccess().canView('employee:view_other_sensitive', 'personnel')
   const [page, setPage] = useState(1)
   const [attempt, setAttempt] = useState(0)
   const [data, setData] = useState<Awaited<ReturnType<typeof hrApi.contractHistory>>>()
@@ -34,8 +36,8 @@ export function ContractHistory({ contractId }: { contractId: number }) {
           const source = event.source === 'approval' ? '审批通过后办理' : event.source === 'manual' ? 'HR 直接办理' : '来源待核对'
           return <Card key={index} size="small" title={contractActions[event.operation] ?? '其他合同事项'}>
             <p>{Number.isNaN(time) ? '办理时间待核对' : localTime.format(time)} · {source}</p>
-            {event.before_terms && <ContractTerms title="办理前合同" value={event.before_terms} />}
-            {event.after_terms && <ContractTerms title="办理后合同" value={event.after_terms} />}
+            {event.before_terms && <ContractTerms title="办理前合同" value={event.before_terms} hideRemark={!canViewRemark} />}
+            {event.after_terms && <ContractTerms title="办理后合同" value={event.after_terms} hideRemark={!canViewRemark} />}
           </Card>
         })}
         {data.total > data.page_size && <Space>

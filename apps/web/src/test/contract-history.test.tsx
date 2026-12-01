@@ -8,10 +8,11 @@ import ContractManagePage from '../pages/ContractManagePage'
 
 configure({ asyncUtilTimeout: 90000 })
 const who: CurrentUser = { user_id: 7, employee_id: 8, roles: ['configured'], username: '人事查阅账号', permissions: ['employee:read'] }
+const privateNote = '仅供指定经办核对的合成备注'
 const contract: ContractRowItem = { id: 31, employee_id: 3, employee_name: '合成员工', employee_no: 'SYNTHETIC',
   contract_no: '合成合同乙', contract_type: 'fixed_term', contract_category: 'intern', contract_category_label: '实习协议',
   signed_date: null, start_date: '2023-01-01', end_date: '2027-12-31', days_left: 395, status: 'active',
-  probation_months: null, renewal_count: 0, terminated: false, terminated_date: null, remark: null }
+  probation_months: null, renewal_count: 0, terminated: false, terminated_date: null, remark: privateNote }
 const note = { operation: 'amend', source: 'approval' as const, created_at: '2026-12-01T01:00:00Z',
   before_terms: { end_date: '2026-12-31' }, after_terms: { end_date: '2027-12-31' } }
 beforeEach(() => {
@@ -19,8 +20,8 @@ beforeEach(() => {
   vi.spyOn(hrApi, 'listContracts').mockResolvedValue({ total: 1, items: [contract] })
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
-async function open() {
-  render(<ConfigProvider locale={zhCN}><App><ContractManagePage user={who} /></App></ConfigProvider>)
+async function open(user = who) {
+  render(<ConfigProvider locale={zhCN}><App><ContractManagePage user={user} /></App></ConfigProvider>)
   fireEvent.click(await screen.findByRole('button', { name: /详\s*情/ }))
 }
 it('只读HR从合同详情查看两页历史，分清审批与HR办理，并能回查变更前后', async () => {
@@ -48,4 +49,13 @@ it('查询失败可重试，仅在成功查到空历史时说明暂无记录', a
   expect(screen.queryByText('这份合同暂无办理记录。')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }))
   expect(await screen.findByText('这份合同暂无办理记录。')).toBeInTheDocument()
+})
+
+it.each([true, false])('合同当前及历史备注按HR角色显示 %s', async (visible) => {
+  vi.spyOn(hrApi, 'contractHistory').mockResolvedValue({ total: 1, page: 1, page_size: 20, items: [
+    { ...note, before_terms: { remark: privateNote }, after_terms: { remark: privateNote } },
+  ] })
+  await open({ ...who, field_visibility: { 'employee:view_other_sensitive': { personnel: visible ? 'visible' : 'hidden' } } })
+  expect(await screen.findAllByText(visible ? privateNote : '已隐藏')).toHaveLength(3)
+  if (!visible) expect(screen.queryByText(privateNote)).not.toBeInTheDocument()
 })

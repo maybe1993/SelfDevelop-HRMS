@@ -1,7 +1,7 @@
 import { ContractHistory } from '../components/ContractHistory'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
-import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 人事合同管理页（W11 用户反馈①）。
  *
@@ -50,6 +50,7 @@ export default function ContractManagePage({ user }: { user?: CurrentUser | null
 function ContractManageContent() {
   const isCurrentPage = useCurrentPage()
   const confirmations = useRoleConfirm()
+  const canViewRemark = useRoleAccess().canView('employee:view_other_sensitive', 'personnel')
   const [rows, setRows] = useState<ContractRow[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -379,7 +380,7 @@ function ContractManageContent() {
               {detailRow.terminated && detailRow.terminated_date
                 ? `（${detailRow.terminated_date} 解除）` : ''}
             </Descriptions.Item>
-            <Descriptions.Item label="备注">{detailRow.remark ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label="备注">{!canViewRemark || detailRow.remark === '***' ? '已隐藏' : detailRow.remark ?? '-'}</Descriptions.Item>
           </Descriptions>
         )}
         {detailRow && <ContractHistory key={detailRow.id} contractId={detailRow.id} />}

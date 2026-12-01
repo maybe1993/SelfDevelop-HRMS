@@ -41,7 +41,7 @@ export function contractDetail(values: Record<string, unknown>): Record<string, 
   return detail
 }
 
-export function ContractTerms({ title, value }: { title?: string; value: Record<string, unknown> }) {
+export function ContractTerms({ title, value, hideRemark = false }: { title?: string; value: Record<string, unknown>; hideRemark?: boolean }) {
   return <Descriptions title={title} size="small" column={1} bordered items={Object.entries(terms)
     .filter(([key]) => Object.hasOwn(value, key)).map(([key, label]) => {
       const v = value[key]
@@ -50,7 +50,7 @@ export function ContractTerms({ title, value }: { title?: string; value: Record<
       if (typeof v === 'boolean') text = v ? '是' : '否'
       if (key === 'contract_type' && v) text = types[String(v)] ?? '待 HR 核对'
       if (key === 'contract_category' && v) text = contractCategories[String(v)] ?? '待 HR 核对'
-      if (v === '***') text = '已隐藏'
+      if (v === '***' || (key === 'remark' && hideRemark)) text = '已隐藏'
       return { key, label, children: text }
     })} />
 }
