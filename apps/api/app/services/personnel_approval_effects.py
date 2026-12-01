@@ -217,6 +217,11 @@ async def run_due(db, *, limit=100):
     """
     if type(limit) is not int or not 1 <= limit <= 1000:
         raise ValueError('每批办理人数应为1至1000')
+    due = (PersonnelApprovalEffect.status == 'pending',
+           PersonnelApprovalEffect.effective_date <= shanghai_today())
+    pending = await db.scalar(select(PersonnelApprovalEffect.id).where(*due).limit(1))
+    if pending is None:
+        return {'examined': 0, 'applied': 0, 'needs_review': 0}
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     ids = list((await db.scalars(select(PersonnelApprovalEffect.id).where(
