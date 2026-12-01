@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_LEAVE_PROOF_BACKUP_RESTORE",
+  "candidate": "68ea1dae0d1266cc15335b2af313845db209b138",
+  "image": "sha256:c079644deb61be640b024d89b7888700d306f7a42faf61ac51ec8e00fa246c67",
+  "test_exit": 0,
+  "temporary_resources_removed": true,
+  "preserved_attachments_and_audit": true,
+  "completed_stages": [
+    "seed",
+    "verify"
+  ],
+  "log_sha256": "09a11c4025382f1ba12c54180fd5bdaff74ce024d3788961c01f23d9d4289876",
+  "formats": [
+    "PDF",
+    "JPEG",
+    "PNG"
+  ],
+  "preserved_originals": 3,
+  "preserved_prior_downloads": 3,
+  "new_authorized_downloads": 2,
+  "superseded_file_denied_after_restore": true,
+  "unrelated_employee_denied_after_restore": true
+}
