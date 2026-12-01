@@ -157,7 +157,8 @@ it('人事日期隐藏时两日期保持隐藏，不提供直接离职操作', a
 it.each([true, false])('人事变动记录分清离职登记和实际离职，并按查看权限显示原记录日期 %s', async (dates) => {
   const original = roster({ leave_date: '2026-12-20', last_pay_date: '2026-12-31' })
   vi.spyOn(hrApi, 'employeeDetail').mockResolvedValue({
-    ...original, profile: {}, contracts: [], lifecycle: [
+    ...original, profile: { gender: null, birth_date: null, phone: null, email: null, address: null,
+      emergency_contact: null, emergency_phone: null, id_card_masked: null, previous_employer: null, remark: null }, contracts: [], lifecycle: [
       { action: 'schedule_resign', effective_date: '2026-12-20', last_pay_date: '2026-12-31', status_after: 'active', reason: null },
       { action: 'resign', effective_date: '2024-11-06', last_pay_date: null, status_after: 'left', reason: null },
     ],
