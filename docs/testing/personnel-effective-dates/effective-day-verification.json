@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "scope": "PERSONNEL_EFFECTIVE_DATE_AND_EXISTING_PORTAL",
+  "candidate": "parallel-payroll-check-32d6c37-20261201-r54",
+  "image": "sha256:8502e7e629f421204f3216ae949185d96ae2f1563f6442c29fb3e93ea7370f00",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    22,
+    22
+  ],
+  "files": [
+    "test_personnel_approval_effects.py",
+    "test_personnel_effect_clock_startup.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 747,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "32d6c37d2448f644d3d712cc0b094dbb4d80042b",
+  "log_sha256": "6ce23952ac56b373e7b49a32464c84d82919a4a28a845f0830a20dc6855c5bbf"
+}

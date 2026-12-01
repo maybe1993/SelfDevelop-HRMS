@@ -127,3 +127,7 @@
 | FR-TRN-02、FR-WF-02；BIZ-01关联边界 | [培训名额复验](../testing/parallel-checks/20261201-r1/training-capacity-r2/verification.json)两设置各22项，真实排队后最后一名只新增一人，另一请求404，涵盖员工自报与HR代报竞争；[首轮20通过、2失败](../testing/parallel-checks/20261201-r1/training-capacity-r32/failure-summary.json)保留，不改成首轮通过。 | 审批报名已接入预留、释放及正式报名，两名员工争最后一个名额、释放后再次申请和重复提交在两种设置各 12 项通过。[培训审批报名](../testing/training-reservations/README.md) `PARTIAL`；最终验收 `NOT VERIFIED`。 |
 
 本轮没有修改原需求优先级、排除项或47项编号；DOC-01和BIZ-02只补齐上述查缺入口，不关闭其余尚未逐项核对的原需求。正式发布、统一Safari、规模和公司业务验收仍按各自证据另记。
+
+## 转正和调动按生效日办理已通过服务器专项检查
+
+REQ-01、BIZ-01 中，培训报名已核对预留及释放名额；转正和调动已核对生效日及重新审批。离职、合同、调薪、参保变更四类继续跟进。[人事办理及检查记录](../testing/personnel-effective-dates/README.md)
