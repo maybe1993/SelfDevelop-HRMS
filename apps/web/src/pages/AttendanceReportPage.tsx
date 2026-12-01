@@ -170,12 +170,13 @@ function AttendanceReportPageContent() {
       ) },
     { title: '假期类型', dataIndex: 'leave_type_label', width: 110 },
     { title: '年度', dataIndex: 'year', width: 70 },
-    ...(['granted','used','reserved','remaining'] as const).map((key,i) => ({
-      title:['已发放','已使用','审批中预占','可用余额'][i], key, width:110,
-      render: (_:unknown,r:LeaveQuotaRow) => {
-        const amount = r[(key + '_amount') as 'granted_amount']
-        if (r.balance_unit) return amount == null ? '待核对' : `${amount} ${r.balance_unit === 'hour' ? '小时' : '天'}`
-        return `${r[(key + '_days') as 'granted_days']} 天`
+    ...([
+      ['已发放','granted_amount','granted_days'], ['已使用','used_amount','used_days'],
+      ['审批中预占','reserved_amount','reserved_days'], ['可用余额','remaining_amount','remaining_days'],
+    ] as const).map(([title,field,legacyField]) => ({
+      title, key:field, width:110, render:(_:unknown,r:LeaveQuotaRow) => {
+        if (r.balance_unit) return r[field] == null ? '待核对' : `${r[field]} ${r.balance_unit === 'hour' ? '小时' : '天'}`
+        return `${r[legacyField]} 天`
       },
     })),
     { title: '来源', dataIndex: 'source', width: 110,

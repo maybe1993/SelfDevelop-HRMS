@@ -396,7 +396,11 @@ function OvertimeRulePageContent() {
         destroyOnClose
       >
         <AttendanceCapabilityNotice capabilityKey="overtime" />
-        <Form form={form} layout="vertical">
+        <Form form={form} layout="vertical" onValuesChange={changed => {
+          if (changed.rule_type && changed.rule_type !== 'restday' && form.getFieldValue('pay_mode') === 'compensatory') {
+            form.setFieldValue('pay_mode', undefined)
+          }
+        }}>
           <Tabs
             activeKey={activeTab}
             onChange={setActiveTab}
@@ -458,7 +462,7 @@ function OvertimeRulePageContent() {
                     </Row>
                     <Row gutter={12}>
                       <Col span={6}>
-                        <Form.Item name="pay_mode" label="补偿方式" rules={[{ required: true }]}
+                        <Form.Item name="pay_mode" label="补偿方式" rules={[{ required: true, message: '请选择补偿方式' }]}
                           extra={editing?.pay_mode === 'both' ? '旧规则同时设置了两种补偿。保存前请选定一种。' : '工作日和法定节假日付加班费。休息日可以在加班费和调休中选一种。'}>
                           <Select options={[
                             { value: 'ot_pay', label: '付加班费' },
@@ -467,7 +471,7 @@ function OvertimeRulePageContent() {
                         </Form.Item>
                       </Col>
                       <Col span={4}>
-                        <Form.Item name="ratio" label="加班费倍率" initialValue={1.5} hidden={payMode !== 'ot_pay'}>
+                        <Form.Item name="ratio" label="加班费倍率" extra="按加班归属日采用当日生效的倍率。已锁定工资如需调整，由薪资专员另行办理。" initialValue={1.5} hidden={payMode !== 'ot_pay'}>
                           <InputNumber min={1} max={10} step={0.1} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>

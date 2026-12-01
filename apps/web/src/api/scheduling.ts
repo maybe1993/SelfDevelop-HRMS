@@ -366,8 +366,8 @@ export interface LeaveQuotaRow {
 }
 
 export interface CompCredit {
-  id:number; work_date:string; changed_minutes:number; credited_minutes:number; created_at:string
-  rule_name:string; rule_version:number; effective_minutes:number; compensatory_ratio:string | number
+  id:number; work_date:string; changed_minutes:string; credited_minutes:string; created_at:string
+  rule_name:string | null; rule_version:number | null; effective_minutes:number | null; compensatory_ratio:string | number | null
 }
 export interface QuotaReview {
   quota_id: number; year: number; granted_days: string; used_days: string; reserved_days: string
