@@ -35,7 +35,7 @@ factory = get_sessionmaker()
 
 async def check_database(db):
     row = (await db.execute(text(
-        'SELECT inet_server_addr()::text, (SELECT version_num FROM alembic_version), current_database()'
+        'SELECT host(inet_server_addr()), (SELECT version_num FROM alembic_version), current_database()'
     ))).one()
     assert row[0] in DATA['database_ips'] and row[1] == '0074_payroll_attendance_period' and row[2] == DATA['database_name']
 
