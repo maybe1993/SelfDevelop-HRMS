@@ -34,13 +34,23 @@ CANCELLATION_TARGET_PATTERNS = (
     ('POST', re.compile(r'/api/v1/attendance/overtime-records/[1-9][0-9]*/cancel')),
     ('POST', re.compile(r'/api/v1/attendance/public-outing-records/[1-9][0-9]*/cancel')),
 )
+SIX_SETTINGS_FIXED_TARGETS = {
+    ('POST', '/api/v1/attendance/settings/calendars'),
+    ('POST', '/api/v1/attendance/settings/groups'),
+}
+SIX_SETTINGS_TARGET_PATTERNS = (
+    ('PUT', re.compile(r'/api/v1/attendance/settings/punch-methods/[1-9][0-9]*')),
+    ('PUT', re.compile(r'/api/v1/attendance/settings/groups/[1-9][0-9]*')),
+    ('PUT', re.compile(r'/api/v1/attendance/settings/exempts/[1-9][0-9]*')),
+    ('DELETE', re.compile(r'/api/v1/attendance/settings/exempts/[1-9][0-9]*')),
+)
 
 
 def _supported_target(identity):
     method, path = identity
-    return (identity in TARGETS or identity in P2_FIXED_TARGETS
+    return (identity in TARGETS or identity in P2_FIXED_TARGETS or identity in SIX_SETTINGS_FIXED_TARGETS
             or any(method == expected and pattern.fullmatch(path)
-                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS))
+                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS))
 
 
 def register_trusted_override(client, override):
