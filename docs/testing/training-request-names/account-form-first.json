@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "RESIGN_TRAINING_AND_ACCESS",
+  "candidate": "parallel-payroll-check-d0cf94f-20261201-r63",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_training_request_names.py::test_assigned_reviewer_name_uses_existing_content_permission_without_expanding_employee_scope[assigned-self-scope]"
+    ],
+    [
+      "FAILED",
+      "tests/test_training_request_names.py::test_assigned_reviewer_name_uses_existing_content_permission_without_expanding_employee_scope[approval-content-hidden]"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "2",
+      "failed"
+    ],
+    [
+      "40",
+      "passed"
+    ]
+  ],
+  "log_sha256": "c2da6bbddf7ae9c80bbfdbf9725972f027075616f109931830978eaf6f01a0ef"
+}
