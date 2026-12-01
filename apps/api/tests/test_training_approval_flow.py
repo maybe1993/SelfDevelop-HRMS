@@ -77,7 +77,10 @@ async def test_normal_role_approval_turns_hold_into_one_enrollment(training_flow
     same(await flow_state(s), after)
     own = await s.tf_worker.get('/api/v1/my/training')
     assert own.status_code == 200
-    assert len([row for row in own.json() if row['plan_id'] == s.tf_plans[0]]) == 1
+    confirmed, = reservations(after, iid)
+    matching = [row for row in own.json() if row['enrollment_id'] == confirmed['enrollment_id']]
+    assert len(matching) == 1
+    assert matching[0]['status'] == 'enrolled' and matching[0]['plan_title'] == '培训审批流程合成计划0'
     same(await protected_state(s), original)
 
 
