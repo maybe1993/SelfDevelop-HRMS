@@ -1,3 +1,4 @@
+import { PersonalLeaveSelector } from '../components/PersonalLeaveSelector'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { CompLeaveSelector, MyCompLeaveBalance } from '../components/CompLeaveSelector'
 import { SalaryRateExplanation } from '../components/SalaryRateExplanation'
@@ -230,6 +231,7 @@ function PortalContent() {
   const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
   const [applyForm] = Form.useForm()
   const applyType = Form.useWatch('request_type', applyForm)
+  const catalogKind = Form.useWatch('catalog_kind', {form:applyForm,preserve:true})
   const punchType = Form.useWatch('punch_type', applyForm)
   const makeupHints = useMakeupHints(applyModal && applyType === 'punch_correction')
   const correctingPunch = applyType === 'punch_correction' && (punchType === 'correct_in' || punchType === 'correct_out')
@@ -323,7 +325,7 @@ function PortalContent() {
     if (t === 'salary_adjust') return salaryAdjustmentDetail(values)
     if (t === 'contract') return contractDetail(values)
     if (t === 'leave' || t === 'compensatory') {
-      detail.leave_type = t === 'compensatory' ? String(values.comp_leave_type) : String(values.leave_type ?? 'personal')
+      detail.leave_type = t === 'compensatory' ? String(values.comp_leave_type) : String(values.leave_type)
       detail.start_date = values.leave_start ? String(values.leave_start) : undefined
       detail.end_date = values.leave_end ? String(values.leave_end) : undefined
       // 请假天数由服务器按假别和排班计算，前端不再手工指定。
@@ -1134,20 +1136,11 @@ function PortalContent() {
                 </Form.Item>
               </>
               if (t === 'leave' || t === 'compensatory') {
-                const comp = t === 'compensatory'
+                const shortcut = t === 'compensatory'
+                const comp = shortcut || catalogKind === 'compensatory'
                 return (
                   <>
-                    {comp ? <CompLeaveSelector /> : <Form.Item name="leave_type" label="假别" initialValue="personal">
-                      <Select options={[
-                        { value: 'sick', label: '病假' },
-                        { value: 'personal', label: '事假' },
-                        { value: 'annual', label: '年假' },
-                        { value: 'marriage', label: '婚假' },
-                        { value: 'maternity', label: '产假' },
-                        { value: 'paternity', label: '陪产假' },
-                        { value: 'bereavement', label: '丧假' },
-                      ]} />
-                    </Form.Item>}
+                    {shortcut ? <CompLeaveSelector /> : <PersonalLeaveSelector />}
                     <Space size={12}>
                       <Form.Item name="leave_start" label="开始日期" rules={[{ required: true, message: '请填写开始日期' }]}>
                         <Input type="date" />

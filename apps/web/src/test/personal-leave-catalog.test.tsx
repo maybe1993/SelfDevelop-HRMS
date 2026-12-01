@@ -1,0 +1,44 @@
+import { App, ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api } from '../api/client'
+import { portalApi, type PersonalLeaveType } from '../api/portal'
+import PortalPage from '../pages/PortalPage'
+
+configure({asyncUtilTimeout:90000})
+const kind:PersonalLeaveType={key:'study_leave',name:'学习假',special_kind:'normal',balance_unit:'hour',
+ balance_step:'0.5',allow_overdraft:false,overdraft_limit:0,balance_state:'available',remaining_amount:12}
+beforeEach(()=>{
+ vi.spyOn(api,'get').mockImplementation(async path=>path.includes('/attendance/summary') ? {summary:{},days:[]} as never :
+   path.includes('/my/requests/page?') ? {total:0,items:[],page:1,page_size:50} as never : path.includes('/capabilities') ? {items:[]} as never : [] as never)
+ vi.spyOn(portalApi,'createRequest').mockResolvedValue({instance_id:32,status:'pending',message:'已提交'})
+})
+afterEach(()=>{cleanup();vi.restoreAllMocks()})
+const fill=(name:string,value:string)=>fireEvent.change(screen.getByLabelText(name),{target:{value}})
+async function choose(label:string,text:string){
+ const el=await screen.findByRole('combobox',{name:label})
+ fireEvent.mouseDown(el.closest('.ant-select')!.querySelector('.ant-select-selector')!)
+ fireEvent.click(await screen.findByText(text,{selector:'.ant-select-item-option-content'}))
+}
+async function open(){
+ render(<ConfigProvider locale={zhCN}><App><PortalPage user={{user_id:7,employee_id:9,username:'员工',roles:['staff'],permissions:['portal:access']}}/></App></ConfigProvider>)
+ fireEvent.click(await screen.findByRole('button',{name:/发起申请/})); await choose('类型','请假');fill('标题','申请半天学习假')
+}
+it('普通员工可申请公司自定假别，并按选择的起始日期查看本人额度',async()=>{
+ vi.spyOn(portalApi,'leaveTypes').mockImplementation(async date=>({on_date:date??'2026-12-01',items:[{...kind,remaining_amount:date?'8.00':'12.00'}],note:null}))
+ await open();await choose('假别','学习假');await screen.findByText('2026 年度可用余额：12.00 小时')
+ fill('开始日期','2027-01-08');fill('结束日期','2027-01-08')
+ await screen.findByText('2027 年度可用余额：8.00 小时');fireEvent.click(screen.getByRole('button',{name:/^提\s*交$/}))
+ await waitFor(()=>expect(portalApi.createRequest).toHaveBeenCalledWith(expect.objectContaining({request_type:'leave',detail:{
+   leave_type:'study_leave',start_date:'2027-01-08',end_date:'2027-01-08'}})))
+})
+it('从普通请假选择调休也须填真实起止时刻，没有额度的假别给出原因',async()=>{
+ vi.spyOn(portalApi,'leaveTypes').mockImplementation(async date=>({on_date:date??'2026-12-01',items:[
+   {...kind,balance_state:'not_granted',remaining_amount:null},{...kind,key:'rest_earned',name:'调休假',special_kind:'compensatory'}],note:null}))
+ await open();await choose('假别','学习假');await screen.findByText('该年度还没有可用额度，请联系人事核对。')
+ await choose('假别','调休假');fill('开始日期','2027-01-08');fill('结束日期','2027-01-08')
+ await screen.findByText('2027-01-08 可用调休余额（含历年未到期部分）：12 小时')
+ fireEvent.click(screen.getByRole('button',{name:/^提\s*交$/}));await screen.findByText('请填写调休开始时间')
+ expect(portalApi.createRequest).not.toHaveBeenCalled()
+})

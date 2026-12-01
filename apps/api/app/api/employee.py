@@ -317,9 +317,8 @@ REQUEST_TYPE_TO_BUSINESS = {
 
 @router.get('/comp-leave-types')
 async def my_comp_leave_types(db: DbSession, principal: CurrentPrincipal, on_date: date | None = None):
-    from decimal import Decimal
     from zoneinfo import ZoneInfo
-    from app.services.comp_leave_usage import usable_at
+    from app.services.personal_leave_types import personal_comp_balance
     employee = await _require_employee(db, principal)
     day = on_date or datetime.now(ZoneInfo('Asia/Shanghai')).date()
     from app.services.comp_credit import active_type
@@ -329,18 +328,20 @@ async def my_comp_leave_types(db: DbSession, principal: CurrentPrincipal, on_dat
         raise ApiError('COMP_LEAVE_TYPE_CONFLICT', str(exc), status=409) from None
     if kind is None:
         return {'on_date': day, 'items': []}
-    from app.services.leave_balance_settings import settings
     from app.services.leave_usage import LeaveUsageError
     try:
-        minutes = await usable_at(db, employee.id, kind, day)
+        balance = await personal_comp_balance(db, employee.id, kind, day)
     except LeaveUsageError as exc:
         raise ApiError('COMP_LEAVE_BALANCE_REVIEW', str(exc), status=409) from None
-    config = settings(kind)
-    factor = Decimal(60) if config['balance_unit'] == 'hour' else Decimal(480)
-    return {'on_date': day, 'items': [dict(id=kind.id, key=kind.key, name=kind.name,
-            **config,
-            remaining_amount=str((minutes/factor).quantize(Decimal('.000001'))))]}
+    return {'on_date': day, 'items': [dict(id=kind.id, key=kind.key, name=kind.name, **balance)]}
 
+
+@router.get('/leave-types')
+async def my_leave_types(db: DbSession, principal: CurrentPrincipal, on_date: date | None = None):
+    from zoneinfo import ZoneInfo
+    from app.services.personal_leave_types import catalog
+    employee = await _require_employee(db, principal)
+    return await catalog(db, employee.id, on_date or datetime.now(ZoneInfo('Asia/Shanghai')).date())
 
 
 @router.get('/salary-adjust-basis')

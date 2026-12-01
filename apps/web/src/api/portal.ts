@@ -167,7 +167,13 @@ export interface CompLeaveInfo {
   id:number; key:string; name:string; balance_unit?:'hour'|'day'; balance_step?: string | number | null
   remaining_amount?: string | number | null; allow_overdraft?:boolean; overdraft_limit?: string | number | null
 }
+export interface PersonalLeaveType {
+  key:string; name:string; special_kind:'normal'|'compensatory'; balance_unit:'hour'|'day'
+  balance_step:string|number|null; allow_overdraft:boolean; overdraft_limit:string|number
+  balance_state:'available'|'unlimited'|'review'|'not_granted'; remaining_amount:string|number|null
+}
 export const portalApi = {
+  leaveTypes:(onDate?:string)=>api.get<{on_date:string;items:PersonalLeaveType[];note:string|null}>('/v1/my/leave-types'+(onDate?'?'+new URLSearchParams({on_date:onDate}):'')),
   compLeaveTypes: (onDate?: string) => api.get<{on_date:string;items:CompLeaveInfo[]}>('/v1/my/comp-leave-types' + (onDate ? '?' + new URLSearchParams({on_date:onDate}) : '')),
   insurance: (period: string) => api.get<MyInsurance>('/v1/my/insurance-coverage?effective_month=' + encodeURIComponent(period)),
   salaryAdjustmentBasis: (date: string) => api.get<SalaryAdjustmentBasis>(

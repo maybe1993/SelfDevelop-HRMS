@@ -60,6 +60,12 @@ def manages_quota(leave_type):
             or leave_type.annual_quota is not None)
 
 
+def supports_personal_application(kind):
+    return (kind.status == 'active' and not kind.is_public_rest and kind.special_kind in ('normal', 'compensatory')
+            and not kind.require_proof and kind.gender_limit == 'none'
+            and (kind.special_kind == 'compensatory' or not kind.expiry_months))
+
+
 async def calculate(db,employee_id,detail):
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==detail['leave_type']).with_for_update())).scalar_one_or_none()
     if lt is None or lt.status!='active' or lt.is_public_rest:raise LeaveUsageError('该假别不存在、已停用或属于排班公休，请核对')
@@ -72,7 +78,7 @@ async def calculate(db,employee_id,detail):
             raise LeaveUsageError(str(exc)) from None
         if available is None or lt.id != available.id:
             raise LeaveUsageError('请先核对公司当前启用的调休假别。')
-    if lt.special_kind not in ('normal','compensatory') or lt.require_proof or lt.gender_limit!='none' or (lt.expiry_months and not comp):
+    if not supports_personal_application(lt):
         raise LeaveUsageError('该假别还需要证明、人员限制、到期规则或调休来源核对，暂不能自动处理')
     shifts={}
     if lt.count_mode=='workday':
