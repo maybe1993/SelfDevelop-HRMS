@@ -1046,7 +1046,11 @@ async def resubmit_request(
             rule = cur.get("approver_rule") or {}
             assignees = await approval_runtime.resolve_assignees(
                 db, rule, variables.get("applicant_employee_id"))
-            assignees = [a for a in assignees if a] or [inst.applicant_id]
+            assignees = [a for a in assignees if a]
+            if inst.business_type == 'salary_adjust' and not assignees:
+                raise ApiError('SALARY_APPROVER_REQUIRED', '原审批节点现在没有指定经办，请联系 HR 核对审批安排。', status=409)
+            if not assignees:
+                assignees = [inst.applicant_id]
             for a in assignees:
                 db.add(FlowNodeInstance(
                     instance_id=inst.id, node_key=inst.current_node_key,
