@@ -1,0 +1,68 @@
+{
+  "kind": "STATIC_BASELINE_PREPARATION_ONLY",
+  "base_commit": "ae16fe153428ad90834746a7e11593b09f09690e",
+  "local_or_server_tests_run": false,
+  "prepared_items": {
+    "attendance_input_advisory": 24,
+    "database_maintenance_table_share": 2
+  },
+  "new_test_sources": [
+    {
+      "path": "apps/api/tests/test_day_period_waiting_access.py",
+      "sha256": "2162efcfaec4a07f7b1a796a8b345a4a676c2367533c4c32577b15831e022226"
+    },
+    {
+      "path": "apps/api/tests/test_day_period_maintenance_waiting_access.py",
+      "sha256": "abcfa64cebdc1d4b67d608f15e6f37c3e998136473f3262945d4431c8001b40e"
+    }
+  ],
+  "protected_sources": [
+    {
+      "path": "apps/api/tests/test_hs02_sessions.py",
+      "sha256": "84e9b27f05556cd59f4465323db4a0977a26a56b2fa64c63eb5d435a2594680c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_payroll_transactions.py",
+      "sha256": "12ec06a56d69e1075bdd6bec7e5b1b02dfbcf94191e64e2e529d4868c1bb5256",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_training_write_access.py",
+      "sha256": "2e0901214094a822043e755f7a04a0599dd6a1af13512c0f71432bb4c1278b21",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/rbac_client.py",
+      "sha256": "42f778a2720ee0fe101722011be32b7413d3fa07046d229fa8ab14ababd30f23",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/trusted_attendance_client.py",
+      "sha256": "188a4cff0cb0f70f1d6665e63684beb6263f5a120a7fe991a6cf96a939402456",
+      "byte_identical_to_base": true
+    }
+  ],
+  "all_api_sources_byte_identical_to_base": true,
+  "protected_model_count": 25,
+  "operations": [
+    "day_save",
+    "day_enable",
+    "day_stop",
+    "period_lock",
+    "period_unlock",
+    "holidays"
+  ],
+  "access_changes": [
+    "none",
+    "permission",
+    "scope",
+    "disabled"
+  ],
+  "static_parameter_counts_confirmed": true,
+  "limitations": [
+    "只有静态语法、参数数量和来源保持检查；尚无本批运行结果",
+    "24项普通业务闸与2项目标表维护INSERT等待必须分别统计",
+    "工资锁定和个税样本由既有真实夹具及正常接口准备，准备错误与应用断言失败分开记录"
+  ]
+}
