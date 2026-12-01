@@ -1,3 +1,4 @@
+import { PayrollAttendanceReview } from '../components/PayrollAttendanceReview'
 import { LeaveRequestProof } from '../components/LeaveRequestProof'
 import { PersonalLeaveSelector } from '../components/PersonalLeaveSelector'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
@@ -170,6 +171,7 @@ function PortalContent() {
   const [personnelRequest, setPersonnelRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
+  const [reviewPayrollMonth, setReviewPayrollMonth] = useState(false)
   const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
   const [att, setAtt] = useState<MyAttendanceSummary | null>(null)
   const [todos, setTodos] = useState<TodoItem[]>([])
@@ -837,6 +839,8 @@ function PortalContent() {
                   />
                 }
               >
+                <Button style={{ marginBottom: 12 }} onClick={() => setReviewPayrollMonth(true)}>按工资月份查看考勤</Button>
+                {reviewPayrollMonth && tab === 'attendance' && <PayrollAttendanceReview own initialMonth={period} close={() => setReviewPayrollMonth(false)} />}
                 <Table rowKey="work_date" size="small" columns={attColumns}
                        dataSource={att?.days ?? []} pagination={false} />
               </Card>

@@ -345,3 +345,6 @@ app.include_router(leave_proofs_router)
 
 from app.api.payroll_attendance_periods import router as payroll_attendance_periods_router
 app.include_router(payroll_attendance_periods_router)
+
+from app.api.payroll_attendance_report import router as payroll_attendance_report_router
+app.include_router(payroll_attendance_report_router)

@@ -1,3 +1,5 @@
+import { PayrollAttendanceReview } from '../components/PayrollAttendanceReview'
+import { canAccess } from '../utils/role-access'
 import { CompCreditHistory } from '../components/CompCreditHistory'
 import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceAccess } from '../components/AttendanceAccess'
 /**
@@ -42,10 +44,11 @@ const QUOTA_SOURCE: Record<string, { text: string; color: string }> = {
 }
 
 export default function AttendanceReportPage({ user }: { user?: CurrentUser | null }) {
-  return <AttendanceAccessProvider user={user}><AttendanceReportPageContent /></AttendanceAccessProvider>
+  return <AttendanceAccessProvider user={user}><AttendanceReportPageContent canReadPeriod={canAccess(user, 'attendance:read')} /></AttendanceAccessProvider>
 }
 
-function AttendanceReportPageContent() {
+function AttendanceReportPageContent({ canReadPeriod }: { canReadPeriod: boolean }) {
+  const [reviewPeriod, setReviewPeriod] = useState(false)
   const access = useAttendanceAccess()
   const canReview = access.can('quotaReview')
   const active = useRef(true)
@@ -197,6 +200,7 @@ function AttendanceReportPageContent() {
 
   return (
     <div style={{ padding: 24 }}>
+      {canReadPeriod && reviewPeriod && <PayrollAttendanceReview initialMonth={period} close={() => setReviewPeriod(false)} />}
       {credits && <CompCreditHistory key={credits.id} id={credits.id} label={`${credits.employee_name ?? credits.employee_id} · ${credits.year}年 · ${credits.leave_type_label}`} close={()=>setCredits(null)} />}
       {canReview && review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
       <PageHeader
@@ -258,6 +262,7 @@ function AttendanceReportPageContent() {
             按司龄计算年假额度
           </AttendanceWriteButton>
         )}
+        {view === 'monthly' && canReadPeriod && <Button onClick={() => setReviewPeriod(true)}>按工资月份核对考勤</Button>}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
       {view === 'quota' && <Text type="secondary" style={{ display:'block', marginBottom:16 }}>调休按加班转入的年度分开列出。该年度可用余额已扣除用过、审批中预占和已过期的部分。</Text>}
