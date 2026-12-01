@@ -799,10 +799,10 @@ async def update_contract(
 
     new_start = payload.start_date or c.start_date
     new_end = payload.end_date if payload.end_date is not None else c.end_date
-    if payload.end_date is not None and new_end < new_start:
+    if (payload.start_date is not None or payload.end_date is not None) and new_end is not None and new_end < new_start:
         raise NotFound("合同到期日不能早于起始日")
     if c.terminated and (payload.start_date or payload.end_date):
-        raise NotFound("合同已解除，不能修改期限。如需更正请先恢复（terminated=false）。")
+        raise NotFound("这份合同已解除，无法更改起止日期。请核对合同编号。")
 
     for field_name in (
         "contract_type", "contract_category", "signed_date",
