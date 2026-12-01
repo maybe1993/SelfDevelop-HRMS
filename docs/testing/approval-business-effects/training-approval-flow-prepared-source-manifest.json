@@ -1,0 +1,51 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "b64aec9d1dce805b91bb1857614748ecd1a2d0fa",
+  "production_commits": [
+    "191116f40c1e76bf5226da8f14394986ee0a282f",
+    "0989a812667264e92e608dd7ac51a8ed241447d4"
+  ],
+  "service_dependencies": [
+    "0060_training_reservations",
+    "69b04da",
+    "08a5c33",
+    "后续旧计划编号范围校验",
+    "共用业务类型中文提示：培训报名"
+  ],
+  "prepared_normal_flow_cases": 23,
+  "special_session_wait_tests_included": false,
+  "explicit_fixtures": [
+    "accounts",
+    "training_writer",
+    "payroll_transactions",
+    "training_flow_case"
+  ],
+  "static_checks": [
+    "Python AST语法解析（未导入应用）",
+    "仅指定申请/审批函数改动",
+    "git diff --check"
+  ],
+  "not_performed": [
+    "本地测试/收集/服务/应用导入",
+    "服务器运行",
+    "Safari"
+  ],
+  "files": [
+    {
+      "path": "apps/api/tests/test_training_approval_flow.py",
+      "sha256": "9f42810dc0b8a37da82f599bf07b8a740517ae8068c4247371d2e76efd2c29f8"
+    },
+    {
+      "path": "apps/api/tests/training_approval_fixtures.py",
+      "sha256": "aced3de17be2cd5955680bf07f5f0202a09788bc9d2372bb599ca700a99c3d67"
+    },
+    {
+      "path": "docs/design/training-approval-flow-2026-12-01.md",
+      "sha256": "9c04f7d7a4b80471bb1be8d708714b9afa87f52d8745d129e63da895ba86d893"
+    },
+    {
+      "path": "docs/testing/approval-business-effects/training-approval-flow-prepared-2026-12-01.md",
+      "sha256": "696d3101005044feee0d9fd5732f1eda120b612acb4e17678ee168076ebf486f"
+    }
+  ]
+}
