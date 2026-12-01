@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "HR_LEAVE_EMPLOYEE_PROOF_AND_ROLE_WORKFLOWS",
+  "candidate": "parallel-payroll-web-c456eac-20261201-hr-leave-proof-r5",
+  "completed_files": {
+    "src/test/hr-leave-employee-options.test.tsx": 6,
+    "src/test/schedule-employee-candidates.test.tsx": 7,
+    "src/test/personal-leave-catalog.test.tsx": 3,
+    "src/test/compensatory-leave-portal.test.tsx": 3,
+    "src/test/leave-create-permission.test.tsx": 9,
+    "src/test/leave-proof-review.test.tsx": 4,
+    "src/test/user-text.test.ts": 5
+  },
+  "total_tests": 37,
+  "builder_image": "sha256:bc509dba48236beaf34de3138ba58061f46886f25464bc36647ddf7d84e6e27d",
+  "runtime_image": "sha256:9d1b1ae0fb50ae8c98a09e2d38829c696eda60bb394173bd3c1aada34fb257ed",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-C3Eyl6_Y.js": "df5b3e497c289354e751e2ddeee2b9814b530b83e2651715e448b80ff7b5a45e",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "0b0af09603c81ec5982beaf3c16f4ca4e4ba5424b1f6baf0e206d17ad4397ebf"
+  },
+  "source_files": 844,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
