@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AttendanceRecordsPage from '../pages/AttendanceRecordsPage'
-import { schedulingApi, type RecordRow } from '../api/scheduling'
-// 页面测试只核对请求与数据绑定；AntD真实翻页另用Safari实操。
+import { schedulingApi, type RecordDetail, type RecordRow } from '../api/scheduling'
+// 页面测试核对请求、数据绑定和详情说明；AntD真实翻页另用Safari实操。
 vi.mock('antd', async () => {
  const actual = await vi.importActual<typeof import('antd')>('antd')
  return { ...actual, Table: (p: { dataSource: { id: number }[]; pagination: false | { current?: number; onChange?: (p: number) => void }; columns?: { key?: string; render?: (value: unknown, row: RecordRow) => ReactNode }[] }) => <div>
@@ -72,16 +72,78 @@ it.each(['success','failure'])('翻页后旧详情%s不打开抽屉或清除新�
 })
 
 const special = (page: number) => ({ total: 501, items: Array.from({ length: Math.max(0, Math.min(100, 501 - (page - 1) * 100)) }, (_, i) => ({ id: (page - 1) * 100 + i + 1 })) })
+const publicDetail = (record: Partial<RecordDetail['record']> = {}): RecordDetail => ({ record: {
+ id:1,employee_id:1,employee_name:'合成员工',employee_no:'COPY01',department_name:null,
+ work_date:'2026-11-02',shift_name:'白班',standard_minutes:480,actual_minutes:40,
+ workday_ot_minutes:0,restday_ot_minutes:0,holiday_ot_minutes:0,late_minutes:0,
+ early_leave_minutes:0,leave_minutes:0,is_absent:false,is_missing_punch:true,exceptions:'missing_punch',
+ needs_recalculation:false,outing_minutes:90,trip_minutes:30,
+ attendance_result:{processing_kind:'public',standard_minutes:480,actual_minutes:60,late_minutes:0,
+  early_leave_minutes:0,leave_minutes:0,is_absent:false,is_missing_punch:true,exceptions:'missing_punch',
+  is_full_attendance:false,unproved_minutes:420},
+ public_basis:{execution_name:'合成公出核对',execution_version_id:7,day:{coverage:{public_minutes:60,punch_public_overlap_minutes:20}}},
+ punch_selection_basis:[{side:'punch_out',expected_minute:1080,selected_minute:1080,source:'csv',record_id:1}],
+ ...record,
+},punches:[],leaves:[],specials:[] })
 it('公出详情说明采用的方案和重复时间，打卡来源使用中文',async()=>{
- vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue({record:{
-  id:1,employee_name:'合成员工',work_date:'2026-11-02',standard_minutes:480,actual_minutes:60,
-  public_basis:{execution_name:'合成公出核对',execution_version_id:7,day:{coverage:{public_minutes:60,punch_public_overlap_minutes:20}}},
-  punch_selection_basis:[{side:'punch_out',expected_minute:1080,selected_minute:1080,source:'csv'}],
- },punches:[],leaves:[]} as unknown as Awaited<ReturnType<typeof schedulingApi.recordDetail>>)
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail())
  open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
  await screen.findByText(/合成公出核对（方案编号7）/)
  expect(screen.getByText(/公出有效覆盖60分钟，与打卡重复20分钟，重复部分只计一次/)).toBeInTheDocument()
  expect(screen.getByText(/下班应打 18:00，采用 18:00（表格导入）/)).toBeInTheDocument()
+ expect(screen.getByText(/已按公出有效覆盖计入当天出勤/)).toBeInTheDocument()
+ expect(screen.getByText(/90分钟（单列统计）/)).toBeInTheDocument()
+ expect(screen.getByText(/30分钟（单列统计）/)).toBeInTheDocument()
+ expect(screen.getByText('未达到排班全勤')).toBeInTheDocument()
+ expect(screen.queryByText(/尚未并入出勤与工资/)).not.toBeInTheDocument()
+})
+it('旧单列分钟没有公出结果时，不说已经计入出勤',async()=>{
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail({public_basis:null,attendance_result:null}))
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
+ await screen.findByText('本页没有公出出勤处理依据；单列分钟只供统计，是否计入出勤请核对当天方案。')
+ expect(screen.getByText(/90分钟（单列统计）/)).toBeInTheDocument()
+ expect(screen.queryByText(/已按公出有效覆盖计入当天出勤/)).not.toBeInTheDocument()
+})
+it('待重算的旧公出结果不能继续显示已经采用，原统计仍供核对',async()=>{
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail({needs_recalculation:true}))
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
+ await screen.findByText('当天考勤需要重算，公出是否计入出勤请在重算后核对。')
+ expect(screen.getByText(/待重算（原统计90分钟）/)).toBeInTheDocument()
+ expect(screen.queryByText(/已按公出有效覆盖计入当天出勤/)).not.toBeInTheDocument()
+ expect(screen.queryByText(/公出有效覆盖60分钟/)).not.toBeInTheDocument()
+})
+it.each([
+ ['缺少处理结果',{attendance_result:null}],
+ ['只有豁免结果',{attendance_result:{...publicDetail().record.attendance_result!,processing_kind:undefined}}],
+ ['缺少公出依据',{public_basis:null}],
+ ['依据缺少时段',{public_basis:{execution_name:'合成公出核对',execution_version_id:7,day:{}}}],
+ ['重复时长超过公出时长',{public_basis:{execution_name:'合成公出核对',execution_version_id:7,day:{coverage:{public_minutes:60,punch_public_overlap_minutes:61}}}}],
+] as const)('公出%s时说明待核对，不把单列分钟当作出勤',async(_,record)=>{
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail(record as unknown as Partial<RecordDetail['record']>))
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
+ await screen.findByText('公出出勤依据不完整，暂不能确认是否计入出勤。请联系HR核对方案和来源。')
+ expect(screen.getByText(/90分钟（单列统计）/)).toBeInTheDocument()
+ expect(screen.queryByText(/已按公出有效覆盖计入当天出勤/)).not.toBeInTheDocument()
+})
+it('未提供是否需重算的状态时，不自行确认公出结果仍有效',async()=>{
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail({needs_recalculation:undefined}))
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
+ await screen.findByText('公出出勤状态待核对，请联系HR核对当天方案和计算结果。')
+ expect(screen.queryByText(/已按公出有效覆盖计入当天出勤/)).not.toBeInTheDocument()
+})
+it('锁定后的公出依据说明核定结果，不冒称工资已发放',async()=>{
+ const d=publicDetail();d.record.attendance_result={...d.record.attendance_result!,processing_kind:'closing',absent_minutes:420}
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(d)
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
+ await screen.findByText(/锁定时已按公出有效覆盖核定出勤/)
+ expect(screen.getByText('锁定时核定结果')).toBeInTheDocument()
+ expect(screen.getByText('420 分钟（只计算仍无出勤依据的时间）')).toBeInTheDocument()
+ expect(screen.queryByText(/工资已发放/)).not.toBeInTheDocument()
+})
+it.each(['外出','出差'])('%s列表说明以当天方案和结果核对，不再说公出一律不影响考勤',async label=>{
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText(label))
+ await screen.findByText('外出、出差保留原申请和批准记录。是否计入出勤、是否仍缺卡，请查看当天日报采用的方案和处理结果；单列分钟不能直接作为出勤分钟。')
+ expect(screen.queryByText(/不会自动补卡、消除异常或产生工资/)).not.toBeInTheDocument()
 })
 it.each([['加班','overtime'],['出差','business_trip'],['外出','outing']])('专项%s可读取第501条，筛选保留类型并回首页', async (label,kind) => {
  vi.mocked(schedulingApi.specialRecords).mockImplementation(async qs => special(Number(new URLSearchParams(qs).get('page'))) as Awaited<ReturnType<typeof schedulingApi.specialRecords>>)
