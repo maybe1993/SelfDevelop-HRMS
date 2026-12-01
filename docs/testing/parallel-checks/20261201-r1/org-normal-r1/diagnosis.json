@@ -1,0 +1,16 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "AUTHORIZED_DEPARTMENT_BASELINE_TEST_CLEANUP_DIAGNOSIS",
+  "passed_count": [
+    3
+  ],
+  "teardown_errors": [
+    "test_department_and_children_role_can_transfer_from_parent_to_child[self] _"
+  ],
+  "foreign_key_constraints": [
+    "fk_department_parent_id_department",
+    "fk_employee_department_id_department"
+  ],
+  "no_application_change": true,
+  "original_failure_preserved": true
+}

@@ -1,0 +1,63 @@
+{
+  "status": "REPRODUCED",
+  "scope": "ATTENDANCE_SCHEDULE_CALCULATE_REPORT_SOURCES_AND_EMPLOYEE_WAIT_BASELINE",
+  "base_candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    7
+  ],
+  "cases": {
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[none-assign-sources]": "PASSED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[none-cycle-sources]": "PASSED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[none-clear-sources]": "PASSED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[none-calculate-sources]": "PASSED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[none-report-sources]": "PASSED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[none-calculate-employee]": "PASSED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[none-report-employee]": "PASSED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-assign-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-cycle-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-clear-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-calculate-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-report-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-calculate-employee]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-report-employee]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-assign-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-cycle-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-clear-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-calculate-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-report-sources]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-calculate-employee]": "FAILED",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-report-employee]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-assign-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-cycle-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-clear-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-calculate-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-report-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-calculate-employee]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[permission-report-employee]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-assign-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-cycle-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-clear-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-calculate-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-report-sources]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-calculate-employee]",
+    "tests/test_attendance_waiting_access.py::test_attendance_management_rechecks_real_login_after_wait[scope-report-employee]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_attendance_waiting_access.py": "f9f71f01910edfda4c54a3e3e07a61c373ce60258c7cbd5f71ab0c0f5feb7622"
+  },
+  "existing_source_count": 602,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "77a8ff6e48ce71eebb00c3724803c427d6caedef1de8f46ac72192654061ab41"
+}

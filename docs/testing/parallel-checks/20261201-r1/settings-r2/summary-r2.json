@@ -1,0 +1,73 @@
+{
+  "status": "REPRODUCED",
+  "scope": "SETTINGS_SHIFT_REAL_TARGET_AND_SOURCE_WAIT_ACCESS_BASELINE",
+  "base_candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    12
+  ],
+  "cases": {
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_time-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_time-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_name-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_name-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_disable-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_disable-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_enable-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_enable-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[calendar_default-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[calendar_default-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_update-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_update-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_lock-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_lock-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_unlock-target-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_unlock-target-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_create-sources-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_create-sources-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_time-sources-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_time-sources-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-sources-none]": "PASSED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-sources-permission]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-target-scope]": "FAILED",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_update-target-scope]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_time-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_name-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_disable-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_enable-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[calendar_default-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_update-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_lock-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_unlock-target-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_create-sources-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[shift_time-sources-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-sources-permission]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[makeup_scope-target-scope]",
+    "tests/test_attendance_settings_shift_waiting_access.py::test_settings_and_shift_writes_recheck_after_real_wait[period_update-target-scope]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_attendance_settings_shift_waiting_access.py": "f87b5eb2580c5d5f2c1caf732553176e21f1c7fb7a00b8a1c274b514bebccaab"
+  },
+  "existing_source_count": 602,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "823ffa9cab53a2340c892d34265a110f311db10b9296f4842c2dee534e4df272",
+  "normal_cases_passed": 12,
+  "permission_or_scope_cases_failed": 14,
+  "classification": "EXPLICIT_OPERATION_STAGE_CHANGE_SUFFIX",
+  "original_summary_sha256": "2e91a14c2faecdc63e883f776c468b0af9f280d5956594636f923fc48f19180c",
+  "business_tests_not_rerun": true
+}

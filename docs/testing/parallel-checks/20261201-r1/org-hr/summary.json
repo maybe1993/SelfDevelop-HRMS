@@ -1,0 +1,73 @@
+{
+  "status": "REPRODUCED",
+  "scope": "ORG_HR_NINE_ENTRY_REAL_WAIT_FUNCTION_AND_SCOPE_BASELINE",
+  "base_candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    9
+  ],
+  "cases": {
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-department_create]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-department_update]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-position_create]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-employee_create]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-profile_update]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-employee_transfer]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-contract_create]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-contract_renew]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[none-contract_terminate]": "PASSED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-department_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-department_update]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-position_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-employee_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-profile_update]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-employee_transfer]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-contract_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-contract_renew]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-contract_terminate]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-department_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-department_update]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-position_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-employee_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-profile_update]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-employee_transfer]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-contract_create]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-contract_renew]": "FAILED",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-contract_terminate]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-department_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-department_update]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-position_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-employee_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-profile_update]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-employee_transfer]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-contract_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-contract_renew]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[permission-contract_terminate]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-department_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-department_update]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-position_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-employee_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-profile_update]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-employee_transfer]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-contract_create]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-contract_renew]",
+    "tests/test_org_hr_remaining_waiting_access.py::test_org_hr_remaining_writes_recheck_after_database_wait[scope-contract_terminate]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_org_hr_remaining_waiting_access.py": "2fda0447958ad9a990a3a0af7c9768ab2e5f7789e5164a90fb373e53a101566a"
+  },
+  "existing_source_count": 602,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "19f4ebeddfa489946cccfeff8afb9ea66f64c1ee4fbb9fcf9cb75891a443b0e8"
+}

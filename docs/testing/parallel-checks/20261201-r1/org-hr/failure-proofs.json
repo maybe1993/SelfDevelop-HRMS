@@ -1,0 +1,132 @@
+{
+  "status": "REPRODUCED",
+  "source": "ORIGINAL_FAILED_TEST_LOG",
+  "failure_proofs": [
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "department_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "department_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "position_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "employee_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "profile_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "employee_transfer",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "contract_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "contract_renew",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "contract_terminate",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "department_create",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "department_update",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "position_create",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "employee_create",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "profile_update",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "employee_transfer",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "contract_create",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "contract_renew",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ORG_HR_WAIT_ACCESS",
+      "operation": "contract_terminate",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ]
+}
