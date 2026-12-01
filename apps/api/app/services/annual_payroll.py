@@ -35,6 +35,8 @@ def checked_opening(value,year,employee_id=None):
         paid=Decimal(paid);_amount(paid,'已发年度款')
         if paid!=q2(paid):raise ValueError()
     except (ValueError,TypeError,ArithmeticError):raise AnnualPaymentError('请填写核对到分的已发年度款') from None
+    if through==f'{year-1}-12' and paid>0:
+        raise AnnualPaymentError('接续到上年12月时，本年已发年度款请填写0；上年的待扣款仍可保留。')
     rows=value['pending_deductions']
     if not isinstance(rows,list) or len(rows)>2000:raise AnnualPaymentError('待扣款清单无效或超过2000条，请先核对')
     normalized=[]
