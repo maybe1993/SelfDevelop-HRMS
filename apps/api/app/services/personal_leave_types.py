@@ -28,6 +28,8 @@ async def catalog(db, employee_id, day):
         LeaveType.is_public_rest.is_(False)).order_by(LeaveType.id))).all()
     quotas = {row.leave_type:row for row in (await db.scalars(select(LeaveQuota).where(
         LeaveQuota.employee_id == employee_id, LeaveQuota.year == day.year))).all()}
+    previously_granted = set(await db.scalars(select(LeaveQuota.leave_type).where(
+        LeaveQuota.employee_id == employee_id, LeaveQuota.year != day.year).distinct()))
     note = None
     try:
         comp = await active_type(db)
@@ -56,7 +58,7 @@ async def catalog(db, employee_id, day):
                     item.update(remaining_amount=None, balance_state='review')
             elif kind.allow_overdraft:
                 item.update(remaining_amount='0', balance_state='available')
-            elif manages_quota(kind):
+            elif manages_quota(kind) or kind.key in previously_granted:
                 item.update(remaining_amount=None, balance_state='not_granted')
             else:
                 item.update(remaining_amount=None, balance_state='unlimited')
