@@ -1,3 +1,4 @@
+import { SalaryAdjustmentFields, SalaryAdjustmentResult, salaryAdjustmentDetail } from '../components/SalaryAdjustmentRequest'
 import { ContractRequestFields, contractDetail } from '../components/ContractRequestFields'
 import { ContractRequestResult } from '../components/ContractRequestResult'
 import { useCurrentPage } from '../utils/use-current-page'
@@ -157,6 +158,7 @@ export default function PortalPage({ user }: { user?: CurrentUser | null }) {
 function PortalContent() {
   const isCurrentPage = useCurrentPage()
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
+  const [salaryRequest, setSalaryRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [contractRequest, setContractRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [personnelRequest, setPersonnelRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
@@ -339,6 +341,7 @@ function PortalContent() {
     const t = String(values.request_type)
     const detail: Record<string, unknown> = {}
     if (values.detail) detail.note = String(values.detail)
+    if (t === 'salary_adjust') return salaryAdjustmentDetail(values)
     if (t === 'contract') return contractDetail(values)
     if (t === 'leave') {
       detail.leave_type = String(values.leave_type ?? 'personal')
@@ -581,6 +584,7 @@ function PortalContent() {
   }
 
   const resubmitReq = (r: MyRequest) => {
+    if (r.business_type === 'salary_adjust') { setSalaryRequest({ id: r.instance_id, edit: true }); return }
     if (r.business_type === 'contract') { setContractRequest({ id: r.instance_id, edit: true }); return }
     if (['regular', 'transfer', 'resign'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
     if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
@@ -628,6 +632,7 @@ function PortalContent() {
       render: (_, r) => (
         <Space size={0}>
           {['regular', 'transfer'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看生效情况</Button>}
+          {r.business_type === 'salary_adjust' && <Button size="small" type="link" onClick={() => setSalaryRequest({ id: r.instance_id, edit: false })}>查看调薪申请</Button>}
           {r.business_type === 'contract' && <Button size="small" type="link" onClick={() => setContractRequest({ id: r.instance_id, edit: false })}>查看合同申请</Button>}
           {r.business_type === 'resign' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看离职安排</Button>}
           {['outing', 'business_trip'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPublicSourceRequest(r.instance_id)}>批准来源</Button>}
@@ -1096,6 +1101,8 @@ function PortalContent() {
       />
 
       {publicSourceRequest != null && <PublicOutingSourceModal requestId={publicSourceRequest} onClose={() => setPublicSourceRequest(null)} />}
+      {salaryRequest && <SalaryAdjustmentResult key={salaryRequest.id} id={salaryRequest.id} edit={salaryRequest.edit}
+        close={() => setSalaryRequest(null)} saved={() => { reloadRequests(); void load() }} />}
       {contractRequest && <ContractRequestResult key={contractRequest.id} id={contractRequest.id} edit={contractRequest.edit}
         close={() => setContractRequest(null)} saved={() => { reloadRequests(); void load() }} />}
       {personnelRequest !== null && <PersonnelRequestResult key={personnelRequest} id={personnelRequest} onClose={() => setPersonnelRequest(null)} onSaved={() => { reloadRequests(); void load() }} />}
@@ -1124,6 +1131,7 @@ function PortalContent() {
                 { value: 'transfer', label: '调动' },
                 { value: 'resign', label: '离职' },
                 { value: 'contract', label: '合同' },
+                { value: 'salary_adjust', label: '调薪' },
                 { value: 'training', label: '培训' },
               ]}
               placeholder="选择申请类型"
@@ -1145,6 +1153,7 @@ function PortalContent() {
             {({ getFieldValue }) => {
               const t = getFieldValue('request_type')
               if (t === 'regular' || t === 'transfer') return <PersonnelRequestFields transfer={t === 'transfer'} />
+              if (t === 'salary_adjust') return <SalaryAdjustmentFields />
               if (t === 'contract') return <ContractRequestFields />
               if (t === 'resign') return <ResignationDateFields />
               if (t === 'training') return <>

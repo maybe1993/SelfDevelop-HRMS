@@ -149,12 +149,20 @@ export interface MakeupHints {
   days: { work_date: string; missing_punch: boolean; late_minutes: number; early_leave_minutes: number }[]
 }
 
+export interface SalaryAdjustmentBasis {
+  effective_date: string
+  salary_kind: 'monthly' | 'annual'
+  expected_salary_version: string
+}
 export interface PersonnelOptions {
   departments: { id: number; name: string }[]
   positions: { id: number; name: string; department_id: number | null }[]
 }
 
 export const portalApi = {
+  salaryAdjustmentBasis: (date: string) => api.get<SalaryAdjustmentBasis>(
+    '/v1/my/salary-adjust-basis?effective_date=' + encodeURIComponent(date),
+  ),
   personnelOptions: (department?: number) => api.get<PersonnelOptions>(
     '/v1/my/personnel-options' + (department ? `?department_id=${department}` : ''),
   ),
@@ -182,6 +190,7 @@ export const portalApi = {
       business_type: string
       status: string
       form: Record<string, unknown>
+      salary_adjust_effect?: { salary_kind: string; new_amount: string | number; effective_date: string; profile_id: number } | null
       contract_effect?: { operation: string; source_contract_no: string | null; result_contract_no: string | null;
         before_terms: Record<string, unknown> | null; after_terms: Record<string, unknown> | null } | null
       personnel_effect?: { status: string; effective_date: string | null; last_work_date?: string | null; last_pay_date?: string | null; message: string } | null

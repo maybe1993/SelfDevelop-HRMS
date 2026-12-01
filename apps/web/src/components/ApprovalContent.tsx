@@ -17,7 +17,7 @@ const labels: Record<string,string> = {
   birth_date:'出生日期',hire_date:'入职日期',leave_date:'离职日期',tenure:'工龄',employed_months:'任职月数',
   effective_date:'生效日期',target_department_name:'调入部门',target_position_name:'调入岗位',department_id:'所选部门',position_id:'所选职位',manager_id:'所选直属上级',
   last_work_date:'最后工作日期',last_pay_date:'最后计薪日期',
-  contract_action:'办理事项',contract_category:'合同性质',source_contract_no:'原合同编号',remark:'合同备注',
+  salary_kind:'工资类型',contract_action:'办理事项',contract_category:'合同性质',source_contract_no:'原合同编号',remark:'合同备注',
   contract_no:'合同编号',contract_type:'合同类型',start_date:'开始日期',end_date:'结束日期',
   signed_date:'签订日期',probation_months:'试用期月数',course_id:'所选课程',training_plan_id:'所选培训计划',plan_id:'所选计划',
   training_plan_name:'所选培训计划',
@@ -28,11 +28,11 @@ const labels: Record<string,string> = {
   unit_price:'单价（元）',price:'价格（元）',piecework_pay:'计件金额（元）',gross_pay:'应发工资（元）',net_pay:'实发工资（元）',tax:'个税（元）',
 }
 const hiddenKeys = new Set(['title','applicant_employee_id','applicant_id','applicant_name','employee_id','employee_no',
-  'contract_id','expected_contract_version','user_id','request_type','business_type','business_id','status','action_count','template_version_id'])
+  'contract_id','expected_contract_version','expected_salary_version','user_id','request_type','business_type','business_id','status','action_count','template_version_id'])
 const choices: Record<string,Record<string,string>> = {
   leave_type:{sick:'病假',personal:'事假',annual:'年假',marriage:'婚假',maternity:'产假',paternity:'陪产假',bereavement:'丧假',injury:'工伤假'},
   ot_kind:{workday:'工作日',restday:'休息日',holiday:'法定节假日'},punch_type:{punch_in:'上班卡',punch_out:'下班卡'},
-  contract_action:contractActions,contract_category:contractCategories,
+  salary_kind:{monthly:'月薪',annual:'年薪'},contract_action:contractActions,contract_category:contractCategories,
   time_mode:{specified:'已填写起止时刻'},contract_type:{fixed_term:'固定期限',open_ended:'无固定期限'},
 }
 const references: Record<string,string> = {department_id:'部门',position_id:'职位',manager_id:'直属上级',
