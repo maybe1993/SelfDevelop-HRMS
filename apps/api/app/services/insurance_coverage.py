@@ -102,7 +102,7 @@ def amounts(groups):
                 employee_total=str(Decimal(si['employee'])+Decimal(hf['employee'])),
                 employer_total=str(Decimal(si['employer'])+Decimal(hf['employer'])),
                 policy_name='、'.join(dict.fromkeys(v['policy_name'] for v in (si,hf) if v['policy_name'])) or '已停缴',
-                base_used=hf['base_used'] if si['declared_base']==hf['declared_base'] else None,
+                base_used=hf['base_used'] if si['base_used']==hf['base_used'] else None,
                 items={**si['items'], **hf['items']}, basis=basis if any(basis.values()) else None)
 
 

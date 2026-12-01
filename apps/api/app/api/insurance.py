@@ -24,13 +24,10 @@ from app.services.field_visibility import insurance_personal_view, require_visib
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.system import Employee
+from app.services.insurance_coverage import amounts, coverage_data, month_end
 from app.services.insurance import (
     KIND_LABELS,
     InsuranceConfigError,
-    assemble_policy,
-    calc_employee_insurance,
-    hit_enrollment,
-    pick_policy,
     validate_policy_rates,
 )
 
@@ -393,7 +390,7 @@ async def create_enrollment(
     await db.commit()
     return {
         "enrollment_id": ei.id,
-        "message": f"已为「{emp.name}」建立参保（{policy.name}）。",
+        "message": f"已为「{emp.name}」登记参保区间（{policy.name}）。如已按月办理，请到“按月变更”核对各项缴费。",
     }
 
 
@@ -429,7 +426,7 @@ async def close_enrollment(
     await db.commit()
     return {
         "enrollment_id": ei.id,
-        "message": f"参保已于 {effective_to} 结束，之后月份算薪将按未参保阻断。",
+        "message": f"这份参保记录已于 {effective_to} 结束。已按月办理的项目仍按各自记录缴费，请在“按月变更”核对。",
         "idempotent": False,
     }
 
@@ -447,22 +444,15 @@ async def preview_month(
     if not principal.has_permission("insurance:read"):
         raise Forbidden("insurance:read")
 
-    year, month = int(period[:4]), int(period[5:7])
-    if not 1 <= month <= 12:
-        raise NotFound(f"期间非法：{period}")
-    # 结算日：期间最后一天（当月在职即按当月参保）
-    if month == 12:
-        settle = date(year, 12, 31)
-    else:
-        settle = date(year, month + 1, 1).fromordinal(
-            date(year, month + 1, 1).toordinal() - 1
-        )
+    try:
+        settle = month_end(period)
+    except InsuranceConfigError as exc:
+        raise NotFound(exc.message) from None
 
     access = await employee_access(db, principal)
     emps = (
         await db.execute(select(Employee).where(Employee.status != "left", access.predicate()))
     ).scalars().all()
-    from app.services.insurance_coverage import amounts, coverage_data
     groups = await coverage_data(db, [emp.id for emp in emps], settle)
     out = []
     for emp in emps:

@@ -14,7 +14,7 @@ from tests.rbac_client import patch_role
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_personnel_field_visibility import personnel_state  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
-from tests.test_enrollment_period_registration import register, registration  # noqa: F401
+from tests.test_enrollment_period_registration import close, register, registration  # noqa: F401
 
 
 HR = '/api/v1/insurance/monthly-changes'
@@ -176,3 +176,38 @@ async def test_role_controls_staff_scope_and_who_can_read_or_change_bases(monthl
     assert Decimal(mine.json()['coverage']['si']['declared_base']) == 5000
     assert Decimal(mine.json()['coverage']['si']['base_used']) == 5000
     assert len((await view(s, month, viewer))['items']) == 1
+
+
+@pytest.mark.asyncio
+async def test_old_interval_and_monthly_change_each_keep_their_dates(monthly_changes):
+    s = monthly_changes
+    await submit(s, '2027-02', active(s, 'hf', '5000'))
+    old = await register(s, '2027-01-01')
+    assert old.status_code == 201 and '按月变更' in old.json()['message']
+    record = old.json()['enrollment_id']
+    after = await close(s, record, '2027-03-01')
+    assert '这份参保记录' in after['message'] and '按月变更' in after['message']
+    assert Decimal((await covered(s, '2027-01'))['hf_employee']) == 40
+    february = await covered(s, '2027-02')
+    assert Decimal(february['hf_employee']) == 50 and Decimal(february['si_employee']) == 200
+    march = await view(s, '2027-03')
+    assert march['coverage']['si']['status'] == 'missing'
+    assert march['coverage']['hf']['status'] == 'active'
+    assert Decimal(march['coverage']['hf']['declared_base']) == 5000
+    invalid = await s.clerk.post('/api/v1/insurance/preview', params={'period':'0000-01'})
+    assert invalid.status_code == 404 and '年份' in invalid.json()['message']
+
+
+@pytest.mark.asyncio
+async def test_different_insurance_limits_do_not_show_one_common_contribution_base(monthly_changes):
+    s = monthly_changes
+    assert (await register(s, '2027-01-01')).status_code == 201
+    changed = await s.a.put(f'/api/v1/insurance/policies/{s.test_policy}',
+                            json={'rates':[{'kind':'medical','base_floor':'6000'}]})
+    assert changed.status_code == 200
+    result = await covered(s, '2027-02')
+    assert Decimal(result['si_base']) == Decimal(result['hf_base']) == 4000
+    assert result['base_used'] is None
+    assert Decimal(result['si_employee']) == 220 and Decimal(result['hf_employee']) == 40
+    groups = (await view(s, '2027-02'))['coverage']
+    assert groups['si']['base_used'] is None and Decimal(groups['hf']['base_used']) == 4000
