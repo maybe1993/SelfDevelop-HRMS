@@ -520,9 +520,13 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         require(sha(spec['file']) == spec['file_sha256'], '代理副本文件已变化')
         old = self.optional_inspect(spec['name'])
         require(old is None, '本次新代理名称已存在，请核对，不覆盖')
+        networks = self.state['original'][original_name]['NetworkSettings']['Networks']
+        entry = 'mk-select-demo-entry'
+        require(set(networks) == {NETWORK, entry} and self.inspect(NETWORK, 'network')['Internal']
+                and not self.inspect(entry, 'network')['Internal'], '原实操入口网络已变化，请核对。')
         binding = spec['binding']
         self.docker('create','--pull=never','--name',spec['name'],'--label',LABEL+'='+self.state['key'],
-            '--network',NETWORK,'--cpus','.125','--memory','128m','--pids-limit','128',
+            '--network',entry,'--network',NETWORK,'--cpus','.125','--memory','128m','--pids-limit','128',
             '--restart','unless-stopped','--log-opt','max-size=10m','--log-opt','max-file=2',
             '--env-file',spec['environment'],
             '--publish',binding['HostIp']+':'+binding['HostPort']+':80',
