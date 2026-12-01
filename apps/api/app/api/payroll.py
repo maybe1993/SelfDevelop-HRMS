@@ -27,6 +27,7 @@ from sqlalchemy import delete, func, insert, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.services.field_visibility import payroll_management_view, require_visible
 from app.services.exempt_attendance_result import payroll_explanation
@@ -77,6 +78,29 @@ from app.services.payroll_state import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["payroll"])
+
+
+async def _recheck_payroll_management_write(
+    request, db, principal, *, employee_ids=None, message="工资单不存在或无权访问",
+):
+    # 唯一键、外键和目标行的实际写入等待全部结束后，才可核对并提交。
+    await db.flush()
+    await current_login(request, db, lock=True)
+    require_visible(principal, 'payroll:view_amount', 'payroll')
+    if employee_ids is not None:
+        if principal.employee_id is not None:
+            await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                            .execution_options(populate_existing=True))
+        access = await employee_access(db, principal)
+        await access.require_ids(db, employee_ids, message)
+
+
+async def _recheck_payslip_confirmation(request, db, principal, employee_id):
+    await db.flush()
+    _, user = await current_login(request, db, lock=True)
+    _require_payslip_access(principal)
+    if user.id != principal.user_id or user.employee_id is None or user.employee_id != employee_id:
+        raise NotFound("工资条不存在")
 
 
 # ---------- Schemas ----------
@@ -210,7 +234,7 @@ async def validate_scheme(
 
 @router.post("/payroll/schemes/{scheme_id}/publish", response_model=dict)
 async def publish_scheme(
-    scheme_id: int, db: DbSession, principal: CurrentPrincipal
+    scheme_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """发布方案（draft → published）。
 
@@ -226,6 +250,7 @@ async def publish_scheme(
         raise NotFound("薪资方案不存在")
 
     if scheme.status == "published":
+        await _recheck_payroll_management_write(request, db, principal)
         return {
             "scheme_id": scheme.id, "status": scheme.status,
             "message": "该方案此前已发布，本次未做修改。",
@@ -268,6 +293,7 @@ async def publish_scheme(
         )
 
     scheme.status = "published"
+    await _recheck_payroll_management_write(request, db, principal)
     await db.commit()
     return {
         "scheme_id": scheme.id, "status": scheme.status,
@@ -278,7 +304,7 @@ async def publish_scheme(
 
 @router.post("/payroll/schemes/{scheme_id}/unpublish", response_model=dict)
 async def unpublish_scheme(
-    scheme_id: int, db: DbSession, principal: CurrentPrincipal
+    scheme_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """取消发布（published → draft）—— W12 用户反馈②。
 
@@ -309,6 +335,7 @@ async def unpublish_scheme(
         )
 
     scheme.status = "draft"
+    await _recheck_payroll_management_write(request, db, principal)
     await db.commit()
     return {
         "scheme_id": scheme.id, "status": scheme.status,
@@ -338,7 +365,7 @@ class SalaryItemCreate(BaseModel):
 
 @router.post("/payroll/schemes", status_code=201)
 async def create_scheme(
-    payload: SchemeCreate, db: DbSession, principal: CurrentPrincipal
+    payload: SchemeCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """新建薪资方案（草稿状态，需校验通过后发布）。"""
     if not principal.has_permission("payroll:write"):
@@ -362,6 +389,7 @@ async def create_scheme(
         description=payload.description,
     )
     db.add(scheme)
+    await _recheck_payroll_management_write(request, db, principal)
     await db.commit()
     await db.refresh(scheme)
     return {
@@ -373,7 +401,7 @@ async def create_scheme(
 
 @router.post("/payroll/schemes/{scheme_id}/items", status_code=201)
 async def create_salary_item(
-    scheme_id: int, payload: SalaryItemCreate, db: DbSession, principal: CurrentPrincipal
+    scheme_id: int, payload: SalaryItemCreate, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """新增薪资项。保存时即时校验语法与字段，避免攒一堆错误再改。"""
     if not principal.has_permission("payroll:write"):
@@ -440,6 +468,7 @@ async def create_salary_item(
         allow_negative=payload.allow_negative,
     )
     db.add(row)
+    await _recheck_payroll_management_write(request, db, principal)
     await db.commit()
     await db.refresh(row)
     return {
@@ -544,7 +573,7 @@ async def variable_catalog(principal: CurrentPrincipal) -> list[dict]:
 @router.put("/payroll/schemes/{scheme_id}/items/{item_id}", response_model=dict)
 async def update_salary_item(
     scheme_id: int, item_id: int, payload: SalaryItemUpdate,
-    db: DbSession, principal: CurrentPrincipal,
+    request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """修改薪资项（仅草稿方案）。保存时重新校验公式。"""
     if not principal.has_permission("payroll:write"):
@@ -594,6 +623,7 @@ async def update_salary_item(
         await db.rollback()
         raise NotFound(f"公式有问题：{e}")
 
+    await _recheck_payroll_management_write(request, db, principal)
     await db.commit()
     return {
         "id": row.id, "code": row.code, "name": row.name,
@@ -604,7 +634,7 @@ async def update_salary_item(
 
 @router.delete("/payroll/schemes/{scheme_id}/items/{item_id}", response_model=dict)
 async def delete_salary_item(
-    scheme_id: int, item_id: int, db: DbSession, principal: CurrentPrincipal,
+    scheme_id: int, item_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """删除薪资项（仅草稿方案）。被其他公式引用时拒绝并指出引用方。"""
     if not principal.has_permission("payroll:write"):
@@ -639,6 +669,7 @@ async def delete_salary_item(
         )
 
     await db.delete(row)
+    await _recheck_payroll_management_write(request, db, principal)
     await db.commit()
     return {"message": f"薪资项「{row.name}」已删除。"}
 
@@ -1380,7 +1411,7 @@ async def list_tasks(
 
 @router.post("/payroll/details/{detail_id}/payslip", response_model=dict, status_code=201)
 async def issue_payslip(
-    detail_id: int, db: DbSession, principal: CurrentPrincipal
+    detail_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """发放工资条（站内）。
 
@@ -1393,6 +1424,7 @@ async def issue_payslip(
 
     access = await employee_access(db, principal)
     detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
+    employee_ids = [detail.employee_id]
 
     try:
         assert_can_issue(detail.status)
@@ -1405,6 +1437,7 @@ async def issue_payslip(
         )
     ).scalar_one_or_none()
     if existing is not None:
+        await _recheck_payroll_management_write(request, db, principal, employee_ids=employee_ids)
         # 幂等：不重复插入，HTTP 200 语义由响应体表达
         already, msg = issue_decision(existing.issued_at)
         return {
@@ -1418,6 +1451,7 @@ async def issue_payslip(
         issue_channel="onsite", issued_at=datetime.now(timezone.utc),
     )
     db.add(issue)
+    await _recheck_payroll_management_write(request, db, principal, employee_ids=employee_ids)
     await db.commit()
 
     return {
@@ -1431,7 +1465,7 @@ async def issue_payslip(
 
 @router.post("/payroll/tasks/{task_id}/issue-payslips", response_model=dict)
 async def issue_task_payslips(
-    task_id: int, db: DbSession, principal: CurrentPrincipal
+    task_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """一键发放本期全部工资条。
 
@@ -1457,6 +1491,7 @@ async def issue_task_payslips(
     if not details:
         raise NotFound("该任务没有任何工资单")
 
+    employee_ids = [detail.employee_id for detail in details]
     issued = 0
     skipped = 0
     now = datetime.now(timezone.utc)
@@ -1474,6 +1509,9 @@ async def issue_task_payslips(
             issue_channel="onsite", issued_at=now,
         ))
         issued += 1
+    await _recheck_payroll_management_write(
+        request, db, principal, employee_ids=employee_ids, message="算薪任务不存在或无权处理",
+    )
     await db.commit()
 
     return {
@@ -1612,7 +1650,7 @@ async def my_payslip_detail(
 
 @router.post("/payroll/my/payslips/{detail_id}/acknowledge", response_model=dict)
 async def acknowledge_payslip(
-    detail_id: int, db: DbSession, principal: CurrentPrincipal
+    detail_id: int, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """员工确认已读（单向：确认后不可撤销，作为凭证）。"""
     _require_payslip_access(principal)
@@ -1629,12 +1667,14 @@ async def acknowledge_payslip(
         raise NotFound("工资条不存在")
 
     if issue.acknowledged:
+        await _recheck_payslip_confirmation(request, db, principal, issue.employee_id)
         return {
             "detail_id": detail_id, "acknowledged": True,
             "message": "此前已确认，本次未做修改。",
         }
 
     issue.acknowledged = True
+    await _recheck_payslip_confirmation(request, db, principal, issue.employee_id)
     await db.commit()
     return {
         "detail_id": detail_id, "acknowledged": True,
