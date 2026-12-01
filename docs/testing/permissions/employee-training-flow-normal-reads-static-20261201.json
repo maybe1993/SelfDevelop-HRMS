@@ -1,0 +1,329 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "kind": "NORMAL_ROLE_AND_OWN_DATA_FUNCTIONAL_GET_ACCEPTANCE_PREPARATION",
+  "base_commit": "4b2998aa5af2ccdbc744200a57e74db30b34d8d9",
+  "original_r19_api_image": "sha256:c48a5d49e30e9c3ed80e1397ba62b8e16a237c46d743722c17cdb02b38760033",
+  "selected_read_modules_match_r19_source": true,
+  "base_vs_r19_app_delta": [
+    "apps/api/app/services/annual_opening_source_review.py"
+  ],
+  "prepared_routes": 18,
+  "prepared_parametrized_cases": 18,
+  "actual_executed_cases": 0,
+  "actual_pass_count": null,
+  "local_or_server_tests_or_builds_run": false,
+  "services_started": false,
+  "safari_actions_performed": false,
+  "production_or_existing_test_helper_modified": false,
+  "prior_paused_draft": {
+    "path": "/private/tmp/hrms-read-matrix-paused-20261201-106e640dfdb0.py",
+    "sha256": "106e640dfdb06c7f5b37665877b3ebd62bdaa2b778d0bd85aa5f837195ba65f1",
+    "retained_separately": true,
+    "not_part_of_current_submission": true
+  },
+  "test_source": {
+    "path": "apps/api/tests/test_employee_training_flow_real_get_matrix.py",
+    "sha256": "9b72bacb37c8d7b3d5fdb8acc728686f7c707daa4c54d39b518406e932c1fae8"
+  },
+  "rows": [
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/summary",
+      "case": "summary",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "my_attendance_summary",
+      "line": 137,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/makeup-hints",
+      "case": "makeup_hints",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "my_makeup_hints",
+      "line": 213,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests",
+      "case": "requests",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "my_requests",
+      "line": 416,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/page",
+      "case": "requests_page",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "my_requests_page",
+      "line": 429,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/contracts",
+      "case": "contracts",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "my_contracts",
+      "line": 941,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training",
+      "case": "my_training",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "my_training",
+      "line": 963,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/catalog",
+      "case": "catalog",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "training_catalog",
+      "line": 984,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/catalog/{plan_id}/exam",
+      "case": "my_exam",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "get_my_exam",
+      "line": 1102,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/{instance_id}/public-outing-source",
+      "case": "public_source",
+      "group": "PORTAL",
+      "source": "apps/api/app/api/employee.py",
+      "function": "my_public_outing_source",
+      "line": 1294,
+      "required_function": "portal:access",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/courses",
+      "case": "courses",
+      "group": "TRAINING",
+      "source": "apps/api/app/api/training.py",
+      "function": "list_courses",
+      "line": 105,
+      "required_function": "training:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/questions",
+      "case": "questions",
+      "group": "TRAINING",
+      "source": "apps/api/app/api/training.py",
+      "function": "list_questions",
+      "line": 619,
+      "required_function": "training:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/papers/{paper_id}",
+      "case": "paper",
+      "group": "TRAINING",
+      "source": "apps/api/app/api/training.py",
+      "function": "get_paper",
+      "line": 794,
+      "required_function": "training:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/papers",
+      "case": "papers",
+      "group": "TRAINING",
+      "source": "apps/api/app/api/training.py",
+      "function": "list_papers",
+      "line": 826,
+      "required_function": "training:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans/{plan_id}/exam-paper",
+      "case": "plan_paper",
+      "group": "TRAINING",
+      "source": "apps/api/app/api/training.py",
+      "function": "get_plan_paper",
+      "line": 907,
+      "required_function": "training:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/business-types",
+      "case": "business_types",
+      "group": "FLOW",
+      "source": "apps/api/app/api/flow.py",
+      "function": "list_business_types",
+      "line": 85,
+      "required_function": "flow:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/templates",
+      "case": "templates",
+      "group": "FLOW",
+      "source": "apps/api/app/api/flow.py",
+      "function": "list_templates",
+      "line": 95,
+      "required_function": "flow:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "case": "template",
+      "group": "FLOW",
+      "source": "apps/api/app/api/flow.py",
+      "function": "get_template",
+      "line": 187,
+      "required_function": "flow:read",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/designer-options",
+      "case": "designer_options",
+      "group": "FLOW",
+      "source": "apps/api/app/api/flow.py",
+      "function": "designer_options",
+      "line": 511,
+      "required_function": "flow:write",
+      "required_function_review": "STATIC_ONLY",
+      "normal_status_expected": 200,
+      "normal_runtime_status": "unknown",
+      "negative_or_fault_probe_prepared": false
+    }
+  ],
+  "source_fingerprints": [
+    {
+      "path": "apps/api/app/api/employee.py",
+      "sha256": "e5077c876bdf51c5046c3bc34ef1e0f9d39a10596336cfa98360d9b31cb4e313",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "sha256": "dabdcf813425bea53449e088019dfbe60fbdbb625e991248e27c36b31949eb9e",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "sha256": "c259a6db8f8d1b86793d23d62509f59f15676a364273ae815d7988570e1b1e24",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_training_write_access.py",
+      "sha256": "2e0901214094a822043e755f7a04a0599dd6a1af13512c0f71432bb4c1278b21",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_hs02_sessions.py",
+      "sha256": "84e9b27f05556cd59f4465323db4a0977a26a56b2fa64c63eb5d435a2594680c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/rbac_client.py",
+      "sha256": "42f778a2720ee0fe101722011be32b7413d3fa07046d229fa8ab14ababd30f23",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/trusted_attendance_client.py",
+      "sha256": "c450d0907e345040973b32f06221432c5dcf2890efbaa8c58d3c3bd306f083ea",
+      "byte_identical_to_base": true
+    }
+  ],
+  "limitations": [
+    "NORMAL_AUTHORIZED_CLIENT_CALLS_ONLY",
+    "BOTH_EMPLOYEES_READ_THEIR_OWN_CONTENT",
+    "PUBLIC_SOURCES_REQUIRE_NORMAL_OTHER_PERSON_APPROVAL",
+    "MANAGEMENT_QUESTION_ANSWERS_ARE_INTENTIONAL",
+    "MISSING_FUNCTION_GATES_REVIEWED_STATICALLY_ONLY",
+    "NO_NEGATIVE_OR_FAULT_PROBES_IN_CURRENT_PREPARATION",
+    "NO_BROWSER_LAYOUT_OR_FINAL_ACCEPTANCE_RESULT",
+    "ORIGINAL_R19_RESULT_UNCHANGED"
+  ]
+}

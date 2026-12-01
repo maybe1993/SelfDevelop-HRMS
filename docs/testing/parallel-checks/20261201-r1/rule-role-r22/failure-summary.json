@@ -1,0 +1,21 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "OVERTIME_ROLE_AND_PORTAL_TARGETED",
+  "candidate": "parallel-rule-role-bee107e-20261201-r22",
+  "affected_cases": [],
+  "summary_counts": [
+    [
+      "6",
+      "errors"
+    ],
+    [
+      "6",
+      "errors"
+    ],
+    [
+      "6",
+      "errors"
+    ]
+  ],
+  "log_sha256": "e15f2c388fe1ca5d9303dce5bc0e89734a279f71e7971402c38c6584877e9ddb"
+}

@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "scope": "R18_ORIGINAL_FIVE_FAILURES_AND_45_SETUP_ERRORS_ONLY",
+  "revision": "7f509f4daf002be365bcb2ada22da4150fc08093",
+  "base_image": "sha256:2691a6d195157400a32821a92e7a070bcb6b381986076b8a8eb95158e1423d5d",
+  "source_files": 673,
+  "source_verified_before_after": true,
+  "application_files_identical_to_R20": true,
+  "tests_per_completed_summary": [
+    50,
+    50
+  ],
+  "pytest_script_exit": 0,
+  "log_sha256": "f2097e46e944609496a8e48a81ae3b180822c0fd7f4b8ac36e2a48469d9cfc57",
+  "full_regression": false
+}
