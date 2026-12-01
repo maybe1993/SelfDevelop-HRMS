@@ -83,3 +83,5 @@ from .public_attendance import PublicAttendanceVersion, PublicAttendanceEvent
 from .piecework import PieceworkSheet, PieceworkVersion, PieceworkReview
 from .annual_payment import AnnualPaymentPlan, AnnualPayrollRecord, AnnualBalanceEvent
 from .annual_recovery import AnnualRecoveryRegistration, AnnualRecoveryEvent
+from .legacy_payroll import (LegacyPayrollEmployee, LegacyPayrollEmployeeVersion,
+    LegacyPayrollWage, LegacyPayrollWageVersion)
