@@ -1003,10 +1003,10 @@ function PortalContent() {
                                     style={{ marginBottom: 8 }} bordered>
                         <Descriptions.Item label="合同号">{c.contract_no}</Descriptions.Item>
                         <Descriptions.Item label="起止">
-                          {c.start_date} ~ {c.end_date ?? '无固定期限'}
+                          {c.start_date} ~ {c.end_date ?? (c.contract_type === 'open_ended' ? '无固定期限' : '到期日待核对')}
                         </Descriptions.Item>
                         <Descriptions.Item label="合同状态">
-                          {c.terminated ? '已解除' : c.days_left == null ? '无固定期限' : c.days_left < 0 ? '已到期' : c.days_left <= 30
+                          {c.terminated ? '已解除' : c.days_left == null ? (c.contract_type === 'open_ended' ? '无固定期限' : '到期日待核对') : c.days_left < 0 ? '已到期' : c.days_left <= 30
                             ? <Text type="danger">{c.days_left === 0 ? '今天到期' : `还剩 ${c.days_left} 天`}</Text>
                             : `还剩 ${c.days_left} 天`}
                         </Descriptions.Item>

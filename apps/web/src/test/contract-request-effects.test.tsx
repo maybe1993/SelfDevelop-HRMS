@@ -44,7 +44,6 @@ it.each(['签订','续签','变更','解除'])('员工在申请入口填写并�
   if (action !== '签订') {
     await select('原合同', '合成合同甲')
     expect(screen.getByText('当前合同内容')).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: '已经解除的样本' })).not.toBeInTheDocument()
   }
   if (action === '签订') fill('合同编号', '合成新合同')
   if (action === '签订' || action === '续签') {
@@ -108,4 +107,16 @@ it('合同审批只展示可读的合同内容，保留原合同编号', () => {
   expect(screen.getByText('实习协议')).toBeInTheDocument()
   expect(screen.getByText('合成合同甲')).toBeInTheDocument()
   expect(screen.queryByText(version)).not.toBeInTheDocument()
+})
+
+it('已解除合同能更正备注，页面不再提供修改起止日期', async () => {
+  await openApply('变更')
+  await select('原合同', '已经解除的样本（已解除）')
+  expect(screen.queryByLabelText('开始日期')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('结束日期')).not.toBeInTheDocument()
+  fill('合同备注', '更正当时备注')
+  fireEvent.click(screen.getByRole('button', { name: /^提\s*交$/ }))
+  await waitFor(() => expect(portalApi.createRequest).toHaveBeenCalledWith(expect.objectContaining({ detail: {
+    contract_action: 'amend', contract_id: 9, expected_contract_version: version, remark: '更正当时备注',
+  } })))
 })

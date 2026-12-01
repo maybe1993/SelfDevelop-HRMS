@@ -74,8 +74,10 @@ export function ContractRequestFields() {
     }).catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [op, attempt])
-  const selectable = (contracts ?? []).filter(row => !row.terminated && row.id && row.contract_version)
+  const selectable = (contracts ?? []).filter(row => (op === 'amend' || !row.terminated) && row.id && row.contract_version)
   const selected = selectable.find(row => row.id + ':' + row.contract_version === source)
+  const canChangeDates = !(op === 'amend' && selected?.terminated)
+  const showEnd = term !== 'open_ended' && !(op === 'amend' && selected?.contract_type === 'open_ended' && term !== 'fixed_term')
   const required = (label: string) => [{ required: true, message: '请填写' + label }]
   const field = (name: string, node: React.ReactNode, needed = false) =>
     <Form.Item key={name} name={'contract_input_' + name} label={terms[name]} preserve={false}
@@ -92,18 +94,19 @@ export function ContractRequestFields() {
       <Form.Item name="contract_source" label="原合同" preserve={false} rules={[{ required: true, message: '请选择本人合同' },
         { validator: (_, v) => !v || selected && loadedAttempt === attempt ? Promise.resolve() : Promise.reject(new Error('请核对后重新选择本人合同')) }]}>
         <Select loading={!contracts && !error} disabled={!contracts || error} placeholder="选择要办理的合同" notFoundContent="没有可办理的本人合同"
-          options={selectable.map(row => ({ value: row.id + ':' + row.contract_version, label: row.contract_no }))} />
+          options={selectable.map(row => ({ value: row.id + ':' + row.contract_version, label: row.contract_no + (row.terminated ? '（已解除）' : '') }))} />
       </Form.Item>
       {selected && <ContractTerms title="当前合同内容" value={{ ...selected }} />}
     </>}
     {op === 'sign' && field('contract_no', <Input maxLength={64} />, true)}
     {(op === 'amend' || op === 'renew') && <Alert type="info" message={op === 'renew' ? '批准后会另存一份续签合同，原合同保留。' : '只填写需要变更的项目，审批通过后可以查阅变更前后的内容。'} />}
+    {op === 'amend' && selected?.terminated && <p>合同已解除，可以更正合同性质、签订日期、试用期或备注。</p>}
     {op === 'terminate' && <Alert type="info" message="批准当天办理合同解除，原合同保留在合同记录中。" />}
     {op && op !== 'terminate' && <>
-      {field('contract_type', <Select allowClear={op === 'amend'} options={options(types)} />, op !== 'amend')}
+      {canChangeDates && field('contract_type', <Select allowClear={op === 'amend'} options={options(types)} />, op !== 'amend')}
       {(op === 'sign' || op === 'amend') && field('contract_category', <Select allowClear options={options(contractCategories)} placeholder={op === 'sign' ? '默认劳动合同（初签）' : '保留原性质'} />)}
-      {field('start_date', <Input type="date" />, op !== 'amend')}
-      {term !== 'open_ended' && field('end_date', <Input type="date" />, term === 'fixed_term' && (op !== 'amend' || selected?.contract_type !== 'fixed_term'))}
+      {canChangeDates && field('start_date', <Input type="date" />, op !== 'amend')}
+      {canChangeDates && showEnd && field('end_date', <Input type="date" />, term === 'fixed_term' && (op !== 'amend' || selected?.contract_type !== 'fixed_term'))}
       {field('signed_date', <Input type="date" />)}
       {field('probation_months', <InputNumber min={0} max={72} precision={0} />)}
     </>}
