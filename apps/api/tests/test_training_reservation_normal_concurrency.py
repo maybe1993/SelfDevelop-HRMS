@@ -11,7 +11,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select, text
 
-from app.models.approval import FlowActionLog, FlowCC, FlowInstance, FlowNodeInstance, FlowTemplate, FlowTemplateVersion
+from app.models.approval import FlowActionLog, FlowCC, FlowInstance, FlowNodeDef, FlowNodeInstance, FlowTemplate, FlowTemplateVersion
 from app.models.system import User, UserRole
 from app.models.training import TrainingEnrollment, TrainingExamAttempt, TrainingPlan, TrainingPlanCourse, TrainingReservation
 from tests.rbac_client import patch_role, post_account
@@ -78,11 +78,11 @@ async def normal_approval_capacity(training_writer, payroll_transactions):
         assert existing.status_code == 200
         assert not any(row['business_type'] == 'training' for row in existing.json()), '须使用独立测试库，不能覆盖已有培训模板'
         definition = dict(nodes=[dict(id='review', type='approval', name='培训负责人审批',
-            approver_rule=dict(type='specified_user', user_ids=[s.aid])), dict(id='end', type='end')],
+            approver_rule=dict(type='specified_user', user_ids=[s.aid])), dict(id='end', type='end', name='结束')],
             config=dict(auto_pass_same_person=False, auto_pass_approved=False))
         created = await s.admin.post('/api/v1/flow/templates', json=dict(business_type='training',
             name='普通并发培训审批', definition=definition))
-        assert created.status_code == 201
+        assert created.status_code == 201, created.text
         s.reservation_template = created.json()['id']
         s.reservation_version = created.json()['version_id']
         assert (await s.admin.post(f'/api/v1/flow/templates/{s.reservation_template}/publish', json={})).status_code == 200
@@ -112,6 +112,8 @@ async def normal_approval_capacity(training_writer, payroll_transactions):
                 template = await db.get(FlowTemplate, s.reservation_template)
                 template.current_version_id = None
                 await db.flush()
+                versions = select(FlowTemplateVersion.id).where(FlowTemplateVersion.template_id == s.reservation_template)
+                await db.execute(delete(FlowNodeDef).where(FlowNodeDef.version_id.in_(versions)))
                 await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.template_id == s.reservation_template))
                 await db.delete(template)
             if s.reservation_plan is not None:
