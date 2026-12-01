@@ -119,7 +119,10 @@ def test_late_extra_device_card_cannot_move_the_accepted_arrival_or_excuse_laten
            card('punch_in',660,2,source_system='device',authenticated_device=True),card('punch_out',1140,3)]
     shift=shift_for_cards(DAY,shift_from_row(row(shift_kind='flexible',flexible_minutes=60)),cards,[])
     assert shift.selected_arrival==600 and late_span(shift)==[]
-    day=run(cards,[source(600,630)],shift=shift)
+    # 班头公出到10:30时，10:00和11:00两张卡等距，仍由人事核对。
+    with pytest.raises(ValueError,match='一样近'):
+        run(cards,[source(600,630)],shift=shift)
+    day=run(cards,[source(640,650)],shift=shift)
     assert day['flex_late_minutes']==0
     value,_=result(day)
     assert value['late_minutes']==0 and value['actual_minutes']==480
