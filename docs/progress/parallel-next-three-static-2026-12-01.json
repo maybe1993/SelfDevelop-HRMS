@@ -1,0 +1,226 @@
+{
+  "kind": "READ_ONLY_PARALLEL_TASK_PROPOSAL",
+  "base_commit": "efef10fa8ac226489c3a5fd4f8e8f7e3150467a7",
+  "original_todo_ids": [
+    "UX-01",
+    "DOC-01",
+    "SEC-01",
+    "SEC-02",
+    "SEC-03",
+    "SEC-04",
+    "SEC-05",
+    "ATT-01",
+    "REQ-01",
+    "LEAVE-01",
+    "LEAVE-02",
+    "FLOW-01",
+    "SHIFT-01",
+    "RULE-01",
+    "PUNCH-01",
+    "OT-01",
+    "OT-02",
+    "OT-03",
+    "MAKEUP-01",
+    "OUT-01",
+    "OUT-02",
+    "OUT-03",
+    "EXEMPT-01",
+    "SCHED-01",
+    "CAL-01",
+    "PERIOD-01",
+    "PERIOD-02",
+    "HOURS-01",
+    "COMP-01",
+    "PAY-01",
+    "PAY-02",
+    "PAY-03",
+    "PAY-04",
+    "BIZ-01",
+    "BIZ-02",
+    "OPS-01",
+    "OPS-02",
+    "OPS-03",
+    "OPS-04",
+    "UAT-01",
+    "UAT-02",
+    "UAT-03",
+    "UAT-04",
+    "TRAIN-01",
+    "TRAIN-02",
+    "TRAIN-03",
+    "EXT-01"
+  ],
+  "original_todo_count": 47,
+  "original_todo_file_modified": false,
+  "application_modified": false,
+  "tests_modified": false,
+  "local_or_server_tests_run": false,
+  "server_or_browser_actions_performed": false,
+  "proposals": [
+    {
+      "existing_ids": [
+        "UX-01"
+      ],
+      "related_ids": [
+        "OUT-01",
+        "OUT-03",
+        "PAY-04"
+      ],
+      "first_action": "按当天真实结果修订公出详情的固定未接入说明",
+      "files": [
+        "apps/web/src/pages/AttendanceRecordsPage.tsx",
+        "apps/web/src/test/attendance-records-pagination.test.tsx",
+        "apps/api/app/services/public_attendance_result.py"
+      ],
+      "verification": "服务器网页检查；新状态、旧单列、缺少依据分别验证；统一Safari待安排，不能宣称实际工资或公司易用性验收"
+    },
+    {
+      "existing_ids": [
+        "PAY-02"
+      ],
+      "related_ids": [
+        "PAY-03",
+        "UAT-01"
+      ],
+      "first_action": "先建立旧期初逐月来源核对表及合成对照准备，不改现有接口或算法",
+      "files": [
+        "apps/api/app/api/annual_payments.py",
+        "apps/api/app/services/annual_payroll.py",
+        "apps/web/src/components/AnnualOpeningEditor.tsx",
+        "apps/web/src/components/AnnualPaymentPlans.tsx",
+        "apps/api/tests/test_annual_payroll_api.py",
+        "apps/api/tests/annual_opening_migration_probe.py"
+      ],
+      "verification": "第一阶段只核字段与来源能否对应；逐月真实资料必须HR提供并核对；不把合计自动拆月，不重写旧工资或税费"
+    },
+    {
+      "existing_ids": [
+        "DOC-01",
+        "OPS-03"
+      ],
+      "related_ids": [
+        "UAT-04"
+      ],
+      "first_action": "维护最新证据索引与缺项表、设计归档核对规则",
+      "files": [
+        "docs/progress/todo-evidence-index-2026-11-28.md",
+        "docs/testing/parallel-checks/20261201-r1/README.md",
+        "infra/scripts/run-tests.sh",
+        "infra/scripts/audit-image.py",
+        "infra/scripts/deploy.sh",
+        "apps/api/requirements.txt",
+        "apps/web/package.json"
+      ],
+      "verification": "先静态核链接、指纹、来源版本及计数；自动检查随后仅服务器运行；不声称持续检查和最终交付已完成"
+    }
+  ],
+  "runtime_update_from_parent": {
+    "R16": {
+      "status": "PASS",
+      "sources": 644,
+      "files": 27,
+      "tests_each_mode": 334,
+      "modes": [
+        "development",
+        "production"
+      ]
+    },
+    "R17": {
+      "status": "PREPARATION_LIMITATION_FAILURE",
+      "passed": 272,
+      "failed": 3,
+      "errors": 0,
+      "second_mode_executed": false,
+      "note": "计件批次样本在释放等待前，管理员改权未在时限内完成；不是已证实新越权，也不是仍运行"
+    },
+    "R15": {
+      "first_mode_passed": 896,
+      "final_status": "unknown",
+      "note": "当前实际进程和第二设置终态由主任务另核，本建议不访问服务器"
+    }
+  },
+  "source_fingerprints": [
+    {
+      "path": "docs/progress/project-todo.md",
+      "sha256": "d11525c663b77871df3bef008b0aeb20997d9b8ef8c2daec0b79d901fdbfeb88"
+    },
+    {
+      "path": "docs/progress/remaining-dependencies-2026-12-01.md",
+      "sha256": "01d8401a6c23c15b8e3d754ee5ff8943c958db274c791e4391ddcacd821c15ac"
+    },
+    {
+      "path": "docs/progress/remaining-requirements-map-2026-11-29.md",
+      "sha256": "1626a95f4ca16100d3b6ba45cfb12e561786ac5066bada0f9e1b92da22641cab"
+    },
+    {
+      "path": "docs/progress/todo-evidence-index-2026-11-28.md",
+      "sha256": "3f2a51011cb214f26a9687e9ef02b4430fea52935ebddfba1948e26d18180ec5"
+    },
+    {
+      "path": "docs/testing/parallel-checks/20261201-r1/README.md",
+      "sha256": "63360d77c1284588957322f62872ecfce459d0ad7e7a1ad0d1a65644ccdd1b87"
+    },
+    {
+      "path": "apps/web/src/pages/AttendanceRecordsPage.tsx",
+      "sha256": "32d698ffc3d98bd8ceda86c66a9489b7001ae46b0fe252a207423de752cd4bd8"
+    },
+    {
+      "path": "apps/web/src/test/attendance-records-pagination.test.tsx",
+      "sha256": "391c0e5e83479ebc9678627f2506eb68e8741d81f810a2d4add510418c6f7b5a"
+    },
+    {
+      "path": "apps/api/app/services/public_attendance_result.py",
+      "sha256": "02a8b34b339f1ae756375cb39495a7ec368a8a4ae752d4c2d47912980507df10"
+    },
+    {
+      "path": "apps/api/app/api/annual_payments.py",
+      "sha256": "18e19a165a879dd03200d169015bf148d5d5ed2ba20ad990c897e126123d5471"
+    },
+    {
+      "path": "apps/api/app/services/annual_payroll.py",
+      "sha256": "c6327f28d6fd0bf17a4bc0b0c37f29465c786d401c05ad0c3aeeb82688f9e3f6"
+    },
+    {
+      "path": "apps/web/src/components/AnnualOpeningEditor.tsx",
+      "sha256": "737ed6ad4c5b5bfaa100c95c529bc96c909930102366ed7ae1183656d63d6ca0"
+    },
+    {
+      "path": "apps/web/src/components/AnnualPaymentPlans.tsx",
+      "sha256": "1d399ed4b9134875d9007bcbdc60f1cf4ddcd5634ddf285a9aa911b29ca27449"
+    },
+    {
+      "path": "apps/api/tests/test_annual_payroll_api.py",
+      "sha256": "5921a5297986c0a9319520d5ac97464a62b3d2dc1eeeb6c27a661d4237773c51"
+    },
+    {
+      "path": "apps/api/tests/annual_opening_migration_probe.py",
+      "sha256": "1b076a0506865e363b791542096eadc5579dd3b1105707a219a8b234627d7463"
+    },
+    {
+      "path": "infra/scripts/run-tests.sh",
+      "sha256": "6bba2f44c0d61164830d806c757411db52373a6d4e39bfb056d1065d37cd19cf"
+    },
+    {
+      "path": "infra/scripts/audit-image.py",
+      "sha256": "02caf5a452f9fdd76b46a41571b0b6fcc0b0dc49e249f803687f02ffe0571eb9"
+    },
+    {
+      "path": "infra/scripts/deploy.sh",
+      "sha256": "57f23784a11a272c1775c7741472a4413ea133ee22999c6272fbc9d00216d1f4"
+    },
+    {
+      "path": "apps/api/requirements.txt",
+      "sha256": "9589970ba915e7b18089b48e3873c9284f93e65ff784866c03660cb4cf62be67"
+    },
+    {
+      "path": "apps/web/package.json",
+      "sha256": "639f49eae0a386403d6fa9f52f91a3c0c34860f268dfb200af0e8f593dc1c4b0"
+    }
+  ],
+  "limitations": [
+    "本建议不改原47编号、顺序、范围或状态",
+    "TRAIN-01/02/03、EXT-01保留待范围确认；基础培训原必交付要求也不被整体改为可选",
+    "没有公司真实样本、最终Safari、发布保护或用户验收的新通过结论",
+    "9c5f841追踪快照单独保留，尚待主任务合入，本次不重写其历史状态"
+  ]
+}
