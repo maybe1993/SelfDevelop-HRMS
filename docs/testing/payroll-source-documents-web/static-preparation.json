@@ -1,0 +1,24 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "185698e2ae141ccc815eaf11bb58dcb472b5c9b8",
+  "production_commit": "c91b9c4d73c757031b672f148abdb81531566171",
+  "api_production_dependency": "5c58b44ad6c44871da3c9ede4c6074e8fbbd3337",
+  "api_contract_dependency": "2095f10c039ea7e5094a285589bf68906e10440b",
+  "scope_dependency": "8f2943b275cb07ff2ee755144c297b2faf2d9ed3",
+  "local_build_run": false,
+  "local_tests_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "prepared_ui_cases_parameter_expanded": 17,
+  "prepared_transport_cases": 4,
+  "sha256": {
+    "apps/web/src/App.tsx": "8df945f3022a643875a57dd95558b8c02f4b187600b81b25901b05804816627a",
+    "apps/web/src/api/client.ts": "f115995ed4be8e6bfa9422e3348779d0648e826991adb85e757b94207e70879a",
+    "apps/web/src/components/AppShell.tsx": "a667e65db38ec72daffa7b58d4f947bd99ec1848c8d1e239b311d5dc342bd295",
+    "apps/web/src/utils/user-text.ts": "927d6922fd017ae345db9b6a2606d9e5cf1c0c22983bef9058e45d6037094ad0",
+    "apps/web/src/api/payroll-source-documents.ts": "bf110dd60e13cb5e65bc8657d8c5943b5c87bb58b6c15452d4b94c8756ea591e",
+    "apps/web/src/pages/PayrollSourceDocumentsPage.tsx": "96d7493e7e3863754bc13a25255f095e121e86c4c666ba4c2f7f701351362657",
+    "apps/web/src/test/payroll-source-documents.test.tsx": "f7ba8b8f170e09c9ff3895b0fc42ad8ed9569e4b6cd887388ea613075b125336",
+    "apps/web/src/test/payroll-documents-transport.test.ts": "1ba38fb705c14f6b2cac942a4e9c3c6da8ecb9c2d898ca1fbdd0a6afca32360f"
+  }
+}
