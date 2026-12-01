@@ -55,7 +55,8 @@ def _verified_view(row, basis, record, verified_versions):
     if version.id not in verified_versions:
         validate_version(version)
         verified_versions.add(version.id)
-    if row.rule_version != reference(basis) or row.employee_id not in scope(version.snapshot)[1]:
+    scope_kind, employees = scope(version.snapshot)
+    if scope_kind != 'employee' or row.rule_version != reference(basis) or row.employee_id not in employees:
         raise PayrollBasisError(REVIEW)
     settings = version.snapshot
     kind = basis.get('scene')
@@ -87,12 +88,12 @@ async def verified_compensation_views(db, rows):
         result[row.id] = {'state': 'review'}
         if isinstance(basis, dict) and type(basis.get('version_id')) is int and type(basis.get('event_id')) is int:
             adopted.append((row, basis))
-    if not adopted:
+    if not rows:
         return result
     ids = {basis['event_id'] for row, basis in adopted}
     events = (await db.execute(select(OvertimeExecutionEvent, AttendanceRuleVersion)
               .join(AttendanceRuleVersion, AttendanceRuleVersion.id == OvertimeExecutionEvent.version_id)
-              .where(OvertimeExecutionEvent.id.in_(ids)))).all()
+              .where(OvertimeExecutionEvent.id.in_(ids)))).all() if ids else []
     records = {event.id:(event, version) for event, version in events}
     verified_versions = set()
     for row, basis in adopted:
@@ -100,6 +101,26 @@ async def verified_compensation_views(db, rows):
             result[row.id] = _verified_view(row, basis, records.get(basis['event_id']), verified_versions)
         except (PayrollBasisError, TypeError, KeyError, ValueError, ArithmeticError):
             continue
+    # 核对来源当天的已转入分钟。以后员工请调休或额度到期不改变该日选择。
+    from app.models.comp_credit import OvertimeLeaveCredit as Credit
+    from app.services.comp_credit import credited_minutes
+    dates = [row.work_date for row in rows]
+    latest = (await db.scalars(select(Credit).where(Credit.employee_id.in_({row.employee_id for row in rows}),
+              Credit.work_date.between(min(dates), max(dates))).distinct(Credit.employee_id, Credit.work_date)
+              .order_by(Credit.employee_id, Credit.work_date, Credit.id.desc()))).all()
+    credits = {(entry.employee_id, entry.work_date): entry for entry in latest}
+    for row in rows:
+        if result.get(row.id, {}).get('state') == 'review':
+            continue
+        credit = credits.get((row.employee_id, row.work_date))
+        basis = row.overtime_basis
+        try:
+            desired = credited_minutes(basis)
+        except (TypeError, ValueError, ArithmeticError):
+            result[row.id] = {'state':'review'}
+            continue
+        if desired != (credit.credited_minutes if credit else 0) or (desired and credit.overtime_basis != basis):
+            result[row.id] = {'state':'review'}
     return result
 
 

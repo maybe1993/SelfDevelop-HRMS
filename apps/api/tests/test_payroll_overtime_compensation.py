@@ -98,6 +98,11 @@ async def test_compensated_workday_excluded_and_later_workday_paid_at_changed_ho
     await recalculate_attendance(case)
     assert (await result_day(case,2)).workday_ot_minutes == 60
     assert (await result_day(case,16)).workday_ot_minutes == 60
+    from app.models.comp_credit import OvertimeLeaveCredit
+    async with case.factory() as db:
+        credit = (await db.scalars(select(OvertimeLeaveCredit).where(
+            OvertimeLeaveCredit.employee_id == case.eid))).one()
+        assert credit.work_date == day(2) and credit.credited_minutes == 60
     assert (await wage(case)).status_code == 200
     trial = await statement(case)
     assert trial['lines']['MINUTES']['amount'] == 60
@@ -213,3 +218,19 @@ async def test_annual_non_payment_month_uses_day_rate_without_paying_compensated
         assert calc['detail']['annual_payroll_basis']
         assert (await lock(case)).status_code == 200
         assert (await statement(case))['tax']
+
+async def test_partial_historical_credit_record_requires_reconciliation_before_wage_lock(overtime_case):
+    from app.models.comp_credit import OvertimeLeaveCredit
+    case = overtime_case
+    await enable(case,2,'compensatory','1.5')
+    await recalculate_attendance(case)
+    assert (await wage(case)).status_code == 200
+    before = await statement(case)
+    async with case.factory() as db:
+        # 模拟恢复后的资料不全：同一天的额度来源只剩30分钟，日报记60分钟。
+        await db.execute(update(OvertimeLeaveCredit).where(OvertimeLeaveCredit.employee_id == case.eid)
+                         .values(credited_minutes=Decimal('30')))
+        await db.commit()
+    assert (await wage(case)).status_code != 200
+    assert (await lock(case)).status_code == 409
+    assert await statement(case) == before
