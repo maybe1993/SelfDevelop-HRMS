@@ -1,6 +1,6 @@
 import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import { insuranceApi, type InsuranceChanges } from '../api/insurance'
@@ -24,7 +24,12 @@ afterEach(() => {cleanup();vi.restoreAllMocks()})
 async function choose(label: string, value: string) {
   const el = await screen.findByRole('combobox',{name:label})
   fireEvent.mouseDown(el.closest('.ant-select')!.querySelector('.ant-select-selector')!)
-  fireEvent.click(await screen.findByText(value,{selector:'.ant-select-item-option-content'}))
+  const menu = await waitFor(() => {
+    const popup = document.getElementById(el.getAttribute('aria-controls') ?? '')?.closest<HTMLElement>('.ant-select-dropdown')
+    expect(popup).toBeTruthy()
+    return popup!
+  })
+  fireEvent.click(await within(menu).findByText(value,{selector:'.ant-select-item-option-content'}))
 }
 async function open(write = true, money = true) {
   const user: CurrentUser = {user_id:7,username:'人事',employee_id:3,roles:['configured'],permissions:write?['insurance:read','insurance:write']:['insurance:read'],
