@@ -8,9 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from app.api.auth import ApiError
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden
-from app.api.hr import _salary_configuration_token, _salary_profile_values
+from app.api.hr import _current_employee_access, _salary_configuration_token, _salary_profile_values
 from app.core.config import get_settings
-from app.core.login_access import current_login
 from app.models.annual_payment import AnnualPaymentPlan
 from app.models.hr import SalaryProfile
 from app.models.system import Employee
@@ -119,7 +118,7 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
     access = await employee_access(db, principal)
     await access.employee(db, employee_id)
     await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update(key_share=True))
-    await current_login(request, db, lock=True)
+    access = await _current_employee_access(request, db, principal)
     await access.employee(db, employee_id)
     plans, profiles, token = await _state(db, employee_id, year)
     from app.models.annual_payment import AnnualPayrollRecord
