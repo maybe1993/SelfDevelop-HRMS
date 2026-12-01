@@ -1,0 +1,17 @@
+{
+  "status": "DIAGNOSED",
+  "scope": "PAYROLL_FIXTURE_ERROR_STATIC_SOURCE_TEMPLATE_MATCH_ONLY",
+  "error_code": "NOT_FOUND",
+  "distinct_message_count": 1,
+  "matched_static_source_templates": [
+    {
+      "source": "app/api/payroll.py",
+      "line": 753,
+      "static_template": "该任务已有不同的员工范围，请按原范围重新试算，本次未覆盖工资",
+      "constant_characters": 30
+    }
+  ],
+  "no_actual_message_or_personal_values_exported": true,
+  "application_unchanged": true,
+  "log_sha256": "4f4647eff9e166ddeb2c6c00b7061eaedcdfa53ca91ab94e9ade830f6f8abc84"
+}

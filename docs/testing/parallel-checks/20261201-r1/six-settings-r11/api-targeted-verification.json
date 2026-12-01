@@ -1,0 +1,67 @@
+{
+  "status": "PASS",
+  "scope": "SIX_SETTINGS_WRITE_AUTH_CORRECTED_EMPLOYMENT_CALENDAR_AND_RELATED_INTEGRATED_TARGETED_ONLY",
+  "candidate": "parallel-six-settings-ad51e74-20261201-r11",
+  "image": "sha256:3c35f6b39ba22240b59954a8d93297c619fa8c825efc1ed18e68ccc2b1ab586e",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    438,
+    438
+  ],
+  "files": [
+    "test_trusted_attendance_client.py",
+    "test_trusted_attendance_p2_client.py",
+    "test_trusted_attendance_cancellations.py",
+    "test_attendance_cancellation_waiting_access.py",
+    "test_makeup_transactions.py",
+    "test_overtime_transactions.py",
+    "test_public_outing_transactions.py",
+    "test_left_employee_historical_recalculation.py",
+    "test_left_employee_calendar_boundaries.py",
+    "test_attendance_waiting_access.py",
+    "test_attendance_settings_shift_waiting_access.py",
+    "test_payroll_transactions.py",
+    "test_attendance_cross_period_batch.py",
+    "test_annual_payroll_api.py",
+    "test_public_dual_exempt_cross_month.py",
+    "test_trusted_attendance_six_settings.py",
+    "test_remaining_attendance_settings_waiting_access.py",
+    "test_settings_reference_scope.py",
+    "test_role_system.py",
+    "test_attendance_capabilities.py",
+    "test_hs01_scope.py",
+    "test_request_contract.py",
+    "test_approval_completion.py",
+    "test_exempt_versions.py",
+    "test_exempt_edit.py",
+    "test_exempt_execution.py",
+    "test_exempt_full_preview.py",
+    "test_exempt_payroll.py",
+    "test_public_exempt_real_login.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 623,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "log_sha256": "8837bc54ade861d681750bd7810d37706b0bdc710398a45a191ace16f9d1fe4c"
+}

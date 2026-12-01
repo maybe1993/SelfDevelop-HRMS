@@ -1,3 +1,24 @@
+# 最新进展：设置专项通过，工资和考勤整合继续
+
+已确认的结果与原失败分别保存在下方，不把不同版本拼成最终通过。公开原件清单扩至[archive-manifest-r20.json](archive-manifest-r20.json)，共112份；R15至R19及原件全部保留。
+
+| 本批检查 | 实际结果 | 原报告 |
+| --- | --- | --- |
+| R11六设置及离职取消整合 | 623份来源、29文件，两设置各438项专项通过；不是完整 | [后台来源](six-settings-r11/api-audit.json)、[专项](six-settings-r11/api-targeted-verification.json) |
+| R11工资提示页面 | 同623份来源、10文件101项及五产物通过；自己的其余完整仍在原进程运行 | [网页专项](copy-web-r11/web-tests.json)、[同源核对](copy-web-r11/api-component-source-match.json) |
+| R12全部24类设置整合 | 627份来源、16文件，两设置各223项专项通过；原109类迁移资料保持、新两表空、临时清理通过 | [来源](settings-all-r12/api-audit.json)、[专项](settings-all-r12/api-targeted-verification.json) |
+| 13类设置的角色和范围 | 两设置各53项通过；包括提交前收权4项，不能冒充在途等待 | [报告](last-settings-roles/summary.json) |
+| 四新建的维护占表等待 | 4正常通过、4收权失败，真实INSERT等待；原失败保留，修复已纳入R12 | [原汇总](four-settings-maintenance/summary.json)、[去敏证明](four-settings-maintenance/failure-proofs.json) |
+| 请假8入口原基线 | 9正常通过、14权限失败，无准备错误。原汇总未识别正常后缀，R2只按同一日志重分类，未重跑 | [原汇总](leave-access/summary.json)、[重新分类](leave-access/summary-r2.json)、[证明](leave-access/failure-proofs.json) |
+| 加班8入口原基线 | 8正常通过、12权限失败，无准备错误；新建经典规则是维护占表，其他来源/版本等待分别记录 | [汇总](overtime-access/summary.json)、[证明](overtime-access/failure-proofs.json) |
+| 工资基线R1准备错误 | 25项全为准备错误，0业务断言；应用正确拒绝旧任务范围不一致 | [原汇总](payroll-access-r1/summary.json)、[去敏诊断](payroll-access-r1/diagnosis-r1.json)、[静态模板匹配](payroll-access-r1/diagnosis-template-r2.json) |
+| 工资基线R2 | 只修准备；9正常通过、16权限失败，实际200/201且业务改变，旧工资税费保持；另一设置未执行 | [汇总](payroll-access-r2/summary.json)、[证明](payroll-access-r2/failure-proofs.json) |
+| 经办正常调部门的工资范围基线 | 2正常通过、2失败，无准备错误；Cookie、登录版本及员工绑定仍有效，新请求已按新部门拒绝原目标，等待中旧表单仍保存；另一设置未执行 | [汇总](salary-actor-department/summary.json)、[证明](salary-actor-department/failure-proofs.json) |
+
+请假和加班最小修复及严格旧样本衔接已合入，R13的631份来源、31文件复验继续，第一设置579项通过，另一设置未终态。工资9入口修复ae16fe1、两项当前部门范围修复df34e39已合；旧R14只是上传准备，未执行构建或测试。新R15以633份来源、54文件在服务器专项复验，尚无整组终态。此前测试只能证明各自来源，不关闭最终完整、Safari或公司业务验收。
+
+另见[全部保存入口静态清单](../../permissions/full-api-write-static-review-20261201.md)：37项待实际验证、6项账号角色部分保护，不是新漏洞数。当前三路继续准备考勤方案/期间锁定/节假日、计件/个税及账号角色的真实等待检查。原47项、H2-04 PARTIAL保持，正式0050及Safari实操0055均未切换；本地没有项目服务。以下为历史原文。
+
 # 当前进度说明
 
 本页保存服务器检查结果和原始失败的公开说明，不含员工原资料、口令或数据库备份。

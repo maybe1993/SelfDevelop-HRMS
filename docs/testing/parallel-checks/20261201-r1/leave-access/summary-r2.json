@@ -1,0 +1,79 @@
+{
+  "status": "REPRODUCED",
+  "scope": "HR_MANUAL_LEAVE_CATALOG_QUOTA_REAL_WAIT_ACCESS_BASELINE_ONLY",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    9
+  ],
+  "cases": {
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_leave-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_leave-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[cancel_leave-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[cancel_leave-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_type-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[update_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[update_type-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[delete_unused_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[delete_unused_type-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[disable_referenced_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[disable_referenced_type-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[review-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[review-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[grant-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[grant-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[annual-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[annual-permission]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_leave-scope]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[cancel_leave-scope]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[review-scope]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[grant-scope]": "FAILED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[annual-scope]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_leave-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[cancel_leave-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_type-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[update_type-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[delete_unused_type-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[disable_referenced_type-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[review-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[grant-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[annual-permission]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_leave-scope]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[cancel_leave-scope]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[review-scope]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[grant-scope]",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[annual-scope]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_leave_management_waiting_access.py": "4215cca7cf22c72b59d6aff46971e79fe4e7de324bbd9561732448e1576038ed"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "4f35eefc779807016093df10d336784fc0caf7e42a9bf4e544e0496c0ba2737c",
+  "normal_control_cases": {
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_leave-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[cancel_leave-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[create_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[update_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[delete_unused_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[disable_referenced_type-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[review-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[grant-none]": "PASSED",
+    "tests/test_leave_management_waiting_access.py::test_leave_management_rechecks_after_real_database_wait[annual-none]": "PASSED"
+  },
+  "normal_suffix_classification_correction_only": true,
+  "original_summary_unchanged": true,
+  "no_rerun": true
+}

@@ -1,0 +1,69 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PAYROLL_SEPARATE_TWO_PERSON_TASK_FIXTURE_REAL_WAIT_ACCESS_BASELINE_ONLY",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    9
+  ],
+  "cases": {
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_create-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_create-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_publish-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_publish-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_unpublish-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_unpublish-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_create-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_create-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_update-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_update-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_delete-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_delete-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_create-display]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_update-display]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_one-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_one-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_one-display]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_one-scope]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_batch-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_batch-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_batch-display]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_batch-scope]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[acknowledge-none]": "PASSED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[acknowledge-permission]": "FAILED",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[acknowledge-unbind]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_create-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_publish-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_unpublish-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_create-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_update-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_delete-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[scheme_create-display]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[item_update-display]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_one-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_one-display]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_one-scope]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_batch-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_batch-display]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[issue_batch-scope]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[acknowledge-permission]",
+    "tests/test_payroll_remaining_waiting_access.py::test_payroll_remaining_writes_recheck_after_real_database_wait[acknowledge-unbind]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_payroll_remaining_waiting_access.py": "164f2a06f97479be3b33032d07df6067decc57a6c9f2e93ed275a4438d2fe6c7"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "cf6ca36ceb676396c077b490177785e5ea32966b0b389b8d104eba199c1212d3"
+}

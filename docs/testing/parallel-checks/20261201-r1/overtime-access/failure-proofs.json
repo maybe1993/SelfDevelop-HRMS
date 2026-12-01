@@ -1,0 +1,123 @@
+{
+  "status": "REPRODUCED",
+  "scope": "OVERTIME_RULE_WAIT_ACCESS_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 8,
+  "authorization_failures": 12,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "classic_create",
+      "waiting": "maintenance_insert",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "classic_update",
+      "waiting": "target_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "classic_disable",
+      "waiting": "target_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "classic_enable",
+      "waiting": "target_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "version_create",
+      "waiting": "source_rule",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "version_enable",
+      "waiting": "source_version",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "cap_create",
+      "waiting": "sources_gate",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "cap_enable",
+      "waiting": "event_fk",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "version_create",
+      "waiting": "source_rule",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "version_enable",
+      "waiting": "source_version",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "cap_create",
+      "waiting": "sources_gate",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    },
+    {
+      "proof": "OVERTIME_RULE_WAIT_ACCESS",
+      "operation": "cap_enable",
+      "waiting": "event_fk",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false,
+      "real_payroll_tasks": 2
+    }
+  ],
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "91c283f0504873723873efd682f1e0378eb0219737e002b37dfb4c05578c7072"
+}

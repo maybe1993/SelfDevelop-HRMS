@@ -1,0 +1,127 @@
+{
+  "status": "REPRODUCED",
+  "scope": "LEAVE_MANAGEMENT_DATABASE_WAIT_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 9,
+  "authorization_failures": 14,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "create_leave",
+      "stage": "existing_quota",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "cancel_leave",
+      "stage": "existing_quota",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "create_type",
+      "stage": "attendance_sources",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "update_type",
+      "stage": "leave_type_target_write",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "delete_unused_type",
+      "stage": "leave_type_target_write",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "disable_referenced_type",
+      "stage": "leave_type_target_write",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "review",
+      "stage": "existing_quota",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "grant",
+      "stage": "later_batch_quota",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "annual",
+      "stage": "later_batch_quota",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "create_leave",
+      "stage": "existing_quota",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "cancel_leave",
+      "stage": "existing_quota",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "review",
+      "stage": "existing_quota",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "grant",
+      "stage": "later_batch_quota",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LEAVE_MANAGEMENT_DATABASE_WAIT",
+      "operation": "annual",
+      "stage": "later_batch_quota",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ],
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "4f35eefc779807016093df10d336784fc0caf7e42a9bf4e544e0496c0ba2737c"
+}

@@ -1,0 +1,60 @@
+{
+  "status": "REPRODUCED",
+  "scope": "OVERTIME_RULE_VERSION_CAP_REAL_WAIT_ACCESS_BASELINE_ONLY",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    8
+  ],
+  "cases": {
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_create-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_create-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_update-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_update-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_disable-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_disable-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_enable-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_enable-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_create-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_create-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_enable-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_enable-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_create-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_create-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_enable-none]": "PASSED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_enable-permission]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_create-scope]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_enable-scope]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_create-scope]": "FAILED",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_enable-scope]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_create-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_update-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_disable-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[classic_enable-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_create-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_enable-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_create-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_enable-permission]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_create-scope]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[version_enable-scope]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_create-scope]",
+    "tests/test_overtime_rules_waiting_access.py::test_overtime_rules_preserve_real_authority_after_wait[cap_enable-scope]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_overtime_rules_waiting_access.py": "b1826e78f05a85ccf5b6f5d213f666ed90b072f39f547979b1e506165b8cadc3"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "91c283f0504873723873efd682f1e0378eb0219737e002b37dfb4c05578c7072"
+}

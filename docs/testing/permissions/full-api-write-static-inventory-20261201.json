@@ -1,0 +1,3689 @@
+{
+  "kind": "STATIC_SOURCE_AUDIT_NOT_RUNTIME_PROOF",
+  "base_commit": "ae16fe153428ad90834746a7e11593b09f09690e",
+  "api_module_count": 37,
+  "direct_commit_function_count": 139,
+  "direct_commit_route_count": 137,
+  "indirect_commit_route_count": 16,
+  "route_status_counts": {
+    "EXISTING_ACTOR_LOGIN_GATE": 9,
+    "NONWRITING_OR_REDIS_ONLY": 18,
+    "STATIC_PENDING_REAL_VERIFICATION": 37,
+    "SEPARATE_AUTH_BOUNDARY": 2,
+    "EXCLUDED_ALREADY_SCOPED": 99,
+    "PARTIAL_GATE_STATIC_REVIEW": 6
+  },
+  "local_or_server_tests_run": false,
+  "limitations": [
+    "EXCLUDED_ALREADY_SCOPED只说明已有专项或本轮修复，不表示当前最终版本验证通过",
+    "STATIC_PENDING_REAL_VERIFICATION和PARTIAL_GATE_STATIC_REVIEW均不是实证漏洞",
+    "不把Applicant User锁、普通业务锁或入口权限判断作为当前actor登录版本复核",
+    "POST预览、校验与Redis退出单列；设备HMAC不强套人员角色",
+    "所有app/api来源逐字节匹配指定基线；本批只新增文档"
+  ],
+  "sources": [
+    {
+      "path": "apps/api/app/api/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "apps/api/app/api/annual_balances.py",
+      "sha256": "a5331525a12f731706600b07d7effe9cd42dda07064d5c9054e29d063d63a97d"
+    },
+    {
+      "path": "apps/api/app/api/annual_payments.py",
+      "sha256": "3f77c1a1f94813817a8e0505d82aba947db775eca63cb8c9dfd2d372aaee4651"
+    },
+    {
+      "path": "apps/api/app/api/annual_recoveries.py",
+      "sha256": "2a307ea357bb99a8967b68b203fae317cf22ba89dc3963f58f96085e4a7c4089"
+    },
+    {
+      "path": "apps/api/app/api/attendance.py",
+      "sha256": "63c546e897b8ae1e902a0b0552c92e96edfa75f2279fa9545209aa76d2cbef2a"
+    },
+    {
+      "path": "apps/api/app/api/attendance_locks.py",
+      "sha256": "daf34511cb99902069acbbc3b94194230fd17eb1015c3a048650ec7852b4ba0d"
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "sha256": "8f519950001205515aeddcefb30146b54d4d7802df306a550948f779afc6c6bf"
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "sha256": "b49345210785ebd9a20051c0ff0856540b0c99b508fa65af08f31e8eb8c0dc3f"
+    },
+    {
+      "path": "apps/api/app/api/auth.py",
+      "sha256": "ee516b5dd59dd6f36a656a8a0bbb9ae508d0183308634e981a1e0ac7f784a330"
+    },
+    {
+      "path": "apps/api/app/api/day_policies.py",
+      "sha256": "020c1b6116e48f29ff105a7424afa4c18a43427c65b222c6ab1356421446f858"
+    },
+    {
+      "path": "apps/api/app/api/deps.py",
+      "sha256": "d7c877852ede06cab46ee0133889c04c41cbdb55d6333e9c2c4033e4c9a961b8"
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "sha256": "1fb733eb0e299540be06e5fb32ffe5634501f854a366c90e324a23c15adcd6d4"
+    },
+    {
+      "path": "apps/api/app/api/exempt_execution.py",
+      "sha256": "d8a8a6ef6817842046df0a313401fcd5d1b57d1255648dd4ef07f1e1c36c32be"
+    },
+    {
+      "path": "apps/api/app/api/exempt_versions.py",
+      "sha256": "0e8e8c515a857a58db08ddcda5c5ac08cb52870bdb1237b4f913c01253afc1ca"
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "sha256": "c259a6db8f8d1b86793d23d62509f59f15676a364273ae815d7988570e1b1e24"
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "sha256": "f4a5c4583421548ff216591eb8184ac06817145a676a0595a8548a0fad896eea"
+    },
+    {
+      "path": "apps/api/app/api/insurance.py",
+      "sha256": "0424f3405fbd6ce4af39cd634f735fcdb9ead1682c18a223effdd44c55b8911d"
+    },
+    {
+      "path": "apps/api/app/api/leave_actions.py",
+      "sha256": "1ee0c0df79f245b06a957e39b07975bf20bdd4afde248a3116ff44930484556f"
+    },
+    {
+      "path": "apps/api/app/api/org.py",
+      "sha256": "7514d10056b330728eea04c4ca283db8996e9a20d9c30f8c4de04c66b746fc14"
+    },
+    {
+      "path": "apps/api/app/api/outing_execution.py",
+      "sha256": "cc9a42284fce81dbef1ef2c097cf6a12128d6ceeebf29b8b0a3267ca14544d80"
+    },
+    {
+      "path": "apps/api/app/api/overtime_cap.py",
+      "sha256": "9d5c1c0b5ba05d8699370bc063d67de7425db70f8ac8f97c2ad2772a8bb8ee10"
+    },
+    {
+      "path": "apps/api/app/api/overtime_cap_preview.py",
+      "sha256": "d5ce0dbb8b4d96890eaa74db24ff524f22a1769a95eb426ff3780636cc060b17"
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "sha256": "7a6b3cfc8b92b83bd8eefd5b0072d71bb5ac759c93041755e5c1989b223a39ff"
+    },
+    {
+      "path": "apps/api/app/api/payroll_tax.py",
+      "sha256": "4b16d583a68dc9706cbeaf34f6b1d0b4e7b201a973ebdeaccf61f888c4536b6b"
+    },
+    {
+      "path": "apps/api/app/api/piecework.py",
+      "sha256": "e39d2782808e08e0e02c06beea6d721b6a90a9c0b67a0985c6001d7de3a2fd1f"
+    },
+    {
+      "path": "apps/api/app/api/public_attendance.py",
+      "sha256": "eb0f264ca714d2c87cc4610888682b8b14c1bbb2086af1048a4590bb0a2ceebc"
+    },
+    {
+      "path": "apps/api/app/api/public_outing_versions.py",
+      "sha256": "faddfa091d929e05350e196a8d88f2922e5d42e4c3027e137a50f30c68003246"
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "sha256": "141d99f2e88dd1e7e479d32191dd7a823b49b53a283bdd04d4e0e5532a290e24"
+    },
+    {
+      "path": "apps/api/app/api/rule_versions.py",
+      "sha256": "a74d0a499a50b79236b6e132ebd92a1ed25aa5b002a85c0d46fb9357394b701c"
+    },
+    {
+      "path": "apps/api/app/api/schedule_calendar.py",
+      "sha256": "c54a857765365e7ea659e8e81b8c5a62e1033606e71ee64903510505c6bc9376"
+    },
+    {
+      "path": "apps/api/app/api/schedule_edit.py",
+      "sha256": "89be9a6093eb04fbaaf55f4cf63e16ccdb6b9cd859a1ab37f889178261307b76"
+    },
+    {
+      "path": "apps/api/app/api/schedule_overlap.py",
+      "sha256": "f215c09378124a99aea3703a6716d3146d55960ab0743496bb6d9eadcde3af95"
+    },
+    {
+      "path": "apps/api/app/api/schedule_period.py",
+      "sha256": "2e2ecaeac5ab5ede3d59db5dd8a658801ea4fa275ea6cc20f35d7af0f9122248"
+    },
+    {
+      "path": "apps/api/app/api/schedule_week.py",
+      "sha256": "13f1d689b2e51483efca17791d0b24017790562fba997c580b057256a4acba95"
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "sha256": "672008e38225df8be47491b18eedd76e4dea59591e5f9f38a9aefa55939a4f11"
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "sha256": "dabdcf813425bea53449e088019dfbe60fbdbb625e991248e27c36b31949eb9e"
+    },
+    {
+      "path": "apps/api/app/api/trip_execution.py",
+      "sha256": "6df652f26e5e25cae4f3047f660544a8cf5f0fbf8151fd64cc54bdd0d6f1e5f4"
+    }
+  ],
+  "direct_commit_functions": [
+    {
+      "path": "apps/api/app/api/annual_balances.py",
+      "function": "create",
+      "line": 74,
+      "commit_lines": [
+        110
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/annual_payments.py",
+      "function": "create",
+      "line": 104,
+      "commit_lines": [
+        145
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/annual_recoveries.py",
+      "function": "create",
+      "line": 80,
+      "commit_lines": [
+        114
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/annual_recoveries.py",
+      "function": "create_event",
+      "line": 120,
+      "commit_lines": [
+        149
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/annual_recoveries.py",
+      "function": "recheck",
+      "line": 165,
+      "commit_lines": [
+        197
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_locks.py",
+      "function": "create",
+      "line": 74,
+      "commit_lines": [
+        115
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_locks.py",
+      "function": "unlock",
+      "line": 125,
+      "commit_lines": [
+        146
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "assign_schedule",
+      "line": 126,
+      "commit_lines": [
+        188
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "cycle_schedule",
+      "line": 193,
+      "commit_lines": [
+        257
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "clear_schedule",
+      "line": 262,
+      "commit_lines": [
+        297
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "upsert_holidays",
+      "line": 331,
+      "commit_lines": [
+        354
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "create_leave",
+      "line": 430,
+      "commit_lines": [
+        495
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "update_leave_status",
+      "line": 500,
+      "commit_lines": [
+        529
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "create_leave_type",
+      "line": 605,
+      "commit_lines": [
+        640
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "update_leave_type",
+      "line": 645,
+      "commit_lines": [
+        692
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "delete_leave_type",
+      "line": 697,
+      "commit_lines": [
+        727,
+        720
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "confirm_quota_review",
+      "line": 853,
+      "commit_lines": [
+        862
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "grant_leave_quotas",
+      "line": 870,
+      "commit_lines": [
+        889
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "calculate_annual_quota",
+      "line": 894,
+      "commit_lines": [
+        935
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "generate_monthly_report",
+      "line": 1025,
+      "commit_lines": [
+        1173
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "create_overtime_rule",
+      "line": 1333,
+      "commit_lines": [
+        1354
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "update_overtime_rule",
+      "line": 1359,
+      "commit_lines": [
+        1386
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "disable_overtime_rule",
+      "line": 1391,
+      "commit_lines": [
+        1401
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_schedule.py",
+      "function": "enable_overtime_rule",
+      "line": 1406,
+      "commit_lines": [
+        1420
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_calendar",
+      "line": 171,
+      "commit_lines": [
+        193
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_calendar",
+      "line": 198,
+      "commit_lines": [
+        221
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_punch_method",
+      "line": 258,
+      "commit_lines": [
+        273
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_punch_method",
+      "line": 278,
+      "commit_lines": [
+        297
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_group",
+      "line": 367,
+      "commit_lines": [
+        391
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_group",
+      "line": 396,
+      "commit_lines": [
+        427
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_makeup_rule",
+      "line": 483,
+      "commit_lines": [
+        509
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_makeup_rule",
+      "line": 514,
+      "commit_lines": [
+        553
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_period",
+      "line": 598,
+      "commit_lines": [
+        617
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_period",
+      "line": 622,
+      "commit_lines": [
+        651
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "lock_period",
+      "line": 656,
+      "commit_lines": [
+        669
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "unlock_period",
+      "line": 675,
+      "commit_lines": [
+        687
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_alert_rule",
+      "line": 726,
+      "commit_lines": [
+        739
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_alert_rule",
+      "line": 744,
+      "commit_lines": [
+        761
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_compliance",
+      "line": 820,
+      "commit_lines": [
+        844
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_compliance",
+      "line": 849,
+      "commit_lines": [
+        877
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_exempt",
+      "line": 909,
+      "commit_lines": [
+        925
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_exempt",
+      "line": 930,
+      "commit_lines": [
+        955
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "delete_exempt",
+      "line": 963,
+      "commit_lines": [
+        977
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_comprehensive_hours",
+      "line": 1040,
+      "commit_lines": [
+        1067
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_comprehensive_hours",
+      "line": 1072,
+      "commit_lines": [
+        1103
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "enable_comprehensive_hours",
+      "line": 1108,
+      "commit_lines": [
+        1119
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "create_outing_rule",
+      "line": 1159,
+      "commit_lines": [
+        1176
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/attendance_settings.py",
+      "function": "update_outing_rule",
+      "line": 1181,
+      "commit_lines": [
+        1207
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/auth.py",
+      "function": "login",
+      "line": 83,
+      "commit_lines": [
+        186,
+        121
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/auth.py",
+      "function": "change_password",
+      "line": 225,
+      "commit_lines": [
+        248
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/day_policies.py",
+      "function": "save",
+      "line": 55,
+      "commit_lines": [
+        60
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/day_policies.py",
+      "function": "action",
+      "line": 68,
+      "commit_lines": [
+        73
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "function": "create_request",
+      "line": 274,
+      "commit_lines": [
+        385
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "function": "act_on_todo",
+      "line": 542,
+      "commit_lines": [
+        666,
+        612,
+        632,
+        642
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "function": "withdraw_request",
+      "line": 687,
+      "commit_lines": [
+        725
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "function": "urge_request",
+      "line": 734,
+      "commit_lines": [
+        766
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "function": "resubmit_request",
+      "line": 775,
+      "commit_lines": [
+        909
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "function": "self_enroll",
+      "line": 1027,
+      "commit_lines": [
+        1061
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/employee.py",
+      "function": "submit_my_exam",
+      "line": 1169,
+      "commit_lines": [
+        1265
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/exempt_execution.py",
+      "function": "create",
+      "line": 41,
+      "commit_lines": [
+        45
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/exempt_execution.py",
+      "function": "action",
+      "line": 49,
+      "commit_lines": [
+        54
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/exempt_versions.py",
+      "function": "create",
+      "line": 57,
+      "commit_lines": [
+        61
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "function": "create_template",
+      "line": 124,
+      "commit_lines": [
+        164
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "function": "update_template",
+      "line": 217,
+      "commit_lines": [
+        263
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "function": "publish_template",
+      "line": 292,
+      "commit_lines": [
+        331
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "function": "delete_template",
+      "line": 340,
+      "commit_lines": [
+        384
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/flow.py",
+      "function": "terminate_instance",
+      "line": 456,
+      "commit_lines": [
+        495
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "create_position",
+      "line": 201,
+      "commit_lines": [
+        222
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "create_employee",
+      "line": 368,
+      "commit_lines": [
+        418
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "upsert_profile",
+      "line": 500,
+      "commit_lines": [
+        525
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "employee_lifecycle",
+      "line": 530,
+      "commit_lines": [
+        590
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "create_contract",
+      "line": 649,
+      "commit_lines": [
+        684
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "update_contract",
+      "line": 772,
+      "commit_lines": [
+        810
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "renew_contract",
+      "line": 818,
+      "commit_lines": [
+        869
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "terminate_contract",
+      "line": 878,
+      "commit_lines": [
+        899
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/hr.py",
+      "function": "upsert_salary_profile",
+      "line": 948,
+      "commit_lines": [
+        997
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/insurance.py",
+      "function": "create_policy",
+      "line": 112,
+      "commit_lines": [
+        161
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/insurance.py",
+      "function": "update_policy",
+      "line": 199,
+      "commit_lines": [
+        254
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/insurance.py",
+      "function": "delete_policy",
+      "line": 263,
+      "commit_lines": [
+        290
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/insurance.py",
+      "function": "create_enrollment",
+      "line": 333,
+      "commit_lines": [
+        381
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/insurance.py",
+      "function": "close_enrollment",
+      "line": 389,
+      "commit_lines": [
+        416
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/org.py",
+      "function": "create_department",
+      "line": 108,
+      "commit_lines": [
+        144
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/org.py",
+      "function": "update_department",
+      "line": 150,
+      "commit_lines": [
+        204
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/outing_execution.py",
+      "function": "create",
+      "line": 41,
+      "commit_lines": [
+        45
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/outing_execution.py",
+      "function": "action",
+      "line": 49,
+      "commit_lines": [
+        54
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/overtime_cap.py",
+      "function": "create",
+      "line": 67,
+      "commit_lines": [
+        82
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/overtime_cap.py",
+      "function": "action",
+      "line": 101,
+      "commit_lines": [
+        124
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "publish_scheme",
+      "line": 236,
+      "commit_lines": [
+        297
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "unpublish_scheme",
+      "line": 306,
+      "commit_lines": [
+        339
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "create_scheme",
+      "line": 367,
+      "commit_lines": [
+        393
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "create_salary_item",
+      "line": 403,
+      "commit_lines": [
+        472
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "update_salary_item",
+      "line": 574,
+      "commit_lines": [
+        627
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "delete_salary_item",
+      "line": 636,
+      "commit_lines": [
+        673
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "calculate",
+      "line": 679,
+      "commit_lines": [
+        1045
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "lock_task",
+      "line": 1094,
+      "commit_lines": [
+        1208
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "create_adjustment",
+      "line": 1223,
+      "commit_lines": [
+        1271
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "issue_payslip",
+      "line": 1413,
+      "commit_lines": [
+        1455
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "issue_task_payslips",
+      "line": 1467,
+      "commit_lines": [
+        1515
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll.py",
+      "function": "acknowledge_payslip",
+      "line": 1652,
+      "commit_lines": [
+        1678
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll_tax.py",
+      "function": "create_policy",
+      "line": 58,
+      "commit_lines": [
+        65
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/payroll_tax.py",
+      "function": "create_input",
+      "line": 85,
+      "commit_lines": [
+        103
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/piecework.py",
+      "function": "create_batch",
+      "line": 101,
+      "commit_lines": [
+        156
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/piecework.py",
+      "function": "review_version",
+      "line": 189,
+      "commit_lines": [
+        216
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/public_attendance.py",
+      "function": "create",
+      "line": 53,
+      "commit_lines": [
+        58
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/public_attendance.py",
+      "function": "action",
+      "line": 63,
+      "commit_lines": [
+        69
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/public_outing_versions.py",
+      "function": "create",
+      "line": 51,
+      "commit_lines": [
+        55
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "function": "create_role",
+      "line": 293,
+      "commit_lines": [
+        332
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "function": "update_role",
+      "line": 338,
+      "commit_lines": [
+        397
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "function": "grant_role_permissions",
+      "line": 409,
+      "commit_lines": [
+        442
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "function": "create_user",
+      "line": 548,
+      "commit_lines": [
+        581
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "function": "update_user",
+      "line": 587,
+      "commit_lines": [
+        632
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "function": "match_employee_accounts",
+      "line": 648,
+      "commit_lines": [
+        695
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rule_versions.py",
+      "function": "create_version",
+      "line": 65,
+      "commit_lines": [
+        72
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/rule_versions.py",
+      "function": "execution",
+      "line": 108,
+      "commit_lines": [
+        136
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_calendar.py",
+      "function": "create",
+      "line": 91,
+      "commit_lines": [
+        102
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_calendar.py",
+      "function": "action",
+      "line": 123,
+      "commit_lines": [
+        147
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_edit.py",
+      "function": "create",
+      "line": 67,
+      "commit_lines": [
+        88
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_edit.py",
+      "function": "action",
+      "line": 99,
+      "commit_lines": [
+        125
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_overlap.py",
+      "function": "create",
+      "line": 62,
+      "commit_lines": [
+        81
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_overlap.py",
+      "function": "action",
+      "line": 92,
+      "commit_lines": [
+        117
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_period.py",
+      "function": "create",
+      "line": 78,
+      "commit_lines": [
+        110
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_period.py",
+      "function": "action",
+      "line": 121,
+      "commit_lines": [
+        153
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_week.py",
+      "function": "create",
+      "line": 64,
+      "commit_lines": [
+        87
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/schedule_week.py",
+      "function": "action",
+      "line": 98,
+      "commit_lines": [
+        124
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "function": "_create_or_replace_shift",
+      "line": 184,
+      "commit_lines": [
+        252
+      ],
+      "route_count": 0
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "function": "delete_shift",
+      "line": 290,
+      "commit_lines": [
+        313
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "function": "enable_shift",
+      "line": 318,
+      "commit_lines": [
+        352,
+        342
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "function": "recalculate",
+      "line": 358,
+      "commit_lines": [
+        647,
+        400,
+        419
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "function": "revoke_makeup_punch",
+      "line": 1119,
+      "commit_lines": [
+        1137
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "function": "cancel_overtime",
+      "line": 1142,
+      "commit_lines": [
+        1155
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/scheduling.py",
+      "function": "cancel_public_outing",
+      "line": 1171,
+      "commit_lines": [
+        1185
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "function": "_commit_training_write",
+      "line": 40,
+      "commit_lines": [
+        44
+      ],
+      "route_count": 0
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "function": "publish_course",
+      "line": 194,
+      "commit_lines": [
+        208
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "function": "update_course",
+      "line": 242,
+      "commit_lines": [
+        265
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "function": "update_plan",
+      "line": 294,
+      "commit_lines": [
+        316
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "function": "enroll",
+      "line": 490,
+      "commit_lines": [
+        530
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/training.py",
+      "function": "record_result",
+      "line": 555,
+      "commit_lines": [
+        576
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/trip_execution.py",
+      "function": "create",
+      "line": 41,
+      "commit_lines": [
+        45
+      ],
+      "route_count": 1
+    },
+    {
+      "path": "apps/api/app/api/trip_execution.py",
+      "function": "action",
+      "line": 49,
+      "commit_lines": [
+        54
+      ],
+      "route_count": 1
+    }
+  ],
+  "mutation_verb_routes": [
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-balances/{employee_id}",
+      "source": "apps/api/app/api/annual_balances.py",
+      "function": "create",
+      "line": 74,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        110
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+      "source": "apps/api/app/api/annual_payments.py",
+      "function": "create",
+      "line": 104,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        145
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
+      "source": "apps/api/app/api/annual_recoveries.py",
+      "function": "create",
+      "line": 80,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        114
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events",
+      "source": "apps/api/app/api/annual_recoveries.py",
+      "function": "create_event",
+      "line": 120,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        149
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck",
+      "source": "apps/api/app/api/annual_recoveries.py",
+      "function": "recheck",
+      "line": 165,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        197
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/precheck",
+      "source": "apps/api/app/api/attendance.py",
+      "function": "precheck_import",
+      "line": 126,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/punches",
+      "source": "apps/api/app/api/attendance.py",
+      "function": "import_punches",
+      "line": 155,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "services.punch_import.persist_import",
+      "reviewed_call_chain": "import_punches → persist_import → lock_sources/来源事务锁/员工范围 → flush/commit；没有当前经办认证复核。设备入口独立HMAC。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/v1/attendance/import/punches",
+      "source": "apps/api/app/api/attendance.py",
+      "function": "external_import_punches",
+      "line": 229,
+      "status": "SEPARATE_AUTH_BOUNDARY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "services.punch_import.persist_import"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks/preview",
+      "source": "apps/api/app/api/attendance_locks.py",
+      "function": "preview",
+      "line": 48,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks",
+      "source": "apps/api/app/api/attendance_locks.py",
+      "function": "create",
+      "line": 74,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        115
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → active/protect/closing confirm或reopen → commit；服务只处理考勤及锁定依据。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks/{lock_id}/unlock",
+      "source": "apps/api/app/api/attendance_locks.py",
+      "function": "unlock",
+      "line": 125,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        146
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → active/protect/closing confirm或reopen → commit；服务只处理考勤及锁定依据。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/assign",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "assign_schedule",
+      "line": 126,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        188
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/cycle",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "cycle_schedule",
+      "line": 193,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        257
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/schedule",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "clear_schedule",
+      "line": 262,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        297
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/holidays",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "upsert_holidays",
+      "line": 331,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        354
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "upsert_holidays → 初始attendance:write → lock_sources/protect → pg_insert执行 → commit。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leaves",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "create_leave",
+      "line": 430,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        495
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/attendance/leaves/{leave_id}",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "update_leave_status",
+      "line": 500,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        529
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-types",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "create_leave_type",
+      "line": 605,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        640
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/leave-types/{type_id}",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "update_leave_type",
+      "line": 645,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        692
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/leave-types/{type_id}",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "delete_leave_type",
+      "line": 697,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        727,
+        720
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "confirm_quota_review",
+      "line": 853,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        862
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/grant",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "grant_leave_quotas",
+      "line": 870,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        889
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/calculate-annual",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "calculate_annual_quota",
+      "line": 894,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        935
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/monthly-report/generate",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "generate_monthly_report",
+      "line": 1025,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1173
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-rules",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "create_overtime_rule",
+      "line": 1333,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1354
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "update_overtime_rule",
+      "line": 1359,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1386
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "disable_overtime_rule",
+      "line": 1391,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1401
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}/enable",
+      "source": "apps/api/app/api/attendance_schedule.py",
+      "function": "enable_overtime_rule",
+      "line": 1406,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1420
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/public-outing-preview",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "public_outing_preview",
+      "line": 83,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendars",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_calendar",
+      "line": 171,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        193
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/calendars/{cal_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_calendar",
+      "line": 198,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        221
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/punch-methods",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_punch_method",
+      "line": 258,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        273
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/punch-methods/{pm_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_punch_method",
+      "line": 278,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        297
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/groups",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_group",
+      "line": 367,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        391
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/groups/{group_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_group",
+      "line": 396,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        427
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/makeup-rules",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_makeup_rule",
+      "line": 483,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        509
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/makeup-rules/{rule_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_makeup_rule",
+      "line": 514,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        553
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_period",
+      "line": 598,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        617
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/periods/{period_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_period",
+      "line": 622,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        651
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods/{period_id}/lock",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "lock_period",
+      "line": 656,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        669
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods/{period_id}/unlock",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "unlock_period",
+      "line": 675,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        687
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/alert-rules",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_alert_rule",
+      "line": 726,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        739
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/alert-rules/{rule_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_alert_rule",
+      "line": 744,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        761
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/compliances",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_compliance",
+      "line": 820,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        844
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/compliances/{rule_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_compliance",
+      "line": 849,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        877
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/exempts",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_exempt",
+      "line": 909,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        925
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_exempt",
+      "line": 930,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        955
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "delete_exempt",
+      "line": 963,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        977
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_comprehensive_hours",
+      "line": 1040,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1067
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_comprehensive_hours",
+      "line": 1072,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1103
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/enable",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "enable_comprehensive_hours",
+      "line": 1108,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1119
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/outing-rules",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "create_outing_rule",
+      "line": 1159,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1176
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/outing-rules/{rule_id}",
+      "source": "apps/api/app/api/attendance_settings.py",
+      "function": "update_outing_rule",
+      "line": 1181,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1207
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "source": "apps/api/app/api/auth.py",
+      "function": "login",
+      "line": 83,
+      "status": "SEPARATE_AUTH_BOUNDARY",
+      "direct_commit_lines": [
+        186,
+        121
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "source": "apps/api/app/api/auth.py",
+      "function": "logout",
+      "line": 214,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/change-password",
+      "source": "apps/api/app/api/auth.py",
+      "function": "change_password",
+      "line": 225,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        248
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "source": "apps/api/app/api/day_policies.py",
+      "function": "save",
+      "line": 55,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        60
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/归属或额度业务锁/版本与事件flush → commit；actor仅用于记经办ID。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+      "source": "apps/api/app/api/day_policies.py",
+      "function": "action",
+      "line": 68,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        73
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/归属或额度业务锁/版本与事件flush → commit；actor仅用于记经办ID。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies/preview",
+      "source": "apps/api/app/api/day_policies.py",
+      "function": "preview",
+      "line": 82,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests",
+      "source": "apps/api/app/api/employee.py",
+      "function": "create_request",
+      "line": 274,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        385
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_employee/portal权限 → 申请/节点/额度/业务锁与完成服务 → commit；未复核当前请求登录版本。Applicant User锁仅核申请人绑定或active。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/todo/{node_id}/act",
+      "source": "apps/api/app/api/employee.py",
+      "function": "act_on_todo",
+      "line": 542,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        666,
+        612,
+        632,
+        642
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_employee/portal权限 → 申请/节点/额度/业务锁与完成服务 → commit；未复核当前请求登录版本。Applicant User锁仅核申请人绑定或active。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/withdraw",
+      "source": "apps/api/app/api/employee.py",
+      "function": "withdraw_request",
+      "line": 687,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        725
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_employee/portal权限 → 申请/节点/额度/业务锁与完成服务 → commit；未复核当前请求登录版本。Applicant User锁仅核申请人绑定或active。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/urge",
+      "source": "apps/api/app/api/employee.py",
+      "function": "urge_request",
+      "line": 734,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        766
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_employee/portal权限 → 申请/节点/额度/业务锁与完成服务 → commit；未复核当前请求登录版本。Applicant User锁仅核申请人绑定或active。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/resubmit",
+      "source": "apps/api/app/api/employee.py",
+      "function": "resubmit_request",
+      "line": 775,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        909
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_employee/portal权限 → 申请/节点/额度/业务锁与完成服务 → commit；未复核当前请求登录版本。Applicant User锁仅核申请人绑定或active。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/self-enroll",
+      "source": "apps/api/app/api/employee.py",
+      "function": "self_enroll",
+      "line": 1027,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        1061
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_employee/portal权限 → 申请/节点/额度/业务锁与完成服务 → commit；未复核当前请求登录版本。Applicant User锁仅核申请人绑定或active。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/exam/submit",
+      "source": "apps/api/app/api/employee.py",
+      "function": "submit_my_exam",
+      "line": 1169,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        1265
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_employee/portal权限 → 申请/节点/额度/业务锁与完成服务 → commit；未复核当前请求登录版本。Applicant User锁仅核申请人绑定或active。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution",
+      "source": "apps/api/app/api/exempt_execution.py",
+      "function": "create",
+      "line": 41,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        45
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/豁免来源与方案核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution/{version_id}/actions",
+      "source": "apps/api/app/api/exempt_execution.py",
+      "function": "action",
+      "line": 49,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        54
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/豁免来源与方案核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-review-versions",
+      "source": "apps/api/app/api/exempt_versions.py",
+      "function": "create",
+      "line": 57,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        61
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save → lock_sources/原AttendanceExempt行锁/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-review-versions/full-preview",
+      "source": "apps/api/app/api/exempt_versions.py",
+      "function": "full_preview",
+      "line": 75,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates",
+      "source": "apps/api/app/api/flow.py",
+      "function": "create_template",
+      "line": 124,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        164
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "source": "apps/api/app/api/flow.py",
+      "function": "update_template",
+      "line": 217,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        263
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates/{template_id}/validate",
+      "source": "apps/api/app/api/flow.py",
+      "function": "validate_template",
+      "line": 268,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates/{template_id}/publish",
+      "source": "apps/api/app/api/flow.py",
+      "function": "publish_template",
+      "line": 292,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        331
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "source": "apps/api/app/api/flow.py",
+      "function": "delete_template",
+      "line": 340,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        384
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/instances/{instance_id}/terminate",
+      "source": "apps/api/app/api/flow.py",
+      "function": "terminate_instance",
+      "line": 456,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        495
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/positions",
+      "source": "apps/api/app/api/hr.py",
+      "function": "create_position",
+      "line": 201,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        222
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees",
+      "source": "apps/api/app/api/hr.py",
+      "function": "create_employee",
+      "line": 368,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        418
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/employees/{employee_id}/profile",
+      "source": "apps/api/app/api/hr.py",
+      "function": "upsert_profile",
+      "line": 500,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        525
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/lifecycle",
+      "source": "apps/api/app/api/hr.py",
+      "function": "employee_lifecycle",
+      "line": 530,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        590
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts",
+      "source": "apps/api/app/api/hr.py",
+      "function": "create_contract",
+      "line": 649,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        684
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/contracts/{contract_id}",
+      "source": "apps/api/app/api/hr.py",
+      "function": "update_contract",
+      "line": 772,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        810
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts/{contract_id}/renew",
+      "source": "apps/api/app/api/hr.py",
+      "function": "renew_contract",
+      "line": 818,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        869
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts/{contract_id}/terminate",
+      "source": "apps/api/app/api/hr.py",
+      "function": "terminate_contract",
+      "line": 878,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        899
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profile",
+      "source": "apps/api/app/api/hr.py",
+      "function": "upsert_salary_profile",
+      "line": 948,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        997
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/policies",
+      "source": "apps/api/app/api/insurance.py",
+      "function": "create_policy",
+      "line": 112,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        161
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/insurance/policies/{policy_id}",
+      "source": "apps/api/app/api/insurance.py",
+      "function": "update_policy",
+      "line": 199,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        254
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/insurance/policies/{policy_id}",
+      "source": "apps/api/app/api/insurance.py",
+      "function": "delete_policy",
+      "line": 263,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        290
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/enrollments",
+      "source": "apps/api/app/api/insurance.py",
+      "function": "create_enrollment",
+      "line": 333,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        381
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/enrollments/{enrollment_id}/close",
+      "source": "apps/api/app/api/insurance.py",
+      "function": "close_enrollment",
+      "line": 389,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        416
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/preview",
+      "source": "apps/api/app/api/insurance.py",
+      "function": "preview_month",
+      "line": 425,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "source": "apps/api/app/api/org.py",
+      "function": "create_department",
+      "line": 108,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        144
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/departments/{department_id}",
+      "source": "apps/api/app/api/org.py",
+      "function": "update_department",
+      "line": 150,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        204
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution",
+      "source": "apps/api/app/api/outing_execution.py",
+      "function": "create",
+      "line": 41,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        45
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/外出来源与方案核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution/{version_id}/actions",
+      "source": "apps/api/app/api/outing_execution.py",
+      "function": "action",
+      "line": 49,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        54
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/外出来源与方案核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution/punch-overlap-preview",
+      "source": "apps/api/app/api/outing_execution.py",
+      "function": "punch_overlap",
+      "line": 69,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/preview",
+      "source": "apps/api/app/api/overtime_cap.py",
+      "function": "preview",
+      "line": 57,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions",
+      "source": "apps/api/app/api/overtime_cap.py",
+      "function": "create",
+      "line": 67,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        82
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/preview",
+      "source": "apps/api/app/api/overtime_cap.py",
+      "function": "version_preview",
+      "line": 86,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/action",
+      "source": "apps/api/app/api/overtime_cap.py",
+      "function": "action",
+      "line": 101,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        124
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-preview",
+      "source": "apps/api/app/api/overtime_cap_preview.py",
+      "function": "preview",
+      "line": 26,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/validate",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "validate_scheme",
+      "line": 167,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/publish",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "publish_scheme",
+      "line": 236,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        297
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/unpublish",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "unpublish_scheme",
+      "line": 306,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        339
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "create_scheme",
+      "line": 367,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        393
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "create_salary_item",
+      "line": 403,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        472
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "update_salary_item",
+      "line": 574,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        627
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "delete_salary_item",
+      "line": 636,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        673
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/calculate",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "calculate",
+      "line": 679,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        1045
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tasks/{task_id}/lock",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "lock_task",
+      "line": 1094,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        1208
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/details/{detail_id}/adjustments",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "create_adjustment",
+      "line": 1223,
+      "status": "EXISTING_ACTOR_LOGIN_GATE",
+      "direct_commit_lines": [
+        1271
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/details/{detail_id}/payslip",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "issue_payslip",
+      "line": 1413,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1455
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tasks/{task_id}/issue-payslips",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "issue_task_payslips",
+      "line": 1467,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1515
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/my/payslips/{detail_id}/acknowledge",
+      "source": "apps/api/app/api/payroll.py",
+      "function": "acknowledge_payslip",
+      "line": 1652,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1678
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/policies",
+      "source": "apps/api/app/api/payroll_tax.py",
+      "function": "create_policy",
+      "line": 58,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        65
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "初始payroll:write与金额显示 → policy_parameters或input_parameters → 输入分支lock_sources/lock_employees → commit；无当前经办认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/inputs",
+      "source": "apps/api/app/api/payroll_tax.py",
+      "function": "create_input",
+      "line": 85,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        103
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "初始payroll:write与金额显示 → policy_parameters或input_parameters → 输入分支lock_sources/lock_employees → commit；无当前经办认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/batches",
+      "source": "apps/api/app/api/piecework.py",
+      "function": "create_batch",
+      "line": 101,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        156
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "初始独立录入/审核与金额权限 → lock_sources/员工范围/lock_employees/工资可改核对 → 计件flush/commit；未锁当前经办User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/versions/{version_id}/review",
+      "source": "apps/api/app/api/piecework.py",
+      "function": "review_version",
+      "line": 189,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        216
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "初始独立录入/审核与金额权限 → lock_sources/员工范围/lock_employees/工资可改核对 → 计件flush/commit；未锁当前经办User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance",
+      "source": "apps/api/app/api/public_attendance.py",
+      "function": "create",
+      "line": 53,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        58
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → public_attendance_execution.save/action → lock_sources/公出依据核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance/{version_id}/actions",
+      "source": "apps/api/app/api/public_attendance.py",
+      "function": "action",
+      "line": 63,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        69
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → public_attendance_execution.save/action → lock_sources/公出依据核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions",
+      "source": "apps/api/app/api/public_outing_versions.py",
+      "function": "create",
+      "line": 51,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        55
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save → OutingRule行锁/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/preview",
+      "source": "apps/api/app/api/public_outing_versions.py",
+      "function": "preview",
+      "line": 75,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/trip-preview",
+      "source": "apps/api/app/api/public_outing_versions.py",
+      "function": "trip_preview",
+      "line": 79,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/minute-trial",
+      "source": "apps/api/app/api/public_outing_versions.py",
+      "function": "minute_trial",
+      "line": 87,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "create_role",
+      "line": 293,
+      "status": "PARTIAL_GATE_STATIC_REVIEW",
+      "direct_commit_lines": [
+        332
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_rbac → _lock_rbac_write全局1796040601 → _check_waiting_login读当前User版本与active → 目标角色/账号行锁、INSERT或版本递增 → commit；未锁当前actor User，也未重验Redis。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/roles/{role_id}",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "update_role",
+      "line": 338,
+      "status": "PARTIAL_GATE_STATIC_REVIEW",
+      "direct_commit_lines": [
+        397
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_rbac → _lock_rbac_write全局1796040601 → _check_waiting_login读当前User版本与active → 目标角色/账号行锁、INSERT或版本递增 → commit；未锁当前actor User，也未重验Redis。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles/{role_id}/permissions",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "grant_role_permissions",
+      "line": 409,
+      "status": "PARTIAL_GATE_STATIC_REVIEW",
+      "direct_commit_lines": [
+        442
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_rbac → _lock_rbac_write全局1796040601 → _check_waiting_login读当前User版本与active → 目标角色/账号行锁、INSERT或版本递增 → commit；未锁当前actor User，也未重验Redis。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "create_user",
+      "line": 548,
+      "status": "PARTIAL_GATE_STATIC_REVIEW",
+      "direct_commit_lines": [
+        581
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_rbac → _lock_rbac_write全局1796040601 → _check_waiting_login读当前User版本与active → 目标角色/账号行锁、INSERT或版本递增 → commit；未锁当前actor User，也未重验Redis。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/users/{user_id}",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "update_user",
+      "line": 587,
+      "status": "PARTIAL_GATE_STATIC_REVIEW",
+      "direct_commit_lines": [
+        632
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_rbac → _lock_rbac_write全局1796040601 → _check_waiting_login读当前User版本与active → 目标角色/账号行锁、INSERT或版本递增 → commit；未锁当前actor User，也未重验Redis。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users/match-employees",
+      "source": "apps/api/app/api/rbac.py",
+      "function": "match_employee_accounts",
+      "line": 648,
+      "status": "PARTIAL_GATE_STATIC_REVIEW",
+      "direct_commit_lines": [
+        695
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "_require_rbac → _lock_rbac_write全局1796040601 → _check_waiting_login读当前User版本与active → 目标角色/账号行锁、INSERT或版本递增 → commit；未锁当前actor User，也未重验Redis。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions",
+      "source": "apps/api/app/api/rule_versions.py",
+      "function": "create_version",
+      "line": 65,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        72
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions/preview",
+      "source": "apps/api/app/api/rule_versions.py",
+      "function": "preview",
+      "line": 83,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions/{version_id}/execution/{action}",
+      "source": "apps/api/app/api/rule_versions.py",
+      "function": "execution",
+      "line": 108,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        136
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/preview",
+      "source": "apps/api/app/api/schedule_calendar.py",
+      "function": "preview",
+      "line": 83,
+      "status": "NONWRITING_OR_REDIS_ONLY",
+      "direct_commit_lines": [],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+      "source": "apps/api/app/api/schedule_calendar.py",
+      "function": "create",
+      "line": 91,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        102
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → prepare或版本/日历/已有排班检查 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_calendar.py",
+      "function": "action",
+      "line": 123,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        147
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → prepare或版本/日历/已有排班检查 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions",
+      "source": "apps/api/app/api/schedule_edit.py",
+      "function": "create",
+      "line": 67,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        88
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 原合规、员工或启用冲突核对 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_edit.py",
+      "function": "action",
+      "line": 99,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        125
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 原合规、员工或启用冲突核对 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions",
+      "source": "apps/api/app/api/schedule_overlap.py",
+      "function": "create",
+      "line": 62,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        81
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 原合规、员工或重叠检查 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_overlap.py",
+      "function": "action",
+      "line": 92,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        117
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 原合规、员工或重叠检查 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions",
+      "source": "apps/api/app/api/schedule_period.py",
+      "function": "create",
+      "line": 78,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        110
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 完整周期、员工和启用冲突核对 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_period.py",
+      "function": "action",
+      "line": 121,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        153
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 完整周期、员工和启用冲突核对 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions",
+      "source": "apps/api/app/api/schedule_week.py",
+      "function": "create",
+      "line": 64,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        87
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 完整周、员工和启用冲突核对 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions/{version_id}/action",
+      "source": "apps/api/app/api/schedule_week.py",
+      "function": "action",
+      "line": 98,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        124
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → lock_sources → 完整周、员工和启用冲突核对 → 新版本或事件commit；无当前actor认证复核。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/shifts",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "create_shift",
+      "line": 178,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "scheduling._create_or_replace_shift"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/shifts/{shift_id}",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "update_shift",
+      "line": 282,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "scheduling._create_or_replace_shift"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/shifts/{shift_id}",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "delete_shift",
+      "line": 290,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        313
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/shifts/{shift_id}/enable",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "enable_shift",
+      "line": 318,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        352,
+        342
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/calculate",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "recalculate",
+      "line": 358,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        647,
+        400,
+        419
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/punch-records/{record_id}/revoke-makeup",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "revoke_makeup_punch",
+      "line": 1119,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1137
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-records/{record_id}/cancel",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "cancel_overtime",
+      "line": 1142,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1155
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-records/{record_id}/cancel",
+      "source": "apps/api/app/api/scheduling.py",
+      "function": "cancel_public_outing",
+      "line": 1171,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        1185
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses",
+      "source": "apps/api/app/api/training.py",
+      "function": "create_course",
+      "line": 172,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses/{course_id}/publish",
+      "source": "apps/api/app/api/training.py",
+      "function": "publish_course",
+      "line": 194,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        208
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/courses/{course_id}",
+      "source": "apps/api/app/api/training.py",
+      "function": "update_course",
+      "line": 242,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        265
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/courses/{course_id}",
+      "source": "apps/api/app/api/training.py",
+      "function": "delete_course",
+      "line": 270,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/plans/{plan_id}",
+      "source": "apps/api/app/api/training.py",
+      "function": "update_plan",
+      "line": 294,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        316
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/plans/{plan_id}",
+      "source": "apps/api/app/api/training.py",
+      "function": "delete_plan",
+      "line": 321,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/questions/{question_id}",
+      "source": "apps/api/app/api/training.py",
+      "function": "update_question",
+      "line": 346,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/questions/{question_id}",
+      "source": "apps/api/app/api/training.py",
+      "function": "delete_question",
+      "line": 387,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans",
+      "source": "apps/api/app/api/training.py",
+      "function": "create_plan",
+      "line": 439,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans/{plan_id}/publish",
+      "source": "apps/api/app/api/training.py",
+      "function": "publish_plan",
+      "line": 474,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans/{plan_id}/enroll",
+      "source": "apps/api/app/api/training.py",
+      "function": "enroll",
+      "line": 490,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        530
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/record",
+      "source": "apps/api/app/api/training.py",
+      "function": "record_result",
+      "line": 555,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [
+        576
+      ],
+      "indirect_commit_function": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/questions",
+      "source": "apps/api/app/api/training.py",
+      "function": "create_question",
+      "line": 593,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/papers/generate",
+      "source": "apps/api/app/api/training.py",
+      "function": "generate_paper_api",
+      "line": 659,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/papers/manual",
+      "source": "apps/api/app/api/training.py",
+      "function": "create_paper_manual",
+      "line": 730,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/papers/{paper_id}",
+      "source": "apps/api/app/api/training.py",
+      "function": "update_paper",
+      "line": 762,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/plans/{plan_id}/paper",
+      "source": "apps/api/app/api/training.py",
+      "function": "set_plan_paper",
+      "line": 864,
+      "status": "EXCLUDED_ALREADY_SCOPED",
+      "direct_commit_lines": [],
+      "indirect_commit_function": "training._commit_training_write"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution",
+      "source": "apps/api/app/api/trip_execution.py",
+      "function": "create",
+      "line": 41,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        45
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/出差来源与方案核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution/{version_id}/actions",
+      "source": "apps/api/app/api/trip_execution.py",
+      "function": "action",
+      "line": 49,
+      "status": "STATIC_PENDING_REAL_VERIFICATION",
+      "direct_commit_lines": [
+        54
+      ],
+      "indirect_commit_function": null,
+      "reviewed_call_chain": "require_manager → service.save/action → lock_sources/出差来源与方案核对/flush → commit；不锁当前actor User。",
+      "runtime_result": "unknown"
+    }
+  ],
+  "existing_real_wait_test_sources": [
+    {
+      "path": "apps/api/tests/test_annual_payment_plans.py",
+      "function": "test_waiting_plan_save_rechecks_login",
+      "line": 163,
+      "sha256": "50e222dc87c9616bcd8ebe0a6ddd58361f3fa3017f720f30f0d2fd9ac3262368",
+      "current_run_executed": false
+    },
+    {
+      "path": "apps/api/tests/test_annual_balances_api.py",
+      "function": "test_waiting_review_checks_permission_and_money_after_employee_lock",
+      "line": 152,
+      "sha256": "4bc4583bb7ba4beb60b79c4c6fcdf77bbfe239d918f95eb5e5e052b38124bc37",
+      "current_run_executed": false
+    },
+    {
+      "path": "apps/api/tests/test_annual_recoveries_api.py",
+      "function": "test_waiting_save_rechecks_current_role_login",
+      "line": 215,
+      "sha256": "7abecff3ee69b280d6fe764d3fd1f9f5a6e89f4f5fc9db552ceb233fa21daf81",
+      "current_run_executed": false
+    },
+    {
+      "path": "apps/api/tests/test_annual_recheck_payroll.py",
+      "function": "test_waiting_recheck_respects_latest_role",
+      "line": 162,
+      "sha256": "418330b269910d4d791e805f85049b1a95f370963f436c355c202c2e2eeebda9",
+      "current_run_executed": false
+    },
+    {
+      "path": "apps/api/tests/test_annual_recovery_payroll.py",
+      "function": "test_waiting_payroll_lock_respects_configured_role_revocation",
+      "line": 239,
+      "sha256": "4aac921b4dbf6bfcc026ab7b6142fc2d67c61c40f65d854b193adf36e4bd3e5d",
+      "current_run_executed": false
+    },
+    {
+      "path": "apps/api/tests/test_payroll_adjustment_waiting_access.py",
+      "function": "test_adjustment_waiting_rechecks_current_role",
+      "line": 14,
+      "sha256": "185247b2eeddaa80a7f110afa00c6d47752cea4cc1af4ed67eabfec5fb5664fe",
+      "current_run_executed": false
+    },
+    {
+      "path": "apps/api/tests/test_role_configuration_race.py",
+      "function": "test_waiting_role_write_rechecks_login_after_password_change",
+      "line": 49,
+      "sha256": "bc726cdf8ca8d328c852f2eb49c7fb46ad2e10aba1c8870fb2ea03d9f30f94c3",
+      "current_run_executed": false
+    },
+    {
+      "path": "apps/api/tests/test_hs02_sessions.py",
+      "function": "test_concurrent_password_changes_only_one_wins",
+      "line": 124,
+      "sha256": "84e9b27f05556cd59f4465323db4a0977a26a56b2fa64c63eb5d435a2594680c",
+      "current_run_executed": false
+    }
+  ],
+  "reviewed_service_sources": [
+    {
+      "path": "apps/api/app/services/attendance_freshness.py",
+      "sha256": "bbeb930d6199b14602efa2798f9c4435f162fb3a10bc560a9b48b936a053b3ee"
+    },
+    {
+      "path": "apps/api/app/services/employee_access.py",
+      "sha256": "089e3ff4dacfe475caf1e4823951c964da355112bf6c56c7f26a5a27f50a1366"
+    },
+    {
+      "path": "apps/api/app/services/punch_import.py",
+      "sha256": "c777c5517261d68a788037d05540c4dd78bb68b60e794d026329c16da3b5f0fb"
+    },
+    {
+      "path": "apps/api/app/services/attendance_locks.py",
+      "sha256": "b9617fb38a55345b44aed43cd7b27fc17626548db0b56df6687582651b1059aa"
+    },
+    {
+      "path": "apps/api/app/services/attendance_closing_execution.py",
+      "sha256": "3e681df1a990eece8c359f5fc8a2bb3c9cd0b22703fcf52c6cb225d28d4587d9"
+    },
+    {
+      "path": "apps/api/app/services/attendance_closing_review.py",
+      "sha256": "3438ab4cd323dc51c9ad5361d6ea8dc9223dc6d842cd0fd34deb62b790118df2"
+    },
+    {
+      "path": "apps/api/app/services/day_policies.py",
+      "sha256": "e41838b356a50f378e3eb32c6476eb303e3e6411386c978d073c7dfd5cb8c4f9"
+    },
+    {
+      "path": "apps/api/app/services/day_policy_rules.py",
+      "sha256": "11ae8f2e614fa90e3a7375d25d138b29588f9b15aaf5a1b3850e548dbe5468d4"
+    },
+    {
+      "path": "apps/api/app/services/public_outing_versions.py",
+      "sha256": "d71cdba13ff28c01030bbe115dc05025cc59983fee93fec41596821ae2d29872"
+    },
+    {
+      "path": "apps/api/app/services/exempt_versions.py",
+      "sha256": "92b6c58376d6e2fbad70b15fa7ae1b0c6cbf7264633ad8fdb42b4ba622f7a559"
+    },
+    {
+      "path": "apps/api/app/services/outing_execution.py",
+      "sha256": "7b82f83b9a1f311bf56c01313e6d44d062b006c88a348988ccef9b1d8647e236"
+    },
+    {
+      "path": "apps/api/app/services/trip_execution.py",
+      "sha256": "fb34659407962b838e41185713bfc11a3c5babb41352add7ee6bba7ec595c89a"
+    },
+    {
+      "path": "apps/api/app/services/exempt_execution.py",
+      "sha256": "35292b8253e700fca9c484d922075b02f3699ca1a92657d67c6a9ec154a84c7d"
+    },
+    {
+      "path": "apps/api/app/services/public_attendance_execution.py",
+      "sha256": "867662be577687a1cb2540de06e68186e0d0892dfb8cbfeef271d7948a2da8de"
+    },
+    {
+      "path": "apps/api/app/services/schedule_calendar.py",
+      "sha256": "dc2095df8b39a93223039c464fa4b4a84b22160778b18758adf36ac05e8fd20f"
+    },
+    {
+      "path": "apps/api/app/services/schedule_edit_window.py",
+      "sha256": "69b900d53d46750e366c1e94db536716b1ffb680eb4bc60b9578903b7b49bdf0"
+    },
+    {
+      "path": "apps/api/app/services/schedule_overlap.py",
+      "sha256": "0429b9f59e1d7abd5e82e66dd5c5688d9853c3fb1cd66cf64ec9e55e0087f905"
+    },
+    {
+      "path": "apps/api/app/services/schedule_period.py",
+      "sha256": "c678b13205681b442f301951a661e9a4e2e23d7af7f8c8e328126c3915cf9b7c"
+    },
+    {
+      "path": "apps/api/app/services/schedule_week.py",
+      "sha256": "429fa2efa1f8fcfa20ebb1f9d4f93df152ca8719fa74856f2d07bbdc886f1b4f"
+    },
+    {
+      "path": "apps/api/app/services/leave_usage.py",
+      "sha256": "7da6fa894e492b5a412fe0b85f62743a19b5008a01a6066d787a852be18e33bd"
+    },
+    {
+      "path": "apps/api/app/services/approval_completion.py",
+      "sha256": "442ed542697759cf12daedbc7c9896a59a0670110fecdd844df1a9798549c7a3"
+    },
+    {
+      "path": "apps/api/app/services/makeup_completion.py",
+      "sha256": "f60497bac66d6536b2c27fdc606316b2072d39d3dc60476a8c141fd287e17aee"
+    },
+    {
+      "path": "apps/api/app/services/overtime_completion.py",
+      "sha256": "1a93eb3ab9da6e744ea0a44d46d74a43b14a6af8bd576c079b0f655b4d0efdab"
+    },
+    {
+      "path": "apps/api/app/services/public_outing_completion.py",
+      "sha256": "89701d5d3784ab2ceb9551151c7e8751598ddf1cd14b3996619c0fc0757899bb"
+    },
+    {
+      "path": "apps/api/app/services/approval_runtime.py",
+      "sha256": "8390d87b82fbe4b5c15ee9bc1be14bdbb41d3da855dce9d38d9cf7d8b425c4d5"
+    }
+  ],
+  "reviewed_core_sources": [
+    {
+      "path": "apps/api/app/core/login_access.py",
+      "sha256": "d312b9a0d0655df7b96241ff9f503967a5ef4729947b3d1f90029a3d280f00ee"
+    },
+    {
+      "path": "apps/api/app/core/db.py",
+      "sha256": "3b8ba9128b3acd2caac2c9c248b7d0f15150b4beb1cb87aeb253ae42969ca61d"
+    },
+    {
+      "path": "apps/api/app/core/session.py",
+      "sha256": "d47b28758e454b380f13f46a55c34eedf8c88aa933cda1619ff5315f895ada31"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PAYROLL_REMAINING_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 9,
+  "authorization_failures": 16,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "scheme_create",
+      "change": "permission",
+      "actual_status": 201,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "scheme_publish",
+      "change": "permission",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "scheme_unpublish",
+      "change": "permission",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "item_create",
+      "change": "permission",
+      "actual_status": 201,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "item_update",
+      "change": "permission",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "item_delete",
+      "change": "permission",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "scheme_create",
+      "change": "display",
+      "actual_status": 201,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "item_update",
+      "change": "display",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "issue_one",
+      "change": "permission",
+      "actual_status": 201,
+      "business_unchanged": false,
+      "new_payslips": 1,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "issue_one",
+      "change": "display",
+      "actual_status": 201,
+      "business_unchanged": false,
+      "new_payslips": 1,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "issue_one",
+      "change": "scope",
+      "actual_status": 201,
+      "business_unchanged": false,
+      "new_payslips": 1,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "issue_batch",
+      "change": "permission",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 2,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "issue_batch",
+      "change": "display",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 2,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "issue_batch",
+      "change": "scope",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 2,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "acknowledge",
+      "change": "permission",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    },
+    {
+      "proof": "PAYROLL_REMAINING_WAIT_ACCESS",
+      "operation": "acknowledge",
+      "change": "unbind",
+      "actual_status": 200,
+      "business_unchanged": false,
+      "new_payslips": 0,
+      "wages_and_tax_unchanged": true
+    }
+  ],
+  "original_wages_and_tax_preserved": true,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "cf6ca36ceb676396c077b490177785e5ea32966b0b389b8d104eba199c1212d3"
+}

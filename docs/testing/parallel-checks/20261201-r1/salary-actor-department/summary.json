@@ -1,0 +1,35 @@
+{
+  "status": "REPRODUCED",
+  "scope": "REAL_SALARY_ACTOR_DEPARTMENT_TRANSFER_SCOPE_WITH_VALID_COOKIE_BASELINE",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    2
+  ],
+  "cases": {
+    "tests/test_salary_actor_department_waiting_access.py::test_salary_writes_use_current_actor_department_after_target_wait[none-profile]": "PASSED",
+    "tests/test_salary_actor_department_waiting_access.py::test_salary_writes_use_current_actor_department_after_target_wait[none-annual_plan]": "PASSED",
+    "tests/test_salary_actor_department_waiting_access.py::test_salary_writes_use_current_actor_department_after_target_wait[transfer_actor-profile]": "FAILED",
+    "tests/test_salary_actor_department_waiting_access.py::test_salary_writes_use_current_actor_department_after_target_wait[transfer_actor-annual_plan]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_salary_actor_department_waiting_access.py::test_salary_writes_use_current_actor_department_after_target_wait[transfer_actor-profile]",
+    "tests/test_salary_actor_department_waiting_access.py::test_salary_writes_use_current_actor_department_after_target_wait[transfer_actor-annual_plan]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_salary_actor_department_waiting_access.py": "a241a6ae03c609f4dbda5ad45a13a3ebafdb82c535f17bc809892e868ef8c34a"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "1fdb32bccf81d9df493f8920d3570eef2c9a6ccdb78db84f2b60617ad65c7ad3"
+}

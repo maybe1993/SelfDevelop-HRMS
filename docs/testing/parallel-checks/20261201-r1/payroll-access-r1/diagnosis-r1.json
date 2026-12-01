@@ -1,0 +1,122 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "SANITIZED_PAYROLL_FIXTURE_DIAGNOSIS_ONLY",
+  "source_locations": [
+    "test_payroll_remaining_waiting_access.py:46",
+    "test_payroll_remaining_waiting_access.py:84"
+  ],
+  "exception_classes": [
+    "AssertionError"
+  ],
+  "api_codes": [
+    "NOT_FOUND"
+  ],
+  "status_assertions": [
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ],
+    [
+      "404",
+      "200"
+    ]
+  ],
+  "foreign_key_constraints": [],
+  "normal_role_assertions_present": false,
+  "all_25_errors_before_business_assertions": true,
+  "application_not_changed": true,
+  "no_raw_log_exported": true,
+  "log_sha256": "4f4647eff9e166ddeb2c6c00b7061eaedcdfa53ca91ab94e9ade830f6f8abc84"
+}

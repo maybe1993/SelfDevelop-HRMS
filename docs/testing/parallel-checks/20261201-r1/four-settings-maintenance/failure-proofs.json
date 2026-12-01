@@ -1,0 +1,64 @@
+{
+  "status": "REPRODUCED",
+  "scope": "FOUR_SETTINGS_SANITIZED_MAINTENANCE_INSERT_WAIT_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 4,
+  "authorization_failures": 4,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "LAST_FOUR_SETTINGS_MAINTENANCE_WAIT",
+      "operation": "create_punch",
+      "stage": "database_maintenance_table_share",
+      "table": "punch_method",
+      "change": "permission",
+      "actual_insert_wait": true,
+      "holder_mode": "ShareLock",
+      "waiter_mode": "RowExclusiveLock",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_FOUR_SETTINGS_MAINTENANCE_WAIT",
+      "operation": "create_alert",
+      "stage": "database_maintenance_table_share",
+      "table": "exception_alert_rule",
+      "change": "permission",
+      "actual_insert_wait": true,
+      "holder_mode": "ShareLock",
+      "waiter_mode": "RowExclusiveLock",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_FOUR_SETTINGS_MAINTENANCE_WAIT",
+      "operation": "create_compliance",
+      "stage": "database_maintenance_table_share",
+      "table": "schedule_compliance",
+      "change": "permission",
+      "actual_insert_wait": true,
+      "holder_mode": "ShareLock",
+      "waiter_mode": "RowExclusiveLock",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_FOUR_SETTINGS_MAINTENANCE_WAIT",
+      "operation": "create_comprehensive",
+      "stage": "database_maintenance_table_share",
+      "table": "comprehensive_hours_rule",
+      "change": "permission",
+      "actual_insert_wait": true,
+      "holder_mode": "ShareLock",
+      "waiter_mode": "RowExclusiveLock",
+      "status": 201,
+      "original_records_unchanged": false
+    }
+  ],
+  "normal_business_source_wait": false,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "4eeb00d82b5bf27b672404da6891e4d0082fb6cd487417239e11d29e1cd1e8d8"
+}

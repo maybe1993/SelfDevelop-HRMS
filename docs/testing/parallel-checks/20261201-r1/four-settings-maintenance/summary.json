@@ -1,0 +1,44 @@
+{
+  "status": "REPRODUCED",
+  "scope": "FOUR_SETTINGS_REAL_MAINTENANCE_TABLE_INSERT_WAIT_ONLY_NOT_NORMAL_BUSINESS_SOURCE_LOCK",
+  "base_candidate": "parallel-attendance-7e045ba-20261201-r8",
+  "image": "sha256:d75333ba8a848938edb535d9f7307845933c1315f480f2a7f6858583659986c2",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    4
+  ],
+  "cases": {
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[none-create_punch]": "PASSED",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[none-create_alert]": "PASSED",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[none-create_compliance]": "PASSED",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[none-create_comprehensive]": "PASSED",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_punch]": "FAILED",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_alert]": "FAILED",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_compliance]": "FAILED",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_comprehensive]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_punch]",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_alert]",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_compliance]",
+    "tests/test_last_four_settings_maintenance_waiting_access.py::test_last_four_settings_recheck_after_maintenance_table_insert_wait[permission-create_comprehensive]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_last_four_settings_maintenance_waiting_access.py"
+  ],
+  "new_test_fingerprints": {
+    "test_last_thirteen_settings_waiting_access.py": "1ea1fe6dc40899676d084f75dfec1d92561bddaa9ab3a421cff135cb08b2c7fd",
+    "test_last_four_settings_maintenance_waiting_access.py": "d39810ac001f1b6db7bc6f455ca7ab9c6bcedb7dfc2db457d92a4875e4f8141c"
+  },
+  "existing_source_count": 613,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "4eeb00d82b5bf27b672404da6891e4d0082fb6cd487417239e11d29e1cd1e8d8"
+}

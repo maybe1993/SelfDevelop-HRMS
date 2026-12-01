@@ -1,0 +1,36 @@
+{
+  "status": "STATIC_ONLY",
+  "base_revision": "7b4f23c377b878a1e9f433b6ef99e4a4bf152890",
+  "adapter_commit": "7e98bfb",
+  "python_version": "3.9.6",
+  "explicit_owned_identity_registrations": [
+    {
+      "file": "apps/api/tests/test_overtime_intervals.py",
+      "function": "approved",
+      "old_sha256": "1b87907ad9382b4990ab2747bf17e3c2de09724f88187a53a47c743619ed35de",
+      "new_sha256": "95a16d67ac423f922abd482dca4be9e43173a29395fee1f39a83bd1c93b969f7",
+      "original_function_ast_sha256": "2b472f3def93688bc573021890d7e3dcec8df90ba43ea75065733be5ce3a0bf6",
+      "normalized_new_function_ast_sha256": "2b472f3def93688bc573021890d7e3dcec8df90ba43ea75065733be5ce3a0bf6",
+      "lambda_ast_sha256": "989dc4d4b5ef96ae82a56cd49467906578e9f4d6fe8337045f1b10171a8fa4d6",
+      "lambda_body_and_business_assertions_unchanged": true,
+      "all_other_functions_unchanged": true
+    },
+    {
+      "file": "apps/api/tests/test_leave_record_actions.py",
+      "function": "test_manual_cancel_retains_restore_and_readonly_has_no_actions",
+      "old_sha256": "0bb9b3c6c8bfe61d651e083f7e3d375f23993e784e55146d28a69fa0e9730063",
+      "new_sha256": "4d2075f796551329f19a52de08a43366bd6883ae81b73696cf4246def9842632",
+      "original_function_ast_sha256": "5615da0d7170479220c64d362418563f1676e09d7050b598a60b53f0dae09118",
+      "normalized_new_function_ast_sha256": "5615da0d7170479220c64d362418563f1676e09d7050b598a60b53f0dae09118",
+      "lambda_ast_sha256": "c4c9be15f9e1288c58721cc6697d76a9dddbf991ea0efb216dd6d281669aedf5",
+      "lambda_body_and_business_assertions_unchanged": true,
+      "all_other_functions_unchanged": true
+    }
+  ],
+  "readonly_and_out_of_scope_identities_not_registered": true,
+  "three_base_fixtures_unchanged": true,
+  "old_boundary_files_unchanged": true,
+  "real_leave_23_and_overtime_20_files_unchanged": true,
+  "local_or_server_tests_run": false,
+  "production_modified": false
+}
