@@ -19,6 +19,7 @@ class OvertimeLeaveCredit(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     employee_id: Mapped[int] = mapped_column(ForeignKey('employee.id', ondelete='RESTRICT'))
     work_date: Mapped[date] = mapped_column(Date)
+    expires_on: Mapped[date | None] = mapped_column(Date)
     previous_id: Mapped[int | None] = mapped_column(ForeignKey('overtime_leave_credit.id', ondelete='RESTRICT'), unique=True)
     quota_id: Mapped[int] = mapped_column(ForeignKey('leave_quota.id', ondelete='RESTRICT'), index=True)
     credited_minutes: Mapped[Decimal] = mapped_column(Numeric(16, 2))

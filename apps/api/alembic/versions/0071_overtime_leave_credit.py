@@ -16,6 +16,7 @@ def upgrade():
         sa.Column('id', sa.Integer(), primary_key=True),
         sa.Column('employee_id', sa.Integer(), sa.ForeignKey('employee.id', ondelete='RESTRICT'), nullable=False),
         sa.Column('work_date', sa.Date(), nullable=False),
+        sa.Column('expires_on', sa.Date()),
         sa.Column('previous_id', sa.Integer(), sa.ForeignKey('overtime_leave_credit.id', ondelete='RESTRICT'), unique=True),
         sa.Column('quota_id', sa.Integer(), sa.ForeignKey('leave_quota.id', ondelete='RESTRICT'), nullable=False),
         sa.Column('credited_minutes', sa.Numeric(16, 2), nullable=False),

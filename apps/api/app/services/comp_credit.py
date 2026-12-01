@@ -1,4 +1,6 @@
 """同一员工和排班日期的调休按日报差额登记，不重复转入。"""
+from calendar import monthrange
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
@@ -51,7 +53,7 @@ async def history(db, quota_id):
     events = (await db.scalars(select(Credit).where(Credit.quota_id == quota_id)
                                .order_by(Credit.work_date.desc(), Credit.id.desc()))).all()
     return [dict(id=e.id, work_date=e.work_date.isoformat(), changed_minutes=str(e.change_minutes),
-                 credited_minutes=str(e.credited_minutes), actor_id=e.actor_id, created_at=e.created_at.isoformat(),
+                 credited_minutes=str(e.credited_minutes), expires_on=e.expires_on, actor_id=e.actor_id, created_at=e.created_at.isoformat(),
                  rule_name=(e.overtime_basis or {}).get('name'), rule_version=(e.overtime_basis or {}).get('version'),
                  effective_minutes=(e.overtime_basis or {}).get('effective_minutes'),
                  compensatory_ratio=(e.overtime_basis or {}).get('compensatory_ratio'))
@@ -61,6 +63,13 @@ async def history(db, quota_id):
 def ledger_days(minutes):
     from decimal import ROUND_HALF_UP
     return (minutes / Decimal(480)).quantize(Decimal('.000001'), rounding=ROUND_HALF_UP)
+
+
+def expiry_date(day, months):
+    if not months:
+        return None
+    year, index = divmod(day.year * 12 + day.month - 1 + months, 12)
+    return date(year, index + 1, min(day.day, monthrange(year, index + 1)[1]))
 
 
 async def quota_for_year(db, employee_id, kind, year):
@@ -111,7 +120,9 @@ async def sync_daily_credits(db, results, actor_id):
         change = desired - (before.credited_minutes if before else 0)
         totals[quota.id] += change
         affected[quota.id] = quota
-        records.append(Credit(employee_id=employee_id, work_date=day, previous_id=before.id if before else None,
+        expires = (before.expires_on if before and (not desired or before.quota_id == quota.id)
+                   else expiry_date(day, active.expiry_months))
+        records.append(Credit(expires_on=expires, employee_id=employee_id, work_date=day, previous_id=before.id if before else None,
                               quota_id=quota.id, credited_minutes=desired, change_minutes=change,
                               overtime_basis=basis, actor_id=actor_id))
     if not records:

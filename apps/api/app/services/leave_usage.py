@@ -55,14 +55,23 @@ async def quota_day_policy(db, employee_id, detail):
 
 
 def manages_quota(leave_type):
-    return (leave_type.quota_mode != 'none' or leave_type.quota_calc_mode != 'none'
+    return (leave_type.special_kind == 'compensatory' or leave_type.quota_mode != 'none' or leave_type.quota_calc_mode != 'none'
             or leave_type.annual_quota is not None)
 
 
 async def calculate(db,employee_id,detail):
     lt=(await db.execute(select(LeaveType).where(LeaveType.key==detail['leave_type']).with_for_update())).scalar_one_or_none()
     if lt is None or lt.status!='active' or lt.is_public_rest:raise LeaveUsageError('该假别不存在、已停用或属于排班公休，请核对')
-    if lt.special_kind!='normal' or lt.require_proof or lt.gender_limit!='none' or lt.expiry_months:
+    comp = lt.special_kind == 'compensatory'
+    if comp:
+        from app.services.comp_credit import active_type
+        try:
+            available = await active_type(db)
+        except ValueError as exc:
+            raise LeaveUsageError(str(exc)) from None
+        if available is None or lt.id != available.id:
+            raise LeaveUsageError('请先核对公司当前启用的调休假别。')
+    if lt.special_kind not in ('normal','compensatory') or lt.require_proof or lt.gender_limit!='none' or (lt.expiry_months and not comp):
         raise LeaveUsageError('该假别还需要证明、人员限制、到期规则或调休来源核对，暂不能自动处理')
     shifts={}
     if lt.count_mode=='workday':
@@ -80,13 +89,22 @@ async def calculate(db,employee_id,detail):
     except ValueError as exc:raise LeaveUsageError(str(exc))
     days=Decimal(calc['days'])
     if days>366:raise LeaveUsageError('一次请假不能超过366天，请分段申请')
-    if lt.min_unit=='day' or not lt.allow_half_day:
+    if comp:
+        from app.services.leave_balance_settings import settings
+        config = settings(lt)
+        factor = Decimal(60) if config['balance_unit'] == 'hour' else Decimal(480)
+        step = config['balance_step'] * factor
+        if step <= 0 or Decimal(calc['minutes']) % step:
+            raise LeaveUsageError('调休时长不符合此假别的申请步长，请调整起止时间。')
+    elif lt.min_unit=='day' or not lt.allow_half_day:
         if days!=days.to_integral_value():raise LeaveUsageError('该假别要求按整天请假，请调整起止时间')
     elif lt.min_unit=='half' and days*2!=(days*2).to_integral_value():raise LeaveUsageError('该假别要求按半天请假，请调整起止时间')
     if lt.max_continuous_days and days>lt.max_continuous_days:raise LeaveUsageError('本次请假超过该假别的单次上限')
     if lt.min_minutes and calc['minutes']<lt.min_minutes:raise LeaveUsageError('本次请假少于该假别规定的最短时间')
     if lt.step_minutes and calc['minutes']%lt.step_minutes:raise LeaveUsageError('请假时长不符合该假别规定的时间步长，请调整起止时间')
     policy={k:str(getattr(lt,k)) for k in ('count_mode','min_unit','allow_half_day','min_minutes','step_minutes','max_continuous_days','advance_notice_days','quota_mode','quota_calc_mode','annual_quota','special_kind')}
+    if comp:
+        policy.update({k:str(config[k]) for k in ('balance_unit','balance_step')})
     calc['policy']=policy
     if quota_policy is not None:
         calc['quota_day_policy'] = quota_policy
@@ -110,6 +128,9 @@ async def _check_overlap(db,employee_id,calc,ignore=None,ignore_record_id=None):
         if a<y and x<b:raise LeaveUsageError('该时段已有请假记录，请先核对，不能重复申请')
 
 async def _managed(db,employee_id,kind,calc,lt,quotas):
+    if lt.special_kind == 'compensatory':
+        from app.services.comp_leave_usage import assign
+        return await assign(db, employee_id, lt, calc, quotas)
     required=bool(quotas) or manages_quota(lt)
     if not required:return {}
     out={}
@@ -146,7 +167,7 @@ async def reserve(db,inst):
     managed=await _managed(db,owner,detail['leave_type'],calc,lt,quotas)
     for year,days in managed.items():
         q=quotas[int(year)];amount=Decimal(days)
-        if q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度额度不足：可用{q.granted_days-q.used_days-q.reserved_days}天，本次需要{amount}天')
+        if lt.special_kind != 'compensatory' and q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度额度不足：可用{q.granted_days-q.used_days-q.reserved_days}天，本次需要{amount}天')
         q.reserved_days+=amount
     calc['managed']=managed
     u=old or LeaveUsage(instance_id=inst.id,employee_id=owner)
@@ -166,12 +187,18 @@ async def consume(db,inst,row):
         raise LeaveUsageError('请假额度分年方案已变化，请驳回后重新提交核对；本次审批未保存')
     if calc['fingerprint']!=u.calculation['fingerprint']:raise LeaveUsageError('排班或假别规则已变化，请驳回后重新提交核对；本次审批未保存')
     quotas=await _quota_rows(db,u.employee_id,u.leave_type)
-    managed=await _managed(db,u.employee_id,u.leave_type,calc,lt,quotas)
+    # 批准时按原来预留的来源转为已用，包括等待审批时到期的来源。
+    if lt.special_kind == 'compensatory':
+        if not u.calculation.get('comp_sources'):
+            raise LeaveUsageError('原调休申请缺少预占依据，请驳回并重新申请。')
+        managed = u.calculation['managed']
+    else:
+        managed=await _managed(db,u.employee_id,u.leave_type,calc,lt,quotas)
     if managed!=u.calculation['managed']:raise LeaveUsageError('额度设置已变化，请驳回后重提核对')
     await _check_overlap(db,u.employee_id,calc,u)
     for year,days in managed.items():
         q=quotas[int(year)];amount=Decimal(days)
-        if q.reserved_days<amount or q.used_days+q.reserved_days>q.granted_days:raise LeaveUsageError('已预占额度与可用额度不一致，请联系HR核对')
+        if q.reserved_days<amount or (lt.special_kind != 'compensatory' and q.used_days+q.reserved_days>q.granted_days):raise LeaveUsageError('已预占额度与可用额度不一致，请联系HR核对')
         q.reserved_days-=amount;q.used_days+=amount
     u.state='used';u.leave_record_id=row.id;await db.flush()
 
@@ -207,7 +234,7 @@ async def record_manual(db,row):
     charges=await _managed(db,row.employee_id,row.leave_type,calc,lt,quotas)
     for year,days in charges.items():
         q=quotas[int(year)];amount=Decimal(days)
-        if q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度可用额度不足，审批中申请也会预占额度')
+        if lt.special_kind != 'compensatory' and q.granted_days-q.used_days-q.reserved_days<amount:raise LeaveUsageError(f'{year}年度可用额度不足，审批中申请也会预占额度')
         q.used_days+=amount
     calc['managed']=charges;row.leave_days=Decimal(calc['days']);db.add(row);await db.flush()
     u=old or LeaveUsage(employee_id=row.employee_id,leave_record_id=row.id)
