@@ -33,3 +33,23 @@ async def test_server_start_applies_an_overdue_approved_transfer_once(personnel_
     assert len(matching) == 1 and matching[0]['effective_date'] == scheduled
     await personnel_effect_clock.process_due_changes()
     assert (await state(s)) == after
+
+
+@pytest.mark.asyncio
+async def test_employee_reads_only_own_personnel_changes_after_account_reassignment(personnel_case):
+    from tests.rbac_client import patch_user
+
+    s = personnel_case
+    instance_id = await submit(s, 'transfer', day=personnel_approval_effects.shanghai_today() + timedelta(days=2))
+    assert (await act(s, instance_id)).status_code == 200
+    original = await detail(s, instance_id)
+    assert original['form']['target_department_name']
+    assert all(not key.startswith('_') for key in original['form'])
+    assert 'cancellation_reason' not in original['personnel_effect']
+    changed = await patch_user(s.admin, s.uid, {'employee_id': s.people[2]})
+    assert changed.status_code == 200
+    user, login = await s.login()
+    assert login.status_code == 200
+    page = await user.get('/api/v1/my/requests/page')
+    assert page.status_code == 200 and page.json()['total'] == 0
+    assert (await user.get(f'/api/v1/my/requests/{instance_id}')).status_code == 404
