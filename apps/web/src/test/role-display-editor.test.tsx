@@ -105,11 +105,19 @@ it('功能和范围旧表单拒绝后，必须明确重新读取角色才采用�
  await waitFor(()=>expect(api.patch).toHaveBeenLastCalledWith('/v1/rbac/roles/3',expect.objectContaining({expected_configuration_token:'b'.repeat(64)})),{timeout:90000})
 })
 
+async function editSampleAccount(){
+ const row=(await screen.findByText('合成账号',{exact:true},{timeout:90000})).closest('tr')
+ if(!row) throw new Error('没有找到合成账号所在行')
+ fireEvent.click(within(row).getByRole('button',{name:/编\s*辑/}))
+ const title=await screen.findByText('编辑账号：合成账号',{exact:true},{timeout:90000})
+ const dialog=title.closest<HTMLElement>('[role="dialog"]')
+ if(!dialog) throw new Error('编辑账号弹窗未打开')
+ return dialog
+}
 async function openAccount(){
  showAccount=true;render(view())
  fireEvent.click(await screen.findByRole('tab',{name:'用户账号'},{timeout:90000}))
- fireEvent.click(await screen.findByRole('button',{name:/编\s*辑/},{timeout:90000}))
- return await screen.findByRole('dialog',{name:'编辑账号：合成账号'},{timeout:90000})
+ return editSampleAccount()
 }
 it('修改账号时重新读取账号，保持原角色，仅清除员工关联须明确提交',async()=>{
  const dialog=await openAccount()
@@ -140,9 +148,8 @@ it('取消重置密码后重新打开账号，清除未保存的口令',async()=
  const dialog=await openAccount()
  fireEvent.change(within(dialog).getByPlaceholderText('留空表示不修改密码'),{target:{value:'isolated-unsaved-test-value'}})
  fireEvent.click(within(dialog).getByRole('button',{name:/取\s*消/}))
- await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),{timeout:90000})
- fireEvent.click(screen.getByRole('button',{name:/编\s*辑/}))
- const reopened=await screen.findByRole('dialog',{name:'编辑账号：合成账号'},{timeout:90000})
+ await waitFor(()=>expect(dialog).not.toBeInTheDocument(),{timeout:90000})
+ const reopened=await editSampleAccount()
  expect(within(reopened).getByPlaceholderText('留空表示不修改密码')).toHaveValue('')
  expect(api.patch).not.toHaveBeenCalled()
 })
