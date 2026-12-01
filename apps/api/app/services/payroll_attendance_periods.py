@@ -28,6 +28,15 @@ def saved_window(month, basis):
     raise ValueError('原工资采用的考勤日期无法核对，请先检查原工资依据。')
 
 
+def statement_dates(detail):
+    """始终按该工资单保存的依据显示；旧工资沿用原自然月。"""
+    try:
+        window = saved_window(detail.period, detail.attendance_period_basis)
+    except ValueError:
+        return None
+    return dict(start_date=window.start.isoformat(), end_date=window.end.isoformat())
+
+
 def window_for(row):
     return AttendanceWindow(row.start_date, row.end_date, dict(assignment_id=row.id, period_id=row.period_id,
         period_name=row.period_name, pay_month=row.pay_month, start_date=str(row.start_date), end_date=str(row.end_date)))

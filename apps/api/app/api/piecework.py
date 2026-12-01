@@ -132,8 +132,13 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
         access = await employee_access(db, principal)
         await access.require_ids(db, ids)
         employees = await lock_employees(db, ids)
+        from app.services.payroll_attendance_periods import attendance_windows
+        try:
+            windows = await attendance_windows(db, ids, payload.period)
+        except ValueError as exc:
+            raise PieceworkError(str(exc)) from None
         for employee in employees:
-            check_employment(employee, payload.period)
+            check_employment(employee, payload.period, window=windows[employee.id])
         prefix = str(payload.request_id) + ':'
         previous = (await db.scalars(select(PieceworkVersion).where(PieceworkVersion.request_key.startswith(prefix)))).all()
         if previous:

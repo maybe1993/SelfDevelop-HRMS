@@ -162,11 +162,21 @@ async def context(db,employee,period,items):
             if p.annual_payout_mode=='quarterly':base=Decimal(0);ref=annual/12
             else:base=annual/12*(ratio if p.annual_payout_mode=='bimonthly' else 1);ref=base
         regular+=base;reference+=ref;count+=1;day+=timedelta(days=1)
-    if not count:raise AnnualPaymentError('本期没有在职计薪日期，请核对发放期间')
+    if count:
+        regular, reference = q2(regular/count), q2(reference/count)
+    else:
+        from app.services.payroll_attendance_periods import explicitly_covers_employment
+        hire = employment_day(employee.hire_date)
+        if not leave or leave >= start or not await explicitly_covers_employment(db,employee,period,hire,leave):
+            raise AnnualPaymentError('本期没有在职计薪日期，请核对发放期间')
+        if due:
+            raise AnnualPaymentError('离职月份的年度款尚未结清，请先核对离职月工资，再办理跨月考勤。')
+        # 固定年度款已在原计薪月结清。跨月尾期只采用有依据的考勤项目。
+        regular = reference = Decimal('0.00')
     return dict(employee_id=employee.id,period=period,year=year,plan=_values(plan)|{'id':plan.id} if plan else None,
         configuration_token=token,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date), **({'last_pay_date':str(employee.last_pay_date)} if explicit_pay_end(employee) else {})),
         projection=canonical(projection),opening=opening,opening_carry=opening_carry,state=state,
-        outstanding=outstanding,review_events=state['review_events'],recovery=recovery,concentrated_amount=due,regular_base=q2(regular/count),daily_base=q2(reference/count))
+        outstanding=outstanding,review_events=state['review_events'],recovery=recovery,concentrated_amount=due,regular_base=regular,daily_base=reference)
 
 
 def fields_for(fields,ctx):
@@ -304,9 +314,9 @@ async def validate(db,task,detail):
         restored={k:Decimal(v) for k,v in source['restored_absence'].items()}
         all_fields={k:Decimal(v) for k,v in source['restored_all'].items()}
         inputs = [fields_for(value,ctx) for value in (fields,restored,all_fields)]
-        if (detail.salary_rate_basis or {}).get('overtime_compensation'):
+        if detail.attendance_period_basis or (detail.salary_rate_basis or {}).get('overtime_compensation'):
             from app.services.payroll_rate_segments import apply_segments
-            inputs = [apply_segments(value,detail.salary_rate_basis) for value in inputs]
+            inputs = [apply_segments(value,detail.salary_rate_basis, explicit_period=detail.attendance_period_basis is not None) for value in inputs]
         current,rebuilt,absence,tax_snapshot=await perform(db,employee,task.period,items,*inputs,detail.attendance_snapshot,ctx)
         if rebuilt!=proof or absence!=detail.absence_payroll_basis or tax_snapshot!=detail.tax_snapshot:raise ValueError()
         for key in ['gross_pay','si_employee','hf_employee','taxable_income','tax','net_pay']:

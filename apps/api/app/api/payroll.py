@@ -22,7 +22,7 @@ from app.services.payroll_employment import (
     attendance_rows as payroll_attendance_rows, employment_context, ensure_payroll_sources,
     explicit_pay_end, last_pay_day, period_fields,
 )
-from app.services.payroll_attendance_periods import attendance_windows
+from app.services.payroll_attendance_periods import attendance_windows, statement_dates
 from app.services.annual_payment_projection import AnnualPaymentError
 from app.services.annual_payroll import explanation as annual_explanation
 
@@ -1358,6 +1358,7 @@ async def get_detail(
         "hf_employee": str(detail.hf_employee),
         "tax": str(detail.tax),
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
+        "attendance_period": statement_dates(detail),
         "attendance_explanation": payroll_explanation(detail),
         "piecework_explanation": piecework_explanation(detail),
         "salary_rate_explanation": salary_rate_explanation(detail),
@@ -1598,6 +1599,7 @@ async def my_payslips(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
             "hf_employee": str(detail.hf_employee),
             "tax": str(detail.tax),
             "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
+            "attendance_period": statement_dates(detail),
             "attendance_explanation": payroll_explanation(detail),
             "piecework_explanation": piecework_explanation(detail),
         "salary_rate_explanation": salary_rate_explanation(detail),
@@ -1655,6 +1657,7 @@ async def my_payslip_detail(
         "hf_employee": str(detail.hf_employee),
         "tax": str(detail.tax),
         "tax_explanation": detail.tax_snapshot.get("explanation") if isinstance(detail.tax_snapshot, dict) else None,
+        "attendance_period": statement_dates(detail),
         "attendance_explanation": payroll_explanation(detail),
         "piecework_explanation": piecework_explanation(detail),
         "salary_rate_explanation": salary_rate_explanation(detail),

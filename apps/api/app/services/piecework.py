@@ -62,8 +62,8 @@ def checked_period(period):
         raise PieceworkError('计件月份无效，请重新选择年月') from None
 
 
-def check_employment(employee, period):
-    start, end = checked_period(period)
+def check_employment(employee, period, *, window=None):
+    start, end = (window.start, window.end) if window else checked_period(period)
     if not employee.hire_date or (employee.status == 'left' and not employee.leave_date):
         raise PieceworkError('员工任职日期不完整，请先核对入职、离职日期')
     try: pay_end = last_pay_day(employee)

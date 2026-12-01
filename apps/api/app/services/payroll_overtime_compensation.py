@@ -2,7 +2,7 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
 from app.services.overtime_execution import reference, supported
@@ -190,11 +190,13 @@ async def locked_day_compensations(db, employee_dates):
         days[employee_id].add(day)
     if not days:
         return {}
+    source_months = {day.strftime("%Y-%m") for dates in days.values() for day in dates}
     result = {}
     rows = (await db.execute(select(PayrollDetail.employee_id, PayrollDetail.period, PayrollDetail.task_id,
             PayrollDetail.salary_rate_basis, PayrollDetail.attendance_period_basis)
             .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
-            .where(PayrollTask.status == 'locked', PayrollDetail.employee_id.in_(days))
+            .where(PayrollTask.status == 'locked', PayrollDetail.employee_id.in_(days),
+                   or_(PayrollDetail.period.in_(source_months), PayrollDetail.attendance_period_basis.is_not(None)))
             .order_by(PayrollDetail.task_id))).all()
     for employee_id, period, task_id, basis, period_basis in rows:
         window = saved_window(period, period_basis)
