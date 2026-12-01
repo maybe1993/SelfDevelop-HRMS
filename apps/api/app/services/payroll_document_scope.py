@@ -121,7 +121,7 @@ def _rows(parsed):
             issues.append(_issue('UNKNOWN_LAYOUT', '这张表没有可明确识别的标准工号表头，请先核对原布局。', index, header_row))
             for row in grouped:
                 plans.append(dict(sheet_index=index, row=row, kind='data', employee_no=None,
-                    cells=grouped[row], columns={}, complete=False))
+                    cells=grouped[row], columns={}, complete=False, association_possible=False))
             continue
         columns = {column: COLUMNS.get(cell['value']) if cell['kind'] == 'text' else None for column, cell in header.items()}
         known_columns = {column: definition for column, definition in columns.items() if definition is not None}
@@ -130,7 +130,7 @@ def _rows(parsed):
             issues.append(_issue('UNKNOWN_COLUMNS', '这张表有尚未分类的列，不能当作已完整核清的工资表。', index, header_row))
         number_column = next(column for column, definition in known_columns.items() if definition[0] == 'employee_no')
         plans.append(dict(sheet_index=index, row=header_row, kind='header', employee_no=None,
-            cells=header, columns=known_columns, complete=not unknown))
+            cells=header, columns=known_columns, complete=not unknown, association_possible=False))
         if sheet['merged_ranges']:
             issues.append(_issue('MERGED_LAYOUT', '这张表有合并单元格，请核对是否影响每行工号与内容的对应。', index))
         for row, cells in sorted(grouped.items()):
@@ -141,7 +141,8 @@ def _rows(parsed):
                 numbers.add(number)
             plans.append(dict(sheet_index=index, row=row, kind='data', employee_no=number,
                 cells=cells, columns=known_columns,
-                complete=not unknown and not sheet['merged_ranges'] and not (set(cells) - set(columns))))
+                complete=not unknown and not sheet['merged_ranges'] and not (set(cells) - set(columns)),
+                association_possible=not sheet['merged_ranges']))
     return plans, numbers, issues
 
 
@@ -353,8 +354,15 @@ async def review_document_scope(db, *, filename: str, content: bytes):
     output, known_ids, required = [], set(), set()
     for plan in plans:
         employee = by_number.get(plan['employee_no']) if plan['kind'] == 'data' else None
-        complete = plan['complete'] and (plan['kind'] == 'header' or employee is not None)
-        allowed, requirements = [], set()
+        association = bool(employee is not None and plan['association_possible']
+            and parsed.get('encoding_status') != 'NEEDS_CONFIRMATION')
+        for column, definition in plan['columns'].items():
+            if definition[0] == 'employee_name' and plan['kind'] == 'data':
+                cell = plan['cells'].get(column)
+                if cell is None or cell['kind'] != 'text' or employee is None or cell['value'] != employee.name:
+                    association = False
+        complete = plan['complete'] and (plan['kind'] == 'header' or association)
+        allowed, requirements, cell_requirements = [], set(), {}
         if plan['kind'] == 'data' and employee is None:
             issues.append(_issue('EMPLOYEE_UNRESOLVED', '这行工号不能与系统员工明确对应，请核对原工号，不能按姓名猜测。', plan['sheet_index'], plan['row']))
         if employee is not None:
@@ -365,19 +373,21 @@ async def review_document_scope(db, *, filename: str, content: bytes):
             if valid:
                 kind, needs = definition
                 if plan['kind'] == 'data':
-                    valid = employee is not None and (
+                    valid = association and (
                         (_employee_number(cell) == employee.employee_no) if kind == 'employee_no' else
                         (cell['kind'] == 'text' and cell['value'] == employee.name) if kind == 'employee_name' else _valid(cell, kind))
                 if valid:
                     allowed.append(cell['coordinate'])
                     requirements.update(needs)
+                    cell_requirements[cell['coordinate']] = _requirements(needs)
             if not valid:
                 complete = False
                 issues.append(_issue('CELL_UNREVIEWED', '这格内容、类型或归属尚未核清，本次不能作为已核对内容直接显示。', plan['sheet_index'], plan['row'], column))
         required.update(requirements)
         output.append(dict(sheet_index=plan['sheet_index'], row=plan['row'],
             employee_id=employee.id if employee is not None else None, kind=plan['kind'],
-            row_complete=bool(complete), allowed_coordinates=sorted(allowed),
+            row_complete=bool(complete), row_association_complete=association,
+            allowed_coordinates=sorted(allowed), cell_content_requirements=dict(sorted(cell_requirements.items())),
             content_requirements=_requirements(requirements)))
     row_complete = bool(known_ids) and bool(output) and all(row['row_complete'] for row in output)
     if any(issue['code'] == 'NONDATA_SHEET' for issue in issues):

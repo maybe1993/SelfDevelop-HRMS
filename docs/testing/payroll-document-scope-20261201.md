@@ -17,13 +17,13 @@
 | row_scope_complete | 标准工资行的人员及内容是否全部可明确分类；不是整份原件安全结论 |
 | row_employee_ids / identified_employee_ids | 全部已识别员工的排序ID；不完整时也可用于发现已知外范围，不能因此忽略未知人员 |
 | row_content_requirements | 所有已识别内容要求的现有显示权限，去重排序的`[{code, context}]` |
-| rows | 实际非空行；`sheet_index`为0起工作表序号，`row`为1起原行号，含`kind=header/data`、`employee_id`、`row_complete`、`allowed_coordinates`和`content_requirements` |
+| rows | 实际非空行；`sheet_index`为0起工作表序号，`row`为1起原行号，含`kind=header/data`、`employee_id`、`row_complete`、`row_association_complete`、`allowed_coordinates`、`cell_content_requirements`和`content_requirements` |
 | original_scope_complete | 整份原件包括非单元格附加内容是否都在可解释的严格子集中；只有此项为true才能采用其完整人员/内容清单 |
 | original_employee_ids / original_content_requirements | 完整整件依据；整件未核清时为`[]`，不代表原件不含员工或敏感内容 |
 | download_authorized | 固定false；真实下载仍由调用端执行角色、人员和字段许可检查 |
 | issues / original_issues | 固定中文提示及原工作表/行/列位置；不包含原姓名、金额或未知文字 |
 
-`rows`省略真正空行，读取器已经遍历这些位置；未知非空行仍返回data、未知员工和未完成状态。`allowed_coordinates`只列可安全返回的已识别格。全局不完整时不能直接回传整行；本轮HTTP调用方先要求 `row_scope_complete=True` 再按实际请求行授权。表头可安全返回其已识别列名，不包含任意未知列文字。本服务不返回原姓名、工号、金额、工作表名、文件名、批注或公式缓存。
+`rows`省略真正空行，读取器已经遍历这些位置；未知非空行仍返回data、未知员工和未完成状态。`row_association_complete`只确认这条数据行的原文字工号、可选姓名与真实员工一致，且表头明确、没有合并布局或未确认编码；表头没有员工归属，此项为false。未知额外列或其他行不改变这条已核数据行的归属。`allowed_coordinates`只列可核对的已识别格，`cell_content_requirements`逐坐标列现有显示许可，不把银行卡一格的许可套在其他金额格上。调用方按已核行、请求坐标和逐格当前许可过滤，不以全局`row_scope_complete=False`阻挡其中已核清的部分，也不能因此回传未知格或整份原件。姓名与工号冲突、合并或编码未确认的数据行没有可回传坐标。表头只列已识别列名，不包含任意未知列文字。本服务不返回原姓名、工号、金额、工作表名、文件名、批注或公式缓存。
 
 调用方按坐标选取单元格后仍须使用返回白名单（原行列、坐标、已核类型和值等），不能把读取器cell字典整份回传。特别是 `number_format` 可带任意自定义格式文字，属于整件附加内容核对范围；已核金额不等于这些原格式也可直接显示。
 
@@ -51,3 +51,7 @@ xls工资行可正常对应，但BIFF非单元格附加内容本批尚未全面�
 新增 `tests/test_payroll_document_scope.py`，用正常管理员登录创建真实员工，再以真实数据库核对。覆盖标准UTF-8 CSV、严格纯数据xlsx、实际使用的共享字符串、隐藏表第二员工、前导零、未知工号、不按姓名猜人、字段类型及敏感许可、未知列/自由文本/隐藏列/公式、批注/图片/对象/属性/页眉/名称/未使用文字/容器附加内容、xls行与整件区别、员工资料变化后重读，以及原全部工资和税费字段保持。
 
 仅完成源码AST和差异检查，没有实际通过结论。主任务统一安排服务器依赖、两种设置和角色接口验证；本文件不代替后续正式验收，不关闭PAY-02。
+
+## 组合查看的补充准备
+
+在`5a5ba7b`基础追加`test_payroll_document_row_scope.py`的8项真实数据库准备，保留原35项文件不改。覆盖正常逐格许可、额外未知列、另一行未知工号、姓名与工号冲突、合并布局、未确认中文编码、银行卡格独立许可，以及已核工资行与未核整件属性的区别。只做静态检查，未执行测试；最终接口须自己核实际行员工和当前逐格权限。
