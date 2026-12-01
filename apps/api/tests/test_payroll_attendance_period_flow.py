@@ -161,3 +161,28 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
     assert (await lock(s, tail_task)).json()['idempotent']
     assert (await trial(s, NOV)).status_code in (404, 409)
     assert await amounts(s, s.tids[0]) == locked_first
+
+
+@pytest.mark.asyncio
+async def test_missing_punch_follows_its_attendance_window_at_lock(period_case):
+    s, pid = period_case
+    assert (await assign(s, pid, NOV, '2026-10-26', '2026-11-25')).status_code == 200
+    assert (await trial(s, NOV)).status_code == 200
+    async with s.factory() as db:
+        detail_id = await db.scalar(select(PayrollDetail.id).where(PayrollDetail.task_id == s.tids[0]))
+    detail_url = f'{ROOT}/payroll/details/{detail_id}'
+    for day, belongs_to_trial in [(date(2026, 11, 26), False), (date(2026, 10, 26), True)]:
+        async with s.factory() as db:
+            await db.execute(delete(PunchRecord).where(PunchRecord.employee_id == s.eid,
+                PunchRecord.work_date == day, PunchRecord.punch_type == 'punch_in'))
+            await db.commit()
+        recalculated = await s.a.post(ROOT + '/attendance/calculate', json={
+            'employee_ids': [s.eid], 'start_date': str(day), 'end_date': str(day)})
+        assert recalculated.status_code == 200, recalculated.text
+        detail = await s.a.get(detail_url)
+        assert detail.status_code == 200, detail.text
+        assert detail.json()['attendance_needs_refresh'] is belongs_to_trial
+    before = await amounts(s, s.tids[0])
+    denied = await lock(s, s.tids[0])
+    assert denied.status_code == 409 and '2026-10-26' in denied.text
+    assert await amounts(s, s.tids[0]) == before
