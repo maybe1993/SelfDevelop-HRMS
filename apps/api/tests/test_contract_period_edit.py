@@ -49,6 +49,10 @@ async def test_direct_changes_show_before_and_after_only_within_role_scope(contr
     assert previous['before_terms']['end_date'] == s.cd_end and previous['after_terms']['end_date'] is None
 
     limited = await directory_reader(s, 'hidden_personal_fields')
+    directory = await limited.get('/api/v1/hr/contracts', params={'keyword': s.cd_prefix})
+    assert directory.status_code == 200 and 'HR内部核对说明' not in directory.text
+    masked = next(r for r in directory.json()['items'] if r['id'] == s.cd_contracts[0])
+    assert masked['remark'] == '***'
     read = await limited.get(history)
     assert read.status_code == 200 and 'HR内部核对说明' not in read.text
     assert read.json()['items'][0]['after_terms']['remark'] == '***'

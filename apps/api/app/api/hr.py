@@ -755,6 +755,8 @@ async def list_contracts(
     start = (page - 1) * page_size
     page_rows = rows[start:start + page_size]
 
+    from app.services.field_visibility import display_value, field_mode
+    remark_mode = field_mode(principal, 'employee:view_other_sensitive', 'personnel')
     items = []
     for c, e in page_rows:
         items.append({
@@ -777,7 +779,7 @@ async def list_contracts(
             "terminated_date": c.terminated_date.isoformat() if c.terminated_date else None,
             "days_left": (c.end_date - today).days if c.end_date else None,
             "status": _row_status(c),
-            "remark": c.remark,
+            "remark": display_value(c.remark, remark_mode),
         })
     return {"total": total, "items": items}
 
