@@ -101,15 +101,20 @@ def _changes(detail, source=None):
         if key in result:
             result[key] = date.fromisoformat(result[key])
     if detail['contract_action'] == 'amend' and source is not None:
-        target_type = result.get('contract_type', source.contract_type)
-        if result.get('contract_type') == 'open_ended':
-            if result.get('end_date'):
-                raise CompletionError('无固定期限合同不填写到期日，请核对后提交。')
-            result['end_date'] = None
-        elif target_type == 'open_ended' and 'end_date' in result:
-            raise CompletionError('要设置到期日，请同时选择固定期限。')
-        elif result.get('contract_type') == 'fixed_term' and source.contract_type != 'fixed_term' and not result.get('end_date'):
-            raise CompletionError('从无固定期限改为固定期限时，请填写到期日。')
+        return amendment_values(source, result)
+    return result
+
+
+def amendment_values(source, result):
+    target_type = result.get('contract_type', source.contract_type)
+    if result.get('contract_type') == 'open_ended':
+        if result.get('end_date'):
+            raise CompletionError('无固定期限合同不填写到期日，请核对后提交。')
+        result['end_date'] = None
+    elif target_type == 'open_ended' and 'end_date' in result:
+        raise CompletionError('要设置到期日，请同时选择固定期限。')
+    elif result.get('contract_type') == 'fixed_term' and source.contract_type != 'fixed_term' and not result.get('end_date'):
+        raise CompletionError('从无固定期限改为固定期限时，请填写到期日。')
     return result
 
 

@@ -21,3 +21,15 @@ class ContractApprovalEffect(Base):
     before_terms: Mapped[dict | None] = mapped_column(JSON(none_as_null=True))
     after_terms: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ContractManualChange(Base):
+    """HR 直接办理的合同变更，留存办理当时的条款。"""
+    __tablename__ = 'contract_manual_change'
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contract_id: Mapped[int] = mapped_column(ForeignKey('contract.id', ondelete='CASCADE'), index=True)
+    operator_id: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
+    before_terms: Mapped[dict] = mapped_column(JSON, nullable=False)
+    after_terms: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

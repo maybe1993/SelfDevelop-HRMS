@@ -782,6 +782,18 @@ async def list_contracts(
     return {"total": total, "items": items}
 
 
+
+@router.get('/hr/contracts/{contract_id}/history')
+async def contract_history(contract_id: int, db: DbSession, principal: CurrentPrincipal,
+        page: int = Query(default=1, ge=1, le=2147483647), page_size: int = Query(default=20, ge=1, le=100)):
+    from app.services.contract_history import read_history
+    if not principal.has_permission('employee:read'):
+        raise Forbidden('employee:read')
+    access = await employee_access(db, principal)
+    contract = await access.record(db, Contract, contract_id, '合同不存在或无权访问')
+    return await read_history(db, contract, principal, page, page_size)
+
+
 @router.put("/hr/contracts/{contract_id}", response_model=dict)
 async def update_contract(
     contract_id: int, payload: ContractUpdate, request: Request,
@@ -802,25 +814,27 @@ async def update_contract(
     access = await employee_access(db, principal)
     c = await access.record(db, Contract, contract_id, "合同不存在或无权访问")
 
-    new_start = payload.start_date or c.start_date
-    new_end = payload.end_date if payload.end_date is not None else c.end_date
-    if (payload.start_date is not None or payload.end_date is not None) and new_end is not None and new_end < new_start:
-        raise NotFound("合同到期日不能早于起始日")
-    if c.terminated and (payload.start_date or payload.end_date):
-        raise NotFound("这份合同已解除，无法更改起止日期。请核对合同编号。")
+    from app.models.contract_effect import ContractManualChange
+    from app.services.approval_completion import CompletionError
+    from app.services.contract_approval import amendment_values, terms
+    before = terms(c)
+    try:
+        changes = amendment_values(c, payload.model_dump(exclude_none=True))
+    except CompletionError as exc:
+        raise NotFound(str(exc)) from exc
+    if {'start_date', 'end_date'} & changes.keys():
+        if c.terminated:
+            raise NotFound("这份合同已解除，无法更改起止日期。请核对合同编号。")
+        end = changes.get('end_date', c.end_date)
+        if end is not None and end < changes.get('start_date', c.start_date):
+            raise NotFound("合同到期日不能早于起始日")
+    for field, value in changes.items():
+        setattr(c, field, value)
 
-    for field_name in (
-        "contract_type", "contract_category", "signed_date",
-        "probation_months", "remark",
-    ):
-        val = getattr(payload, field_name)
-        if val is not None:
-            setattr(c, field_name, val)
-    if payload.start_date is not None:
-        c.start_date = payload.start_date
-    if payload.end_date is not None:
-        c.end_date = payload.end_date
-
+    after = terms(c)
+    if after != before:
+        db.add(ContractManualChange(contract_id=c.id, operator_id=principal.user_id,
+                                    before_terms=before, after_terms=after))
     await db.commit()
     return {
         "id": c.id, "contract_no": c.contract_no,
