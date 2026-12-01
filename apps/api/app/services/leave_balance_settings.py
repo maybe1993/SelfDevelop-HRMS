@@ -15,7 +15,8 @@ def settings(row):
 
 
 def apply_settings(row, payload):
-    for key in ('balance_unit', 'balance_step', 'allow_overdraft', 'overdraft_limit'):
+    for key in ('balance_unit', 'balance_step', 'allow_overdraft', 'overdraft_limit',
+                'comp_expiry_mode', 'comp_expiry_month', 'comp_expiry_anchor_year'):
         if key in payload.model_fields_set:
             setattr(row, key, getattr(payload, key))
     if row.key in ('annual', 'maternity'):
@@ -31,6 +32,8 @@ def apply_settings(row, payload):
             row.count_mode = 'natural_day'
     config = settings(row)
     if row.special_kind == 'compensatory':
+        from app.services.comp_expiry_policy import validate
+        validate(row)
         if config['balance_step'] * (1 if config['balance_unit'] == 'hour' else HOURS_PER_DAY) < Decimal('.5'):
             raise ValueError('调休每次最少申请半小时，请调整申请步长。')
     if config['allow_overdraft'] and config['overdraft_limit'] <= 0:

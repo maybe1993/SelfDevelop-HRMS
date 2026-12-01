@@ -553,6 +553,9 @@ from app.services import leave_balance_settings
 
 
 class LeaveTypeCreate(BaseModel):
+    comp_expiry_mode: str | None = Field(default=None, pattern="^(rolling_months|period_end|year_end|designated_month)$")
+    comp_expiry_month: int | None = Field(default=None, ge=1, le=12)
+    comp_expiry_anchor_year: int | None = Field(default=None, ge=1900, le=9997)
     balance_unit: str | None = Field(default=None, pattern="^(hour|day)$")
     balance_step: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=6)
     allow_overdraft: bool = False
@@ -618,6 +621,9 @@ async def list_leave_types(db: DbSession, principal: CurrentPrincipal) -> list[d
             "ot_type_scope": r.ot_type_scope,
             "ot_to_leave_ratio": float(r.ot_to_leave_ratio or 1),
             "expiry_months": r.expiry_months or 0,
+            "comp_expiry_mode": r.comp_expiry_mode or "rolling_months",
+            "comp_expiry_month": r.comp_expiry_month,
+            "comp_expiry_anchor_year": r.comp_expiry_anchor_year,
             "is_public_rest": bool(r.is_public_rest),
             "remark": r.remark, "status": r.status,
         }
