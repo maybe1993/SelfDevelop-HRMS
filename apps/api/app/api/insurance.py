@@ -340,9 +340,14 @@ async def create_enrollment(
     require_visible(principal, 'insurance:view_base', 'insurance')
     access = await employee_access(db, principal)
     emp = await access.employee(db, payload.employee_id)
-    policy = await db.get(SiPolicy, payload.policy_id)
+    # 新记录没有截止日期，同一员工的新建、结束先后核对完整区间。
+    await lock_employees(db, [emp.id], no_key=True)
+    policy = await db.scalar(select(SiPolicy).where(SiPolicy.id == payload.policy_id)
+                             .with_for_update(read=True).execution_options(populate_existing=True))
     if policy is None:
         raise NotFound("参保地政策不存在")
+    if policy.status != "active":
+        raise NotFound("这项参保政策已停用，请选择仍在使用的政策。")
     if payload.effective_from < policy.effective_from:
         raise NotFound(
             f"参保开始日期（{payload.effective_from}）早于政策生效日"
@@ -358,11 +363,10 @@ async def create_enrollment(
         )
     ).scalars().all()
     for e in existing:
-        end = e.effective_to or date.max
-        if e.effective_from <= payload.effective_from < end:
+        if e.effective_to is None or e.effective_to > max(e.effective_from, payload.effective_from):
             raise NotFound(
-                f"该员工已有覆盖 {payload.effective_from} 的参保记录"
-                f"（自 {e.effective_from}）。如需变更，请先结束原参保区间。"
+                f"新参保会与 {e.effective_from} 开始的参保记录重叠。"
+                "请先核对原记录的起止日期，再办理新参保。"
             )
 
     ei = EmployeeInsurance(
