@@ -31,6 +31,7 @@ PROXIES = ('mk-select-demo-proxy', 'mk-select-demo-direct')
 SOURCE_REVISION = '0055_annual_balance_events'
 TARGET_REVISION = '0062_personnel_approval_effects'
 LABEL = 'io.hrms.demo-switch'
+R2_PREPARE_SHA = '60916318fe1c2cc093ded34ada900dcfa7a6dbbab760a001a9511e62e65cd3e6'
 NEW_TABLES = {'payroll_annual_recovery', 'payroll_annual_recovery_event',
     'legacy_payroll_employee', 'legacy_payroll_employee_version', 'legacy_payroll_wage',
     'legacy_payroll_wage_version', 'payroll_annual_opening_review', 'payroll_source_blob',
@@ -355,6 +356,8 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             current = self.inspect(old['Id'])
             require(current['Image'] == old['Image'] and current['Config'] == old['Config']
                 and current['HostConfig'] == old['HostConfig'], '原容器配置发生变化')
+            if name not in PROXIES:
+                require(current['State']['Running'] and current['State']['StartedAt'] == old['State']['StartedAt'], '原后台、网页、数据库或缓存的运行状态变化')
 
     def prepare(self, evidence_path, evidence_sha, redis_name):
         self.state = {'key':'mk-select-demo-next-'+uuid4().hex[:12], 'evidence':str(evidence_path),
@@ -445,15 +448,113 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         self.state['candidate_ids'] = {k:self.inspect(self.state[k])['Id'] for k in ('api','web','postgres','redis')}
         self.store('READY_FOR_REVIEW')
 
-    def proxy_reload(self):
-        self.step('保持原代理配置和端口，核对后重载')
+    def check_original_proxies(self):
         for name in PROXIES:
-            info = self.inspect(name); old = self.state['original'][name]
+            info, old = self.inspect(name), self.state['original'][name]
             require(info['Id'] == old['Id'] and info['HostConfig'] == old['HostConfig'] and info['Config'] == old['Config'], '原代理配置或端口变化')
             conf = self.docker('exec',name,'nginx','-T')
             require(hashlib.sha256(conf).hexdigest() == self.state['proxy_config_sha256'][name], '原代理文本变化，不能自动改写')
-            self.docker('exec',name,'nginx','-t')
-            self.docker('exec',name,'nginx','-s','reload')
+
+    def prepare_proxy_copies(self):
+        self.step('核对并复制两个原代理，仅调整候选副本的上游')
+        self.check_original_proxies()
+        # 只给候选API/Web接入唯一名称，不改变旧容器、旧别名或原代理文件。
+        for key in ('api','web'):
+            identity = self.state['candidate_ids'][key]
+            info = self.inspect(identity)
+            require((info['Config'].get('Labels') or {}).get(LABEL) == self.state['key'], '候选归属不符')
+            if NETWORK not in info['NetworkSettings']['Networks']:
+                self.docker('network','connect','--alias',self.state[key],NETWORK,identity)
+        proxies = self.state.setdefault('proxy_candidates',{})
+        for number, original_name in enumerate(PROXIES):
+            old = self.state['original'][original_name]
+            require(old['Config']['Entrypoint'] == ['/docker-entrypoint.sh']
+                and old['Config']['Cmd'] == ['nginx','-g','daemon off;'], '代理启动方式不是已核对版本')
+            mounts = {r['Destination']:r for r in old['Mounts']}
+            require(set(mounts) == {'/test-control','/etc/nginx/conf.d/default.conf'}
+                and all(r['Type']=='bind' and not r['RW'] for r in mounts.values()), '原代理挂载范围不同，须先核对')
+            control = Path(mounts['/test-control']['Source']).resolve()
+            config_source = Path(mounts['/etc/nginx/conf.d/default.conf']['Source']).resolve()
+            expected = DEMO/('nginx.conf' if original_name.endswith('-proxy') else 'nginx-direct-restricted.conf')
+            require(control == DEMO/'control' and config_source == expected, '原代理文件不属于已核对的实操目录')
+            conf = self.docker('exec',original_name,'nginx','-T').decode()
+            paths = re.findall(r'^# configuration file (.+):$',conf,re.MULTILINE)
+            require(set(paths) == {'/etc/nginx/nginx.conf','/etc/nginx/mime.types','/etc/nginx/conf.d/default.conf'}
+                and 'ssl_certificate' not in conf, '代理包含额外配置或证书，须先核对')
+            original_base = self.docker('exec',original_name,'sha256sum','/etc/nginx/nginx.conf','/etc/nginx/mime.types')
+            image_base = self.readonly_run(old['Image'],'sh',['-c','sha256sum /etc/nginx/nginx.conf /etc/nginx/mime.types'],memory='128m')
+            require(original_base == image_base, '原代理基础配置不同于原镜像，须先核对，不能猜测复制')
+            raw = self.docker('exec',original_name,'cat','/etc/nginx/conf.d/default.conf')
+            text = raw.decode()
+            text, api_count = re.subn(r'(?<![A-Za-z0-9_.-])(?:api|mk-select-demo-api):8000\b',self.state['api']+':8000',text)
+            text, web_count = re.subn(r'(?<![A-Za-z0-9_.-])(?:web|mk-select-demo-web):80\b',self.state['web']+':80',text)
+            require(api_count > 0 and web_count > 0, '原代理上游不能按已核对方式替换')
+            file = self.output/('proxy-'+str(number)+'.private.conf')
+            if file.exists(): require(file.read_bytes() == text.encode(), '本次代理副本已变化')
+            else: file.write_bytes(text.encode()); os.chmod(file,0o600)
+            # 除两类目标主机名外原文逐字保留，包括所有allow/deny、头部、监听及控制目录。
+            name = self.state['key']+'-entry-'+str(number)
+            bindings = old['HostConfig']['PortBindings']
+            require(set(bindings) == {'80/tcp'} and len(bindings['80/tcp']) == 1, '原入口映射不同')
+            binding = bindings['80/tcp'][0]
+            proxies[original_name] = dict(name=name,image=old['Image'],file=str(file),file_sha256=sha(file),
+                control=str(control),binding=binding,environment=str(self.envfile('proxy-'+str(number)+'.private.env',environment(old))))
+            self.store(self.state['phase'])
+            # 用同一镜像和只读挂载预检语法/DNS，无对外端口，原代理仍运行。
+            reader = self.state['key']+'-proxy-check-'+str(number)
+            self.state.setdefault('readers',[]).append(reader); self.store(self.state['phase'])
+            try:
+                self.docker('run','--rm','--pull=never','--name',reader,'--label',LABEL+'='+self.state['key'],
+                    '--network',NETWORK,'--cpus','.125','--memory','128m','--pids-limit','64',
+                    '--mount','type=bind,src='+str(file)+',dst=/etc/nginx/conf.d/default.conf,readonly',
+                    '--mount','type=bind,src='+str(control)+',dst=/test-control,readonly',
+                    '--entrypoint','nginx',old['Image'],'-t')
+            finally:
+                info = self.optional_inspect(reader)
+                if info is not None:
+                    require((info['Config'].get('Labels') or {}).get(LABEL) == self.state['key'], '预检容器归属不同')
+                    self.docker('rm','-f',info['Id'])
+
+    def start_proxy_copy(self, original_name):
+        spec = self.state['proxy_candidates'][original_name]
+        require(sha(spec['file']) == spec['file_sha256'], '代理副本文件已变化')
+        old = self.optional_inspect(spec['name'])
+        require(old is None, '本次新代理名称已存在，请核对，不覆盖')
+        binding = spec['binding']
+        self.docker('create','--pull=never','--name',spec['name'],'--label',LABEL+'='+self.state['key'],
+            '--network',NETWORK,'--cpus','.125','--memory','128m','--pids-limit','128',
+            '--restart','unless-stopped','--log-opt','max-size=10m','--log-opt','max-file=2',
+            '--env-file',spec['environment'],
+            '--publish',binding['HostIp']+':'+binding['HostPort']+':80',
+            '--mount','type=bind,src='+spec['file']+',dst=/etc/nginx/conf.d/default.conf,readonly',
+            '--mount','type=bind,src='+spec['control']+',dst=/test-control,readonly',spec['image'])
+        identity = self.inspect(spec['name'])['Id']
+        spec['id'] = identity; self.store(self.state['phase'])
+        self.docker('start',identity)
+        actual = self.inspect(identity)
+        require(actual['Image'] == spec['image'] and actual['HostConfig']['PortBindings'] == {'80/tcp':[binding]}, '新代理未保持原端口绑定')
+        for key in ('api','web'):
+            address = self.inspect(self.state['candidate_ids'][key])['NetworkSettings']['Networks'][NETWORK]['IPAddress']
+            resolved = self.docker('exec',identity,'getent','hosts',self.state[key]).decode().splitlines()
+            require(resolved and {r.split()[0] for r in resolved} == {address}, '新代理DNS不是本次候选')
+
+    def original_drained(self):
+        self.step('等待原代理在途请求结束，再核对原库')
+        address = self.state['original'][API]['NetworkSettings']['Networks'][NETWORK]['IPAddress']
+        code = """import asyncio,json
+from sqlalchemy import text
+from app.core.db import get_sessionmaker
+async def main():
+ async with get_sessionmaker()() as db:
+  await db.execute(text('SET TRANSACTION READ ONLY'))
+  n=await db.scalar(text("SELECT count(*) FROM pg_stat_activity WHERE client_addr::text=:address AND state IS DISTINCT FROM 'idle' AND pid<>pg_backend_pid()"),{'address':ADDRESS})
+  print(json.dumps({'active':n}))
+asyncio.run(main())""".replace('ADDRESS',repr(address))
+        for _ in range(15):
+            result = self.probe(self.state['original'][API]['Image'],code,network=NETWORK,env=self.output/'source.private.env')
+            if result['active'] == 0: return
+            time.sleep(1)
+        raise SwitchCheckError('原后台仍有在途数据库事务，入口已按原方案恢复，请稍后重新准备')
 
     def external_ready(self):
         self.step('核对18091回环可用和直接入口的既有来源限制')
@@ -475,70 +576,43 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         self.state['public_safari_url'] = 'http://47.103.70.98:18091/'
 
     def activate(self):
-        raise SwitchCheckError('R2仅准备独立副本；代理衔接审阅完成前不允许切换入口')
         require(self.state['phase'] == 'READY_FOR_REVIEW', '仅就绪候选可切换')
-        require(sha(__file__) == self.state['script_sha256'], '切换脚本已变化，请重新审阅')
+        require(self.state.get('prepare_contract_version') == 2 and self.state['script_sha256'] in (sha(__file__),R2_PREPARE_SHA), '准备脚本不是本次已审阅版本')
         self.helper_module(); self.verify_evidence(); self.source_unchanged()
         self.ready(self.state['api'],self.state['web'])
         require(sha(self.output/'fresh-demo.dump') == self.state['backup_sha256'], '本次新备份已变化')
+        self.prepare_proxy_copies()
+        self.source_unchanged()
         self.store('CUTOVER_STARTED')
         try:
-            self.step('暂停原独立实操后台和网页')
-            self.docker('stop',API,WEB)
-            self.step('从独立只读容器再次核对已停机的原库')
+            self.step('仅暂停原两个入口代理，原后台网页库和别名保持')
+            self.docker('stop',*PROXIES)
+            self.original_drained(); self.source_unchanged()
+            self.step('用原地址端口启动新代理副本，原代理配置保持')
+            for name in PROXIES: self.start_proxy_copy(name)
+            self.ready(self.state['api'],self.state['web']); self.external_ready()
+            entry = self.run(['curl','-fsS','--max-time','5','http://127.0.0.1:18091/'])
+            require(hashlib.sha256(entry).hexdigest() == self.state['artifact_files']['index.html'], '回环18091首页不是已测网页')
+            # 切换窗口内原库若出现保存，恢复原入口，不能把旧副本当作最新实操库。
             self.source_unchanged()
-            self.step('保留旧容器，切换原独立实操网络别名')
-            for key, canonical, alias in (('api',API,'api'),('web',WEB,'web')):
-                old_id = self.state['original'][canonical]['Id']
-                self.docker('rename',old_id,self.state['key']+'-retained-'+key)
-                self.docker('network','disconnect',NETWORK,old_id)
-                new_id = self.state['candidate_ids'][key]
-                self.docker('rename',new_id,canonical)
-                self.docker('network','connect','--alias',alias,'--alias',canonical,NETWORK,new_id)
-            self.proxy_reload()
-            for proxy in PROXIES:
-                for key, alias in (('api','api'),('web','web')):
-                    address = self.inspect(self.state['candidate_ids'][key])['NetworkSettings']['Networks'][NETWORK]['IPAddress']
-                    resolved = self.docker('exec',proxy,'getent','hosts',alias).decode().splitlines()
-                    require(resolved and {row.split()[0] for row in resolved} == {address}, '代理上游仍指向其他容器')
-            self.ready(API,WEB); self.external_ready()
-            for base in self.state['entry_urls']:
-                entry = self.run(['curl','-fsS','--max-time','5',base+'/'])
-                require(hashlib.sha256(entry).hexdigest() == self.state['artifact_files']['index.html'], '原18091首页不是已测网页')
             self.store('ACTIVE')
         except BaseException as exc:
             self.state.update(error_type=type(exc).__name__,error_reason=safe_error(exc),error_step=self.state.get('step'))
-            self.store('CUTOVER_FAILED')
-            self.rollback()
-            raise
+            self.store('CUTOVER_FAILED'); self.rollback(); raise
 
     def rollback(self):
         require(self.state['phase'] in ('ACTIVE','CUTOVER_STARTED','CUTOVER_FAILED','ROLLBACK_FAILED'), '此状态没有待恢复的入口切换')
-        self.helper_module()
-        self.step('恢复保留的原容器、原库和原网络别名')
+        self.helper_module(); self.step('停止新入口代理，恢复原代理和原库入口')
         try:
-            # 新资料留在副本，不合并、不覆盖原库；只解除本候选的入口别名。
-            for key, canonical in (('api',API),('web',WEB)):
-                new_id = self.state['candidate_ids'][key]
-                current = self.inspect(new_id)
-                require((current['Config'].get('Labels') or {}).get(LABEL) == self.state['key'], '候选归属无法核对')
-                self.docker('stop',new_id)
-                if NETWORK in current['NetworkSettings']['Networks']:
-                    self.docker('network','disconnect',NETWORK,new_id)
-                if current['Name'].lstrip('/') == canonical:
-                    self.docker('rename',new_id,self.state[key])
-                old = self.state['original'][canonical]; now = self.inspect(old['Id'])
-                require(now['Image'] == old['Image'] and now['Config'] == old['Config'] and now['HostConfig'] == old['HostConfig'], '原容器镜像或配置不一致')
-                if now['Name'].lstrip('/') != canonical: self.docker('rename',old['Id'],canonical)
-                if NETWORK not in now['NetworkSettings']['Networks']:
-                    aliases = old['NetworkSettings']['Networks'][NETWORK].get('Aliases') or []
-                    args = ['network','connect']
-                    for alias in aliases: args += ['--alias',alias]
-                    self.docker(*args,NETWORK,old['Id'])
-            # 原库可能已有正常新记录；回退保留这些最新资料，绝不恢复旧备份覆盖它。
+            for spec in self.state.get('proxy_candidates',{}).values():
+                info = self.optional_inspect(spec['name'])
+                if info is not None:
+                    require((info['Config'].get('Labels') or {}).get(LABEL) == self.state['key']
+                        and info['Image'] == spec['image'], '新代理归属无法核对')
+                    self.docker('stop',info['Id'])
             baseline = json.loads((self.output/'source-fingerprints.private.json').read_text())
             current = self.snapshot(source=True)
-            require(set(current['tables']) == set(baseline['tables']), '原库表范围已变化，不能自动启动旧程序')
+            require(set(current['tables']) == set(baseline['tables']), '原库表范围已变化，不能自动恢复旧程序')
             for name, table in baseline['tables'].items():
                 require(current['tables'][name]['columns'] == table['columns'], '原库字段结构已变化')
             for section in ('constraints','indexes','database_properties'):
@@ -546,14 +620,18 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             revision = self.docker('exec',PG,'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
             require(revision == SOURCE_REVISION, '原库已不是0055，须人工核对')
             self.state['rollback_original_data_equals_backup'] = current['tables'] == baseline['tables']
-            self.docker('start',API,WEB)
-            self.proxy_reload(); self.external_ready()
-            self.docker('stop',self.state['candidate_ids']['postgres'],self.state['candidate_ids']['redis'])
+            for name, old in self.state['original'].items():
+                info = self.inspect(old['Id'])
+                require(info['Name'] == old['Name'] and info['Image'] == old['Image'] and info['Config'] == old['Config']
+                    and info['HostConfig'] == old['HostConfig'] and info['NetworkSettings']['Networks'].keys() == old['NetworkSettings']['Networks'].keys(), '原容器或网络配置变化')
+            self.docker('start',*PROXIES)
+            self.check_original_proxies(); self.external_ready()
+            # 原后台网页从未停止；候选资料保留在原副本卷，不自动混回原库。
+            self.docker('stop',*[self.state['candidate_ids'][k] for k in ('api','web','postgres','redis')])
             self.store('ROLLED_BACK')
         except BaseException as exc:
             self.state.update(rollback_error_type=type(exc).__name__,rollback_error_reason=safe_error(exc),rollback_error_step=self.state.get('step'))
-            self.store('ROLLBACK_FAILED')
-            raise
+            self.store('ROLLBACK_FAILED'); raise
 
     def cleanup_failed_prepare(self):
         clean = True
@@ -584,10 +662,11 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             'api_image':self.state.get('api_image'),'web_image':self.state.get('web_image'),
             'backup_sha256':self.state.get('backup_sha256'),'api_tests_each_mode':self.state.get('api_tests_each_mode'),
             'web_tests':self.state.get('web_tests'),'original_containers_and_database_retained':True,
-            'no_formal_operations':True,'no_new_published_ports':True,'not_safari_or_company_acceptance':True,
+            'no_formal_operations':True,'no_additional_published_endpoints':True,
+            'original_addresses_and_ports_reused':True,'not_safari_or_company_acceptance':True,
             'public_safari_url':self.state.get('public_safari_url'),'public_safari_check_performed':False,
             'server_loopback_ready':self.state.get('server_loopback_ready'),'server_direct_expected_403':self.state.get('server_direct_expected_403'),
-            'activation_supported':False,
+            'activation_supported':True,'activation_strategy':'PROXY_COPIES_KEEP_ORIGINAL_API_WEB',
             'step':self.state.get('step'),'error_step':self.state.get('error_step'),
             'error_type':self.state.get('error_type'),'error_reason':self.state.get('error_reason'),
             'rollback_error_type':self.state.get('rollback_error_type'),'rollback_error_reason':self.state.get('rollback_error_reason'),
