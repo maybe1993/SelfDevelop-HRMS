@@ -93,6 +93,16 @@ PAYROLL_MANAGEMENT_TARGET_PATTERNS = (
     ('POST', re.compile(r'/api/v1/payroll/details/[1-9][0-9]*/payslip')),
     ('POST', re.compile(r'/api/v1/payroll/tasks/[1-9][0-9]*/issue-payslips')),
 )
+DAY_PERIOD_HOLIDAY_FIXED_TARGETS = {
+    ('POST', '/api/v1/attendance/settings/day-policies'),
+    ('POST', '/api/v1/attendance/settings/period-locks'),
+    ('POST', '/api/v1/attendance/holidays'),
+}
+DAY_PERIOD_HOLIDAY_TARGET_PATTERNS = (
+    ('POST', re.compile(r'/api/v1/attendance/settings/day-policies/[1-9][0-9]*/(?:enabled|stopped)')),
+    ('POST', re.compile(r'/api/v1/attendance/settings/period-locks/[1-9][0-9]*/unlock')),
+)
+
 RBAC_MANAGEMENT_FIXED_TARGETS = {
     ('POST', '/api/v1/rbac/roles'),
     ('POST', '/api/v1/rbac/users'),
@@ -118,9 +128,10 @@ def _supported_target(identity):
             or identity in FOUR_SETTINGS_FIXED_TARGETS
             or identity in LEAVE_OVERTIME_FIXED_TARGETS
             or identity in PAYROLL_MANAGEMENT_FIXED_TARGETS
+            or identity in DAY_PERIOD_HOLIDAY_FIXED_TARGETS
             or _rbac_management_target(identity)
             or any(method == expected and pattern.fullmatch(path)
-                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS + PAYROLL_MANAGEMENT_TARGET_PATTERNS))
+                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS + PAYROLL_MANAGEMENT_TARGET_PATTERNS + DAY_PERIOD_HOLIDAY_TARGET_PATTERNS))
 
 
 def register_trusted_override(client, override):
