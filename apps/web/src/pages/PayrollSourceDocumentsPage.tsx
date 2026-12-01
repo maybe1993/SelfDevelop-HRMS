@@ -14,7 +14,7 @@ import { useCurrentPage } from '../utils/use-current-page'
 const REGISTER = 'payroll:document_register', READ = 'payroll:document_read'
 function Receipt({ value }: { value: DocumentReceipt }) {
   return <Space direction="vertical" style={{ width: '100%' }}>
-    <Tag>{value.status === 'SCOPE_IDENTIFIED' ? '人员和字段已识别' : '仍待核对'}</Tag>
+    <Tag>{value.status === 'SCOPE_IDENTIFIED' ? '已识别表中的员工和栏目' : '仍待核对'}</Tag>
     <Alert type="info" showIcon message={value.message} />
     <label>保管编号<Input aria-label="当前原件保管编号" readOnly value={value.document_id} /></label>
   </Space>
@@ -66,7 +66,7 @@ function Content() {
       setRegistration(value); setFile(undefined); key.current = ''; setUncertain(false)
       if (input.current) input.current.value = ''
       if (rights.current.canRead) { setPage(1); setReload(n => n + 1) }
-      message.success(value.idempotent ? '已回读本次保管凭据，没有重复登记。' : '原件已保管，尚未核定或计入工资。')
+      message.success(value.idempotent ? '已找到上次登记记录，没有重复登记。' : '原件已保管，尚未核定或计入工资。')
     } catch (error) {
       if (!alive() || request !== uploadSerial.current) return
       setUploadError(error)
@@ -120,31 +120,31 @@ function Content() {
   const busy = statusBusy || reading || downloading
   const columns: ColumnsType<DocumentRows['rows'][number]> = [
     { title: '原行号', dataIndex: 'row', width: 80 },
-    { title: '显示情况', render: (_, row) => row.complete ? '本行已全部显示' : '本行仅显示获准内容' },
-    { title: '原坐标与原值', render: (_, row) => row.cells.length ? <Space direction="vertical">{row.cells.map(cell =>
+    { title: '显示情况', render: (_, row) => row.complete ? '本行已全部显示' : '本行只显示有权查看的内容' },
+    { title: '单元格和原表内容', render: (_, row) => row.cells.length ? <Space direction="vertical">{row.cells.map(cell =>
       <span key={cell.coordinate} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}><strong>{cell.coordinate}</strong>：<span>{String(cell.value)}</span></span>)}</Space>
-      : '本行未提供可显示内容，不表示原件为空' },
+      : '本行暂无可显示内容，不表示原表没有内容' },
   ]
   return <div style={{ padding: 24 }}>
-    <PageHeader title="工资原件保管与查阅" description="登记和查阅分开授权。原件保管不等于工资已核定，也不会修改或发放工资。" />
+    <PageHeader title="工资原件保管与查阅" description="能登记文件，不一定能查阅文件。保存原件不表示工资已核定，也不会修改或发放工资。" />
     {canRegister && <Card title="登记原工资文件" style={{ marginBottom: 16 }}>
-      <p>支持CSV和Excel（xlsx、xls），文件需小于20MB。页面不在提交前解析或展示文件内容。</p>
+      <p>支持CSV和Excel（xlsx、xls），文件需小于20MB。选好文件后，页面不会提前打开或显示文件内容。</p>
       <input ref={input} type="file" aria-label="选择工资原件" accept=".csv,.xlsx,.xls" hidden onChange={event => choose(event.target.files?.[0])} />
       <Space wrap><Button disabled={registering || uncertain} onClick={() => { if (input.current) { input.current.value = ''; input.current.click() } }}>选择原件</Button>
         <Button type="primary" disabled={!file || registering} loading={registering} onClick={() => void upload()}>{uncertain ? '重试本次登记' : '登记并保管'}</Button>
         {file && <span>已选择一份文件，等待登记。</span>}</Space>
-      {uncertain && <Alert type="warning" showIcon style={{ marginTop: 12 }} message="暂时无法确认登记结果" description="请重试本次登记以回读原凭据；系统保留同一个编号，不另建一份。" />}
+      {uncertain && <Alert type="warning" showIcon style={{ marginTop: 12 }} message="暂时无法确认登记结果" description="请点击“重试本次登记”。系统会查找这次登记结果，不会重复保存同一份文件。" />}
       {uploadError != null && <Alert type="warning" showIcon style={{ marginTop: 12 }} message={uploadError instanceof ApiError ? uploadError.message : '暂时未能完成登记，请稍后重试。'} />}
-      {registration && <div style={{ marginTop: 16 }}><Receipt value={registration} />{!canRead && <p>本账号可登记保管；查阅内容还需另行开通查看权限。</p>}</div>}
+      {registration && <div style={{ marginTop: 16 }}><Receipt value={registration} />{!canRead && <p>本账号可以登记和保管文件；查看文件内容需要管理员另行开通权限。</p>}</div>}
     </Card>}
     {canRead && <>
       <Card title="我登记的原件" style={{ marginBottom: 16 }}>
-        <Button disabled={listBusy} onClick={() => setReload(n => n + 1)}>重新读取凭据</Button>
+        <Button disabled={listBusy} onClick={() => setReload(n => n + 1)}>刷新登记记录</Button>
         {listError != null ? <ErrorState error={listError} onRetry={() => setReload(n => n + 1)} /> : <Table rowKey="document_id" loading={listBusy} dataSource={listing?.items ?? []} pagination={false}
-          locale={{ emptyText: listing?.next_page ? '本页没有当前可查看的凭据，可继续翻页或按编号查阅' : '还没有当前可查看的登记凭据' }} columns={[
+          locale={{ emptyText: listing?.next_page ? '本页没有可查看的登记记录，可继续翻页或按编号查阅' : '暂无可查看的登记记录' }} columns={[
             { title: '保管编号', render: (_, value) => value.document_id.slice(0, 8) },
-            { title: '保管状态', render: (_, value) => value.status === 'SCOPE_IDENTIFIED' ? '人员和字段已识别' : '仍待核对' },
-            { title: '操作', render: (_, value) => <Button type="link" onClick={() => void status(value.document_id)}>查看凭据</Button> },
+            { title: '保管状态', render: (_, value) => value.status === 'SCOPE_IDENTIFIED' ? '已识别表中的员工和栏目' : '仍待核对' },
+            { title: '操作', render: (_, value) => <Button type="link" onClick={() => void status(value.document_id)}>查看这份登记</Button> },
           ]} />}
         <Space><Button disabled={page <= 1 || listBusy} onClick={() => setPage(n => n - 1)}>上一页</Button><span>第{page}页</span>
           <Button disabled={!listing?.next_page || listBusy} onClick={() => setPage(listing?.next_page ?? page)}>下一页</Button></Space>
@@ -153,28 +153,28 @@ function Content() {
         <Space wrap><Input aria-label="原件保管编号" value={lookup} placeholder="粘贴完整保管编号" style={{ width: 340 }} onChange={event => {
           selectionSerial.current++; setLookup(event.target.value); setSelected(undefined); setRows(undefined); setContentError(null); setStatusBusy(false); setReading(false); setDownloading(false)
         }} />
-          <Button disabled={statusBusy || !documentId(lookup.trim())} onClick={() => void status(lookup)}>读取保管凭据</Button></Space>
-        <p>可按明确的保管编号申请查阅所选行，服务器逐行核对人员和显示权限。整件状态不代表每一行都不可查。</p>
+          <Button disabled={statusBusy || !documentId(lookup.trim())} onClick={() => void status(lookup)}>查看登记记录</Button></Space>
+        <p>输入保管编号和行号，查看自己有权查阅的内容。整份文件还需核对时，已核对且有权查看的行仍可查阅。</p>
         <Space wrap>
           <label>第几张表<InputNumber aria-label="第几张表" min={1} max={256} precision={0} value={sheet} disabled={busy} onChange={value => { if (value !== null) setSheet(value) }} /></label>
           <label>起始行<InputNumber aria-label="起始行" min={1} precision={0} value={start} disabled={busy} onChange={value => { if (value !== null) setStart(value) }} /></label>
           <label>结束行<InputNumber aria-label="结束行" min={1} precision={0} value={end} disabled={busy} onChange={value => { if (value !== null) setEnd(value) }} /></label>
           <Button loading={reading} disabled={busy || !documentId(lookup.trim())} onClick={() => void preview()}>查阅所选行</Button><span>CSV填第1张表，一次最多500行。</span>
         </Space>
-        {statusBusy && <p role="status">正在核对保管凭据，请稍候…</p>}
+        {statusBusy && <p role="status">正在查找登记记录，请稍候…</p>}
         {contentError != null && <ErrorState error={contentError} />}
         {selected && <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
           <Receipt value={selected} />
-          <Button disabled={busy} onClick={() => void status(selected.document_id)}>重新核对查阅条件</Button>
-          {!selected.rows_available && <Alert type="info" showIcon message="目前未确认有可查阅内容，仍可按具体行号申请，由服务器核对本次范围。" />}
+          <Button disabled={busy} onClick={() => void status(selected.document_id)}>重新查看登记记录</Button>
+          {!selected.rows_available && <Alert type="info" showIcon message="暂时没有找到可查阅的内容。可输入具体行号再试，系统会只显示你有权查看的内容。" />}
           {selected.original_available ? <Button loading={downloading} disabled={busy} onClick={() => void download()}>下载整份原件</Button>
-            : <Alert type="info" showIcon message="当前不能下载整份原件。可读行不代表整件可下载，请先核对附加内容和角色设置。" />}
+            : <Alert type="info" showIcon message="当前不能下载整份原件。能查看部分行，不一定能下载整份文件；请联系管理员核对文件内容和查看权限。" />}
         </Space>}
         {rows && <Card size="small" title={`第${rows.sheet_index + 1}张表，第${rows.start_row}至${rows.end_row}行`} style={{ width: '100%', marginTop: 16 }}>
           <p>本次保管编号：{rows.document_id}</p>
           <Alert type={rows.partial ? 'warning' : 'info'} showIcon message={rows.message}
-            description="按实际坐标显示本次有权查阅的原值；未显示的行或格不能当作空白或0，也不能据此改工资。" />
-          <Table rowKey="row" size="small" columns={columns} dataSource={rows.rows} pagination={false} scroll={{ x: 'max-content' }} locale={{ emptyText: '所选范围未提供可显示内容，不表示原件为空' }} />
+            description="只显示你有权查看的单元格和原表内容；未显示的行或格不能当作空白或0，也不能据此改工资。" />
+          <Table rowKey="row" size="small" columns={columns} dataSource={rows.rows} pagination={false} scroll={{ x: 'max-content' }} locale={{ emptyText: '所选行暂无可显示内容，不表示原表没有内容' }} />
         </Card>}
       </Card>
     </>}

@@ -75,13 +75,14 @@ it('网络中断后沿用同一文件和编号重试登记，回读原凭据', a
   expect(vi.mocked(api.upload).mock.calls[0][1].get('request_key')).toBe(vi.mocked(api.upload).mock.calls[1][1].get('request_key'))
   expect(vi.mocked(api.upload).mock.calls[0][1].get('file')).toEqual(vi.mocked(api.upload).mock.calls[1][1].get('file'))
   await screen.findByDisplayValue(ID)
+  await screen.findByText('已找到上次登记记录，没有重复登记。')
 })
 
 it('查看角色只有本人凭据目录，过滤后的空页仍可正常继续翻页', async () => {
   vi.mocked(api.get).mockImplementation(async path => path.includes('page=1&')
     ? { items: [], page: 1, next_page: 2 } as never : { items: [receipt(OTHER)], page: 2, next_page: null } as never)
   render(page(who([READ])))
-  await screen.findByText('本页没有当前可查看的凭据，可继续翻页或按编号查阅')
+  await screen.findByText('本页没有可查看的登记记录，可继续翻页或按编号查阅')
   expect(screen.queryByRole('button', { name: '选择原件' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '下一页' }))
   await screen.findByText(OTHER.slice(0, 8))
@@ -97,21 +98,22 @@ it.each(['整件仍待核对', '混合部门凭据范围不足'])('%s也可按�
     return { ...receipt(), status: 'NEEDS_REVIEW', rows_available: false } as never
   })
   render(page(who([READ]))); lookup()
-  fireEvent.click(screen.getByRole('button', { name: '读取保管凭据' }))
+  fireEvent.click(screen.getByRole('button', { name: '查看登记记录' }))
   await screen.findByText(mode === '混合部门凭据范围不足' ? '原件不存在或无权查看' : '仍待核对')
   fireEvent.click(screen.getByRole('button', { name: '查阅所选行' }))
   await screen.findByText('1234.5600')
   expect(screen.getByText('A3')).toBeInTheDocument(); expect(screen.getByText('D3')).toBeInTheDocument()
-  expect(screen.getByText('本行仅显示获准内容')).toBeInTheDocument()
+  expect(screen.getByText('本行只显示有权查看的内容')).toBeInTheDocument()
   expect(screen.getByText(/未显示的行或格不能当作空白或0/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '下载整份原件' })).not.toBeInTheDocument()
   expect(api.download).not.toHaveBeenCalled()
 })
 
 it('行内容可看但整件未获准时，只显示实际坐标与原值', async () => {
-  render(page(who([READ]))); await screen.findByRole('button', { name: '查看凭据' })
-  fireEvent.click(screen.getByRole('button', { name: '查看凭据' })); await screen.findByLabelText('当前原件保管编号')
+  render(page(who([READ]))); await screen.findByRole('button', { name: '查看这份登记' })
+  fireEvent.click(screen.getByRole('button', { name: '查看这份登记' })); await screen.findByLabelText('当前原件保管编号')
   fireEvent.click(screen.getByRole('button', { name: '查阅所选行' })); await screen.findByText('1234.5600')
+  expect(screen.getByText('单元格和原表内容')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '下载整份原件' })).not.toBeInTheDocument()
   expect(screen.queryByText('B3')).not.toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith(`/v1/payroll/source-documents/${ID}/rows?sheet_index=0&start_row=1&end_row=10`)
@@ -130,7 +132,7 @@ it('服务器已核对的负数金额和带加号电话保持原文显示', asyn
 
 it('整件独立获准时只走受控下载，使用通用文件名且不提供公开原件地址', async () => {
   vi.mocked(api.get).mockImplementation(async path => path.includes('source-documents?') ? { items: [receipt(ID, true)], page: 1, next_page: null } as never : receipt(ID, true) as never)
-  render(page(who([READ]))); fireEvent.click(await screen.findByRole('button', { name: '查看凭据' }))
+  render(page(who([READ]))); fireEvent.click(await screen.findByRole('button', { name: '查看这份登记' }))
   fireEvent.click(await screen.findByRole('button', { name: '下载整份原件' }))
   await waitFor(() => expect(api.download).toHaveBeenCalledWith(`/v1/payroll/source-documents/${ID}/download`))
   await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(1))

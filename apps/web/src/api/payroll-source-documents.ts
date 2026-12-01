@@ -7,7 +7,7 @@ export interface DocumentRows { document_id: string; sheet_index: number; start_
 export const DOCUMENT_BYTES = 20 * 1024 * 1024
 const base = '/v1/payroll/source-documents'
 export const documentId = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-export const documentError = (message = '原件凭据未读完整，请重新读取后再处理。', code = 'PAYROLL_DOCUMENT_RESPONSE_INCOMPLETE') => new ApiError(409, { code, message })
+export const documentError = (message = '本次结果没有显示完整，请重试。', code = 'PAYROLL_DOCUMENT_RESPONSE_INCOMPLETE') => new ApiError(409, { code, message })
 function receipt(r: DocumentReceipt, expected?: string): DocumentReceipt {
   if (!r || typeof r.document_id !== 'string' || !documentId(r.document_id) || (expected && r.document_id.toLowerCase() !== expected.toLowerCase())
     || typeof r.idempotent !== 'boolean' || !['SCOPE_IDENTIFIED', 'NEEDS_REVIEW'].includes(r.status) || typeof r.message !== 'string' || !r.message.trim()
@@ -48,7 +48,7 @@ export async function readDocumentRows(id: string, sheet: number, start: number,
       const match = typeof cell?.coordinate === 'string' ? /^([A-Z]{1,3})([1-9][0-9]*)$/.exec(cell.coordinate) : null
       if (!cell || !match || Number(match[2]) !== row.row || positions.has(cell.coordinate) || !['text', 'formula_text', 'number', 'boolean', 'date', 'datetime', 'time', 'duration'].includes(cell.kind)
         || (cell.value !== null && typeof cell.value !== 'string' && typeof cell.value !== 'boolean')
-        || (cell.kind === 'boolean' ? typeof cell.value !== 'boolean' : typeof cell.value !== 'string')) throw documentError('所选内容尚不能完整核对，请重新读取凭据后再试。')
+        || (cell.kind === 'boolean' ? typeof cell.value !== 'boolean' : typeof cell.value !== 'string')) throw documentError('所选内容暂时无法完整显示，请重新查看登记记录后再试。')
       positions.add(cell.coordinate)
       return { coordinate: cell.coordinate, kind: cell.kind, value: cell.value }
     })
@@ -59,8 +59,8 @@ export async function readDocumentRows(id: string, sheet: number, start: number,
 export async function downloadDocument(id: string) {
   if (!documentId(id)) throw documentError('请输入完整的保管编号。')
   const r = await api.download(`${base}/${id}/download`)
-  if (!r) throw documentError('原件暂时未能完整返回，请重新读取凭据后再试。')
+  if (!r) throw documentError('文件暂时没能下载完整，请重新查看登记记录后再试。')
   const name = /^attachment;\s*filename="(payroll-source\.(?:csv|xlsx|xls))"$/i.exec(r.disposition)
-  if (!(r.blob instanceof Blob) || !r.blob.size || r.blob.size > DOCUMENT_BYTES || r.contentType.split(';')[0].trim().toLowerCase() !== 'application/octet-stream' || !name) throw documentError('原件暂时未能完整返回，请重新读取凭据后再试。')
+  if (!(r.blob instanceof Blob) || !r.blob.size || r.blob.size > DOCUMENT_BYTES || r.contentType.split(';')[0].trim().toLowerCase() !== 'application/octet-stream' || !name) throw documentError('文件暂时没能下载完整，请重新查看登记记录后再试。')
   return { blob: r.blob, filename: name[1] }
 }
