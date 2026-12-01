@@ -25,6 +25,7 @@ FIRST = date(2026, 10, 26)
 LAST = date(2026, 11, 30)
 EXTRA = {FIRST, date(2026, 11, 16), date(2026, 11, 26), LAST}
 REST = {date(2026, 11, 27), date(2026, 11, 28)}
+FLEX = {date(2026, 10, 22): 1170, date(2026, 10, 23): 1140}
 CODE = 'PER74'
 DATA = json.load(sys.stdin)
 STEPS = {'seed', 'attendance'}
@@ -55,7 +56,7 @@ async def seed():
         await db.flush()
         people = [
             Employee(employee_no='PER74-A', name='周期演示在职员工', department_id=department.id, position_id=active_pos.id,
-                     status='active', hire_date=datetime(2026, 11, 1, tzinfo=timezone.utc)),
+                     status='active', hire_date=datetime(2026, 10, 22, tzinfo=timezone.utc)),
             Employee(employee_no='PER74-X', name='周期演示离职员工', department_id=department.id, position_id=left_pos.id,
                      status='left', hire_date=datetime(2026, 10, 1, tzinfo=timezone.utc),
                      leave_date=datetime(2026, 11, 30, tzinfo=timezone.utc), last_pay_date=LAST),
@@ -77,6 +78,8 @@ async def seed():
                                     scope_values=json.dumps([pos.id]), is_default=False, status='active'))
         work = AttendanceShift(code='PER74-W', name='演示九点至十八点', start_minute=540, end_minute=1080,
                                break_start_minute=720, break_end_minute=780, status='active')
+        flex = AttendanceShift(code='PER74-F', name='演示弹性班（允许晚到60分钟）', shift_kind='flexible', flexible_minutes=60,
+                               start_minute=540, end_minute=1080, break_start_minute=720, break_end_minute=780, status='active')
         rest = AttendanceShift(code='PER74-R', name='演示休息日', shift_kind='rest', start_minute=0, end_minute=0, status='active')
         scheme = SalaryScheme(code=CODE, name='演示跨月工资和离职尾款', status='published', version='v1', effective_from=date(2026, 1, 1))
         insurance = SiPolicy(code=CODE, name='仅用于演示员工的参保政策', effective_from=date(2026, 1, 1), status='active')
@@ -84,7 +87,7 @@ async def seed():
             created_by=account.id, parameters=dict(monthly_threshold='5000', brackets=[
                 dict(lower=str(b.lower), upper=None if b.upper is None else str(b.upper), rate=str(b.rate),
                      quick_deduction=str(b.quick_deduction)) for b in TAX_BRACKETS]))
-        db.add_all([work, rest, scheme, insurance, tax])
+        db.add_all([work, rest, flex, scheme, insurance, tax])
         await db.flush()
         for order, (code, name, formula, kind) in enumerate([
             ('MONTHLY', '月薪标准', 'ROUND((base_salary),2)', 'statistical'),
@@ -120,6 +123,13 @@ async def seed():
                         db.add(PunchRecord(employee_id=person.id, work_date=day, punch_type=side, punch_minute=minute,
                             source_system='csv', external_id=external, content_hash=hashlib.sha256(external.encode()).hexdigest()))
                 day += timedelta(days=1)
+        for day, finish in FLEX.items():
+            owner=people[0]
+            db.add(ShiftSchedule(employee_id=owner.id,work_date=day,shift_id=flex.id,source='manual'))
+            for side, minute in [('punch_in',630),('punch_out',finish)]:
+                external=f'{owner.employee_no}-{day}-{side}'
+                db.add(PunchRecord(employee_id=owner.id,work_date=day,punch_type=side,punch_minute=minute,
+                    source_system='csv',external_id=external,content_hash=hashlib.sha256(external.encode()).hexdigest()))
         return dict(status='PASS', employees=[p.employee_no for p in people], scheme=scheme.name, original_accounts_used=False)
 
 
@@ -146,11 +156,13 @@ async def attendance():
             # 仅在当前 API 容器的回环地址向同一服务送回这次合成登录的 Cookie。
             c.headers['Cookie'] = '; '.join(item.name + '=' + item.value for item in c.cookies.jar)
             try:
-                r=await c.post('/api/v1/attendance/calculate', json={
-                    'start_date':str(FIRST), 'end_date':str(LAST), 'employee_ids':ids})
-                if r.status_code!=200:
-                    raise ValueError(f'合成员工考勤重算 HTTP {r.status_code}（{r.json().get("code")}）')
-                assert r.json()['computed_days']==66
+                for owner, first, last in [(ids[0],date(2026,11,1),LAST),(ids[1],FIRST,LAST),
+                                           (ids[0],min(FLEX),max(FLEX))]:
+                    r=await c.post('/api/v1/attendance/calculate', json={
+                        'start_date':str(first), 'end_date':str(last), 'employee_ids':[owner]})
+                    if r.status_code!=200:
+                        raise ValueError(f'合成员工考勤重算 HTTP {r.status_code}（{r.json().get("error",{}).get("code")}）')
+                    assert r.json()['computed_days']==(last-first).days+1
             finally:
                 await c.post('/api/v1/auth/logout',json={})
     finally:
@@ -161,12 +173,15 @@ async def attendance():
             a.session_version+=1
     async with factory() as db:
         rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id.in_(ids)))).all()
-        assert len(rows)==66 and all(not r.is_absent and not r.is_missing_punch for r in rows)
+        assert len(rows)==68 and all(not r.is_absent and not r.is_missing_punch for r in rows)
         assert all(not r.restday_ot_minutes and not r.holiday_ot_minutes for r in rows)
         extra={r.work_date:r.workday_ot_minutes for r in rows if r.employee_id==ids[1] and r.workday_ot_minutes}
         assert extra==dict.fromkeys(EXTRA,60)
         assert not any(r.workday_ot_minutes for r in rows if r.employee_id==ids[0])
-        return dict(status='PASS', daily_rows=len(rows), confirmed_overtime_days=sorted(str(d) for d in extra),
+        flexible={str(r.work_date):[r.actual_minutes,r.late_minutes,r.early_leave_minutes] for r in rows
+                  if r.employee_id==ids[0] and r.work_date in FLEX}
+        assert flexible=={'2026-10-22':[480,30,0],'2026-10-23':[450,30,30]}
+        return dict(status='PASS', daily_rows=len(rows), flexible_actual_late_early=flexible, confirmed_overtime_days=sorted(str(d) for d in extra),
                     no_missing_punches=True, new_account_final_role='本人', salary_tasks_created=False)
 
 
