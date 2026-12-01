@@ -954,10 +954,12 @@ async def calculate(
         fields["si_employee"] = Decimal(ins["si_employee"])
         fields["hf_employee"] = Decimal(ins["hf_employee"])
         annual_ctx=annual_contexts[emp.id]
-        from app.services.payroll_rate_segments import apply_segments, salary_basis
+        from app.services.payroll_rate_segments import apply_segments, disputed_basis, salary_basis
         from app.services.payroll_insurance import PayrollBasisError
         try:
             rate_basis = salary_basis(emp,histories[emp.id],att_map.get(emp.id, []),start,end)
+            if await disputed_basis(db,emp.id,rate_basis):
+                raise PayrollBasisError('本期采用的月薪与经办核对的合同金额不一致，请先核对合同和薪资档案。')
             fields = apply_segments(fields_for(fields,annual_ctx), rate_basis)
         except PayrollBasisError as exc:
             raise NotFound(str(exc)) from exc

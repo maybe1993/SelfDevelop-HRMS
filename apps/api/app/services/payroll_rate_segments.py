@@ -105,6 +105,16 @@ def explanation(detail):
     return {'workdays': days, 'weighted_monthly': str(weighted), 'segments': public}
 
 
+async def disputed_basis(db, employee_id, basis):
+    if not basis:
+        return False
+    from app.services.salary_contract_basis import disputed_profile_ids
+    segments = basis['segments']
+    used = [s['profile_id'] for s in segments if len(segments) == 1 or s['workdays'] or
+            s['workday_ot'] or s['restday_ot'] or s['holiday_ot'] or (not s['monthly'] and s['annual'])]
+    return bool(await disputed_profile_ids(db, employee_id, used))
+
+
 async def rate_status(db, detail, start, end):
     employee = await db.get(Employee,detail.employee_id)
     profiles = (await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==detail.employee_id,
@@ -115,7 +125,15 @@ async def rate_status(db, detail, start, end):
         current = salary_basis(employee,profiles,rows,start,end)
     except (PayrollBasisError, ValueError) as error:
         return str(error)
+    if await disputed_basis(db, detail.employee_id, current):
+        return '本期采用的月薪与经办核对的合同金额不一致，请先核对合同和薪资档案。'
     if detail.salary_rate_basis is None and (not current or len(current['segments']) < 2):
+        if current:
+            from app.models.salary_adjust_effect import SalaryAdjustApprovalEffect
+            adopted = await db.scalar(select(SalaryAdjustApprovalEffect.profile_id).where(
+                SalaryAdjustApprovalEffect.profile_id == current['segments'][0]['profile_id']))
+            if adopted:
+                return '工资试算时尚未记录这次调薪依据，请重新试算后再锁定。'
         return None
     if current != detail.salary_rate_basis:
         return '工资标准、排班工作日或加班时段已经变化，请重新试算本期工资。'
