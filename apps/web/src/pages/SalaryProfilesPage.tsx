@@ -10,6 +10,7 @@ import { useCurrentPage } from '../utils/use-current-page'
 import AnnualPaymentPlans from '../components/AnnualPaymentPlans'
 import AnnualBalanceReview from '../components/AnnualBalanceReview'
 import AnnualRecoveryReview from '../components/AnnualRecoveryReview'
+import AnnualNativeSources from '../components/AnnualNativeSources'
 
 interface Values { effective_from: Dayjs; monthly_salary?: string | null; annual_salary?: string | null; annual_payout_mode: string; monthly_payout_ratio: string }
 const modes: Record<string, string> = { monthly: '年薪全额按月发放', bimonthly: '年薪按比例月发，余额另行发放', quarterly: '年薪按自选月份集中发放' }
@@ -30,6 +31,7 @@ function SalaryProfilesContent() {
   const [annualOpen, setAnnualOpen] = useState(false)
   const [balanceOpen, setBalanceOpen] = useState(false)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
+  const [nativeOpen, setNativeOpen] = useState(false)
   useEffect(() => {
     let current = true
     setPeople([]); setPeopleLoading(true); setPeopleError(null); setEmployee(undefined)
@@ -87,6 +89,7 @@ function SalaryProfilesContent() {
         disabled={peopleLoading || busy || preparing} value={employee} onChange={setEmployee} options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))} />
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setReload(n => n + 1)}>重新读取</Button>
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setAnnualOpen(n => !n)}>年度发放计划</Button>
+        {visible && <Button disabled={!employee || loading || busy || preparing} onClick={() => setNativeOpen(n => !n)}>查看原工资</Button>}
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setBalanceOpen(n => !n)}>核定离职待扣款</Button>
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setRecoveryOpen(n => !n)}>年度多发款记录</Button>
         <RoleButton type="primary" disabled={!employee || loading || !!error || busy || preparing} onClick={() => void start()}>新增薪资档案</RoleButton>
@@ -102,6 +105,7 @@ function SalaryProfilesContent() {
         ]} />}
     </Card>}
     {annualOpen && employee && <AnnualPaymentPlans key={employee} employee={employee} />}
+    {nativeOpen && visible && employee && <AnnualNativeSources key={employee} employee={employee} />}
     {balanceOpen && employee && <AnnualBalanceReview key={employee} employee={employee} />}
     {recoveryOpen && employee && <AnnualRecoveryReview key={employee} employee={employee} />}
     <RoleModal title="另存薪资档案" open={open} confirmLoading={busy} onCancel={close} onOk={() => void save()} okText="另存新档案"
