@@ -1,0 +1,29 @@
+{
+  "status": "NEEDS-FIX",
+  "test_exit": 1,
+  "candidate": "f0954fd0c1d86db8f13715d5322d12952170228b",
+  "baseline": "c008f00e6a61c2604f69064cf4b9138cdabcb8d3",
+  "image": "sha256:8cfd9b624d2bdfded7bc19abb4e3c0567fe792d9a60ec25da8fff0b11715d26a",
+  "deployment_files": 576,
+  "application_image_files_checked": 304,
+  "reviewed_code_diffs": 23,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_payroll_overtime_compensation.py",
+    "test_monthly_salary_rate_segments_flow.py",
+    "test_insurance_payroll_months.py",
+    "test_payroll_transactions.py",
+    "test_annual_payroll_api.py"
+  ],
+  "mode_results": [
+    "4 failed, 36 passed"
+  ],
+  "affected_cases": [
+    "tests/test_payroll_overtime_compensation.py::test_compensated_workday_excluded_and_later_workday_paid_at_changed_hourly_rate",
+    "tests/test_payroll_overtime_compensation.py::test_incomplete_day_cannot_pay_and_other_day_remains_verifiable",
+    "tests/test_payroll_overtime_compensation.py::test_locked_wage_keeps_its_paid_overtime_after_later_compensation_registration",
+    "tests/test_payroll_overtime_compensation.py::test_annual_non_payment_month_uses_day_rate_without_paying_compensated_hours"
+  ],
+  "log_sha256": "5a4e83e7426a852527ca0d8c0a39e9427b0842ec45dca0a5aec5cbe0b0f5997a",
+  "cleanup_script_exit": 1
+}
