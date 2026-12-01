@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "FULL_API_TEST_SUITE",
+  "candidate": "parallel-prep-7f509f4-20261201-r21",
+  "image": "sha256:2691a6d195157400a32821a92e7a070bcb6b381986076b8a8eb95158e1423d5d",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    3324,
+    3324
+  ],
+  "source_files": 673,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_recovery_integration": true,
+  "all_37_write_candidates_in_source": true,
+  "critical_same_image_passed": true,
+  "test_cpu_limit": 1.5,
+  "no_test_file_exclusions": true,
+  "runner_sha256": "cab19c726da8035d6c6ed94b6db248b496bc5cda2410119bc46a8d8fed6c50e1",
+  "original_version_probes_explicit_only": true,
+  "log_sha256": "c73f7277d4e51e76233e388240d218da792c6fc1f125dd532894258c8aa1d2b4"
+}

@@ -1,0 +1,38 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "TRAINING_NORMAL_LAST_SEAT_AND_RELEASE",
+  "candidate": "parallel-payroll-check-57f18d6-20261201-r45",
+  "affected_cases": [
+    [
+      "ERROR",
+      "tests/test_training_reservation_normal_concurrency.py::test_two_real_employees_compete_normally_for_one_approval_place"
+    ],
+    [
+      "ERROR",
+      "tests/test_training_reservation_normal_concurrency.py::test_same_employee_repeated_normal_submission_holds_only_one_place[True]"
+    ],
+    [
+      "ERROR",
+      "tests/test_training_reservation_normal_concurrency.py::test_same_employee_repeated_normal_submission_holds_only_one_place[False]"
+    ],
+    [
+      "ERROR",
+      "tests/test_training_reservation_normal_concurrency.py::test_released_last_place_can_be_applied_for_by_other_employee_with_normal_retry[reject]"
+    ],
+    [
+      "ERROR",
+      "tests/test_training_reservation_normal_concurrency.py::test_released_last_place_can_be_applied_for_by_other_employee_with_normal_retry[withdraw]"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "7",
+      "passed"
+    ],
+    [
+      "5",
+      "errors"
+    ]
+  ],
+  "log_sha256": "9ceb7ccdb5d2d48a8bc38e574727ac951d43a37333efb2c65712f486b4a83892"
+}
