@@ -1,0 +1,53 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "5fb348be3ba07539891742672225e747c2844a13",
+  "production_commit": "5c58b44ad6c44871da3c9ede4c6074e8fbbd3337",
+  "scope_dependency": "8f2943b275cb07ff2ee755144c297b2faf2d9ed3",
+  "migration_required": false,
+  "prepared_api_cases": 29,
+  "explicit_fixtures": [
+    "accounts",
+    "training_writer",
+    "payroll_transactions"
+  ],
+  "existing_functions_unchanged": [
+    "api.rbac",
+    "main"
+  ],
+  "static_checks": [
+    "Python AST语法解析（不导入应用）",
+    "原rbac/main函数AST保持",
+    "git diff --check"
+  ],
+  "not_performed": [
+    "本地测试/收集/服务/构建/应用导入",
+    "服务器运行",
+    "Safari"
+  ],
+  "files": [
+    {
+      "path": "apps/api/app/api/payroll_source_documents.py",
+      "sha256": "42c24612d3b5160d84705c33b3cf6786d9cfacfbe62af0f45be7cb619f620794"
+    },
+    {
+      "path": "apps/api/app/api/rbac.py",
+      "sha256": "55f75da94091ef708c683608996b43a2cff6c50f9aa3b5d8089f220fccfdc35b"
+    },
+    {
+      "path": "apps/api/app/main.py",
+      "sha256": "90482152927906f1b178b186ed4849bf969ffa563c84a5fcd606698023b2de76"
+    },
+    {
+      "path": "apps/api/tests/test_payroll_source_documents_api.py",
+      "sha256": "0ac9c41fd62bc25e257898805af8eca614068c926860a6aef4463fb19f5a3828"
+    },
+    {
+      "path": "docs/design/payroll-source-documents-api-2026-12-01.md",
+      "sha256": "74ffef7ab5570ec957c6a540d5a057e1170a8b0e5145e507bdcc440f52a17666"
+    },
+    {
+      "path": "docs/testing/salary-profiles/legacy-external-sources/document-api-prepared-2026-12-01.md",
+      "sha256": "41c8654d90d7bddf84b8a367c550a17401cab9cc62ef7d3659e0aa651ae7aaf1"
+    }
+  ]
+}
