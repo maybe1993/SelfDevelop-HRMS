@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_ORIGINAL_FILES_BACKUP_RESTORE",
+  "formats": [
+    "csv",
+    "xls",
+    "xlsx"
+  ],
+  "restored_originals": 3,
+  "original_bytes_names_ids_and_registrations_match": true,
+  "temporary_resources_cleaned": true,
+  "formal_and_demo_not_targeted": true,
+  "image": "sha256:a1b1ecb09723b0c3d24a4ec91764f624e0bfc81c75c73838084bc82a4348939a",
+  "log_sha256": "8a9d7fc49c2df82c082cb37be6c1e13bab91c4843fe450a4e327e1416360bace"
+}

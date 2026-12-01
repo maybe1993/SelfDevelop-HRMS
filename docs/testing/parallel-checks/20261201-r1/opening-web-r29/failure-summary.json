@@ -1,0 +1,10 @@
+{
+  "status": "NEEDS_REVIEW",
+  "log_sha256": "727e4f4fd69994c75c7affd6b905ea35b837c70aaa6f667cc4d05184664bedca",
+  "stage": "WEB_BUILD",
+  "build_exit": 1,
+  "business_tests_executed": 0,
+  "diagnostic_code": "TS2322",
+  "file": "src/components/AnnualNativeSources.tsx",
+  "line": 61
+}

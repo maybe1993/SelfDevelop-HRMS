@@ -1,0 +1,12 @@
+{
+  "status": "NEEDS_REVIEW",
+  "log_sha256": "be3559d4595c40a9731366159f41b1f2e61300d6052688783f8d807746fb8dae",
+  "stage": "WEB_TARGETED",
+  "build_exit": 0,
+  "tests_exit": 1,
+  "passed": 4,
+  "failed": 1,
+  "retry_name_includes_layout_space": true,
+  "file": "src/test/annual-native-sources.test.tsx",
+  "line": 105
+}

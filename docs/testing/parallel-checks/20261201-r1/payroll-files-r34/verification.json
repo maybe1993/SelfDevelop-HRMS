@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "scope": "EXCEL_CSV_ORIGINAL_BYTES_AND_READER",
+  "candidate": "parallel-payroll-files-5fb348b-20261201-r34",
+  "image": "sha256:a1b1ecb09723b0c3d24a4ec91764f624e0bfc81c75c73838084bc82a4348939a",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    43,
+    43
+  ],
+  "files": [
+    "test_payroll_document_reader.py",
+    "test_payroll_source_document_custody.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 707,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "5fb348be3ba07539891742672225e747c2844a13",
+  "log_sha256": "08e1ff81b4c2d80854eec76d1e6487ea662d2938ad65f7e9e76aaed3f5357faa"
+}

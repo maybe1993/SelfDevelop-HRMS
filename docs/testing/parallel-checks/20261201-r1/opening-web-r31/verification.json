@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "ORIGINAL_PAYROLL_VIEW_AND_ROLE_TARGETED",
+  "candidate": "parallel-native-web-85cc431-20261201-r31",
+  "completed_files": {
+    "src/test/annual-native-sources.test.tsx": 7,
+    "src/test/salary-profiles-page.test.tsx": 11,
+    "src/test/role-system.test.tsx": 33
+  },
+  "total_tests": 51,
+  "builder_image": "sha256:c697512e39d73425f8391cb9b1d1f9d547ec3f5cdd7bc662778842c90d8d30be",
+  "runtime_image": "sha256:ebe92b6251ef5f2e9d58aa917e52599fb35e21dfd6b37d8b29288b317254fdac",
+  "assets": {
+    "assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "assets/index-Cs-pz9Ah.js": "41e8101926bf5d655022a86b2d41bb58b0a41facf03cb9c62cd14fdb986ac623",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "f63045ef793aa0abd6f1298991d1070add0724bd003818ba21e10ad0fb36e191"
+  },
+  "source_files": 696,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "not_full_regression": true
+}
