@@ -1,0 +1,377 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base_commit": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+  "prior_preparation": "df68539da56929090e9d22f23450bd5885ab2c35",
+  "files": [
+    {
+      "path": "apps/api/tests/test_attendance_named_read_roles.py",
+      "prepared_parametrized_cases": 14
+    },
+    {
+      "path": "apps/api/tests/test_attendance_setting_read_roles.py",
+      "prepared_parametrized_cases": 13
+    }
+  ],
+  "distinct_new_routes": 34,
+  "assigned_unmapped_routes": 58,
+  "remaining_without_prepared_case": [
+    {
+      "id": "READ-006",
+      "path": "/api/v1/attendance/reconciliation/{work_date}"
+    },
+    {
+      "id": "READ-008",
+      "path": "/api/v1/attendance/schedule"
+    },
+    {
+      "id": "READ-009",
+      "path": "/api/v1/attendance/holidays"
+    },
+    {
+      "id": "READ-010",
+      "path": "/api/v1/attendance/leaves"
+    },
+    {
+      "id": "READ-011",
+      "path": "/api/v1/attendance/leave-types"
+    },
+    {
+      "id": "READ-012",
+      "path": "/api/v1/attendance/leave-quotas"
+    },
+    {
+      "id": "READ-013",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/review"
+    },
+    {
+      "id": "READ-014",
+      "path": "/api/v1/attendance/monthly-report"
+    },
+    {
+      "id": "READ-015",
+      "path": "/api/v1/attendance/overtime-rules"
+    },
+    {
+      "id": "READ-016",
+      "path": "/api/v1/attendance/schedule/weekly-warnings"
+    },
+    {
+      "id": "READ-017",
+      "path": "/api/v1/attendance/schedule/period-warnings"
+    },
+    {
+      "id": "READ-020",
+      "path": "/api/v1/attendance/settings/capabilities"
+    },
+    {
+      "id": "READ-032",
+      "path": "/api/v1/attendance/settings/day-policies/catalog"
+    },
+    {
+      "id": "READ-105",
+      "path": "/api/v1/attendance/shifts"
+    },
+    {
+      "id": "READ-106",
+      "path": "/api/v1/attendance/daily"
+    },
+    {
+      "id": "READ-107",
+      "path": "/api/v1/attendance/records"
+    },
+    {
+      "id": "READ-108",
+      "path": "/api/v1/attendance/special-records"
+    },
+    {
+      "id": "READ-109",
+      "path": "/api/v1/attendance/records/{record_id}/detail"
+    },
+    {
+      "id": "READ-110",
+      "path": "/api/v1/attendance/recalculation-status"
+    },
+    {
+      "id": "READ-111",
+      "path": "/api/v1/attendance/overtime-records/{record_id}/source"
+    },
+    {
+      "id": "READ-112",
+      "path": "/api/v1/attendance/public-outing-records/{record_id}/source"
+    }
+  ],
+  "routes": [
+    {
+      "id": "READ-007",
+      "path": "/api/v1/attendance/settings/period-locks",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_day_plan_and_period_lock_read_real_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-018",
+      "path": "/api/v1/attendance/settings/selector-options",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-019",
+      "path": "/api/v1/attendance/settings/specialist-candidates",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-021",
+      "path": "/api/v1/attendance/settings/calendars",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-022",
+      "path": "/api/v1/attendance/settings/punch-methods",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-023",
+      "path": "/api/v1/attendance/settings/groups",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-024",
+      "path": "/api/v1/attendance/settings/makeup-rules",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-025",
+      "path": "/api/v1/attendance/settings/periods",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-026",
+      "path": "/api/v1/attendance/settings/alert-rules",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-027",
+      "path": "/api/v1/attendance/settings/compliances",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-028",
+      "path": "/api/v1/attendance/settings/exempts",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-029",
+      "path": "/api/v1/attendance/settings/comprehensive-hours",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-030",
+      "path": "/api/v1/attendance/settings/outing-rules",
+      "test": "apps/api/tests/test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-033",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_day_plan_and_period_lock_read_real_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-045",
+      "path": "/api/v1/attendance/exempt-execution",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-046",
+      "path": "/api/v1/attendance/exempt-review-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-047",
+      "path": "/api/v1/attendance/exempt-review-versions/sources/{source_id}",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-065",
+      "path": "/api/v1/attendance/outing-execution",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-066",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_overtime_cap_read_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-082",
+      "path": "/api/v1/attendance/public-attendance",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-083",
+      "path": "/api/v1/attendance/public-outing-rule-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-084",
+      "path": "/api/v1/attendance/public-outing-rule-versions/sources/{source_id}",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-094",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-095",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/preview",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-096",
+      "path": "/api/v1/attendance/settings/edit-window-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-097",
+      "path": "/api/v1/attendance/settings/edit-window-versions/sources/{source_id}",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-098",
+      "path": "/api/v1/attendance/settings/overlap-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-099",
+      "path": "/api/v1/attendance/settings/overlap-versions/sources/{source_id}",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-100",
+      "path": "/api/v1/attendance/settings/period-warning-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-101",
+      "path": "/api/v1/attendance/settings/period-warning-versions/sources/{source_id}",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-102",
+      "path": "/api/v1/attendance/settings/period-warning-versions/periods/{period_id}",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-103",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-104",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions/sources/{source_id}",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-120",
+      "path": "/api/v1/attendance/trip-execution",
+      "test": "apps/api/tests/test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "status": "PREPARED_NOT_RUN",
+      "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+      "runtime_version": null
+    }
+  ]
+}
