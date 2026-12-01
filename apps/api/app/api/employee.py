@@ -19,7 +19,7 @@ from uuid import uuid4, uuid5, NAMESPACE_URL
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -447,14 +447,22 @@ async def create_request(
     }
 
 
+def _own_requests(user_id, employee_id):
+    # 人事申请绑定员工；只有账号标识的历史单仍沿用原查阅方式。
+    owner = FlowInstance.form_snapshot['applicant_employee_id'].as_string()
+    return (FlowInstance.applicant_id == user_id) & or_(
+        FlowInstance.business_type.not_in(('regular', 'transfer')),
+        owner.is_(None), owner == str(employee_id),
+    )
+
+
 @router.get("/requests", response_model=list[dict])
 async def my_requests(
     db: DbSession, principal: CurrentPrincipal
 ) -> list[dict]:
     emp = await _require_employee(db, principal)
     rows = (await db.execute(
-        select(FlowInstance).where(
-            FlowInstance.applicant_id == principal.user_id)
+        select(FlowInstance).where(_own_requests(principal.user_id, emp.id))
         .order_by(FlowInstance.id.desc()).limit(50)
     )).scalars().all()
     return await _request_items(db, emp, rows)
@@ -467,7 +475,7 @@ async def my_requests_page(
     page_size: int = Query(default=50, ge=1, le=100),
 ) -> dict:
     emp = await _require_employee(db, principal)
-    own = FlowInstance.applicant_id == principal.user_id
+    own = _own_requests(principal.user_id, emp.id)
     total = await db.scalar(select(func.count()).select_from(FlowInstance).where(own))
     rows = (await db.scalars(select(FlowInstance).where(own)
         .order_by(FlowInstance.id.desc()).offset((page-1)*page_size).limit(page_size))).all()
@@ -503,8 +511,8 @@ async def _request_items(db, emp, rows):
 async def my_request_detail(
     instance_id: int, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
-    await _require_employee(db, principal)
-    inst = await db.get(FlowInstance, instance_id)
+    emp = await _require_employee(db, principal)
+    inst = await db.scalar(select(FlowInstance).where(FlowInstance.id == instance_id, _own_requests(principal.user_id, emp.id)))
     # 只能看自己的申请（INV-041：他人的 404）
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
@@ -520,17 +528,21 @@ async def my_request_detail(
     personnel_effect = None
     if inst.business_type in ('regular', 'transfer'):
         from app.models.personnel_effect import PersonnelApprovalEffect
-        from app.services.personnel_approval_effects import view
         effect = await db.scalar(select(PersonnelApprovalEffect).where(PersonnelApprovalEffect.instance_id == inst.id))
         if effect is not None:
-            personnel_effect = view(effect)
+            personnel_effect = {
+                'id': effect.id, 'status': effect.status, 'effective_date': effect.effective_date.isoformat(),
+                'message': effect.message, 'applied_at': effect.applied_at.isoformat() if effect.applied_at else None,
+                'target_department_id': effect.target_department_id, 'target_position_id': effect.target_position_id,
+            }
     return {
         "instance_id": inst.id, "business_type": inst.business_type,
         **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer') else {}),
         "status": inst.status,
         "reject_strategy": inst.reject_strategy,
         "action_count": inst.action_count,
-        "form": inst.form_snapshot,
+        "form": ({k: v for k, v in (inst.form_snapshot or {}).items() if not k.startswith('_')}
+                 if inst.business_type in ('regular', 'transfer') else inst.form_snapshot),
         "nodes": [{
             "node_key": n.node_key, "name": n.name,
             "status": n.status,
@@ -764,10 +776,10 @@ async def withdraw_request(
 
     仅当流程尚无任何审批动作（action_count==0）时可撤回；撤回后可重新发起。
     """
-    await _require_employee(db, principal)
+    emp = await _require_employee(db, principal)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
-    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id)
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id, _own_requests(principal.user_id, emp.id))
         .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
@@ -815,8 +827,8 @@ async def urge_request(
     提醒在前端待办列表以「催办」标记展示（FlowActionLog.action=urge）。
     频控：同一实例 1 小时内只允许 1 次。
     """
-    await _require_employee(db, principal)
-    inst = await db.get(FlowInstance, instance_id)
+    emp = await _require_employee(db, principal)
+    inst = await db.scalar(select(FlowInstance).where(FlowInstance.id == instance_id, _own_requests(principal.user_id, emp.id)))
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
     if inst.status != "pending":
@@ -860,7 +872,7 @@ async def resubmit_request(
     emp = await _require_employee(db, principal)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
-    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id)
+    inst = (await db.execute(select(FlowInstance).where(FlowInstance.id == instance_id, _own_requests(principal.user_id, emp.id))
         .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
