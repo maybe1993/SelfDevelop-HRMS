@@ -124,10 +124,10 @@ async def test_credited_tail_timed_application_release_and_explicit_overdraft_li
 
 @pytest.mark.asyncio
 async def test_cross_year_credits_expiry_and_already_reserved_application(completion):
-    from app.services.comp_credit import expiry_date
+    from app.services.comp_expiry_policy import expiry_date
     s = completion
     lt = await kind(s, expiry_months=1)
-    assert expiry_date(date(2028,1,31),1) == date(2028,2,29)
+    assert expiry_date(lt,date(2028,1,31)) == date(2028,2,29)
     await credit(s,lt,date(2026,10,2),30)
     await credit(s,lt,date(2026,10,3),30)
     assert await balance(s,date(2026,11,2)) == 1
@@ -136,7 +136,15 @@ async def test_cross_year_credits_expiry_and_already_reserved_application(comple
     assert await balance(s,date(2026,11,3)) == Decimal('.5')
     assert await balance(s,date(2026,11,4)) == 0
     assert (await act(s,reserved.json()['instance_id'])).status_code == 200
+    quota = await s.db.scalar(select(LeaveQuota).where(LeaveQuota.employee_id == s.people[0].id,
+                                                       LeaveQuota.leave_type == lt.key))
+    statement = await s.client.get(f'/api/v1/attendance/leave-quotas/{quota.id}/overtime-credits',
+                                   params={'on_date':'2026-11-04'})
+    assert statement.status_code == 200, statement.text
+    assert Decimal(statement.json()['expired_unused_minutes']) == 30
+    assert sum(Decimal(row['expired_unused_minutes']) for row in statement.json()['items']) == 30
     lt.expiry_months=0
+    await s.db.commit()
     await credit(s,lt,date(2026,12,31),90)
     assert await balance(s,date(2027,1,1)) == Decimal('1.5')
     assert await balance(s,date(2028,1,1)) == Decimal('1.5')
@@ -188,3 +196,31 @@ async def test_hr_changes_expiry_only_for_new_credits(completion):
     denied = await s.client.put(f'{path}/{kind_id}', json=body)
     assert denied.status_code == 404 and '24' in denied.text
     assert await balance(s, date(2028, 6, 30)) == Decimal('1.5')
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('locked_mode', ['ot_pay', 'compensatory', 'unknown'])
+async def test_locked_payroll_does_not_switch_between_cash_and_comp_leave(completion, locked_mode):
+    from app.models.payroll import PayrollDetail
+    s = completion
+    lt = await kind(s)
+    day = date(2026,1,11)
+    eid = s.people[0].id
+    detail = await s.db.scalar(select(PayrollDetail).where(PayrollDetail.employee_id==eid,PayrollDetail.period=='2026-01'))
+    assert detail is not None
+    if locked_mode == 'compensatory':
+        detail.salary_rate_basis={'overtime_days':[]}
+        await s.db.commit()
+        await credit(s,lt,day,60)
+    detail.salary_rate_basis=({'overtime_days':[{'day':str(day),'pay_mode':locked_mode,'effective_minutes':60}]}
+                               if locked_mode != 'unknown' else None)
+    await s.db.commit()
+    net=detail.net_pay
+    with pytest.raises(ValueError, match='工资已锁定'):
+        if locked_mode == 'compensatory':
+            await sync_daily_credits(s.db, [(eid, day, {'pay_mode':'ot_pay','effective_minutes':60})], s.actor)
+        else:
+            await credit(s,lt,day,60)
+    assert await balance(s,day) == (1 if locked_mode == 'compensatory' else 0)
+    await s.db.refresh(detail)
+    assert detail.net_pay==net and detail.status=='locked'

@@ -1,5 +1,4 @@
 """同一员工和排班日期的调休按日报差额登记，不重复转入。"""
-from calendar import monthrange
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -7,7 +6,6 @@ from sqlalchemy import select
 
 from app.models.attendance import LeaveType
 from app.models.comp_credit import OvertimeLeaveCredit as Credit
-from app.services.comp_expiry_policy import expiry_date as credit_expiry
 
 
 LEGACY_APPLICATION = '旧调休申请只有日期和小时数。请在员工中心重新选择“调休”，填写假别和起止时间。'
@@ -50,27 +48,35 @@ def credited_minutes(basis):
     return Decimal(minutes) * ratio
 
 
-async def history(db, quota_id):
+async def history(db, quota, as_of):
+    from app.models.attendance import LeaveQuota
+    from app.services.comp_leave_usage import lots
+    kind = await db.scalar(select(LeaveType).where(LeaveType.key == quota.leave_type))
+    quotas = (await db.scalars(select(LeaveQuota).where(LeaveQuota.employee_id == quota.employee_id,
+        LeaveQuota.leave_type == quota.leave_type))).all()
+    balances = await lots(db, quota.employee_id, kind, {q.year:q for q in quotas}) if kind else {}
+    quota_id = quota.id
     events = (await db.scalars(select(Credit).where(Credit.quota_id == quota_id)
                                .order_by(Credit.work_date.desc(), Credit.id.desc()))).all()
-    return [dict(id=e.id, work_date=e.work_date.isoformat(), changed_minutes=str(e.change_minutes),
+    latest = {}
+    for e in events:
+        latest.setdefault(e.work_date,e.id)
+    expired = {e.id: lot.minutes for e in events if latest[e.work_date] == e.id
+               and (lot := balances.get(f'day:{quota_id}:{e.work_date}'))
+               and lot.end is not None and lot.end < as_of and lot.minutes > 0}
+    return dict(on_date=as_of, expired_unused_minutes=str(sum(expired.values(), Decimal(0))),
+                items=[dict(id=e.id, work_date=e.work_date.isoformat(), changed_minutes=str(e.change_minutes),
+                 expired_unused_minutes=str(expired.get(e.id,0)),
                  credited_minutes=str(e.credited_minutes), expires_on=e.expires_on, actor_id=e.actor_id, created_at=e.created_at.isoformat(),
                  rule_name=(e.overtime_basis or {}).get('name'), rule_version=(e.overtime_basis or {}).get('version'),
                  effective_minutes=(e.overtime_basis or {}).get('effective_minutes'),
                  compensatory_ratio=(e.overtime_basis or {}).get('compensatory_ratio'))
-            for e in events]
+            for e in events])
 
 
 def ledger_days(minutes):
     from decimal import ROUND_HALF_UP
     return (minutes / Decimal(480)).quantize(Decimal('.000001'), rounding=ROUND_HALF_UP)
-
-
-def expiry_date(day, months):
-    if not months:
-        return None
-    year, index = divmod(day.year * 12 + day.month - 1 + months, 12)
-    return date(year, index + 1, min(day.day, monthrange(year, index + 1)[1]))
 
 
 async def quota_for_year(db, employee_id, kind, year):
@@ -85,7 +91,7 @@ async def quota_for_year(db, employee_id, kind, year):
     return row
 
 
-async def sync_daily_credits(db, results, actor_id):
+async def sync_daily_credits(db, results, actor_id, *, actual_minutes=None):
     """重算已锁好员工及来源；由调用方将日报、额度和经办记录一起提交。"""
     from collections import defaultdict
     from sqlalchemy import func
@@ -97,6 +103,16 @@ async def sync_daily_credits(db, results, actor_id):
     query = select(Credit).where(Credit.employee_id.in_(ids), Credit.work_date.between(min(dates), max(dates)))
     latest = {(row.employee_id, row.work_date):row for row in
               (await db.scalars(query.order_by(Credit.id))).all()}
+    from app.services.comp_expiry_policy import expiry_date
+    from app.services.payroll_overtime_compensation import locked_day_compensations
+    def pays(eid, day, basis):
+        value = basis or {}
+        return (value.get('pay_mode','ot_pay') == 'ot_pay' and
+                value.get('effective_minutes', (actual_minutes or {}).get((eid, day), 0)) > 0)
+
+    relevant = [(eid,day) for eid,day,basis in results
+                if (eid,day) in latest or (basis or {}).get('pay_mode') == 'compensatory' or pays(eid,day,basis)]
+    locked = await locked_day_compensations(db, relevant)
     active = None
     totals = defaultdict(Decimal)
     affected = {}
@@ -104,6 +120,13 @@ async def sync_daily_credits(db, results, actor_id):
     for employee_id, day, basis in results:
         before = latest.get((employee_id, day))
         desired = credited_minutes(basis)
+        paying = pays(employee_id,day,basis)
+        for proof in locked.get((employee_id,day), ()):
+            locked_mode = proof['pay_mode']
+            if (desired and locked_mode in ('ot_pay','unknown') or
+                paying and (locked_mode == 'compensatory' or
+                            locked_mode == 'unknown' and before is not None and before.credited_minutes > 0)):
+                raise ValueError(f'{day} 的工资已锁定，原加班补偿与本次转入或冲回需要核对。请由 HR 办理工资调整。')
         if not desired and (before is None or before.credited_minutes == 0):
             continue
         if before and before.credited_minutes == desired and before.overtime_basis == basis:
@@ -122,7 +145,7 @@ async def sync_daily_credits(db, results, actor_id):
         totals[quota.id] += change
         affected[quota.id] = quota
         expires = (before.expires_on if before and (not desired or before.quota_id == quota.id)
-                   else credit_expiry(active, day))
+                   else expiry_date(active, day))
         records.append(Credit(expires_on=expires, employee_id=employee_id, work_date=day, previous_id=before.id if before else None,
                               quota_id=quota.id, credited_minutes=desired, change_minutes=change,
                               overtime_basis=basis, actor_id=actor_id))

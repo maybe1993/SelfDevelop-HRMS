@@ -879,13 +879,14 @@ async def list_leave_quotas(
 
 
 @router.get('/attendance/leave-quotas/{quota_id}/overtime-credits')
-async def overtime_quota_history(quota_id: int, db: DbSession, principal: CurrentPrincipal):
+async def overtime_quota_history(quota_id: int, db: DbSession, principal: CurrentPrincipal, on_date: date | None = None):
     if not principal.has_permission('leave:read'):
         raise Forbidden('leave:read')
     access = await employee_access(db, principal)
     quota = await access.record(db, LeaveQuota, quota_id, '额度不存在或无权查看')
     from app.services.comp_credit import history
-    return {'items': await history(db, quota.id)}
+    from zoneinfo import ZoneInfo
+    return await history(db, quota, on_date or datetime.now(ZoneInfo('Asia/Shanghai')).date())
 
 
 class QuotaReviewRequest(BaseModel):

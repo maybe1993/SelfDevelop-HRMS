@@ -577,7 +577,9 @@ async def recalculate(
 
     from app.services.comp_credit import sync_daily_credits
     try:
-        await sync_daily_credits(db, [(emp.id, day, basis) for emp, day, _, _, basis, *_ in calculations], principal.user_id)
+        await sync_daily_credits(db, [(emp.id, day, basis) for emp, day, _, _, basis, *_ in calculations],
+                                 principal.user_id, actual_minutes={(emp.id, day):result.total_ot_minutes
+                                 for emp, day, _, result, *_ in calculations})
     except ValueError as exc:
         raise NotFound(f'调休转入需核对：{exc} 本次整批未重算。') from None
 
