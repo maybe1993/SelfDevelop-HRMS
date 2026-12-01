@@ -127,10 +127,9 @@ async def _checked_source(db, inst, detail, proof):
     if _kind(source) != detail['salary_kind']:
         raise CompletionError('所填月薪或年薪与原计薪方式不同，变更工资方案请另行办理。')
     amount = Decimal(detail['new_amount'])
-    if amount == (source.monthly_salary if detail['salary_kind']=='monthly' else source.annual_salary):
-        raise CompletionError('新金额与原金额相同，请核对后再提交。')
+    # 员工只能看自己填写的金额。即使与原值相同也照常送审，避免以反复提交猜出原工资。
     if detail['salary_kind']=='monthly' and amount==0 and source.annual_salary is not None:
-        raise CompletionError('这份档案同时保留了年薪，月薪改成零会改变原计薪方式，请先核对工资方案。')
+        raise CompletionError('按这份原档案，零金额会改变计薪方式，请先由薪资经办核对方案。')
     return source, profiles, plans
 
 
