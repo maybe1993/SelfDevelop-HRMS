@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "DEPARTURE_HISTORY_AND_PAYROLL_CUTOFF_DISPLAY",
+  "candidate": "parallel-payroll-web-415c00a-20261201-doc01-r2",
+  "completed_files": {
+    "src/test/resignation-two-dates.test.tsx": 15,
+    "src/test/personnel-request-effects.test.tsx": 10
+  },
+  "total_tests": 25,
+  "builder_image": "sha256:df8fa459309b3f866776615a2519e947b2f907dc65691c9ef09dd4c48374fbd5",
+  "runtime_image": "sha256:dea4aae5405aeb03b3e8a2c017b82bdface80a53aa6042468418479ea88500df",
+  "assets": {
+    "assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-DONvhmCg.js": "550f6da92c8b9dbd5457e2cce967854f949a3ceddfb5ddf51b22ee9a419f3f16",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "3d39502b2618cc3391f44393c88a5f0c7d052a8b9ac6c583e0393cae195c3b56"
+  },
+  "source_files": 763,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

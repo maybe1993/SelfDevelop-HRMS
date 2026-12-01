@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_CONTRACT_APPLICATION_AND_HISTORY",
+  "candidate": "parallel-payroll-web-eb3f16d-20261201-contracts-r2",
+  "completed_files": {
+    "src/test/contract-request-effects.test.tsx": 8,
+    "src/test/portal-request-pages.test.tsx": 10,
+    "src/test/training-request-name-display.test.tsx": 3
+  },
+  "total_tests": 21,
+  "builder_image": "sha256:b1813165c4e741ce0197bd7b84638315f4a5aa9d6619235f89763e8cbab1051f",
+  "runtime_image": "sha256:9c40fd3559d3649333196d4fb7bf623b8e32c2bfcdf9e380238f7021e58b6f46",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-BOM4x-uS.js": "9ac413e5bb76d6cae7ccf8d00e3fd22454bc89fb70699c086e55dc69006d020f",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "f6e4d4c8eb725e1e0f3549bcbf21c1678eaf4527749341cde360b99709ab2f38"
+  },
+  "source_files": 766,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
