@@ -152,11 +152,11 @@ async def take_holder(s, holder, operation):
 
 
 async def observe_save_wait(s, holder_pid, pending, operation, requester=None):
-    # 明确区分日志INSERT外键、原申请行、报名INSERT外键、成绩UPDATE行。
+    # 明确区分日志INSERT外键、原申请行、报名计划取锁/旧版INSERT外键、成绩UPDATE行。
     patterns = {
         'urge': r'\binsert\s+into\s+"?flow_action_log"?\b',
         'resubmit': r'\bfrom\s+"?flow_instance"?\b',
-        'self_enroll': r'\binsert\s+into\s+"?training_enrollment"?\b',
+        'self_enroll': r'\b(?:insert\s+into\s+"?training_enrollment"?|from\s+"?training_plan"?)\b',
         'exam_submit': r'\bupdate\s+"?training_enrollment"?\b',
     }
     for _ in range(600):
@@ -170,6 +170,8 @@ async def observe_save_wait(s, holder_pid, pending, operation, requester=None):
             query = row['query'].lower()
             if (re.search(patterns[operation], query) and row['wait_event'] != 'advisory'
                     and (operation != 'resubmit' or 'for update' in query)
+                    and (operation != 'self_enroll' or 'for update' in query
+                         or re.search(r'\binsert\s+into\s+"?training_enrollment"?\b', query))
                     and (requester is None or row['pid'] == requester)):
                 assert not pending.done(), '原请求已结束，不能当作保存等待'
                 return row['pid']
@@ -278,7 +280,7 @@ async def test_portal_remaining_rechecks_session_after_real_save_wait(portal_rem
         expected_status = 401 if change == 'logout' else 201 if operation == 'self_enroll' else 200
         print(json.dumps(dict(proof='PORTAL_REMAINING_SAVE_WAIT_LOGOUT', operation=operation, change=change,
             stage={'urge': 'action_log_insert_fk', 'resubmit': 'original_request_for_update',
-                   'self_enroll': 'enrollment_insert_plan_fk', 'exam_submit': 'enrollment_score_update'}[operation],
+                   'self_enroll': 'plan_for_update_or_enrollment_insert_fk', 'exam_submit': 'enrollment_score_update'}[operation],
             holder_pid=holder_pid, requester_pid=requester_pid, actual_save_wait=True,
             same_request_waited_after_action=True, original_cookie_status_before_release=cookie_status,
             original_cookie_invalidated_before_release=invalidated,
