@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import delete, select
 
 from app.models.hr import LifecycleEvent, TransferRecord
 from app.models.system import Department, Employee
@@ -20,6 +21,13 @@ async def department_tree_writer(org_hr_writer):
     async with s.factory() as db:
         parent = await db.get(Department, s.departments[0])
         child = await db.get(Department, s.org_hr_department)
+        actor = await db.get(Employee, s.people[0])
+        actor_before = dict(department_id=actor.department_id, updated_at=actor.updated_at)
+        parent_before = dict(path=parent.path, updated_at=parent.updated_at)
+        original_events = {
+            model: set((await db.scalars(select(model.id).where(model.employee_id == actor.id))).all())
+            for model in (LifecycleEvent, TransferRecord)
+        }
         parent.path = f'/{parent.id}/'
         child.parent_id, child.level = parent.id, 2
         child.path = f'/{parent.id}/{child.id}/'
@@ -27,11 +35,32 @@ async def department_tree_writer(org_hr_writer):
         employee = await db.get(Employee, s.org_hr_employee)
         employee.department_id = parent.id
         await db.commit()
-    result = await patch_role(s.admin, s.rid, dict(data_scope_type='dept_and_children'))
-    assert result.status_code == 200
-    s.department_tree_worker, result = await s.login()
-    assert result.status_code == 200
-    yield s
+    try:
+        result = await patch_role(s.admin, s.rid, dict(data_scope_type='dept_and_children'))
+        assert result.status_code == 200
+        s.department_tree_worker, result = await s.login()
+        assert result.status_code == 200
+        yield s
+    finally:
+        # 先清本次本人调动，恢复基础员工；再交父夹具删除临时子部门。
+        async with s.factory() as db:
+            for model, original_ids in original_events.items():
+                await db.execute(delete(model).where(
+                    model.employee_id == s.people[0], model.id.not_in(original_ids)))
+            actor = await db.get(Employee, s.people[0])
+            for key, value in actor_before.items():
+                setattr(actor, key, value)
+            parent = await db.get(Department, s.departments[0])
+            for key, value in parent_before.items():
+                setattr(parent, key, value)
+            await db.commit()
+            await db.refresh(actor)
+            await db.refresh(parent)
+            assert {key: getattr(actor, key) for key in actor_before} == actor_before
+            assert {key: getattr(parent, key) for key in parent_before} == parent_before
+            for model, original_ids in original_events.items():
+                assert set((await db.scalars(select(model.id).where(
+                    model.employee_id == s.people[0]))).all()) == original_ids
 
 
 @pytest.mark.asyncio
