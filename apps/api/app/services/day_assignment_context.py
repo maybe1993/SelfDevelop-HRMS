@@ -6,7 +6,7 @@ from app.models.attendance import AttendanceShift,ShiftSchedule,PunchRecord,Atte
 from app.services import day_policies,day_policy_rules,day_assignment
 from app.services.attendance_calc import build_punches_by_employee
 from app.services.punch_selection import from_record, conflicting_sides, regular_boundaries, select_cards
-from app.services.shift_definition import shift_from_row
+from app.services.actual_attendance_shifts import for_schedule
 from app.services.rule_versions import digest
 from app.services.leave_work_minutes import intersecting_leave_intervals
 
@@ -25,6 +25,7 @@ async def load(db,ids,start,end,*,leave_map=None):
     schedules=(await db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=a,ShiftSchedule.work_date<=b).execution_options(populate_existing=True))).scalars().all()
     shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_({s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
     sm={s.id:s for s in shifts};mapping={(s.employee_id,s.work_date):s for s in schedules}
+    actual_shift = await for_schedule(db, {key:sm.get(row.shift_id) for key,row in mapping.items()})
     records=(await db.execute(select(PunchRecord, AttendanceImportBatch.authenticated_device)
         .outerjoin(AttendanceImportBatch, PunchRecord.import_batch_id == AttendanceImportBatch.id).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
         PunchRecord.effective()).execution_options(populate_existing=True))).all()
@@ -58,8 +59,8 @@ async def load(db,ids,start,end,*,leave_map=None):
                     neighbor[-1].append(sorted([p.record_id, p.authenticated_device] for p in punches[delta]))
                 try:
                     if shift is None or shift.status!='active':raise ValueError()
-                    normalized[delta]=shift_from_row(shift)
-                except (ValueError,TypeError,KeyError):errors.append(f'{d}缺少可核对的相邻排班，请先补齐工作班或休息班')
+                    normalized[delta]=actual_shift(emp.id,d)
+                except (ValueError,TypeError,KeyError) as exc:errors.append(str(exc) or f'{d}缺少可核对的相邻排班，请先补齐工作班或休息班')
             refs=[]
             for scene,(row,event) in chosen.items():
                 refs.append({'scenario':scene,'policy_id':row.plan_id,'version_id':row.id,'version':row.version,
@@ -68,7 +69,9 @@ async def load(db,ids,start,end,*,leave_map=None):
             leave_digest = None
             try:
                 if not errors:
-                    day_assignment.schedule_spans(normalized)
+                    spans=day_assignment.schedule_spans(normalized)
+                    if any(getattr(s, 'latest_arrival', None) is not None for s in normalized.values()):
+                        neighbor.append(['flexible',sorted(spans.items())])
                     if 'punch' in chosen:
                         selected = {}
                         for delta, cards in punches.items():

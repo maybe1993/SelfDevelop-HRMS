@@ -9,7 +9,7 @@ from app.models.system import Employee
 from app.services import exempt_versions,day_policy_rules,day_policies
 from app.services.attendance_freshness import lock_sources
 from app.services.rule_versions import digest
-from app.services.shift_definition import shift_from_row
+from app.services.actual_attendance_shifts import for_schedule, late_span
 from app.services.leave_work_minutes import LeaveInterval,work_intervals,leave_intervals_on_axis
 from app.services.overtime_intervals import merge,subtract
 from app.services.punch_selection import from_record,regular_selection
@@ -33,6 +33,7 @@ def candidate(day,shift,cards,leaves,policy):
         intervals.append(interval);span=list(leave_intervals_on_axis(day,[interval]));all_spans+=span
         if row.leave_type in policy['leave_type_keys']:exempt+=span
         else:deduct+=span
+    excused_late = merge(all_spans)
     all_spans=intersect(work,all_spans);exempt=intersect(work,exempt);deduct=intersect(work,deduct)
     if intersect(exempt,deduct):raise ValueError('豁免与未豁免假别的请假重叠，请先核对，不推定处理顺序')
     selected=[];selection=[];punch=[];missing=False;a=b=None
@@ -49,7 +50,10 @@ def candidate(day,shift,cards,leaves,policy):
             punch=intersect(work,[(a,b)])
         accepted=merge(subtract(punch,all_spans)+exempt)
     net=minutes(work);count=minutes(accepted)
-    return dict(scheduled_minutes=net,approved_leave_minutes=minutes(all_spans),exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deduct),punch_work_minutes=minutes(punch) if not policy['punch_exempt'] else None,candidate_minutes=count,full_attendance_candidate=net>0 and count==net,rest_day=net==0,missing_punch=missing,intervals=dict(work=work,exempt_leave=exempt,deducted_leave=deduct,accepted=accepted),punch_bounds=[a,b],selected_card_ids=[r.record_id for r in selected],selection_basis=selection)
+    extra = {}
+    if shift.latest_arrival is not None and a is not None and not policy['punch_exempt'] and required:
+        extra['flex_late_minutes'] = minutes(subtract([(shift.latest_arrival,a)],excused_late)) if a > shift.latest_arrival else 0
+    return dict(**extra, scheduled_minutes=net,approved_leave_minutes=minutes(all_spans),exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deduct),punch_work_minutes=minutes(punch) if not policy['punch_exempt'] else None,candidate_minutes=count,full_attendance_candidate=net>0 and count==net,rest_day=net==0,missing_punch=missing,intervals=dict(work=work,exempt_leave=exempt,deducted_leave=deduct,accepted=accepted),punch_bounds=[a,b],selected_card_ids=[r.record_id for r in selected],selection_basis=selection)
 
 async def preview(db,version_id,expected_digest,day_version_id,expected_day_digest,employee_ids,start_date,end_date,*,locking=True):
     if start_date<=date.min+timedelta(days=2) or end_date>=date.max-timedelta(days=2) or not 0<=(end_date-start_date).days<=30:raise ValueError('请选择最多31天的有效排班日期')
@@ -77,6 +81,7 @@ async def preview(db,version_id,expected_digest,day_version_id,expected_day_dige
     schedules=(await db.scalars(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(chosen),ShiftSchedule.work_date.between(start_date-timedelta(days=1),end_date+timedelta(days=1))).order_by(ShiftSchedule.employee_id,ShiftSchedule.work_date))).all()
     shifts=(await db.scalars(select(AttendanceShift).where(AttendanceShift.id.in_({r.shift_id for r in schedules})).execution_options(populate_existing=True))).all()
     shift_map={r.id:r for r in shifts};schedule_map={(r.employee_id,r.work_date):r.shift_id for r in schedules}
+    actual_shift = await for_schedule(db, {key:shift_map.get(sid) for key,sid in schedule_map.items()})
     leaves=(await db.scalars(select(LeaveRecord).where(LeaveRecord.employee_id.in_(chosen),LeaveRecord.start_date<=end_date+timedelta(days=1),LeaveRecord.end_date>=start_date).order_by(LeaveRecord.id).execution_options(populate_existing=True))).all()
     instances=(await db.scalars(select(FlowInstance).where(FlowInstance.business_type=='leave',FlowInstance.status=='approved').order_by(FlowInstance.id).execution_options(populate_existing=True))).all()
     effects=(await db.scalars(select(ApprovalBusinessEffect).where(ApprovalBusinessEffect.leave_record_id.in_([r.id for r in leaves])))).all()
@@ -91,18 +96,19 @@ async def preview(db,version_id,expected_digest,day_version_id,expected_day_dige
             raw=shift_map.get(schedule_map.get((employee.id,day)))
             try:
                 if raw is None or raw.status!='active':raise ValueError('缺少有效排班，请先安排工作班或休息班')
-                shift=shift_from_row(raw);work=work_intervals(shift)
+                shift=actual_shift(employee.id,day);work=work_intervals(shift)
                 for delta in (-1,1):
                     adjacent=shift_map.get(schedule_map.get((employee.id,day+timedelta(days=delta))))
                     if adjacent is None or adjacent.status!='active':
                         if shift.is_cross_day:raise ValueError('跨夜班缺少相邻有效排班，请先核对')
                         continue
-                    other=work_intervals(shift_from_row(adjacent))
+                    other=work_intervals(actual_shift(employee.id,day+timedelta(days=delta)))
                     if work and other and max(work[0][0],other[0][0]+delta*1440)<min(work[-1][1],other[-1][1]+delta*1440):raise ValueError('相邻排班重叠，请先核对')
+                relevant_work = work + late_span(shift, grouped.get((employee.id,day), []))
                 for r in leaves:
                     if r.employee_id!=employee.id or r.status!='approved':continue
                     span=list(leave_intervals_on_axis(day,[LeaveInterval(r.start_date,r.end_date,r.start_minute,r.end_minute)]))
-                    if not intersect(work,span):continue
+                    if not intersect(relevant_work,span):continue
                     source_ids.append(r.id)
                     if r.leave_type not in known:raise ValueError('请假假别不在保存时的启用目录中，请重新核对')
                     verify_leave(r,by_record.get(r.id),by_inst.get(r.approval_instance_id));valid.append(r)

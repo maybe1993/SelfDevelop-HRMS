@@ -16,7 +16,8 @@ from app.services.approval_completion import CompletionError
 from app.services.attendance_freshness import lock_sources
 from app.services.request_contract import RESERVED, minute, normalize_detail, payload_hash
 from app.services.rule_versions import digest
-from app.services.shift_definition import shift_from_row
+from app.services.actual_attendance_shifts import for_schedule
+from app.services.attendance_calc import PunchRow
 
 SOURCE = 'makeup_approval'
 SHANGHAI = ZoneInfo('Asia/Shanghai')
@@ -191,8 +192,6 @@ async def target(db, inst, detail, employee):
         ShiftSchedule.employee_id == employee.id, ShiftSchedule.work_date.in_(dates)))).all()
     if len(rows) != 3 or any(shift.status != 'active' for _, shift in rows):
         raise ValueError('请先补齐目标排班日及前后相邻日期的有效排班')
-    shifts = {(d - day).days: shift_from_row(shift) for d, shift in rows}
-    spans = day_assignment.schedule_spans(shifts)
     cards = (await db.execute(select(PunchRecord).where(
         PunchRecord.employee_id == employee.id, PunchRecord.work_date.in_(dates),
         PunchRecord.effective()))).scalars().all()
@@ -218,6 +217,13 @@ async def target(db, inst, detail, employee):
             raise ValueError('目标排班已有同侧打卡，请联系 HR 核对原卡')
         if len(groups[0]) != 1:
             raise ValueError('两侧都缺卡时，请使用同时补两张卡的申请或联系 HR 核对')
+    additions = [PunchRow(day, side, (d-day).days*1440+clock_minute, employee_id=employee.id,
+                          source_system=SOURCE) for d, clock_minute, side in requested]
+    schedule = {(employee.id,d): raw for d,raw in rows}
+    actual_shift = await for_schedule(db, schedule,
+        proposed=((employee.id,day), original.id if original else None, additions))
+    shifts = {(d-day).days: actual_shift(employee.id,d) for d in dates}
+    spans = day_assignment.schedule_spans(shifts)
     for actual_date, clock_minute, punch_type in requested:
         punch_minute = (actual_date - day).days * 1440 + clock_minute
         if not any(start <= punch_minute <= end for start, end in spans[0]):

@@ -13,7 +13,7 @@ from app.models.system import User
 from app.services import day_policy_rules,day_policies,public_outing_completion
 from app.services.request_contract import RESERVED,normalize_detail,payload_hash,minute
 from app.services.rule_versions import digest
-from app.services.shift_definition import shift_from_row
+from app.services.actual_attendance_shifts import for_schedule
 from app.services.leave_work_minutes import work_intervals
 from app.services.attendance_inputs import SHIFT_FIELDS
 from app.services.overtime_intervals import merge,subtract
@@ -78,6 +78,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
     schedules=(await db.scalars(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(eids),ShiftSchedule.work_date>=start-timedelta(days=1),ShiftSchedule.work_date<=end+timedelta(days=1)).order_by(ShiftSchedule.employee_id,ShiftSchedule.work_date))).all()
     shifts={s.id:s for s in (await db.scalars(select(AttendanceShift).where(AttendanceShift.id.in_({r.shift_id for r in schedules})))).all()}
     schedule={(r.employee_id,r.work_date):shifts.get(r.shift_id) for r in schedules}
+    actual_shift = await for_schedule(db, schedule)
     holidays=dict((await db.execute(select(HolidayCalendar.holiday_date,HolidayCalendar.kind).where(HolidayCalendar.holiday_date>=start,HolidayCalendar.holiday_date<=end))).all())
     from app.services import schedule_calendar
     calendars=await schedule_calendar.candidates(db)
@@ -156,7 +157,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
                     if eid in calendar.employee_ids:raise ValueError('该日已有明确启用的日历限制方案，首批公出预览需另行核对日历口径')
                 if emp.hire_date and d<employment_day(emp.hire_date):raise ValueError('日期早于员工入职日期')
                 if shift is None or shift.status!='active':raise ValueError('没有有效排班，请先排班')
-                converted=shift_from_row(shift);work=work_intervals(converted)
+                converted=actual_shift(eid,d);work=work_intervals(converted)
                 if not work:raise ValueError('休息班的公出计时尚未接入')
                 if any(a<0 or b>1440 for a,b in work):raise ValueError('跨夜班暂不支持本次预览')
                 if holidays.get(d) not in (None,'workday') or d.weekday()>=5 and holidays.get(d)!='workday':raise ValueError('休息日、节假日或特殊日历口径暂不支持本次预览')
@@ -164,7 +165,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
                 for offset in (-1,1):
                     neighbor=schedule.get((eid,d+timedelta(days=offset)))
                     if neighbor is None or neighbor.status!='active':raise ValueError('相邻排班不完整，不能确认是否重叠')
-                    ns=shift_from_row(neighbor);segments=ns.segments
+                    ns=actual_shift(eid,d+timedelta(days=offset));segments=ns.segments
                     if segments:
                         a=min(x.start_minute for x in segments)+offset*1440;b=max(x.end_minute for x in segments)+offset*1440
                         if min(b,max(x.end_minute for x in converted.segments))>max(a,min(x.start_minute for x in converted.segments)):raise ValueError('相邻排班重叠，请先核对')

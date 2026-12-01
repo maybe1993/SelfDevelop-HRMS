@@ -13,7 +13,7 @@ from app.services.attendance_inputs import signatures, digest
 from app.services.attendance_rules import PunchRule
 from app.services.leave_work_minutes import leave_minutes_for_shift, work_intervals
 from app.services.overtime_intervals import merge, subtract
-from app.services.punch_selection import from_record, regular_selection
+from app.services.punch_selection import from_record, regular_selection, shift_for_cards
 from app.services.public_outing_versions import ids as checked_ids
 from app.services.shift_definition import shift_from_row
 
@@ -33,7 +33,7 @@ def minutes(spans):
 
 def checked_day(day, row, shift_row, cards, leaves, expected_outing):
     """只用普通日报共用的选卡结果；区分班内覆盖和含班外的原出勤。"""
-    shift = shift_from_row(shift_row)
+    shift = shift_for_cards(day, shift_from_row(shift_row), cards, leaves)
     work = work_intervals(shift)
     if shift.is_cross_day or not work or any(a < 0 or b > 1440 for a, b in work):
         raise ValueError('首批只核对当天工作班，跨夜或休息班请另行核对')

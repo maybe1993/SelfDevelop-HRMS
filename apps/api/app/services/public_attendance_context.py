@@ -14,7 +14,7 @@ from app.services.public_attendance_day import evaluate
 from app.services.public_attendance_intervals import intersect
 from app.services.punch_selection import from_record
 from app.services.rule_versions import digest
-from app.services.shift_definition import shift_from_row
+from app.services.actual_attendance_shifts import for_schedule, late_span
 
 
 def row_values(row):
@@ -39,6 +39,7 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
         .order_by(AttendanceShift.id).execution_options(populate_existing=True))).all()
     shifts_by_id={s.id:s for s in shifts}
     schedule={(s.employee_id,s.work_date):shifts_by_id.get(s.shift_id) for s in schedules}
+    actual_shift = await for_schedule(db, schedule)
     cards=(await db.execute(select(PunchRecord,AttendanceImportBatch.authenticated_device)
         .outerjoin(AttendanceImportBatch,PunchRecord.import_batch_id==AttendanceImportBatch.id)
         .where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date.between(start,end),PunchRecord.effective())
@@ -92,21 +93,23 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
             if keys is not None and key not in keys:continue
             try:
                 if raw is None or raw.status!='active':raise ValueError('缺少有效排班，请先安排工作班或休息班')
-                shift=shift_from_row(raw);work=work_intervals(shift)
+                shift=actual_shift(eid,day);work=work_intervals(shift)
                 for delta in (-1,1):
                     neighbor=schedule.get((eid,day+timedelta(days=delta)))
                     if neighbor is None or neighbor.status!='active':
                         if shift.is_cross_day:raise ValueError('跨夜班缺少相邻有效排班，请先核对')
                         continue
-                    other=work_intervals(shift_from_row(neighbor))
+                    other=work_intervals(actual_shift(eid,day+timedelta(days=delta)))
                     if work and other and max(work[0][0],other[0][0]+delta*1440)<min(work[-1][1],other[-1][1]+delta*1440):
                         raise ValueError('相邻排班重叠，请先核对')
+                relevant_work = work + late_span(shift, cards_by_day.get(key, []))
                 deduct=[];valid_leaves=[]
                 for leave in leaves:
                     if leave.employee_id!=eid or leave.status!='approved':continue
                     span=list(leave_intervals_on_axis(day,[LeaveInterval(leave.start_date,leave.end_date,leave.start_minute,leave.end_minute)]))
-                    if not intersect(work,span):continue
+                    if not intersect(relevant_work,span):continue
                     verify_leave(leave,leave_by_id.get(leave.id),by_instance.get(leave.approval_instance_id));deduct+=span;valid_leaves.append(leave)
+                approved_leave = list(deduct)
                 exemption=exemptions.get(key)
                 if exemption and exemption.get('error'):raise ValueError(exemption['error'])
                 exempt=[];punch_exempt=False
@@ -114,16 +117,16 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
                     exempt=exemption['coverage']['intervals']['exempt_leave']
                     deduct=exemption['coverage']['intervals']['deducted_leave']
                     punch_exempt=exemption['policy']['punch_exempt']
-                sources=[p for p in public if p.employee_id==eid and intersect(work,on_axis(p,day))]
+                sources=[p for p in public if p.employee_id==eid and intersect(relevant_work,on_axis(p,day))]
                 required={scene:review.snapshot['punch_required'] for scene,(review,plan) in bindings.items()}
                 if closing_review and any(p.kind not in required for p in sources):
                     raise ValueError('有已批准公出尚未接入出勤方案，请先核对并启用对应方案，不能忽略公出结账')
                 calculated=evaluate(employee_id=eid,day=day,shift=shift,cards=cards_by_day.get(key,[]),sources=sources,
-                    punch_required=required,exempt_leave=exempt,deducted_leave=deduct,punch_exempt=punch_exempt)
+                    punch_required=required,exempt_leave=exempt,deducted_leave=deduct,punch_exempt=punch_exempt,approved_leave=approved_leave)
                 values[key]=dict(day=calculated,tolerances=[raw.late_tolerance_minutes,raw.early_tolerance_minutes])
                 if closing_review:
                     from app.services.attendance_closing_review import expected_original
-                    values[key]['closing_original']=expected_original(day,raw,cards_by_day.get(key,[]),valid_leaves,day_types.get(day))
+                    values[key]['closing_original']=expected_original(day,raw,cards_by_day.get(key,[]),valid_leaves,day_types.get(day),effective_shift=shift)
                     values[key]['cross_day']=shift.is_cross_day
             except (ValueError,TypeError,KeyError,AttributeError) as exc:
                 label='考勤结账' if closing_review else '公出出勤'

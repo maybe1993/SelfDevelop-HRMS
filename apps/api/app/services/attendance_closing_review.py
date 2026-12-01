@@ -12,18 +12,19 @@ from app.services.rule_versions import digest
 POLICY = 'attendance-lock-closing-review-v3'
 
 
-def expected_original(day, raw_shift, cards, leaves, day_type=None):
+def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective_shift=None):
     """复算现有普通日报字段，用于识别人工调整，不把调整当成可覆盖的旧结果。"""
     from app.services.attendance_calc import summarize_day
-    from app.services.attendance_rules import Shift, PunchRule
+    from dataclasses import replace
+    from app.services.attendance_rules import PunchRule
     from app.services.shift_definition import shift_from_row
     from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift
     from app.services.punch_selection import regular_selection
-    shift = shift_from_row(raw_shift)
+    shift = effective_shift or shift_from_row(raw_shift)
     if day_type is not None:
         if raw_shift.shift_kind == 'rest' and day_type != 'holiday':
             day_type = 'rest'
-        shift = Shift(code=shift.code, name=shift.name, segments=shift.segments, day_type=day_type)
+        shift = replace(shift, day_type=day_type)
     intervals = [LeaveInterval(r.start_date, r.end_date, r.start_minute, r.end_minute) for r in leaves]
     leave_minutes = leave_minutes_for_shift(day, shift, intervals)
     selected, bounds, _ = regular_selection(cards, day, shift, intervals, leave_minutes)

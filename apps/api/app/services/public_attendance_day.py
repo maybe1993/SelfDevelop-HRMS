@@ -2,6 +2,7 @@
 from datetime import date
 
 from app.services.attendance_calc import pair_punches
+from app.services.actual_attendance_shifts import late_span
 from app.services.leave_work_minutes import work_intervals
 from app.services.overtime_intervals import merge, subtract
 from app.services.public_attendance_intervals import approved_coverage, coverage, intersect, normalized
@@ -21,7 +22,7 @@ def _pair(cards, expected):
 
 
 def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
-             exempt_leave=(), deducted_leave=(), punch_exempt=False):
+             exempt_leave=(), deducted_leave=(), punch_exempt=False, approved_leave=()):
     """每种用途分别选卡，单侧卡不能证明未被公出覆盖的其他工作时间。
 
     sources 只接受经过可信批准核对的对象。打卡也必须已明确归属本排班日。
@@ -48,6 +49,8 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
     # 沿用分段基础对豁免重叠和时间格式的检查，不能静默选择优先级。
     coverage(work=work, exempt_leave=exempt, deducted_leave=deducted,
              punch_exempt=punch_exempt)
+    late_window = late_span(shift, cards)
+    excused_late = list(approved_leave)
     public = {'outing': [], 'business_trip': []}
     evidence = []
     identities = {}
@@ -62,14 +65,20 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
                 raise ValueError('同一公出来源有不同内容，请先核对')
             continue
         identities[identity] = source
-        approved = intersect(work, on_axis(source, day))
-        if not approved:
+        declared = on_axis(source, day)
+        approved = intersect(work, declared)
+        late_part = intersect(late_window, declared)
+        if not approved and not late_part:
             continue
         start = end = None
         selected = []
         selection = []
         if punch_required[source.kind]:
-            start, end, selected, selection = _pair(cards, (approved[0][0], approved[-1][1]))
+            required_spans = normalized(approved + late_part)
+            start, end, selected, selection = _pair(cards, (required_spans[0][0], required_spans[-1][1]))
+        if late_part:
+            excused_late.extend(approved_coverage(late_part, punch_required=punch_required[source.kind],
+                punch_start=start, punch_end=end)['intervals'])
         accepted = approved_coverage(approved, punch_required=punch_required[source.kind],
                                      punch_start=start, punch_end=end)
         missing_public |= accepted['missing_punch']
@@ -94,7 +103,10 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
     value = coverage(work=work, punch=punch, outings=public['outing'],
                      trips=public['business_trip'], exempt_leave=exempt,
                      deducted_leave=deducted, punch_exempt=punch_exempt)
-    return dict(algorithm=ALGORITHM, coverage=value,
+    extra = {}
+    if shift.latest_arrival is not None and start is not None and required and not punch_exempt:
+        extra['flex_late_minutes'] = minutes(subtract([(shift.latest_arrival,start)],merge(excused_late))) if start > shift.latest_arrival else 0
+    return dict(**extra, algorithm=ALGORITHM, coverage=value,
                 normal_punch_bounds=[start, end], normal_selected_card_ids=selected,
                 normal_selection_basis=selection, public_sources=evidence,
                 normal_missing_punch=bool(required) and not punch_exempt and (start is None or end is None),

@@ -24,7 +24,7 @@ def calculate(row, entry):
     late = early = 0
     if required and not day['punch_exempt']:
         if start is not None:
-            late = max(0, minutes(intersect(required, [(required[0][0], start)]))-late_tolerance)
+            late = max(0, day.get('flex_late_minutes', minutes(intersect(required, [(required[0][0], start)])))-late_tolerance)
         if end is not None:
             early = max(0, minutes(intersect(required, [(end, required[-1][1])]))-early_tolerance)
     raw = original(row)

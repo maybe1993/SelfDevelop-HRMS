@@ -5,7 +5,7 @@ from app.models.system import Employee
 from app.models.attendance import ShiftSchedule,AttendanceShift,PunchRecord,HolidayCalendar,AttendanceImportBatch
 from app.services import day_policies,day_policy_rules
 from app.services.rule_versions import digest
-from app.services.shift_definition import shift_from_row
+from app.services.actual_attendance_shifts import for_schedule
 from app.services.attendance_calc import pair_punches,build_punches_by_employee
 from app.services.punch_selection import from_record, conflicting_sides, overtime_boundaries, select_cards
 from app.services.overtime_approved_inputs import load as approved_load
@@ -18,6 +18,7 @@ async def load(db,ids,start,end,ot_states):
  schedules=(await db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=a,ShiftSchedule.work_date<=b).execution_options(populate_existing=True))).scalars().all()
  shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_({s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
  sm={s.id:s for s in shifts};mapping={(s.employee_id,s.work_date):sm.get(s.shift_id) for s in schedules}
+ actual_shift = await for_schedule(db, mapping)
  punches=(await db.execute(select(PunchRecord, AttendanceImportBatch.authenticated_device)
      .outerjoin(AttendanceImportBatch, PunchRecord.import_batch_id == AttendanceImportBatch.id).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
      PunchRecord.effective()).execution_options(populate_existing=True))).all()
@@ -58,7 +59,9 @@ async def load(db,ids,start,end,ot_states):
     if conflicting_sides(cards):neighbor[-1].append(sorted([p.record_id,p.source_system,p.authenticated_device] for p in cards))
     try:
      if shift is None or shift.status!='active':raise ValueError('缺少相邻日期的有效排班；休息日也要明确排休息班')
-     normalized[delta]=shift_from_row(shift)
+     normalized[delta]=actual_shift(emp.id,d)
+     if getattr(normalized[delta], 'latest_arrival', None) is not None:
+      neighbor[-1].append([[s.start_minute,s.end_minute,s.kind] for s in normalized[delta].segments])
     except (ValueError,TypeError,KeyError):errors.append(f'{d}相邻排班无法核对，请先补齐或更换班次')
    sources=approval.get((emp.id,day),{'records':[],'errors':[]})
    records=[];source_errors=list(sources['errors'])

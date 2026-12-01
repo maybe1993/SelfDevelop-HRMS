@@ -14,7 +14,7 @@ def calculate(row,entry):
     late=early=0;absent=missing=False
     if not policy['punch_exempt'] and required:
         a,b=c['punch_bounds'];lt,et=entry['tolerances']
-        late=max(0,a-required[0][0]-lt) if a is not None else 0
+        late=max(0,c.get('flex_late_minutes',a-required[0][0])-lt) if a is not None else 0
         early=max(0,required[-1][1]-b-et) if b is not None else 0
         absent=raw['is_absent'];missing=c['missing_punch']
     flags=[x for x in (raw['exceptions'] or '').split(',') if x and x not in {'absent','missing_punch','late','early','early_leave'}]
