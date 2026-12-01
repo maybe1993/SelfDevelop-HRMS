@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "revision": "adf762508729f5dffc75faebae6c822abfa9ae2d",
+  "checked_source_files": 601,
+  "passed_counts": [
+    "55",
+    "55"
+  ],
+  "failures": [],
+  "exit": 0,
+  "cases": [
+    "test_flexible_shift_arrival.py",
+    "test_shift_definition.py",
+    "test_attendance_locks.py"
+  ],
+  "image": "sha256:4687598fb84aba1e8485eda68661f68a7b36732b6f937b183a238de5d61c667a",
+  "test_log_sha256": "46d478c789e0727df8def2cdd7f877ab6bbf04065b432682aa260ca25ef142bb"
+}
