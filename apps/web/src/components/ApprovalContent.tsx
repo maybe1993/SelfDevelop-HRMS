@@ -14,7 +14,7 @@ const labels: Record<string,string> = {
   identity_card:'身份证号',identity_card_number:'身份证号',certificate_no:'证件号',
   bank_account:'银行账号',bank_card:'银行卡号',bank_card_no:'银行卡号',bank_account_no:'银行账号',account_number:'银行账号',
   birth_date:'出生日期',hire_date:'入职日期',leave_date:'离职日期',tenure:'工龄',employed_months:'任职月数',
-  effective_date:'生效日期',department_id:'所选部门',position_id:'所选职位',manager_id:'所选直属上级',
+  effective_date:'生效日期',target_department_name:'调入部门',target_position_name:'调入岗位',department_id:'所选部门',position_id:'所选职位',manager_id:'所选直属上级',
   contract_no:'合同编号',contract_type:'合同类型',start_date:'开始日期',end_date:'结束日期',
   signed_date:'签订日期',probation_months:'试用期月数',course_id:'所选课程',training_plan_id:'所选培训计划',plan_id:'所选计划',
   date:'日期',ot_date:'加班日期',days:'请假天数',hours:'小时数',start_time:'开始时刻',end_time:'结束时刻',time:'实际打卡时刻',
@@ -33,7 +33,12 @@ const choices: Record<string,Record<string,string>> = {
 const references: Record<string,string> = {department_id:'部门',position_id:'职位',manager_id:'直属上级',
   course_id:'课程',training_plan_id:'培训计划',plan_id:'计划'}
 function fields(value: Record<string,unknown>) {
-  return Object.entries(value).filter(([key]) => !key.startsWith('_') && !hiddenKeys.has(key))
+  return Object.entries(value).filter(([key]) => {
+    if (key.startsWith('_') || hiddenKeys.has(key)) return false
+    if (key === 'department_id' && value.target_department_name) return false
+    if (key === 'position_id' && value.target_position_name) return false
+    return true
+  })
 }
 const own = (value:object,key:string) => Object.prototype.hasOwnProperty.call(value,key)
 const label = (key:string,index:number) => own(labels,key) ? labels[key] : `其他填写内容${index+1}`
