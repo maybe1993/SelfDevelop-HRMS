@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "revision": "152018876b85227b593025729a3fdf98ce2d2d3d",
+  "checked_source_files": 598,
+  "passed_counts": [
+    "38",
+    "38"
+  ],
+  "failures": [],
+  "exit": 0,
+  "cases": [
+    "test_payroll_period_assignment.py",
+    "test_payroll_attendance_period_flow.py",
+    "test_payroll_last_pay_date.py",
+    "test_annual_payroll_api.py",
+    "test_insurance_review_by_month.py"
+  ],
+  "image": "sha256:f358ee82a397bdb8328069832c7888f1eaff1944ed4901079681ada69b5c4872",
+  "test_log_sha256": "44de3a7c9067f7f5b88727360f17c0802d0bc510987c35d1b0daa6e042eab6df"
+}
