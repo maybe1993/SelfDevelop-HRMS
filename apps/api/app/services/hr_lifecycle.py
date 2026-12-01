@@ -142,6 +142,7 @@ def apply_event(employee, action: str, *, effective_date: date, **fields) -> Non
         employee.status = dst
         employee.hire_date = effective_date
         employee.leave_date = None
+        employee.last_pay_date = None
         return
 
     employee.status = dst

@@ -5,10 +5,11 @@
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -105,6 +106,7 @@ class Employee(Base, TimestampMixin):
         comment="直属上级",
     )
     hire_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_pay_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     leave_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="probation", server_default="probation",

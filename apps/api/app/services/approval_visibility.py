@@ -14,7 +14,7 @@ CONTACT = {'phone','mobile','mobile_phone','telephone','email','address','emerge
 IDENTITY = {'id_card','id_card_masked','id_number','identity_number','identity_card','identity_card_number',
             'certificate_no','身份证号','身份证号码'}
 BANK = {'bank_account','bank_card','bank_card_no','bank_account_no','account_number','银行账号','银行卡号'}
-DATES = {'birth_date','hire_date','leave_date','tenure','employed_months','employment_date'}
+DATES = {'birth_date','hire_date','leave_date','last_work_date','last_pay_date','tenure','employed_months','employment_date'}
 MONEY = {'amount','salary','old_salary','new_salary','salary_before','salary_after','old_amount','new_amount',
          'monthly_salary','annual_salary','base_salary','gross_pay','net_pay','tax','unit_price','piecework_pay',
          'price','工资','调整前工资','调整后工资'}

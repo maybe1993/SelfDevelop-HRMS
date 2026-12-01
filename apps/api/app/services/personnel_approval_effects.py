@@ -2,11 +2,12 @@
 import hashlib
 import hmac
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from app.core.config import get_settings
+from app.core.employment_dates import SHANGHAI, employment_day
 from app.models.approval import FlowInstance
 from app.models.personnel_effect import PersonnelApprovalEffect
 from app.models.system import Department, Employee, Position, User
@@ -15,7 +16,7 @@ from app.services.hr_lifecycle import InvalidTransition, can_transition
 from app.services.personnel_changes import record_change
 from app.services.request_contract import RESERVED, normalize_detail, payload_hash
 
-KINDS = {'regular': 'confirm', 'transfer': 'transfer'}
+KINDS = {'regular': 'confirm', 'transfer': 'transfer', 'resign': 'resign'}
 OPEN = ('pending', 'needs_review')
 
 
@@ -40,6 +41,38 @@ def _detail(inst):
     detail = normalize_detail(inst.business_type,
         {k: v for k, v in form.items() if k not in RESERVED and not k.startswith('_')})
     return detail, payload_hash(inst.business_type, form.get('title'), detail, form.get('applicant_employee_id'))
+
+
+def _effect_day(kind, detail):
+    if kind == 'resign':
+        return date.fromisoformat(detail['last_work_date']) + timedelta(days=1)
+    return date.fromisoformat(detail['effective_date'])
+
+
+def _record_departure_dates(emp, detail):
+    work_end = date.fromisoformat(detail['last_work_date'])
+    emp.leave_date = datetime.combine(work_end, time.min, SHANGHAI)
+    emp.last_pay_date = date.fromisoformat(detail['last_pay_date'])
+
+
+def _dates_match(emp, proof):
+    return (emp.leave_date is not None and employment_day(emp.leave_date).isoformat() == proof['last_work_date']
+            and emp.last_pay_date is not None and emp.last_pay_date.isoformat() == proof['last_pay_date'])
+
+
+async def cancel_departure_dates(db, row):
+    if row.business_type != 'resign':
+        return
+    emp = await _employee(db, row.employee_id)
+    proof = row.source_snapshot
+    if row.status == 'needs_review' and emp and emp.leave_date is None and emp.last_pay_date is None:
+        return
+    if not emp or not _dates_match(emp, proof):
+        raise CompletionError('员工的离职日期已发生变化，请 HR 核对原安排。')
+    if min(emp.last_pay_date, employment_day(emp.leave_date)) < shanghai_today():
+        raise CompletionError('这项安排已经开始执行，请 HR 核对已办理的考勤、工资和账号记录。')
+    emp.leave_date = None
+    emp.last_pay_date = None
 
 
 async def _employee(db, employee_id):
@@ -78,10 +111,13 @@ async def capture(db, inst):
     if not can_transition(emp.status, KINDS[inst.business_type]):
         raise CompletionError('当前员工状态不能办理这项人事变更，请联系HR核对')
     detail, digest = _detail(inst)
-    effective = date.fromisoformat(detail['effective_date'])
+    effective = _effect_day(inst.business_type, detail)
+    if inst.business_type == 'resign':
+        effective = min(date.fromisoformat(detail[k]) for k in ('last_work_date', 'last_pay_date'))
+        if emp.leave_date or emp.last_pay_date:
+            raise CompletionError('员工已有离职安排，请 HR 核对原安排后再提交。')
     hire = emp.hire_date
     if hire is not None:
-        from app.core.employment_dates import employment_day
         hired = employment_day(hire)
         if effective < hired:
             raise CompletionError('生效日期不能早于本次入职日期，请核对后再提交')
@@ -89,6 +125,8 @@ async def capture(db, inst):
     proof = dict(version=1, instance_id=inst.id, applicant_id=inst.applicant_id,
         employee_id=emp.id, business_type=inst.business_type, payload_hash=digest,
         employee_state=_state(emp), target_department_id=target_dept, target_position_id=target_pos)
+    if inst.business_type == 'resign':
+        proof.update(last_work_date=detail['last_work_date'], last_pay_date=detail['last_pay_date'])
     names = {}
     if inst.business_type == 'transfer':
         dept = await db.get(Department, target_dept)
@@ -121,16 +159,22 @@ def _checked_proof(inst):
 def _matches(row, proof, detail, digest):
     return (row.source_hash == digest and row.source_snapshot == proof
         and row.business_type == proof['business_type'] and row.employee_id == proof['employee_id']
-        and row.effective_date.isoformat() == detail['effective_date']
+        and row.effective_date == _effect_day(row.business_type, detail)
         and row.target_department_id == proof['target_department_id']
         and row.target_position_id == proof['target_position_id'])
 
 
-async def _reason(db, inst, proof, emp, detail):
+async def _reason(db, inst, proof, emp, detail, *, scheduled=False):
     user = await db.get(User, inst.applicant_id, populate_existing=True)
-    if user is None or user.status != 'active' or user.employee_id != proof['employee_id']:
+    planned = scheduled and inst.business_type == 'resign'
+    # 计薪日可先于工作日。已按本安排停用的账号不应阻止到期离职。
+    pay_ended = planned and emp and _dates_match(emp, proof) and emp.last_pay_date < shanghai_today()
+    if user is None or (user.status != 'active' and not pay_ended) or user.employee_id != proof['employee_id']:
         return '申请人的账号或员工关联已变化，请HR核对；如需办理，请取消原安排后重新审批。'
-    if emp is None or _state(emp) != proof['employee_state']:
+    current = _state(emp) if emp is not None else None
+    if planned and current and _dates_match(emp, proof):
+        current['leave_date'] = proof['employee_state']['leave_date']
+    if current != proof['employee_state'] or (planned and not _dates_match(emp, proof)):
         return '员工状态、入职日期或原部门、岗位已变化，请HR核对；如需办理，请取消原安排后重新审批。'
     try:
         dept, pos = await _targets(db, detail, emp)
@@ -157,7 +201,7 @@ async def complete(db, inst):
     if other is not None:
         raise CompletionError('该员工还有待生效或待核对的人事安排，请HR先取消原安排，再办理新的审批')
     row = PersonnelApprovalEffect(instance_id=inst.id, employee_id=proof['employee_id'],
-        business_type=inst.business_type, effective_date=date.fromisoformat(detail['effective_date']),
+        business_type=inst.business_type, effective_date=_effect_day(inst.business_type, detail),
         source_hash=digest, source_snapshot=proof, target_department_id=proof['target_department_id'],
         target_position_id=proof['target_position_id'], status='pending',
         message='审批已通过，等待生效日期；到期时系统将核对并办理。')
@@ -166,8 +210,12 @@ async def complete(db, inst):
     reason = await _reason(db, inst, proof, emp, detail)
     if reason:
         row.status, row.message = 'needs_review', reason
-    elif row.effective_date <= shanghai_today():
-        await _apply(db, row, inst, emp, detail)
+    else:
+        if row.business_type == 'resign':
+            _record_departure_dates(emp, detail)
+            row.message = '离职安排已批准，最后工作日之后停止考勤，最后计薪日之后停用账号。'
+        if row.effective_date <= shanghai_today():
+            await _apply(db, row, inst, emp, detail)
     return row
 
 
@@ -175,7 +223,7 @@ async def _apply(db, row, inst, emp, detail):
     if row.status != 'pending':
         return row
     try:
-        event = await record_change(db, emp, KINDS[row.business_type], effective_date=row.effective_date,
+        event = await record_change(db, emp, KINDS[row.business_type], effective_date=(date.fromisoformat(detail['last_work_date']) if row.business_type == 'resign' else row.effective_date),
             department_id=row.target_department_id if row.business_type == 'transfer' else None,
             position_id=row.target_position_id if row.business_type == 'transfer' else None,
             reason=detail.get('note'), approval_instance_id=inst.id)
@@ -206,7 +254,7 @@ async def apply_effect(db, effect_id):
         proof, detail, digest = _checked_proof(inst)
         if inst.status != 'approved' or not _matches(row, proof, detail, digest):
             raise CompletionError('原审批内容或人事安排不一致，请HR核对并重新审批。')
-        reason = await _reason(db, inst, proof, emp, detail)
+        reason = await _reason(db, inst, proof, emp, detail, scheduled=True)
     except (CompletionError, ValueError, TypeError, KeyError):
         reason = '原审批的生效信息无法核对，请HR取消原安排后重新审批。'
     if reason:
@@ -246,6 +294,7 @@ async def run_due(db, *, limit=100):
 def view(row):
     return dict(id=row.id, instance_id=row.instance_id, employee_id=row.employee_id,
         business_type=row.business_type, effective_date=row.effective_date.isoformat(), status=row.status,
+        last_work_date=row.source_snapshot.get('last_work_date'), last_pay_date=row.source_snapshot.get('last_pay_date'),
         target_department_id=row.target_department_id, target_position_id=row.target_position_id,
         message=row.message, applied_at=row.applied_at.isoformat() if row.applied_at else None,
         cancellation_reason=row.cancellation_reason)

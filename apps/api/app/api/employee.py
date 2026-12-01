@@ -388,7 +388,7 @@ async def create_request(
         await reserve(db, inst)
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
-    if inst.business_type in ('regular', 'transfer'):
+    if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.services.personnel_approval_effects import capture
         from app.services.approval_completion import CompletionError
         try:
@@ -451,7 +451,7 @@ def _own_requests(user_id, employee_id):
     # 人事申请绑定员工；只有账号标识的历史单仍沿用原查阅方式。
     owner = FlowInstance.form_snapshot['applicant_employee_id'].as_string()
     return (FlowInstance.applicant_id == user_id) & or_(
-        FlowInstance.business_type.not_in(('regular', 'transfer')),
+        FlowInstance.business_type.not_in(('regular', 'transfer', 'resign')),
         owner.is_(None), owner == str(employee_id),
     )
 
@@ -526,23 +526,25 @@ async def my_request_detail(
         .order_by(FlowNodeInstance.id)
     )).scalars().all()
     personnel_effect = None
-    if inst.business_type in ('regular', 'transfer'):
+    if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.models.personnel_effect import PersonnelApprovalEffect
         effect = await db.scalar(select(PersonnelApprovalEffect).where(PersonnelApprovalEffect.instance_id == inst.id))
         if effect is not None:
             personnel_effect = {
                 'id': effect.id, 'status': effect.status, 'effective_date': effect.effective_date.isoformat(),
+                'last_work_date': effect.source_snapshot.get('last_work_date'),
+                'last_pay_date': effect.source_snapshot.get('last_pay_date'),
                 'message': effect.message, 'applied_at': effect.applied_at.isoformat() if effect.applied_at else None,
                 'target_department_id': effect.target_department_id, 'target_position_id': effect.target_position_id,
             }
     return {
         "instance_id": inst.id, "business_type": inst.business_type,
-        **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer') else {}),
+        **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer', 'resign') else {}),
         "status": inst.status,
         "reject_strategy": inst.reject_strategy,
         "action_count": inst.action_count,
         "form": ({k: v for k, v in (inst.form_snapshot or {}).items() if not k.startswith('_')}
-                 if inst.business_type in ('regular', 'transfer') else inst.form_snapshot),
+                 if inst.business_type in ('regular', 'transfer', 'resign') else inst.form_snapshot),
         "nodes": [{
             "node_key": n.node_key, "name": n.name,
             "status": n.status,
@@ -926,7 +928,7 @@ async def resubmit_request(
     inst.form_snapshot = normalized
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
-    if inst.business_type in ('regular', 'transfer'):
+    if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.services.personnel_approval_effects import capture
         from app.services.approval_completion import CompletionError
         try:

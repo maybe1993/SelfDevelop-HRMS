@@ -8,7 +8,7 @@ from app.models.base import Base, TimestampMixin
 class PersonnelApprovalEffect(Base, TimestampMixin):
     __tablename__ = 'personnel_approval_effect'
     __table_args__ = (
-        CheckConstraint("business_type IN ('regular','transfer')", name='personnel_effect_kind'),
+        CheckConstraint("business_type IN ('regular','transfer','resign')", name='personnel_effect_kind'),
         CheckConstraint("status IN ('pending','applied','needs_review','cancelled')", name='personnel_effect_status'),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

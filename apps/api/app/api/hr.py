@@ -104,6 +104,7 @@ class ProfileUpsert(BaseModel):
 class LifecycleRequest(BaseModel):
     action: str = Field(description="hire/confirm/transfer/rehire/resign")
     effective_date: date
+    last_pay_date: date | None = None
     department_id: int | None = None
     position_id: int | None = None
     reason: str | None = Field(default=None, max_length=500)
@@ -349,6 +350,7 @@ async def roster(
                 "status_label": status_label(e.status),
                 "hire_date": hire.isoformat() if hire else None,
                 "leave_date": leave.isoformat() if leave else None,
+                "last_pay_date": e.last_pay_date.isoformat() if e.last_pay_date else None,
                 "tenure": tenure(hire, leave, today) if hire else None,
                 "contract": contract_map.get(e.id),
                 "phone": prof.get("phone"),
@@ -465,6 +467,8 @@ async def employee_detail(
         "position_id": emp.position_id, "position_name": pos_name,
         "status": emp.status, "status_label": status_label(emp.status),
         "hire_date": hire.isoformat() if hire else None,
+        "leave_date": employment_day(emp.leave_date).isoformat() if emp.leave_date else None,
+        "last_pay_date": emp.last_pay_date.isoformat() if emp.last_pay_date else None,
         "tenure": tenure(hire, employment_day(emp.leave_date) if emp.leave_date else None, today)
         if hire else None,
         "profile": {
@@ -555,6 +559,18 @@ async def employee_lifecycle(
     if payload.action in (EVENT_CONFIRM, EVENT_TRANSFER) and payload.effective_date > shanghai_today():
         raise ApiError('PERSONNEL_FUTURE_APPROVAL_REQUIRED',
                        '未来日期的转正、调动请提交带有生效日期的审批，批准后到期办理；本次未修改员工档案', status=409)
+    if payload.action == 'resign':
+        if payload.last_pay_date is None:
+            raise ApiError('FINAL_PAY_DATE_REQUIRED', '请分别填写最后工作日期和最后计薪日期。', status=422)
+        if emp.hire_date and min(payload.effective_date, payload.last_pay_date) < employment_day(emp.hire_date):
+            raise ApiError('INVALID_DEPARTURE_DATE', '最后工作日期和最后计薪日期不能早于入职日期。', status=422)
+        if emp.last_pay_date is not None:
+            raise ApiError('DEPARTURE_ALREADY_PLANNED', '员工已有离职安排，请先核对原安排。', status=409)
+        if payload.effective_date >= shanghai_today():
+            raise ApiError('DEPARTURE_APPROVAL_REQUIRED', '最后工作日当天仍需在岗。请提交离职申请，批准后按两个日期分别办理。', status=409)
+        emp.last_pay_date = payload.last_pay_date
+    elif payload.last_pay_date is not None:
+        raise ApiError('UNEXPECTED_PAY_DATE', '只有办理离职才需要填写最后计薪日期。', status=422)
     before_status = emp.status
     before_dept, before_pos = emp.department_id, emp.position_id
     try:
@@ -1088,6 +1104,13 @@ async def cancel_personnel_effect(effect_id: int, payload: PersonnelEffectCancel
         .with_for_update().execution_options(populate_existing=True))
     if row.status not in ('pending', 'needs_review'):
         raise ApiError('PERSONNEL_NOT_CANCELLABLE', '这项安排已办理或已取消，不能再次取消；原审批和办理记录保留', status=409)
+    if row.business_type == 'resign':
+        from app.services.approval_completion import CompletionError
+        from app.services.personnel_approval_effects import cancel_departure_dates
+        try:
+            await cancel_departure_dates(db, row)
+        except CompletionError as exc:
+            raise ApiError('DEPARTURE_REVIEW_REQUIRED', str(exc), status=409)
     row.status, row.message = 'cancelled', '原待生效安排已取消，原审批保留；如需变更，请重新提交审批。'
     row.cancelled_by, row.cancellation_reason = principal.user_id, payload.reason.strip()
     await db.flush()

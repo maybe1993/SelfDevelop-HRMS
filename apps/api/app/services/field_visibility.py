@@ -223,7 +223,7 @@ def payroll_management_view(value, principal):
 
 
 CONTACT_FIELDS = {'phone', 'email', 'address', 'emergency_contact', 'emergency_phone'}
-PERSONAL_DATE_FIELDS = {'hire_date', 'leave_date', 'birth_date'}
+PERSONAL_DATE_FIELDS = {'hire_date', 'leave_date', 'last_work_date', 'last_pay_date', 'birth_date'}
 OTHER_PERSONAL_FIELDS = {'remark', 'previous_employer'}
 
 

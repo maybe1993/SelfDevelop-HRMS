@@ -137,8 +137,18 @@ class TransferDetail(RegularDetail):
     position_id: StrictInt | None = Field(default=None, gt=0, le=2147483647)
 
 
-SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail,'regular':RegularDetail,'transfer':TransferDetail}
-LABELS={'start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划','effective_date':'生效日期','department_id':'目标部门','position_id':'目标岗位'}
+class ResignDetail(Detail):
+    last_work_date: date
+    last_pay_date: date
+
+    @field_validator('last_work_date', 'last_pay_date', mode='before')
+    @classmethod
+    def exact_date(cls, value):
+        return DateRange.exact_date(value)
+
+
+SCHEMAS={'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail,'resign':ResignDetail,'regular':RegularDetail,'transfer':TransferDetail}
+LABELS={'last_work_date':'最后工作日期','last_pay_date':'最后计薪日期','start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划','effective_date':'生效日期','department_id':'目标部门','position_id':'目标岗位'}
 
 def reject_reserved(detail):
     def walk(value):
