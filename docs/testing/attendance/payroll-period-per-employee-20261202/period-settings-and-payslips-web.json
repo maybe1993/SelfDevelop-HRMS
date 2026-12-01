@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_PERIOD_CONFIGURATION_AND_ACTUAL_DATES_IN_HR_AND_PERSONAL_PAYSLIPS",
+  "candidate": "parallel-payroll-web-9deb771-20261202-attendance-period-r2",
+  "completed_files": {
+    "src/test/annual-salary-review.test.tsx": 9,
+    "src/test/payroll-attendance-periods.test.tsx": 5,
+    "src/test/my-piecework.test.tsx": 4
+  },
+  "total_tests": 18,
+  "builder_image": "sha256:f588a32e505b81a7039a963346f4e7e2506ed9703536e10533c1531215d7087b",
+  "runtime_image": "sha256:d212a02cec0ef54c2930f2ef4484f3d1c7f36d4438cd2e15d61e23d92f2ecaa1",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-Dgzt87GU.js": "725817ea07c6b55b023e9abb84cac39767fb5d20ffdabaeb4dc48eaf3b78b32e",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "a2749c87a6c61d73718013d76cbe7671e22d79fa21f1bfaca1e69e4e47410605"
+  },
+  "source_files": 847,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

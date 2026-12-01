@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_MONTH_EMPLOYEE_PERIOD_SETUP",
+  "candidate": "parallel-payroll-web-a6ea5a3-20261202-attendance-period-r1",
+  "completed_files": {
+    "src/test/settings-write-permission.test.tsx": 30,
+    "src/test/payroll-attendance-periods.test.tsx": 5,
+    "src/test/user-text.test.ts": 5
+  },
+  "total_tests": 40,
+  "builder_image": "sha256:702634bb20e88d9291e8e04b0bdaf7dd9ad7c9c242999fd1625a51f560f8c9a5",
+  "runtime_image": "sha256:94ae4b822303e431e52233f26e144a7827c3f2b675008151b4818179c42aa7fa",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-BGd9A8Kt.js": "77c5b367e684f2d3f882e57242a83f7736e88efaf6bdd4f047175c33ee25dadb",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "998b28f65d6d314702949012036259140ea945540c017367ec81e7f7bad9fece"
+  },
+  "source_files": 846,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
