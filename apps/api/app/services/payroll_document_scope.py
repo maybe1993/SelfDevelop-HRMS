@@ -9,6 +9,7 @@ import struct
 import zipfile
 
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 
 from app.models.system import Employee
 from app.services import payroll_document_reader as reader
@@ -340,8 +341,8 @@ def _plain_xlsx(parsed, content):
 
 async def review_document_scope(db, *, filename: str, content: bytes):
     """内部只读接口；调用端先核功能，回传/下载前仍须重核真实登录和每项权限。"""
-    parsed = reader._read(filename, content)
-    plans, numbers, issues = _rows(parsed)
+    parsed = await run_in_threadpool(reader._read, filename, content)
+    plans, numbers, issues = await run_in_threadpool(_rows, parsed)
     employees = []
     ordered = sorted(numbers)
     with db.no_autoflush:
@@ -387,7 +388,7 @@ async def review_document_scope(db, *, filename: str, content: bytes):
     original_issues = []
     if parsed['format'] == 'xlsx':
         try:
-            original_issues = _plain_xlsx(parsed, content)
+            original_issues = await run_in_threadpool(_plain_xlsx, parsed, content)
         except Exception:
             # 额外部分可能不被普通读取器采用；未知结构/异常不含原文地保留待核对。
             # 只包附件审计，不包真实员工查询，更不把数据库故障当成已核对。
