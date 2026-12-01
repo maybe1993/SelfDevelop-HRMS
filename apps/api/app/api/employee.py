@@ -1062,10 +1062,10 @@ async def my_contracts(
         select(Contract).where(Contract.employee_id == emp.id)
         .order_by(Contract.start_date.desc())
     )).scalars().all()
-    from app.services.contract_approval import contract_version, terms
+    from app.services.contract_approval import contract_version, employee_terms, terms
     today = date.today()
     return [{
-        **terms(c), "id": c.id, "contract_version": contract_version(c),
+        **employee_terms(terms(c)), "id": c.id, "contract_version": contract_version(c),
         "days_left": (c.end_date - today).days if c.end_date else None,
     } for c in rows]
 

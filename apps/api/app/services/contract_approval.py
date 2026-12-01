@@ -95,19 +95,31 @@ async def _source(db, employee_id, detail):
     return row
 
 
-def _changes(detail):
+def _changes(detail, source=None):
     result = {k:v for k,v in detail.items() if k in TERM_FIELDS}
     for key in DATE_FIELDS:
         if key in result:
             result[key] = date.fromisoformat(result[key])
+    if detail['contract_action'] == 'amend' and source is not None:
+        target_type = result.get('contract_type', source.contract_type)
+        if result.get('contract_type') == 'open_ended':
+            if result.get('end_date'):
+                raise CompletionError('无固定期限合同不填写到期日，请核对后提交。')
+            result['end_date'] = None
+        elif target_type == 'open_ended' and 'end_date' in result:
+            raise CompletionError('要设置到期日，请同时选择固定期限。')
+        elif result.get('contract_type') == 'fixed_term' and source.contract_type != 'fixed_term' and not result.get('end_date'):
+            raise CompletionError('从无固定期限改为固定期限时，请填写到期日。')
     return result
 
 
 def _prospective(owner, source, detail):
     action = detail['contract_action']
-    values = _changes(detail)
+    values = _changes(detail, source)
     if action == 'sign':
         values.setdefault('contract_type', 'fixed_term' if values.get('end_date') else 'open_ended')
+        if (values['contract_type'] == 'fixed_term') != bool(values.get('end_date')):
+            raise CompletionError('固定期限合同须填写到期日，无固定期限合同请留空。')
         values.setdefault('contract_category', 'labor')
         return Contract(employee_id=owner, renewal_count=0, terminated=False, **values)
     if source.terminated and (action != 'amend' or set(values) & {'start_date', 'end_date'}):
@@ -191,7 +203,7 @@ async def complete(db, inst):
         await ensure_number_available(db, result.contract_no)
         db.add(result)
     elif action == 'amend':
-        for key, value in _changes(detail).items():
+        for key, value in _changes(detail, source).items():
             setattr(result, key, value)
     else:
         result.terminated = True
@@ -207,7 +219,12 @@ async def complete(db, inst):
     return effect
 
 
+def employee_terms(snapshot):
+    # 原合同备注可能包含 HR 的内部说明；本人可以查看自己在本次申请中填写的备注。
+    return {key:value for key,value in snapshot.items() if key != 'remark'} if snapshot else None
+
+
 def effect_view(effect):
     return {'operation':effect.operation, 'source_contract_no':(effect.before_terms or {}).get('contract_no'),
-            'result_contract_no':effect.after_terms['contract_no'], 'before_terms':effect.before_terms,
-            'after_terms':effect.after_terms}
+            'result_contract_no':effect.after_terms['contract_no'], 'before_terms':employee_terms(effect.before_terms),
+            'after_terms':employee_terms(effect.after_terms)}
