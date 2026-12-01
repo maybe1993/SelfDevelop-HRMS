@@ -71,7 +71,10 @@ async def protected(s):
 
 
 @pytest_asyncio.fixture
-async def historical_employee(payroll_transactions):
+async def historical_employee(payroll_transactions, monkeypatch):
+    # 这些旧用例检查离职后的历史重算，模拟经办人在两个最后日期之后补录已结束的任职。
+    from app.services import personnel_approval_effects
+    monkeypatch.setattr(personnel_approval_effects, 'shanghai_today', lambda: date(2027, 1, 1))
     s = payroll_transactions
     prefix = 'LH-' + uuid4().hex[:12]
     s.left_history_prefix = prefix
@@ -146,7 +149,7 @@ async def test_historical_recalculation_keeps_locked_person_and_old_wages(histor
     if leave:
         # 通过真实人事手续离职；所重算日期在离职日前，不涉及离职后的出勤。
         result = await post_ok(s, f'/api/v1/hr/employees/{s.eid}/lifecycle', dict(
-            action='resign', effective_date='2026-12-02', reason=s.left_history_prefix))
+            action='resign', effective_date='2026-12-02', last_pay_date='2026-12-02', reason=s.left_history_prefix))
         assert result['status_after'] == 'left'
     before = await protected(s)
     old_daily = await daily(s, s.eid)

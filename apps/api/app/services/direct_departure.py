@@ -13,7 +13,6 @@ async def plan_departure(db, emp, work_end, pay_end, *, reason, operator):
     if not can_transition(emp.status, 'resign'):
         raise InvalidTransition('当前员工状态不能再办理离职。')
     emp.leave_date = datetime.combine(work_end, time.min, SHANGHAI)
-    emp.last_pay_date = pay_end
     db.add(LifecycleEvent(employee_id=emp.id, action='schedule_resign',
         status_before=emp.status, status_after=emp.status, effective_date=work_end,
         last_pay_date=pay_end, department_before=emp.department_id, department_after=emp.department_id,

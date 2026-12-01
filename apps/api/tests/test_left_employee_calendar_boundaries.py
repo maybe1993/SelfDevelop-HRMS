@@ -30,7 +30,7 @@ async def daily_snapshot(s):
 
 async def resign(s, day='2026-12-01'):
     result = await post_ok(s, f'/api/v1/hr/employees/{s.eid}/lifecycle', dict(
-        action='resign', effective_date=day, reason=s.left_history_prefix))
+        action='resign', effective_date=day, last_pay_date=day, reason=s.left_history_prefix))
     assert result['status_after'] == 'left'
 
 

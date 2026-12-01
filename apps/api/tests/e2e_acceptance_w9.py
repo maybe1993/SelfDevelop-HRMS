@@ -225,7 +225,7 @@ async def main():
               f"HTTP={r.status_code} {r.text[:80]}")
         # 移走该员工（离职）再继续
         await c.post(f"/api/v1/hr/employees/{noatt_id}/lifecycle", json={
-            "action": "resign", "effective_date": "2026-09-01", "reason": "验收清理"})
+            "action": "resign", "effective_date": "2026-09-01", "last_pay_date": "2026-09-01", "reason": "验收清理"})
         r = await c.post("/api/v1/payroll/calculate", json={
             "scheme_id": scheme_id, "period": "2026-09"})
         check("全员试算成功", r.status_code == 200, r.text[:150])

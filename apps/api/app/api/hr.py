@@ -567,7 +567,6 @@ async def employee_lifecycle(
             raise ApiError('INVALID_DEPARTURE_DATE', '最后工作日期和最后计薪日期不能早于入职日期。', status=422)
         if emp.last_pay_date is not None:
             raise ApiError('DEPARTURE_ALREADY_PLANNED', '员工已有离职安排，请先核对原安排。', status=409)
-        emp.last_pay_date = payload.last_pay_date
     elif payload.last_pay_date is not None:
         raise ApiError('UNEXPECTED_PAY_DATE', '只有办理离职才需要填写最后计薪日期。', status=422)
     before_status = emp.status
@@ -581,7 +580,7 @@ async def employee_lifecycle(
         else:
             await record_change(db, emp, payload.action, effective_date=payload.effective_date,
                 department_id=payload.department_id, position_id=payload.position_id,
-                reason=payload.reason, operated_by=principal.employee_id)
+                reason=payload.reason, operated_by=principal.employee_id, last_pay_date=payload.last_pay_date)
     except InvalidTransition as exc:
         await db.rollback()
         raise NotFound(exc.message)
@@ -593,6 +592,9 @@ async def employee_lifecycle(
         await access.require_department(db, before_dept)
     if payload.department_id is not None and payload.department_id != before_dept:
         await access.require_department(db, payload.department_id)
+    if payload.action == 'resign':
+        # 经办本人补办离职时，先在锁定账号与员工的事务内核完权限，再登记使本人会话到期的日期。
+        emp.last_pay_date = payload.last_pay_date
     await db.commit()
     return {
         "employee_id": emp.id,
