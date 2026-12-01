@@ -101,12 +101,45 @@ def application_files(data):
 
 
 class Switch:
-    def __init__(self, output):
+    def __init__(self, output, previous=None):
         self.output = output
         self.log = (output / 'operations.private.log').open('ab')
         self.path = output / 'state.private.json'
         self.state = json.loads(self.path.read_text()) if self.path.exists() else {}
         self.helper = None
+
+        self.old_api, self.old_web, self.old_pg = API, WEB, PG
+        self.old_entries = PROXIES
+        self.source_revision, self.target_revision = SOURCE_REVISION, TARGET_REVISION
+        self.old_network = NETWORK
+        self.previous = None
+        self.previous_dir = None
+        previous = previous or self.state.get('previous_dir')
+        if previous:
+            self.previous_dir = protected(previous)
+            prior = json.loads((self.previous_dir/'state.private.json').read_text())
+            require(prior['phase'] == 'ACTIVE' and prior['target_revision'] == TARGET_REVISION,
+                    '请选择当前已启用的独立实操版本')
+            key = prior['key']
+            require(re.fullmatch(r'mk-select-demo-next-[a-f0-9]{12}',key)
+                    and all(prior[k] == key+suffix for k,suffix in
+                        [('api','-api'),('web','-web'),('postgres','-pg'),('redis','-redis'),('network','-net')]),
+                    '上一版实操服务名称不符')
+            entries = prior['proxy_candidates']
+            require(set(entries) == set(PROXIES) and
+                    all(entries[n]['name'] == key+'-entry-'+str(i) for i,n in enumerate(PROXIES)),
+                    '上一版实操入口记录不符')
+            self.previous = prior
+            self.old_api, self.old_web, self.old_pg = (prior[k] for k in ('api','web','postgres'))
+            self.old_entries = tuple(entries[n]['name'] for n in PROXIES)
+            self.old_network = prior['network']
+            self.source_revision, self.target_revision = TARGET_REVISION, '0063_last_pay_date'
+
+    def upstream_pattern(self, kind, port):
+        host = re.escape(self.old_api if kind == 'api' else self.old_web)
+        if not self.previous:
+            host = '(?:'+kind+'|'+host+')'
+        return r'(?<![A-Za-z0-9_.-])'+host+':'+str(port)+r'\b'
 
     def run(self, args, *, data=None, timeout=180, check=True):
         return subprocess.run(args, input=data, stdout=subprocess.PIPE, stderr=self.log,
@@ -123,6 +156,9 @@ class Switch:
         if result.returncode == 0:
             return json.loads(result.stdout)[0]
         if result.returncode == 1 and any(x in result.stderr for x in (b'No such object',b'No such container',b'No such network',b'no such volume')):
+            return None
+        expected = f'Error response from daemon: {kind} {name} not found'
+        if result.returncode == 1 and result.stderr.decode(errors='replace').strip() == expected:
             return None
         raise RuntimeError('不能确认本次资源是否仍然存在')
 
@@ -173,7 +209,18 @@ class Switch:
 
     def snapshot(self, *, source=False, projected=False):
         code = self.helper.SNAPSHOT_CODE
-        if projected:
+        if projected and self.previous:
+            needle = '    rows=(await connection.execute'
+            require(code.count(needle) == 1, '原表核对助手不符')
+            code = code.replace(needle, """    if name in ('employee','lifecycle_event'):
+     assert columns[-1][:4] == ('last_pay_date','date','YES',None)
+     assert sum(c[0]=='last_pay_date' for c in columns)==1
+     assert await connection.scalar(text(f'SELECT count(*) FROM "{name}" WHERE last_pay_date IS NOT NULL')) == 0
+     columns=columns[:-1]
+     rows=(await connection.execute(text(f'SELECT (to_jsonb(t) - CAST(:col AS text))::text FROM "{name}" t'), {'col':'last_pay_date'})).scalars().all()
+    else:
+     rows=(await connection.execute""")
+        elif projected:
             needle = '    rows=(await connection.execute'
             require(code.count(needle) == 1, '原表核对助手接口不符')
             code = code.replace(needle,
@@ -184,8 +231,8 @@ class Switch:
                 "     columns=columns[:-1]\n"
                 "     rows=(await connection.execute(text(\"SELECT (to_jsonb(t) - 'approval_required')::text FROM training_plan t\"))).scalars().all()\n"
                 "    else:\n     rows=(await connection.execute")
-        return self.probe(self.state['original'][API]['Image'] if source else self.state['api_image'], code,
-            network=NETWORK if source else self.state['network'],
+        return self.probe(self.state['original'][self.old_api]['Image'] if source else self.state['api_image'], code,
+            network=self.old_network if source else self.state['network'],
             env=self.output / ('source.private.env' if source else 'candidate.private.env'))
 
     def equal(self, left, right):
@@ -294,33 +341,42 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
 
     def original_state(self, redis_name):
         self.step('核对原独立实操容器、代理配置和端口')
-        names = (API, WEB, PG, redis_name, *PROXIES)
+        names = (self.old_api, self.old_web, self.old_pg, redis_name, *self.old_entries)
         require(re.fullmatch(r'mk-select-demo-[A-Za-z0-9_.-]+', redis_name), '仅允许独立实操Redis')
         original = {name: self.inspect(name) for name in names}
+        if self.previous:
+            require(redis_name == self.previous['redis'], '原实操缓存不同')
+            for number,name in enumerate(self.old_entries):
+                spec = self.previous['proxy_candidates'][PROXIES[number]]
+                require(original[name]['Id'] == spec['id'] and original[name]['Image'] == spec['image'],
+                        '原入口身份发生变化')
+            for k in ('api','web','redis','postgres'):
+                require(original[self.previous[k]]['Id'] == self.previous['candidate_ids'][k], '原实操服务身份发生变化')
         for name, info in original.items():
-            require(info['State']['Running'] and NETWORK in info['NetworkSettings']['Networks'], '实操容器或网络不符：' + name)
-        for name in (API, WEB, PG, redis_name):
+            network = NETWORK if name in self.old_entries else self.old_network
+            require(info['State']['Running'] and network in info['NetworkSettings']['Networks'], '实操容器或网络不符：' + name)
+        for name in (self.old_api, self.old_web, self.old_pg, redis_name):
             require(not original[name]['HostConfig'].get('PortBindings'), '后台、网页、库或缓存不得有对外端口')
-        bindings = [binding['HostPort'] for name in PROXIES for entries in
+        bindings = [binding['HostPort'] for name in self.old_entries for entries in
                     (original[name]['HostConfig'].get('PortBindings') or {}).values() for binding in entries or []]
         require(bindings and set(bindings) == {'18091'}, '两个原代理须保持18091；不能包含8080或其他端口')
         self.state['entry_urls'] = []
-        for name in PROXIES:
+        for name in self.old_entries:
             own = [b for entries in original[name]['HostConfig']['PortBindings'].values() for b in entries or []]
             require(len(own) == 1 and own[0]['HostPort'] == '18091', '原代理绑定不符')
             host = own[0]['HostIp']
             require(host in ('127.0.0.1','172.24.6.73'), '原代理地址不同，须先核对再准备')
             self.state['entry_urls'].append('http://'+host+':18091')
         require(set(self.state['entry_urls']) == {'http://127.0.0.1:18091','http://172.24.6.73:18091'}, '独立实操内外入口不符')
-        for name in PROXIES:
+        for name in self.old_entries:
             config = self.docker('exec', name, 'nginx', '-T').decode()
-            require(re.search(r'\b(?:api|mk-select-demo-api):8000\b', config)
-                and re.search(r'\b(?:web|mk-select-demo-web):80\b', config), '原代理不是已核对的实操API/Web别名，请先人工核对')
+            require(re.search(self.upstream_pattern('api',8000), config)
+                and re.search(self.upstream_pattern('web',80), config), '原代理不是已核对的实操API/Web别名，请先人工核对')
             self.state.setdefault('proxy_config_sha256', {})[name] = hashlib.sha256(config.encode()).hexdigest()
-        api_env, pg_env = environment(original[API]), environment(original[PG])
-        for key, container in (('DATABASE_URL', PG), ('REDIS_URL', redis_name)):
-            url = urlsplit(api_env[key]); aliases = set(original[container]['NetworkSettings']['Networks'][NETWORK].get('Aliases') or []) | {container}
-            require(url.hostname in aliases and url.port in (None, 5432 if container == PG else 6379), '实操配置与指定服务不符')
+        api_env, pg_env = environment(original[self.old_api]), environment(original[self.old_pg])
+        for key, container in (('DATABASE_URL', self.old_pg), ('REDIS_URL', redis_name)):
+            url = urlsplit(api_env[key]); aliases = set(original[container]['NetworkSettings']['Networks'][self.old_network].get('Aliases') or []) | {container}
+            require(url.hostname in aliases and url.port in (None, 5432 if container == self.old_pg else 6379), '实操配置与指定服务不符')
         require(unquote(urlsplit(api_env['DATABASE_URL']).path.lstrip('/')) == pg_env['POSTGRES_DB'], '原实操数据库名不符')
         require(unquote(urlsplit(api_env['DATABASE_URL']).username or '') == pg_env['POSTGRES_USER'], '原实操数据库用户不符')
         self.state['original'] = original
@@ -356,14 +412,14 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             current = self.inspect(old['Id'])
             require(current['Image'] == old['Image'] and current['Config'] == old['Config']
                 and current['HostConfig'] == old['HostConfig'], '原容器配置发生变化')
-            if name not in PROXIES:
+            if name not in self.old_entries:
                 require(current['State']['Running'] and current['State']['StartedAt'] == old['State']['StartedAt'], '原后台、网页、数据库或缓存的运行状态变化')
 
     def prepare(self, evidence_path, evidence_sha, redis_name):
-        self.state = {'key':'mk-select-demo-next-'+uuid4().hex[:12], 'evidence':str(evidence_path),
+        self.state = {'previous_dir':str(self.previous_dir) if self.previous_dir else None, 'key':'mk-select-demo-next-'+uuid4().hex[:12], 'evidence':str(evidence_path),
             'evidence_sha256':evidence_sha, 'created_at':datetime.now(timezone.utc).isoformat(),
             'restore_helper_sha256':sha(Path(__file__).with_name('verify-backup-restore.py')),
-            'script_sha256':sha(__file__), 'prepare_contract_version':2, 'source_revision':SOURCE_REVISION, 'target_revision':TARGET_REVISION}
+            'script_sha256':sha(__file__), 'prepare_contract_version':2, 'source_revision':self.source_revision, 'target_revision':self.target_revision}
         self.store('PREPARING')
         self.verify_evidence(); self.helper_module()
         available = int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines() if line.startswith('MemAvailable:')))
@@ -374,10 +430,10 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         self.state.update(network=self.state['key']+'-net', postgres=self.state['key']+'-pg', redis=self.state['key']+'-redis',
             api=self.state['key']+'-api', web=self.state['key']+'-web', volume=self.state['key']+'-data')
         self.store('BACKUP')
-        self.step('导出本次0055新备份并核对原资料')
-        revision = self.docker('exec',PG,'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
-        require(revision == SOURCE_REVISION, '原实操库不是0055，不能套用此切换方案')
-        exporter = subprocess.Popen(['docker','exec','-i','-e','HOLD_SNAPSHOT=1',API,'python','-u','-c',self.helper.SNAPSHOT_CODE],
+        self.step('导出当前实操库新备份并核对原资料')
+        revision = self.docker('exec',self.old_pg,'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
+        require(revision == self.source_revision, '原实操库版本已变化，不能套用此切换方案')
+        exporter = subprocess.Popen(['docker','exec','-i','-e','HOLD_SNAPSHOT=1',self.old_api,'python','-u','-c',self.helper.SNAPSHOT_CODE],
             stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.log)
         try:
             require(select.select([exporter.stdout],[],[],60)[0], '新备份快照未就绪')
@@ -386,14 +442,14 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             require(datetime.fromisoformat(before['time_utc']) >= datetime.fromisoformat(self.state['created_at']), '不能采用本次开始前的快照')
             save(self.output/'source-fingerprints.private.json',before)
             with (self.output/'fresh-demo.dump').open('xb') as stream:
-                subprocess.run(['docker','exec',PG,'sh','-ec','exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --snapshot="$1"','sh',before['snapshot']],
+                subprocess.run(['docker','exec',self.old_pg,'sh','-ec','exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --snapshot="$1"','sh',before['snapshot']],
                     stdout=stream,stderr=self.log,check=True,timeout=180)
         finally:
             self.helper.stop_export(exporter)
         require(exporter.returncode == 0 and (self.output/'fresh-demo.dump').stat().st_size > 0, '新备份未完整结束')
         self.state['backup_sha256'] = sha(self.output/'fresh-demo.dump')
         self.equal(before,self.snapshot(source=True))
-        original_history = self.annual_history(self.state['original'][API]['Image'],NETWORK,self.output/'source.private.env')
+        original_history = self.annual_history(self.state['original'][self.old_api]['Image'],self.old_network,self.output/'source.private.env')
         password, redis_password = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         pg_values = {k:v for k,v in pg_env.items() if k.startswith('POSTGRES_') or k in ('TZ','PGTZ','LANG','LC_ALL')}
         pg_values['POSTGRES_PASSWORD'] = password
@@ -407,7 +463,7 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         candidate_file = self.envfile('candidate.private.env',candidate_env)
         self.docker('network','create','--internal','--label',LABEL+'='+self.state['key'],self.state['network'])
         self.docker('volume','create','--label',LABEL+'='+self.state['key'],self.state['volume'])
-        self.create(self.state['postgres'],self.state['original'][PG]['Image'],network=self.state['network'],env=pg_file,
+        self.create(self.state['postgres'],self.state['original'][self.old_pg]['Image'],network=self.state['network'],env=pg_file,
                     aliases=('candidate-db',),volume=self.state['volume'],memory='512m')
         for _ in range(45):
             try:
@@ -420,19 +476,37 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             subprocess.run(['docker','exec','-i',self.state['postgres'],'sh','-ec','exec pg_restore --exit-on-error --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
                 stdin=stream,stdout=self.log,stderr=self.log,check=True,timeout=180)
         self.equal(before,self.snapshot())
-        self.step('仅升级副本至0062，核对原资料和年度签名')
-        self.probe(self.state['api_image'], "import subprocess,json;subprocess.run(['alembic','upgrade','"+TARGET_REVISION+"'],check=True,stdout=subprocess.DEVNULL);print('{}')",
+        self.step('仅升级新副本，核对原资料和年度签名')
+        self.probe(self.state['api_image'], "import subprocess,json;subprocess.run(['alembic','upgrade','"+self.target_revision+"'],check=True,stdout=subprocess.DEVNULL);print('{}')",
             network=self.state['network'],env=candidate_file)
         revision = self.docker('exec',self.state['postgres'],'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
-        require(revision == TARGET_REVISION, '副本没有到0062')
+        require(revision == self.target_revision, '副本版本不符')
         after = self.snapshot(projected=True)
-        require(set(after['tables']) == set(before['tables']) | NEW_TABLES and not NEW_TABLES & set(before['tables']), '升级表范围不符')
-        require(all(after['tables'][name]['count'] == 0 for name in NEW_TABLES), '新增业务表应为空')
-        after['tables'] = {k:v for k,v in after['tables'].items() if k not in NEW_TABLES}
+        new_tables = set() if self.previous else NEW_TABLES
+        if self.previous:
+            before = dict(before)
+            for snap, expected in ((before,['regular','transfer']), (after,['regular','transfer','resign'])):
+                matches = [r for r in snap['constraints'] if r[0]=='personnel_approval_effect' and 'business_type' in r[2]]
+                require(len(matches)==1, '人事审批类型约束无法核对')
+                if snap is after:
+                    require(matches[0][1]=='ck_personnel_approval_effect_personnel_effect_kind', '新约束名称不符')
+                expression = self.helper.canonical_constraint(matches[0][2])
+                values = re.findall(r"'([^']*)'",expression)
+                structure = re.sub(r"'[^']*'",'?',expression)
+                structure = re.sub(r'::(?:character varying|text)(?:\[\])?', '',structure)
+                require(values==expected and re.sub(r'[\s()]+','',structure)==
+                    'CHECKbusiness_type=ANYARRAY['+','.join('?' for _ in expected)+']', '人事审批类型约束不符')
+                snap['constraints'] = [r for r in snap['constraints'] if r not in matches]
+        require(set(after['tables']) == set(before['tables']) | new_tables and not new_tables & set(before['tables']), '升级表范围不符')
+        require(all(after['tables'][name]['count'] == 0 for name in new_tables), '新增业务表应为空')
+        after['tables'] = {k:v for k,v in after['tables'].items() if k not in new_tables}
+        require(after['tables']['alembic_version']['columns'] == before['tables']['alembic_version']['columns'], '迁移标记字段不符')
         require(after['tables']['alembic_version']['count'] == before['tables']['alembic_version']['count'] == 1, '迁移记录不符')
         after['tables']['alembic_version'] = before['tables']['alembic_version']
         for section in ('constraints','indexes'):
-            after[section] = [row for row in after[section] if row[0] not in NEW_TABLES]
+            after[section] = [row for row in after[section] if row[0] not in new_tables]
+            if self.previous:
+                continue
             added = [row for row in after[section] if row[:2] == ['payroll_annual_plan','uq_annual_plan_employee_year_id']]
             require(len(added) == 1 and ('UNIQUE (employee_id, year, id)' in added[0][2] if section == 'constraints' else '(employee_id, year, id)' in added[0][2]), '新增年度计划归属约束不符')
             after[section] = [row for row in after[section] if row not in added]
@@ -449,7 +523,7 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
         self.store('READY_FOR_REVIEW')
 
     def check_original_proxies(self):
-        for name in PROXIES:
+        for name in self.old_entries:
             info, old = self.inspect(name), self.state['original'][name]
             require(info['Id'] == old['Id'] and info['HostConfig'] == old['HostConfig'] and info['Config'] == old['Config'], '原代理配置或端口变化')
             conf = self.docker('exec',name,'nginx','-T')
@@ -466,7 +540,7 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             if NETWORK not in info['NetworkSettings']['Networks']:
                 self.docker('network','connect','--alias',self.state[key],NETWORK,identity)
         proxies = self.state.setdefault('proxy_candidates',{})
-        for number, original_name in enumerate(PROXIES):
+        for number, original_name in enumerate(self.old_entries):
             old = self.state['original'][original_name]
             require(old['Config']['Entrypoint'] == ['/docker-entrypoint.sh']
                 and old['Config']['Cmd'] == ['nginx','-g','daemon off;'], '代理启动方式不是已核对版本')
@@ -475,7 +549,11 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
                 and all(r['Type']=='bind' and not r['RW'] for r in mounts.values()), '原代理挂载范围不同，须先核对')
             control = Path(mounts['/test-control']['Source']).resolve()
             config_source = Path(mounts['/etc/nginx/conf.d/default.conf']['Source']).resolve()
-            expected = DEMO/('nginx.conf' if original_name.endswith('-proxy') else 'nginx-direct-restricted.conf')
+            expected = DEMO/('nginx.conf' if number == 0 else 'nginx-direct-restricted.conf')
+            if self.previous:
+                spec = self.previous['proxy_candidates'][PROXIES[number]]
+                expected = self.previous_dir/('proxy-'+str(number)+'.private.conf')
+                require(sha(expected) == spec['file_sha256'], '上一版实操代理配置发生变化')
             require(control == DEMO/'control' and config_source == expected, '原代理文件不属于已核对的实操目录')
             conf = self.docker('exec',original_name,'nginx','-T').decode()
             paths = re.findall(r'^# configuration file (.+):$',conf,re.MULTILINE)
@@ -486,8 +564,8 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
             require(original_base == image_base, '原代理基础配置不同于原镜像，须先核对，不能猜测复制')
             raw = self.docker('exec',original_name,'cat','/etc/nginx/conf.d/default.conf')
             text = raw.decode()
-            text, api_count = re.subn(r'(?<![A-Za-z0-9_.-])(?:api|mk-select-demo-api):8000\b',self.state['api']+':8000',text)
-            text, web_count = re.subn(r'(?<![A-Za-z0-9_.-])(?:web|mk-select-demo-web):80\b',self.state['web']+':80',text)
+            text, api_count = re.subn(self.upstream_pattern('api',8000),self.state['api']+':8000',text)
+            text, web_count = re.subn(self.upstream_pattern('web',80),self.state['web']+':80',text)
             require(api_count > 0 and web_count > 0, '原代理上游不能按已核对方式替换')
             file = self.output/('proxy-'+str(number)+'.private.conf')
             if file.exists(): require(file.read_bytes() == text.encode(), '本次代理副本已变化')
@@ -544,7 +622,7 @@ walk('/build');process.stdout.write(JSON.stringify(a));"""
 
     def original_drained(self):
         self.step('等待原代理在途请求结束，再核对原库')
-        address = self.state['original'][API]['NetworkSettings']['Networks'][NETWORK]['IPAddress']
+        address = self.state['original'][self.old_api]['NetworkSettings']['Networks'][self.old_network]['IPAddress']
         code = """import asyncio,json
 from sqlalchemy import text
 from app.core.db import get_sessionmaker
@@ -555,7 +633,7 @@ async def main():
   print(json.dumps({'active':n}))
 asyncio.run(main())""".replace('ADDRESS',repr(address))
         for _ in range(15):
-            result = self.probe(self.state['original'][API]['Image'],code,network=NETWORK,env=self.output/'source.private.env')
+            result = self.probe(self.state['original'][self.old_api]['Image'],code,network=self.old_network,env=self.output/'source.private.env')
             if result['active'] == 0: return
             time.sleep(1)
         raise SwitchCheckError('原后台仍有在途数据库事务，入口已按原方案恢复，请稍后重新准备')
@@ -590,10 +668,10 @@ asyncio.run(main())""".replace('ADDRESS',repr(address))
         self.store('CUTOVER_STARTED')
         try:
             self.step('仅暂停原两个入口代理，原后台网页库和别名保持')
-            self.docker('stop',*PROXIES)
+            self.docker('stop',*self.old_entries)
             self.original_drained(); self.source_unchanged()
             self.step('用原地址端口启动新代理副本，原代理配置保持')
-            for name in PROXIES: self.start_proxy_copy(name)
+            for name in self.old_entries: self.start_proxy_copy(name)
             self.ready(self.state['api'],self.state['web']); self.external_ready()
             entry = self.run(['curl','-fsS','--max-time','5','http://127.0.0.1:18091/'])
             require(hashlib.sha256(entry).hexdigest() == self.state['artifact_files']['index.html'], '回环18091首页不是已测网页')
@@ -621,14 +699,14 @@ asyncio.run(main())""".replace('ADDRESS',repr(address))
                 require(current['tables'][name]['columns'] == table['columns'], '原库字段结构已变化')
             for section in ('constraints','indexes','database_properties'):
                 require(current[section] == baseline[section], '原库结构已变化，不能自动回退')
-            revision = self.docker('exec',PG,'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
-            require(revision == SOURCE_REVISION, '原库已不是0055，须人工核对')
+            revision = self.docker('exec',self.old_pg,'sh','-ec','exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT version_num FROM alembic_version"').decode().strip()
+            require(revision == self.source_revision, '原库版本已变化，须人工核对')
             self.state['rollback_original_data_equals_backup'] = current['tables'] == baseline['tables']
             for name, old in self.state['original'].items():
                 info = self.inspect(old['Id'])
                 require(info['Name'] == old['Name'] and info['Image'] == old['Image'] and info['Config'] == old['Config']
                     and info['HostConfig'] == old['HostConfig'] and info['NetworkSettings']['Networks'].keys() == old['NetworkSettings']['Networks'].keys(), '原容器或网络配置变化')
-            self.docker('start',*PROXIES)
+            self.docker('start',*self.old_entries)
             self.check_original_proxies(); self.external_ready()
             # 原后台网页从未停止；候选资料保留在原副本卷，不自动混回原库。
             self.docker('stop',*[self.state['candidate_ids'][k] for k in ('api','web','postgres','redis')])
@@ -662,7 +740,7 @@ asyncio.run(main())""".replace('ADDRESS',repr(address))
 
     def public_report(self):
         phase = self.state.get('phase','PREPARE_FAILED')
-        return {'status':phase,'scope':'ISOLATED_DEMO_18091_ONLY','target_revision':TARGET_REVISION,
+        return {'status':phase,'scope':'ISOLATED_DEMO_18091_ONLY','target_revision':self.target_revision,
             'api_image':self.state.get('api_image'),'web_image':self.state.get('web_image'),
             'backup_sha256':self.state.get('backup_sha256'),'api_tests_each_mode':self.state.get('api_tests_each_mode'),
             'web_tests':self.state.get('web_tests'),'original_containers_and_database_retained':True,
@@ -686,6 +764,7 @@ def main():
     parser.add_argument('--execute',action='store_true',help='审阅后由主负责人在服务器显式执行')
     parser.add_argument('--evidence',help='prepare必填：去敏候选输入JSON，含来源、镜像和实际专项报告')
     parser.add_argument('--evidence-sha256',help='prepare必填：独立核定的输入JSON摘要')
+    parser.add_argument('--previous-state',help='从已启用的0062实操库准备新版时，指定它的原发布目录')
     parser.add_argument('--source-redis',help='prepare必填：当前mk-select-demo-前缀Redis容器名，不能猜测')
     args = parser.parse_args()
     if not args.execute:
@@ -703,7 +782,8 @@ def main():
         require(output.is_dir() and (output/'state.private.json').is_file(), '没有可核对的实操切换记录')
     with (DEMO/'candidate-switch.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        switch = Switch(output)
+        require(args.action == 'prepare' or not args.previous_state, '继续原切换须沿用已登记的实操库')
+        switch = Switch(output, args.previous_state)
         try:
             if args.action == 'prepare': switch.prepare(evidence,args.evidence_sha256,args.source_redis)
             elif args.action == 'activate': switch.activate()
