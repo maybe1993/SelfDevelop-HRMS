@@ -1,0 +1,34 @@
+{
+  "status": "REPRODUCED",
+  "scope": "COURSE_AND_POLICY_CREATE_UNIQUE_WAIT_BASELINE",
+  "base_candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    2
+  ],
+  "cases": {
+    "tests/test_training_insurance_unique_waiting_access.py::test_no_foreign_key_create_rechecks_login_after_unique_wait[none-course_create]": "PASSED",
+    "tests/test_training_insurance_unique_waiting_access.py::test_no_foreign_key_create_rechecks_login_after_unique_wait[none-policy_create]": "PASSED",
+    "tests/test_training_insurance_unique_waiting_access.py::test_no_foreign_key_create_rechecks_login_after_unique_wait[permission-course_create]": "FAILED",
+    "tests/test_training_insurance_unique_waiting_access.py::test_no_foreign_key_create_rechecks_login_after_unique_wait[permission-policy_create]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_training_insurance_unique_waiting_access.py::test_no_foreign_key_create_rechecks_login_after_unique_wait[permission-course_create]",
+    "tests/test_training_insurance_unique_waiting_access.py::test_no_foreign_key_create_rechecks_login_after_unique_wait[permission-policy_create]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_training_insurance_unique_waiting_access.py": "f6582fe0c2e4b653b9d0337661969a5274000859b8321cf23088bbb0627d78a7"
+  },
+  "existing_source_count": 602,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "a86abb46c94e0153a9e78e12eacb331446bb4e534a6cc4dfd57c833aef1669b8"
+}
