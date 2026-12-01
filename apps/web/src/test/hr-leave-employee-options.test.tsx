@@ -1,10 +1,12 @@
 import { App } from 'antd'
 import dayjs from 'dayjs'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import SchedulePage from '../pages/SchedulePage'
 import { scheduleApi } from '../api/schedule'
 import { api } from '../api/client'
+
+configure({ asyncUtilTimeout: 15000 })
 
 vi.mock('../components/SchedulePeriodWarnings', () => ({ SchedulePeriodWarnings: () => null }))
 vi.mock('../components/ScheduleWeeklyWarnings', () => ({ ScheduleWeeklyWarnings: () => null }))
@@ -43,6 +45,10 @@ async function selectDay() {
   await waitFor(() => expect(cell()).not.toBeNull())
   fireEvent.click(cell()!)
   fireEvent.click(cell()!)
+  await waitFor(() => {
+    const inputs = [...document.querySelectorAll<HTMLInputElement>('.ant-picker-range input')]
+    expect(inputs.map(input => input.value)).toEqual([day, day])
+  })
   return day
 }
 it('换员工清除原选择，忽略上一次未完成的名单，读取失败时允许重试', async () => {

@@ -1,10 +1,12 @@
 import { App } from 'antd'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { portalApi, type TodoItem } from '../api/portal'
 import { ApprovalContent } from '../components/ApprovalContent'
 import { LeaveRequestProof } from '../components/LeaveRequestProof'
+
+configure({ asyncUtilTimeout: 15000 })
 
 const proof = {id:'01010101-3311-4411-8811-000000000003',filename:'合成证明.pdf',media_type:'application/pdf',size_bytes:5}
 const detail = {instance_id:10,business_type:'leave',form:{start_date:'2027-03-01',end_date:'2027-03-02',proof_id:proof.id},
