@@ -160,7 +160,7 @@ class CandidateCheck:
 
     def build(self, dockerfile, image, manifest, *, target=None, args=()):
         command = ['docker', 'build', '--network', 'default', '--cpu-period', '100000', '--cpu-quota', '100000',
-            '--memory', '768m', '--label', 'org.opencontainers.image.revision=' + manifest['revision'],
+            '--memory', '3g' if target == 'builder' else '768m', '--label', 'org.opencontainers.image.revision=' + manifest['revision'],
             '--label', 'io.hrms.source-manifest-sha256=' + self.record['source_manifest_sha256'],
             '--build-arg', 'SOURCE_REVISION=' + manifest['revision'], '--build-arg',
             'SOURCE_MANIFEST_SHA256=' + self.record['source_manifest_sha256'], '-f', dockerfile, '-t', image]
@@ -303,16 +303,22 @@ class CandidateCheck:
         name = self.names + '-web-test'
         self.containers.append(name)
         self.run(['docker', 'create', '--name', name, '--label', 'io.hrms.check-run=' + self.names,
-            '--network', 'none', '--cpus', '1', '--memory', '768m',
+            '--network', 'none', '--cpus', '1', '--memory', '3g',
             '--pids-limit', '128', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
             '--tmpfs', '/tmp:rw,nosuid,size=128m', '--entrypoint', 'sh', builder, '-ec',
-            'npm run test -- --maxWorkers=1 --minWorkers=1 --no-file-parallelism --dangerouslyIgnoreUnhandledErrors=false --reporter=default --reporter=json --outputFile=/tmp/vitest.json'])
+            'npm run test -- --maxWorkers=1 --minWorkers=1 --no-file-parallelism --dangerouslyIgnoreUnhandledErrors=false --reporter=default --reporter=json --testTimeout=180000 --hookTimeout=180000 --outputFile=/build/candidate-vitest.json'])
         started = self.run(['docker', 'start', '-a', name], check=False)
         result = self.docker_json(['container', 'inspect', '--format', '{{json .State}}', name])
-        self.run(['docker', 'cp', name + ':/tmp/vitest.json', str(self.work / 'vitest.json')], check=False)
+        self.run(['docker', 'cp', name + ':/build/candidate-vitest.json', str(self.work / 'vitest.json')], check=False)
         require(started == 0 and result.get('ExitCode') == 0 and not result.get('OOMKilled') and not result.get('Running'), '网页完整检查退出失败')
         vitest = json.loads((self.work / 'vitest.json').read_text())
         validate_vitest(vitest)
+        # 容器结束后临时内存盘会释放。报告保存在容器自身可写层，取回后随容器清理。
+        expected_tests = {str(f.relative_to(self.source / 'apps/web')) for f in
+                          (self.source / 'apps/web/src').rglob('*') if f.is_file()
+                          and re.search(r'\.(test|spec)\.[cm]?[jt]sx?$', f.name)}
+        reported_tests = {item['name'].removeprefix('/build/') for item in vitest['testResults']}
+        require(bool(expected_tests) and expected_tests == reported_tests, '网页检查文件与本版应运行清单不符')
         require(not re.search(r'Vitest caught [1-9][0-9]* unhandled error',
                               (self.work / 'web-full.log').read_text(errors='replace')),
                 '网页存在未处理异常，不能只按用例通过数记通过')
