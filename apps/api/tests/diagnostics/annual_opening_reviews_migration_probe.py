@@ -22,12 +22,20 @@ async def snapshot(engine):
     async with engine.connect() as db:
         tables = (await db.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename"))).all()
         quote = db.dialect.identifier_preparer.quote
+        columns = (await db.execute(text(
+            "SELECT table_name, column_name, data_type, udt_name, is_nullable, column_default, "
+            "character_maximum_length, numeric_precision, numeric_scale "
+            "FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name, ordinal_position"
+        ))).all()
+        fields = {}
+        for table_name, *definition in columns:
+            fields.setdefault(table_name, []).append(definition)
         result = {}
         for table in tables:
             if table == 'alembic_version':
                 continue
             raw = await db.scalar(text(f"SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text,'[]') FROM public.{quote(table)} t"))
-            result[table] = dict(rows=len(json.loads(raw)), sha256=hashlib.sha256(raw.encode()).hexdigest())
+            result[table] = dict(columns=fields[table], rows=len(json.loads(raw)), sha256=hashlib.sha256(raw.encode()).hexdigest())
         revision = await db.scalar(text('SELECT version_num FROM alembic_version'))
         return revision, result
 
@@ -44,7 +52,7 @@ async def check():
         if revision != OLD or TABLE in before:
             raise RuntimeError('升级前必须是0057且未建立核对表，不能把已升级库当作迁移验证')
         # 不输出原配置/凭据/原记录，迁移输出只在本进程内检查退出状态。
-        run = subprocess.run(['python', '-m', 'alembic', 'upgrade', NEW],
+        run = subprocess.run(['alembic', 'upgrade', NEW],
             cwd=Path(__file__).resolve().parents[2], text=True, capture_output=True, check=False)
         if run.returncode != 0:
             raise RuntimeError('隔离副本迁移未完成，请主负责人检查服务器原始记录')
