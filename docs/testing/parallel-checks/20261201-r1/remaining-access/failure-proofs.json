@@ -1,0 +1,132 @@
+{
+  "status": "REPRODUCED",
+  "source": "ORIGINAL_FAILED_TEST_LOG",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "failure_proofs": [
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "course_archive",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "course_delete",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "plan_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "plan_publish",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "plan_cancel",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "plan_delete",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "question_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "question_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "question_disable",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "paper_generate",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "paper_manual",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "paper_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "plan_paper_create",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "insurance_policy_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "insurance_rate_update",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "insurance_policy_delete",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "REMAINING_TRAINING_INSURANCE_WAIT_ACCESS",
+      "operation": "insurance_enrollment_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "AUTHORIZED_PLAN_PAPER_REPLACEMENT",
+      "status": 200,
+      "persisted_in_record": false,
+      "persisted_in_readback": false
+    }
+  ]
+}

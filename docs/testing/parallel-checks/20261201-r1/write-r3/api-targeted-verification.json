@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "scope": "PUBLISH_INSURANCE_FIX_AND_INTEGRATED_REFUND_ATTENDANCE_TARGETED_ONLY",
+  "candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    173,
+    173
+  ],
+  "files": [
+    "test_annual_recheck_followup.py",
+    "test_nonpayroll_summary_access.py",
+    "test_public_exempt_real_login.py",
+    "test_training_publish_insurance_waiting_access.py",
+    "test_hs01_extension.py",
+    "test_insurance_piecework_visibility.py",
+    "test_training_catalog_waiting_access.py",
+    "test_contract_waiting_access.py",
+    "test_training_write_access.py",
+    "test_attendance_cross_period_batch.py",
+    "test_public_exempt_cross_month.py",
+    "test_hs01_training.py",
+    "test_hs01_scope.py",
+    "test_role_field_visibility.py",
+    "test_hs02_sessions.py",
+    "test_annual_recheck_payroll.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 602,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "log_sha256": "c13decda8d00c8a6e1b576c5b73c4e08bc430e660de450ce04f5f20362b4d26f"
+}

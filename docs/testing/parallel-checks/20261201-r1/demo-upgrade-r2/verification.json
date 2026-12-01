@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "CURRENT_DEMO_BACKUP_COPY_UPGRADE_ONLY",
+  "api_image": "sha256:933a1e9eb9ba4335585f4890ebcf5cfad30d7cf4da8008cf942a5c5eb0a7724b",
+  "backup_sha256": "05161c4c713002a3333594d59b9de74de9ba77f8c695299a3b6b458207697404",
+  "backup_snapshot_time_utc": "2026-11-30T18:23:44.510684+00:00",
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "ports_published": false,
+  "not_safari_or_full_system_acceptance": true,
+  "source_revision": "0055_annual_balance_events",
+  "target_revision": "0056_annual_recovery",
+  "original_tables_checked": 109,
+  "original_rows_checked": 1054,
+  "original_fields_rows_constraints_indexes_preserved_except_migration_marker": true,
+  "role_and_account_fields_preserved": true,
+  "new_recovery_tables_empty": true,
+  "old_annual_history_and_signatures_verified": true,
+  "database_properties_preserved": true,
+  "private_key_not_exported": true,
+  "only_new_tables": [
+    "payroll_annual_recovery",
+    "payroll_annual_recovery_event"
+  ],
+  "full_host_acl_and_company_recovery_target_not_accepted": true,
+  "temporary_resources_cleaned": true
+}
