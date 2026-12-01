@@ -1,5 +1,4 @@
 import { useCurrentPage } from '../utils/use-current-page'
-import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceConfirm, useAttendanceAccess } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
 /**
@@ -84,7 +83,7 @@ export default function OvertimeRulePage({ user }: { user?: CurrentUser | null }
 function OvertimeRulePageContent() {
   const isCurrentPage = useCurrentPage()
   const access = useAttendanceAccess()
-  const canMaintain = access.can('write')
+  const canMaintain = access.can('overtimeManage')
   const [rows, setRows] = useState<OvertimeRuleRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -136,8 +135,17 @@ function OvertimeRulePageContent() {
   }, [canMaintain])
   useEffect(() => { void loadCandidates(); return () => { candidateSequence.current++ } }, [loadCandidates])
 
+  const currentRules = useRef({ rows, loading, error }); currentRules.current = { rows, loading, error }
+  const canManageRow = (row: OvertimeRuleRow) => canMaintain && !currentRules.current.loading && !currentRules.current.error
+    && currentRules.current.rows.some(x => x.id === row.id && x.can_manage === true)
+  useEffect(() => {
+    if (editing && !loading && (error || !rows.some(x => x.id === editing.id && x.can_manage === true))) {
+      setModalOpen(false); setEditing(null)
+    }
+  }, [editing, loading, error, rows])
+
   const openCreate = () => {
-    if (!candidatesReady) return
+    if (!canMaintain || !candidatesReady) return
     setEditing(null)
     form.resetFields()
     form.setFieldsValue({
@@ -160,7 +168,7 @@ function OvertimeRulePageContent() {
   }
 
   const openEdit = (r: OvertimeRuleRow) => {
-    if (!candidatesReady) return
+    if (!canManageRow(r) || !candidatesReady) return
     setEditing(r)
     form.resetFields()
     form.setFieldsValue({
@@ -175,10 +183,10 @@ function OvertimeRulePageContent() {
   }
 
   const submit = async () => {
-    if (!candidatesReady) return
+    if (!canMaintain || !candidatesReady || (editing && !canManageRow(editing))) return
     try {
       const v = { ...form.getFieldsValue(true), ...await form.validateFields() }
-      if (!isCurrentPage()) return
+      if (!isCurrentPage() || !canMaintain || !candidatesReady || (editing && !canManageRow(editing))) return
       setBusy(true)
       const body: import('../api/scheduling').OvertimeRuleWriteBody = {
         code: String(v.code),
@@ -239,11 +247,14 @@ function OvertimeRulePageContent() {
   }
 
   const disable = (r: OvertimeRuleRow) => {
+    if (!canManageRow(r)) return
+    const confirmedRows = currentRules.current.rows
     modal.confirm({
       title: `停用加班规则「${r.name}」？`,
-      content: '将保存为停用状态，保留原设置。目前加班规则尚未接入计算，不会自动按优先级切换其他规则。',
+      content: '将保存为停用状态，保留原设置。已另存的规则存档保持原样；不会自动切换其他规则。',
       okText: '停用', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
+        if (!isCurrentPage() || !canManageRow(r) || currentRules.current.rows !== confirmedRows) return
         try {
           await schedulingApi.disableOvertimeRule(r.id)
           toast.success('已停用')
@@ -252,10 +263,11 @@ function OvertimeRulePageContent() {
           toast.error(e instanceof Error ? e.message : '操作失败')
         }
       },
-    })
+    }, 'overtimeManage')
   }
 
   const enable = (r: OvertimeRuleRow) => {
+    if (!canManageRow(r)) return
     void schedulingApi.enableOvertimeRule(r.id).then((res) => {
       toast.success(res.message)
       return load()
@@ -307,15 +319,15 @@ function OvertimeRulePageContent() {
     { title: '状态', dataIndex: 'status', width: 75,
       render: (s: string) => (s === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
     { title: '操作', key: 'act', width: 140, fixed: 'right',
-      render: (_, r) => r.status === 'active' ? (
+      render: (_, r) => !canManageRow(r) ? null : r.status === 'active' ? (
         <Space size={0}>
-          <AttendanceWriteButton size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</AttendanceWriteButton>
-          <AttendanceWriteButton size="small" type="link" danger onClick={() => disable(r)}>停用</AttendanceWriteButton>
+          <AttendanceWriteButton operation="overtimeManage" size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</AttendanceWriteButton>
+          <AttendanceWriteButton operation="overtimeManage" size="small" type="link" danger onClick={() => disable(r)}>停用</AttendanceWriteButton>
         </Space>
       ) : (
         <Space size={0}>
-          <AttendanceWriteButton size="small" type="link" onClick={() => enable(r)}>启用</AttendanceWriteButton>
-          <AttendanceWriteButton size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</AttendanceWriteButton>
+          <AttendanceWriteButton operation="overtimeManage" size="small" type="link" onClick={() => enable(r)}>启用</AttendanceWriteButton>
+          <AttendanceWriteButton operation="overtimeManage" size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</AttendanceWriteButton>
         </Space>
       ) },
   ]
@@ -332,7 +344,7 @@ function OvertimeRulePageContent() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => { void load(); void loadCandidates() }}>刷新</Button>
-            <AttendanceWriteButton type="primary" icon={<PlusOutlined />} onClick={openCreate} disabled={!candidatesReady}>
+            <AttendanceWriteButton operation="overtimeManage" type="primary" icon={<PlusOutlined />} onClick={openCreate} disabled={!candidatesReady}>
               新增规则
             </AttendanceWriteButton>
           </Space>
@@ -358,11 +370,14 @@ function OvertimeRulePageContent() {
         )}
       </Card>
 
-      <CompanyAttendanceNotice>{candidatesReady && <RuleVersionPanel sources={rows} employees={employees} />}</CompanyAttendanceNotice>
+      {access.can('companyOvertimeManage') ? candidatesReady && <RuleVersionPanel sources={rows.filter(canManageRow)} employees={employees} /> : <Alert type="info" showIcon style={{ marginTop: 16 }}
+        message="公司加班规则存档由获授权的经办人维护"
+        description="保存规则存档、核对和启停还需全公司人员范围；启停另需考勤重算权限。当前规则仍按可查看、可管理的范围展示。" />}
 
       <AttendanceWriteModal
+        operation="overtimeManage"
         title={editing ? `修改规则：${editing.name}` : '新增加班规则'}
-        open={modalOpen}
+        open={modalOpen && (!editing || canManageRow(editing))}
         onOk={() => void submit()}
         onCancel={() => { setModalOpen(false); setEditing(null) }}
         confirmLoading={busy}
@@ -406,7 +421,7 @@ function OvertimeRulePageContent() {
                     <Row gutter={12}>
                       <Col span={6}>
                         <Form.Item name="scope_type" label="适用范围" extra="同一员工命中多条时：人员＞职位＞部门">
-                          <Select options={[
+                          <Select onChange={() => form.setFieldValue('scope_values', [])} options={[
                             { value: 'department', label: '按部门' },
                             { value: 'position', label: '按职位' },
                             { value: 'employee', label: '按员工' },
@@ -420,7 +435,7 @@ function OvertimeRulePageContent() {
                             const opts = st === 'employee' ? employees
                               : st === 'position' ? positions : departments
                             return (
-                              <Form.Item name="scope_values" label="范围对象（规则存档必须选择）">
+                              <Form.Item name="scope_values" label="范围对象（规则存档必须选择）" extra="未选择范围不代表全公司；另存规则存档前必须选择。" rules={access.can('companyOvertimeManage') ? [] : [{ required: true, type: 'array', min: 1, message: '请选择这条规则适用的员工、职位或直属部门' }]}>
                                 <Select
                                   mode="multiple" allowClear showSearch optionFilterProp="label"
                                   placeholder={st === 'employee' ? '选择员工' : st === 'position' ? '选择职位' : '选择直属部门（不含下级）'}

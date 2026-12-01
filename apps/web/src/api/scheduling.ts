@@ -228,6 +228,8 @@ interface LeaveTypeWriteBody {
 }
 
 export interface OvertimeRuleRow {
+  /** 服务器确认该账号可维护整条规则；缺少确认时只读。 */
+  can_manage?: boolean
   id: number
   code: string
   name: string

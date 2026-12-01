@@ -1,18 +1,20 @@
-import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
-import { AttendanceWriteButton, useAttendanceConfirm } from './AttendanceAccess'
-import { useCallback, useEffect, useState } from 'react'
+import { AttendanceWriteButton, useAttendanceConfirm, useAttendanceAccess } from './AttendanceAccess'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, Form, Input, Select, Space, Table } from 'antd'
 import dayjs from 'dayjs'
 import { api } from '../api/client'
 import { ErrorState } from './States'
+import { useCurrentPage } from '../utils/use-current-page'
 
-type Source = { id: number; name: string; status: string }
+type Source = { id: number; name: string; status: string; can_manage?: boolean }
 type Version = { id: number; name: string; version: number; effective_from: string; effective_to: string; scope_type: string; digest: string; consumer_state?: string; execution_event_id?: number }
 type Result = { selected: Version | null; message: string; basis: string; reason: string }
 const base = '/v1/attendance/rule-versions'
 const scopeNames: Record<string, string> = { employee: '人员', position: '职位', department: '直属部门' }
 
 function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; employees: { id: number; name: string }[] }) {
+  const isCurrentPage = useCurrentPage()
+  const currentSources = useRef(sources); currentSources.current = sources
   const [rows, setRows] = useState<Version[]>([])
   const [error, setError] = useState<unknown>(null)
   const [result, setResult] = useState<Result | null>(null)
@@ -38,7 +40,8 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
   const save = async () => {
     try {
       const v = await form.validateFields()
-      if (!source || source.id !== v.source_id) throw new Error('请重新选择规则并等待读取完成')
+      if (!isCurrentPage()) return
+      if (!source || source.id !== v.source_id || !currentSources.current.some(x => x.id === v.source_id && x.status === 'active' && x.can_manage === true)) throw new Error('请重新选择规则并等待读取完成')
       setBusy(true)
       await api.post(base, { ...v, expected_digest: source.digest })
       message.success('规则存档已保存；尚未参与实际计算')
@@ -51,6 +54,7 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
     setResult(null)
     try {
       const v = await previewForm.validateFields()
+      if (!isCurrentPage()) return
       setResult(await api.post<Result>(`${base}/preview`, v))
     } catch (e) { if (e instanceof Error) message.error(e.message) }
   }
@@ -65,7 +69,7 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
         message.success('状态已保存，请核对待更新考勤'); setResult(null); await load()
       } catch (e) { message.error(e instanceof Error ? e.message : '操作失败'); throw e }
     },
-  }, 'calculate')
+  }, 'companyOvertimeCalculate')
   const dateRules = [{ required: true, message: '请填写日期' }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]
   return <Card title="规则版本核对" style={{ marginTop: 20 }}>
     <Alert type="info" showIcon message="先保存明确的版本，再核对某位员工会选用哪一条。"
@@ -74,18 +78,18 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
     {error ? <ErrorState error={error} onRetry={load} /> : <>
       <Form form={form} layout="inline" initialValues={{ effective_from: dayjs().format('YYYY-MM-DD'), effective_to: dayjs().endOf('year').format('YYYY-MM-DD') }} style={{ marginTop: 16 }}>
         <Form.Item name="source_id" label="原规则" rules={[{ required: true, message: '请选择原规则' }]}>
-          <Select aria-label="原规则" style={{ width: 220 }} options={sources.filter(x => x.status === 'active').map(x => ({ value: x.id, label: x.name }))} onChange={id => void selectSource(id)} />
+          <Select aria-label="原规则" style={{ width: 220 }} options={sources.filter(x => x.status === 'active' && x.can_manage === true).map(x => ({ value: x.id, label: x.name }))} onChange={id => void selectSource(id)} />
         </Form.Item>
         <Form.Item name="effective_from" label="开始日期" rules={dateRules}><Input aria-label="版本开始日期" style={{ width: 140 }} /></Form.Item>
         <Form.Item name="effective_to" label="结束日期" rules={dateRules}><Input aria-label="版本结束日期" style={{ width: 140 }} /></Form.Item>
-        <AttendanceWriteButton disabled={!source} loading={busy} onClick={() => void save()}>保存规则存档</AttendanceWriteButton>
+        <AttendanceWriteButton operation="companyOvertimeManage" disabled={!source} loading={busy} onClick={() => void save()}>保存规则存档</AttendanceWriteButton>
       </Form>
       <Table rowKey="id" size="small" style={{ marginTop: 16 }} dataSource={rows} pagination={{ pageSize: 10 }}
         columns={[{ title: '名称', dataIndex: 'name' }, { title: '版本', dataIndex: 'version' },
           { title: '范围层级', dataIndex: 'scope_type', render: (v: string) => scopeNames[v] ?? '待核对' },
           { title: '开始日期', dataIndex: 'effective_from' }, { title: '结束日期', dataIndex: 'effective_to' },
           { title: '计算状态', render: (_, r) => r.consumer_state === 'enabled' ? '已用于主动重算' : r.consumer_state === 'stopped' ? '已暂停，阻止重算' : '仅核对' },
-          { title: '操作', render: (_, r) => <AttendanceWriteButton operation="calculate" onClick={() => changeExecution(r, r.consumer_state === 'enabled' ? 'stopped' : 'enabled')}>{r.consumer_state === 'enabled' ? '暂停此版本' : '用于重算'}</AttendanceWriteButton> }]} />
+          { title: '操作', render: (_, r) => <AttendanceWriteButton operation="companyOvertimeCalculate" onClick={() => changeExecution(r, r.consumer_state === 'enabled' ? 'stopped' : 'enabled')}>{r.consumer_state === 'enabled' ? '暂停此版本' : '用于重算'}</AttendanceWriteButton> }]} />
       <Form form={previewForm} layout="inline" initialValues={{ work_date: dayjs().format('YYYY-MM-DD'), rule_type: 'workday' }}>
         <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
           <Select aria-label="核对员工" showSearch optionFilterProp="label" style={{ width: 220 }} options={employees.map(x => ({ value: x.id, label: x.name }))} />
@@ -101,4 +105,7 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
   </Card>
 }
 
-export const RuleVersionPanel = withCompanyAttendanceScope(RuleVersionPanelContent)
+export function RuleVersionPanel(props: Parameters<typeof RuleVersionPanelContent>[0]) {
+  const access = useAttendanceAccess()
+  return access.can('companyOvertimeManage') ? <RuleVersionPanelContent {...props} /> : null
+}
