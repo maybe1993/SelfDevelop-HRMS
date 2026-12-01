@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "INSURANCE_HR_SEPARATE_BASES",
+  "candidate": "parallel-payroll-web-973a3ef-20261201-insurance-preview-r1",
+  "completed_files": {
+    "src/test/insurance-display.test.tsx": 4
+  },
+  "total_tests": 4,
+  "builder_image": "sha256:2f1e483c093af3894cd0db604e1fe1014990ab9444ab130cb33bd7e7f651780c",
+  "runtime_image": "sha256:63b3e3ea5231d279eff54f401ba5964f3be0ee1b13f139eebb404b9bf4a88dd9",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-Dq6j3xr3.js": "edb632d657503ca4d6c80787e8999c0b94aec2eebdd1de77862b44f91f0db85a",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "b63a14e3988f417e2d0832463295124b1df9eb77acb1e32ff92165f78233727b"
+  },
+  "source_files": 804,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

@@ -1,0 +1,62 @@
+{
+  "status": "PASS",
+  "scope": "FINANCIAL_AND_INSURANCE_CONFIGURED_ROLE_READ",
+  "candidate": "parallel-payroll-check-2cb59da-20261201-insurance-picker-and-payroll-r1",
+  "image": "sha256:1046cc4b34efab148897222ab1ed146855c340125804b49a46e1837c4fffb953",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    13,
+    13
+  ],
+  "files": [
+    "test_employee_insurance_self_read.py",
+    "test_insurance_piecework_visibility.py",
+    "test_financial_read_real_role_matrix.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 804,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "2cb59da7e151903b19dc102bc3eefe28cf0198fa",
+  "log_sha256": "a606d4d49023b0605730fabb57966a78f3955a7d8df5adb0d8481ee34697be2f"
+}

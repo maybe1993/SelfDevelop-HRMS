@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "INSURANCE_MONTHLY_HR_EMPLOYEE_AND_PAYROLL_VIEWS",
+  "candidate": "parallel-payroll-web-c01baf0-20261201-insurance-ui-final-r3",
+  "completed_files": {
+    "src/test/annual-salary-review.test.tsx": 9,
+    "src/test/insurance-monthly-changes.test.tsx": 5,
+    "src/test/employee-insurance-view.test.tsx": 3,
+    "src/test/portal-permission.test.tsx": 5
+  },
+  "total_tests": 22,
+  "builder_image": "sha256:7e5e664c899ac1e43e107ddfeb3303df1004c6bb4a9ee76d063dbd59a65d5ea1",
+  "runtime_image": "sha256:f826a6ce2dd7140dafa18d85d5bd60436bd5eb8a73b05dae3633c4c01c545d8f",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-CxwfLgsq.js": "b807079a4b6f392f434290b67a003a823b02d5e877f30a2e2a8edc2e3ffc7295",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "8ca7c9b439dc6aad9ef57ee0a0bb054dac30dce679888f41fd3615134271d45d"
+  },
+  "source_files": 804,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
