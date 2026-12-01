@@ -321,6 +321,8 @@ from app.api.annual_payments import router as annual_payments_router
 app.include_router(annual_payments_router)
 from app.api.annual_opening_sources import router as annual_opening_sources_router
 app.include_router(annual_opening_sources_router)
+from app.api.annual_opening_reviews import router as annual_opening_reviews_router
+app.include_router(annual_opening_reviews_router)
 from app.api.annual_balances import router as annual_balances_router
 app.include_router(annual_balances_router)
 
