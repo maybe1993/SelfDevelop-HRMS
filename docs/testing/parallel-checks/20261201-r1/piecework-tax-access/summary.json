@@ -1,0 +1,55 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PIECEWORK_AND_PAYROLL_TAX_FOUR_WRITES_REAL_INSERT_WAIT_BASELINE",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    4
+  ],
+  "cases": {
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-none]": "PASSED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-permission]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-display]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-scope]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_review-none]": "PASSED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_review-permission]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_review-display]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_review-scope]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_input-none]": "PASSED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_input-permission]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_input-display]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_input-scope]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_policy-none]": "PASSED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_policy-permission]": "FAILED",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_policy-display]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-permission]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-display]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-scope]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_review-permission]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_review-display]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_review-scope]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_input-permission]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_input-display]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_input-scope]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_policy-permission]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[tax_policy-display]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_piecework_tax_waiting_access.py": "d39cd8f33a6a3459d23e93fd6a95fd35bc71cec15642ce7c0b3b887aaf97f9c8"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "20682dd7ce26cde075106f187de841b6e2c284a8481169a8671fdffe88953e30"
+}

@@ -1,0 +1,51 @@
+{
+  "status": "REPRODUCED",
+  "scope": "EMPLOYEE_LEAVE_CREATE_APPROVE_WITHDRAW_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 3,
+  "authorization_failures": 3,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "actual_status": 201,
+      "all_source_unchanged": false,
+      "blocker_pid": 110,
+      "business_changed": true,
+      "change": "logout",
+      "expected_status": 401,
+      "operation": "create",
+      "original_cookie_invalidated_before_release": true,
+      "real_business_wait_observed": true,
+      "requester_pid": 112,
+      "same_request_waited_after_action": true
+    },
+    {
+      "actual_status": 200,
+      "all_source_unchanged": false,
+      "blocker_pid": 154,
+      "business_changed": true,
+      "change": "logout",
+      "expected_status": 401,
+      "operation": "approve",
+      "original_cookie_invalidated_before_release": true,
+      "real_business_wait_observed": true,
+      "requester_pid": 156,
+      "same_request_waited_after_action": true
+    },
+    {
+      "actual_status": 200,
+      "all_source_unchanged": false,
+      "blocker_pid": 197,
+      "business_changed": true,
+      "change": "logout",
+      "expected_status": 401,
+      "operation": "withdraw",
+      "original_cookie_invalidated_before_release": true,
+      "real_business_wait_observed": true,
+      "requester_pid": 199,
+      "same_request_waited_after_action": true
+    }
+  ],
+  "application_and_627_sources_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "271f8a2b6894b414dc00a030afaa7571008041b4b1860708d6da3516aeb00eda"
+}

@@ -1,0 +1,42 @@
+{
+  "status": "REPRODUCED",
+  "scope": "BROWSER_PUNCH_IMPORT_FIVE_REAL_INPUT_GATE_WAIT_CASES_ONLY_EXTERNAL_HMAC_UNCHANGED",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    1
+  ],
+  "cases": {
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[none]": "PASSED",
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[permission]": "FAILED",
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[scope]": "FAILED",
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[disabled]": "FAILED",
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[logout]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[permission]",
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[scope]",
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[disabled]",
+    "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[logout]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_browser_punch_import_waiting_access.py"
+  ],
+  "new_test_fingerprints": {
+    "test_browser_punch_import_waiting_access.py": "70ec6517874f9d7588c3fb965ea6b6d34f7c4f0e0b190f51a1df020cddaf6e98",
+    "test_day_period_waiting_access.py": "2162efcfaec4a07f7b1a796a8b345a4a676c2367533c4c32577b15831e022226"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "4ad1bb955e1128cc887b4b97e804904e5096531be318d730545b2b80c355ec70"
+}

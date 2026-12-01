@@ -1,0 +1,50 @@
+{
+  "status": "REPRODUCED",
+  "scope": "CORE_LOGIN_AFTER_ACTOR_USER_WAIT_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 2,
+  "authorization_failures": 2,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "LOGIN_ACTOR_USER_WAIT_LOGOUT",
+      "operation": "profile",
+      "change": "logout",
+      "stage": "authentication_actor_user_for_update",
+      "holder_pid": 177,
+      "requester_pid": 179,
+      "actual_actor_user_wait": true,
+      "same_request_waited_after_action": true,
+      "original_cookie_status_before_release": 401,
+      "original_cookie_invalidated_before_release": true,
+      "status": 200,
+      "expected_status": 401,
+      "all_sources_unchanged": false,
+      "business_changed": true,
+      "all_users_unchanged": true,
+      "actor_binding_unchanged": true,
+      "session_version_unchanged": true
+    },
+    {
+      "proof": "LOGIN_ACTOR_USER_WAIT_LOGOUT",
+      "operation": "annual_plan",
+      "change": "logout",
+      "stage": "authentication_actor_user_for_update",
+      "holder_pid": 289,
+      "requester_pid": 291,
+      "actual_actor_user_wait": true,
+      "same_request_waited_after_action": true,
+      "original_cookie_status_before_release": 401,
+      "original_cookie_invalidated_before_release": true,
+      "status": 201,
+      "expected_status": 401,
+      "all_sources_unchanged": false,
+      "business_changed": true,
+      "all_users_unchanged": true,
+      "actor_binding_unchanged": true,
+      "session_version_unchanged": true
+    }
+  ],
+  "application_and_633_sources_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "2968417f2fef73d60034b063eb7b3f73611ed9c52e535404c506598647912882"
+}

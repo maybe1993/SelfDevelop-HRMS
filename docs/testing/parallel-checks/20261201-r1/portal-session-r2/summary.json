@@ -1,0 +1,42 @@
+{
+  "status": "REPRODUCED",
+  "scope": "EMPLOYEE_LEAVE_CREATE_APPROVE_WITHDRAW_REAL_WAIT_LOGOUT_BASELINE",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    3
+  ],
+  "cases": {
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[create-none]": "PASSED",
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[create-logout]": "FAILED",
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[approve-none]": "PASSED",
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[approve-logout]": "FAILED",
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[withdraw-none]": "PASSED",
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[withdraw-logout]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[create-logout]",
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[approve-logout]",
+    "tests/test_portal_leave_waiting_sessions.py::test_portal_leave_rechecks_original_login_after_business_wait[withdraw-logout]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_portal_leave_waiting_sessions.py"
+  ],
+  "new_test_fingerprints": {
+    "test_portal_leave_waiting_sessions.py": "178b656c49fc19a0b1e6f943cda69bff1e35c667f58b6b28248f9599d3fe51a7",
+    "test_leave_management_waiting_access.py": "4215cca7cf22c72b59d6aff46971e79fe4e7de324bbd9561732448e1576038ed"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "271f8a2b6894b414dc00a030afaa7571008041b4b1860708d6da3516aeb00eda"
+}

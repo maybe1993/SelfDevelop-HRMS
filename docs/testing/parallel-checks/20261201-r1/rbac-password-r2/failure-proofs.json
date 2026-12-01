@@ -1,0 +1,26 @@
+{
+  "status": "REPRODUCED",
+  "scope": "RBAC_ROLE_ROW_PASSWORD_TEST_PREPARATION_ONLY_CORRECTION",
+  "original_four_case_run_not_rewritten": true,
+  "preparation_change": "verify_password argument order only",
+  "tests_executed": 1,
+  "authorization_failures": 1,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "actual_status": 200,
+      "blocker_pid": 90,
+      "boundary": "role_row",
+      "change": "password",
+      "expected_status": 401,
+      "only_authorized_changes": false,
+      "original_cookie_invalidated_before_release": true,
+      "real_blocker_observed": true,
+      "requester_pid": 92,
+      "same_request_still_waited_after_action": true
+    }
+  ],
+  "application_and_627_sources_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "62fc187258d7e0ca3a5d188cb62bd59b38095684a5ddce29d38417d912fafa9f"
+}

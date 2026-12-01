@@ -1,0 +1,66 @@
+{
+  "scope": "SANITIZED_DIAGNOSTIC_PROOFS_ONLY",
+  "proofs": [
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC",
+      "change": "none",
+      "diagnostic_only": true,
+      "operation": "piece_batch",
+      "source_table": "payroll_piecework_version",
+      "account_table": "app_user",
+      "holder_pid": 131,
+      "batch_pid": 133,
+      "role_pid": null,
+      "actual_source_insert_wait": true,
+      "source_transaction_edge": true,
+      "batch_user_table_row_share": true,
+      "actor_update_nowait_blocked": true,
+      "created_by_model_fk_verified": true,
+      "role_chain_observed": false,
+      "role_change_completed": false,
+      "original_permission_assertion_evaluated": false
+    },
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC_CLEANUP",
+      "change": "none",
+      "diagnostic_only": true,
+      "role_cancelled_before_source_release": false,
+      "all_accounts_unchanged": true,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "old_piecework_sources_unchanged": true,
+      "original_permission_assertion_evaluated": false
+    },
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC",
+      "change": "permission",
+      "diagnostic_only": true,
+      "operation": "piece_batch",
+      "source_table": "payroll_piecework_version",
+      "account_table": "app_user",
+      "holder_pid": 191,
+      "batch_pid": 193,
+      "role_pid": 201,
+      "actual_source_insert_wait": true,
+      "source_transaction_edge": true,
+      "batch_user_table_row_share": true,
+      "actor_update_nowait_blocked": true,
+      "created_by_model_fk_verified": true,
+      "role_chain_observed": true,
+      "role_change_completed": false,
+      "original_permission_assertion_evaluated": false
+    },
+    {
+      "proof": "PIECEWORK_RBAC_WAIT_CHAIN_DIAGNOSTIC_CLEANUP",
+      "change": "permission",
+      "diagnostic_only": true,
+      "role_cancelled_before_source_release": true,
+      "all_accounts_unchanged": true,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "old_piecework_sources_unchanged": true,
+      "original_permission_assertion_evaluated": false
+    }
+  ],
+  "log_sha256": "aa7ec9c0204ba4856eecd741a46ff0ef9e4e14d197619f8480a3abaccfb1e410"
+}

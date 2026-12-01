@@ -1,3 +1,18 @@
+# 本轮接续：原工资专项收齐，新权限修复在服务器验证
+
+公开原件清单扩至[archive-manifest-r24.json](archive-manifest-r24.json)，共156份，之前全部原件及失败不改。
+
+| 本轮结果 | 证据及限制 |
+| --- | --- |
+| R13两设置各579项 | [专项](leave-overtime-r13/api-targeted-verification.json)，只属于631份来源的请假及加班整合 |
+| R16两设置各334项 | [专项](rbac-day-r16/api-targeted-verification.json)，只属于644份来源的角色及日归属/锁定整合 |
+| R15两设置各896项 | [专项](payroll-r15/api-targeted-verification.json)，只属于633份来源54文件，不是最新完整 |
+| R11网页80文件740项 | [完整](copy-web-r11-full/web-full-verification.json)，原测试退出0；仅补核对及缺失总报告，无重跑，仍只属于623份来源 |
+| R17第一设置272通过、3项超时 | [原失败](auth-piece-portal-r17/failure-summary.json)，三项尚未执行到最终保存断言，另一设置未跑 |
+| 原R17等待链诊断 | [限定结论](piecework-rbac-diagnostic-r1/diagnostic-review.json)、[人工清理](piecework-rbac-diagnostic-r1/cleanup-intervention.json)、[原汇总](piecework-rbac-diagnostic-r1/summary.json)及[去敏证明](piecework-rbac-diagnostic-r1/failure-proofs.json)必须一起看。真实链已观察，但数据库事务需人工清理；原汇总PASS不证明自动清理或原权限断言通过 |
+
+R18同657份来源的后台5文件及网页7文件已启动，尚无本节确认终态；最终整合完整、统一Safari、正式发布及公司业务对账未完成。旧文中的“运行中”是当时记录，以本接续及对应实际报告区分，不能把不同来源拼为完整通过。
+
 # 最新进展：设置专项通过，工资和考勤整合继续
 
 已确认的结果与原失败分别保存在下方，不把不同版本拼成最终通过。公开原件清单扩至[archive-manifest-r20.json](archive-manifest-r20.json)，共112份；R15至R19及原件全部保留。

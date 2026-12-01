@@ -1,0 +1,64 @@
+{
+  "status": "REPRODUCED",
+  "scope": "SCHEDULE_TEN_NAMED_WRITES_REAL_INPUT_GATE_BASELINE",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    10
+  ],
+  "cases": {
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-calendar_create]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-calendar_action]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-edit_create]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-edit_action]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-overlap_create]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-overlap_action]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-week_create]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-week_action]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-period_create]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[none-period_action]": "PASSED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-calendar_create]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-calendar_action]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-edit_create]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-edit_action]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-overlap_create]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-overlap_action]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-week_create]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-week_action]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-period_create]": "FAILED",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-period_action]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-calendar_create]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-calendar_action]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-edit_create]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-edit_action]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-overlap_create]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-overlap_action]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-week_create]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-week_action]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-period_create]",
+    "tests/test_schedule_named_versions_waiting_access.py::test_schedule_named_versions_recheck_real_actor_after_input_wait[permission-period_action]"
+  ],
+  "error_cases": [],
+  "selected_test_files": [
+    "test_schedule_named_versions_waiting_access.py"
+  ],
+  "new_test_fingerprints": {
+    "test_schedule_named_versions_waiting_access.py": "30d2e737661da31db3a49d6179291bc37f0f93a830eeb72d22a2bb2fd0aa9378",
+    "named_version_waiting_helpers.py": "ed3c0c35705b479687722589e2865bf3f4aea0a1817fcc000b256a29cc6b5031",
+    "test_day_period_waiting_access.py": "2162efcfaec4a07f7b1a796a8b345a4a676c2367533c4c32577b15831e022226"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "cb6a7b7e4366e486880413096d9161587e17e54aa0dacd3e3d5f2e7df0f0a6dc"
+}

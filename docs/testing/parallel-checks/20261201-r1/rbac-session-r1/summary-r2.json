@@ -1,0 +1,37 @@
+{
+  "status": "REPRODUCED_WITH_SEPARATE_PREPARATION_FAILURE",
+  "scope": "REAL_RBAC_ROLE_ROW_PASSWORD_AND_GLOBAL_GATE_LOGOUT_SESSION_BASELINE",
+  "base_candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    2
+  ],
+  "cases": {},
+  "failed_cases": [
+    "tests/test_rbac_waiting_session_boundaries.py::test_role_write_uses_valid_session_after_real_wait[role-row-password-change]",
+    "tests/test_rbac_waiting_session_boundaries.py::test_role_write_uses_valid_session_after_real_wait[global-gate-logout]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_rbac_waiting_session_boundaries.py": "0c31a9d358ef55b69261c9e79a30115fbbef9e06a1043df4533ed70f7a2c2753"
+  },
+  "existing_source_count": 627,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "3ddd0a6befba52b32f01a51c536a04de1156301541e9df198416da69974dc684",
+  "classification_only": true,
+  "no_test_rerun": true,
+  "original_summary_sha256": "09633284bd7bf07c3c958bf53b55cdc81d86876d2580b1d0be45cf939f26b94c",
+  "normal_controls_passed": 2,
+  "authorization_failures": 1,
+  "preparation_assertion_failures": 1,
+  "reason": "Inline proof output not recognized by original parser; password verification argument order failed before its business assertion"
+}

@@ -1,0 +1,12 @@
+{
+  "status": "PREPARATION_FAILED",
+  "stage": "overlay_dependency_file_transfer",
+  "tests_executed": 0,
+  "business_assertions_executed": 0,
+  "application_unchanged": true,
+  "missing_dependency": "test_leave_management_waiting_access.py",
+  "input_sha256": "ccb6c1764ca7388275f7d192558ac9893816bf59db205f42d5b6391c14281302",
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true
+}

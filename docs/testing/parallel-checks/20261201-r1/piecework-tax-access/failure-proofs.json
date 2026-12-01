@@ -1,0 +1,214 @@
+{
+  "status": "REPRODUCED",
+  "scope": "PIECEWORK_AND_TAX_SANITIZED_INSERT_WAIT_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 4,
+  "authorization_failures": 11,
+  "setup_errors": 0,
+  "source_fk_wait_failures": 9,
+  "maintenance_table_wait_failures": 2,
+  "proofs": [
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "piece_batch",
+      "change": "permission",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 2,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "piece_batch",
+      "change": "display",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 2,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "piece_batch",
+      "change": "scope",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 2,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "piece_review",
+      "change": "permission",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 200,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 1,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "piece_review",
+      "change": "display",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 200,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 1,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "piece_review",
+      "change": "scope",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 200,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 1,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "tax_input",
+      "change": "permission",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 1,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "tax_input",
+      "change": "display",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 1,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "tax_input",
+      "change": "scope",
+      "stage": "source_foreign_key_row_wait",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 1,
+        "payroll_tax_policy": 0
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "tax_policy",
+      "change": "permission",
+      "stage": "database_maintenance_table_share",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 1
+      }
+    },
+    {
+      "proof": "PIECEWORK_TAX_ACTUAL_INSERT_WAIT",
+      "operation": "tax_policy",
+      "change": "display",
+      "stage": "database_maintenance_table_share",
+      "actual_insert_wait": true,
+      "status": 201,
+      "business_unchanged": false,
+      "old_wages_unchanged": true,
+      "existing_tax_sources_unchanged": true,
+      "protected_reviewed_locked_piecework_unchanged": true,
+      "added_records": {
+        "payroll_piecework_version": 0,
+        "payroll_piecework_review": 0,
+        "payroll_tax_input": 0,
+        "payroll_tax_policy": 1
+      }
+    }
+  ],
+  "application_and_627_sources_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "20682dd7ce26cde075106f187de841b6e2c284a8481169a8671fdffe88953e30"
+}

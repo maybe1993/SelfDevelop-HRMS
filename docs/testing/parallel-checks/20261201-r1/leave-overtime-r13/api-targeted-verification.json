@@ -1,0 +1,70 @@
+{
+  "status": "PASS",
+  "scope": "LEAVE_QUOTA_OVERTIME_WRITE_ACCESS_AND_RELATED_INTEGRATED_TARGETED_ONLY",
+  "candidate": "parallel-leave-overtime-cba4bc8-20261201-r13",
+  "image": "sha256:41ce2a39126e06b417dab056c281fda4b9032d693b4998fedaf7255966c5d7d0",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    579,
+    579
+  ],
+  "files": [
+    "test_trusted_attendance_client.py",
+    "test_trusted_attendance_p2_client.py",
+    "test_trusted_attendance_cancellations.py",
+    "test_trusted_attendance_six_settings.py",
+    "test_trusted_attendance_nine_settings.py",
+    "test_trusted_attendance_four_settings.py",
+    "test_attendance_settings_shift_waiting_access.py",
+    "test_remaining_attendance_settings_waiting_access.py",
+    "test_last_thirteen_settings_waiting_access.py",
+    "test_last_four_settings_maintenance_waiting_access.py",
+    "test_last_thirteen_settings_roles.py",
+    "test_attendance_waiting_access.py",
+    "test_attendance_cancellation_waiting_access.py",
+    "test_training_actor_department_waiting_access.py",
+    "test_left_employee_historical_recalculation.py",
+    "test_left_employee_calendar_boundaries.py",
+    "test_trusted_attendance_leave_overtime.py",
+    "test_leave_management_waiting_access.py",
+    "test_overtime_rules_waiting_access.py",
+    "test_leave_usage.py",
+    "test_quota_review.py",
+    "test_leave_record_actions.py",
+    "test_overtime_intervals.py",
+    "test_rule_versions.py",
+    "test_overtime_execution.py",
+    "test_overtime_cap.py",
+    "test_hs01_scope.py",
+    "test_hs01_extension.py",
+    "test_role_system.py",
+    "test_payroll_field_visibility.py",
+    "test_approval_completion.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 631,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "new_payroll_write_fix_not_in_this_candidate": true,
+  "log_sha256": "eef8cfe8a227b904d0e0ada894854ad47af9558a3718d5cf92d2d9cdc28ffa65"
+}

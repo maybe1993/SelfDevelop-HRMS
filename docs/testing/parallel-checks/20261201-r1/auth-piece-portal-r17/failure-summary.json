@@ -1,0 +1,39 @@
+{
+  "status": "PREPARATION_LIMITATIONS",
+  "scope": "R17_TARGETED_FIRST_MODE_FAILED_BEFORE_THREE_BATCH_BUSINESS_ASSERTIONS",
+  "candidate": "parallel-auth-piece-portal-679d234-20261201-r17",
+  "image": "sha256:57694059354eb1746dd3506f85730d0d0ad85fb834c6f6e21b66ea3186727fb2",
+  "source_files": 648,
+  "actual_test_exit": 1,
+  "passed": 272,
+  "failed": 3,
+  "pytest_setup_errors": 0,
+  "failed_cases": [
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-permission]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-display]",
+    "tests/test_piecework_tax_waiting_access.py::test_piecework_tax_recheck_after_actual_insert_wait[piece_batch-scope]"
+  ],
+  "failure_source_locations": [
+    [
+      "tests/test_piecework_tax_waiting_access.py",
+      "314",
+      "AssertionError"
+    ],
+    [
+      "tests/test_piecework_tax_waiting_access.py",
+      "314",
+      "AssertionError"
+    ],
+    [
+      "tests/test_piecework_tax_waiting_access.py",
+      "314",
+      "AssertionError"
+    ]
+  ],
+  "failed_case_stage": "waiting_for_normal_administrator_role_change_to_finish",
+  "final_batch_business_assertions_reached": false,
+  "other_mode_executed": false,
+  "source_fingerprints_unchanged": true,
+  "log_sha256": "9a8e557a02ee5983bf4cf88bd3f5e07642ceaf1b7858b92a3031e4e35c42b7e2",
+  "no_raw_log_or_personal_data_exported": true
+}
