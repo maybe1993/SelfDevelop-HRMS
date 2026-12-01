@@ -256,7 +256,7 @@ async def list_punch_methods(db: DbSession, principal: CurrentPrincipal) -> list
 
 @router.post("/punch-methods", status_code=201)
 async def create_punch_method(
-    payload: PunchMethodIn, db: DbSession, principal: CurrentPrincipal,
+    payload: PunchMethodIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     row = PunchMethod(
@@ -269,6 +269,7 @@ async def create_punch_method(
         is_default=payload.is_default, enabled=payload.enabled,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal)
     await db.commit()
     return {"id": row.id, "message": f"打卡方式「{row.name}」已创建。"}
 
@@ -723,7 +724,7 @@ async def list_alert_rules(db: DbSession, principal: CurrentPrincipal) -> list[d
 
 @router.post("/alert-rules", status_code=201)
 async def create_alert_rule(
-    payload: AlertRuleIn, db: DbSession, principal: CurrentPrincipal,
+    payload: AlertRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     row = ExceptionAlertRule(
@@ -734,6 +735,7 @@ async def create_alert_rule(
         channels=payload.channels, enabled=payload.enabled,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal)
     await db.commit()
     return {"id": row.id, "message": "异常提醒规则已创建。"}
 
@@ -816,7 +818,7 @@ async def list_compliances(db: DbSession, principal: CurrentPrincipal) -> list[d
 
 @router.post("/compliances", status_code=201)
 async def create_compliance(
-    payload: ComplianceIn, db: DbSession, principal: CurrentPrincipal,
+    payload: ComplianceIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     await validate_settings_people(db, principal, payload)
@@ -838,6 +840,7 @@ async def create_compliance(
         scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"排班合规规则「{row.name}」已创建。"}
 
@@ -1035,7 +1038,7 @@ async def list_comprehensive_hours(db: DbSession, principal: CurrentPrincipal) -
 
 @router.post("/comprehensive-hours", status_code=201)
 async def create_comprehensive_hours(
-    payload: ComprehensiveHoursIn, db: DbSession, principal: CurrentPrincipal,
+    payload: ComprehensiveHoursIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     await validate_settings_people(db, principal, payload)
@@ -1060,6 +1063,7 @@ async def create_comprehensive_hours(
         holiday_hours_mode=payload.holiday_hours_mode,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"综合工时规则「{row.name}」已创建。"}
 
