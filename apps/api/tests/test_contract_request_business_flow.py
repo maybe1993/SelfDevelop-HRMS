@@ -7,7 +7,9 @@ import pytest_asyncio
 from sqlalchemy import delete, select
 
 from app.models.contract_effect import ContractManualChange
-from app.models.approval import FlowInstance, FlowNodeInstance, FlowTemplate, FlowTemplateVersion
+from app.models.approval import (
+    FlowActionLog, FlowCC, FlowInstance, FlowNodeDef, FlowNodeInstance, FlowTemplate, FlowTemplateVersion,
+)
 from app.models.hr import Contract
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
@@ -36,10 +38,14 @@ async def contract_case(training_flow_case):
             instance_ids = select(FlowInstance.id).where(FlowInstance.template_version_id.in_(versions))
             effect = Contract.metadata.tables['contract_approval_effect']
             await db.execute(delete(effect).where(effect.c.instance_id.in_(instance_ids)))
+            for model in (FlowActionLog, FlowCC, FlowNodeInstance):
+                await db.execute(delete(model).where(model.instance_id.in_(instance_ids)))
             await db.execute(delete(FlowInstance).where(FlowInstance.template_version_id.in_(versions)))
             template = await db.get(FlowTemplate, s.contract_template)
             template.current_version_id = None
             await db.flush()
+            await db.execute(delete(FlowNodeDef).where(FlowNodeDef.version_id.in_(versions)))
+            await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.template_id == s.contract_template))
             await db.delete(template)
             await db.execute(delete(ContractManualChange).where(ContractManualChange.contract_id.in_(select(Contract.id).where(Contract.employee_id.in_(s.people[:2])))))
             await db.execute(delete(Contract).where(Contract.employee_id.in_(s.people[:2])))
