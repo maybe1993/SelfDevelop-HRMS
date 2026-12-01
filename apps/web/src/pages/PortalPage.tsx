@@ -44,7 +44,7 @@ import {
 import {
   payrollApi, type MyPayslipDetail,
 } from '../api/payroll'
-import { insuranceApi } from '../api/insurance'
+import { MyInsurancePanel } from '../components/MyInsurancePanel'
 import { ErrorState, PageHeader } from '../components/States'
 import { RoleAccessProvider, useRoleConfirm } from '../components/RoleAccess'
 import { PersonnelRequestResult } from '../components/PersonnelRequestResult'
@@ -213,12 +213,6 @@ function PortalContent() {
   const [examLoading, setExamLoading] = useState(false)
   // W14 反馈⑩：已报名计划的考试状态预取（次数用完/无试卷 → 按钮置灰）
   const [examState, setExamState] = useState<Record<number, 'ok' | 'exhausted' | 'no_paper'>>({})
-  const [enrollment, setEnrollment] = useState<{
-    policy_name?: string
-    declared_base?: string
-    si_employee?: string
-    hf_employee?: string
-  } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -301,24 +295,6 @@ function PortalContent() {
     if (ids.length > 0) void prefetchExamStates(ids)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog])
-
-  const loadInsurance = useCallback(async () => {
-    try {
-      const rows = await insuranceApi.previewMonth(period)
-      const mine = rows.find((r) => r.ok)
-      if (mine) {
-        setEnrollment(mine)
-      }
-    } catch {
-      // 预览失败不打断页面
-    }
-  }, [period])
-
-  useEffect(() => {
-    if (tab === 'more') {
-      void loadInsurance()
-    }
-  }, [tab, loadInsurance])
 
   /* W11：员工自主报名培训 */
   const doSelfEnroll = async (planId: number) => {
@@ -1020,18 +996,7 @@ function PortalContent() {
                     ))
                   )}
                 </Card>
-                <Card title="我的社保" size="small">
-                  {enrollment ? (
-                    <Descriptions size="small" column={2} bordered>
-                      <Descriptions.Item label="参保地">{enrollment.policy_name}</Descriptions.Item>
-                      <Descriptions.Item label="缴费基数">¥ {fmtMoney(enrollment.declared_base)}</Descriptions.Item>
-                      <Descriptions.Item label="个人五险">¥ {fmtMoney(enrollment.si_employee)}</Descriptions.Item>
-                      <Descriptions.Item label="个人公积金">¥ {fmtMoney(enrollment.hf_employee)}</Descriptions.Item>
-                    </Descriptions>
-                  ) : (
-                    <Text type="secondary">暂无参保记录，请联系 HR。</Text>
-                  )}
-                </Card>
+                {tab === 'more' && <MyInsurancePanel key={period} period={period} />}
                 <Card title="我的培训" size="small" extra={
                   catalog.length > 0 ? <Text type="secondary" style={{ fontSize: 12 }}>以下为可报名课程</Text> : undefined
                 }>
