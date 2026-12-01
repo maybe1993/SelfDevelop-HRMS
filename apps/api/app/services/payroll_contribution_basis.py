@@ -6,7 +6,8 @@ from sqlalchemy import select
 from app.models.payroll import SalaryItem
 from app.services.insurance import InsuranceConfigError
 from app.services.insurance_coverage import monthly_contributions
-from app.services.payroll_calc import PayrollRuleError, collect_references
+from app.services.expr import ExpressionError
+from app.services.payroll_calc import collect_references
 
 PERSONAL = ('si_employee', 'hf_employee')
 OTHER = ('si_employer', 'hf_employer', 'si_base', 'hf_base')
@@ -52,6 +53,6 @@ async def review_message(db, task, details, end):
         try:
             if any(collect_references(formula) & old_nonzero for formula in formulas):
                 return '这份旧试算的工资公式用到了单位缴费或申报基数，请重新试算后再锁定。'
-        except PayrollRuleError:
+        except ExpressionError:
             return '工资方案的公式需要核对，请核对后重新试算。'
     return None

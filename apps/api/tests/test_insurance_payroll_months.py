@@ -84,6 +84,9 @@ async def test_late_change_for_one_component_updates_wage_scheme_and_locked_tax(
     changed = await record(case, '2026-10', [stop('si')])
     listing = await listed(case)
     assert listing['attendance_needs_refresh'] and '社保' in listing['attendance_message']
+    detail = await case.a.get(f"{ROOT}/payroll/details/{before['detail']['id']}")
+    assert detail.status_code == 200
+    assert detail.json()['attendance_message'] == listing['attendance_message']
     denied = await lock(case)
     assert denied.status_code == 409 and denied.json()['code'] == 'PAYROLL_INSURANCE_CHANGED'
     assert before == await statement(case)

@@ -49,7 +49,9 @@ from app.models.payroll import (
 from app.models.system import Employee
 from app.services.insurance import InsuranceConfigError
 from app.services.insurance_coverage import monthly_contributions
-from app.services.payroll_contribution_basis import payroll_amounts, review_message as contribution_review, snapshot as contribution_snapshot
+from app.services.payroll_contribution_basis import (
+    payroll_amounts, review_message as contribution_review, snapshot as contribution_snapshot,
+)
 from app.services.payroll_inputs import (
     aggregate_attendance,
     build_payroll_fields,
@@ -1283,6 +1285,26 @@ async def create_adjustment(
 
 
 # ---------- 查询 ----------
+async def _draft_refresh_message(db, task, details):
+    from app.services.absence_payroll import validate as validate_absence
+    from app.services.payroll_employment import detail_status
+    from app.services.payroll_tax_settlement import TaxSettlementError
+
+    start, end = period_bounds(task.period)
+    message = await contribution_review(db, task, details, end)
+    if message:
+        return message
+    for detail in details:
+        message = await detail_status(db, detail, start, end)
+        if message:
+            return message
+        try:
+            await validate_absence(db, task, detail)
+        except (PayrollRuleError, AnnualPaymentError, TaxSettlementError) as exc:
+            return str(exc)
+    return None
+
+
 @router.get("/payroll/details/{detail_id}", response_model=dict)
 async def get_detail(
     detail_id: int, db: DbSession, principal: CurrentPrincipal
@@ -1310,8 +1332,15 @@ async def get_detail(
 
     adj_amounts = [a.amount for a in adjustments]
     final_net = net_after_adjustments(detail.net_pay, adj_amounts)
+    refresh_message = None
+    if detail.status == "draft":
+        task = await db.get(PayrollTask, detail.task_id)
+        if task and task.status == TASK_CALCULATED:
+            refresh_message = await _draft_refresh_message(db, task, [detail])
 
     return payroll_management_view({
+        "attendance_needs_refresh": bool(refresh_message),
+        "attendance_message": refresh_message,
         "id": detail.id,
         "employee_id": detail.employee_id,
         "employee_name": emp.name if emp else "",
@@ -1371,27 +1400,15 @@ async def list_tasks(
         stmt = stmt.where(PayrollTask.period == period)
     rows = (await db.execute(stmt.limit(limit))).scalars().all()
 
-    from app.services.payroll_employment import detail_status
     freshness = {}
     for task in rows:
         if task.status != TASK_CALCULATED:
             continue
-        start,end = period_bounds(task.period)
         visible_details = (await db.execute(select(PayrollDetail).where(
             PayrollDetail.task_id==task.id, PayrollDetail.employee_id.in_(access.employee_ids())))).scalars().all()
-        insurance_message = await contribution_review(db, task, visible_details, end)
-        if insurance_message:
-            freshness[task.id] = insurance_message
-            continue
-        for detail in visible_details:
-            message = await detail_status(db, detail, start, end)
-            if not message:
-                from app.services.absence_payroll import validate as validate_absence
-                try:await validate_absence(db,task,detail)
-                except PayrollRuleError as exc:message=str(exc)
-            if message:
-                freshness[task.id] = message
-                break
+        message = await _draft_refresh_message(db, task, visible_details)
+        if message:
+            freshness[task.id] = message
     labels = {
         TASK_DRAFT: "草稿", TASK_CALCULATED: "试算完成",
         TASK_LOCKED: "已锁定", "void": "已作废",
