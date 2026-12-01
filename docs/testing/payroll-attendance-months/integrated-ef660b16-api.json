@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "scope": "SAFARI_0074_API",
+  "candidate": "demo-period-flex-ef660b16-20261202-r2-api",
+  "image": "sha256:36d464fe196c0d91b2e883bce730a22567699acbb8925b930c46cd5833a9e65a",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    158,
+    158
+  ],
+  "files": [
+    "test_payroll_attendance_period_flow.py",
+    "test_payroll_period_assignment.py",
+    "test_monthly_salary_rate_segments_flow.py",
+    "test_payroll_last_pay_date.py",
+    "test_annual_payroll_api.py",
+    "test_piecework.py",
+    "test_payroll_tax.py",
+    "test_insurance_review_by_month.py",
+    "test_payroll_month_attendance_review.py",
+    "test_flexible_shift_arrival.py",
+    "test_flexible_shift_workflows.py",
+    "test_shift_definition.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 861,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "ef660b16ffb6c33bed93a2b23d4fc1c50c3b594a",
+  "log_sha256": "fd677c265b5fac8a701b454f07519092069065b105790936ff603ca10c3790f5"
+}

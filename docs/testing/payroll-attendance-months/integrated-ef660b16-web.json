@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "SAFARI_0074_WEB",
+  "candidate": "demo-period-flex-ef660b16-20261202-r2-web",
+  "completed_files": {
+    "src/test/shift-import-permission.test.tsx": 22,
+    "src/test/annual-salary-review.test.tsx": 9,
+    "src/test/insurance-monthly-changes.test.tsx": 6,
+    "src/test/payroll-attendance-periods.test.tsx": 5,
+    "src/test/my-piecework.test.tsx": 4,
+    "src/test/payroll-month-attendance-review.test.tsx": 2,
+    "src/test/attendance-access-current-user.test.tsx": 8
+  },
+  "total_tests": 56,
+  "builder_image": "sha256:f2fa88b421d7d1c2aacd3c64e10e6743a7a50a9997b5a9a0e64e0c40bdafb8f6",
+  "runtime_image": "sha256:def2b87c0d2e3880e4ad4c395587a9dadf2eafbb8595dc180a464dfd1bb4ce4f",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-CNtWxPUm.js": "2c405f89a2052a2d4e38b644b676ff28096ebcc4c82e13f81c727fc1e814ae01",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "c7a3b7399f4697261f58c4f4c2e42ed9602ed488dee00ee01867227c62dfe678"
+  },
+  "source_files": 861,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
