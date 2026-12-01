@@ -1,3 +1,4 @@
+import type { LeaveProof } from './leave-proofs'
 /**
  * 考勤排班/节假日/请假 API 客户端（W10 制造业考勤）。
  * 字段与后端 attendance_schedule.py 一致。
@@ -31,6 +32,7 @@ export interface HolidayItem {
 }
 
 export interface LeaveItem {
+  proof?: LeaveProof | null
   id: number
   employee_id: number
   employee_name: string | null
@@ -89,11 +91,11 @@ export const scheduleApi = {
     return api.get<{ total: number; items: LeaveItem[] }>(`/v1/attendance/leaves?${qs}`)
   },
   leaveOptions: (employeeId: number) =>
-    api.get<{ items: { key: string; name: string }[] }>(`/v1/attendance/leaves/options?employee_id=${employeeId}`),
+    api.get<{ items: { key: string; name: string; require_proof?: boolean }[] }>(`/v1/attendance/leaves/options?employee_id=${employeeId}`),
   createLeave: (body: {
     employee_id: number; leave_type: string
     start_date: string; end_date: string
-    start_minute: number; end_minute: number; calculate_from_times: true; reason?: string
+    start_minute: number; end_minute: number; calculate_from_times: true; proof_id?: string; reason?: string
   }) => api.post<{ id: number; message: string }>('/v1/attendance/leaves', body),
   setLeaveStatus: (id: number, status: 'approved' | 'rejected' | 'cancelled') =>
     api.patch<{ id: number; status: string; message: string }>(

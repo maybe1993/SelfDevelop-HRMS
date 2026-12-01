@@ -1,3 +1,4 @@
+import type { LeaveProof } from './leave-proofs'
 import type { CoveragePart, CoverageLine } from './insurance'
 /**
  * 员工端自助 API（契约对齐 app/api/employee.py + 已有 my 端点）。
@@ -50,6 +51,7 @@ export interface MyRequest {
 }
 
 export interface TodoItemW16 {
+  proof?: LeaveProof | null
   can_act?: boolean
   content_hidden?: boolean
   hidden_content_labels?: string[]
@@ -164,10 +166,12 @@ export interface PersonnelOptions {
 }
 
 export interface CompLeaveInfo {
+  require_proof?: boolean
   id:number; key:string; name:string; balance_unit?:'hour'|'day'; balance_step?: string | number | null
   remaining_amount?: string | number | null; allow_overdraft?:boolean; overdraft_limit?: string | number | null
 }
 export interface PersonalLeaveType {
+  require_proof?: boolean
   key:string; name:string; special_kind:'normal'|'compensatory'; balance_unit:'hour'|'day'
   balance_step:string|number|null; allow_overdraft:boolean; overdraft_limit:string|number
   balance_state:'available'|'unlimited'|'review'|'not_granted'; remaining_amount:string|number|null
@@ -207,6 +211,8 @@ export const portalApi = {
       status: string
       form: Record<string, unknown>
       salary_adjust_effect?: { salary_kind: string; new_amount: string | number; effective_date: string; profile_id: number } | null
+      require_proof?: boolean
+      proof?: LeaveProof | null
       contract_effect?: { operation: string; source_contract_no: string | null; result_contract_no: string | null;
         before_terms: Record<string, unknown> | null; after_terms: Record<string, unknown> | null } | null
       personnel_effect?: { status: string; effective_date: string | null; last_work_date?: string | null; last_pay_date?: string | null; message: string } | null

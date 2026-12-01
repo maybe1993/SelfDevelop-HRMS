@@ -1,3 +1,4 @@
+import { LeaveProofField } from './LeaveProofFields'
 import { useEffect, useState } from 'react'
 import { Alert, Button, Card, Descriptions, Form, Input, Spin } from 'antd'
 import { portalApi, type CompLeaveInfo } from '../api/portal'
@@ -44,11 +45,17 @@ export function CompLeaveSelector() {
   const selectedDay = Form.useWatch('leave_start', form) as string | undefined
   const state = useCompLeave(selectedDay || undefined)
   const selectedKey = state.data?.item.key
+  const [proofKind,setProofKind] = useState<string>()
+  useEffect(() => {
+    if (state.data) setProofKind(state.data.item.require_proof ? state.data.item.key : undefined)
+  }, [state.data])
+  const proofKey = state.data ? (state.data.item.require_proof ? state.data.item.key : undefined) : proofKind
   useEffect(() => { form.setFieldValue('comp_leave_type', selectedKey) }, [form, selectedKey])
   return <>
     <Form.Item name="comp_leave_type" hidden preserve={false} rules={[{ validator: (_,value) =>
       selectedKey && value === selectedKey ? Promise.resolve() : Promise.reject(new Error('请先核对开始日期的有效调休假别')) }]}><Input /></Form.Item>
     <Balance state={state}/>
+    {proofKey && <LeaveProofField key={proofKey} />}
     <p>填写实际调休的起止日期和时间。申请提交后预留额度，批准后记为已用，驳回或撤回后释放。</p>
   </>
 }

@@ -42,3 +42,23 @@ it('从普通请假选择调休也须填真实起止时刻，没有额度的假�
  fireEvent.click(screen.getByRole('button',{name:/^提\s*交$/}));await screen.findByText('请填写调休开始时间')
  expect(portalApi.createRequest).not.toHaveBeenCalled()
 })
+
+it('需要证明时先上传本人原件，调整请假日期后仍可随申请提交', async () => {
+ const file = new File(['synthetic proof'], '合成凭据.pdf', {type:'application/pdf'})
+ const id = 'aa771100-3300-4400-8800-000000000001'
+ vi.spyOn(portalApi,'leaveTypes').mockImplementation(async date=>({on_date:date??'2026-12-01',items:[{...kind,require_proof:true}],note:null}))
+ const uploaded = vi.spyOn(api,'upload').mockResolvedValue({id,filename:file.name,media_type:file.type,size_bytes:file.size})
+ await open(); await choose('假别','学习假')
+ fireEvent.change(await screen.findByLabelText('选择请假证明'),{target:{files:[file]}})
+ await screen.findByText('已上传：合成凭据.pdf')
+ fill('开始日期','2027-01-08');fill('结束日期','2027-01-08')
+ await screen.findByText('2027 年度可用余额：12 小时')
+ fireEvent.click(screen.getByRole('button',{name:/^提\s*交$/}))
+ await waitFor(()=>expect(portalApi.createRequest).toHaveBeenCalledWith(expect.objectContaining({request_type:'leave',
+   detail:{leave_type:kind.key,start_date:'2027-01-08',end_date:'2027-01-08',proof_id:id}})))
+ expect(uploaded).toHaveBeenCalledTimes(1)
+ const [path,body]=uploaded.mock.calls[0]
+ expect(path).toBe('/v1/leave-proofs')
+ expect((body.get('file') as File).name).toBe(file.name)
+ expect(body.has('employee_id')).toBe(false)
+})

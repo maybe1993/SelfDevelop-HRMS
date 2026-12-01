@@ -1,3 +1,4 @@
+import { LeaveProofDownload } from './LeaveProofFields'
 import { contractActions, contractCategories } from './ContractRequestFields'
 import { Alert, Descriptions, Space, Typography } from 'antd'
 import { makeupTargetText, type TodoItem } from '../api/portal'
@@ -27,7 +28,7 @@ const labels: Record<string,string> = {
   detail:'申请明细',details:'申请明细',data:'填写内容',form:'填写内容',parameters:'填写项目',payload:'填写内容',
   unit_price:'单价（元）',price:'价格（元）',piecework_pay:'计件金额（元）',gross_pay:'应发工资（元）',net_pay:'实发工资（元）',tax:'个税（元）',
 }
-const hiddenKeys = new Set(['title','applicant_employee_id','applicant_id','applicant_name','employee_id','employee_no',
+const hiddenKeys = new Set(['proof', 'proof_id', 'require_proof', 'title','applicant_employee_id','applicant_id','applicant_name','employee_id','employee_no',
   'contract_id','expected_contract_version','expected_salary_version','user_id','request_type','business_type','business_id','status','action_count','template_version_id'])
 const choices: Record<string,Record<string,string>> = {
   leave_type:{sick:'病假',personal:'事假',annual:'年假',marriage:'婚假',maternity:'产假',paternity:'陪产假',bereavement:'丧假',injury:'工伤假'},
@@ -68,6 +69,7 @@ export function ApprovalContent({item}: {item:TodoItem}) {
     {item.review_message ? <Alert type={item.can_act?'info':'warning'} showIcon message={item.review_message}/> :
       item.content_hidden && <Typography.Text type="secondary">部分个人资料已按角色设置隐藏或部分显示。</Typography.Text>}
     {item.business_type === 'makeup' && item.can_act === true && <Typography.Text type="secondary">{makeupTargetText(item.form)}</Typography.Text>}
+    {item.business_type === 'leave' && item.proof && <LeaveProofDownload key={item.proof.id} proof={item.proof} />}
     <Descriptions size="small" column={1} items={fields(item.form ?? {}).map(([key,value],index) => ({
       key,label:label(key,index),children:<Value value={value} field={key}/>,
     }))}/>

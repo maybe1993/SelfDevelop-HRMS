@@ -1,3 +1,4 @@
+import { LeaveProofField } from './LeaveProofFields'
 import { useEffect, useState } from 'react'
 import { Alert, Button, Form, Select } from 'antd'
 import { portalApi, type PersonalLeaveType } from '../api/portal'
@@ -9,6 +10,7 @@ export function PersonalLeaveSelector() {
   const [data,setData]=useState<{forDate:string; onDate:string; items:PersonalLeaveType[]; note:string|null}>()
   const [error,setError]=useState('')
   const [attempt,setAttempt]=useState(0)
+  const [proofKind,setProofKind]=useState<string>()
   useEffect(()=>{
     let current=true
     setData(undefined); setError('')
@@ -24,6 +26,10 @@ export function PersonalLeaveSelector() {
   },[selectedDay,attempt,form])
   const list=data?.forDate===(selectedDay??'') ? data : undefined
   const active=list?.items.find(v=>v.key===selected)
+  useEffect(() => {
+    if (!selected || list) setProofKind(active?.require_proof ? active.key : undefined)
+  }, [selected, list, active])
+  const showProof = !!selected && (list ? active?.require_proof : proofKind === selected)
   useEffect(()=>{form.setFieldValue('catalog_kind',active?.special_kind)},[active?.special_kind,form])
   const unit=active?.balance_unit==='hour'?'小时':'天'
   let balance:string|undefined
@@ -44,6 +50,7 @@ export function PersonalLeaveSelector() {
       <Select showSearch optionFilterProp="label" loading={!list&&!error} placeholder="选择可申请的假别"
         options={list?.items.map(v=>({value:v.key,label:v.name}))}/>
     </Form.Item>
+    {showProof && <LeaveProofField key={selected} />}
     {error && <Alert type="warning" showIcon message={error} action={<Button onClick={()=>setAttempt(x=>x+1)}>重新读取</Button>}/>}
     {list && !list.items.length && <Alert type="info" message="当前没有可自助申请的假别，请联系人事核对。"/>}
     {list?.note && <p>{list.note}</p>}

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import SchedulePage from '../pages/SchedulePage'
 import { scheduleApi } from '../api/schedule'
+import { api } from '../api/client'
 
 vi.mock('../components/SchedulePeriodWarnings', () => ({ SchedulePeriodWarnings: () => null }))
 vi.mock('../components/ScheduleWeeklyWarnings', () => ({ ScheduleWeeklyWarnings: () => null }))
@@ -21,9 +22,9 @@ beforeEach(() => {
   vi.spyOn(scheduleApi, 'createLeave').mockResolvedValue({ id: 11, message: '已保存' })
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
-async function open() {
+async function open(extra: string[] = []) {
   render(<App><SchedulePage user={{ is_super: false, user_id: 1, username: '人事', employee_id: null,
-    roles: [], permissions: ['leave:read', 'leave:write'] }} /></App>)
+    roles: [], permissions: ['leave:read', 'leave:write', ...extra] }} /></App>)
   fireEvent.click(await screen.findByText('请假记录'))
   await screen.findByText('2027-03-01 09:00 至 2027-03-01 09:30')
   fireEvent.click(await screen.findByRole('button', { name: /代录请假/ }))
@@ -92,3 +93,55 @@ it.each([['09:00','09:30',540,570], ['00:00','24:00',0,1440]] as const)(
     await waitFor(() => expect(scheduleApi.createLeave).toHaveBeenCalledWith({ employee_id:11, leave_type:study.key,
       start_date:day, end_date:day, start_minute:first, end_minute:last, calculate_from_times:true, reason:undefined }))
   })
+
+it.each([false,true])('代录证明与查看原件都使用专门权限，已授权为%s', async allowed => {
+  const file = new File(['synthetic'], '合成人事证明.pdf', {type:'application/pdf'})
+  const proof = {id:'01010101-3311-4411-8811-000000000002',filename:file.name,media_type:file.type,size_bytes:file.size}
+  vi.mocked(scheduleApi.leaves).mockResolvedValue({total:1,items:[{id:1,employee_id:11,employee_name:'员工甲',
+    leave_type:study.key,leave_type_label:study.name,start_date:'2027-03-01',end_date:'2027-03-01',start_minute:540,
+    end_minute:570,leave_days:.0625,reason:null,status:'approved',proof}]})
+  const uploaded=vi.spyOn(api,'upload').mockResolvedValue(proof)
+  vi.spyOn(scheduleApi,'leaveOptions').mockResolvedValue({items:[{...study,require_proof:true}]})
+  await open(allowed ? ['attendance:leave_proof_read'] : [])
+  expect(!!screen.queryByRole('button',{name:/下载请假证明/})).toBe(allowed)
+  await choose('员工','L11 员工甲')
+  await waitFor(()=>expect(screen.getByLabelText('假别')).toBeEnabled())
+  await choose('假别',study.name)
+  if (!allowed) {
+    expect(await screen.findByText(/请由有请假证明权限的人事代录/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('选择请假证明')).not.toBeInTheDocument()
+    expect(save()).toBeDisabled()
+    return
+  }
+  const day=await selectDay()
+  fireEvent.click(save())
+  await screen.findByText('请先上传这次请假的证明。')
+  expect(scheduleApi.createLeave).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('选择请假证明'),{target:{files:[file]}})
+  await screen.findByText('已上传：合成人事证明.pdf')
+  expect(uploaded.mock.calls[0][1].get('employee_id')).toBe('11')
+  fireEvent.click(save())
+  await waitFor(()=>expect(scheduleApi.createLeave).toHaveBeenCalledWith(expect.objectContaining({
+    employee_id:11, start_date:day, end_date:day, proof_id:proof.id})))
+})
+
+it('换人后之前仍在上传的原件不会带到另一人的请假单', async () => {
+  const file = new File(['abc'], '甲的凭据.pdf', {type:'application/pdf'})
+  const firstProof = {id:'01010101-3311-4411-8811-000000000009',filename:file.name,media_type:file.type,size_bytes:3}
+  let finish!: (value: typeof firstProof) => void
+  const upload=vi.spyOn(api,'upload').mockImplementationOnce(() => new Promise(resolve => {finish=resolve}))
+  vi.spyOn(scheduleApi,'leaveOptions').mockResolvedValue({items:[{...study,require_proof:true}]})
+  await open(['attendance:leave_proof_read'])
+  await choose('员工','L11 员工甲'); await waitFor(()=>expect(screen.getByLabelText('假别')).toBeEnabled())
+  await choose('假别',study.name)
+  fireEvent.change(screen.getByLabelText('选择请假证明'),{target:{files:[file]}})
+  await screen.findByText('正在上传证明，请稍候。')
+  await choose('员工','L12 员工乙'); await waitFor(()=>expect(screen.getByLabelText('假别')).toBeEnabled())
+  await choose('假别',study.name)
+  await act(async () => finish(firstProof))
+  expect(screen.queryByText('已上传：'+file.name)).not.toBeInTheDocument()
+  fireEvent.click(save())
+  await screen.findByText('请先上传这次请假的证明。')
+  expect(upload.mock.calls[0][1].get('employee_id')).toBe('11')
+  expect(scheduleApi.createLeave).not.toHaveBeenCalled()
+})

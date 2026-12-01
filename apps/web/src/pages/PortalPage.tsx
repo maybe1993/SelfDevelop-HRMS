@@ -1,3 +1,4 @@
+import { LeaveRequestProof } from '../components/LeaveRequestProof'
 import { PersonalLeaveSelector } from '../components/PersonalLeaveSelector'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { CompLeaveSelector, MyCompLeaveBalance } from '../components/CompLeaveSelector'
@@ -163,6 +164,7 @@ function PortalContent() {
   const isCurrentPage = useCurrentPage()
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
   const [salaryRequest, setSalaryRequest] = useState<{ id: number; edit: boolean } | null>(null)
+  const [leaveRequest, setLeaveRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [contractRequest, setContractRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [personnelRequest, setPersonnelRequest] = useState<number | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
@@ -325,6 +327,7 @@ function PortalContent() {
     if (t === 'salary_adjust') return salaryAdjustmentDetail(values)
     if (t === 'contract') return contractDetail(values)
     if (t === 'leave' || t === 'compensatory') {
+      if (values.proof_id) detail.proof_id = String(values.proof_id)
       detail.leave_type = t === 'compensatory' ? String(values.comp_leave_type) : String(values.leave_type)
       detail.start_date = values.leave_start ? String(values.leave_start) : undefined
       detail.end_date = values.leave_end ? String(values.leave_end) : undefined
@@ -562,6 +565,7 @@ function PortalContent() {
   }
 
   const resubmitReq = (r: MyRequest) => {
+    if (r.business_type === 'leave') { setLeaveRequest({id:r.instance_id, edit:true}); return }
     if (r.business_type === 'salary_adjust') { setSalaryRequest({ id: r.instance_id, edit: true }); return }
     if (r.business_type === 'contract') { setContractRequest({ id: r.instance_id, edit: true }); return }
     if (['regular', 'transfer', 'resign'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
@@ -610,6 +614,7 @@ function PortalContent() {
       render: (_, r) => (
         <Space size={0}>
           {['regular', 'transfer'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看生效情况</Button>}
+          {r.business_type === 'leave' && <Button size="small" type="link" onClick={() => setLeaveRequest({ id:r.instance_id, edit:false })}>查看请假申请</Button>}
           {r.business_type === 'salary_adjust' && <Button size="small" type="link" onClick={() => setSalaryRequest({ id: r.instance_id, edit: false })}>查看调薪申请</Button>}
           {r.business_type === 'contract' && <Button size="small" type="link" onClick={() => setContractRequest({ id: r.instance_id, edit: false })}>查看合同申请</Button>}
           {r.business_type === 'resign' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看离职安排</Button>}
@@ -1070,6 +1075,8 @@ function PortalContent() {
         ]}
       />
 
+      {leaveRequest && <LeaveRequestProof key={leaveRequest.id} id={leaveRequest.id} edit={leaveRequest.edit}
+        close={() => setLeaveRequest(null)} saved={() => { reloadRequests(); void load() }} />}
       {publicSourceRequest != null && <PublicOutingSourceModal requestId={publicSourceRequest} onClose={() => setPublicSourceRequest(null)} />}
       {salaryRequest && <SalaryAdjustmentResult key={salaryRequest.id} id={salaryRequest.id} edit={salaryRequest.edit}
         close={() => setSalaryRequest(null)} saved={() => { reloadRequests(); void load() }} />}

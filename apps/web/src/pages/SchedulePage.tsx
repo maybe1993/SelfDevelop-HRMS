@@ -1,3 +1,4 @@
+import { LeaveProofField, LeaveProofDownload } from '../components/LeaveProofFields'
 import { useCurrentPage } from '../utils/use-current-page'
 import { canAccess } from '../utils/role-access'
 import type { CurrentUser } from '../api/client'
@@ -417,7 +418,7 @@ function leaveBoundary(day: string, minute?: number | null) {
   return day + ' ' + hours + ':' + String(minute % 60).padStart(2, '0')
 }
 
-function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: boolean }) {
+function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => void; canCreate: boolean; canReadProof: boolean }) {
   const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<LeaveItem[]>([])
   const [total, setTotal] = useState(0)
@@ -432,7 +433,7 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
   const [form] = Form.useForm()
   const employeeId = Number(Form.useWatch('employee_id', form))
   const selectedType = Form.useWatch('leave_type', form) as string | undefined
-  const [types, setTypes] = useState<{ employeeId: number; items: { key: string; name: string }[] }>()
+  const [types, setTypes] = useState<{ employeeId: number; items: { key: string; name: string; require_proof?: boolean }[] }>()
   const [typeError, setTypeError] = useState(false)
   const [retry, setRetry] = useState(0)
   const currentTypes = employeeId === types?.employeeId ? types : undefined
@@ -448,7 +449,8 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
     }
     return () => { current = false }
   }, [open, canCreate, employeesReady, employeeId, retry])
-  const canSave = canCreate && employeesReady && !!currentTypes?.items.some(option => option.key === selectedType)
+  const chosenType = currentTypes?.items.find(option => option.key === selectedType)
+  const canSave = canCreate && employeesReady && !!chosenType && (!chosenType.require_proof || canReadProof)
   const { message: toast } = App.useApp()
 
   const load = useCallback(async () => {
@@ -510,6 +512,7 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
         start_minute: clockMinutes(v.start_time),
         end_minute: clockMinutes(v.end_time),
         calculate_from_times: true,
+        ...(chosenType?.require_proof && v.proof_id ? { proof_id: String(v.proof_id) } : {}),
         reason: v.reason || undefined,
       })
       toast.success(res.message)
@@ -540,6 +543,8 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
       render: (_, r) => `${leaveBoundary(r.start_date, r.start_minute)} 至 ${leaveBoundary(r.end_date, r.end_minute)}`,
     },
     { title: '天数', dataIndex: 'leave_days', width: 70 },
+    ...(canReadProof ? [{ title: '请假证明', key: 'proof', render: (_: unknown, row: LeaveItem) => row.proof
+      ? <LeaveProofDownload key={row.proof.id} proof={row.proof} /> : '—' }] : []),
     { title: '原因', dataIndex: 'reason', ellipsis: true },
     {
       title: '状态', dataIndex: 'status', width: 90,
@@ -619,6 +624,9 @@ function LeaveTab({ onChanged, canCreate }: { onChanged: () => void; canCreate: 
           {employeeId > 0 && typeError && <Alert type="warning" showIcon message="未能读取该员工可代录的假别。"
             action={<Button onClick={() => setRetry(n => n+1)}>重新读取假别</Button>} />}
           {currentTypes && !currentTypes.items.length && <Text>该员工当前没有可代录的假别，请核对假期设置。</Text>}
+          {chosenType?.require_proof && (canReadProof
+            ? <LeaveProofField key={employeeId + '-' + chosenType.key} employeeId={employeeId} />
+            : <Alert type="info" message="这个假别需要证明，请由有请假证明权限的人事代录，或由员工本人申请。" />)}
           <Form.Item name="range" label="请假日期" rules={[{ required: true, message: '请选择区间' }]}>
             <DatePicker.RangePicker style={{ width: '100%' }} />
           </Form.Item>
@@ -1100,7 +1108,7 @@ export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
           items={[
             { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} canWrite={canManageAttendance} /> },
             { key: 'holidays', label: '节假日调休', children: <HolidayTab canWrite={canManageAttendance} /> },
-            { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canCreate={canCreateLeave} /> },
+            { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canCreate={canCreateLeave} canReadProof={canAccess(user, 'attendance:leave_proof_read')} /> },
             { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} canWrite={canManageAttendance} /> },
           ]}
         />
