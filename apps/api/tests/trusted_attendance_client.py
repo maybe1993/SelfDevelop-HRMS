@@ -127,6 +127,16 @@ PAYROLL_TAX_FIXED_TARGETS = {
 }
 
 
+SCHEDULE_NAMED_FIXED_TARGETS = {('POST', '/api/v1/attendance/settings/weekly-warning-versions'), ('POST', '/api/v1/attendance/settings/edit-window-versions'), ('POST', '/api/v1/attendance/settings/calendar-restriction-versions'), ('POST', '/api/v1/attendance/settings/period-warning-versions'), ('POST', '/api/v1/attendance/settings/overlap-versions')}
+SCHEDULE_NAMED_TARGET_PATTERNS = (
+    ('POST', re.compile(r'/api/v1/attendance/settings/calendar-restriction-versions/[1-9][0-9]*/action')),
+    ('POST', re.compile(r'/api/v1/attendance/settings/edit-window-versions/[1-9][0-9]*/action')),
+    ('POST', re.compile(r'/api/v1/attendance/settings/overlap-versions/[1-9][0-9]*/action')),
+    ('POST', re.compile(r'/api/v1/attendance/settings/period-warning-versions/[1-9][0-9]*/action')),
+    ('POST', re.compile(r'/api/v1/attendance/settings/weekly-warning-versions/[1-9][0-9]*/action')),
+)
+
+
 def _supported_target(identity):
     method, path = identity
     return (identity in TARGETS or identity in P2_FIXED_TARGETS or identity in SIX_SETTINGS_FIXED_TARGETS
@@ -135,9 +145,10 @@ def _supported_target(identity):
             or identity in LEAVE_OVERTIME_FIXED_TARGETS
             or identity in PAYROLL_MANAGEMENT_FIXED_TARGETS
             or identity in DAY_PERIOD_HOLIDAY_FIXED_TARGETS
+            or identity in SCHEDULE_NAMED_FIXED_TARGETS
             or _rbac_management_target(identity)
             or any(method == expected and pattern.fullmatch(path)
-                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS + PAYROLL_MANAGEMENT_TARGET_PATTERNS + DAY_PERIOD_HOLIDAY_TARGET_PATTERNS))
+                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS + PAYROLL_MANAGEMENT_TARGET_PATTERNS + DAY_PERIOD_HOLIDAY_TARGET_PATTERNS + SCHEDULE_NAMED_TARGET_PATTERNS))
 
 
 def _supported_request_target(identity):

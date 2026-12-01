@@ -1,0 +1,10 @@
+{
+  "kind": "STATIC_ONLY",
+  "helper_before_sha256": "464b91c3b6a7fa165e84e446d2ce6f9cb40813d65cac42e29f71ba4e8b1608f5",
+  "helper_after_sha256": "c6c255d480603ac6bfeff5034bf16cf45c4887020fe7fce648915099b2cae664",
+  "only_supported_target_function_changed": true,
+  "register_and_dispatch_and_request_wrappers_unchanged": true,
+  "new_boundaries": 10,
+  "new_boundary_sha256": "c167f708a872668d4f218934f34020e959951bbf5bc3827413e5514c4bb2b54c",
+  "local_or_server_tests_run": false
+}
