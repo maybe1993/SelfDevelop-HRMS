@@ -1,0 +1,19 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "7d2295cfd1a3dda277d4c0042e9dc261912f794b",
+  "ui_dependency": "主任务尚未提交的人事页面及DTO；本分支只加测试，不复制生产文件",
+  "prepared_normal_cases_parameter_expanded": 10,
+  "local_build_run": false,
+  "local_tests_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "reference_source_sha256": {
+    "apps/web/src/components/PersonnelRequestFields.tsx": "db329fab2ada09a7c8ff017b744d22c1c3365598f29216214b369362e4d87f71",
+    "apps/web/src/components/PersonnelEffectsPanel.tsx": "5f951f61958e1f3a7d27b34d4077cf2c3f6c35f975e3cb096f16890c6120ef9d",
+    "apps/web/src/pages/PortalPage.tsx": "f6ca8e539e247ad83114b6a8e31059969da26b15dd4aba698a8006fea2f6d6b9",
+    "apps/web/src/pages/HrRosterPage.tsx": "1cc81928f8ef8e3f53ff3777a8b83af551e1bfd1cb3a8b1c681592ccb4e108d3",
+    "apps/web/src/api/hr.ts": "9d001dee9ededfe99c59f643cfd198ed2c933e4b8ccddd6ecf691feef978fa1a",
+    "apps/web/src/api/portal.ts": "ac031f4c49bab99ade0ea564d4086a9c5048854101763d8e1f5a1446d3fdab9d"
+  },
+  "test_sha256": "f4fedc7ddc7a346093e69ba69bd40970a50c883622b47baffdbc1fe6a55bdf86"
+}
