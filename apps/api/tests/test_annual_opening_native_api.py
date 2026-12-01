@@ -175,7 +175,7 @@ async def test_plan_history_and_opening_are_checked_without_rewriting_old_data(n
 async def test_missing_opening_and_unknown_original_details_have_plain_messages(native_api):
     s = native_api
     response = await s.a.get(f'/api/v1/hr/employees/{s.native_api_other}/annual-opening-sources/native', params={'year': 2026})
-    assert response.status_code == 409 and '先核对并保存' in response.json()['message']
+    assert response.status_code == 409 and '年度发放计划' in response.json()['message']
     async with s.factory() as db:
         detail = await db.scalar(select(PayrollDetail).where(PayrollDetail.task_id == s.tids[0]))
         detail.tax_snapshot = None  # 明确模拟旧资料缺原税费，不修改原金额。
@@ -184,9 +184,9 @@ async def test_missing_opening_and_unknown_original_details_have_plain_messages(
     response = await s.a.get(s.native_api_path, params={'year': 2026})
     assert response.status_code == 200
     value = response.json(); wage = value['months'][0]['wages'][0]
-    assert value['status'] == 'NEEDS_REVIEW' and '补齐原细项' in value['message']
+    assert value['status'] == 'NEEDS_REVIEW' and '补齐资料' in value['message']
     assert not wage['can_select_for_opening'] and wage['issues'] and not keys(value) & FORBIDDEN
-    assert any('原税费' in row['message'] for row in wage['issues'])
+    assert any('个税、个人社保或公积金' in row['message'] for row in wage['issues'])
     assert await sources(s) == before
 
 
@@ -204,5 +204,5 @@ async def test_no_native_wages_does_not_confirm_zero_or_invent_external_sources(
     assert response.status_code == 200
     value = response.json()
     assert value['wage_count'] == 0 and value['months'] == [] and not value['confirmation_saved']
-    assert '外部历史资料' in value['message'] and '不能按0采用' in value['message']
+    assert '外部历史工资资料' in value['message'] and '不能据此认定没有年度款' in value['message']
     assert not keys(value) & FORBIDDEN and await sources(s) == before

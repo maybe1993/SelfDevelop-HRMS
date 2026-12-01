@@ -21,7 +21,7 @@ const text = (value: unknown) => typeof value === 'string' && value.trim().lengt
 const money = (value: unknown) => typeof value === 'string' && /^-?\d+(?:\.\d{1,4})?$/.test(value)
 const period = (value: unknown) => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
 const digest = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
-const incomplete = () => new ApiError(409, { code: 'ANNUAL_OPENING_REVIEW_REQUIRED', message: '原工资清单未读完整，请重新读取后核对。' })
+const incomplete = () => new ApiError(409, { code: 'ANNUAL_OPENING_REVIEW_REQUIRED', message: '原工资清单没有完整显示，请刷新后再核对。' })
 
 export async function loadNativeSources(employee: number, year: number): Promise<NativeSources> {
   const r = await api.get<NativeSources>(`/v1/hr/employees/${employee}/annual-opening-sources/native?year=${year}`)

@@ -17,6 +17,37 @@ ITEM_LABELS = {'income': '收入', 'deduction': '扣款', 'statistical': '统计
 ADJUSTMENT_LABELS = {'supplement': '补发', 'reversal': '冲回', 'correction': '更正'}
 DETAIL_LABELS = {'locked': '已锁定', 'adjusted': '已调整'}
 ADJUSTMENT_STATUS = {'pending': '待审批', 'approved': '已通过', 'rejected': '已驳回', 'cancelled': '已取消'}
+ITEM_MESSAGES = {
+    'not_income': '本项是扣款或统计内容，不算作税前年度款。',
+    'annual_candidate': '本项单独列出了年度款，请核对金额，并检查是否已经计入年度工资核算。',
+    'original_detail_required': '这项收入还不能确认，请先补齐原工资明细，再核对年度款。',
+    'hr_review_required': '请查看原工资明细，核对这项收入有没有年度款；没有的也要核对清楚。',
+}
+ISSUE_MESSAGES = {
+    'FORMULA_SNAPSHOT_INCOMPLETE': '工资项目与当时的计算说明不齐或对不上，请补齐原工资明细后再核对。',
+    'INCOME_ITEMS_MISSING': '原工资缺少收入明细，请先补齐，不能因此当作没有年度款。',
+    'INVALID_ORIGINAL_PERIOD': '原工资的月份不正确，请核对并补齐当时的年月。',
+    'LOCK_STATE_MISMATCH': '这份工资尚未完成锁定，或锁定状态对不上，请先核对原工资。',
+    'TASK_PERIOD_MISMATCH': '这份工资与所属工资批次的月份不一致，请核对当时的工资记录。',
+    'ORIGINAL_WAGE_LINK_REQUIRES_REVIEW': '这份工资关联了另一份原工资，请先核对是否为同一次发放，避免重复计算。',
+    'ORIGINAL_INCOME_DETAIL_REQUIRED': '部分收入暂时不能确认，请先补齐原工资明细，再核对整份工资。',
+    'INCOME_TOTAL_MISMATCH': '收入明细加起来与原应发工资不一致，请补齐明细并重新核对。',
+    'ANNUAL_ADOPTION_MISMATCH': '年度工资核算记录与这份工资对不上，请核对当时的记录。',
+    'ANNUAL_ADOPTION_MISSING': '这份工资带有年度核算资料，但找不到对应记录。请先核对当时的工资，暂不能计入接续。',
+    'ORIGINAL_TAX_BASIS_MISSING': '缺少当时个税、个人社保或公积金的核对资料，请补齐后再核对。',
+    'ORIGINAL_TAX_REQUIRES_REVIEW': '原个税或个人缴费中有负数，请保留原记录，并补充当时的核对说明。',
+}
+
+
+def _wage_message(wage):
+    if wage['annual_adoptions']:
+        return '这份工资关联了年度核算记录，请先核对，接续时不要重复计算。'
+    return '请逐项核对有没有年度款；没有的也要核对清楚。'
+
+
+def _adoption_message(row):
+    return ('这份工资已计入年度工资核算，接续旧工资时不能再算一次。'
+        if row['snapshot_matches'] else '年度核算记录与这份工资对不上，请核对当时的记录。')
 
 
 def _wage_view(wage):
@@ -30,20 +61,21 @@ def _wage_view(wage):
         items=[dict(item_id=row['id'], name=row['item_name'], amount=row['amount'],
             item_type=row['item_type'], item_type_label=ITEM_LABELS.get(row['item_type'], '待核对'),
             is_annual_candidate=row['id'] in candidates,
-            needs_original_detail=row['classification'] == 'original_detail_required', message=row['message'])
+            needs_original_detail=row['classification'] == 'original_detail_required',
+            message=ITEM_MESSAGES.get(row['classification'], row['message']))
             for row in wage['items']],
         adjustments=[dict(id=row['id'], adjust_type=row['adjust_type'],
             adjust_type_label=ADJUSTMENT_LABELS.get(row['adjust_type'], '待核对'), amount=row['amount'],
             tax_effect=row['tax_effect'], status=row['status'], status_label=ADJUSTMENT_STATUS.get(row['status'], '待核对'))
             for row in wage['snapshot']['adjustments']],
         annual_adoptions=[dict(record_id=row['id'], period=row.get('period'),
-            concentrated_amount=row.get('concentrated_amount'), snapshot_matches=row['snapshot_matches'], message=row['message'])
+            concentrated_amount=row.get('concentrated_amount'), snapshot_matches=row['snapshot_matches'], message=_adoption_message(row))
             for row in wage['annual_adoptions']],
-        issues=[dict(code=row['code'], message=row['message']) for row in wage['issues']],
+        issues=[dict(code=row['code'], message=ISSUE_MESSAGES.get(row['code'], row['message'])) for row in wage['issues']],
         can_select_for_opening=wage['can_select_for_opening'],
         can_confirm_no_annual_income=wage['can_confirm_no_annual_income'],
         annual_item_candidate_ids=wage['annual_item_candidate_ids'],
-        candidate_annual_amount=wage['candidate_annual_amount'], no_annual_income=None, message=wage['message'])
+        candidate_annual_amount=wage['candidate_annual_amount'], no_annual_income=None, message=_wage_message(wage))
 
 
 @router.get('/{employee_id}/annual-opening-sources/native')
@@ -60,7 +92,7 @@ async def native_sources(employee_id: int, db: DbSession, principal: CurrentPrin
     from app.api.annual_payments import _verify
     _verify(plans)
     if not plans or plans[-1].opening_balance is None:
-        raise ApiError('ANNUAL_OPENING_REQUIRED', '请先核对并保存本年的接续月份和期初资料，再读取原工资', 409)
+        raise ApiError('ANNUAL_OPENING_REQUIRED', '请先在“年度发放计划”中核对并保存所选年份的接续月份和期初金额；如无保存权限，请联系薪资经办。', 409)
     current = plans[-1]
     try:
         opening = checked_opening(current.opening_balance, year, employee_id)
@@ -73,16 +105,17 @@ async def native_sources(employee_id: int, db: DbSession, principal: CurrentPrin
     months = {}
     for row in source['wages']:
         months.setdefault(row['period'], []).append(_wage_view(row))
-    message = '请逐份核对原工资和收入项目；本单无年度款也需明确确认，本页不会保存或发薪。'
+    message = '请逐份查看原工资，核对有没有年度款；没有的也要核对清楚。本页仅供查看。'
     if source['status'] == 'NEEDS_REVIEW':
-        message = '部分原资料还不能完整核对，请先按提示补齐原细项，本次没有保存来源。'
+        message = '部分原工资资料不齐或对不上，请按下方提示补齐资料，再刷新核对。'
     elif not months:
-        message = ('本系统没有找到接续范围内的已锁定工资；请核对是否需要补外部历史资料，不能按0采用。'
-            if Decimal(opening['paid_annual']) > 0 else '本系统没有找到接续范围内的已锁定工资；请确认原资料范围，本次未自动确认无年度款。')
+        message = ('这个接续范围内没有查到已锁定工资。请核对是否还有外部历史工资资料，不能据此认定没有年度款。'
+            if Decimal(opening['paid_annual']) > 0 else '这个接续范围内没有查到已锁定工资，请核对原资料。本页尚未确认是否有年度款。')
     return dict(employee_id=employee_id, year=year, plan_id=current.id, plan_version=current.version,
         plan_digest=current.digest, opening=dict(through_period=opening['through_period'], paid_annual=opening['paid_annual']),
         native_read_revision=source['revision'], status=source['status'],
         months=[dict(period=period, wages=values) for period, values in sorted(months.items())],
         wage_count=len(source['wages']), excluded_wages=[dict(detail_id=row['detail_id'], task_id=row['task_id'],
-            period=row['period'], reason_code=row['reason'], message=row['message']) for row in source['excluded_wages']],
+            period=row['period'], reason_code=row['reason'],
+            message='这份工资还未锁定，暂不能用来核对已发年度款。' if row['reason'] == 'NOT_LOCKED' else row['message']) for row in source['excluded_wages']],
         read_only=True, confirmation_saved=False, message=message)
