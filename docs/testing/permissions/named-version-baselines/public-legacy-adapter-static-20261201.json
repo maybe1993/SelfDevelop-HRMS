@@ -1,0 +1,144 @@
+{
+  "kind": "STATIC_PRIVATE_TEST_ADAPTER_ONLY",
+  "base_commit": "76079629fbfaa0abd7fdcb24f5dbe2242122b1b8",
+  "local_or_server_tests_run": false,
+  "helper": {
+    "path": "apps/api/tests/trusted_attendance_client.py",
+    "base_sha256": "c6c255d480603ac6bfeff5034bf16cf45c4887020fe7fce648915099b2cae664",
+    "new_sha256": "a7f7614c97802064810c0aa3f96cc78b9cd577e729590602e90f2138f84900f0",
+    "all_old_constants_and_supported_target_asts_unchanged": true,
+    "original_generic_rbac_tax_register_request_close_asts_unchanged": true,
+    "normalizing_only_new_public_dispatch_and_rule_versions_alias_restores_install_ast": true
+  },
+  "new_test": {
+    "path": "apps/api/tests/test_trusted_public_named_versions.py",
+    "sha256": "b77651fe95363da7727d9966be26c1f43d4668066396d44e6d0cd7573d8512a5",
+    "prepared_parameterized_items": 10
+  },
+  "fixed_post_count": 6,
+  "positive_integer_action_patterns": 4,
+  "paths": [
+    "/api/v1/attendance/public-outing-rule-versions",
+    "/api/v1/attendance/exempt-review-versions",
+    "/api/v1/attendance/outing-execution",
+    "/api/v1/attendance/trip-execution",
+    "/api/v1/attendance/exempt-execution",
+    "/api/v1/attendance/public-attendance",
+    "/api/v1/attendance/outing-execution/17/actions",
+    "/api/v1/attendance/trip-execution/17/actions",
+    "/api/v1/attendance/exempt-execution/17/actions",
+    "/api/v1/attendance/public-attendance/17/actions"
+  ],
+  "all_ten_paths_match_api_route_decorators": true,
+  "new_fixture_identity_registrations": 0,
+  "protected_sources": [
+    {
+      "path": "apps/api/tests/test_trusted_attendance_cancellations.py",
+      "sha256": "02f77c9094e48bbceca0321310ee60797011629d0bc19b1be925c67149f917b2",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_client.py",
+      "sha256": "4e77ab6e56f1128df1d3c42941107c2edf145556b1d97ec49ffb76b9b5ff8980",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_day_period_holiday.py",
+      "sha256": "7b45b2a385297c0600c1a2f2c8021d180654d804fc25e103f3edfa39cc8119f0",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_four_settings.py",
+      "sha256": "f74d51416b7bced0a541ed261d9436a96c9bca2c59432b6fdacc085433170918",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_leave_overtime.py",
+      "sha256": "312008440eaa4d52a02609494afbb599f0b628d695a647fc1f677cd77c1b742f",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_nine_settings.py",
+      "sha256": "3bf8ab933505b0cd861329c7e9231502da4ffcb66e041cf15079ea571be1b623",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_p2_client.py",
+      "sha256": "04a6b9cbe32f52462f840bec54826eff53d16b9ca6e4f43acb22f4a22aad6bae",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_payroll_management.py",
+      "sha256": "0731f919ee747e74695662063816da98361cc850c05a47084cff6e5acdae4d2e",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_attendance_six_settings.py",
+      "sha256": "84aed57a7ffc045f8376333a9e0a8d94eee33a16754a302648e6de41a27f347c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_payroll_tax_client.py",
+      "sha256": "3fefb4c00de684f1ccbcb7170a917da7a130793627b1bf75022ea5aad5477dc2",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_rbac_management.py",
+      "sha256": "97b17676491639ac2b08ded8bf548f916196e734f5d087331878bc56270bf2d9",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_trusted_schedule_named_versions.py",
+      "sha256": "c167f708a872668d4f218934f34020e959951bbf5bc3827413e5514c4bb2b54c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_hs01_scope.py",
+      "sha256": "d32910663033c062e890a28c9f5148f75eeb06625fa8664ca69689bc580efc04",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_request_contract.py",
+      "sha256": "7374510d7c85392b87b5bd8499dcdd73e3defbdee7bc5bf9c3adcefdb5a7100f",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_approval_completion.py",
+      "sha256": "1b7e83faec29e9bba804faef318ceafbe88c76e941e41e4602fd890c463d3524",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_overtime_intervals.py",
+      "sha256": "95a16d67ac423f922abd482dca4be9e43173a29395fee1f39a83bd1c93b969f7",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_leave_record_actions.py",
+      "sha256": "4d2075f796551329f19a52de08a43366bd6883ae81b73696cf4246def9842632",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_public_named_versions_waiting_access.py",
+      "sha256": "33f3ea0f6d064069f1b1224c75745b1353fcfc3da098012f2bfcdffbcdbf36da",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/named_version_waiting_helpers.py",
+      "sha256": "ed3c0c35705b479687722589e2865bf3f4aea0a1817fcc000b256a29cc6b5031",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/core/login_access.py",
+      "sha256": "49580f968c9563917ddcd6599f2a7674fcb3218f8e66f361cb781a8c6754454c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/app/api/rule_versions.py",
+      "sha256": "a74d0a499a50b79236b6e132ebd92a1ed25aa5b002a85c0d46fb9357394b701c",
+      "byte_identical_to_base": true
+    }
+  ],
+  "all_application_python_sources_unchanged": true,
+  "separate_production_commit": "7a1c5b85ca141fccba8518ef668b0fa4823247a6",
+  "separate_real_positive_commit": "652492ffc76599fa4e688a5e1acda889d3147da9"
+}

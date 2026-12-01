@@ -135,6 +135,26 @@ SCHEDULE_NAMED_TARGET_PATTERNS = (
     ('POST', re.compile(r'/api/v1/attendance/settings/period-warning-versions/[1-9][0-9]*/action')),
     ('POST', re.compile(r'/api/v1/attendance/settings/weekly-warning-versions/[1-9][0-9]*/action')),
 )
+PUBLIC_NAMED_FIXED_TARGETS = {
+    ('POST', '/api/v1/attendance/public-outing-rule-versions'),
+    ('POST', '/api/v1/attendance/exempt-review-versions'),
+    ('POST', '/api/v1/attendance/outing-execution'),
+    ('POST', '/api/v1/attendance/trip-execution'),
+    ('POST', '/api/v1/attendance/exempt-execution'),
+    ('POST', '/api/v1/attendance/public-attendance'),
+}
+PUBLIC_NAMED_TARGET_PATTERNS = (
+    ('POST', re.compile(r'/api/v1/attendance/outing-execution/[1-9][0-9]*/actions')),
+    ('POST', re.compile(r'/api/v1/attendance/trip-execution/[1-9][0-9]*/actions')),
+    ('POST', re.compile(r'/api/v1/attendance/exempt-execution/[1-9][0-9]*/actions')),
+    ('POST', re.compile(r'/api/v1/attendance/public-attendance/[1-9][0-9]*/actions')),
+)
+
+
+def _public_named_target(identity):
+    method, path = identity
+    return identity in PUBLIC_NAMED_FIXED_TARGETS or any(method == expected and pattern.fullmatch(path)
+        for expected, pattern in PUBLIC_NAMED_TARGET_PATTERNS)
 
 
 def _supported_target(identity):
@@ -152,7 +172,7 @@ def _supported_target(identity):
 
 
 def _supported_request_target(identity):
-    return _supported_target(identity) or identity in PAYROLL_TAX_FIXED_TARGETS
+    return _supported_target(identity) or identity in PAYROLL_TAX_FIXED_TARGETS or _public_named_target(identity)
 
 
 def register_trusted_override(client, override):
@@ -202,11 +222,21 @@ def install_trusted_attendance_requests(client, monkeypatch):
             return None
         return await real_current_login(request, db, **kwargs)
 
+    async def dispatch_rule_versions(request, db, **kwargs):
+        identity = (request.method.upper(), request.url.path)
+        if not _public_named_target(identity):
+            return await dispatch(request, db, **kwargs)
+        token = request.headers.get(HEADER)
+        if ('session_id' not in request.cookies and live.get(token) == identity
+                and any(app.dependency_overrides.get(get_current_principal) is fn for fn in registered)):
+            return None
+        return await real_current_login(request, db, **kwargs)
+
 
     monkeypatch.setattr(attendance_schedule, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(attendance_settings, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(scheduling, 'current_login', dispatch, raising=False)
-    monkeypatch.setattr(rule_versions, 'current_login', dispatch, raising=False)
+    monkeypatch.setattr(rule_versions, 'current_login', dispatch_rule_versions, raising=False)
     monkeypatch.setattr(payroll, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(rbac, 'current_login', rbac_dispatch, raising=False)
     monkeypatch.setattr(payroll_tax, 'current_login', dispatch_payroll_tax, raising=False)
