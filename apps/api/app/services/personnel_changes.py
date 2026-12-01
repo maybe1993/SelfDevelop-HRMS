@@ -10,6 +10,7 @@ async def record_change(db, employee, action, *, effective_date, department_id=N
                 department_id=department_id, position_id=position_id)
     event = LifecycleEvent(employee_id=employee.id, action=action,
         status_before=before[0], status_after=employee.status, effective_date=effective_date,
+        last_pay_date=employee.last_pay_date if action == 'resign' else None,
         department_before=before[1], department_after=employee.department_id,
         position_before=before[2], position_after=employee.position_id,
         reason=reason, operated_by=operated_by, approval_instance_id=approval_instance_id)

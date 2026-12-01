@@ -34,7 +34,7 @@ async def personnel_case(training_flow_case):
     s = training_flow_case
     s.pc_templates, s.pc_positions = {}, []
     try:
-        for kind in ('regular', 'transfer'):
+        for kind in ('regular', 'transfer', 'resign'):
             async with s.factory() as db:
                 assert not await db.scalar(select(FlowTemplate.id).where(FlowTemplate.business_type == kind))
             created = await s.admin.post('/api/v1/flow/templates', json={

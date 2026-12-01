@@ -10,6 +10,7 @@ depends_on = None
 
 def upgrade():
     op.add_column('employee', sa.Column('last_pay_date', sa.Date(), nullable=True))
+    op.add_column('lifecycle_event', sa.Column('last_pay_date', sa.Date(), nullable=True))
     # 0062 的命名约定会给显式名称再加表名前缀，按实际定义定位原约束。
     op.execute("""
         DO $$

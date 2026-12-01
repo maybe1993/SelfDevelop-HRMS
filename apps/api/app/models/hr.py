@@ -119,6 +119,7 @@ class LifecycleEvent(Base, TimestampMixin):
     status_before: Mapped[str | None] = mapped_column(String(16), nullable=True)
     status_after: Mapped[str] = mapped_column(String(16), nullable=False)
 
+    last_pay_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     effective_date: Mapped[date] = mapped_column(Date, nullable=False)
 
     department_before: Mapped[int | None] = mapped_column(Integer, nullable=True)

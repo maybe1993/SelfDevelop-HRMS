@@ -258,6 +258,8 @@ def personnel_view(value, principal, *, context='personnel'):
             hide(row['profile'])
         for event in row.get('lifecycle', []):
             event['effective_date'] = display_value(event.get('effective_date'), dates)
+            if 'last_pay_date' in event:
+                event['last_pay_date'] = display_value(event['last_pay_date'], dates)
             event['reason'] = display_value(event.get('reason'), other)
     for row in result.get('items', []) if 'items' in result else [result]:
         hide(row)

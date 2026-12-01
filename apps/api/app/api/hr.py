@@ -495,6 +495,7 @@ async def employee_detail(
         "lifecycle": [{
             "action": ev.action, "status_after": ev.status_after,
             "effective_date": ev.effective_date.isoformat(),
+            "last_pay_date": ev.last_pay_date.isoformat() if ev.last_pay_date else None,
             "reason": ev.reason,
         } for ev in events],
     }, principal)
@@ -566,17 +567,21 @@ async def employee_lifecycle(
             raise ApiError('INVALID_DEPARTURE_DATE', '最后工作日期和最后计薪日期不能早于入职日期。', status=422)
         if emp.last_pay_date is not None:
             raise ApiError('DEPARTURE_ALREADY_PLANNED', '员工已有离职安排，请先核对原安排。', status=409)
-        if payload.effective_date >= shanghai_today():
-            raise ApiError('DEPARTURE_APPROVAL_REQUIRED', '最后工作日当天仍需在岗。请提交离职申请，批准后按两个日期分别办理。', status=409)
         emp.last_pay_date = payload.last_pay_date
     elif payload.last_pay_date is not None:
         raise ApiError('UNEXPECTED_PAY_DATE', '只有办理离职才需要填写最后计薪日期。', status=422)
     before_status = emp.status
     before_dept, before_pos = emp.department_id, emp.position_id
     try:
-        await record_change(db, emp, payload.action, effective_date=payload.effective_date,
-            department_id=payload.department_id, position_id=payload.position_id,
-            reason=payload.reason, operated_by=principal.employee_id)
+        scheduled = payload.action == 'resign' and payload.effective_date >= shanghai_today()
+        if scheduled:
+            from app.services.direct_departure import plan_departure
+            await plan_departure(db, emp, payload.effective_date, payload.last_pay_date,
+                                 reason=payload.reason, operator=principal.employee_id)
+        else:
+            await record_change(db, emp, payload.action, effective_date=payload.effective_date,
+                department_id=payload.department_id, position_id=payload.position_id,
+                reason=payload.reason, operated_by=principal.employee_id)
     except InvalidTransition as exc:
         await db.rollback()
         raise NotFound(exc.message)
@@ -594,7 +599,8 @@ async def employee_lifecycle(
         "status_before": before_status,
         "status_after": emp.status,
         "status_label": status_label(emp.status),
-        "message": f"{emp.name} 的状态已更新为「{status_label(emp.status)}」",
+        "message": ("离职安排已登记，最后工作日当天仍在岗。" if scheduled else
+                    f"{emp.name} 的状态已更新为「{status_label(emp.status)}」"),
     }
 
 
