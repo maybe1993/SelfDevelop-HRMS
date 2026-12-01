@@ -809,7 +809,6 @@ async def calculate(
     ).scalars().all()
     profile_map: dict[int, SalaryProfile] = {}
     histories: dict[int, list[SalaryProfile]] = {}
-    from app.services.payroll_employment import last_pay_day
     pay_cutoffs = {employee.id: min(last_pay_day(employee) or end, end) for employee in employees}
     for p in profiles:
         if p.effective_from > pay_cutoffs[p.employee_id]:
