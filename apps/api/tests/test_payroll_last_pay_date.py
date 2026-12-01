@@ -2,10 +2,12 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal as D
 from types import SimpleNamespace as N
+from uuid import uuid4
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import delete, select
-from app.models.attendance import DailyAttendance, ShiftSchedule, PunchRecord
+from app.models.attendance import AttendanceShift, DailyAttendance, ShiftSchedule, PunchRecord
 from app.models.payroll import PayrollDetail, PayrollDetailItem, SalaryItem, PayrollTask, TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee
@@ -89,6 +91,48 @@ async def set_dates(s, *, pay=date(2026,12,31), work=date(2026,11,15), factor=Tr
     response=await s.a.post('/api/v1/payroll/tax/inputs',json=dict(employee_id=s.eid,period='2026-12',
         policy_id=policy,parameters=parameters,reason='合成离职计薪月份个税核对'))
     assert response.status_code==201,response.text
+
+
+@pytest_asyncio.fixture
+async def reverse_no_overtime(payroll_transactions):
+    """只给明确“无加班”的两场景安排正常休息；不改共用夹具或公司日历。"""
+    s=payroll_transactions
+    from app.api.attendance_schedule import load_day_type_map
+    from app.services.attendance_rules import DAY_TYPE_WORK
+    async with s.factory() as db:
+        day_types=await load_day_type_map(db,date(2026,11,16),date(2026,11,30))
+    rest_days=sorted(day for day,kind in day_types.items() if kind!=DAY_TYPE_WORK)
+    assert rest_days, '本场景应明确包含正常休息日'
+    response=await s.a.post('/api/v1/attendance/shifts',json=dict(code='PAY-REST-'+uuid4().hex[:12],
+        name='合成离职核对休息班',shift_kind='rest',start_minute=0,end_minute=0))
+    assert response.status_code==201,response.text
+    rest_id=response.json()['id']
+    try:
+        # 原共用夹具每天都有卡；本“正常休息”样本明确这些天没有出勤原始卡。
+        async with s.factory() as db:
+            await db.execute(delete(PunchRecord).where(PunchRecord.employee_id==s.eid,PunchRecord.work_date.in_(rest_days)))
+            await db.commit()
+        assigned=await s.a.post('/api/v1/attendance/schedule/assign',json=dict(items=[
+            dict(employee_id=s.eid,work_date=day.isoformat(),shift_id=rest_id) for day in rest_days]))
+        assert assigned.status_code==200,assigned.text
+        recalculated=await s.a.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid],
+            start_date='2026-11-01',end_date='2026-11-30'))
+        assert recalculated.status_code==200,recalculated.text
+        actual=await daily_rows(s)
+        later=[row for row in actual if row['work_date']>date(2026,11,15)]
+        assert len(later)==15
+        assert all(row[key]==0 for row in later for key in ('workday_ot_minutes','restday_ot_minutes','holiday_ot_minutes'))
+        assert all(row['actual_minutes']==0 and not row['is_missing_punch'] for row in later if row['work_date'] in rest_days)
+        assert any(row['actual_minutes']==480 for row in later if row['work_date'] not in rest_days)
+        yield s
+    finally:
+        # 只清本次休息班的引用；工资来源是JSON留证，没有指向班次的外键。
+        # 两个实际班次外键依次为日报SET NULL、排班CASCADE；先主动清本样本引用再删班次。
+        async with s.factory() as db:
+            await db.execute(delete(DailyAttendance).where(DailyAttendance.employee_id==s.eid,DailyAttendance.shift_id==rest_id))
+            await db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.shift_id==rest_id))
+            await db.execute(delete(AttendanceShift).where(AttendanceShift.id==rest_id))
+            await db.commit()
 
 
 async def calculate(s,period='2026-12'):
@@ -226,8 +270,8 @@ async def daily_rows(s):
 
 
 @pytest.mark.asyncio
-async def test_reverse_dates_pay_only_through_cutoff_and_preserve_all_actual_work(payroll_transactions):
-    s=payroll_transactions
+async def test_reverse_dates_pay_only_through_cutoff_and_preserve_all_actual_work(reverse_no_overtime):
+    s=reverse_no_overtime
     await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)
     actual=await daily_rows(s)
     assert len(actual)==30 and actual[-1]['work_date']==date(2026,11,30)
@@ -296,8 +340,8 @@ async def test_reverse_dates_keep_later_actual_overtime_for_specific_wage_review
 
 
 @pytest.mark.asyncio
-async def test_reverse_hourly_scheme_does_not_discard_proven_later_work_as_zero(payroll_transactions):
-    s=payroll_transactions
+async def test_reverse_hourly_scheme_does_not_discard_proven_later_work_as_zero(reverse_no_overtime):
+    s=reverse_no_overtime
     await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)
     async with s.factory() as db:
         item=await db.scalar(select(SalaryItem).where(SalaryItem.scheme_id==s.schemes[0],SalaryItem.code=='BASE'))
@@ -307,4 +351,19 @@ async def test_reverse_hourly_scheme_does_not_discard_proven_later_work_as_zero(
     response=await calculate(s,'2026-11')
     assert response.status_code==409 and response.json()['code']=='PAYROLL_EMPLOYMENT_REVIEW_REQUIRED'
     assert '之后仍有真实出勤' in response.json()['message']
+    assert await daily_rows(s)==actual and await originals(s)==wages
+
+
+@pytest.mark.asyncio
+async def test_reverse_dates_preserve_real_restday_overtime_in_original_all_days_fixture(payroll_transactions):
+    s=payroll_transactions
+    # 保留共用夹具“每天工作八小时”的真实安排；周末有卡确实产生休息日加班。
+    await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)
+    actual=await daily_rows(s)
+    rest_work=[row for row in actual if row['work_date']>date(2026,11,15) and row['restday_ot_minutes']>0]
+    assert rest_work and any(row['restday_ot_minutes']==480 for row in rest_work)
+    wages=await originals(s)
+    response=await calculate(s,'2026-11')
+    assert response.status_code==409 and response.json()['code']=='PAYROLL_EMPLOYMENT_REVIEW_REQUIRED'
+    assert '之后仍有加班' in response.json()['message']
     assert await daily_rows(s)==actual and await originals(s)==wages
