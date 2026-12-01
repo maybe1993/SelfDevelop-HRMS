@@ -16,7 +16,17 @@ from tests.test_hs02_sessions import accounts
 from tests.test_training_write_access import training_writer
 from tests.test_payroll_transactions import payroll_transactions
 from tests.training_approval_fixtures import definition, protected_state, same, training_flow_case
-from tests.rbac_client import patch_role
+
+
+
+async def configure_role(admin, role_id, changes):
+    response = await admin.get('/api/v1/rbac/roles')
+    assert response.status_code == 200
+    role = next(item for item in response.json() if item['id'] == role_id)
+    return await admin.patch(f'/api/v1/rbac/roles/{role_id}', json={
+        **changes, 'expected_configuration_token': role['configuration_token'],
+        'expected_field_visibility': role['field_visibility'],
+    })
 
 
 @pytest_asyncio.fixture
@@ -337,7 +347,7 @@ async def test_role_permissions_amount_independent_and_full_target_scope_control
     s = personnel_case; iid = await submit(s, 'transfer', day=effects.shanghai_today()+timedelta(days=2))
     assert (await act(s, iid)).status_code == 200
     effect = (await detail(s, iid))['personnel_effect']; before = await state(s)
-    configured = await patch_role(s.admin, s.rid, {'permission_codes':['portal:access','employee:read'],
+    configured = await configure_role(s.admin, s.rid, {'permission_codes':['portal:access','employee:read'],
         'data_scope_type':'self', 'field_visibility':{'employee:view_dates':{'personnel':'visible'}}})
     assert configured.status_code == 200
     reader, response = await s.login(); assert response.status_code == 200
@@ -345,7 +355,7 @@ async def test_role_permissions_amount_independent_and_full_target_scope_control
     assert listing.status_code == 200 and listing.json()['total'] == 1
     assert not listing.json()['items'][0]['can_apply'] and not listing.json()['items'][0]['can_cancel']
     assert (await reader.post(f"/api/v1/hr/personnel-effects/{effect['id']}/cancel", json={'reason':'无写权限'})).status_code == 403
-    configured = await patch_role(s.admin, s.rid, {'permission_codes':['employee:read','employee:write'],
+    configured = await configure_role(s.admin, s.rid, {'permission_codes':['employee:read','employee:write'],
         'data_scope_type':'self','field_visibility':{'employee:view_dates':{'personnel':'visible'}}})
     assert configured.status_code == 200
     limited, response = await s.login(); assert response.status_code == 200
@@ -353,7 +363,7 @@ async def test_role_permissions_amount_independent_and_full_target_scope_control
     assert listing.status_code == 200 and not listing.json()['items'][0]['can_cancel']
     assert (await limited.post(f"/api/v1/hr/personnel-effects/{effect['id']}/cancel", json={'reason':'目标部门不在可办理范围'})).status_code == 404
     assert (await limited.get('/api/v1/my/personnel-options')).status_code == 403
-    configured = await patch_role(s.admin, s.rid, {'permission_codes':['employee:read'], 'field_visibility':{}})
+    configured = await configure_role(s.admin, s.rid, {'permission_codes':['employee:read'], 'field_visibility':{}})
     assert configured.status_code == 200
     hidden, response = await s.login(); assert response.status_code == 200
     assert (await hidden.get('/api/v1/hr/personnel-effects')).status_code == 403
@@ -403,7 +413,7 @@ async def test_approval_destination_names_are_trusted_and_follow_content_visibil
     assert readable['form']['target_position_name'] == own['form']['target_position_name']
     bad = request_body(s,'transfer'); bad['detail']['target_department_name'] = '员工自行声称的部门'
     assert (await s.tf_worker.post('/api/v1/my/requests',json=bad)).status_code == 422
-    configured = await patch_role(s.admin,s.rid,{'permission_codes':['portal:access','flow:read'],
+    configured = await configure_role(s.admin,s.rid,{'permission_codes':['portal:access','flow:read'],
         'data_scope_type':'self','field_visibility':{}})
     assert configured.status_code == 200
     hidden, response = await s.login(); assert response.status_code == 200
