@@ -428,7 +428,7 @@ async def list_leaves(
 
 @router.post("/attendance/leaves", status_code=201)
 async def create_leave(
-    payload: LeaveItem, db: DbSession, principal: CurrentPrincipal,
+    payload: LeaveItem, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """HR 代录请假（默认 approved 生效；pending 不参与考勤计算）。"""
     if not principal.has_permission("leave:write"):
@@ -491,6 +491,7 @@ async def create_leave(
     await db.flush()
     from app.services.attendance_freshness import leave_changed
     await leave_changed(db, row)
+    await _recheck_schedule_access(request, db, principal, [payload.employee_id])
     await db.commit()
     return {"id": row.id, "message": f"已录入 {emp.name} 的{LEAVE_TYPES.get(payload.leave_type)}记录"}
 
@@ -499,13 +500,14 @@ async def create_leave(
 async def update_leave_status(
     leave_id: int,
     payload: dict,
-    db: DbSession, principal: CurrentPrincipal,
+    request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """审批/撤销请假。approved 生效参与考勤；cancelled/rejected 不参与。"""
     if not principal.has_permission("leave:write"):
         raise Forbidden("leave:write")
     access = await employee_access(db, principal)
     row = await access.record(db, LeaveRecord, leave_id, "请假记录不存在或无权访问")
+    employee_ids = [row.employee_id]
     status = payload.get("status")
     if status not in ("approved", "rejected", "cancelled"):
         raise NotFound("状态只允许 approved/rejected/cancelled")
@@ -523,6 +525,7 @@ async def update_leave_status(
     if was_approved != (status == 'approved'):
         from app.services.attendance_freshness import leave_changed
         await leave_changed(db, row)
+    await _recheck_schedule_access(request, db, principal, employee_ids)
     await db.commit()
     return {"id": row.id, "status": row.status, "message": "请假状态已更新；如已计算考勤，请重新计算"}
 
@@ -600,7 +603,7 @@ async def list_leave_types(db: DbSession, principal: CurrentPrincipal) -> list[d
 
 @router.post("/attendance/leave-types", status_code=201, response_model=dict)
 async def create_leave_type(
-    payload: LeaveTypeCreate, db: DbSession, principal: CurrentPrincipal,
+    payload: LeaveTypeCreate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
@@ -633,13 +636,14 @@ async def create_leave_type(
         remark=payload.remark,
     )
     db.add(row)
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"id": row.id, "message": f"假期类型「{row.name}」已创建。"}
 
 
 @router.put("/attendance/leave-types/{type_id}", response_model=dict)
 async def update_leave_type(
-    type_id: int, payload: LeaveTypeCreate, db: DbSession, principal: CurrentPrincipal,
+    type_id: int, payload: LeaveTypeCreate, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """修改假期类型（名称/计薪/额度/单位/规则等）。编码不可改（被请假记录引用）。"""
     if not principal.has_permission("attendance:write"):
@@ -684,13 +688,14 @@ async def update_leave_type(
     row.expiry_months = payload.expiry_months
     row.is_public_rest = payload.is_public_rest
     row.remark = payload.remark
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"id": row.id, "message": f"假期类型「{row.name}」已保存。"}
 
 
 @router.delete("/attendance/leave-types/{type_id}", response_model=dict)
 async def delete_leave_type(
-    type_id: int, db: DbSession, principal: CurrentPrincipal,
+    type_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """停用假期类型。已有请假记录引用时只能停用，不能物理删除。"""
     if not principal.has_permission("attendance:write"):
@@ -711,12 +716,14 @@ async def delete_leave_type(
     ).scalar_one()
     if in_use:
         row.status = "disabled"
+        await _recheck_schedule_access(request, db, principal, [])
         await db.commit()
         return {
             "id": row.id,
             "message": f"假期类型「{row.name}」有 {in_use} 条请假记录引用，已停用而非删除。",
         }
     await db.delete(row)
+    await _recheck_schedule_access(request, db, principal, [])
     await db.commit()
     return {"message": f"假期类型「{row.name}」已删除。"}
 
@@ -843,13 +850,15 @@ async def preview_quota_review(quota_id: int, db: DbSession, principal: CurrentP
 
 
 @router.post('/attendance/leave-quotas/{quota_id}/review')
-async def confirm_quota_review(quota_id: int, payload: QuotaReviewRequest, db: DbSession, principal: CurrentPrincipal):
+async def confirm_quota_review(quota_id: int, payload: QuotaReviewRequest, request: Request, db: DbSession, principal: CurrentPrincipal):
     quota = await _review_quota(db, principal, quota_id)
+    employee_ids = [quota.employee_id]
     from app.services.leave_reconciliation import confirm
     from app.services.leave_usage import LeaveUsageError
     from app.api.auth import ApiError
     try:
         result = await confirm(db, quota, payload.preview_token, payload.historical_days, payload.reason, principal.user_id)
+        await _recheck_schedule_access(request, db, principal, employee_ids)
         await db.commit()
         return result
     except LeaveUsageError as exc:
@@ -859,14 +868,15 @@ async def confirm_quota_review(quota_id: int, payload: QuotaReviewRequest, db: D
 
 @router.post("/attendance/leave-quotas/grant", response_model=dict)
 async def grant_leave_quotas(
-    payload: QuotaGrantRequest, db: DbSession, principal: CurrentPrincipal,
+    payload: QuotaGrantRequest, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """发放额度（手工/固定，upsert 同员工同假类同年）。"""
     if not principal.has_permission("leave:write"):
         raise Forbidden("leave:write")
 
     access = await employee_access(db, principal)
-    await access.require_ids(db, [i.employee_id for i in payload.items])
+    employee_ids = [i.employee_id for i in payload.items]
+    await access.require_ids(db, employee_ids)
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
     count = 0
@@ -875,13 +885,14 @@ async def grant_leave_quotas(
         await apply_leave_usage(db, 'set_grant', it.employee_id, it.leave_type, payload.year,
                                 it.granted_days, 'manual', it.remark)
         count += 1
+    await _recheck_schedule_access(request, db, principal, employee_ids)
     await db.commit()
     return {"count": count, "message": f"已发放/更新 {count} 条 {payload.year} 年度额度"}
 
 
 @router.post("/attendance/leave-quotas/calculate-annual", response_model=dict)
 async def calculate_annual_quota(
-    db: DbSession, principal: CurrentPrincipal,
+    request: Request, db: DbSession, principal: CurrentPrincipal,
     year: int = Query(..., ge=2000, le=2100),
 ) -> dict:
     """按司龄自动计算年假额度（反馈④：年假额度有计算依据）。
@@ -907,7 +918,8 @@ async def calculate_annual_quota(
         select(Employee).where(Employee.status.in_(("probation", "active")))
     )).scalars().all()
     access = await employee_access(db, principal)
-    await access.require_ids(db, [e.id for e in employees])
+    employee_ids = [e.id for e in employees]
+    await access.require_ids(db, employee_ids)
     count = 0
     for emp in sorted(employees, key=lambda e: e.id):
         hire = employment_day(emp.hire_date) if isinstance(emp.hire_date, datetime) else emp.hire_date
@@ -919,6 +931,7 @@ async def calculate_annual_quota(
             from app.api.leave_actions import apply_leave_usage
             await apply_leave_usage(db, 'set_grant', emp.id, lt.key, year, days, 'tenure', f'按司龄自动计算（入职 {hire}）')
             count += 1
+    await _recheck_schedule_access(request, db, principal, employee_ids)
     await db.commit()
     return {
         "count": count,
