@@ -1,0 +1,27 @@
+{
+  "status": "NEEDS-FIX",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 1,
+  "candidate": "93b18902140edd5b2e465158530cb7d07e469f90",
+  "baseline": "adf762508729f5dffc75faebae6c822abfa9ae2d",
+  "image": "sha256:5a33adfd03f9a14e8dc8f8fcca2021fa3a05a2663869ad00c92b93d4d081575f",
+  "deployment_files": 605,
+  "application_image_files_checked": 319,
+  "reviewed_code_diffs": 13,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_flexible_shift_workflows.py"
+  ],
+  "mode_results": [
+    "4 failed, 1 passed"
+  ],
+  "affected_cases": [
+    "tests/test_flexible_shift_workflows.py::test_advance_leave_quota_stays_planned_while_public_and_daily_follow_actual_shift",
+    "tests/test_flexible_shift_workflows.py::test_employee_makes_up_actual_flexible_pair_approved_then_closed_at_same_times",
+    "tests/test_flexible_shift_workflows.py::test_flex_lateness_only_excuses_the_approved_part_without_creating_work_time[outing]",
+    "tests/test_flexible_shift_workflows.py::test_flex_lateness_only_excuses_the_approved_part_without_creating_work_time[business_trip]"
+  ],
+  "log_sha256": "1d163f1d9d17f17f643bcd4089b02f046ac1ac71425fd05977951b2f8a6ff478",
+  "cleanup_script_exit": 1
+}
