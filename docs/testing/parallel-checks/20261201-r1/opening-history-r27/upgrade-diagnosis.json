@@ -1,0 +1,9 @@
+{
+  "exit": 1,
+  "errors": [],
+  "markers": [
+    "No module named",
+    "No module named alembic.__main__"
+  ],
+  "log_sha256": "477663315136aa33128cb50648f3f87143ee8ac9a53e2ce654e7a83b644ddda6"
+}
