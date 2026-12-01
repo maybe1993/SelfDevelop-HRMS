@@ -1,0 +1,56 @@
+{
+  "release": {
+    "status": "ACTIVE",
+    "source_revision": "0072_comp_expiry_policy",
+    "target_revision": "0073_leave_proof_original",
+    "api_image": "sha256:16852b1408025404af15ee37510933b492dec3e2cf8469337753f829efad3c45",
+    "web_image": "sha256:3468092d777991a3979abc1872cc37b69a9ce9c699050a061bc5d70331e4cd99",
+    "proof_copy_checked": true,
+    "backup_sha256": "b195ca3aae0a3a9b2d3ab1887cfabf1aae160d8c23ddd155d172634235de8c07",
+    "api_tests_each_mode": [
+      105,
+      105
+    ],
+    "web_tests": 37,
+    "original_containers_and_database_retained": true,
+    "no_formal_operations": true,
+    "no_additional_published_endpoints": true,
+    "original_addresses_and_ports_reused": true,
+    "server_direct_expected_403": true,
+    "server_loopback_ready": true
+  },
+  "after_switch": {
+    "status": "PASS",
+    "database_and_cache_ready": true,
+    "candidate_database_revision": "0073_leave_proof_original",
+    "entry_artifacts_compared": 5,
+    "all_entry_files_match_tested_image": true,
+    "old_database_api_web_cache_running": true,
+    "old_proxy_pair_retained": true,
+    "formal_8080_identity_and_start_unchanged": true
+  },
+  "synthetic_fixtures": {
+    "status": "PASS",
+    "kind_key": "proof_safari_0073",
+    "kind_name": "证明实操假",
+    "employee": "E002",
+    "reviewer": "safari_proof_reviewer",
+    "days": [
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10"
+    ],
+    "start_time": "09:00",
+    "end_time": "09:30",
+    "quota_hours": 24,
+    "scheduled_days": 4,
+    "original_accounts_modified": false
+  },
+  "pending_sample": {
+    "status": "PASS",
+    "pending_sample_title": "合成请假证明 · 待审批样例",
+    "synthetic_png_verified": true,
+    "reviewer_todo_can_act": true,
+    "employee_and_reviewer_file_ids_match": true
+  }
+}

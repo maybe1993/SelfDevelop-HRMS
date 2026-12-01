@@ -1,0 +1,42 @@
+{
+  "api": {
+    "status": "PASS",
+    "source_revision": "27f5b15991cec8034336ce30d234f7bd038c7d24",
+    "image": "sha256:16852b1408025404af15ee37510933b492dec3e2cf8469337753f829efad3c45",
+    "tests_each_mode": [
+      105,
+      105
+    ],
+    "source_files": 844,
+    "files": [
+      "test_leave_proof_application.py",
+      "test_leave_employee_eligibility.py",
+      "test_leave_usage.py",
+      "test_approval_completion.py",
+      "test_personal_leave_type_catalog.py",
+      "test_comp_credit_flow.py",
+      "test_hs01_extension.py",
+      "test_leave_proof_originals.py"
+    ],
+    "temporary_resources_cleaned": true,
+    "source_fingerprints_checked_before_and_after": true
+  },
+  "web": {
+    "status": "PASS",
+    "total_tests": 37,
+    "completed_files": {
+      "src/test/hr-leave-employee-options.test.tsx": 6,
+      "src/test/schedule-employee-candidates.test.tsx": 7,
+      "src/test/personal-leave-catalog.test.tsx": 3,
+      "src/test/compensatory-leave-portal.test.tsx": 3,
+      "src/test/leave-create-permission.test.tsx": 9,
+      "src/test/leave-proof-review.test.tsx": 4,
+      "src/test/user-text.test.ts": 5
+    },
+    "builder_image": "sha256:1eba0325ef50c0c85afb6292867749f28eb9d2113fbb875a734cf6ec7cf3b2ca",
+    "runtime_image": "sha256:3468092d777991a3979abc1872cc37b69a9ce9c699050a061bc5d70331e4cd99",
+    "source_files": 844,
+    "source_fingerprints_checked_before_and_after": true,
+    "five_artifacts_equal": true
+  }
+}
