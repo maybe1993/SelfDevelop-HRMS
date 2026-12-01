@@ -482,7 +482,6 @@ async def create_leave(
     # 有额度的代录由统一凭据服务核对可用额及审批中预占。
 
     from decimal import Decimal
-from types import SimpleNamespace
     row = LeaveRecord(
         employee_id=payload.employee_id, leave_type=payload.leave_type,
         start_date=payload.start_date, end_date=payload.end_date,
@@ -982,7 +981,8 @@ async def monthly_report(
     extra=select(Employee,Department).outerjoin(Department,Department.id==Employee.department_id).where(
         Employee.id.in_(closed_ids-present))
     if keyword:extra=extra.where(or_(Employee.name.ilike(like),Employee.employee_no.ilike(like)))
-        for employee,department in (await db.execute(extra)).all():
+    from types import SimpleNamespace
+    for employee,department in (await db.execute(extra)).all():
         empty=SimpleNamespace(employee_id=employee.id,period=period,should_come_days=0,actual_days=0,
             workday_ot_minutes=0,restday_ot_minutes=0,holiday_ot_minutes=0,late_minutes=0,
             early_leave_minutes=0,absent_days=0,missing_punch_days=0,leave_days_by_type=None)
