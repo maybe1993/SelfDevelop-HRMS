@@ -29,13 +29,18 @@ P2_TARGET_PATTERNS = (
     ('POST', re.compile(r'/api/v1/attendance/settings/periods/[1-9][0-9]*/lock')),
     ('POST', re.compile(r'/api/v1/attendance/settings/periods/[1-9][0-9]*/unlock')),
 )
+CANCELLATION_TARGET_PATTERNS = (
+    ('POST', re.compile(r'/api/v1/attendance/punch-records/[1-9][0-9]*/revoke-makeup')),
+    ('POST', re.compile(r'/api/v1/attendance/overtime-records/[1-9][0-9]*/cancel')),
+    ('POST', re.compile(r'/api/v1/attendance/public-outing-records/[1-9][0-9]*/cancel')),
+)
 
 
 def _supported_target(identity):
     method, path = identity
     return (identity in TARGETS or identity in P2_FIXED_TARGETS
             or any(method == expected and pattern.fullmatch(path)
-                   for expected, pattern in P2_TARGET_PATTERNS))
+                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS))
 
 
 def register_trusted_override(client, override):
