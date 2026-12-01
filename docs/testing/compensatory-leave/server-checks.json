@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "revision": "d2300233da4a2fd3be711b3bee53f622cc11c8fe",
+  "passed_counts": [
+    "61",
+    "61"
+  ],
+  "checked_source_files": 580,
+  "cases": [
+    "test_comp_expiry_policy.py",
+    "test_comp_credit_flow.py::test_hr_changes_expiry_only_for_new_credits",
+    "test_leave_usage.py::test_half_hour_overdraft_is_reserved_consumed_and_visible",
+    "test_overtime_execution.py",
+    "test_rule_versions.py"
+  ],
+  "exit": 0,
+  "image": "sha256:5476707391353f22a3a4c509d9ff637217bfa522a08d41d52674ff8c6a89d962",
+  "test_log_sha256": "35eb60b9600d865c043323d70e2db183fa7585d79b4f87893ef37f76edb7762d"
+}
