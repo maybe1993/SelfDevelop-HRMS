@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "USER_CONFIRMS_NAMED_LEAVE_PROOF_BEFORE_UPLOAD",
+  "candidate": "parallel-payroll-web-b09bbf1-20261201-confirm-leave-proof-r6",
+  "completed_files": {
+    "src/test/hr-leave-employee-options.test.tsx": 6,
+    "src/test/personal-leave-catalog.test.tsx": 3,
+    "src/test/compensatory-leave-portal.test.tsx": 4,
+    "src/test/leave-proof-review.test.tsx": 5
+  },
+  "total_tests": 18,
+  "builder_image": "sha256:27a14e6cc19bd426c1a9e4f6b9dc7a32c7ce64247855ccb91ebcc4734f5d4ab4",
+  "runtime_image": "sha256:45667db0e75ef75d8b3245437a25d6cd9f94504ed6ff80ce1224d982f042bf36",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-Cl1l_gmh.js": "4aeea89352731e1b813848106c3ebd55a1d58f4e4bd9911d17f71ad5a2e47650",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "92a2074232361508804c904bf5b73faa2c2b7859b104db81c90c4336b9a76a96"
+  },
+  "source_files": 844,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
