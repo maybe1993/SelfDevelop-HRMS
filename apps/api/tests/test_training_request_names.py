@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models.system import User
-from tests.rbac_client import patch_role
+from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_training_write_access import training_writer  # noqa: F401
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
@@ -54,7 +54,7 @@ async def test_assigned_reviewer_name_uses_existing_content_permission_without_e
     assert changed.status_code == 200
     # 只重设本用例自己的合成审批账号，正常首登改密；口令仅在测试内存。
     first_password, final_password = secrets.token_hex(12), secrets.token_hex(12)
-    reset = await s.admin.patch(f'/api/v1/rbac/users/{s.tf_reviewer_id}', json={'reset_password': first_password})
+    reset = await patch_user(s.admin, s.tf_reviewer_id, {'reset_password': first_password})
     assert reset.status_code == 200
     async with s.factory() as db:
         username = await db.scalar(select(User.username).where(User.id == s.tf_reviewer_id))
