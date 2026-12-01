@@ -339,3 +339,6 @@ app.include_router(annual_recoveries_router)
 
 from app.api.salary_contract_basis import router as salary_contract_basis_router
 app.include_router(salary_contract_basis_router)
+
+from app.api.leave_proofs import router as leave_proofs_router
+app.include_router(leave_proofs_router)
