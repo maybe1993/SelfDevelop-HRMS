@@ -17,11 +17,13 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4, uuid5, NAMESPACE_URL
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.core.login_access import current_login
 from app.models.approval import (
     FlowActionLog,
     FlowInstance,
@@ -47,6 +49,22 @@ from app.services.approval_flow import can_transition, next_status
 from app.services.approval_visibility import approval_row_view, require_approval_contents
 
 router = APIRouter(prefix="/api/v1/my", tags=["employee-portal"])
+
+
+async def _commit_request_write(request: Request, db: DbSession, principal: CurrentPrincipal):
+    """业务等待后复核原登录；账号忙时整单回撤，避免新增反序等待。"""
+    await db.flush()
+    try:
+        # 先完成当前账号的实际取锁，再读Redis，不能先读会话后等待账号。
+        await db.execute(text('LOCK TABLE "app_user" IN ROW SHARE MODE NOWAIT'))
+        await db.execute(select(User.id).where(User.id == principal.user_id).with_for_update(nowait=True))
+    except DBAPIError as exc:
+        if getattr(exc.orig, 'sqlstate', None) != '55P03':
+            raise
+        await db.rollback()
+        raise ApiError('ACCOUNT_BUSY', '账号资料正在更新，请稍后重试，本次未保存', status=409) from None
+    await current_login(request, db, lock=True)
+    await db.commit()
 
 
 async def _finish_advance(db, inst, result):
@@ -272,7 +290,7 @@ REQUEST_TYPE_TO_BUSINESS = {
 
 @router.post("/requests", status_code=201)
 async def create_request(
-    payload: LeaveRequest, db: DbSession, principal: CurrentPrincipal
+    payload: LeaveRequest, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> dict:
     """发起申请：走审批模板（该 business_type 的已发布模板）。
 
@@ -315,6 +333,7 @@ async def create_request(
     if exists is not None:
         if (exists.form_snapshot or {}).get('_request', {}).get('payload_hash') != digest:
             raise ApiError("REQUEST_CONFLICT", "同一申请标识的内容已改变，请关闭表单后重新发起新的申请", status=409)
+        await _commit_request_write(request, db, principal)
         return {"instance_id": exists.id, "status": exists.status,
                 "message": "该申请已提交，本次未重复创建。", "idempotent": True}
     if business_type == 'business_trip' and detail.get('time_mode') != 'specified':
@@ -382,7 +401,7 @@ async def create_request(
                 + (result.logs[-1]["comment"] if result.logs else "审批人为空")
                 + "」。请联系管理员修正审批模板。"
             )
-    await db.commit()
+    await _commit_request_write(request, db, principal)
     return {
         "instance_id": inst.id, "status": inst.status,
         "message": "申请已提交，等待审批。" if inst.status == "pending"
@@ -540,7 +559,7 @@ class ApproveAction(BaseModel):
 
 @router.post("/todo/{node_id}/act", response_model=dict)
 async def act_on_todo(
-    node_id: int, payload: ApproveAction,
+    node_id: int, payload: ApproveAction, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """审批动作：通过/驳回（W16 会签组判定 + 统一路由引擎）。
@@ -609,7 +628,7 @@ async def act_on_todo(
         inst.status = "rejected"
         inst.finished_at = now
         await apply_leave_usage(db, 'release_instance', inst)
-        await db.commit()
+        await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
             "message": "已驳回。",
@@ -629,7 +648,7 @@ async def act_on_todo(
     if decision is None:
         # 组未完成：等待其他人
         inst.action_count += 1
-        await db.commit()
+        await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
             "message": "已记录你的审批（等待其他审批人）。",
@@ -639,7 +658,7 @@ async def act_on_todo(
         inst.status = "rejected"
         inst.finished_at = now
         await apply_leave_usage(db, 'release_instance', inst)
-        await db.commit()
+        await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
             "message": "该审批组未通过，申请已驳回。",
@@ -663,7 +682,7 @@ async def act_on_todo(
             created_at=now,
         ))
     await _finish_advance(db, inst, result)
-    await db.commit()
+    await _commit_request_write(request, db, principal)
     msg = "已通过。"
     if result.empty_action_used == "auto_skip":
         msg = "已通过（部分节点审批人为空已自动跳过）。"
@@ -685,7 +704,7 @@ class WithdrawBody(BaseModel):
 
 @router.post("/requests/{instance_id}/withdraw", response_model=dict)
 async def withdraw_request(
-    instance_id: int, payload: WithdrawBody,
+    instance_id: int, payload: WithdrawBody, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """撤回申请（明道云：允许发起人撤回）。
@@ -722,7 +741,7 @@ async def withdraw_request(
         comment=payload.comment, form_snapshot={},
         created_at=now,
     ))
-    await db.commit()
+    await _commit_request_write(request, db, principal)
     return {"instance_id": inst.id, "status": inst.status, "message": "申请已撤回。"}
 
 
