@@ -857,6 +857,7 @@ async def list_leave_quotas(
     year: int = Query(..., ge=2000, le=2100),
     leave_type: str | None = Query(default=None, max_length=24),
     employee_id: int | None = Query(default=None),
+    on_date: date | None = None,
 ) -> dict:
     """假期额度账本（反馈⑩：额度报表；反馈④⑤：额度的计算与占用）。"""
     if not principal.has_permission("leave:read"):
@@ -875,7 +876,11 @@ async def list_leave_quotas(
     from app.models.system import Employee
     employee_names = dict((await db.execute(select(Employee.id, Employee.name).where(
         Employee.id.in_([r.employee_id for r in rows])))).all())
-    return {"items": [{**_leave_quota_row_out(r, name_map), "employee_name": employee_names.get(r.employee_id)} for r in rows]}
+    from zoneinfo import ZoneInfo
+    from app.services.comp_leave_usage import annual_views
+    comp = await annual_views(db, rows, name_map, on_date or datetime.now(ZoneInfo('Asia/Shanghai')).date())
+    return {"items": [{**_leave_quota_row_out(r, name_map), **comp.get(r.id, {}),
+                       "employee_name": employee_names.get(r.employee_id)} for r in rows]}
 
 
 @router.get('/attendance/leave-quotas/{quota_id}/overtime-credits')

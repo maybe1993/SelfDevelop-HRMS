@@ -43,6 +43,12 @@ def daily_minutes(calc):
 async def lots(db, employee_id, kind, quotas):
     events = (await db.scalars(select(Credit).where(Credit.employee_id == employee_id,
         Credit.quota_id.in_([q.id for q in quotas.values()])).order_by(Credit.id))).all()
+    usage_rows = (await db.scalars(select(LeaveUsage).where(LeaveUsage.employee_id == employee_id,
+        LeaveUsage.leave_type == kind.key, LeaveUsage.state.in_(('reserved', 'used'))))).all()
+    return make_book(quotas, events, usage_rows)
+
+
+def make_book(quotas, events, usage_rows):
     dates = {(row.quota_id, row.work_date): row for row in events}
     book = {}
     exact_in = defaultdict(Decimal)
@@ -52,8 +58,6 @@ async def lots(db, employee_id, kind, quotas):
         exact_in[year] += row.credited_minutes
         book[f'day:{qid}:{day}'] = Lot(year, day, row.expires_on, row.credited_minutes)
 
-    usage_rows = (await db.scalars(select(LeaveUsage).where(LeaveUsage.employee_id == employee_id,
-        LeaveUsage.leave_type == kind.key, LeaveUsage.state.in_(('reserved', 'used'))))).all()
     managed_days = defaultdict(Decimal)
     held = defaultdict(Decimal)
     for usage in usage_rows:
@@ -93,6 +97,51 @@ async def usable_at(db, employee_id, kind, day):
         LeaveQuota.leave_type == kind.key))).all()
     book = await lots(db, employee_id, kind, {q.year:q for q in rows})
     return sum((lot.minutes for key,lot in eligible(book, day)), Decimal(0))
+
+
+async def annual_views(db, rows, kinds, day):
+    """名单只查三次，按来源年度展示，同一员工的跨年预占按实际来源扣回。"""
+    from sqlalchemy import tuple_
+    from app.services.leave_balance_settings import settings
+    from app.services.leave_usage import LeaveUsageError
+    pairs = {(q.employee_id, q.leave_type) for q in rows
+             if q.leave_type in kinds and kinds[q.leave_type].special_kind == 'compensatory'}
+    if not pairs:
+        return {}
+    quotas = (await db.scalars(select(LeaveQuota).where(
+        tuple_(LeaveQuota.employee_id, LeaveQuota.leave_type).in_(pairs)))).all()
+    owners = {q.id:(q.employee_id,q.leave_type) for q in quotas}
+    events = (await db.scalars(select(Credit).where(Credit.quota_id.in_(owners)).order_by(Credit.id))).all()
+    uses = (await db.scalars(select(LeaveUsage).where(LeaveUsage.state.in_(('used','reserved')),
+        tuple_(LeaveUsage.employee_id, LeaveUsage.leave_type).in_(pairs)))).all()
+    accounts, credit_rows, held = defaultdict(dict), defaultdict(list), defaultdict(list)
+    for q in quotas:
+        accounts[owners[q.id]][q.year] = q
+    for event in events:
+        credit_rows[owners[event.quota_id]].append(event)
+    for use in uses:
+        held[use.employee_id,use.leave_type].append(use)
+    out = {}
+    for pair in pairs:
+        kind = kinds[pair[1]]
+        factor = Decimal(60) if settings(kind)['balance_unit'] == 'hour' else Decimal(480)
+        try:
+            book = make_book(accounts[pair], credit_rows[pair], held[pair])
+        except LeaveUsageError:
+            for row in accounts[pair].values():
+                out[row.id] = dict(on_date=day, remaining_amount=None, expired_unused_minutes=None,
+                                   message='调休记录待核对，请先查看转入及使用明细。')
+            continue
+        valid, expired = defaultdict(Decimal), defaultdict(Decimal)
+        for _, lot in eligible(book, day):
+            valid[lot.year] += lot.minutes
+        for lot in book.values():
+            if lot.end and day > lot.end and lot.minutes > 0:
+                expired[lot.year] += lot.minutes
+        for year, row in accounts[pair].items():
+            amount = (valid[year] / factor).quantize(Decimal('.000001'))
+            out[row.id] = dict(on_date=day, remaining_amount=float(amount), expired_unused_minutes=str(expired[year]))
+    return out
 
 
 async def assign(db, employee_id, kind, calc, quotas):

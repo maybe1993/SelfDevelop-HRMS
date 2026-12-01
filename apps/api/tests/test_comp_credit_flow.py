@@ -143,6 +143,12 @@ async def test_cross_year_credits_expiry_and_already_reserved_application(comple
     assert statement.status_code == 200, statement.text
     assert Decimal(statement.json()['expired_unused_minutes']) == 30
     assert sum(Decimal(row['expired_unused_minutes']) for row in statement.json()['items']) == 30
+    roster = await s.client.get('/api/v1/attendance/leave-quotas',
+                                params={'year':2026, 'employee_id':s.people[0].id, 'on_date':'2026-11-04'})
+    assert roster.status_code == 200, roster.text
+    item = next(row for row in roster.json()['items'] if row['id'] == quota.id)
+    assert item['remaining_amount'] == 0 and Decimal(item['expired_unused_minutes']) == 30
+    assert Decimal(str(item['remaining_amount'])) == await balance(s,date(2026,11,4))
     lt.expiry_months=0
     await s.db.commit()
     await credit(s,lt,date(2026,12,31),90)
