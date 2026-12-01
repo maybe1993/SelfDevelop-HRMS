@@ -1,5 +1,5 @@
 import { App } from 'antd'
-import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { portalApi, type TodoItem } from '../api/portal'
@@ -55,4 +55,24 @@ it.each(['沿用','更换','补传'])('本人被驳回后%s证明再重提',asyn
   await waitFor(()=>expect(action()).toBeEnabled())
   fireEvent.click(action())
   await waitFor(()=>expect(posted).toHaveBeenCalledWith(10,{proof_id:fresh.id}))
+})
+
+it('审批人切到另一份原件时能立即下载，之前延迟返回的文件不会弹出', async () => {
+  const item:TodoItem={node_id:11,instance_id:10,business_type:'leave',node_name:'主管',applicant_id:1,form:detail.form,submitted_at:null}
+  const doc={blob:new Blob(['12345']),contentType:'application/pdf',disposition:'attachment'}
+  let finish!: (reply:typeof doc)=>void
+  const read=vi.spyOn(api,'download').mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve})).mockResolvedValueOnce(doc)
+  const url=vi.fn(()=> 'blob:second-doc')
+  vi.stubGlobal('URL',class extends URL { static createObjectURL=url;static revokeObjectURL=vi.fn() })
+  vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{})
+  const r=render(<ApprovalContent item={{...item,proof}}/>)
+  fireEvent.click(screen.getByRole('button',{name:/下载请假证明/}))
+  await waitFor(()=>expect(read).toHaveBeenCalledTimes(1))
+  const second={...proof,id:'01010101-3311-4411-8811-000000000088',filename:'第二份证明.pdf'}
+  r.rerender(<ApprovalContent item={{...item,proof:second}}/>)
+  fireEvent.click(screen.getByRole('button',{name:/第二份证明.pdf/}))
+  await waitFor(()=>expect(url).toHaveBeenCalledTimes(1))
+  expect(read).toHaveBeenLastCalledWith('/v1/leave-proofs/'+second.id+'/download')
+  await act(async()=>finish(doc))
+  expect(url).toHaveBeenCalledTimes(1)
 })
