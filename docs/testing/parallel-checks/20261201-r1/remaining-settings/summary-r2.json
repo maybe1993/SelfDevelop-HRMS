@@ -1,0 +1,69 @@
+{
+  "status": "REPRODUCED",
+  "scope": "REMAINING_SETTINGS_SIX_FUNCTIONS_REAL_WAIT_ROLE_BASELINE_ONLY",
+  "base_candidate": "parallel-attendance-7e045ba-20261201-r8",
+  "image": "sha256:d75333ba8a848938edb535d9f7307845933c1315f480f2a7f6858583659986c2",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    8
+  ],
+  "cases": {
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[calendar_create-sources-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[calendar_create-sources-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[punch_update-target-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[punch_update-target-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_create-calendar_fk-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_create-calendar_fk-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_update-target-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_update-target-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_calendar-calendar_fk-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_calendar-calendar_fk-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-sources-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-sources-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-target-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-target-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_delete-target-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_delete-target-permission]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_update-target-scope]": "FAILED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-target-scope]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[calendar_create-sources-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[punch_update-target-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_create-calendar_fk-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_update-target-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_calendar-calendar_fk-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-sources-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-target-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_delete-target-permission]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_update-target-scope]",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-target-scope]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_remaining_attendance_settings_waiting_access.py": "dab24720fd0b3a9d383c2e7df20748abbd8805c1a601ff0e9817772b2c4711d4"
+  },
+  "existing_source_count": 613,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "841e6e220ec35cf2e5b1bf2527bdb354175a2f6d368c057feef0f69fc9b56179",
+  "normal_control_cases": {
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[calendar_create-sources-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[punch_update-target-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_create-calendar_fk-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_update-target-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[group_calendar-calendar_fk-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-sources-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_update-target-none]": "PASSED",
+    "tests/test_remaining_attendance_settings_waiting_access.py::test_remaining_settings_recheck_current_access_after_real_wait[exempt_delete-target-none]": "PASSED"
+  },
+  "normal_suffix_classification_correction_only": true,
+  "original_summary_unchanged": true,
+  "no_rerun": true
+}

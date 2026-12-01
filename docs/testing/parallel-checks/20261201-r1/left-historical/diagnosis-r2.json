@@ -1,0 +1,24 @@
+{
+  "status": "REPRODUCED",
+  "scope": "LEFT_HISTORICAL_RECALCULATION_SANITIZED_DIAGNOSIS_ONLY",
+  "normal_control_passed": 1,
+  "historical_case_failed": 1,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "LEFT_HISTORICAL_RECALCULATION",
+      "left": true,
+      "computed_days": 0,
+      "target_minutes_before": 475,
+      "target_minutes_after": 475,
+      "locked_person_and_old_wages_unchanged": true
+    }
+  ],
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "summary_not_rewritten": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "8c4acb9a9149d5a3291ce9170d180709c56ec6520494b9eb1569318ce7cd4ecc"
+}
