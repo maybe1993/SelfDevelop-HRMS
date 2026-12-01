@@ -487,7 +487,7 @@ def _own_requests(user_id, employee_id):
     # 人事申请绑定员工；只有账号标识的历史单仍沿用原查阅方式。
     owner = FlowInstance.form_snapshot['applicant_employee_id'].as_string()
     return (FlowInstance.applicant_id == user_id) & or_(
-        FlowInstance.business_type.not_in(('regular', 'transfer', 'resign')),
+        FlowInstance.business_type.not_in(('regular', 'transfer', 'resign', 'si_change')),
         owner.is_(None), owner == str(employee_id),
     )
 

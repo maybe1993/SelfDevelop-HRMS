@@ -138,6 +138,28 @@ async def approval_state(accounts):
             await db.execute(delete(Employee).where(Employee.id.in_(eids)));await db.commit()
 
 
+async def old_insurance_request(s):
+    """只建立旧版已经存在的申请，不通过现行员工入口再造新参保单。"""
+    async with s.factory() as db:
+        template = await db.scalar(select(FlowTemplate).where(FlowTemplate.business_type=='si_change'))
+        owner = await db.get(User, s.aid)
+        key = 'legacy-si-' + uuid4().hex
+        instance = FlowInstance(business_type='si_change', business_id=key,
+            template_version_id=template.current_version_id, applicant_id=owner.id, status='pending',
+            current_node_key='review', idempotency_key=key,
+            form_snapshot={'applicant_employee_id':owner.employee_id, 'title':'历史参保核对',
+                           'declared_base':'5000', 'note':'合成参保核对'})
+        db.add(instance)
+        await db.flush()
+        node = FlowNodeInstance(instance_id=instance.id, node_key='review',node_type='approval',
+            name='旧参保待办',assignee_id=s.uid,status='pending',dedup_key=key+':0')
+        db.add(node)
+        await db.flush()
+        ids = (instance.id,node.id)
+        await db.commit()
+        return ids
+
+
 async def protected_workflow(s,iid):
     async with s.factory() as db:
         result={}
@@ -193,7 +215,7 @@ async def test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_s
     assert 'custom_legacy' not in todo['form'] and todo['form']['hidden_field_1']=='***' and not todo['can_act']
     assert (await s.worker.post(f'/api/v1/my/todo/{nid}/act',json={'action':'reject'})).status_code==403
     assert await protected_workflow(s,iid)==before
-    siid,_=await s.create(kind='si_change',detail={'declared_base':'5000','note':'合成参保核对'})
+    siid,_=await old_insurance_request(s)
     todo=next(row for row in (await s.worker.get('/api/v1/my/todo')).json() if row['instance_id']==siid)
     assert todo['form']['declared_base']=='***' and not todo['can_act']
     s.worker=await role_login(s,['portal:access','flow:read'],legacy_policy(['portal:access']))

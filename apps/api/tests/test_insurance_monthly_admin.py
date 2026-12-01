@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from app.models.insurance_change import InsuranceMonthlyChange as Change, InsuranceMonthlyComponent as Component
 from app.services.insurance import InsuranceConfigError
 from app.services.insurance_coverage import monthly_contributions, month_end
+from tests.rbac_client import patch_role
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_personnel_field_visibility import personnel_state  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
@@ -148,3 +149,30 @@ async def test_missing_or_invalid_effective_month_never_replaced_by_current_mont
     missing={k:v for k,v in payload.items() if k!='effective_month'}
     assert (await s.clerk.post(HR,json=missing)).status_code==422
     assert (await view(s,'2027-01'))['items']==[]
+
+
+@pytest.mark.asyncio
+async def test_role_controls_staff_scope_and_who_can_read_or_change_bases(monthly_changes):
+    s = monthly_changes
+    month = '2027-01'
+    await submit(s, month, active(s, 'si', '5000'), stop('hf'))
+    replacement = await body(s, month, stop('si'))
+    permissions = ['insurance:read', 'insurance:write', 'portal:access']
+    assert (await patch_role(s.a, s.rid, {'data_scope_type':'self'})).status_code == 200
+    reader = await role_login(s, permissions, {})
+    own = await view(s, month, reader)
+    assert own['items'][0]['reason'] == '***'
+    assert '5000' not in str(own['items'][0]['components'])
+    assert 'declared_base' not in own['coverage']['si']
+    assert (await reader.post(HR, json=replacement)).status_code == 403
+    params = {'effective_month':month, 'employee_id':s.other_eid}
+    assert (await reader.get(HR, params=params)).status_code == 404
+
+    viewer = await role_login(s, permissions, {'insurance:view_base':{'insurance':'visible'}})
+    assert (await viewer.get(HR, params=params)).status_code == 404
+    assert (await viewer.post(HR, json={**replacement, 'employee_id':s.other_eid})).status_code == 404
+    mine = await viewer.get('/api/v1/my/insurance-coverage', params={'effective_month':month})
+    assert mine.status_code == 200
+    assert Decimal(mine.json()['coverage']['si']['declared_base']) == 5000
+    assert Decimal(mine.json()['coverage']['si']['base_used']) == 5000
+    assert len((await view(s, month, viewer))['items']) == 1
