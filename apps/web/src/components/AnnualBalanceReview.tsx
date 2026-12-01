@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, DatePicker, Input, InputNumber, Select, Space, Table } from 'antd'
 import type { Dayjs } from 'dayjs'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
 import { balanceError, loadBalance, type BalanceResult, type ReviewAction } from '../api/annual-balances'
 import { RoleButton, RoleModal, useRoleAccess } from './RoleAccess'
 import { ErrorState } from './States'
@@ -86,7 +86,8 @@ export default function AnnualBalanceReview({ employee }: { employee: number }) 
         {action === 'receipt' && <Input aria-label="实际归还凭据" placeholder="已核对的收款凭据编号" maxLength={200} value={reference} disabled={busy} onChange={e => setReference(e.target.value)} />}
         <p>本次：{actions[action]}，金额{amount || '未填写'}元，处理月份{period?.format('YYYY年M月') ?? '未选择'}。保存后保留记录，后续工资重新核对余额。</p>
       </Space>}
-      {!!formError && <ErrorState error={formError} />}
+      {!!formError && <Alert type="error" showIcon message="待扣款核定记录尚未保存"
+        description={formError instanceof ApiError ? formError.message : '请关闭本窗口后重新打开，再核对并保存；仍未完成时请联系管理员。'} />}
     </RoleModal>
   </Card>
 }

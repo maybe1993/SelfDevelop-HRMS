@@ -47,7 +47,7 @@ const STATUS_TAG: Record<string, { color: string; label: string }> = {
 }
 
 function StatusTag({ status }: { status: string }) {
-  const t = STATUS_TAG[status] ?? { color: 'default', label: status }
+  const t = STATUS_TAG[status] ?? { color: 'default', label: '状态待核对' }
   return <Tag color={t.color}>{t.label}</Tag>
 }
 

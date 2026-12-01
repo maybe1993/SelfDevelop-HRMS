@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, DatePicker, Form, InputNumber, Select, Space, Table, Tag } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { api, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 import { loadSalaryHistory, salaryProfileError, type SalaryProfile } from '../api/salary-profiles'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleAccess } from '../components/RoleAccess'
 import { ErrorState, PageHeader } from '../components/States'
@@ -117,7 +117,8 @@ function SalaryProfilesContent() {
           <InputNumber<string> stringMode min="0" max="1" step="0.01" style={{ width: '100%' }} />
         </Form.Item>
       </Form>}
-      {!!formError && <ErrorState error={formError} />}
+      {!!formError && <Alert type="error" showIcon message="薪资档案尚未保存"
+        description={formError instanceof ApiError ? formError.message : '请关闭本窗口后重新打开，再核对并保存；仍未完成时请联系管理员。'} />}
     </RoleModal>
   </Space>
 }

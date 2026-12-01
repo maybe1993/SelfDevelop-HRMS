@@ -77,6 +77,8 @@ it('余额变化后拒绝旧表单再次提交，重开才重新读取', async (
   render(page()); await screen.findByText('公司垫付十一月个人社保'); fireEvent.click(screen.getByRole('button', { name: '新增核定记录' }))
   const dialog = await fillReview(); fireEvent.click(within(dialog).getByRole('button', { name: '确认保存核定' }))
   await screen.findByText('待扣余额已经变化，请重新读取后核定。')
+  expect(within(dialog).getByText('待扣款核定记录尚未保存')).toBeInTheDocument()
+  expect(within(dialog).queryByText('加载失败')).not.toBeInTheDocument()
   expect(within(dialog).getByRole('button', { name: '确认保存核定' })).toBeDisabled(); expect(api.post).toHaveBeenCalledTimes(1)
   fireEvent.click(within(dialog).getByRole('button', { name: /取\s*消/ })); await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   fireEvent.click(screen.getByRole('button', { name: '新增核定记录' }))

@@ -89,6 +89,8 @@ it('旧页面保存被拒后禁止重复提交，重开会重新读取', async (
   vi.mocked(api.post).mockRejectedValue(new ApiError(409, { code: 'ANNUAL_RECOVERY_CHANGED', message: '年度待收余额已经变化，请重新核对。' }))
   render(page()); await screen.findByText('税款、个人缴费已经分别核对'); const box = await dialog('作废未采用登记'); common(box)
   fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' })); await screen.findByText('年度待收余额已经变化，请重新核对。')
+  expect(within(box).getByText('年度收回处理记录尚未保存')).toBeInTheDocument()
+  expect(within(box).queryByText('加载失败')).not.toBeInTheDocument()
   expect(within(box).getByRole('button', { name: '确认保存处理记录' })).toBeDisabled(); expect(api.post).toHaveBeenCalledTimes(1)
   fireEvent.click(within(box).getByRole('button', { name: /取\s*消/ })); await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   await dialog('作废未采用登记'); expect(api.get).toHaveBeenCalledTimes(3)

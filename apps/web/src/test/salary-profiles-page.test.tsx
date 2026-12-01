@@ -66,6 +66,8 @@ it('另一经办已保存时保留错误提示，旧表单不能反复提交，�
   await waitFor(() => expect(within(dialog).getByRole('button', { name: '另存新档案' })).toBeEnabled())
   fireEvent.click(within(dialog).getByRole('button', { name: '另存新档案' }))
   await screen.findByText('薪资档案已变化，请重新打开核对后再保存')
+  expect(within(dialog).getByText('薪资档案尚未保存')).toBeInTheDocument()
+  expect(within(dialog).queryByText('加载失败')).not.toBeInTheDocument()
   expect(within(dialog).getByRole('button', { name: '另存新档案' })).toBeDisabled()
   fireEvent.click(within(dialog).getByRole('button', { name: /取\s*消/ }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, Input, InputNumber, Select, Space, Table } from 'antd'
 import dayjs from 'dayjs'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
 import { annualPlanError, loadAnnualPlans, percentUnits, ratioValue, checkedOpening, openingInput, type OpeningInput, type AnnualPlan } from '../api/annual-payment-plans'
 import AnnualOpeningEditor from './AnnualOpeningEditor'
 import { RoleButton, RoleModal, useRoleAccess } from './RoleAccess'
@@ -115,7 +115,8 @@ export default function AnnualPaymentPlans({ employee }: { employee: number }) {
         <Input.TextArea aria-label="年度计划配置说明" placeholder="配置说明" maxLength={500} rows={2} disabled={busy} value={reason} onChange={e => setReason(e.target.value)} />
         <AnnualOpeningEditor value={opening} onChange={setOpening} year={year} legacyThrough={legacyThrough} required={openingRequired} locked={openingLocked} busy={busy} />
       </Space>}
-      {!!formError && <ErrorState error={formError} />}
+      {!!formError && <Alert type="error" showIcon message="年度发放计划尚未保存"
+        description={formError instanceof ApiError ? formError.message : '请关闭本窗口后重新打开，再核对并保存；仍未完成时请联系管理员。'} />}
     </RoleModal>
   </Card>
 }

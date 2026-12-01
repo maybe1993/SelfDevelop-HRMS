@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, DatePicker, Input, InputNumber, Select, Space, Table, Tag } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { api } from '../api/client'
+import { api, ApiError } from '../api/client'
 import { loadRecoveries, recoveryError, type RecoveryResult, type RecoveryBook } from '../api/annual-recoveries'
 import { RoleButton, RoleModal, useRoleAccess } from './RoleAccess'
 import { ErrorState } from './States'
@@ -140,7 +140,8 @@ export default function AnnualRecoveryReview({ employee }: { employee: number })
         <Input.TextArea aria-label="年度收回处理原因" placeholder="填写核定、实际归还或作废原因" rows={3} maxLength={500} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} />
         {mode?.kind === 'receipt' && <Input aria-label="年度实际归还凭据" placeholder="填写已经核对的收款凭据编号" maxLength={200} value={reference} disabled={busy} onChange={e => setReference(e.target.value)} />}
       </Space>}
-      {!!formError && <ErrorState error={formError} />}
+      {!!formError && <Alert type="error" showIcon message="年度收回处理记录尚未保存"
+        description={formError instanceof ApiError ? formError.message : '请关闭本窗口后重新打开，再核对并保存；仍未完成时请联系管理员。'} />}
     </RoleModal>
   </Card>
 }

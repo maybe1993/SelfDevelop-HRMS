@@ -89,6 +89,8 @@ it('旧工资接续须明确核对已发0，不把空值当成0', async () => {
   expect(within(dialog).getByRole('switch', { name: '接续旧工资' })).toBeChecked()
   fireEvent.click(within(dialog).getByRole('button', { name: '保存新计划' }))
   await screen.findByText('接续金额请核对到分，没有的项目请明确填写0。'); expect(api.post).not.toHaveBeenCalled()
+  expect(within(dialog).getByText('年度发放计划尚未保存')).toBeInTheDocument()
+  expect(within(dialog).queryByText('加载失败')).not.toBeInTheDocument()
   fireEvent.change(within(dialog).getByRole('spinbutton', { name: '接续已发年度款' }), { target: { value: '0' } })
   fireEvent.click(within(dialog).getByRole('button', { name: '保存新计划' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
