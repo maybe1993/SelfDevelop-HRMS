@@ -10,6 +10,7 @@ export function permissionText(code?: string): string {
   if (!code) return '这项功能'
   if (code === 'payroll:document_register') return '工资原件的登记权限'
   if (code === 'payroll:document_read') return '工资原件的查看权限'
+  if (code === 'attendance:leave_proof_read') return '请假证明原件的查看权限'
   if (code === 'attendance:overtime_rule_manage') return '加班规则的管理权限'
   const piecework: Record<string, string> = {
     'payroll:piecework_read': '计件资料的查看权限',
@@ -28,6 +29,7 @@ const FIELD_LABELS: Record<string, string> = {
   employee_no: '工号', employee_id: '员工', external_id: '记录编号',
   work_date: '考勤日期', punch_minute: '打卡时间', punch_type: '打卡类型',
   start_date: '开始日期', end_date: '结束日期', start_time: '开始时间', end_time: '结束时间',
+  proof_id: '请假证明', start_minute: '开始时间', end_minute: '结束时间',
   username: '用户名', password: '密码', name: '名称', code: '编号',
   department_id: '部门', position_id: '职位', status: '状态',
 }

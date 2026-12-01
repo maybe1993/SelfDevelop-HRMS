@@ -5,6 +5,9 @@ import { errorText, fieldText, permissionText } from '../utils/user-text'
 afterEach(() => vi.unstubAllGlobals())
 
 it('权限和导入字段显示中文，内部编号保持原样', () => {
+  expect(permissionText('attendance:leave_proof_read')).toBe('请假证明原件的查看权限')
+  expect(fieldText('proof_id')).toBe('请假证明')
+  expect(fieldText('end_minute')).toBe('结束时间')
   expect(permissionText('attendance:import')).toBe('考勤管理的导入权限')
   expect(permissionText('portal:access')).toBe('员工中心权限')
   expect(permissionText('payroll:piecework_read')).toBe('计件资料的查看权限')
