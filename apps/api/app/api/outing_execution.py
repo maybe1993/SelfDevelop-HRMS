@@ -1,11 +1,11 @@
 """全公司考勤经办管理明确的外出计时方案；员工不访问管理入口。"""
 from datetime import date
 from typing import Literal
-from fastapi import APIRouter
+from fastapi import APIRouter,Request
 from pydantic import BaseModel,Field,StrictInt,ConfigDict
 from app.api.deps import CurrentPrincipal,DbSession,Forbidden
 from app.api.auth import ApiError
-from app.api.rule_versions import require_manager
+from app.api.rule_versions import require_manager,_recheck_manager_write
 from app.services import outing_execution as service
 router=APIRouter(prefix='/api/v1/attendance/outing-execution',tags=['outing-execution'])
 
@@ -38,19 +38,21 @@ async def listing(db:DbSession,principal:CurrentPrincipal):
     except (ValueError,TypeError,KeyError,AttributeError) as exc:raise ApiError('OUTING_EXECUTION_INVALID',str(exc),409) from None
 
 @router.post('',status_code=201)
-async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
+async def create(payload:CreateIn,request:Request,db:DbSession,principal:CurrentPrincipal):
     await require_manager(db,principal)
     try:row,replay=await service.save(db,**payload.model_dump(),actor=principal.user_id)
     except (ValueError,TypeError,KeyError,AttributeError) as exc:raise ApiError('OUTING_EXECUTION_INVALID',str(exc),422) from None
+    await _recheck_manager_write(request,db,principal)
     await db.commit();_,events,latest=await service.load(db)
     return dict(await service.view(db,row,latest,events),idempotent=replay)
 
 @router.post('/{version_id}/actions')
-async def action(version_id:int,payload:ActionIn,db:DbSession,principal:CurrentPrincipal):
+async def action(version_id:int,payload:ActionIn,request:Request,db:DbSession,principal:CurrentPrincipal):
     await require_manager(db,principal)
     if not principal.has_permission('attendance:calculate'):raise Forbidden('attendance:calculate')
     try:row,event,replay=await service.action(db,version_id=version_id,**payload.model_dump(),actor=principal.user_id)
     except (ValueError,TypeError,KeyError,AttributeError) as exc:raise ApiError('OUTING_EXECUTION_INVALID',str(exc),409) from None
+    await _recheck_manager_write(request,db,principal)
     await db.commit();_,events,latest=await service.load(db)
     return dict(await service.view(db,row,latest,events),idempotent=replay)
 

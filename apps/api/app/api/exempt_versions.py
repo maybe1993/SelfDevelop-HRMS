@@ -1,11 +1,11 @@
 """只有全公司考勤经办人可保存豁免核对草稿；没有启用、修改或删除接口。"""
 from datetime import date
-from fastapi import APIRouter
+from fastapi import APIRouter,Request
 from pydantic import BaseModel,Field,StrictInt,StrictBool,ConfigDict
 from sqlalchemy import select
 from app.api.deps import CurrentPrincipal,DbSession,NotFound
 from app.api.auth import ApiError
-from app.api.rule_versions import require_manager
+from app.api.rule_versions import require_manager,_recheck_manager_write
 from app.models.attendance import AttendanceExempt
 from app.models.exempt_version import AttendanceExemptVersion
 from app.services import exempt_versions as service
@@ -54,10 +54,11 @@ class CreateIn(BaseModel):
     effective_to:date
 
 @router.post('',status_code=201)
-async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
+async def create(payload:CreateIn,request:Request,db:DbSession,principal:CurrentPrincipal):
     await require_manager(db,principal)
     try:row,replay=await service.save(db,payload.source_id,payload.expected_digest,payload.employee_ids,payload.effective_from,payload.effective_to,principal.user_id,policy=payload.policy.model_dump() if payload.policy is not None else None)
     except (ValueError,TypeError,KeyError) as exc:raise ApiError('EXEMPT_REVIEW_INVALID',str(exc),422) from None
+    await _recheck_manager_write(request,db,principal)
     await db.commit()
     return dict(await out(db,row),idempotent=replay)
 

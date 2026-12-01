@@ -1,12 +1,12 @@
 """只有全公司考勤经办人可保存公出核对草稿；没有启用、修改或删除接口。"""
 from datetime import date
 from typing import Literal
-from fastapi import APIRouter
+from fastapi import APIRouter,Request
 from pydantic import BaseModel,Field,StrictInt,ConfigDict
 from sqlalchemy import select
 from app.api.deps import CurrentPrincipal,DbSession,NotFound
 from app.api.auth import ApiError
-from app.api.rule_versions import require_manager
+from app.api.rule_versions import require_manager,_recheck_manager_write
 from app.models.attendance import OutingRule
 from app.models.public_outing_version import PublicOutingRuleVersion
 from app.services import public_outing_versions as service
@@ -48,10 +48,11 @@ class CreateIn(BaseModel):
     effective_to:date
 
 @router.post('',status_code=201)
-async def create(payload:CreateIn,db:DbSession,principal:CurrentPrincipal):
+async def create(payload:CreateIn,request:Request,db:DbSession,principal:CurrentPrincipal):
     await require_manager(db,principal)
     try:row,replay=await service.save(db,payload.source_id,payload.expected_digest,payload.employee_ids,payload.effective_from,payload.effective_to,principal.user_id)
     except (ValueError,TypeError,KeyError) as exc:raise ApiError('PUBLIC_OUTING_REVIEW_INVALID',str(exc),422) from None
+    await _recheck_manager_write(request,db,principal)
     await db.commit()
     return dict(await out(db,row),idempotent=replay)
 
