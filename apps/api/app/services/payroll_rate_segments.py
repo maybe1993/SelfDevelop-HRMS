@@ -126,7 +126,7 @@ async def rate_status(db, detail, start, end):
     except (PayrollBasisError, ValueError) as error:
         return str(error)
     if await disputed_basis(db, detail.employee_id, current):
-        return '本期采用的月薪与经办核对的合同金额不一致，请先核对合同和薪资档案。'
+        return '本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。'
     if detail.salary_rate_basis is None and (not current or len(current['segments']) < 2):
         if current:
             from app.models.salary_adjust_effect import SalaryAdjustApprovalEffect

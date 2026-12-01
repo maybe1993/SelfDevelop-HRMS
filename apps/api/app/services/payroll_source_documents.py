@@ -31,7 +31,7 @@ async def original_bytes(db, document: PayrollSourceDocument) -> bytes:
     row = (await db.execute(select(PayrollSourceBlob.byte_count, PayrollSourceBlob.content)
         .where(PayrollSourceBlob.digest == document.blob_digest))).one_or_none()
     if row is None or len(row.content) != row.byte_count or hashlib.sha256(row.content).hexdigest() != document.blob_digest:
-        raise PayrollDocumentError('原工资文件缺失或内容与登记时不一致，请联系负责保管原件的经办人。')
+        raise PayrollDocumentError('原工资文件缺失或内容与登记时不一致，请联系原件保管人。')
     return row.content
 
 

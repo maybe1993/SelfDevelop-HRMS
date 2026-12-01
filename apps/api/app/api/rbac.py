@@ -72,7 +72,7 @@ PERMISSION_CATALOG: list[dict] = [
     {"code": "payroll:piecework_write", "name": "录入计件资料", "group": "薪资",
      "description": "录入或导入计件资料并提交审核，不包含审核权限。"},
     {"code": "payroll:piecework_review", "name": "审核计件资料", "group": "薪资",
-     "description": "审核其他经办提交的计件资料，不能审核自己提交的资料。"},
+     "description": "审核他人提交的计件资料，不能审核自己提交的资料。"},
     {"code": "payroll:write", "name": "维护薪资方案", "group": "薪资",
      "description": "创建/修改/发布薪资方案。"},
     {"code": "payroll:calculate", "name": "算薪", "group": "薪资",

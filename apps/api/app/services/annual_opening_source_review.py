@@ -117,7 +117,7 @@ def _review(value):
     _shape(value, {'reviewed_by', 'confirmed', 'reference', 'reason'}, 'HR核对记录')
     if value['confirmed'] is not True:
         _error('原资料尚未明确核对，不能采用年度款来源')
-    return dict(reviewed_by=_id(value['reviewed_by'], 'HR经办编号'), confirmed=True,
+    return dict(reviewed_by=_id(value['reviewed_by'], '办理人账号编号'), confirmed=True,
                 reference=_text(value['reference'], 'HR核对凭据'), reason=_text(value['reason'], 'HR核对说明'))
 
 

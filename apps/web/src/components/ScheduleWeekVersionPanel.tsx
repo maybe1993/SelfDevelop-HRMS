@@ -59,7 +59,7 @@ function ScheduleWeekVersionPanelContent({ employees, sources }: {
       { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.data_issue ? '资料待核对' : r.state === 'enabled' ? '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag>{r.data_issue && <span>{r.data_issue}</span>}</Space> },
       { title: '操作', render: (_, r) => <AttendanceWriteButton disabled={!!r.data_issue} onClick={() => { setReason(''); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止预警' : '启用预警'}</AttendanceWriteButton> },
-    ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
+    ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 操作账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
     <AttendanceWriteModal title="保存每周排班工时预警版本" open={open} onCancel={() => setOpen(false)} onOk={() => void save()} confirmLoading={busy} okText="保存版本" cancelText="返回">
       <Form form={form} layout="vertical">
         <Form.Item name="source_id" label="合规规则" rules={[{ required: true }]}><Select options={sources.filter(s => s.weekly_warn_hours != null && s.weekly_warn_hours > 0).map(s => ({ value: s.id, label: s.name }))} /></Form.Item>

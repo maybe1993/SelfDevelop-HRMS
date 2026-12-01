@@ -62,7 +62,7 @@ export default function AnnualBalanceReview({ employee }: { employee: number }) 
       {!hidden && <RoleButton permission="payroll:adjust" disabled={loading || busy || preparing || !data?.can_review || !!error} onClick={() => void start()}>新增核定记录</RoleButton>}
     </Space>
     {hidden ? <Alert type="info" message="当前角色的待扣金额和核定说明已隐藏。" /> : error ? <ErrorState error={error} onRetry={() => void refresh()} /> : <>
-      {!loading && !data?.can_review && <p>当前仅供核对。须先完成离职月份工资锁定，再由有权限的经办处理剩余待扣款。</p>}
+      {!loading && !data?.can_review && <p>当前仅供核对。须先完成离职月份工资锁定，再由有权限的薪资专员处理剩余待扣款。</p>}
       <Table rowKey="source_id" loading={loading} dataSource={rows} pagination={false} locale={{ emptyText: '没有可核对的剩余待扣项目' }} columns={[
         { title: '原月份', dataIndex: 'period' }, { title: '原项目说明', dataIndex: 'label' }, { title: '剩余待处理（元）', dataIndex: 'remaining' },
         { title: '其中已核定待收回（元）', dataIndex: 'recoverable' }, { title: '已减免（元）', dataIndex: 'waived' },

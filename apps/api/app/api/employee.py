@@ -1049,7 +1049,7 @@ async def resubmit_request(
                 db, rule, variables.get("applicant_employee_id"))
             assignees = [a for a in assignees if a]
             if inst.business_type == 'salary_adjust' and not assignees:
-                raise ApiError('SALARY_APPROVER_REQUIRED', '原审批节点现在没有指定经办，请联系 HR 核对审批安排。', status=409)
+                raise ApiError('SALARY_APPROVER_REQUIRED', '原审批节点现在没有指定审批人，请联系 HR 核对审批安排。', status=409)
             if not assignees:
                 assignees = [inst.applicant_id]
             for a in assignees:

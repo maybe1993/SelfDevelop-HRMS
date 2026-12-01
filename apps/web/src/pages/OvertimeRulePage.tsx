@@ -365,13 +365,13 @@ function OvertimeRulePageContent() {
             columns={columns}
             dataSource={rows}
             pagination={false}
-            locale={{ emptyText: '还没有加班规则；如需维护，请联系考勤经办人' }}
+            locale={{ emptyText: '还没有加班规则；如需维护，请联系考勤管理员' }}
           />
         )}
       </Card>
 
       {access.can('companyOvertimeManage') ? candidatesReady && <RuleVersionPanel sources={rows.filter(canManageRow)} employees={employees} /> : <Alert type="info" showIcon style={{ marginTop: 16 }}
-        message="公司加班规则存档由获授权的经办人维护"
+        message="只有获授权的考勤管理员可以维护公司加班规则存档"
         description="保存规则存档、核对和启停还需全公司人员范围；启停另需考勤重算权限。当前规则仍按可查看、可管理的范围展示。" />}
 
       <AttendanceWriteModal

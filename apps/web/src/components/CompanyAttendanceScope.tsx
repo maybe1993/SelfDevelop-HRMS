@@ -13,6 +13,6 @@ export function withCompanyAttendanceScope<P extends object>(Panel: ComponentTyp
 export function CompanyAttendanceNotice({ children }: PropsWithChildren) {
   const access = useAttendanceAccess()
   return access.can('companyWrite') ? <>{children}</> : <Alert type="info" showIcon
-    style={{ marginBottom: 16 }} message="全公司考勤方案由获授权的经办人维护"
+    style={{ marginBottom: 16 }} message="只有获授权的考勤管理员可以维护全公司的考勤方案"
     description="当前账号未开通这部分方案管理。如需使用，请联系管理员核对角色权限及可管理的员工范围。其他设置仍按当前权限展示。" />
 }

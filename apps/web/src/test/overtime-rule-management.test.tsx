@@ -70,7 +70,7 @@ it('受限范围专权可维护本范围，但不能加载公司存档', async (
   render(page({ ...manager, data_scope_unrestricted: false }))
   await waitFor(() => expect(screen.getByRole('button', { name: /新增规则/ })).toBeEnabled())
   expect(screen.queryByTestId('archive-sources')).not.toBeInTheDocument()
-  expect(screen.getByText('公司加班规则存档由获授权的经办人维护')).toBeInTheDocument()
+  expect(screen.getByText('只有获授权的考勤管理员可以维护公司加班规则存档')).toBeInTheDocument()
   expect(api.get).not.toHaveBeenCalled()
 })
 

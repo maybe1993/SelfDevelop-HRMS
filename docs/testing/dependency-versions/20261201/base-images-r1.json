@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "BASE_IMAGE_BUILD_AND_RUNTIME_LOADING",
+  "revision": "a36830e370eb758fd5cc81f057fe7e9ccf252e5a",
+  "source_files": 793,
+  "base_images": {
+    "nginx:1.27-alpine": "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10",
+    "node:22-alpine": "sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402",
+    "postgres:16-alpine": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+    "python:3.12-slim": "sha256:02108f5d322dd89f1c9e552442c25acb0543dfdbc455693a5599624f20d9155d",
+    "redis:7-alpine": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
+  },
+  "builds": {
+    "api": "sha256:50a67b74c21d96fc6b8cf671bade1280a9ef52a52d9a2ce4d446720bb17fa772",
+    "web": "sha256:05c0485393b2a06c5fd3325b7c8660f20c979ffb2db83719b3dfce545947fbd5",
+    "builder": "sha256:0e1ce37d9a6178311abb59911d7d954750f6742363c485125767e72fe772a004",
+    "tested": "sha256:bfef296e3a4bcc323b44bdbaa4247b52977a9c12e78a8498bafe4c8c7433ca8a"
+  },
+  "compose_references": 3,
+  "references": 8,
+  "api_import": true,
+  "web_assets_compared": 5,
+  "first_attempt_exit": 1,
+  "first_attempt_missing_test_settings": 4
+}

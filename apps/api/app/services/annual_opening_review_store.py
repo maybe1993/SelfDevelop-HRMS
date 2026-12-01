@@ -48,7 +48,7 @@ def _hash(value):
 
 def _id(value):
     if type(value) is not int or value <= 0:
-        _error('员工、计划或经办编号无效，请重新打开核对')
+        _error('员工、计划或办理人编号无效，请重新打开核对')
     return value
 
 
@@ -196,7 +196,7 @@ async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revis
         _error('员工不存在或无权处理')
     actor = await db.scalar(select(User).where(User.id == actor_id).with_for_update().execution_options(populate_existing=True))
     if actor is None or actor.status != 'active' or actor.must_change_password:
-        _error('本次经办账号已不可用，请重新登录')
+        _error('本次操作账号已不可用，请重新登录')
     plans = await _plans(db, original.employee_id, original.year)
     original = plans[plan_id]
     if original.opening_balance is None:
@@ -295,7 +295,7 @@ async def append_review(db, *, prepared, plan_id, actor_id, request_key, reason,
     request_key, reason = _text(request_key, 128), _text(reason, 500)
     value = _unpack(db, prepared)
     if value['plan_id'] != plan_id or value['actor_id'] != actor_id:
-        _error('本次来源与原计划或经办不一致，请重新核对')
+        _error('本次来源与原计划或办理人不一致，请重新核对')
     if expected_previous_digest is not None and not _valid_digest(expected_previous_digest):
         _error('上次核对依据未读完整，请重新打开')
     if db.new or db.dirty or db.deleted:
@@ -315,7 +315,7 @@ async def append_review(db, *, prepared, plan_id, actor_id, request_key, reason,
         _error('原计划或期初依据已经变化，请重新打开核对')
     actor = await db.scalar(select(User).where(User.id == actor_id).execution_options(populate_existing=True))
     if actor is None or actor.status != 'active' or actor.must_change_password:
-        _error('本次经办账号已不可用，请重新登录')
+        _error('本次操作账号已不可用，请重新登录')
     history = await review_history(db, value['employee_id'], value['year'])
     retry = await db.scalar(select(AnnualOpeningReview).where(AnnualOpeningReview.employee_id == value['employee_id'],
         AnnualOpeningReview.request_key == request_key).execution_options(populate_existing=True))
@@ -329,7 +329,7 @@ async def append_review(db, *, prepared, plan_id, actor_id, request_key, reason,
     chain = [row for row in history if row.opening_digest == value['normalized']['opening_digest']]
     previous = chain[-1] if chain else None
     if expected_previous_digest != (previous.digest if previous else None):
-        _error('逐月来源已由其他经办更新，请重新读取后再核对')
+        _error('逐月来源已由其他办理人更新，请重新读取后再核对')
     row = AnnualOpeningReview(employee_id=value['employee_id'], year=value['year'], plan_id=plan_id,
         plan_digest=value['plan_digest'], opening_digest=value['normalized']['opening_digest'], version=len(chain) + 1,
         previous_id=previous.id if previous else None, previous_digest=previous.digest if previous else None,

@@ -86,7 +86,7 @@ async def _review(db, document, content):
     except RuntimeError:
         raise ApiError('PAYROLL_DOCUMENT_READER_UNAVAILABLE', '服务器暂时不能读取原工资文件，请联系管理员；原件保留', 503) from None
     if result.get('content_sha256') != document.blob_digest:
-        raise ApiError('PAYROLL_DOCUMENT_CHANGED', '原文件内容与登记记录不一致，请联系保管原件的经办人', 409)
+        raise ApiError('PAYROLL_DOCUMENT_CHANGED', '原文件内容与登记记录不一致，请联系原件保管人', 409)
     return result
 
 

@@ -40,7 +40,7 @@ async def source(db, employee_id, profile_id):
     current = profile_id
     while True:
         if current not in by_id or current in visited:
-            raise ApiError('SALARY_BASIS_CHAIN_INVALID','原调薪依据暂时无法核对，请联系薪资经办。',409)
+            raise ApiError('SALARY_BASIS_CHAIN_INVALID','原调薪依据暂时无法核对，请联系薪资专员。',409)
         visited.add(current)
         profile = by_id[current]
         chain.append({'profile_id':current,'effective_from':profile.effective_from.isoformat()})

@@ -318,7 +318,7 @@ async def test_two_real_connections_wait_for_source_gate_then_stale_writer_does_
         assert observed and not task.done(), '必须观察同一来源闸持有者与等待者，客户端未提交不算等待'
         first, _ = await append(holder, s, proof=first_proof)
         await holder.commit()
-        assert '其他经办' in await asyncio.wait_for(task, 15)
+        assert '其他办理人' in await asyncio.wait_for(task, 15)
         assert [row.id for row in await rows(s)] == [first.id]
     finally:
         await holder.rollback(); await holder.close()

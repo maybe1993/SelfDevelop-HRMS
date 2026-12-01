@@ -74,11 +74,11 @@ async def _lock_read(db):
 
 
 async def _actor(db, actor_id):
-    _id(actor_id, '经办账号')
+    _id(actor_id, '操作账号')
     row = await db.scalar(select(User).where(User.id == actor_id, User.status == 'active')
         .execution_options(populate_existing=True))
     if row is None:
-        _fail('经办账号不存在或已停用，请重新核对登录')
+        _fail('操作账号不存在或已停用，请重新核对登录')
 
 
 def _identity(root):

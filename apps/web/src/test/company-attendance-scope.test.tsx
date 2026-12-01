@@ -87,7 +87,7 @@ it('角色范围变化后旧请求返回不能复活旧目录', async () => {
 it('范围未确认显示通俗说明，管理员仍可通过角色配置取得入口', async () => {
   const view = (user: CurrentUser) => <App><AttendanceAccessProvider user={user}><CompanyAttendanceNotice><RuleVersionPanel sources={[]} employees={[]} /></CompanyAttendanceNotice></AttendanceAccessProvider></App>
   const r = render(view({ ...writer, data_scope_unrestricted: false }))
-  expect(screen.getByText('全公司考勤方案由获授权的经办人维护')).toBeInTheDocument()
+  expect(screen.getByText('只有获授权的考勤管理员可以维护全公司的考勤方案')).toBeInTheDocument()
   expect(api.get).not.toHaveBeenCalled()
   r.rerender(view({ ...writer, roles: ['super_admin'], is_super: true, permissions: [], data_scope_unrestricted: undefined }))
   expect(await screen.findByRole('button', { name: '保存规则存档' })).toBeInTheDocument()

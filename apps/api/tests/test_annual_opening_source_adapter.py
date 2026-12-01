@@ -138,7 +138,7 @@ async def test_table_values_cannot_be_overridden_or_nonannual_items_picked_from_
     before = await sources(s)
     for field, supplied in [('amount', '1'), ('period', '2026-10'), ('original_tax', {}), ('reviewed_by', s.uid)]:
         forged = confirmation(wage); forged[field] = supplied
-        with pytest.raises(OpeningSourceReviewError, match='不能提交金额、月份或经办身份'):
+        with pytest.raises(OpeningSourceReviewError, match='不能提交金额、月份或办理人身份'):
             await prepare(s, value=value, confirmations=[forged])
     for original_item in wage['items']:
         forged = confirmation(wage); forged.update(item_ids=[original_item['id']], no_annual_income=False)
@@ -157,7 +157,7 @@ async def test_confirmation_requires_complete_nonduplicate_actual_wage_list_and_
         with pytest.raises(OpeningSourceReviewError, match=message):
             await prepare(s, value=value, confirmations=body)
     for actor in [True, -1, 2147483647]:
-        with pytest.raises(OpeningSourceReviewError, match='经办账号'):
+        with pytest.raises(OpeningSourceReviewError, match='操作账号'):
             await prepare(s, value=value, actor_id=actor)
     for key in ('reason', 'reference'):
         for empty in ('', '***'):

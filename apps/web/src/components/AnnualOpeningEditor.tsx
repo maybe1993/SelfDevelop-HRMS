@@ -15,7 +15,7 @@ export default function AnnualOpeningEditor({ value, onChange, year, legacyThrou
       through_period: legacyThrough ?? `${year - 1}-12`, paid_annual: '', pending_deductions: [],
     } : null)} /><span>接续旧工资：核对已发年度款和待扣款</span></Space>
     {required && <Alert type="warning" message="本年有旧锁定工资，请先核对接续，不能把缺少的新记录当作已发0元。" />}
-    {locked && <Alert type="info" message="本年已有工资处理记录，已采用的接续设置保留。需要更正时请联系薪资经办核对调整。" />}
+    {locked && <Alert type="info" message="本年已有工资处理记录，已采用的接续设置保留。需要更正时请联系薪资专员核对调整。" />}
     {value && <>
       <Space wrap>
         <span>接续到哪个月</span><DatePicker picker="month" aria-label="接续月份" disabled={disabled} value={value.through_period ? dayjs(`${value.through_period}-01`) : null}

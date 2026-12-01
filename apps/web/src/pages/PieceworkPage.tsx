@@ -162,7 +162,7 @@ function PieceworkContent({ actorId, amountsVisible }: { actorId?: number; amoun
   }
   const writeDisabled = peopleLoading || peopleError || people.length === 0 || busy
   return <Space direction="vertical" size={16} style={{ width: '100%' }}>
-    <PageHeader title="计件工资资料" description="HR按员工和月份录入或导入，另一位经办审核后才能用于工资试算。修改须重新审核，已锁定工资通过调整单处理。" />
+    <PageHeader title="计件工资资料" description="HR按员工和月份录入或导入，另一位有审核权限的薪资专员审核后才能用于工资试算。修改须重新审核，已锁定工资通过调整单处理。" />
     <Space wrap>
       <DatePicker aria-label="计件月份" picker="month" allowClear={false} value={dayjs(period+'-01')}
         disabled={busy || manualOpen || importOpen} onChange={d => { if (d) { setPeriod(d.format('YYYY-MM')); setPage(1); setDetailOpen(false); setHistory(null) } }} />

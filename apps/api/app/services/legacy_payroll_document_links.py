@@ -249,14 +249,14 @@ async def _document(db, document_id):
         _fail('原件编号不正确，请从已保管的原件清单重新选择')
     document = await db.get(PayrollSourceDocument, document_id, populate_existing=True)
     if document is None:
-        _fail('已保管原件不存在，请联系原件经办核对；不能只凭旧摘要关联')
+        _fail('已保管原件不存在，请联系原件保管人核对；不能只凭旧摘要关联')
     try:
         body = await original_bytes(db, document)
     except PayrollDocumentError as exc:
         raise LegacyPayrollDocumentLinkError(str(exc)) from None
     parsed = await run_in_threadpool(reader._read, document.original_name, body)
     if parsed['format'] != document.file_format:
-        _fail('原件登记格式与实际文件不符，请联系原件经办核对')
+        _fail('原件登记格式与实际文件不符，请联系原件保管人核对')
     return document, parsed
 
 

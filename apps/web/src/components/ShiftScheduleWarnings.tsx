@@ -8,7 +8,7 @@ export function ShiftScheduleWarnings({ result }: { result: { operation: string;
       !Number.isInteger(check.exceeded) || !Number.isInteger(check.needs_review) ||
       check.exceeded < 0 || check.needs_review < 0 || check.exceeded + check.needs_review > check.total) {
     return <Alert type="warning" showIcon message={`${operation}，本次排班工时预警结果无法核对`}
-      description={check?.reason ?? '请由有权查看排班的经办人员刷新每周和周期预警，不能据此认定工时未超标。'} style={{ marginBottom: 16 }} />
+      description={check?.reason ?? '请由有权查看排班的同事刷新每周和周期预警，不能据此认定工时未超标。'} style={{ marginBottom: 16 }} />
   }
   const hasIssues = check.exceeded > 0 || check.needs_review > 0
   return <Space direction="vertical" style={{ width: '100%', marginBottom: 16 }}>

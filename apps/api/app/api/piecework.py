@@ -174,7 +174,7 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
         await _recheck_piecework_write(request, db, principal, ids, WRITE)
         await db.commit()
         return dict(unchanged=False, version_ids=created,
-                    message=f'已提交{len(created)}位员工的计件资料，请由另一位薪资经办审核后再用于试算。')
+                    message=f'已提交{len(created)}位员工的计件资料，请由另一位薪资专员审核后再用于试算。')
 
 
 @router.get('/versions/{version_id}')
@@ -220,7 +220,7 @@ async def review_version(version_id: int, payload: ReviewCreate, request: Reques
         await lock_employees(db, [sheet.employee_id])
         check_version(version)
         if version.created_by == principal.user_id:
-            raise PieceworkError('不能审核自己提交的计件资料，请交由另一位有审核权限的薪资经办处理')
+            raise PieceworkError('不能审核自己提交的计件资料，请交由另一位有审核权限的薪资专员处理')
         if (await latest_version(db, sheet.id)).id != version.id:
             raise PieceworkError('这份资料已有更新，请重新打开最新提交后再审核')
         previous = await review_of(db, version.id)
@@ -237,7 +237,7 @@ async def review_version(version_id: int, payload: ReviewCreate, request: Reques
         await _recheck_piecework_write(request, db, principal, [sheet.employee_id], REVIEW)
         await db.commit()
         return dict(unchanged=False, message='审核已通过，可用于工资试算。' if payload.action == 'approved'
-                    else '已退回计件资料，请录入经办更正后重新提交。')
+                    else '已退回计件资料，请录入人更正后重新提交。')
 
 
 @router.get('/my')

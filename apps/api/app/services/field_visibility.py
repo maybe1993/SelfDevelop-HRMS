@@ -142,7 +142,7 @@ def require_visible(principal, code, context):
     if field_mode(principal, code, context) != 'visible':
         from app.api.deps import Forbidden
         name = RULES[code]['name']
-        raise Forbidden(code, f'当前账号不能查看{name}，请由有查看权限的经办核对后处理')
+        raise Forbidden(code, f'当前账号不能查看{name}，请由有查看权限的同事核对后处理')
 
 
 def insurance_personal_view(value, principal):
@@ -212,7 +212,7 @@ def payroll_management_view(value, principal):
             elif key in financial:
                 row[key] = display_value(val, 'hidden')
             elif key == 'attendance_message' and val:
-                row[key] = '工资依据有变化，请由能查看金额的经办核对后处理'
+                row[key] = '工资依据有变化，请由能查看金额的薪资专员核对后处理'
             else:
                 row[key] = hide(val)
         return row
@@ -276,7 +276,7 @@ def require_personnel_fields(principal, data):
     for keys, code in groups:
         if keys & data.keys() and not principal.is_super:
             if field_mode(principal, code, 'personnel') != 'visible':
-                raise Forbidden(code, f'当前账号不能完整查看{RULES[code]["name"]}，请保留原内容或交由有权限的经办处理')
+                raise Forbidden(code, f'当前账号不能完整查看{RULES[code]["name"]}，请保留原内容或交由有权限的同事处理')
     for key, val in data.items():
         if not isinstance(val, str):
             continue

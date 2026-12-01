@@ -33,7 +33,7 @@ def _kind(profile):
         return 'monthly'
     if profile.annual_salary is not None:
         return 'annual'
-    raise CompletionError('这一天没有可核对的月薪或年薪，请联系薪资经办核对。')
+    raise CompletionError('这一天没有可核对的月薪或年薪，请联系薪资专员核对。')
 
 
 async def _basis(db, employee_id, day, *, lock=False):
@@ -60,10 +60,10 @@ async def _basis(db, employee_id, day, *, lock=False):
         .order_by(SalaryProfile.id).execution_options(populate_existing=True))).all())
     effective = [row for row in profiles if row.status == 'active' and row.effective_from <= day]
     if not effective:
-        raise CompletionError('这一天没有生效的薪资档案，请联系薪资经办核对。')
+        raise CompletionError('这一天没有生效的薪资档案，请联系薪资专员核对。')
     source = max(effective,key=lambda r:(r.effective_from,r.id))
     if source.currency != 'CNY':
-        raise CompletionError('这份薪资档案没有使用人民币，请联系薪资经办核对。')
+        raise CompletionError('这份薪资档案没有使用人民币，请联系薪资专员核对。')
     values = [_salary_profile_values(p) for p in profiles]
     groups = defaultdict(list)
     plans = (await db.scalars(select(AnnualPaymentPlan).where(AnnualPaymentPlan.employee_id == employee_id)
@@ -75,12 +75,12 @@ async def _basis(db, employee_id, day, *, lock=False):
         try:
             _verify(versions)
         except ApiError:
-            raise CompletionError('年度发放安排的原记录无法核对，请联系薪资经办检查。') from None
+            raise CompletionError('年度发放安排的原记录无法核对，请联系薪资专员检查。') from None
         plan = versions[-1]
         if plan.salary_profiles == values:
             forward.append(plan)
         elif year >= day.year:
-            raise CompletionError('年度发放安排尚未采用当前薪资档案，请先由薪资经办核对。')
+            raise CompletionError('年度发放安排尚未采用当前薪资档案，请先由薪资专员核对。')
         # 更早年度原已待核对的计划不因本次调薪被重新认定有效。
     token = _signed({'employee_id':employee_id, 'effective_date':day.isoformat(), 'profiles':values,
                      'plans':[(p.id,p.year,p.version,p.digest) for p in plans]})
@@ -129,7 +129,7 @@ async def _checked_source(db, inst, detail, proof):
     amount = Decimal(detail['new_amount'])
     # 员工只能看自己填写的金额。即使与原值相同也照常送审，避免以反复提交猜出原工资。
     if detail['salary_kind']=='monthly' and amount==0 and source.annual_salary is not None:
-        raise CompletionError('按这份原档案，零金额会改变计薪方式，请先由薪资经办核对方案。')
+        raise CompletionError('按这份原档案，零金额会改变计薪方式，请先由薪资专员核对方案。')
     return source, profiles, plans
 
 
@@ -172,7 +172,7 @@ async def complete(db, inst, approver_id):
     existing = await db.get(SalaryAdjustApprovalEffect,inst.id)
     if existing:
         if existing.source_signature!=proof['signature'] or existing.employee_id!=proof['employee_id']:
-            raise CompletionError('原调薪办理记录与本次申请不符，请薪资经办核对。')
+            raise CompletionError('原调薪办理记录与本次申请不符，请薪资专员核对。')
         return existing
     if inst.status!='pending' or approver_id is None:
         raise CompletionError('调薪需由流程指定且能查看完整金额的审批人确认，请核对审批安排。')

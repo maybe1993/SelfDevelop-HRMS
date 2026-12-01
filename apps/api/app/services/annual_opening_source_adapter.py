@@ -46,7 +46,7 @@ def _identity_key(value):
 async def prepare_native_opening_sources(db, *, employee_id, year, opening, actor_id,
                                          expected_revision, confirmations):
     """同一事务重读native，再构造已核对输入；经办和opening由受信调用端取得。"""
-    _id(actor_id, '本次经办账号')
+    _id(actor_id, '本次操作账号')
     _digest(expected_revision)
     if not isinstance(opening, dict) or set(opening) != {'through_period', 'paid_annual', 'pending_deductions'}:
         raise OpeningSourceReviewError('原期初未读完整，请重新打开核对')
@@ -59,7 +59,7 @@ async def prepare_native_opening_sources(db, *, employee_id, year, opening, acto
     actual_actor = await db.scalar(select(User.id).where(User.id == actor_id,
         User.status == 'active', User.must_change_password.is_(False)))
     if actual_actor is None:
-        raise OpeningSourceReviewError('本次经办账号已不可用，请重新登录后核对')
+        raise OpeningSourceReviewError('本次操作账号已不可用，请重新登录后核对')
     for wage in source['wages']:
         if wage['issues']:
             raise OpeningSourceReviewError(wage['issues'][0]['message'])
@@ -67,7 +67,7 @@ async def prepare_native_opening_sources(db, *, employee_id, year, opening, acto
     confirmed = {}
     for row in confirmations:
         if not isinstance(row, dict) or set(row) != CONFIRMATION_FIELDS:
-            raise OpeningSourceReviewError('只需提交原工资及项目编号、原摘要和核对说明，不能提交金额、月份或经办身份')
+            raise OpeningSourceReviewError('只需提交原工资及项目编号、原摘要和核对说明，不能提交金额、月份或办理人身份')
         detail_id = _id(row['detail_id'], '原工资编号')
         if detail_id in confirmed:
             raise OpeningSourceReviewError('同一原工资重复确认，请核对后只保留一份')

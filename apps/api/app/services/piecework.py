@@ -121,14 +121,14 @@ async def approved_basis(db, employee_id, period):
     sheet = (await db.scalars(select(PieceworkSheet).where(PieceworkSheet.employee_id == employee_id,
         PieceworkSheet.period == period))).one_or_none()
     if sheet is None:
-        raise PieceworkError('本月没有计件资料，请先录入并由另一位经办审核；没有产量时明确填0')
+        raise PieceworkError('本月没有计件资料，请先录入并由另一位有审核权限的薪资专员审核；没有产量时明确填0')
     version = await latest_version(db, sheet.id)
     if version is None:
         raise PieceworkError('本月计件资料不完整，请先补齐并提交审核')
     check_version(version)
     review = await review_of(db, version.id)
     if review is None:
-        raise PieceworkError('最新计件资料尚未审核，请由另一位经办审核后再试算')
+        raise PieceworkError('最新计件资料尚未审核，请由另一位有审核权限的薪资专员审核后再试算')
     check_review(version, review)
     if review.action != 'approved':
         raise PieceworkError('最新计件资料未通过审核，请更正后重新提交，本次未采用旧金额')

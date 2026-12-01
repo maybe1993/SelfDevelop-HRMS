@@ -92,7 +92,7 @@ async def native_sources(employee_id: int, db: DbSession, principal: CurrentPrin
     from app.api.annual_payments import _verify
     _verify(plans)
     if not plans or plans[-1].opening_balance is None:
-        raise ApiError('ANNUAL_OPENING_REQUIRED', '请先在“年度发放计划”中核对并保存所选年份的接续月份和期初金额；如无保存权限，请联系薪资经办。', 409)
+        raise ApiError('ANNUAL_OPENING_REQUIRED', '请先在“年度发放计划”中核对并保存所选年份的接续月份和期初金额；如无保存权限，请联系薪资专员。', 409)
     current = plans[-1]
     try:
         opening = checked_opening(current.opening_balance, year, employee_id)

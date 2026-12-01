@@ -163,5 +163,5 @@ async def protect_catalog(db):
     from app.api.auth import ApiError
     try:await protect_source(db)
     except ApiError as exc:
-        if exc.code=='ATTENDANCE_PERIOD_LOCKED':raise ApiError('EXEMPT_CATALOG_LOCKED','有关联考勤期间已锁定，请联系全公司考勤经办核对；本次未保存',409) from None
+        if exc.code=='ATTENDANCE_PERIOD_LOCKED':raise ApiError('EXEMPT_CATALOG_LOCKED','有关联考勤期间已锁定，请联系负责全公司考勤的管理员核对；本次未保存',409) from None
         raise

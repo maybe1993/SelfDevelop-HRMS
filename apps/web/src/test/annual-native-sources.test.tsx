@@ -99,8 +99,8 @@ it('切换员工后不接回上一位员工的晚到金额', async () => {
 
 it('缺期初时显示服务器的下一步提示，重试仍只读取', async () => {
   vi.mocked(api.get).mockRejectedValueOnce(new ApiError(409, { code: 'ANNUAL_OPENING_REQUIRED',
-    message: '请先在“年度发放计划”中核对并保存所选年份的接续月份和期初金额；如无保存权限，请联系薪资经办。' }))
-  render(component()); await screen.findByText('请先在“年度发放计划”中核对并保存所选年份的接续月份和期初金额；如无保存权限，请联系薪资经办。')
+    message: '请先在“年度发放计划”中核对并保存所选年份的接续月份和期初金额；如无保存权限，请联系薪资专员。' }))
+  render(component()); await screen.findByText('请先在“年度发放计划”中核对并保存所选年份的接续月份和期初金额；如无保存权限，请联系薪资专员。')
   expect(screen.queryByText('9876.54')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^重\s*试$/ })); await screen.findByText('9876.54'); noWrites()
 })

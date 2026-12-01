@@ -7,7 +7,7 @@ export interface SalaryRateBasis {
 }
 export function SalaryRateExplanation({ value, visible = true }: { value?: SalaryRateBasis | null; visible?: boolean }) {
   if (!value || !visible) return null
-  if (!Array.isArray(value.segments) || !value.segments.length) return <Alert type="warning" message="本期月薪的分段资料需要薪资经办核对。" />
+  if (!Array.isArray(value.segments) || !value.segments.length) return <Alert type="warning" message="本期月薪的分段资料需要薪资专员核对。" />
   return <section>
     <h4>本期月薪分段计算</h4>
     <p>按各段生效的月薪和计入的工作日折算。本期共 {value.workdays} 个工作日，折算月薪为 {value.weighted_monthly} 元。</p>

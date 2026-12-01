@@ -86,7 +86,7 @@ it.each([undefined,readonly,{...writer,permissions:['leave:write','attendance:re
  expect(orgApi.listDepartments).not.toHaveBeenCalled();expect(hrApi.listPositions).not.toHaveBeenCalled()
  expect(screen.queryByText('加载失败')).not.toBeInTheDocument()
  expect(screen.queryByText(/员工、部门或职位名单未读全/)).not.toBeInTheDocument()
- expect(screen.getByText('公司加班规则存档由获授权的经办人维护')).toBeInTheDocument()
+ expect(screen.getByText('只有获授权的考勤管理员可以维护公司加班规则存档')).toBeInTheDocument()
 })
 it('只有加班管理专权也可用考勤选项打开维护表单，不依赖人事管理权限',async()=>{
  vi.mocked(attendanceOptionsApi.load).mockResolvedValue({departments:[{id:1,name:'可管理部门'}],positions:[{id:2,name:'可管理职位'}]})

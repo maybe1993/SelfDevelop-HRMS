@@ -90,7 +90,7 @@ function AttendanceLocksPanelContent({ employees }: { employees: { id: number; n
       { title: '状态', render: (_, r) => <Tag color={r.state === 'locked' ? 'red' : 'green'}>{r.state === 'locked' ? r.closing_confirmed ? '已锁定，已核定缺卡' : '已锁定，保留现有结果' : '已解锁'}</Tag> },
       { title: '操作', render: (_, r) => r.state === 'locked' ? <AttendanceWriteButton operation="companyWrite" onClick={() => { setReason(''); setUnlocking(r) }}>解锁</AttendanceWriteButton> : null },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map(e =>
-      <span key={e.id}>{e.action === 'locked' ? e.closing_confirmed ? '锁定并核定缺卡' : '锁定' : '解锁'} · {e.at} · 经办账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
+      <span key={e.id}>{e.action === 'locked' ? e.closing_confirmed ? '锁定并核定缺卡' : '锁定' : '解锁'} · {e.at} · 操作账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
     <AttendanceWriteModal operation="companyWrite" title="锁定具体考勤期间" open={open} onCancel={closeForm} onOk={() => void save()}
       width={980} confirmLoading={saving} okText="确认锁定" cancelText="返回" closable={!saving} maskClosable={!saving}
       cancelButtonProps={{ disabled: saving }} okButtonProps={{ disabled: reviewBusy || (finalReview && !review?.complete) }}>
