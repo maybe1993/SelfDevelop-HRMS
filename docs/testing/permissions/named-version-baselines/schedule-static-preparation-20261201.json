@@ -1,0 +1,65 @@
+{
+  "kind": "STATIC_TEST_PREPARATION_ONLY",
+  "base_commit": "31a8964be99ccc98036c73ac8fb7c7c53b2ae064",
+  "production_base_commit": "ae16fe153428ad90834746a7e11593b09f09690e",
+  "local_or_server_tests_run": false,
+  "prepared_entries": 10,
+  "prepared_items": 20,
+  "activation_action": "enabled",
+  "stopped_branch_covered": false,
+  "operations": [
+    "calendar_create",
+    "calendar_action",
+    "edit_create",
+    "edit_action",
+    "overlap_create",
+    "overlap_action",
+    "week_create",
+    "week_action",
+    "period_create",
+    "period_action"
+  ],
+  "new_test": {
+    "path": "apps/api/tests/test_schedule_named_versions_waiting_access.py",
+    "sha256": "30d2e737661da31db3a49d6179291bc37f0f93a830eeb72d22a2bb2fd0aa9378"
+  },
+  "protected_files": [
+    {
+      "path": "apps/api/tests/named_version_waiting_helpers.py",
+      "sha256": "ed3c0c35705b479687722589e2865bf3f4aea0a1817fcc000b256a29cc6b5031",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_public_named_versions_waiting_access.py",
+      "sha256": "33f3ea0f6d064069f1b1224c75745b1353fcfc3da098012f2bfcdffbcdbf36da",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_day_period_waiting_access.py",
+      "sha256": "2162efcfaec4a07f7b1a796a8b345a4a676c2367533c4c32577b15831e022226",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_day_period_maintenance_waiting_access.py",
+      "sha256": "abcfa64cebdc1d4b67d608f15e6f37c3e998136473f3262945d4431c8001b40e",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_hs02_sessions.py",
+      "sha256": "84e9b27f05556cd59f4465323db4a0977a26a56b2fa64c63eb5d435a2594680c",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/test_payroll_transactions.py",
+      "sha256": "12ec06a56d69e1075bdd6bec7e5b1b02dfbcf94191e64e2e529d4868c1bb5256",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/tests/trusted_attendance_client.py",
+      "sha256": "188a4cff0cb0f70f1d6665e63684beb6263f5a120a7fe991a6cf96a939402456",
+      "byte_identical_to_base": true
+    }
+  ],
+  "all_application_python_sources_unchanged": true,
+  "preparation_note": "正常入职为probation，本组通过正常confirm接口变为active；不直接改员工状态"
+}
