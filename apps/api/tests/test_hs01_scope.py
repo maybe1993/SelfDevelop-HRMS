@@ -103,7 +103,7 @@ async def sample(monkeypatch):
 
     data = SimpleNamespace(db=db, client=client, people=people, tasks=tasks, details=details,
                            scheme=scheme, contracts=contracts, departments=departments, child=child,
-                           set_scope=set_scope, prefix=prefix, redis=redis)
+                           set_scope=set_scope, prefix=prefix, redis=redis, session_ids=[])
     try:
         yield data
     finally:

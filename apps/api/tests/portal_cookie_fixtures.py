@@ -8,12 +8,15 @@ from app.models.system import User
 
 
 async def login_existing_portal_user(s, user, *, actor_id, employee_id):
-    assert isinstance(user, User) and type(actor_id) is int and user.id == actor_id
-    assert user.employee_id == employee_id and user.status == 'active'
+    assert isinstance(user, User) and type(actor_id) is int
     await s.db.flush()
+    # 前面的预期拒绝会使旧ORM属性过期；先按明确ID异步回读，再核对同一对象与关联。
+    # 不能在异步回读前访问user.employee_id/status，引发MissingGreenlet。
     stored = await s.db.scalar(select(User).where(User.id == actor_id)
                               .execution_options(populate_existing=True))
     assert stored is user and stored.employee_id == employee_id
+    assert user.id == actor_id
+    assert user.employee_id == employee_id and user.status == 'active'
     passwords = getattr(s, '_portal_fixture_passwords', None)
     if passwords is None:
         passwords = {}
@@ -32,7 +35,10 @@ async def login_existing_portal_user(s, user, *, actor_id, employee_id):
     sid = s.client.cookies.get('session_id')
     csrf = s.client.cookies.get('csrf_token')
     assert sid and csrf
-    s.session_ids = getattr(s, 'session_ids', []) + [sid]
+    # basis等包装夹具与原sample共用此列表，不能换成只留在包装对象上的新列表。
+    if not hasattr(s, 'session_ids'):
+        s.session_ids = []
+    s.session_ids.append(sid)
     s.client.headers['X-CSRF-Token'] = csrf
     response = await s.client.get('/api/v1/auth/me')
     assert response.status_code == 200

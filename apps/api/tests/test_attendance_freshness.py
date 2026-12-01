@@ -33,7 +33,10 @@ async def basis(expanded):
         return await s.client.post('/api/v1/payroll/calculate',json={'period':'2026-10','scheme_id':sid,'employee_ids':[eid]})
     async def leave(day='2026-10-21'):
         return await s.client.post('/api/v1/attendance/leaves',json={'employee_id':eid,'leave_type':'personal','start_date':day,'end_date':day,'leave_days':1})
-    yield SimpleNamespace(db=s.db,client=s.client,eid=eid,sid=sid,shiftid=shiftid,recalc=recalc,calc=calc,leave=leave,set_scope=s.set_scope,other=s.people[3].id)
+    # 下游approved使用正常登录；连接和会话登记须指向原sample，供原finally清理。
+    yield SimpleNamespace(db=s.db,client=s.client,redis=s.redis,session_ids=s.session_ids,
+                         eid=eid,sid=sid,shiftid=shiftid,recalc=recalc,calc=calc,leave=leave,
+                         set_scope=s.set_scope,other=s.people[3].id)
 
 
 async def detail(s,tid):
