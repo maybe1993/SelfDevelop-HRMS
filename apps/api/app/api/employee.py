@@ -1051,7 +1051,10 @@ async def self_enroll(
         raise Forbidden("portal:access", "员工中心访问权限（portal:access）未授予。")
     emp = await _require_employee(db, principal)
 
-    p = await db.get(TrainingPlan, plan_id)
+    # 与HR代报名共用计划行锁：等待结束后再核对报名期和剩余名额，
+    # 避免两个员工同时占用最后一个名额或沿用等待前的开放状态。
+    p = await db.scalar(select(TrainingPlan).where(TrainingPlan.id == plan_id)
+        .with_for_update().execution_options(populate_existing=True))
     if p is None or p.status != "published":
         raise NotFound("该培训计划不存在或不在报名期")
     if p.training_date < date.today():
