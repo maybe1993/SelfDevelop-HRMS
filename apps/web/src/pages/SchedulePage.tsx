@@ -615,6 +615,7 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
   const balanceUnit = Form.useWatch('balance_unit', form)
   const overdraft = Form.useWatch('allow_overdraft', form)
   const special = Form.useWatch('special_kind', form)
+  const expiry = Form.useWatch('comp_expiry_mode', form)
   const { message: toast } = App.useApp()
 
   const canManage = canWrite && !loading && error == null
@@ -667,6 +668,8 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
       quota_calc_mode: r.quota_calc_mode ?? 'none',
       annual_tenure_rules: r.annual_tenure_rules ?? null,
       special_kind: r.special_kind ?? 'normal',
+      comp_expiry_mode:(!r.comp_expiry_mode || r.comp_expiry_mode === 'rolling_months') && !r.expiry_months ? 'none' : r.comp_expiry_mode ?? 'rolling_months',
+      comp_expiry_month:r.comp_expiry_month ?? undefined, comp_expiry_anchor_year:r.comp_expiry_anchor_year ?? undefined,
       ot_type_scope: r.ot_type_scope ?? 'all',
       ot_to_leave_ratio: r.ot_to_leave_ratio ?? 1,
       expiry_months: r.expiry_months ?? 0,
@@ -706,7 +709,12 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
         special_kind: String(v.special_kind ?? 'normal'),
         ot_type_scope: v.special_kind === 'compensatory' ? String(v.ot_type_scope ?? 'all') : null,
         ot_to_leave_ratio: Number(v.ot_to_leave_ratio ?? 1),
-        expiry_months: Number(v.expiry_months ?? 0),
+        expiry_months: v.special_kind === 'compensatory' && v.comp_expiry_mode === 'year_end' ? 12 : v.special_kind === 'compensatory' && v.comp_expiry_mode === 'none' ? 0 : Number(v.expiry_months ?? 0),
+        ...(v.special_kind === 'compensatory' ? {
+          comp_expiry_mode:v.comp_expiry_mode === 'none' ? 'rolling_months' : v.comp_expiry_mode,
+          comp_expiry_month:['designated_month','period_end'].includes(v.comp_expiry_mode) ? v.comp_expiry_month : null,
+          comp_expiry_anchor_year:['period_end','designated_month'].includes(v.comp_expiry_mode) ? v.comp_expiry_anchor_year : null,
+        } : {}),
         is_public_rest: !!v.is_public_rest,
         remark: v.remark ? String(v.remark) : undefined,
       }
@@ -811,7 +819,13 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
       >
         <Form form={form} layout="vertical" onValuesChange={changed => {
           if (changed.special_kind === 'compensatory' && editing?.special_kind !== 'compensatory') {
-            form.setFieldsValue({ balance_unit: 'hour', balance_step: 0.5 })
+            form.setFieldsValue({ balance_unit:'hour', balance_step:0.5, comp_expiry_mode:'none', expiry_months:0 })
+          }
+          if (changed.comp_expiry_mode === 'designated_month') {
+            form.setFieldsValue({expiry_months:12,comp_expiry_anchor_year:form.getFieldValue('comp_expiry_anchor_year') ?? dayjs().year()})
+          }
+          if (changed.comp_expiry_mode === 'period_end') {
+            form.setFieldsValue({expiry_months:form.getFieldValue('expiry_months') || 1,comp_expiry_anchor_year:form.getFieldValue('comp_expiry_anchor_year') ?? dayjs().year()})
           }
           if (changed.balance_unit && form.getFieldValue('special_kind') === 'compensatory') {
             const step = form.getFieldValue('balance_step')
@@ -938,10 +952,35 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
                   </Space>
                 )}
                 <Space size={12}>
-                  <Form.Item name="expiry_months" label="额度有效期(月)" initialValue={0}
-                    extra="0 = 不过期（如调休当年有效填 12）">
-                    <InputNumber min={0} max={120} style={{ width: 140 }} />
-                  </Form.Item>
+                  {special === 'compensatory' ? <Space direction="vertical">
+                    {editing && Number(editing.expiry_months) > 24 && <Alert type="warning" message={`原调休有效期为 ${editing.expiry_months} 个月。请核对原记录，新设置最长为 24 个月。`} />}
+                    <Form.Item name="comp_expiry_mode" label="未用调休何时清零" rules={[{required:true,message:'请选择清零方式'}]}>
+                      <Select style={{width:225}} options={[
+                        {value:'none',label:'不清零（长期有效）'}, {value:'rolling_months',label:'每笔转入后按月到期'}, {value:'period_end',label:'每隔指定月数，在月底清零'},
+                        {value:'year_end',label:'每年年底清零'}, {value:'designated_month',label:'每年或每两年在指定月月底清零'},
+                      ]}/>
+                    </Form.Item>
+                    {expiry === 'rolling_months' && <Form.Item name="expiry_months" label="转入后有效月数"
+                      extra="每笔分别计算，最长24个月。"
+                      rules={[{required:true,message:'请填写有效月数'},{type:'integer',min:1,max:24,message:'请核对有效月数，最长24个月'}]}>
+                      <InputNumber min={1} max={24}/>
+                    </Form.Item>}
+                    {expiry === 'period_end' && <Form.Item name="expiry_months" label="每隔几个月清零" rules={[{required:true,type:'integer',min:1,max:24,message:'请输入1至24之间的整月数'}]}>
+                      <InputNumber min={1} max={24}/>
+                    </Form.Item>}
+                    {expiry === 'designated_month' && <>
+                      <Form.Item name="expiry_months" label="清零频率" rules={[{required:true}]}><Select options={[{value:12,label:'每年'},{value:24,label:'每两年'}]}/></Form.Item>
+                    </>}
+                    {['period_end','designated_month'].includes(expiry) && <>
+                      <p>请选择一次清零的年月。该月最后一天仍可使用余额，其他清零日按所选周期向前、向后推算。</p>
+                      <Form.Item name="comp_expiry_anchor_year" label="一次清零的年份" rules={[{required:true,message:'请填写清零年份'}]}><InputNumber precision={0}/></Form.Item>
+                      <Form.Item name="comp_expiry_month" label="一次清零的月份" rules={[{required:true,message:'请选择清零月份'}]}>
+                        <Select options={Array.from({length:12},(_,i)=>({value:i+1,label:(i+1)+'月'}))}/>
+                      </Form.Item>
+                    </>}
+                  </Space> : <Form.Item name="expiry_months" label="额度有效期（月）" initialValue={0} extra="填0表示长期有效。">
+                    <InputNumber min={0} max={120} style={{width:140}}/>
+                  </Form.Item>}
                   <Form.Item name="is_public_rest" label="是否公休" initialValue={false}
                     extra="公休随排班休息日，不计薪不扣薪">
                     <Select style={{ width: 100 }} options={[

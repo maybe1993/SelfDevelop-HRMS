@@ -65,6 +65,9 @@ export interface LeaveTypeConfig {
   special_kind?: string
   ot_type_scope?: string | null
   ot_to_leave_ratio?: number
+  comp_expiry_mode?: 'rolling_months'|'period_end'|'year_end'|'designated_month'
+  comp_expiry_month?: number | null
+  comp_expiry_anchor_year?: number | null
   expiry_months?: number
   is_public_rest?: boolean
   remark: string | null
@@ -231,6 +234,9 @@ interface LeaveTypeWriteBody {
   special_kind?: string
   ot_type_scope?: string | null
   ot_to_leave_ratio?: number
+  comp_expiry_mode?: 'rolling_months'|'period_end'|'year_end'|'designated_month'
+  comp_expiry_month?: number | null
+  comp_expiry_anchor_year?: number | null
   expiry_months?: number
   is_public_rest?: boolean
   remark?: string
@@ -366,7 +372,7 @@ export interface LeaveQuotaRow {
 }
 
 export interface CompCredit {
-  id:number; work_date:string; changed_minutes:string; credited_minutes:string; created_at:string
+  id:number; work_date:string; changed_minutes:string; credited_minutes:string; created_at:string; expires_on?:string | null
   rule_name:string | null; rule_version:number | null; effective_minutes:number | null; compensatory_ratio:string | number | null
 }
 export interface QuotaReview {

@@ -66,3 +66,40 @@ it('人事可编辑各假别的余额单位、步长及透支规则，关闭透�
  fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))
  await waitFor(()=>expect(save).toHaveBeenCalledWith(1,expect.objectContaining({balance_unit:'hour',balance_step:0.5,allow_overdraft:false,overdraft_limit:0})),{timeout:90000})
 },120000)
+
+async function selectChoice(dialog: HTMLElement, label:string, value:string) {
+ const el=within(dialog).getByLabelText(label)
+ fireEvent.mouseDown(el.closest('.ant-select')!.querySelector('.ant-select-selector')!)
+ const list=await waitFor(()=>{
+   const dropdown=document.getElementById(el.getAttribute('aria-controls') ?? '')?.closest<HTMLElement>('.ant-select-dropdown')
+   expect(dropdown).toBeTruthy();return dropdown!
+ })
+ fireEvent.click(await within(list).findByText(value,{selector:'.ant-select-item-option-content'}))
+}
+it.each([
+ {mode:'none',label:'不清零（长期有效）',value:'rolling_months',months:0},
+ {mode:'year_end',label:'每年年底清零',value:'year_end',months:12},
+ {mode:'period_end',label:'每隔指定月数，在月底清零',value:'period_end',months:6},
+ {mode:'designated_month',label:'每年或每两年在指定月月底清零',value:'designated_month',months:24},
+])('人事按指定日期设置调休清零 $mode',async config=>{
+ const save=vi.spyOn(schedulingApi,'updateLeaveType').mockResolvedValue({id:8,message:'已保存'})
+ vi.mocked(schedulingApi.listLeaveTypes).mockResolvedValue([type,{...type,id:8,key:'rest_earned',name:'合成调休',special_kind:'compensatory',
+   balance_unit:'hour',balance_step:0.5,allow_overdraft:false,expiry_months:36,comp_expiry_mode:'rolling_months'}])
+ await open(user(['attendance:write']),'假期类型')
+ const row=(await screen.findByText('合成调休')).closest('tr')!
+ fireEvent.click(within(row).getByRole('button',{name:/编辑/}))
+ const dialog=await screen.findByRole('dialog')
+ expect(await within(dialog).findByText(/原调休有效期为 36 个月/)).toBeInTheDocument()
+ await selectChoice(dialog,'未用调休何时清零',config.label)
+ if(config.mode==='period_end') fireEvent.change(within(dialog).getByLabelText('每隔几个月清零'),{target:{value:'6'}})
+ if(config.mode==='designated_month') await selectChoice(dialog,'清零频率','每两年')
+ if(['period_end','designated_month'].includes(config.mode)){
+   fireEvent.change(within(dialog).getByLabelText('一次清零的年份'),{target:{value:'2027'}})
+   await selectChoice(dialog,'一次清零的月份','6月')
+ }
+ fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))
+ await waitFor(()=>expect(save).toHaveBeenCalledWith(8,expect.objectContaining({
+   comp_expiry_mode:config.value,expiry_months:config.months,comp_expiry_month:['period_end','designated_month'].includes(config.mode)?6:null,
+   comp_expiry_anchor_year:['period_end','designated_month'].includes(config.mode)?2027:null,
+ })),{timeout:90000})
+},120000)

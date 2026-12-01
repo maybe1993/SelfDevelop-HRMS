@@ -22,6 +22,7 @@ export function CompCreditHistory({id, label, close}:{id:number; label:string; c
           {title:'加班日期',dataIndex:'work_date'}, {title:'有效加班（分钟）',dataIndex:'effective_minutes'},
           {title:'适用规则',render:(_,r)=>r.rule_name ? r.rule_name + '（第 '+r.rule_version+' 版）' : '待核对'},
           {title:'调休比例',dataIndex:'compensatory_ratio'},
+          {title:'最后可用日期',render:(_,r)=>r.expires_on === undefined ? '待核对' : r.expires_on ?? '长期有效'},
           {title:'本次增减（分钟）',dataIndex:'changed_minutes'}, {title:'该日已转入（分钟）',dataIndex:'credited_minutes'},
         ]}/>}
   </Modal>
