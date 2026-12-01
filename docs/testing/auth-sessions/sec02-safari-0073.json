@@ -1,0 +1,25 @@
+{
+  "check": "SEC-02",
+  "environment": "0073 独立实操站",
+  "account_scope": "单独的合成员工账号，仅有员工中心权限",
+  "before_change": {
+    "normal_login_succeeded": true,
+    "must_change_password": true,
+    "separate_session_was_active": true
+  },
+  "safari": {
+    "operator": "主任务",
+    "required_change_submitted": true,
+    "new_login_reached_workbench": true
+  },
+  "server_after_safari": {
+    "status": "PASS",
+    "previous_session_http": 401,
+    "old_password_rejected": true,
+    "old_login_http": 401,
+    "new_login_http": 200,
+    "new_login_requires_change": false,
+    "portal_only": true,
+    "verification_session_signed_out": true
+  }
+}
