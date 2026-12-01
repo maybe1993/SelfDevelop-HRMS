@@ -1,4 +1,6 @@
 import { useCurrentPage } from '../utils/use-current-page'
+import { PayrollAttendancePeriods, READ_PAY_PERIOD, WRITE_PAY_PERIOD } from '../components/PayrollAttendancePeriods'
+import { accessSignature, canAccess } from '../utils/role-access'
 import { CompanyAttendanceNotice } from '../components/CompanyAttendanceScope'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
@@ -190,10 +192,17 @@ const settingsApi = {
 /* ---------------- 页面 ---------------- */
 
 export default function AttendanceSettingsPage({ user }: { user?: CurrentUser | null }) {
-  return <AttendanceAccessProvider user={user}><AttendanceSettingsPageContent /></AttendanceAccessProvider>
+  const canRead = canAccess(user, READ_PAY_PERIOD)
+  const canWrite = canAccess(user, WRITE_PAY_PERIOD)
+  const payrollPeriods = (canRead || canWrite)
+    ? <PayrollAttendancePeriods key={accessSignature(user)} canRead={canRead} canWrite={canWrite} /> : null
+  if (payrollPeriods && !canAccess(user, 'attendance:read')) {
+    return <div style={{ padding: 24 }}><PageHeader title="考勤设置" />{payrollPeriods}</div>
+  }
+  return <AttendanceAccessProvider user={user}><AttendanceSettingsPageContent payrollPeriods={payrollPeriods} /></AttendanceAccessProvider>
 }
 
-function AttendanceSettingsPageContent() {
+function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: React.ReactNode }) {
   const isCurrentPage = useCurrentPage()
   const { message: toast } = App.useApp()
   const companyScope = useAttendanceAccess().can('companyWrite')
@@ -868,6 +877,7 @@ function AttendanceSettingsPageContent() {
                   <Space style={{ marginBottom: 12 }}>{addBtn('period', '创建周期')}</Space>
                   <Table rowKey="id" size="small" columns={periodCols} dataSource={periods} pagination={false}
                     locale={{ emptyText: '还没有考勤周期——默认周期为自然月 1 号至月底' }} />
+                  {payrollPeriods}
                 </>
               ),
             },

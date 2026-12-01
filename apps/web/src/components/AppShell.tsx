@@ -42,6 +42,7 @@ export function AppShell({ user, onLogout, children }: Props) {
   // W14 反馈⑦：子菜单粒度的权限显隐（此前只要勾了一个考勤权限就露出全部 7 项）
   const can = (code: string) => canAccess(user, code)
   const canPortal = can('portal:access')
+  const canPayrollPeriod = can('payroll:attendance_period_read') || can('payroll:attendance_period_write')
   const items = [
     ...(true ? [{ key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> }] : []),
     ...(canPortal
@@ -92,7 +93,7 @@ export function AppShell({ user, onLogout, children }: Props) {
     ...(can('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
       : []),
-    ...(can('attendance:import') || can('attendance:read') || can('attendance:write') || can('attendance:overtime_rule_manage') || can('leave:read')
+    ...(can('attendance:import') || can('attendance:read') || can('attendance:write') || can('attendance:overtime_rule_manage') || can('leave:read') || canPayrollPeriod
       ? [{
           key: '/attendance',
           icon: <CloudUploadOutlined />,
@@ -108,7 +109,7 @@ export function AppShell({ user, onLogout, children }: Props) {
               ? [{ key: '/attendance/records', label: <Link to="/attendance/records">考勤日报</Link> }] : []),
             ...(can('attendance:read') || can('attendance:overtime_rule_manage')
               ? [{ key: '/attendance/overtime-rules', label: <Link to="/attendance/overtime-rules">加班规则</Link> }] : []),
-            ...(can('attendance:read')
+            ...(can('attendance:read') || canPayrollPeriod
               ? [{ key: '/attendance/settings', label: <Link to="/attendance/settings">考勤设置</Link> }] : []),
             ...(can('attendance:read')
               ? [{ key: '/attendance/reports', label: <Link to="/attendance/reports">考勤报表</Link> }] : []),
