@@ -171,6 +171,16 @@ async def test_exam_read_and_submit_cannot_choose_another_employee(training_samp
  s.db.add(PlanExamPaper(plan_id=s.plan.id,paper_id=paper.id))
  foreign=TrainingExamAttempt(plan_id=s.plan.id,paper_id=paper.id,employee_id=s.people[3].id,answers='{}',score=13,submitted_at=datetime.now(timezone.utc));s.db.add(foreign);await s.db.flush()
  base=f'/api/v1/my/training/catalog/{s.plan.id}/exam'
+ # 只更正本项的固定模拟账号1，实际员工、权限和原业务断言不变。
+ from dataclasses import replace
+ from app.api.deps import get_current_principal
+ from app.main import app
+ from tests.portal_cookie_fixtures import login_existing_portal_user
+ actor=s.users[0]
+ principal=replace(app.dependency_overrides[get_current_principal](),user_id=actor.id)
+ def assigned_exam_actor():return principal
+ app.dependency_overrides[get_current_principal]=assigned_exam_actor
+ await login_existing_portal_user(s,actor,actor_id=actor.id,employee_id=s.people[0].id)
  r=await s.client.get(base,params={'employee_id':s.people[3].id});assert r.status_code==200 and r.json()['last_attempt'] is None
  assert all('answer' not in v for v in r.json()['questions'])
  r=await s.client.post(base+'/submit',params={'employee_id':s.people[3].id},json={'answers':{str(q.id):'true'},'employee_id':s.people[3].id});assert r.status_code==200 and r.json()['score']==100
