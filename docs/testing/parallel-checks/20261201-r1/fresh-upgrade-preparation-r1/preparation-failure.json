@@ -1,0 +1,10 @@
+{
+  "status": "PREPARATION_ERROR",
+  "scope": "R19_COPY_UPGRADE_PREFLIGHT_ONLY",
+  "known_manifest_guard_failed": true,
+  "output_directory_created": false,
+  "no_backup_or_copy_upgrade_started": true,
+  "original_executed_script_preserved": true,
+  "script_sha256": "4bb7c9090ebbc999e3bb6f5f3fd9f0cf92f2dfdccaad8cd3ac85ae3964ce2d33",
+  "private_runner_log_not_exported": true
+}

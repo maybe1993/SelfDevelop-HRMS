@@ -1,0 +1,13 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "scope": "CORRECT_ONLY_R19_MANIFEST_LITERAL",
+  "original_script_sha256": "4bb7c9090ebbc999e3bb6f5f3fd9f0cf92f2dfdccaad8cd3ac85ae3964ce2d33",
+  "corrected_script_sha256": "473fa05d0fe64f22a68dba06869927c1c022373d38ca5aabe7274a5bff4ef4f9",
+  "source_manifest_sha256": "809b8181801484932340c8f5b08a52e38113e487ed9e2f73370c91225cc44657",
+  "source_revision": "b864d01f82b2c476530c1b8b8f7c339ea921d746",
+  "target_api_image": "sha256:c48a5d49e30e9c3ed80e1397ba62b8e16a237c46d743722c17cdb02b38760033",
+  "all_other_ast_nodes_unchanged": true,
+  "old_server_script_preserved": true,
+  "first_preparation_failed_before_backup": true,
+  "no_local_import_build_test_or_service": true
+}

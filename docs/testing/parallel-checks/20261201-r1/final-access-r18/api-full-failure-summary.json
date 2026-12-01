@@ -1,0 +1,112 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "R18_FULL_API_FIRST_MODE_FAILURE_SUMMARY",
+  "candidate": "parallel-final-access-6423bbe-20261201-r18",
+  "image": "sha256:41fc3762fcee361a4375e4406f2095ca099214c41fb8e41503bc2a6aa09ee469",
+  "source_files": 657,
+  "first_mode": "development",
+  "passed": 3156,
+  "failed": 5,
+  "errors": 45,
+  "production_not_executed": true,
+  "failed_cases": [
+    "tests/test_annual_payroll_api.py::test_employee_write_lock_keeps_account_reference_compatible[False]",
+    "tests/test_makeup_completion.py::test_both_missing_punches_apply_and_revoke_as_one",
+    "tests/test_makeup_completion.py::test_device_correction_replaces_and_restores_original",
+    "tests/test_outing_punch_overlap.py::test_real_overlap_transaction_wait[rule_write]",
+    "tests/test_trip_execution.py::test_real_cross_kind_or_rule_write_lock_wait[rule_write]"
+  ],
+  "error_cases": [
+    "tests/test_attendance_locks.py::test_locked_overtime_cannot_be_cancelled",
+    "tests/test_attendance_locks.py::test_start_day_overtime_does_not_lock_unrelated_next_day",
+    "tests/test_attendance_locks.py::test_locked_legacy_overtime_ownership_error_preserves_source",
+    "tests/test_day_policies.py::test_crossday_start_rule_reference_tail_once_cancel_and_neighbor_stale",
+    "tests/test_day_policies.py::test_ambiguity_blocks_without_any_daily_writes[missing_neighbor]",
+    "tests/test_day_policies.py::test_ambiguity_blocks_without_any_daily_writes[overlap_schedule]",
+    "tests/test_day_policies.py::test_ambiguity_blocks_without_any_daily_writes[overlap_punch]",
+    "tests/test_day_policies.py::test_ambiguity_blocks_without_any_daily_writes[clock_wrap]",
+    "tests/test_day_policies.py::test_ambiguity_blocks_without_any_daily_writes[source_overlaps_next]",
+    "tests/test_day_policies.py::test_company_fallback_employee_priority_stop_never_falls_back",
+    "tests/test_day_policies.py::test_month_year_tail_uses_start_date_rule_and_neighbor_inputs[approved0]",
+    "tests/test_day_policies.py::test_month_year_tail_uses_start_date_rule_and_neighbor_inputs[approved1]",
+    "tests/test_day_policies.py::test_corrupt_published_policy_blocks_and_preserves_daily",
+    "tests/test_overtime_cap.py::test_real_raw77_effective60_pending_union_and_equal_no_writes",
+    "tests/test_overtime_cap.py::test_missing_actual_keeps_known_applications",
+    "tests/test_overtime_cap.py::test_unknown_never_reported_within[freshness]",
+    "tests/test_overtime_cap.py::test_unknown_never_reported_within[receipt]",
+    "tests/test_overtime_cap.py::test_unknown_never_reported_within[payload]",
+    "tests/test_overtime_cap.py::test_unknown_never_reported_within[raw]",
+    "tests/test_overtime_cap.py::test_unknown_never_reported_within[intervals]",
+    "tests/test_overtime_cap.py::test_unknown_never_reported_within[period]",
+    "tests/test_overtime_cap.py::test_cancelled_approved_source_excluded_and_future_only_known",
+    "tests/test_overtime_cap.py::test_crossday_pending_requires_explicit_ownership",
+    "tests/test_overtime_cap.py::test_explicit_scope_complete_window_and_permissions",
+    "tests/test_overtime_cap.py::test_future_report_or_punch_is_not_actual_zero",
+    "tests/test_overtime_cap.py::test_enabled_crossnight_start_period_tail_not_counted_twice",
+    "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block",
+    "tests/test_overtime_cap.py::test_cap_final_rechecks_existing_pending_and_cancel_allowed",
+    "tests/test_overtime_cap.py::test_cap_unknown_enable_conflict_and_stale_preview",
+    "tests/test_overtime_cap.py::test_cap_rejected_shrink_allowed_but_final_still_checks",
+    "tests/test_overtime_cap.py::test_cap_bad_period_or_scope_blocks_related_not_unrelated_and_stop_recovers",
+    "tests/test_overtime_cap.py::test_cap_auto_approval_path_cannot_bypass",
+    "tests/test_overtime_cap.py::test_cap_crossnight_start_period_and_unrelated_date",
+    "tests/test_overtime_cap.py::test_cap_source_change_invalidates_save_and_management_permissions",
+    "tests/test_overtime_intervals.py::test_approval_overlap_cancel_and_stale_salary",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[legacy]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[hours]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[receipt]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[cross_day]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[business_id]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[form]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[business_type]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[applicant]",
+    "tests/test_overtime_intervals.py::test_untrusted_or_crossday_keeps_whole_batch[metadata]",
+    "tests/test_overtime_intervals.py::test_cancel_crossday_then_missing_punch_and_stop"
+  ],
+  "error_modules": {
+    "tests/test_attendance_locks.py": 3,
+    "tests/test_day_policies.py": 10,
+    "tests/test_overtime_cap.py": 21,
+    "tests/test_overtime_intervals.py": 11
+  },
+  "error_phase_headings": {
+    "setup": 45
+  },
+  "exception_type_counts": {
+    "AttributeError": 45
+  },
+  "test_frame_locations": [
+    [
+      "tests/test_annual_payroll_api.py",
+      "264"
+    ],
+    [
+      "tests/test_annual_payroll_api.py",
+      "266"
+    ],
+    [
+      "tests/test_makeup_completion.py",
+      "294"
+    ],
+    [
+      "tests/test_makeup_completion.py",
+      "377"
+    ],
+    [
+      "tests/test_outing_punch_overlap.py",
+      "180"
+    ],
+    [
+      "tests/test_overtime_intervals.py",
+      "83"
+    ],
+    [
+      "tests/test_trip_execution.py",
+      "192"
+    ]
+  ],
+  "log_sha256": "455552f2ad03365de532149d23ddac50f216c8813e3072d5edcdb3877438378f",
+  "source_fingerprints_checked_after": false,
+  "formal_and_demo_unchanged": true,
+  "not_full_pass_or_safari_or_release": true
+}

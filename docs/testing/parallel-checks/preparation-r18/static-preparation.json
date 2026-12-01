@@ -1,0 +1,60 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "scope": "R18_FRESH_DEMO_COPY_UPGRADE_SCRIPT_STATIC_PREPARATION_ONLY",
+  "base_commit": "841ccef86e5f6a04e0db13604bd7db9c70543da5",
+  "script": {
+    "path": "docs/testing/parallel-checks/preparation-r18/upgrade-fresh-demo-copy.py",
+    "sha256": "358eb9990341dd30cc9f6b51ea05f8374207571ef3656176ad413e6b3f21245d"
+  },
+  "api_image": "sha256:41fc3762fcee361a4375e4406f2095ca099214c41fb8e41503bc2a6aa09ee469",
+  "web_builder": "sha256:f7088cad9497eb2825d252e94bcc3291b5894b0f17ed189f83c87593ea87f410",
+  "web_runtime": "sha256:5c768edbb047a6d65dfbab611b67fe239c9e038c5c0f6331ab942678e498a3a3",
+  "source_manifest_sha256": "fab73b8246799714e549047b52c8546dca50373d7c1ef36bac50d0284653c92c",
+  "expected_source_files": 657,
+  "expected_source_revision": "0055_annual_balance_events",
+  "expected_copy_target_revision": "0056_annual_recovery",
+  "python_ast_parsed_only": true,
+  "embedded_python_ast_parsed_only": true,
+  "script_imported_or_executed": false,
+  "docker_or_server_commands_run": false,
+  "local_tests_or_builds_run": false,
+  "safari_control_used": false,
+  "formal_or_demo_modified": false,
+  "protected_originals": [
+    {
+      "path": "docs/testing/parallel-checks/20261201-r1/demo-restore/restore-with-annual-history.py",
+      "sha256": "c81a2a9b51264dc67b6a37bc81616f966a2ec2f69b5cb414dd92910ad19ca212",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "docs/testing/parallel-checks/20261201-r1/demo-restore/verification.json",
+      "sha256": "89992787fff3d6ea0fda04e3ed0c458fd3eecb047759d8ca3f79f0916abdfdd9",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "docs/testing/parallel-checks/20261201-r1/demo-upgrade-r2/parallel-upgrade-copy-20261201-r2.py",
+      "sha256": "045c08367d018a3cd99c0eed090f89d5a1883214b89e4e1f68273abefc295bbd",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "docs/testing/parallel-checks/20261201-r1/demo-upgrade-r2/verification.json",
+      "sha256": "35715e072cdc753fccff3b55ee9bfea7cf779e948809a6fbfda5a053a96c97c3",
+      "byte_identical_to_base": true
+    },
+    {
+      "path": "apps/api/alembic/versions/0056_annual_recovery.py",
+      "sha256": "f2d9ec02138da4854d4feb2c6c43cb1981bc093a80db72daf714eee18f31fa66",
+      "byte_identical_to_base": true
+    }
+  ],
+  "runtime_result": null,
+  "limitations": [
+    "NOT_A_RESTORE_OR_UPGRADE_PASS",
+    "R18_ONLY_FUTURE_ANNUAL_SERVICE_FIX_NOT_INCLUDED",
+    "FRESH_BACKUP_CREATED_ONLY_AT_FUTURE_EXECUTION",
+    "PRIVATE_DATA_AND_CONFIGURATION_SERVER_ONLY",
+    "NOT_FORMAL_SWITCH_FULL_SUITE_SAFARI_OR_COMPANY_ACCEPTANCE"
+  ],
+  "tagged_source_code_ast_parsed_only": true,
+  "source_connection_cleanup_must_be_verified": true
+}

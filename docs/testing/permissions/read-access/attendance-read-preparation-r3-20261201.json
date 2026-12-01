@@ -1,0 +1,160 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "source_base": "5e7a75ad8b1b424572f0a92286db5fe8ce2ab01b",
+  "prior_commits": [
+    "df68539da56929090e9d22f23450bd5885ab2c35",
+    "dca993fa6018c2fc4b0bee5dba73f028768778f8"
+  ],
+  "regular_prepared_cases": 19,
+  "distinct_regular_read_routes": 20,
+  "diagnostic": {
+    "path": "/api/v1/attendance/overtime-rules",
+    "test": "apps/api/tests/diagnostics/attendance_overtime_rule_read_scope_probe.py::test_classic_rule_catalog_function_and_scope_observation",
+    "status": "PREPARED_NOT_RUN",
+    "scope_acceptance": "NEEDS_REVIEW",
+    "regular_collection": false
+  },
+  "routes": [
+    {
+      "id": "READ-006",
+      "path": "/api/v1/attendance/reconciliation/{work_date}",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-008",
+      "path": "/api/v1/attendance/schedule",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-009",
+      "path": "/api/v1/attendance/holidays",
+      "test": "apps/api/tests/test_attendance_catalog_warning_read_roles.py::test_shared_attendance_catalog_has_function_gate_without_personal_data",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-010",
+      "path": "/api/v1/attendance/leaves",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_leave_read_ledger_and_existing_review_follow_real_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-011",
+      "path": "/api/v1/attendance/leave-types",
+      "test": "apps/api/tests/test_attendance_catalog_warning_read_roles.py::test_shared_attendance_catalog_has_function_gate_without_personal_data",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-012",
+      "path": "/api/v1/attendance/leave-quotas",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_leave_read_ledger_and_existing_review_follow_real_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-013",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_leave_read_ledger_and_existing_review_follow_real_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-014",
+      "path": "/api/v1/attendance/monthly-report",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-016",
+      "path": "/api/v1/attendance/schedule/weekly-warnings",
+      "test": "apps/api/tests/test_attendance_catalog_warning_read_roles.py::test_enabled_schedule_warning_reads_only_authorized_existing_employee",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-017",
+      "path": "/api/v1/attendance/schedule/period-warnings",
+      "test": "apps/api/tests/test_attendance_catalog_warning_read_roles.py::test_enabled_schedule_warning_reads_only_authorized_existing_employee",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-020",
+      "path": "/api/v1/attendance/settings/capabilities",
+      "test": "apps/api/tests/test_attendance_catalog_warning_read_roles.py::test_portal_can_read_common_attendance_guidance_without_manager_access",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-032",
+      "path": "/api/v1/attendance/settings/day-policies/catalog",
+      "test": "apps/api/tests/test_attendance_catalog_warning_read_roles.py::test_portal_can_read_common_attendance_guidance_without_manager_access",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-105",
+      "path": "/api/v1/attendance/shifts",
+      "test": "apps/api/tests/test_attendance_catalog_warning_read_roles.py::test_shared_attendance_catalog_has_function_gate_without_personal_data",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-106",
+      "path": "/api/v1/attendance/daily",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-107",
+      "path": "/api/v1/attendance/records",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-108",
+      "path": "/api/v1/attendance/special-records",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_trusted_special_source_and_list_read_real_owner_and_foreign",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-109",
+      "path": "/api/v1/attendance/records/{record_id}/detail",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-110",
+      "path": "/api/v1/attendance/recalculation-status",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-111",
+      "path": "/api/v1/attendance/overtime-records/{record_id}/source",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_trusted_special_source_and_list_read_real_owner_and_foreign",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    },
+    {
+      "id": "READ-112",
+      "path": "/api/v1/attendance/public-outing-records/{record_id}/source",
+      "test": "apps/api/tests/test_attendance_core_read_roles.py::test_trusted_special_source_and_list_read_real_owner_and_foreign",
+      "status": "PREPARED_NOT_RUN",
+      "runtime_version": null
+    }
+  ],
+  "note": "连同前批，所分配58入口均有准备去向；经典加班规则1条只观察人员绑定边界，不提前认定范围授权通过。没有任何运行通过结论。"
+}

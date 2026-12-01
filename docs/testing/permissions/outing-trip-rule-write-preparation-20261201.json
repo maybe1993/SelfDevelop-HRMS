@@ -1,0 +1,28 @@
+{
+  "status": "STATIC_REVIEW_ONLY",
+  "base_commit": "385fbcd79240901c1481b11a10370c4431c95512",
+  "production_changed": false,
+  "tests_executed": false,
+  "source_wait_pid": "实际PUT请求DbSession的pg_backend_pid，不再使用外围空事务pid",
+  "helper_sha256": "de0ac44a671bb7a3fa3d050cb8f0a47b780dc4710c7afc40144cd70db48a0e75",
+  "files": [
+    {
+      "file": "apps/api/tests/test_outing_punch_overlap.py",
+      "target": "test_real_overlap_transaction_wait",
+      "old_sha256": "333a4fa05eb8f6bf9694fe567a255be80c6f38c4a0c3f90089112c9a97384b2d",
+      "new_sha256": "413085c9ba69131333f5a2c14eb958356e7bf2b59db7fafa4d123eca017cdb03",
+      "original_assertions": 5,
+      "all_original_assertions_preserved": true,
+      "other_top_level_functions_unchanged": 13
+    },
+    {
+      "file": "apps/api/tests/test_trip_execution.py",
+      "target": "test_real_cross_kind_or_rule_write_lock_wait",
+      "old_sha256": "d6e42a5cda7808a2ce983104b8563632ec568350052908a6966d73acc2d860b0",
+      "new_sha256": "bdd4fabd533e9731cb8db4b3a924e940934fab002d3ba3b442d58796eca0b958",
+      "original_assertions": 5,
+      "all_original_assertions_preserved": true,
+      "other_top_level_functions_unchanged": 18
+    }
+  ]
+}
