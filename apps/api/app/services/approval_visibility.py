@@ -60,6 +60,10 @@ def _project(kind, form, principal, *, instance_id=None):
         if not verified_proof(instance_id, form):
             # 旧合同申请可自由填写；未经核对的旧备注仍沿用原来的严格显示范围。
             known = set()
+    if kind == 'salary_adjust':
+        from app.services.salary_adjust_approval import verified_proof
+        if not verified_proof(instance_id, form):
+            known = set()
     if kind == 'business_trip':
         known.update(TimedTripDetail.model_fields)
     required = {_base(kind)}
@@ -130,6 +134,8 @@ def approval_row_view(row, principal, *, assigned=False):
         proof = verified_proof(row.get('instance_id', row.get('id')), row.get('form'))
         if proof and proof['source_contract_no'] is not None:
             form['source_contract_no'] = display_value(proof['source_contract_no'], field_mode(principal, OTHER, 'approval'))
+    if row['business_type'] == 'salary_adjust':
+        form.pop('_salary_adjust', None)
     if row['business_type'] == 'training':
         from app.services.training_request_names import NAME, verified_name
         # 旧自由字段不当作名称；原有未知内容的严格显示判断仍保留。

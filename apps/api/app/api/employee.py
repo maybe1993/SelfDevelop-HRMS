@@ -70,10 +70,13 @@ async def _commit_request_write(request: Request, db: DbSession, principal: Curr
     await db.commit()
 
 
-async def _finish_advance(db, inst, result):
+async def _finish_advance(db, inst, result, *, salary_approver_id=None):
     from app.services.approval_completion import finish_advance, CompletionError
     try:
-        await finish_advance(db, inst, result)
+        if inst.business_type == 'salary_adjust':
+            await finish_advance(db, inst, result, salary_approver_id=salary_approver_id)
+        else:
+            await finish_advance(db, inst, result)
     except (CompletionError, LeaveUsageError) as exc:
         await db.rollback()
         raise ApiError("APPROVAL_NOT_APPLIED", str(exc), status=409)
@@ -86,6 +89,15 @@ async def _capture_contract(db, inst):
             await capture(db, inst)
         except CompletionError as exc:
             raise ApiError('CONTRACT_REQUEST_INVALID', str(exc), status=409) from None
+
+
+async def _capture_salary_adjust(db, inst):
+    if inst.business_type == 'salary_adjust':
+        from app.services.salary_adjust_approval import capture, CompletionError
+        try:
+            await capture(db, inst)
+        except CompletionError as exc:
+            raise ApiError('SALARY_ADJUST_INVALID', str(exc), status=409) from None
 
 
 async def _check_overtime_cap(db,emp,detail,*,instance_id=None,old_form=None):
@@ -300,6 +312,16 @@ REQUEST_TYPE_TO_BUSINESS = {
 }
 
 
+@router.get('/salary-adjust-basis')
+async def my_salary_adjust_basis(effective_date: date, db: DbSession, principal: CurrentPrincipal):
+    from app.services.salary_adjust_approval import CompletionError, employee_basis
+    employee = await _require_employee(db, principal)
+    try:
+        return await employee_basis(db, employee.id, effective_date)
+    except CompletionError as exc:
+        raise ApiError('SALARY_ADJUST_INVALID', str(exc), status=409) from None
+
+
 @router.get('/personnel-options')
 async def personnel_options(db: DbSession, principal: CurrentPrincipal,
                             department_id: int | None = Query(default=None, ge=1, le=2147483647)):
@@ -398,6 +420,7 @@ async def create_request(
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
     await _capture_contract(db, inst)
+    await _capture_salary_adjust(db, inst)
     if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.services.personnel_approval_effects import capture
         from app.services.approval_completion import CompletionError
@@ -536,6 +559,12 @@ async def my_request_detail(
         select(FlowNodeInstance).where(FlowNodeInstance.instance_id == instance_id)
         .order_by(FlowNodeInstance.id)
     )).scalars().all()
+    salary_adjust_effect = None
+    if inst.business_type == 'salary_adjust':
+        from app.services.salary_adjust_approval import SalaryAdjustApprovalEffect, effect_view as salary_effect_view
+        row = await db.get(SalaryAdjustApprovalEffect, inst.id)
+        if row is not None and row.employee_id == emp.id:
+            salary_adjust_effect = salary_effect_view(row)
     contract_effect = None
     contract_form = None
     if inst.business_type == 'contract':
@@ -562,13 +591,14 @@ async def my_request_detail(
             }
     return {
         "instance_id": inst.id, "business_type": inst.business_type,
+        **({'salary_adjust_effect': salary_adjust_effect} if inst.business_type == 'salary_adjust' else {}),
         **({'contract_effect': contract_effect} if inst.business_type == 'contract' else {}),
         **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer', 'resign') else {}),
         "status": inst.status,
         "reject_strategy": inst.reject_strategy,
         "action_count": inst.action_count,
         "form": ({k: v for k, v in (inst.form_snapshot or {}).items() if not k.startswith('_')}
-                 if inst.business_type in ('regular', 'transfer', 'resign') else contract_form if inst.business_type == 'contract' else training_form if inst.business_type == 'training' else inst.form_snapshot),
+                 if inst.business_type in ('regular', 'transfer', 'resign', 'salary_adjust') else contract_form if inst.business_type == 'contract' else training_form if inst.business_type == 'training' else inst.form_snapshot),
         "nodes": [{
             "node_key": n.node_key, "name": n.name,
             "status": n.status,
@@ -768,7 +798,10 @@ async def act_on_todo(
             comment=lg.get("comment"), form_snapshot={},
             created_at=now,
         ))
-    await _finish_advance(db, inst, result)
+    if inst.business_type == 'salary_adjust':
+        await _finish_advance(db, inst, result, salary_approver_id=principal.user_id)
+    else:
+        await _finish_advance(db, inst, result)
     await _commit_request_write(request, db, principal)
     msg = "已通过。"
     if result.empty_action_used == "auto_skip":
@@ -779,6 +812,8 @@ async def act_on_todo(
         msg = "已通过并生成请假记录；考勤需重新计算。"
     elif inst.status == "approved" and inst.business_type == "makeup":
         msg = "已通过并补入打卡；考勤需重新计算。"
+    elif inst.status == "approved" and inst.business_type == "salary_adjust":
+        msg = "调薪已批准，工资按填写的生效日期采用新金额。"
     elif inst.status == "approved" and inst.business_type == "contract":
         msg = "合同申请已通过，已登记合同办理结果。"
     elif inst.status == "approved" and inst.business_type == "training":
@@ -919,6 +954,10 @@ async def resubmit_request(
     nodes = ((ver_def or {}).get("nodes")) or []
 
     saved = dict(inst.form_snapshot or {})
+    if inst.business_type == 'salary_adjust':
+        from app.services.salary_adjust_approval import LEGACY, verified_proof
+        if not verified_proof(inst.id, saved):
+            raise ApiError('SALARY_ADJUST_INVALID', LEGACY, status=409)
     if inst.business_type == 'contract':
         from app.services.contract_approval import LEGACY, verified_proof
         if not verified_proof(inst.id, saved):
@@ -961,6 +1000,7 @@ async def resubmit_request(
     await apply_leave_usage(db, 'reserve', inst)
     await _capture_makeup_target(db, inst)
     await _capture_contract(db, inst)
+    await _capture_salary_adjust(db, inst)
     if inst.business_type in ('regular', 'transfer', 'resign'):
         from app.services.personnel_approval_effects import capture
         from app.services.approval_completion import CompletionError

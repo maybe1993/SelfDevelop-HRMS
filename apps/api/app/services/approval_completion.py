@@ -97,7 +97,7 @@ async def complete_leave(db, inst):
     await db.flush()
     return row
 
-async def finish_advance(db, inst, result):
+async def finish_advance(db, inst, result, *, salary_approver_id=None):
     """所有完成路径共用；仍有其他并行待办时不结束整单。"""
     if not result.finished:
         return
@@ -117,6 +117,9 @@ async def finish_advance(db, inst, result):
         elif inst.business_type == 'makeup':
             from app.services.makeup_completion import complete_makeup
             await complete_makeup(db, inst)
+        elif inst.business_type == 'salary_adjust':
+            from app.services.salary_adjust_approval import complete
+            await complete(db, inst, salary_approver_id)
         elif inst.business_type == 'contract':
             from app.services.contract_approval import complete
             await complete(db, inst)

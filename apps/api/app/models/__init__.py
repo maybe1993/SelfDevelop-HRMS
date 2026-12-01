@@ -92,3 +92,4 @@ from .payroll_source_document import PayrollSourceBlob, PayrollSourceDocument
 from .legacy_payroll_document import LegacyPayrollDocumentLink, LegacyPayrollDocumentCell
 from .personnel_effect import PersonnelApprovalEffect
 from .contract_effect import ContractApprovalEffect
+from .salary_adjust_effect import SalaryAdjustApprovalEffect
