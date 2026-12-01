@@ -3,6 +3,7 @@ import asyncio
 import json
 from copy import deepcopy
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -10,7 +11,7 @@ import pytest_asyncio
 from sqlalchemy import delete, select, text
 
 from app.models.attendance import (
-    AttendanceChange, AttendancePeriod, AttendanceShift, DailyAttendance, MakeupRule,
+    AttendanceChange, AttendancePeriod, AttendanceShift, DailyAttendance, LeaveRecord, MakeupRule,
     ShiftSchedule, WorkCalendar,
 )
 from app.models.system import Department, Employee, User
@@ -44,12 +45,18 @@ async def settings_shift_writer(accounts):
         rule = MakeupRule(name=prefix + '-补卡', scope_type='employee', scope_values=json.dumps([people[0].id]))
         period = AttendancePeriod(name=prefix + '-周期', start_day=1, end_day=31, scope_type='department',
             scope_values=json.dumps([departments[0].id]), locked=False)
+        # 仅为关联及保留检查准备的结构性来源哨兵；未走审批，不用于计时或工资验收。
+        leave = LeaveRecord(employee_id=people[1].id, leave_type='personal', start_date=date(2027, 1, 20),
+            end_date=date(2027, 1, 20), start_minute=780, end_minute=810, leave_days=Decimal('.0625'),
+            status='approved', reason='保留原请假输入依据')
+        db.add(leave)
+        await db.flush()
         db.add_all([rule, period,
             ShiftSchedule(employee_id=people[1].id, work_date=date(2027, 1, 20), shift_id=shifts[0].id, source='manual'),
             DailyAttendance(employee_id=people[1].id, work_date=date(2027, 1, 20), shift_id=shifts[0].id,
                 standard_minutes=480, actual_minutes=450, late_minutes=30, exceptions='保留原核对结果'),
             AttendanceChange(employee_id=people[1].id, start_date=date(2027, 1, 20), end_date=date(2027, 1, 20),
-                reason='保留原变更依据'),
+                leave_record_id=leave.id, special_record_id=None, reason='保留原变更依据'),
         ])
         user = await db.get(User, s.uid)
         user.employee_id = people[0].id
@@ -61,6 +68,7 @@ async def settings_shift_writer(accounts):
         s.ss_calendars = [calendar.id for calendar in calendars]
         s.ss_rule = rule.id
         s.ss_period = period.id
+        s.ss_leave = leave.id
         s.ss_rule_name = rule.name
         s.ss_period_name = period.name
         s.ss_calendar_name = calendars[1].name
@@ -75,6 +83,7 @@ async def settings_shift_writer(accounts):
         async with s.factory() as db:
             for model in [DailyAttendance, ShiftSchedule, AttendanceChange]:
                 await db.execute(delete(model).where(model.employee_id.in_(s.ss_people)))
+            await db.execute(delete(LeaveRecord).where(LeaveRecord.id == s.ss_leave))
             await db.execute(delete(MakeupRule).where(MakeupRule.id == s.ss_rule))
             await db.execute(delete(AttendancePeriod).where(AttendancePeriod.id == s.ss_period))
             await db.execute(delete(WorkCalendar).where(WorkCalendar.id.in_(s.ss_calendars)))
@@ -96,6 +105,7 @@ async def settings_shift_state(s):
         (ShiftSchedule, ShiftSchedule.employee_id.in_(s.ss_people)),
         (DailyAttendance, DailyAttendance.employee_id.in_(s.ss_people)),
         (AttendanceChange, AttendanceChange.employee_id.in_(s.ss_people)),
+        (LeaveRecord, LeaveRecord.id == s.ss_leave),
         (Employee, Employee.id.in_(s.ss_people)),
     ]
     result = {}

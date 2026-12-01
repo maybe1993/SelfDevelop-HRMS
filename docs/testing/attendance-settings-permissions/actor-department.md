@@ -25,3 +25,9 @@ python -m pytest /app/tests/test_training_actor_department_waiting_access.py -q 
 依赖原隔离数据库/Redis配置、`test_hs02_sessions.accounts`、`test_training_write_access.training_writer/login_role/wait_for_holder`、`rbac_client` 及其公共依赖；原文件不改，没有本地运行。状态 `PREPARED_NOT_RUN`，此时没有漏洞或通过结论。
 
 如果真实结果复现，再独立评估读取本人ID/部门的标量值，避免刷新ORM对象覆盖同事务还没送入数据库的业务字段；还须另证这类待写内容保持。若真实4项均通过，按原调用链的实际结果归档，不为符合静态猜测追加认证旁路或内部伪造条件。
+
+## 2026-12-01 旧来源实际4项通过
+
+主任务完成服务器旧945/602原来源2510检查，仅development设置，4项全部通过。两项正常等待对照实际201/200；两项正常管理员调动后，原Cookie仍有效、登录版本保持，而A另一员工的原请求404、培训资料保留。日志SHA-256 `59e2c8547466cc7bdaebaaa518fcc85e161e99d51595f602e1a397158038a7c3`。真实结果没有确认缓存漏洞，因此不改 `deps` 或其他共享核心，也不人为强留ORM对象追加条件。
+
+此结论仅属于该原来源、该设置和这两个真实入口场景。尚需候选两配置整合，不表示所有scope已通过，也不与P2考勤设置首轮26项准备错误混算。原4项文件不改，继续保留独立来源和原始证据。
