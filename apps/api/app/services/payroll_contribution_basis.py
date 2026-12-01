@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.models.payroll import SalaryItem
 from app.services.insurance import InsuranceConfigError
-from app.services.insurance_coverage import monthly_contributions
+from app.services.insurance_coverage import amounts as contribution_amounts, coverage_data
 from app.services.expr import ExpressionError
 from app.services.payroll_calc import collect_references
 
@@ -27,32 +27,45 @@ def snapshot(period, contribution):
     }
 
 
-async def review_message(db, task, details, end):
+async def review_messages(db, task, details, end):
     if not details:
-        return None
-    try:
-        contributions = await monthly_contributions(db, [detail.employee_id for detail in details], end)
-    except InsuranceConfigError as exc:
-        return f'{exc} 请补齐这个工资月份的参保资料，再重新试算。'
-    old_nonzero = set()
+        return {}
+    coverage = await coverage_data(db, [detail.employee_id for detail in details], end)
+    messages = {}
+    old_nonzero = {}
     for detail in details:
-        current = snapshot(task.period, contributions[detail.employee_id])
+        eid = detail.employee_id
+        try:
+            current = snapshot(task.period, contribution_amounts(coverage[eid]))
+        except InsuranceConfigError as exc:
+            messages[eid] = f'{exc} 请补齐这个工资月份的参保资料，再重新试算。'
+            continue
         amounts = current['amounts']
         if any(getattr(detail, name) != Decimal(amounts[name]) for name in PERSONAL):
-            return CHANGED
-        if detail.insurance_basis is not None:
+            messages[eid] = CHANGED
+        elif detail.insurance_basis is not None:
             if detail.insurance_basis != current:
-                return CHANGED
+                messages[eid] = CHANGED
         elif current['changes'] is not None:
-            return '这份旧试算没有记录本月已办理的社保或公积金变更，请重新试算后再锁定。'
+            messages[eid] = '这份旧试算没有记录本月已办理的社保或公积金变更，请重新试算后再锁定。'
         else:
             # 旧试算只带入个人缴费，单位金额和申报基数原先一律为零。
-            old_nonzero.update(name for name in OTHER if Decimal(amounts[name]))
+            nonzero = {name for name in OTHER if Decimal(amounts[name])}
+            if nonzero:
+                old_nonzero[eid] = nonzero
     if old_nonzero:
         formulas = await db.scalars(select(SalaryItem.formula).where(SalaryItem.scheme_id == task.scheme_id))
         try:
-            if any(collect_references(formula) & old_nonzero for formula in formulas):
-                return '这份旧试算的工资公式用到了单位缴费或申报基数，请重新试算后再锁定。'
+            refs = set().union(*(collect_references(formula) for formula in formulas))
         except ExpressionError:
-            return '工资方案的公式需要核对，请核对后重新试算。'
-    return None
+            messages.update(dict.fromkeys(old_nonzero, '工资方案的公式需要核对，请核对后重新试算。'))
+        else:
+            for eid, names in old_nonzero.items():
+                if refs & names:
+                    messages[eid] = '这份旧试算的工资公式用到了单位缴费或申报基数，请重新试算后再锁定。'
+    return messages
+
+
+async def review_message(db, task, details, end):
+    messages = await review_messages(db, task, details, end)
+    return next(iter(messages.values()), None)

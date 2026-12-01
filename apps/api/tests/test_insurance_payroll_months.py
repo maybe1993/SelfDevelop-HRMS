@@ -82,12 +82,23 @@ async def test_late_change_for_one_component_updates_wage_scheme_and_locked_tax(
     before = await statement(case)
     assert before['detail']['si_employee'] == 500 and before['detail']['hf_employee'] == 100
     assert before['lines']['EMPLOYER']['amount'] == 600 and before['lines']['BASE_PROOF']['amount'] == 20000
+    url = f'{ROOT}/payroll/tasks/{case.tids[0]}/details'
+    page_before = (await case.a.get(url)).json()
+    assert not page_before['items'][0]['insurance_needs_refresh']
     changed = await record(case, '2026-10', [stop('si')])
     listing = await listed(case)
     assert listing['attendance_needs_refresh'] and '社保' in listing['attendance_message']
     detail = await case.a.get(f"{ROOT}/payroll/details/{before['detail']['id']}")
     assert detail.status_code == 200
     assert detail.json()['attendance_message'] == listing['attendance_message']
+    page = (await case.a.get(url)).json()
+    assert page['items'][0]['insurance_message'] == listing['attendance_message']
+    assert page['read_token'] != page_before['read_token']
+    from tests.test_insurance_piecework_visibility import role_login
+    reader = await role_login(case, ['payroll:read'], {})
+    restricted = (await reader.get(url)).json()['items'][0]
+    assert restricted['insurance_needs_refresh'] and restricted['net_pay'] == '***'
+    assert restricted['insurance_message'] != listing['attendance_message']
     denied = await lock(case)
     assert denied.status_code == 409 and denied.json()['code'] == 'PAYROLL_INSURANCE_CHANGED'
     assert before == await statement(case)

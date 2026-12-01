@@ -50,7 +50,8 @@ from app.models.system import Employee
 from app.services.insurance import InsuranceConfigError
 from app.services.insurance_coverage import monthly_contributions
 from app.services.payroll_contribution_basis import (
-    payroll_amounts, review_message as contribution_review, snapshot as contribution_snapshot,
+    payroll_amounts, review_message as contribution_review,
+    review_messages as contribution_messages, snapshot as contribution_snapshot,
 )
 from app.services.payroll_inputs import (
     aggregate_attendance,
@@ -1718,12 +1719,21 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
     count,last= (await db.execute(select(func.count(PayrollAdjustment.id),func.max(PayrollAdjustment.id)).where(
         PayrollAdjustment.detail_id.in_(select(PayrollDetail.id).where(PayrollDetail.task_id==task_id))))).one()
     from app.services.annual_payment_ledger import signed
+    messages = {}
+    if task.status == TASK_CALCULATED:
+        # 同一次分页查看使用整份任务的提示，翻页期间发生参保变更也会要求刷新。
+        details = (await db.execute(select(PayrollDetail.employee_id, PayrollDetail.si_employee,
+            PayrollDetail.hf_employee, PayrollDetail.insurance_basis).where(PayrollDetail.task_id == task_id))).all()
+        _, end = period_bounds(task.period)
+        messages = await contribution_messages(db, task, details, end)
     token=signed(dict(task=task.id,status=task.status,updated_at=str(task.updated_at),rule_snapshot=task.rule_snapshot,
-        total_net=str(task.total_net),total_tax=str(task.total_tax),count=total,adjustments=[count,last]))
+        total_net=str(task.total_net),total_tax=str(task.total_tax),count=total,adjustments=[count,last],
+        insurance_reviews=messages))
     values=[]
     for detail,employee in rows:
         adjustments=[r.amount for r in adjustment_rows if r.detail_id==detail.id]
         values.append(dict(id=detail.id,employee_id=employee.id,employee_no=employee.employee_no,employee_name=employee.name,
+            insurance_needs_refresh=employee.id in messages,insurance_message=messages.get(employee.id),
             period=detail.period,status=detail.status,gross_pay=str(detail.gross_pay),tax=str(detail.tax),net_pay=str(detail.net_pay),
             final_net_pay=str(net_after_adjustments(detail.net_pay,adjustments)),annual_explanation=annual_explanation(detail),
             items=[dict(name=r.item_name,amount=str(r.amount),item_type=r.item_type) for r in item_rows if r.detail_id==detail.id]))

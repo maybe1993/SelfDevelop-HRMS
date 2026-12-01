@@ -211,7 +211,7 @@ def payroll_management_view(value, principal):
                 row[key] = leaves(val)
             elif key in financial:
                 row[key] = display_value(val, 'hidden')
-            elif key == 'attendance_message' and val:
+            elif key in {'attendance_message', 'insurance_message'} and val:
                 row[key] = '工资依据有变化，请由能查看金额的薪资专员核对后处理'
             else:
                 row[key] = hide(val)
