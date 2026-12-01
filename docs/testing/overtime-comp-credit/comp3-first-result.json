@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "COMP_LEAVE_CREDIT_TIMING",
+  "candidate": "parallel-payroll-check-a361326-20261201-comp3",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_comp_credit_flow.py::test_cross_year_credits_expiry_and_already_reserved_application"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "3",
+      "passed"
+    ]
+  ],
+  "log_sha256": "4fb0ac93d2276ca14697f7e92be0be9ba646ede52397a015771c7aa5903555ea"
+}

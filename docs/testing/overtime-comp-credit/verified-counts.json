@@ -1,0 +1,27 @@
+{
+  "scope": "COMP_LEAVE_CREDIT_AND_OVERDRAFT",
+  "reports": [
+    {
+      "source_revision": "44c711e",
+      "candidate": "parallel-payroll-check-44c711e-20261201-comp5",
+      "modes": ["development", "production"],
+      "tests_each_mode": [89, 89],
+      "exit_code": 0,
+      "source_files": 829,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true,
+      "not_full_regression": true
+    },
+    {
+      "source_revision": "a0b8f0b9",
+      "candidate": "parallel-payroll-check-a0b8f0b-20261201-comp6",
+      "modes": ["development", "production"],
+      "tests_each_mode": [89, 89],
+      "exit_code": 0,
+      "source_files": 830,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true,
+      "not_full_regression": true
+    }
+  ]
+}
