@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "scope": "MONTHLY_SOURCE_REVIEW_AND_ROLE_TARGETED",
+  "candidate": "parallel-monthly-web-185698e-20261201-r36",
+  "completed_files": {
+    "src/test/annual-opening-reviews.test.tsx": 14,
+    "src/test/annual-native-sources.test.tsx": 7,
+    "src/test/annual-payment-plans.test.tsx": 8,
+    "src/test/salary-profiles-page.test.tsx": 11,
+    "src/test/role-system.test.tsx": 33
+  },
+  "total_tests": 73,
+  "builder_image": "sha256:afc11d20ad1ec3a182402707928b81cb716e5c869abaf8abb3911f859c320e7c",
+  "runtime_image": "sha256:b04baa2fecaee46e5437cd4506739688e3223a58c04ff587e51b7eacda663945",
+  "assets": {
+    "assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "assets/index-55p44_AS.js": "eae94e8e24f605aab01a7790d5c4a9aea3ecfb5956ecd4a25a311993eb0cdc77",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "30fa7a12690ad3efe966e8933962ca4b1ab05c58d943c94abbcd295567f852b2"
+  },
+  "source_files": 710,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "not_full_regression": true
+}

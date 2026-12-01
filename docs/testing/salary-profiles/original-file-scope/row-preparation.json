@@ -1,0 +1,50 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "PAYROLL_DOCUMENT_ROW_AND_FIELD_SCOPE",
+  "candidate": "parallel-payroll-check-c32c445-20261201-r38",
+  "affected_cases": [
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_real_employee_association_and_each_cell_requirement_are_independent"
+    ],
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_unknown_extra_column_does_not_change_known_employee_or_known_cells"
+    ],
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_unknown_other_row_does_not_hide_real_employee_row"
+    ],
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_name_and_number_conflict_block_all_cells_of_that_row"
+    ],
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_merged_layout_does_not_grant_cell_read_by_number_alone"
+    ],
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_unconfirmed_chinese_encoding_blocks_employee_cell_association"
+    ],
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_sensitive_bank_cell_has_own_permission_and_does_not_raise_other_cells_requirements"
+    ],
+    [
+      "ERROR",
+      "tests/test_payroll_document_row_scope.py::test_entire_original_and_individual_row_association_remain_separate"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "78",
+      "passed"
+    ],
+    [
+      "8",
+      "errors"
+    ]
+  ],
+  "log_sha256": "2fd40aca1dc09d18e0364011275564031dc5024a937e9177f8ff144028fbd9df"
+}

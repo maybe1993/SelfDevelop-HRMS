@@ -1,0 +1,65 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_DOCUMENT_ROW_AND_FIELD_SCOPE",
+  "candidate": "parallel-payroll-check-c32c445-20261201-r38-fixture",
+  "image": "sha256:46eea0509fc3b1b0d4ab7396cc8c0b1b5373b8584dd401ba083ab8f6b2f67fd2",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    86,
+    86
+  ],
+  "extra_test_revision": "79b4ab2",
+  "extra_test_sha256": "e7d39c0204b97821c91fb60bd9d359a170b1771f6e5476e4c487727a7bb4d7e4",
+  "files": [
+    "test_payroll_document_scope.py",
+    "test_payroll_document_row_scope.py",
+    "test_payroll_document_reader.py",
+    "test_payroll_source_document_custody.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 713,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "c32c445f30a33de2bbc2e0ef33346e9d7b651725",
+  "log_sha256": "bf68a80088e98801add6691f9f96f36e0b23cde7e6cf05d3f2ba67eac83d3e6f"
+}

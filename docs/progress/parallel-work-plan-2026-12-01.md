@@ -278,3 +278,7 @@ R18 的 5 项失败和 45 项准备错误经修正后，R21 在服务器两种�
 考勤新增跨年组合已在服务器通过，两种设置各 4 项。新年前后员工的出勤、请假及待补分钟核对一致。[考勤组合结果](../testing/attendance-cross-period/year-end-public/verification.json)
 
 工资原件保存、读取和范围识别在 5e4c988 上两组各 78 项通过。[原件识别记录](../testing/salary-profiles/original-file-scope/README.md)
+
+185698e 的逐月核对网页已在服务器通过 5 组共 73 项，其中新增 HR 逐月核对页面 14 项。发布网页与受测文件一致。[网页检查结果](../testing/salary-profiles/opening-reviews-web/server-result.json)
+
+原件按行和按字段核对在同一应用上两种设置各 86 项通过，包含最初因测试账号准备而未能执行的 8 项。实际上传下载角色操作另行记录。[逐行查看条件检查](../testing/salary-profiles/original-file-scope/row-verification.json)
