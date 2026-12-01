@@ -110,9 +110,11 @@ export function MonthlyInsuranceChanges({ policies, visible }: { policies: SiPol
     <p>请选择员工和实际生效月份，可以单独变更五险或公积金。明确停缴的项目从该月按零计算，未选择的项目沿用原安排。补办以前月份时，已锁定工资需由薪资专员另行调整。</p>
     {error && <Alert type="warning" message={error} action={<Button onClick={() => setAttempt(n => n + 1)}>重试名单</Button>} />}
     <Space wrap style={{ marginBottom: 12 }}>
-      <Select aria-label="变更员工" allowClear showSearch optionFilterProp="label" style={{ minWidth: 220 }} placeholder="选择员工" loading={!people && !error}
-        options={people?.map(p => ({ value: p.id, label: p.name + '（' + p.employee_no + '）' }))} value={employee} onChange={setEmployee} />
-      <Input aria-label="参保生效月份" type="month" value={month} onChange={e => setMonth(e.target.value)} />
+      <Space direction="vertical" size={2}><label htmlFor="insurance-change-person">员工</label>
+      <Select id="insurance-change-person" aria-label="变更员工" allowClear showSearch optionFilterProp="label" style={{ minWidth: 220 }} placeholder="选择员工" loading={!people && !error}
+        options={people?.map(p => ({ value: p.id, label: p.name + '（' + p.employee_no + '）' }))} value={employee} onChange={setEmployee} /></Space>
+      <Space direction="vertical" size={2}><label htmlFor="insurance-change-month">生效月份</label>
+      <Input id="insurance-change-month" aria-label="参保生效月份" type="month" value={month} onChange={e => setMonth(e.target.value)} /></Space>
     </Space>
     {employee && /^\d{4}-\d{2}$/.test(month) && <MonthDetail key={employee + ':' + month} employee={employee} month={month} policies={policies} visible={visible} />}
   </Card>

@@ -16,11 +16,13 @@ it.each([['portal:access'], ['portal:access','insurance:read']])('从员工中�
       {instance_id:81,business_type:'si_change',status:'rejected',title:'以前退回的参保申请'},
       {instance_id:80,business_type:'si_change',status:'pending',title:'以前待办的参保申请'},
     ] } as never
+    if (path === '/v1/my/todo') return [{node_id:50,instance_id:80,business_type:'si_change',node_name:'核对',can_act:false,form:{title:'旧参保单'},review_message:'旧参保申请只供查看。如需变更，请联系人事。'}] as never
     if (path.includes('/capabilities')) return { items: [] } as never
     return [] as never
   })
   const post = vi.spyOn(api, 'post')
   render(<App><PortalPage user={{ user_id: 31, employee_id: 9, username: '参保样本', roles: ['configured'], permissions }} /></App>)
+  expect(await screen.findByText('旧参保申请仅供查阅')).toBeInTheDocument()
   fireEvent.click(await screen.findByRole('tab', {name:'更多'}))
   expect(await screen.findByText('本人的合成参保政策')).toBeInTheDocument()
   expect(screen.getByText('6500.00')).toBeInTheDocument(); expect(screen.getByText('6000.00')).toBeInTheDocument()

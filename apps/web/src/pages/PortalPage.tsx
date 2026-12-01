@@ -529,7 +529,7 @@ function PortalContent() {
           <Button size="small" danger icon={<CloseOutlined />}
                   onClick={() => actTodo(t.node_id, 'reject')}>驳回</Button>
         </Space>
-      ) : <Text type="secondary">需核对查看权限</Text>,
+      ) : <Text type="secondary">{t.business_type === 'si_change' ? '旧参保申请仅供查阅' : '需核对查看权限'}</Text>,
     },
   ]
 

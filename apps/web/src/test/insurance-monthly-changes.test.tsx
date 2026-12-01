@@ -31,6 +31,7 @@ async function open(write = true, money = true) {
     field_visibility:money?{'insurance:view_base':{insurance:'visible'}}:{}}
   render(<ConfigProvider locale={zhCN}><App><InsurancePage user={user}/></App></ConfigProvider>)
   fireEvent.click(await screen.findByText('按月变更')); await choose('变更员工','所管员工（SYN4）')
+  expect(screen.getByText('员工',{selector:'label'})).toBeVisible(); expect(screen.getByText('生效月份',{selector:'label'})).toBeVisible()
   expect(screen.getByLabelText('参保生效月份')).toHaveValue(''); expect(insuranceApi.changes).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('参保生效月份'),{target:{value:'2024-04'}})
   await waitFor(() => expect(insuranceApi.changes).toHaveBeenCalledWith(4,'2024-04')); await screen.findByText('2024-03')
