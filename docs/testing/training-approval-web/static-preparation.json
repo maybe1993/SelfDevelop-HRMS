@@ -1,0 +1,18 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "b64aec9d1dce805b91bb1857614748ecd1a2d0fa",
+  "web_production_commit": "5df8a7233bff5aeb0a5ca32e955b38501c865ea5",
+  "backend_dependency": "主任务同步实现，须同批整合验证",
+  "prepared_normal_ui_cases": 8,
+  "local_build_run": false,
+  "local_tests_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "sha256": {
+    "apps/web/src/api/portal.ts": "09ff7c435fd6d05ffb524d98af3ac5dc88bb1de59d1e59decd07ec1c178cfbc8",
+    "apps/web/src/api/training.ts": "acd8d8565e0bf033521825ae8c287fff819b32e88b6265ba85050db9afd7de0c",
+    "apps/web/src/pages/PortalPage.tsx": "5020a4b590a79e1c12f2163e2168621889ea94129d0b3419528fa743fa314369",
+    "apps/web/src/pages/TrainingPage.tsx": "c91a122d122c6d3ea336b1e190c3311042a411f2ed22255c5784812c6dff66e3",
+    "apps/web/src/test/training-approval.test.tsx": "358c9eebfb73f56fc81150dd636114805a258adf2e6b8f006cd22a847e86fa89"
+  }
+}
