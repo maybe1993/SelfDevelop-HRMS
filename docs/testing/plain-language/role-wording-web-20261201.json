@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "revision": "96d25fd",
+  "runtime_image": "sha256:201c82594d1dc389635248cdf511a9210f8a8f2a77bf8420d86108f7885c0e08",
+  "main_js_sha256": "6bf8cfd3801d38c295a09515e0cc0c88aab2b2fe70e8617f2be70b32d9ce947d",
+  "checked_wording": {
+    "薪资专员": true,
+    "考勤管理员": true,
+    "操作账号": true,
+    "登记本月变更": true,
+    "工资条": true,
+    "生效月份": true
+  },
+  "retired_word_occurrences": 0
+}
