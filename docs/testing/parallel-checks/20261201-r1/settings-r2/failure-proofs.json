@@ -1,0 +1,121 @@
+{
+  "status": "REPRODUCED",
+  "source": "ORIGINAL_FAILED_TEST_LOG",
+  "failure_proofs": [
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "shift_time",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "shift_name",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "shift_disable",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "shift_enable",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "calendar_default",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "makeup_scope",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "period_update",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "period_lock",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "period_unlock",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "shift_create",
+      "stage": "sources",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "shift_time",
+      "stage": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "makeup_scope",
+      "stage": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "makeup_scope",
+      "stage": "target",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "SETTINGS_SHIFT_WAIT_ACCESS",
+      "operation": "period_update",
+      "stage": "target",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ],
+  "original_summary_sha256": "2e91a14c2faecdc63e883f776c468b0af9f280d5956594636f923fc48f19180c",
+  "log_sha256": "823ffa9cab53a2340c892d34265a110f311db10b9296f4842c2dee534e4df272",
+  "business_tests_not_rerun": true
+}

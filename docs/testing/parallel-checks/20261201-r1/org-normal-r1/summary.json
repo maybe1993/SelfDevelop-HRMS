@@ -1,0 +1,37 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "AUTHORIZED_DEPARTMENT_SUBTREE_MOVES_AND_CREATE_BEFORE_HARDENING",
+  "base_candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    3
+  ],
+  "cases": {
+    "tests/test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_transfer_from_parent_to_child[self]": "ERROR",
+    "tests/test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_transfer_from_parent_to_child[subordinate]": "PASSED",
+    "tests/test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_create_under_authorized_child": "PASSED"
+  },
+  "failed_cases": [],
+  "error_cases": [
+    "tests/test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_transfer_from_parent_to_child[self]"
+  ],
+  "selected_test_files": [
+    "test_org_hr_authorized_department_moves.py"
+  ],
+  "new_test_fingerprints": {
+    "test_org_hr_remaining_waiting_access.py": "2fda0447958ad9a990a3a0af7c9768ab2e5f7789e5164a90fb373e53a101566a",
+    "test_org_hr_authorized_department_moves.py": "320abd462ac78030aa8262b6485a582161d1728b0801a74f42b0d31dbd949475"
+  },
+  "existing_source_count": 602,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "f71c45c34967a91191ae10d0a0459acfb26f5677d0a3e8dda327600db1c05637"
+}

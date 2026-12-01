@@ -1,0 +1,118 @@
+{
+  "status": "REPRODUCED",
+  "source": "ORIGINAL_FAILED_TEST_LOG",
+  "failure_proofs": [
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "assign",
+      "waiting": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "cycle",
+      "waiting": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "clear",
+      "waiting": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "calculate",
+      "waiting": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "report",
+      "waiting": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "calculate",
+      "waiting": "employee",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "report",
+      "waiting": "employee",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "assign",
+      "waiting": "sources",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "cycle",
+      "waiting": "sources",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "clear",
+      "waiting": "sources",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "calculate",
+      "waiting": "sources",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "report",
+      "waiting": "sources",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "calculate",
+      "waiting": "employee",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "ATTENDANCE_MANAGEMENT_WAIT_ACCESS",
+      "operation": "report",
+      "waiting": "employee",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ]
+}

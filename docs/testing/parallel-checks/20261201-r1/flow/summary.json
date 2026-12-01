@@ -1,0 +1,60 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "FLOW_TEMPLATE_AND_TERMINATION_REAL_WAIT_ACCESS_BASELINE",
+  "base_candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "runner_exit": 1,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    8
+  ],
+  "cases": {
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_create-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_create-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_name-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_name-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_draft_definition-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_draft_definition-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_new_version-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_new_version-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_publish-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_publish-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_delete-none]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_delete-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_instance-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_instance-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_node-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_node-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_quota-none]": "PASSED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_quota-permission]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_instance-scope]": "FAILED",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_instance-contents]": "FAILED"
+  },
+  "failed_cases": [
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_create-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_name-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_draft_definition-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_new_version-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_publish-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_delete-none]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_delete-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_instance-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_node-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_quota-permission]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_instance-scope]",
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[terminate_instance-contents]"
+  ],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_flow_management_waiting_access.py": "9d709fec872a077f909ea8c7016e50fe5d5c63417e0ecab9f9f1a3b54c5bb757"
+  },
+  "existing_source_count": 602,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "ce26fe6cce5024d5e666fb6bf2f5d35496c2ac1c81e000248ed607d901bb8d6a"
+}

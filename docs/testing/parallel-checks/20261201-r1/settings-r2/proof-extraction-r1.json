@@ -1,0 +1,8 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "REPORT_COLLECTION_ONLY",
+  "assumed_every_success_was_200": true,
+  "actual_success_statuses_include_201_for_create": true,
+  "no_business_test_or_application_change": true,
+  "corrected_report": "failure-proofs.json"
+}

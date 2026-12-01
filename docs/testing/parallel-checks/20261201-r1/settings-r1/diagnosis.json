@@ -1,0 +1,15 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "TEST_FIXTURE_SOURCE_SETUP_ONLY",
+  "collected_cases": 26,
+  "executed_business_assertions": 0,
+  "error_phase": "FIXTURE_SETUP",
+  "constraint": "ck_attendance_change_source_exactly_one",
+  "source_required": "leave_record_id_or_special_record_id_exactly_one",
+  "not_an_application_permission_failure": true,
+  "production_unchanged": true,
+  "original_log_sha256": "680ace3ad4730e1e6ba262c765b4799838c4f86dd6831f616ad2368626ab5291",
+  "original_test_fingerprint": {
+    "test_attendance_settings_shift_waiting_access.py": "a11ccf205d94430b331a5178fd7ce402766b329a58758082beee6f94984cc897"
+  }
+}

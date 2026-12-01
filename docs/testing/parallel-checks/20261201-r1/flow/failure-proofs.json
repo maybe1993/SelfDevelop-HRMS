@@ -1,0 +1,84 @@
+{
+  "status": "REPRODUCED_WITH_NORMAL_DELETE_FAILURE",
+  "source": "ORIGINAL_FAILED_TEST_LOG",
+  "failure_proofs": [
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "template_create",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "template_name",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "template_draft_definition",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "template_new_version",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "template_publish",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "terminate_instance",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "terminate_node",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "terminate_quota",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "terminate_instance",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "FLOW_MANAGEMENT_WAIT_ACCESS",
+      "operation": "terminate_instance",
+      "change": "contents",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ],
+  "error_types": [
+    "asyncpg.exceptions.ForeignKeyViolationError",
+    "sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.IntegrityError",
+    "sqlalchemy.exc.IntegrityError"
+  ],
+  "constraints": [
+    "fk_flow_template_version_template_id_flow_template"
+  ]
+}

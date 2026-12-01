@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "REAL_TRAINING_ACTOR_TRANSFER_CURRENT_SCOPE_WITH_VALID_SESSION",
+  "base_candidate": "parallel-write-3a67e03-20261201-r3",
+  "image": "sha256:94540be2f94dc1b0508ff1cdf2e3bb8426b0da1f7e250d59995b0e7ec0177120",
+  "runner_exit": 0,
+  "modes_requested": [
+    "development"
+  ],
+  "tests_each_completed_mode": [
+    4
+  ],
+  "cases": {
+    "tests/test_training_actor_department_waiting_access.py::test_training_uses_current_actor_department_after_target_wait[none-enroll]": "PASSED",
+    "tests/test_training_actor_department_waiting_access.py::test_training_uses_current_actor_department_after_target_wait[none-record]": "PASSED",
+    "tests/test_training_actor_department_waiting_access.py::test_training_uses_current_actor_department_after_target_wait[transfer_actor-enroll]": "PASSED",
+    "tests/test_training_actor_department_waiting_access.py::test_training_uses_current_actor_department_after_target_wait[transfer_actor-record]": "PASSED"
+  },
+  "failed_cases": [],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_training_actor_department_waiting_access.py": "a74d1b917377f992a8f37ea2768e0065584e5b812795b359248a36ffa5df9c74"
+  },
+  "existing_source_count": 602,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "59e2c8547466cc7bdaebaaa518fcc85e161e99d51595f602e1a397158038a7c3"
+}
