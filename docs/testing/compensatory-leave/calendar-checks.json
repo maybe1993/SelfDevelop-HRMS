@@ -1,0 +1,20 @@
+{
+  "revision": "de80b03",
+  "scope": "calendar-only",
+  "results": [
+    {
+      "mode": "development",
+      "passed": 15,
+      "evidence": true
+    },
+    {
+      "mode": "production",
+      "passed": 15,
+      "evidence": true
+    }
+  ],
+  "source_sha256": {
+    "comp_expiry_policy.py": "87d0d52c2905f832d441b19b3dcd40885b8916cd9aac592f998d6ff527d22d76",
+    "test_comp_expiry_policy.py": "83fd6541b54dcee9781ae9981b210ea1786771c9ac4718e50e60a1cd0f532d55"
+  }
+}
