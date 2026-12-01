@@ -1,3 +1,4 @@
+import { SalaryAttendanceDates, type SalaryAttendancePeriod } from './SalaryAttendanceDates'
 import { SalaryRateExplanation, type SalaryRateBasis } from './SalaryRateExplanation'
 import { useRef, useState } from 'react'
 import { Alert, Button, Modal, Space, Table } from 'antd'
@@ -7,6 +8,7 @@ import { ErrorState } from './States'
 import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
+  attendance_period?: SalaryAttendancePeriod | null
   insurance_needs_refresh?: boolean; insurance_message?: string | null
   salary_rate_explanation?: SalaryRateBasis | null; annual_explanation?: AnnualExplanation | null; items: { name: string; amount: string; item_type: string }[] }
 interface Result { task_id: number; total: number; read_token: string; items: Row[] }
@@ -47,6 +49,7 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
         expandable={{ expandedRowRender: row => <Space direction="vertical" style={{ width: '100%' }}>
           {task.status === 'calculated' && row.insurance_needs_refresh && <Alert type="warning" showIcon
             message={visible && row.insurance_message ? row.insurance_message : '工资依据有变化，请由可查看金额的薪资专员核对后重新试算。'} />}
+          <SalaryAttendanceDates value={row.attendance_period} />
           <SalaryRateExplanation value={row.salary_rate_explanation} visible={visible} />
           <AnnualPayExplanation value={row.annual_explanation} visible={visible} />
           <Table size="small" pagination={false} rowKey="key" dataSource={row.items.map((r, key) => ({ ...r, key }))} columns={[

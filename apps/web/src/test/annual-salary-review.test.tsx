@@ -22,7 +22,7 @@ async function open() { fireEvent.click(screen.getByRole('button', { name: '核�
 it('只有查看权限也能核对实发和年度扣回，不出现写入入口或内部来源编号', async () => {
   render(page()); await open(); expect(screen.getByText('18536.00')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
-  await screen.findByText('年度发放与待扣款说明'); expect(screen.getByText('十一月公司垫付个人社保')).toBeInTheDocument()
+  await screen.findByText('年度发放与待扣款说明'); expect(screen.getByText('这份工资明细的考勤起止日期待核对。')).toBeInTheDocument(); expect(screen.getByText('十一月公司垫付个人社保')).toBeInTheDocument()
   expect(screen.queryByText('private-token-never-display')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '锁定' })).not.toBeInTheDocument()
 })
@@ -51,13 +51,14 @@ it('后续页结果变化时清空旧金额并要求重新核对', async () => {
 })
 
 it.each([true, false])('经办只在工资金额可见时查看月内分段说明 %s', async visible => {
-  vi.mocked(api.get).mockResolvedValue({ ...result(), items: [{ ...row(), salary_rate_explanation: {
+  vi.mocked(api.get).mockResolvedValue({ ...result(), items: [{ ...row(), attendance_period: {start_date: '2026-11-21', end_date: '2026-12-20'}, salary_rate_explanation: {
     segments: [{ start: '2026-12-01', end: '2026-12-15', monthly: '6400.00', workdays: 10 },
       { start: '2026-12-16', end: '2026-12-31', monthly: '6800.00', workdays: 10 }], workdays: 20, weighted_monthly: '6600.00',
   } }] } as never)
   render(page(who(visible))); await open()
   fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
   await screen.findByText(visible ? '年度发放与待扣款说明' : '年度金额和扣回说明已隐藏。')
+  expect(screen.getByText('本次工资采用的考勤日期为 2026-11-21 至 2026-12-20。')).toBeInTheDocument()
   if (visible) {
     expect(screen.getByText('本期月薪分段计算')).toBeInTheDocument()
     expect(screen.getByText(/折算月薪为 6600.00 元/)).toBeInTheDocument()

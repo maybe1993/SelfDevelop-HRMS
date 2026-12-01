@@ -1,3 +1,4 @@
+import type { SalaryAttendancePeriod } from '../components/SalaryAttendanceDates'
 import type { SalaryRateBasis } from '../components/SalaryRateExplanation'
 /**
  * 薪资管理 API。
@@ -78,6 +79,7 @@ export interface PayslipItem {
 }
 
 export interface MyPayslipDetail extends MyPayslip {
+  attendance_period?: SalaryAttendancePeriod | null
   salary_rate_explanation?: SalaryRateBasis | null
   annual_explanation?: AnnualExplanation | null
   piecework_explanation?: PieceworkExplanation | null

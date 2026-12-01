@@ -2,6 +2,7 @@ import { LeaveRequestProof } from '../components/LeaveRequestProof'
 import { PersonalLeaveSelector } from '../components/PersonalLeaveSelector'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { CompLeaveSelector, MyCompLeaveBalance } from '../components/CompLeaveSelector'
+import { SalaryAttendanceDates } from '../components/SalaryAttendanceDates'
 import { SalaryRateExplanation } from '../components/SalaryRateExplanation'
 import { SalaryAdjustmentFields, SalaryAdjustmentResult, salaryAdjustmentDetail } from '../components/SalaryAdjustmentRequest'
 import { ContractRequestFields, contractDetail } from '../components/ContractRequestFields'
@@ -1406,6 +1407,7 @@ function PortalContent() {
               <Descriptions.Item label="公积金个人">-¥ {fmtMoney(slipDetail.hf_employee)}</Descriptions.Item>
               <Descriptions.Item label="个税">-¥ {fmtMoney(slipDetail.tax)}</Descriptions.Item>
             </Descriptions>
+            <SalaryAttendanceDates value={slipDetail.attendance_period} />
             {slipDetail.attendance_explanation && <Alert type="info" showIcon style={{ marginBottom: 12 }}
               message={slipDetail.attendance_explanation.processing_kind === 'closing' ? '本次工资已采用锁定时核定的考勤' : slipDetail.attendance_explanation.processing_kind === 'public' ? '本次工资已采用核对后的公出出勤' : '本次工资已采用考勤豁免结果'}
               description={`方案覆盖${slipDetail.attendance_explanation.days}天，这些日期计入出勤${slipDetail.attendance_explanation.actual_minutes}分钟；${slipDetail.attendance_explanation.processing_kind === 'closing' ? `已核定旷工${slipDetail.attendance_explanation.absent_minutes ?? 0}分钟，已计入出勤的时间不会重复扣减；${slipDetail.attendance_explanation.absence_payroll_effect != null ? `工资方案已因此减少税前可发工资${slipDetail.attendance_explanation.absence_payroll_effect}元，未另加自动扣款；` : ''}` : ''}${slipDetail.attendance_explanation.processing_kind === 'public' ? `公出有效覆盖${slipDetail.attendance_explanation.public_minutes ?? 0}分钟，与打卡重复的时间只算一次；` : ''}其中豁免请假${slipDetail.attendance_explanation.exempt_leave_minutes}分钟，仍按正常规则处理的请假${slipDetail.attendance_explanation.deducted_leave_minutes}分钟。请假申请和假期额度照常保留，不会因此增加加班。`} />}

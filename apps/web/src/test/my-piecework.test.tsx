@@ -37,13 +37,14 @@ it('实际员工工资条把计件公式显示成中文，查看明细不确认�
     : path.includes('/capabilities') ? {items:[]} as never : [] as never)
   vi.spyOn(api,'post').mockResolvedValue({} as never)
   vi.spyOn(payrollApi,'myPayslips').mockResolvedValue([slip])
-  vi.spyOn(payrollApi,'myPayslipDetail').mockResolvedValue({...slip,salary_rate_explanation:{
+  vi.spyOn(payrollApi,'myPayslipDetail').mockResolvedValue({...slip,attendance_period:{start_date:'2026-11-21',end_date:'2026-12-20'},salary_rate_explanation:{
     segments:[{start:'2026-12-01',end:'2026-12-15',monthly:'5100.00',workdays:10},{start:'2026-12-16',end:'2026-12-31',monthly:'5300.00',workdays:10}],
     workdays:20,weighted_monthly:'5200.00'},items:[{code:'PIECE',name:'已审核计件收入',amount:'600.69',item_type:'income',formula:'piecework_pay'}],adjustments:[]})
   render(<App><PortalPage user={{user_id:9,username:'合成员工',employee_id:3,roles:[],permissions:['portal:access']}}/></App>)
   fireEvent.click(await screen.findByRole('tab',{name:'工资条'}))
   fireEvent.click(await screen.findByRole('button',{name:/明\s*细/}))
   await screen.findByText('计件资料_已审核计件金额',{}, {timeout:90000})
+  expect(screen.getByText('本次工资采用的考勤日期为 2026-11-21 至 2026-12-20。')).toBeInTheDocument()
   expect(screen.getByText('本期月薪分段计算')).toBeInTheDocument()
   expect(screen.getByText(/折算月薪为 5200.00 元/)).toBeInTheDocument()
   expect(screen.queryByText('piecework_pay')).not.toBeInTheDocument()
