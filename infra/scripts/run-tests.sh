@@ -13,18 +13,27 @@ fi
 api_image=$(docker image inspect "$API_IMAGE" --format '{{.Id}}')
 pg_image="${POSTGRES_IMAGE:-$(docker inspect hrms-postgres-1 --format '{{.Image}}')}"
 redis_image="${REDIS_IMAGE:-$(docker inspect hrms-redis-1 --format '{{.Image}}')}"
-run_key="hrms-check-$(date +%s)-$$"
+run_key="${TEST_RUN_KEY:-hrms-check-$(date +%s)-$$}"
+[[ "$run_key" =~ ^hrms-check-[a-zA-Z0-9_.-]{1,100}$ ]] || { echo '临时检查名称无效。' >&2; exit 2; }
 net="$run_key-net"; pg="$run_key-pg"; cache="$run_key-redis"
 report="${TEST_REPORT:-/tmp/$run_key.json}"
 cleanup() {
   local bad=0 name
-  for name in "$pg" "$cache"; do
+  for name in "$run_key-api" "$pg" "$cache"; do
     if docker container inspect "$name" >/dev/null 2>&1; then
-      docker rm -f "$name" >/dev/null || bad=1
+      if [ "$(docker container inspect "$name" --format '{{index .Config.Labels "io.hrms.check-run"}}')" = "$run_key" ]; then
+        docker rm -f "$name" >/dev/null || bad=1
+      else
+        echo '发现同名但不属于本次检查的容器，未删除。' >&2; bad=1
+      fi
     fi
   done
   if docker network inspect "$net" >/dev/null 2>&1; then
-    docker network rm "$net" >/dev/null || bad=1
+    if [ "$(docker network inspect "$net" --format '{{index .Labels "io.hrms.check-run"}}')" = "$run_key" ]; then
+      docker network rm "$net" >/dev/null || bad=1
+    else
+      echo '发现同名但不属于本次检查的网络，未删除。' >&2; bad=1
+    fi
   fi
   return "$bad"
 }
@@ -37,13 +46,13 @@ on_exit() {
 trap on_exit EXIT
 trap 'exit 130' INT TERM
 printf '检查镜像：%s\n' "$api_image"
-docker network create --internal "$net" >/dev/null
-docker run -d --pull=never --name "$pg" --network "$net" --network-alias isolated-db \
+docker network create --internal --label "io.hrms.check-run=$run_key" "$net" >/dev/null
+docker run -d --pull=never --name "$pg" --label "io.hrms.check-run=$run_key" --network "$net" --network-alias isolated-db \
   --cpus 0.5 --memory 512m --pids-limit 128 \
   --tmpfs /var/lib/postgresql/data:rw,nosuid,size=256m \
   -e POSTGRES_USER=isolated -e POSTGRES_PASSWORD=isolated-test-only -e POSTGRES_DB=isolated \
   "$pg_image" >/dev/null
-docker run -d --pull=never --name "$cache" --network "$net" --network-alias isolated-redis \
+docker run -d --pull=never --name "$cache" --label "io.hrms.check-run=$run_key" --network "$net" --network-alias isolated-redis \
   --cpus 0.25 --memory 128m --pids-limit 64 "$redis_image" \
   redis-server --requirepass isolated-test-only --save '' --appendonly no >/dev/null
 ready=0
@@ -54,8 +63,8 @@ for attempt in $(seq 1 30); do
 done
 [ "$ready" = 1 ] || { echo '临时测试环境未就绪。' >&2; exit 3; }
 run_api() {
-  docker run --rm --pull=never --network "$net" --read-only \
-    --tmpfs /tmp:rw,noexec,nosuid,size=64m --cpus 0.75 --memory 512m --pids-limit 128 \
+  docker run --rm --pull=never --name "$run_key-api" --label "io.hrms.check-run=$run_key" --network "$net" --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,size=64m --cpus "${API_TEST_CPUS:-0.75}" --memory "${API_TEST_MEMORY:-512m}" --pids-limit 128 \
     --cap-drop ALL --security-opt no-new-privileges \
     -v "$DEPLOY_DIR/apps/api/tests:/app/tests:ro" \
     --entrypoint env "$api_image" -i \

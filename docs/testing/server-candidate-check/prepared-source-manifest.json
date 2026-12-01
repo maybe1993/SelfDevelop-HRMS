@@ -1,0 +1,47 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base": "05897cb8bbd2ca1a67b7ac16b9b46bb6f78d8986",
+  "prepared_protection_cases": 18,
+  "entry": "bash infra/scripts/deploy.sh check",
+  "automatic_activation": false,
+  "static_checks": [
+    "Python AST语法解析（不导入应用）",
+    "Bash -n语法解析（不执行脚本）",
+    "git diff --check"
+  ],
+  "not_performed": [
+    "本地测试/收集/构建/应用导入/服务",
+    "服务器运行",
+    "Safari"
+  ],
+  "files": [
+    {
+      "path": "infra/docker/web-tested.Dockerfile",
+      "sha256": "1357a4002cd79e5b40046c57f9a4b67d5d6e3cdb4738f54488f997bb5ce055ed"
+    },
+    {
+      "path": "infra/scripts/deploy.sh",
+      "sha256": "7d97fc506e1fadaea854f1021aabe442b480d27d32c8476aec6febb7a51a34aa"
+    },
+    {
+      "path": "infra/scripts/run-tests.sh",
+      "sha256": "e27bed08e1c76e874bf5fc5ff02aa782d922968d1ac9be05016e7207acbe999b"
+    },
+    {
+      "path": "infra/scripts/check-candidate.py",
+      "sha256": "7d4d44ee2db58fd6d0945c085dbe63960a062e9e44439b8ae6c509404b5fd847"
+    },
+    {
+      "path": "infra/tests/test_candidate_check.py",
+      "sha256": "a5276426ab058808bbd2d8549a92bd9bf3b415ba707ee92a8ffa3709b61d64c5"
+    },
+    {
+      "path": "docs/operations/server-candidate-check-2026-12-01.md",
+      "sha256": "873bdc55fb95848b579d39b209e3c18aedbdf470246e5d1eb587db1e4f68f968"
+    },
+    {
+      "path": "docs/testing/server-candidate-check/README.md",
+      "sha256": "28e9d71671af22089b99b30b44d70bb78081b4a3de6781eb9665f6dbcbc42972"
+    }
+  ]
+}

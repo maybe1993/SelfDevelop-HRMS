@@ -6,6 +6,7 @@ FROM nginx:1.27-alpine AS runtime
 RUN test -f /usr/share/zoneinfo/Asia/Shanghai || apk add --no-cache tzdata
 ENV TZ=Asia/Shanghai
 COPY infra/nginx/web.conf /etc/nginx/conf.d/default.conf
+RUN rm -rf /usr/share/nginx/html && mkdir -p /usr/share/nginx/html
 COPY --from=tested /build/dist /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

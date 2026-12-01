@@ -178,6 +178,11 @@ for name,image in [("api-audit.json",sys.argv[2]),("api-tests.json",sys.argv[2])
     d=json.loads((p/name).read_text());assert d["status"]=="PASS" and d["image"]==image, "验证记录与发布镜像不一致："+name
 assert (p/"rollback.json").is_file() and (p/"env.before").is_file(), "缺少回退资料"
 PYGATE
+    # 新的一次性候选检查还须完整收尾；中断、部分通过和记录被改写均不能切换。
+    if [ -f "$state/candidate-run.json" ]; then
+      python3 infra/scripts/check-candidate.py verify-release --state "$state" \
+        --api-image "$api_image" --web-image "$web_image"
+    fi
     on_failure() { local result=$?; trap - ERR; echo '切换失败，开始恢复旧发布。' >&2; rollback || echo '自动恢复失败，请检查服务器。' >&2; exit "$result"; }
     trap on_failure ERR
     python3 - "$IMAGE_TAG" <<'PYTAG'
@@ -197,5 +202,8 @@ PYTAG
     echo '新镜像已启用；请继续 Safari 双账号检查。'
     ;;
   rollback) rollback ;;
-  *) echo '用法：IMAGE_TAG=<唯一版本> bash infra/scripts/deploy.sh build|activate|rollback' >&2; exit 2 ;;
+  check)
+    exec python3 infra/scripts/check-candidate.py check --source "$DEPLOY_DIR" --state "$state" --tag "$IMAGE_TAG"
+    ;;
+  *) echo '用法：IMAGE_TAG=<唯一版本> bash infra/scripts/deploy.sh build|check|activate|rollback' >&2; exit 2 ;;
 esac
