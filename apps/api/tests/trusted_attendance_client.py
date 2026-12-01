@@ -63,6 +63,26 @@ FOUR_SETTINGS_FIXED_TARGETS = {
     ('POST', '/api/v1/attendance/settings/compliances'),
     ('POST', '/api/v1/attendance/settings/comprehensive-hours'),
 }
+LEAVE_OVERTIME_FIXED_TARGETS = {
+    ('POST', '/api/v1/attendance/leaves'),
+    ('POST', '/api/v1/attendance/leave-types'),
+    ('POST', '/api/v1/attendance/leave-quotas/grant'),
+    ('POST', '/api/v1/attendance/leave-quotas/calculate-annual'),
+    ('POST', '/api/v1/attendance/overtime-rules'),
+    ('POST', '/api/v1/attendance/rule-versions'),
+    ('POST', '/api/v1/attendance/settings/overtime-cap-versions'),
+}
+LEAVE_OVERTIME_TARGET_PATTERNS = (
+    ('PATCH', re.compile(r'/api/v1/attendance/leaves/[1-9][0-9]*')),
+    ('PUT', re.compile(r'/api/v1/attendance/leave-types/[1-9][0-9]*')),
+    ('DELETE', re.compile(r'/api/v1/attendance/leave-types/[1-9][0-9]*')),
+    ('POST', re.compile(r'/api/v1/attendance/leave-quotas/[1-9][0-9]*/review')),
+    ('PUT', re.compile(r'/api/v1/attendance/overtime-rules/[1-9][0-9]*')),
+    ('DELETE', re.compile(r'/api/v1/attendance/overtime-rules/[1-9][0-9]*')),
+    ('POST', re.compile(r'/api/v1/attendance/overtime-rules/[1-9][0-9]*/enable')),
+    ('POST', re.compile(r'/api/v1/attendance/rule-versions/[1-9][0-9]*/execution/(?:enabled|stopped)')),
+    ('POST', re.compile(r'/api/v1/attendance/settings/overtime-cap-versions/[1-9][0-9]*/action')),
+)
 
 
 def _supported_target(identity):
@@ -70,8 +90,9 @@ def _supported_target(identity):
     return (identity in TARGETS or identity in P2_FIXED_TARGETS or identity in SIX_SETTINGS_FIXED_TARGETS
             or identity in NINE_SETTINGS_FIXED_TARGETS
             or identity in FOUR_SETTINGS_FIXED_TARGETS
+            or identity in LEAVE_OVERTIME_FIXED_TARGETS
             or any(method == expected and pattern.fullmatch(path)
-                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS))
+                   for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS))
 
 
 def register_trusted_override(client, override):
@@ -84,7 +105,7 @@ def register_trusted_override(client, override):
 
 def install_trusted_attendance_requests(client, monkeypatch):
     """并发请求独立持有标记；仅接受夹具逐一明确登记的身份闭包。"""
-    from app.api import attendance_schedule, attendance_settings, scheduling
+    from app.api import attendance_schedule, attendance_settings, rule_versions, scheduling
 
     live = {}
     registered = set()
@@ -105,6 +126,7 @@ def install_trusted_attendance_requests(client, monkeypatch):
     monkeypatch.setattr(attendance_schedule, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(attendance_settings, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(scheduling, 'current_login', dispatch, raising=False)
+    monkeypatch.setattr(rule_versions, 'current_login', dispatch, raising=False)
 
     async def request(method, url, **kwargs):
         identity = (method.upper(), URL(str(url)).path)

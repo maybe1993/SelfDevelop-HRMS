@@ -1,0 +1,27 @@
+{
+  "status": "STATIC_ONLY",
+  "base_revision": "7b4f23c377b878a1e9f433b6ef99e4a4bf152890",
+  "helper_before_sha256": "94889557fc6ff6f0980c46336e78fd7b16184d19fe259709399d75f759ced367",
+  "helper_after_sha256": "188a4cff0cb0f70f1d6665e63684beb6263f5a120a7fe991a6cf96a939402456",
+  "new_boundary_file_sha256": "312008440eaa4d52a02609494afbb599f0b628d695a647fc1f677cd77c1b742f",
+  "new_parameterized_items": 16,
+  "old_constants_unchanged": true,
+  "register_unchanged": true,
+  "dispatch_request_close_nested_ast_unchanged": true,
+  "install_only_adds_rule_versions_import_and_dispatcher": true,
+  "original_files_unchanged": {
+    "apps/api/tests/test_trusted_attendance_client.py": "4e77ab6e56f1128df1d3c42941107c2edf145556b1d97ec49ffb76b9b5ff8980",
+    "apps/api/tests/test_trusted_attendance_p2_client.py": "04a6b9cbe32f52462f840bec54826eff53d16b9ca6e4f43acb22f4a22aad6bae",
+    "apps/api/tests/test_trusted_attendance_cancellations.py": "02f77c9094e48bbceca0321310ee60797011629d0bc19b1be925c67149f917b2",
+    "apps/api/tests/test_trusted_attendance_six_settings.py": "84aed57a7ffc045f8376333a9e0a8d94eee33a16754a302648e6de41a27f347c",
+    "apps/api/tests/test_trusted_attendance_nine_settings.py": "3bf8ab933505b0cd861329c7e9231502da4ffcb66e041cf15079ea571be1b623",
+    "apps/api/tests/test_trusted_attendance_four_settings.py": "f74d51416b7bced0a541ed261d9436a96c9bca2c59432b6fdacc085433170918",
+    "apps/api/tests/test_hs01_scope.py": "d32910663033c062e890a28c9f5148f75eeb06625fa8664ca69689bc580efc04",
+    "apps/api/tests/test_request_contract.py": "7374510d7c85392b87b5bd8499dcdd73e3defbdee7bc5bf9c3adcefdb5a7100f",
+    "apps/api/tests/test_approval_completion.py": "1b7e83faec29e9bba804faef318ceafbe88c76e941e41e4602fd890c463d3524",
+    "apps/api/tests/test_leave_management_waiting_access.py": "4215cca7cf22c72b59d6aff46971e79fe4e7de324bbd9561732448e1576038ed",
+    "apps/api/tests/test_overtime_rules_waiting_access.py": "b1826e78f05a85ccf5b6f5d213f666ed90b072f39f547979b1e506165b8cadc3"
+  },
+  "local_or_server_tests_run": false,
+  "production_modified": false
+}
