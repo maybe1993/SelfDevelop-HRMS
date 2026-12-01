@@ -1,0 +1,34 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "base_commit": "df0bcfce51398ed0ebc5e762afa1543a5d4024a3",
+  "prepared_ui_functions": 12,
+  "prepared_ui_cases": 14,
+  "executed_ui_cases": 0,
+  "local_build_typecheck_or_test_executed": false,
+  "server_or_safari_used": false,
+  "api_application_or_dependencies_modified": false,
+  "original_readonly_logic_preserved": true,
+  "api_git_tree": "fd19349207875b2029e836ac1b74244c123c54b5",
+  "file_sha256": {
+    "apps/web/src/api/annual-opening-reviews.ts": "6ed1ac97dd22cd338dd46e8e7a580aee1c1340f3cefda708a634dab078bdfce3",
+    "apps/web/src/api/annual-opening-sources.ts": "2aea07f8b71b6e3102b39802ad51aa2670aa99ee80d2fe0be59eaaccc1b2523f",
+    "apps/web/src/components/AnnualOpeningReviews.tsx": "2ccab57fe16a47950955301498a0106f0159348699e7ac56e3f80f9ef5e7d021",
+    "apps/web/src/components/AnnualNativeSources.tsx": "8e094ee8a38a7ad43bd11ed387a77d375646f10af38df6dc8fdb7835affc5ee8",
+    "apps/web/src/pages/SalaryProfilesPage.tsx": "353ee7e4f67348427fd0e6cebfd5098436c9dc7e99d3ec79dea99d96afd3e992",
+    "apps/web/src/test/annual-opening-reviews.test.tsx": "08d0b4b30c25e5a35942fff3b393097e69235eff5d8a7a3dff0c2d7ac76a213d"
+  },
+  "protected_unchanged_sha256": {
+    "apps/web/src/api/client.ts": "246a0f52855e81ccd93706c86486ffd39c87de673e5b5ba500c84ab8b62a0a61",
+    "apps/web/src/api/salary-profiles.ts": "3f7336779de6baf115302ab6557536a63010c9356acba8f952b876e3c919597f",
+    "apps/web/src/utils/staff-options.ts": "b8f74e417e090dad105dd948d10f979aeb1373d50973ab914c17f4b0609b8dfa",
+    "apps/web/src/components/RoleAccess.tsx": "5e3b5fdc9dcd45ede8c81423eb986f03a99ae9d6b40380075e9bc838a8bbefb5",
+    "apps/web/src/components/AnnualPaymentPlans.tsx": "1d399ed4b9134875d9007bcbdc60f1cf4ddcd5634ddf285a9aa911b29ca27449",
+    "apps/web/src/components/AnnualOpeningEditor.tsx": "737ed6ad4c5b5bfaa100c95c529bc96c909930102366ed7ae1183656d63d6ca0",
+    "apps/web/src/components/AnnualBalanceReview.tsx": "cf03c3d3281fd52e393c4ab2935eca3ce4032a2f31204c3ab1b6f9cd0bf0c17d",
+    "apps/web/src/components/AnnualRecoveryReview.tsx": "150af56ddbea40fa8cb81975a5a6c25c86c53363d9d4e1e1e10322f977eaf775",
+    "apps/web/src/test/annual-native-sources.test.tsx": "e61f9cca9af508efd9993b7a1a8a5c861b4023ff7bf2e75bb132d57495df01d5",
+    "apps/web/src/test/salary-profiles-page.test.tsx": "3f0f6014d6c1ec4d4417714bf36da1a5cd0920a60d421495d54d708db2e97e92",
+    "apps/web/src/App.tsx": "3cadec9cdcbbefee41d4a4a1a861f2544c14a234404bf132346305578209dd16",
+    "apps/web/src/components/AppShell.tsx": "f48be904e0ae2c9ecd92ec4399433af3c4b189d363f527b07c1b8f94515ac380"
+  }
+}
