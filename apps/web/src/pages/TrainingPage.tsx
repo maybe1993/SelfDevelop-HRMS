@@ -345,9 +345,9 @@ function TrainingContent() {
 
   const removePlan = (p: TrainingPlan) => {
     confirmations.confirm({
-      title: `删除计划「${p.title}」？`,
-      content: '已有报名时将取消（cancelled）而非删除，报名历史保留。',
-      okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
+      title: `取消培训计划「${p.title}」？`,
+      content: '还有待审批报名时，请先处理申请。已有申请或报名记录的计划会标为已取消，历史记录保留。没有记录的计划会删除。',
+      okText: '确认取消计划', okButtonProps: { danger: true }, cancelText: '保留计划',
       onOk: async () => {
         try {
           const res = await trainingApi.deletePlan(p.id)
