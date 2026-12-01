@@ -12,7 +12,7 @@ from app.services.attendance_import import build_precheck_report,parse_date,pars
 def canonical_hash(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
-async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,authenticated_device=False):
+async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,authenticated_device=False,before_commit=None):
     if payload.source_system.strip().casefold()=='makeup_approval':
         raise ApiError('IMPORT_SOURCE_RESERVED','补卡审批来源由系统生成，请使用实际导入来源',422)
     if payload.mapping_version!='v1':raise ApiError('IMPORT_MAPPING_INVALID','暂不支持这个字段对应版本，请使用v1',422)
@@ -33,6 +33,9 @@ async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,auth
     existing={r.external_id:r for r in (await db.execute(select(PunchRecord).where(
         PunchRecord.source_system==payload.source_system,PunchRecord.external_id.in_(ids)))).scalars()}
     if access is not None:await access.require_ids(db,[r.employee_id for r in existing.values()], '记录不存在或无权导入本次资料')
+    # 只为显式的浏览器回调收集原可见范围内员工；坏行仍按原错误计数处理。
+    referenced_employee_ids = ({employees[number].id for number in requested if number in employees}
+        | {row.employee_id for row in existing.values()}) if before_commit is not None else None
     prior=list((await db.execute(select(AttendanceImportBatch).where(
         AttendanceImportBatch.source_system==payload.source_system,
         AttendanceImportBatch.client_batch_no==payload.client_batch_no))).scalars())
@@ -50,6 +53,8 @@ async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,auth
         errors=json.loads(batch.errors or '[]')
         summary={}
         for err in errors:summary[err['code']]=summary.get(err['code'],0)+1
+        if before_commit is not None:
+            await before_commit(referenced_employee_ids | {row.employee_id for row in rows})
         return dict(batch_no=batch.batch_no,total_rows=batch.total_rows,success_rows=0,
                     duplicate_rows=batch.success_rows+batch.duplicate_rows,failed_rows=batch.failed_rows,
                     error_summary=summary,errors=errors,status='failed' if batch.failed_rows==batch.total_rows else ('partial' if batch.failed_rows else 'duplicate'))
@@ -90,6 +95,9 @@ async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,auth
     try:
         await db.flush()
         for _,record in candidates.values():record.import_batch_id=batch.id;db.add(record)
+        if before_commit is not None:
+            await db.flush()
+            await before_commit(referenced_employee_ids)
         await db.commit()
     except IntegrityError:
         await db.rollback()

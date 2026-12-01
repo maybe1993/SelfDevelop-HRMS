@@ -18,17 +18,18 @@ from datetime import date
 
 from fastapi import APIRouter, Header, Request
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import and_, exists, func, select, true
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import and_, exists, func, select, text, true
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.core.config import get_settings
+from app.core.login_access import current_login
 from app.api.auth import ApiError
 from app.services.punch_import import persist_import
 from app.services.external_import_auth import verify_external
 from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import AttendanceImportBatch, PunchRecord
-from app.models.system import Employee
+from app.models.system import Employee, User
 from app.services.attendance_import import (
     STATUS_SUCCESS,
     FieldMapping,
@@ -44,6 +45,27 @@ from app.services.attendance_import import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["attendance"])
+
+
+async def _recheck_browser_import(request, db, principal, employee_ids):
+    """实际导入等待后核对整批；账号忙时回撤，不新增反序等待。"""
+    await db.flush()
+    try:
+        await db.execute(text('LOCK TABLE "app_user" IN ROW SHARE MODE NOWAIT'))
+        await db.execute(select(User.id).where(User.id == principal.user_id).with_for_update(nowait=True))
+    except DBAPIError as exc:
+        if getattr(exc.orig, 'sqlstate', None) != '55P03':
+            raise
+        await db.rollback()
+        raise ApiError('ACCOUNT_BUSY', '账号资料正在更新，请稍后重试，本批未保存', status=409) from None
+    await current_login(request, db, lock=True)
+    if not principal.has_permission('attendance:import'):
+        raise Forbidden('attendance:import')
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    access = await employee_access(db, principal)
+    await access.require_ids(db, employee_ids, '员工不存在或无权导入本次资料')
 
 # 幂等指纹使用的字段（顺序无关，函数内部会排序）
 CONTENT_KEYS = ("external_id", "employee_no", "work_date", "punch_minute", "punch_type")
@@ -153,7 +175,7 @@ async def precheck_import(
 
 @router.post("/attendance/import/punches", response_model=ImportOut)
 async def import_punches(
-    payload: ImportRequest, db: DbSession, principal: CurrentPrincipal
+    payload: ImportRequest, request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> ImportOut:
     """正式导入打卡记录（幂等）。"""
     if not principal.has_permission("attendance:import"):
@@ -162,7 +184,12 @@ async def import_punches(
     if payload.source_system in get_settings().ATTENDANCE_IMPORT_CLIENT_KEYS:
         raise ApiError('IMPORT_SOURCE_RESERVED','这个来源专供设备报送，请使用浏览器导入来源',403)
     access = await employee_access(db, principal)
-    return ImportOut(**await persist_import(db,payload,DEFAULT_MAPPING,access=access,submitted_by=principal.employee_id))
+
+    async def before_commit(employee_ids):
+        await _recheck_browser_import(request, db, principal, employee_ids)
+
+    return ImportOut(**await persist_import(db,payload,DEFAULT_MAPPING,access=access,
+        submitted_by=principal.employee_id,before_commit=before_commit))
 
 
 @router.get("/attendance/import/batches/{batch_no}", response_model=dict)
