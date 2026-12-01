@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 0,
+  "candidate": "d20dd7f248fd7ad2fea19fbb2e61b1ac269c0e63",
+  "baseline": "68ea1dae0d1266cc15335b2af313845db209b138",
+  "image": "sha256:8e3c7e168068377d9ad8cc0f1ab1d6ea4270dbf373abfef68c13378bc04f5209",
+  "deployment_files": 594,
+  "application_image_files_checked": 313,
+  "reviewed_code_diffs": 2,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_insurance_review_by_month.py"
+  ],
+  "mode_results": [
+    "2 passed",
+    "2 passed"
+  ],
+  "affected_cases": [],
+  "log_sha256": "e55bd4823fb6cf7b0919b8b32920e92c0705a83378f1a4f7df103cc34d6b7399",
+  "cleanup_script_exit": 0
+}
