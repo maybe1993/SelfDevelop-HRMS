@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "scope": "PUBLIC_EXEMPT_YEAR_END_ON_R34",
+  "test_exit": 0,
+  "pass_counts": [
+    "4",
+    "4"
+  ],
+  "year_end_passes": 2,
+  "old_source_files": 707,
+  "original_image": "sha256:a1b1ecb09723b0c3d24a4ec91764f624e0bfc81c75c73838084bc82a4348939a",
+  "extra_test_hashes": {
+    "test_public_exempt_cross_month.py": "1053b7b2bd25358ef3b1c20e5f38a84f0e166fe7fb88f2e28804593ff7e9c3f7",
+    "test_public_dual_exempt_cross_month.py": "83e1f16ace5a1c333b3e0cf517623d9269e93460f0d173682a89b9c0cf19d7b5",
+    "test_public_exempt_real_login.py": "266918430b2706c25887d3deeb6b7f5aa310af3810f6f90a887fcb4a207097cf"
+  },
+  "original_source_unchanged": true,
+  "log_sha256": "7e34e0cb24d0a74d3188d37b5571b494dcaa0b7674bd4e8a81d476ba49a370dd"
+}
