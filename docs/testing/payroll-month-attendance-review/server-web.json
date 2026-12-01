@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "candidate": "b8993be7e59873d29a331afa27ac71aaa664c105",
+  "scope": "ATTENDANCE_EMPLOYEE_SPECIFIC_PAY_MONTH_READ",
+  "builder_image": "sha256:7eadc2117a99d6c406f08c4df38051365820669af9bce641c8528ddba159c7dc",
+  "runtime_image": "sha256:ddbba4e09d7102f603b32421f639b610aa910a9419f5b90c709b1f41aa11c19b",
+  "selected_files": [
+    "src/test/payroll-month-attendance-review.test.tsx"
+  ],
+  "passed": {
+    "src/test/payroll-month-attendance-review.test.tsx": 2
+  },
+  "test_exit": 0,
+  "unhandled_errors": false,
+  "checked_before_and_after": 239,
+  "runtime_assets_equal": true,
+  "matched_assets": 5,
+  "log_sha256": "2228c701faf3a28ad7b4c6795d603f8697b5d55d9b61bec9fca626c2ec14c4ca"
+}

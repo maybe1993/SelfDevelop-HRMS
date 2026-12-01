@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "temporary_containers_removed": true,
+  "temporary_network_removed": true,
+  "test_exit": 0,
+  "candidate": "b8993be7e59873d29a331afa27ac71aaa664c105",
+  "baseline": "68ea1dae0d1266cc15335b2af313845db209b138",
+  "image": "sha256:ae0aac94d56f569760ecd28b669418ce85d520e7f5f67b9815c2ec9467e26c7e",
+  "deployment_files": 599,
+  "application_image_files_checked": 318,
+  "reviewed_code_diffs": 14,
+  "source_checked_before_and_after": true,
+  "selected_files": [
+    "test_payroll_month_attendance_review.py"
+  ],
+  "mode_results": [
+    "2 passed",
+    "2 passed"
+  ],
+  "affected_cases": [],
+  "log_sha256": "05ebcb885c9679d3fbe1f506ba72202186bb4c440c4be0e82049b0fad65a2caf",
+  "cleanup_script_exit": 0
+}
