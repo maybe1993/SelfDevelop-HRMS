@@ -121,6 +121,12 @@ def _rbac_management_target(identity):
             for expected, pattern in RBAC_MANAGEMENT_TARGET_PATTERNS))
 
 
+PAYROLL_TAX_FIXED_TARGETS = {
+    ('POST', '/api/v1/payroll/tax/policies'),
+    ('POST', '/api/v1/payroll/tax/inputs'),
+}
+
+
 def _supported_target(identity):
     method, path = identity
     return (identity in TARGETS or identity in P2_FIXED_TARGETS or identity in SIX_SETTINGS_FIXED_TARGETS
@@ -134,6 +140,10 @@ def _supported_target(identity):
                    for expected, pattern in P2_TARGET_PATTERNS + CANCELLATION_TARGET_PATTERNS + SIX_SETTINGS_TARGET_PATTERNS + NINE_SETTINGS_TARGET_PATTERNS + LEAVE_OVERTIME_TARGET_PATTERNS + PAYROLL_MANAGEMENT_TARGET_PATTERNS + DAY_PERIOD_HOLIDAY_TARGET_PATTERNS))
 
 
+def _supported_request_target(identity):
+    return _supported_target(identity) or identity in PAYROLL_TAX_FIXED_TARGETS
+
+
 def register_trusted_override(client, override):
     """仅登记此旧客户端所属夹具明确创建的函数，不扫描当前任意身份。"""
     registered = getattr(client, '_hrms_trusted_attendance_overrides', None)
@@ -144,7 +154,7 @@ def register_trusted_override(client, override):
 
 def install_trusted_attendance_requests(client, monkeypatch):
     """并发请求独立持有标记；仅接受夹具逐一明确登记的身份闭包。"""
-    from app.api import attendance_schedule, attendance_settings, payroll, rbac, rule_versions, scheduling
+    from app.api import attendance_schedule, attendance_settings, payroll, payroll_tax, rbac, rule_versions, scheduling
 
     live = {}
     registered = set()
@@ -172,16 +182,27 @@ def install_trusted_attendance_requests(client, monkeypatch):
             return None
         return await real_current_login(request, db, **kwargs)
 
+    async def dispatch_payroll_tax(request, db, **kwargs):
+        identity = (request.method.upper(), request.url.path)
+        token = request.headers.get(HEADER)
+        if (identity in PAYROLL_TAX_FIXED_TARGETS and 'session_id' not in request.cookies
+                and live.get(token) == identity
+                and any(app.dependency_overrides.get(get_current_principal) is fn for fn in registered)):
+            return None
+        return await real_current_login(request, db, **kwargs)
+
+
     monkeypatch.setattr(attendance_schedule, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(attendance_settings, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(scheduling, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(rule_versions, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(payroll, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(rbac, 'current_login', rbac_dispatch, raising=False)
+    monkeypatch.setattr(payroll_tax, 'current_login', dispatch_payroll_tax, raising=False)
 
     async def request(method, url, **kwargs):
         identity = (method.upper(), URL(str(url)).path)
-        if (not _supported_target(identity)
+        if (not _supported_request_target(identity)
                 or not any(app.dependency_overrides.get(get_current_principal) is fn for fn in registered)):
             return await original_request(method, url, **kwargs)
         token = uuid4().hex
