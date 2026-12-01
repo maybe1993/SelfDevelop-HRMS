@@ -1,0 +1,29 @@
+{
+  "api": {
+    "status": "PASS",
+    "source_revision": "966d0ffe76b4a9548c983f9ab9603c5aaf5a792a",
+    "image": "sha256:3d01491687afa6c2bb6c17fc30c71efc6a4f5f4c8654e225154073cf6816dc9e",
+    "tests_each_mode": [
+      99,
+      99
+    ],
+    "source_files": 831,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true
+  },
+  "web": {
+    "status": "PASS",
+    "total_tests": 19,
+    "completed_files": {
+      "src/test/overtime-rule-management.test.tsx": 13,
+      "src/test/compensatory-leave-portal.test.tsx": 3,
+      "src/test/personal-leave-catalog.test.tsx": 2,
+      "src/test/comp-credit-expiration-report.test.tsx": 1
+    },
+    "builder_image": "sha256:e7e2f9f213f54f89011e233c4e7dda58d87e6696caaa18b844d5099918708116",
+    "runtime_image": "sha256:385fdd1eae376b10da6c95209d5803f5bd568d65f1fa0da8c76c317d076c817d",
+    "source_files": 831,
+    "source_fingerprints_checked_before_and_after": true,
+    "five_artifacts_equal": true
+  }
+}
