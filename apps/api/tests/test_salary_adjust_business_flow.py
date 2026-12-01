@@ -104,6 +104,13 @@ async def plans(s):
     return response.json()
 
 
+async def saved_plan_rows(s):
+    async with s.factory() as db:
+        rows = await db.execute(select(AnnualPaymentPlan.__table__).where(
+            AnnualPaymentPlan.employee_id == s.eid, AnnualPaymentPlan.year == s.year))
+        return {row['id']: dict(row) for row in rows.mappings()}
+
+
 async def save_plan(s, ratios):
     original = await plans(s)
     response = await s.admin.post(f'/api/v1/hr/employees/{s.eid}/annual-payment-plans', params={'year': s.year},
@@ -144,6 +151,7 @@ async def test_salary_approval_keeps_previous_wages_and_applies_one_new_dated_pr
     original_wages = await old_wages(s)
     before = await profiles(s)
     prior_plans = await plans(s)
+    stored_before = await saved_plan_rows(s)
     source = max(before.values(), key=lambda row: (row['effective_from'], row['id']))
     data = await basis(s)
     assert data['salary_kind'] == kind
@@ -178,7 +186,14 @@ async def test_salary_approval_keeps_previous_wages_and_applies_one_new_dated_pr
         assert updated['total'] == prior_plans['total'] + 1
         assert updated['items'][0]['month_ratios'] == prior_plans['items'][0]['month_ratios'] == MONTHS
         assert updated['items'][0]['opening_balance'] == prior_plans['items'][0]['opening_balance']
-        same(updated['items'][1:], prior_plans['items'])
+        old_view, = prior_plans['items']
+        old_after, = updated['items'][1:]
+        assert old_view['salary_source_changed'] is False and old_after['salary_source_changed'] is True
+        assert updated['items'][0]['salary_source_changed'] is False
+        same(old_after, {**old_view, 'salary_source_changed': True})
+        persisted_after = await saved_plan_rows(s)
+        assert len(persisted_after) == len(stored_before) + 1
+        same({k: persisted_after[k] for k in stored_before}, stored_before)
         async with s.factory() as db:
             employee = await db.get(Employee, s.eid)
             rows = list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id == s.eid))).all())

@@ -7,7 +7,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
-from app.models.attendance import AttendanceShift, DailyAttendance, LeaveRecord, PunchRecord, ShiftSchedule
+from app.models.attendance import AttendanceChange, AttendanceShift, DailyAttendance, LeaveRecord, PunchRecord, ShiftSchedule
 from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, SalaryItem, TaxLedger
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
@@ -114,6 +114,9 @@ async def rates_case(payroll_transactions):
         yield s
     finally:
         async with s.factory() as db:
+            leave_ids = select(LeaveRecord.id).where(LeaveRecord.employee_id == s.eid)
+            await db.execute(delete(AttendanceChange).where(AttendanceChange.employee_id == s.eid,
+                                                            AttendanceChange.leave_record_id.in_(leave_ids)))
             await db.execute(delete(LeaveRecord).where(LeaveRecord.employee_id == s.eid))
             await db.execute(delete(DailyAttendance).where(DailyAttendance.employee_id == s.eid,
                                                            DailyAttendance.shift_id.in_(added)))
