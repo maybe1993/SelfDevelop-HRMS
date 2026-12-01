@@ -64,19 +64,24 @@ def test_whole_month_without_attendance_keeps_zero_real_days_and_month_salary_fa
     assert values['actual_minutes']==values['actual_days']==values['total_ot_minutes']==0
 
 
-async def set_dates(s, *, pay=date(2026,12,31), work=date(2026,11,15), factor=True):
+async def set_dates(s, *, pay=date(2026,12,31), work=date(2026,11,15), factor=True, preserve_existing=False):
     # 仅为隔离样本准备二日期；正式办理入口由同版人事模块提供。
     async with s.factory() as db:
         employee=await db.get(Employee,s.eid)
         assert hasattr(type(employee),'last_pay_date'), '此专项须与新增最后计薪日期模型同版执行'
         employee.status='left';employee.leave_date=datetime.combine(work,datetime.min.time(),timezone.utc)
         employee.last_pay_date=pay
-        for cls,column in ((DailyAttendance,DailyAttendance.work_date),(PunchRecord,PunchRecord.work_date),(ShiftSchedule,ShiftSchedule.work_date)):
-            await db.execute(delete(cls).where(cls.employee_id==s.eid,column>work))
+        if not preserve_existing:
+            for cls,column in ((DailyAttendance,DailyAttendance.work_date),(PunchRecord,PunchRecord.work_date),(ShiftSchedule,ShiftSchedule.work_date)):
+                await db.execute(delete(cls).where(cls.employee_id==s.eid,column>work))
         if factor:
             base=await db.scalar(select(SalaryItem).where(SalaryItem.scheme_id==s.schemes[0],SalaryItem.code=='BASE'))
             base.formula='base_salary * attendance_factor'
         await db.commit()
+    recalc=await s.a.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid],start_date='2026-11-01',end_date='2026-11-30'))
+    assert recalc.status_code==200,recalc.text
+    if pay < date(2026,12,1):
+        return
     # 个税资料通过原正常接口核对；不伪造已锁个税台账。
     async with s.factory() as db:
         source=await db.scalar(select(PayrollTaxInput).where(PayrollTaxInput.employee_id==s.eid,PayrollTaxInput.period=='2026-11'))
@@ -200,3 +205,106 @@ async def test_piecework_continuation_month_only_uses_actual_reviewed_quantity(p
     assert D(row['piecework_payroll_basis']['amount'])==15
     assert row['attendance_snapshot']['days']==0
     assert await originals(s)==before
+
+
+def test_pay_before_work_is_not_rejected_and_wage_fraction_stops_at_pay_day():
+    employee=person(work='2026-11-30',pay='2026-11-15')
+    assert last_pay_day(employee)==date(2026,11,15)
+    context=employment_context(employee,date(2026,11,1),date(2026,11,30))
+    assert context['work_calendar_days']==30 and context['pay_work_calendar_days']==15
+    assert context['employed_days']==15 and context['continuation_days']==0
+    actual={'attendance_factor':D(1),'employed_days':D(30),'actual_minutes':D(7200),'actual_days':D(15)}
+    fields=continue_salary_fields(actual,employee,date(2026,11,1),date(2026,11,30))
+    assert fields['attendance_factor']==D('.5000') and fields['actual_minutes']==7200
+    assert year_entitlement(employee,[profile()],2026)['concentrated_total']==D('5000')
+
+
+async def daily_rows(s):
+    async with s.factory() as db:
+        rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid).order_by(DailyAttendance.id))).all()
+        return [{c.name:getattr(row,c.name) for c in row.__table__.columns} for row in rows]
+
+
+@pytest.mark.asyncio
+async def test_reverse_dates_pay_only_through_cutoff_and_preserve_all_actual_work(payroll_transactions):
+    s=payroll_transactions
+    await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)
+    actual=await daily_rows(s)
+    assert len(actual)==30 and actual[-1]['work_date']==date(2026,11,30)
+    response=await calculate(s,'2026-11');assert response.status_code==200,response.text
+    row=await detail(s,response.json()['task_id'])
+    assert row['gross_pay']==D('50000.00')
+    assert row['attendance_snapshot']['days']==15
+    assert row['attendance_snapshot']['employment_cutoff']==dict(version=1,hire_date='2026-11-01',last_work_date='2026-11-30',last_pay_date='2026-11-15')
+    assert await daily_rows(s)==actual
+    locked=await s.a.post(f"/api/v1/payroll/tasks/{row['task_id']}/lock",json={})
+    assert locked.status_code==200,locked.text
+    assert await daily_rows(s)==actual
+
+
+@pytest.mark.asyncio
+async def test_new_dates_do_not_silently_adopt_legacy_wage_snapshot(payroll_transactions):
+    s=payroll_transactions
+    before=await detail(s,s.tids[0]);assert 'employment_cutoff' not in before['attendance_snapshot']
+    await set_dates(s,pay=date(2026,11,30),work=date(2026,11,30),preserve_existing=True)
+    locked=await s.a.post(f'/api/v1/payroll/tasks/{s.tids[0]}/lock',json={})
+    assert locked.status_code==409 and locked.json()['code']=='PAYROLL_ATTENDANCE_CHANGED'
+    assert await detail(s,s.tids[0])==before
+
+
+@pytest.mark.asyncio
+async def test_reviewed_monthly_piecework_is_not_zeroed_or_guessed_across_reverse_dates(piecework_state):
+    s=piecework_state
+    body=piece_payload(s,rows=[line('3','5')]);vid=await submit_piece(s,body)
+    approved=await approve_piece(s,vid);assert approved.status_code==200,approved.text
+    await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)
+    from app.models.piecework import PieceworkVersion,PieceworkReview
+    async with s.factory() as db:
+        source=await db.get(PieceworkVersion,vid)
+        original={c.name:getattr(source,c.name) for c in source.__table__.columns}
+        review=await db.scalar(select(PieceworkReview).where(PieceworkReview.version_id==vid))
+        reviewed={c.name:getattr(review,c.name) for c in review.__table__.columns}
+    wages=await originals(s);actual=await daily_rows(s)
+    response=await calculate(s,'2026-11')
+    assert response.status_code==409 and response.json()['code']=='PAYROLL_EMPLOYMENT_REVIEW_REQUIRED'
+    assert '月度产量无法确认' in response.json()['message']
+    assert await originals(s)==wages and await daily_rows(s)==actual
+    async with s.factory() as db:
+        source=await db.get(PieceworkVersion,vid)
+        review=await db.scalar(select(PieceworkReview).where(PieceworkReview.version_id==vid))
+        assert {c.name:getattr(source,c.name) for c in source.__table__.columns}==original
+        assert {c.name:getattr(review,c.name) for c in review.__table__.columns}==reviewed
+
+
+@pytest.mark.asyncio
+async def test_reverse_dates_keep_later_actual_overtime_for_specific_wage_review(payroll_transactions):
+    s=payroll_transactions
+    # 合成原始下班卡19:00，真实普通重算生成18:00之后的加班，不直接填写日报金额/分钟。
+    async with s.factory() as db:
+        punch=await db.scalar(select(PunchRecord).where(PunchRecord.employee_id==s.eid,
+            PunchRecord.work_date==date(2026,11,20),PunchRecord.punch_type=='punch_out'))
+        punch.punch_minute=1140
+        await db.commit()
+    await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)
+    actual=await daily_rows(s);day=next(r for r in actual if r['work_date']==date(2026,11,20))
+    assert day['workday_ot_minutes']==60
+    wages=await originals(s)
+    response=await calculate(s,'2026-11')
+    assert response.status_code==409 and response.json()['code']=='PAYROLL_EMPLOYMENT_REVIEW_REQUIRED'
+    assert '之后仍有加班' in response.json()['message']
+    assert await daily_rows(s)==actual and await originals(s)==wages
+
+
+@pytest.mark.asyncio
+async def test_reverse_hourly_scheme_does_not_discard_proven_later_work_as_zero(payroll_transactions):
+    s=payroll_transactions
+    await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)
+    async with s.factory() as db:
+        item=await db.scalar(select(SalaryItem).where(SalaryItem.scheme_id==s.schemes[0],SalaryItem.code=='BASE'))
+        item.formula='actual_minutes / 60 * hourly_rate'
+        await db.commit()
+    actual=await daily_rows(s);wages=await originals(s)
+    response=await calculate(s,'2026-11')
+    assert response.status_code==409 and response.json()['code']=='PAYROLL_EMPLOYMENT_REVIEW_REQUIRED'
+    assert '之后仍有真实出勤' in response.json()['message']
+    assert await daily_rows(s)==actual and await originals(s)==wages

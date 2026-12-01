@@ -33,7 +33,8 @@ def year_entitlement(employee, profiles, year):
     hire = employment_day(employee.hire_date)
     try: leave = last_pay_day(employee)
     except ValueError as exc: raise AnnualPaymentError(str(exc)) from None
-    if leave and leave < hire:
+    work = employment_day(employee.leave_date) if employee.leave_date else None
+    if work and work < hire:
         raise AnnualPaymentError('离职日期早于入职日期，请先核对档案')
     start = max(hire, date(year, 1, 1))
     end = min(leave, date(year, 12, 31)) + timedelta(days=1) if leave else date(year + 1, 1, 1)

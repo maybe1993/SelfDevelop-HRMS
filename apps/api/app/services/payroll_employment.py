@@ -15,9 +15,6 @@ def last_pay_day(employee):
     pay = employment_day(value)
     if not employee.hire_date or not employee.leave_date:
         raise ValueError('请先补齐入职日期和最后工作日期，再核对最后计薪日期')
-    hire, work = employment_day(employee.hire_date), employment_day(employee.leave_date)
-    if work < hire or pay < work:
-        raise ValueError('最后计薪日期不能早于最后工作日期，请先核对离职资料')
     return pay
 
 
@@ -29,11 +26,10 @@ def employment_context(employee, start, end):
     hire = employment_day(employee.hire_date) if employee.hire_date else None
     work = employment_day(employee.leave_date) if employee.leave_date else None
     pay = last_pay_day(employee)
-    if explicit_pay_end(employee) and (hire is None or work is None or work < hire or pay < work):
-        raise ValueError('最后计薪日期或最后工作日期不完整、先后不符，请先核对离职资料')
     first = max(start, hire) if hire else start
     work_end = min(end, work) if work else end
     pay_end = min(end, pay) if pay else end
+    pay_work_end = min(work_end, pay_end)
     continuation_start = max(first, work + timedelta(days=1)) if work else end + timedelta(days=1)
     continuation_days = max(0, (pay_end - continuation_start).days + 1) if explicit_pay_end(employee) else 0
     return dict(policy=POLICY, hire_date=hire.isoformat() if hire else None,
@@ -41,6 +37,7 @@ def employment_context(employee, start, end):
         start_date=start.isoformat(), end_date=end.isoformat(),
         work_start=first.isoformat(), work_end=work_end.isoformat(),
         employed_days=max(0, (pay_end-first).days+1), work_calendar_days=max(0,(work_end-first).days+1),
+        pay_work_calendar_days=max(0,(pay_work_end-first).days+1),
         continuation_start=continuation_start.isoformat() if continuation_days else None,
         continuation_end=pay_end.isoformat() if continuation_days else None,
         continuation_days=continuation_days)
@@ -51,7 +48,8 @@ def attendance_rows(employee, rows):
         return rows
     work = employment_day(employee.leave_date) if employee.leave_date else None
     hire = employment_day(employee.hire_date) if employee.hire_date else None
-    return [r for r in rows if (work is None or r.work_date <= work) and (hire is None or r.work_date >= hire)]
+    pay = last_pay_day(employee)
+    return [r for r in rows if (work is None or r.work_date <= work) and (pay is None or r.work_date <= pay) and (hire is None or r.work_date >= hire)]
 
 
 def continue_salary_fields(fields, employee, start, end):
@@ -61,13 +59,12 @@ def continue_salary_fields(fields, employee, start, end):
     context = employment_context(employee, start, end)
     calendar_days = Decimal(end.day)
     result = dict(fields, employed_days=Decimal(context['employed_days']))
-    if not context['work_calendar_days']:
+    if not context['pay_work_calendar_days']:
         # 原通用缺记录回退天数不适用于明确停止考勤后的月份。
         result['actual_days'] = Decimal(0)
-    if context['continuation_days']:
-        limit = Decimal(context['employed_days']) / calendar_days
-        extra = Decimal(context['continuation_days']) / calendar_days
-        result['attendance_factor'] = min(limit, fields['attendance_factor'] + extra).quantize(Decimal('.0001'), rounding=ROUND_HALF_UP)
+    limit = Decimal(context['employed_days']) / calendar_days
+    extra = Decimal(context['continuation_days']) / calendar_days
+    result['attendance_factor'] = min(limit, fields['attendance_factor'] + extra).quantize(Decimal('.0001'), rounding=ROUND_HALF_UP)
     return result
 
 
@@ -77,11 +74,11 @@ async def snapshot(db, employee_id, start, end):
     if not explicit_pay_end(employee):
         return await original_snapshot(db, employee_id, start, end)
     context = employment_context(employee, start, end)
-    if context['work_calendar_days']:
-        from datetime import date
-        source = await original_snapshot(db, employee_id, date.fromisoformat(context['work_start']), date.fromisoformat(context['work_end']))
-    else:
-        source = dict(version=2, digest=digest([]), days=0)
+    # 原考勤服务负责最后工作日裁剪、零日报及employment_cutoff；工资不另造空日报来源。
+    source_end = min(end, last_pay_day(employee))
+    source = await original_snapshot(db, employee_id, start, source_end)
+    if not isinstance(source.get('employment_cutoff'), dict):
+        raise ValueError('考勤依据尚未接入最后工作日期，请在同版程序中重新核对后试算工资')
     return dict(source, version=3, digest=digest(dict(attendance=source, payroll_employment=context)),
         attendance_source_digest=source['digest'], payroll_employment=context)
 
@@ -108,11 +105,72 @@ async def detail_status(db, detail, start, end):
         return str(exc)
     if current != detail.attendance_snapshot:
         return '最后工作日期、最后计薪日期或考勤已变化，请重新试算工资后再锁定'
-    if context['work_calendar_days']:
+    try:
+        await ensure_payroll_sources(db, employee, start, end, task_id=detail.task_id)
+    except ValueError as exc:
+        return str(exc)
+    if context['pay_work_calendar_days']:
         from datetime import date
-        rows, _ = await status(db, [detail.employee_id], date.fromisoformat(context['work_start']), date.fromisoformat(context['work_end']))
+        source_end = min(date.fromisoformat(context['work_end']), last_pay_day(employee))
+        rows, _ = await status(db, [detail.employee_id], date.fromisoformat(context['work_start']), source_end)
         from app.services.exempt_attendance_result import display
         unresolved = [r for r in rows if display(r)['is_missing_punch'] and getattr(r,'closing_result',None) is None]
         if unresolved:
             return f'{min(r.work_date for r in unresolved)}仍缺卡，请先补卡或在考勤锁定中核对，再重新试算工资'
     return None
+
+
+async def ensure_payroll_sources(db, employee, start, end, *, items=None, task_id=None):
+    """反序日期不能让已发生来源被整月排除；只提示需要明确的支付归属，不猜金额。"""
+    if not explicit_pay_end(employee) or not employee.leave_date:
+        return
+    pay, work = last_pay_day(employee), employment_day(employee.leave_date)
+    if pay >= work or pay >= end:
+        return
+    from sqlalchemy import select, or_
+    from app.models.attendance import AttendanceSpecial, DailyAttendance
+    from app.models.piecework import PieceworkSheet
+    from app.services.piecework import latest_version, review_of, check_version, check_review
+    period = start.strftime('%Y-%m')
+    sheet = await db.scalar(select(PieceworkSheet).where(PieceworkSheet.employee_id==employee.id, PieceworkSheet.period==period))
+    if sheet is not None:
+        version = await latest_version(db, sheet.id)
+        review = await review_of(db, version.id) if version is not None else None
+        if version is not None and review is not None and review.action=='approved':
+            check_version(version); check_review(version, review)
+            if version.amount > 0:
+                if pay < start:
+                    raise ValueError(f'{period}已有审核通过的计件金额，但该月份晚于最后计薪日期；请核对这笔已发生收入如何处理，本次未按0忽略，也未自动移到其他月份，原记录保留')
+                raise ValueError(f'{period}已有审核通过的计件金额，但最后计薪日期早于最后工作日期，月度产量无法确认属于截止日前还是之后；请核对计件明细及对应工资处理，本次未采用，原记录保留')
+    first = max(start, pay+timedelta(days=1))
+    special = await db.scalar(select(AttendanceSpecial.id).where(AttendanceSpecial.employee_id==employee.id,
+        AttendanceSpecial.special_type=='overtime', AttendanceSpecial.status=='approved',
+        AttendanceSpecial.start_date.between(first,end)).limit(1))
+    minutes = await db.scalar(select(DailyAttendance.id).where(DailyAttendance.employee_id==employee.id,
+        DailyAttendance.work_date.between(first,end),or_(DailyAttendance.workday_ot_minutes>0,
+        DailyAttendance.restday_ot_minutes>0,DailyAttendance.holiday_ot_minutes>0)).limit(1))
+    if special is not None or minutes is not None:
+        raise ValueError('最后计薪日期之后仍有加班记录或加班结果，请核对相应工资处理；本次未采用，原考勤和加班记录保留')
+    if items is None and task_id is not None:
+        from app.models.payroll import SalaryItem, PayrollTask
+        items = (await db.scalars(select(SalaryItem).join(PayrollTask, PayrollTask.scheme_id==SalaryItem.scheme_id)
+            .where(PayrollTask.id==task_id))).all()
+    if items is not None:
+        from app.services.payroll_calc import collect_references
+        from app.services.expr import ExpressionError
+        try:
+            refs = {item.code:set(collect_references(item.formula)) for item in items}
+        except ExpressionError:
+            raise ValueError('工资公式尚需核对，无法确认最后计薪日期之后的实际工时如何处理，请核对原方案') from None
+        for _ in items:
+            for code, used in refs.items():
+                refs[code] = used.union(*(refs.get(name,set()) for name in used))
+        actual_based = any(item.item_type=='income' and refs[item.code]&{'actual_minutes','actual_days'} for item in items)
+        if actual_based:
+            later_rows = (await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==employee.id,
+                DailyAttendance.work_date.between(first,end)))).all()
+            from app.services.exempt_attendance_result import display, invalid
+            if any(invalid(row) for row in later_rows):
+                raise ValueError('最后计薪日期之后的出勤依据尚需核对，请先核对这段实际工作和对应工资，本次未按0忽略')
+            if any(display(row)['actual_minutes'] > 0 for row in later_rows):
+                raise ValueError('工资方案按实际工时或天数计薪，但最后计薪日期之后仍有真实出勤；请核对这段工资如何处理，本次未按0忽略，原考勤保留')

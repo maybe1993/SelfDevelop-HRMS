@@ -18,7 +18,7 @@ from datetime import date, datetime, timezone
 from dataclasses import replace
 from decimal import Decimal
 from app.core.employment_dates import employment_day
-from app.services.payroll_employment import last_pay_day, explicit_pay_end, employment_context, attendance_rows as payroll_attendance_rows, continue_salary_fields
+from app.services.payroll_employment import last_pay_day, explicit_pay_end, employment_context, attendance_rows as payroll_attendance_rows, continue_salary_fields, ensure_payroll_sources
 from app.services.annual_payment_projection import AnnualPaymentError
 from app.services.annual_payroll import explanation as annual_explanation
 
@@ -706,9 +706,12 @@ async def calculate(
     if uncertain:
         raise NotFound(f"以下员工的任职日期不完整，请先补齐入职、离职日期再试算：{uncertain}")
     try:
+        for employee in candidates:
+            await ensure_payroll_sources(db,employee,start,end)
         employees = [e for e in candidates if employment_day(e.hire_date) <= end and (last_pay_day(e) is None or last_pay_day(e) >= start)]
     except ValueError as exc:
-        raise NotFound(str(exc)) from None
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_EMPLOYMENT_REVIEW_REQUIRED',str(exc),409) from None
     if payload.employee_ids is not None and len(employees) != len(candidates):
         raise NotFound("所选员工的任职日期与工资期间不符，本次未覆盖工资，请核对员工和月份")
     await access.require_ids(db, [e.id for e in employees], "员工不存在或无权处理本次试算")
@@ -761,6 +764,12 @@ async def calculate(
         await current_login(request,db,lock=True)
     access=await employee_access(db,principal)
     await access.require_ids(db,[e.id for e in employees])
+    try:
+        for employee in employees:
+            await ensure_payroll_sources(db,employee,start,end,items=calc_items)
+    except ValueError as exc:
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_EMPLOYMENT_REVIEW_REQUIRED',str(exc),409) from None
     task = (
         await db.execute(select(PayrollTask).where(PayrollTask.idempotency_key == key))
     ).scalar_one_or_none()
@@ -911,7 +920,7 @@ async def calculate(
             profile=prof,
             attendance=agg,
             period=payload.period,
-            employed_days=employment_context(emp,start,end)['work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp, start, end),
+            employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp, start, end),
         )
         fields = continue_salary_fields(fields, emp, start, end)
         piecework_basis = piecework_bases.get(emp.id)
@@ -947,7 +956,7 @@ async def calculate(
                 absent_minutes=0,absent_days=Decimal(agg.absent_days)-agg.confirmed_absent_days,
                 confirmed_absent_days=Decimal(0))
             restored_fields=build_payroll_fields(profile=prof,attendance=restored_attendance,
-                period=payload.period,employed_days=employment_context(emp,start,end)['work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),
+                period=payload.period,employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),
                 si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
             restored_fields = continue_salary_fields(restored_fields,emp,start,end)
             restored_fields['piecework_pay'] = fields['piecework_pay']
@@ -958,7 +967,7 @@ async def calculate(
                 normal_attendance=replace(agg,actual_minutes=min(agg.standard_minutes,agg.actual_minutes+extra),
                     absent_minutes=0,absent_days=Decimal(0),confirmed_absent_days=Decimal(0),leave_minutes=0,late_minutes=0,early_leave_minutes=0)
                 normal_fields=build_payroll_fields(profile=prof,attendance=normal_attendance,period=payload.period,
-                    employed_days=employment_context(emp,start,end)['work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
+                    employed_days=employment_context(emp,start,end)['pay_work_calendar_days'] if explicit_pay_end(emp) else _employed_days_in_period(emp,start,end),si_employee=fields['si_employee'],hf_employee=fields['hf_employee'])
                 normal_fields = continue_salary_fields(normal_fields,emp,start,end)
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
