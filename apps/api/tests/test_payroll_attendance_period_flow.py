@@ -52,7 +52,12 @@ async def period_case(payroll_transactions):
         period_id = period.id
         db.add(SalaryItem(scheme_id=s.schemes[0], code='OT', name='工作日加班费',
                           formula='workday_ot_pay', item_type='income'))
-        shift = await db.scalar(select(ShiftSchedule.shift_id).where(ShiftSchedule.employee_id == s.eid).limit(1))
+        shift = await db.scalar(select(ShiftSchedule.shift_id).where(
+            ShiftSchedule.employee_id == s.eid, ShiftSchedule.work_date == date(2026, 11, 2)))
+        original_work = await db.get(AttendanceShift, shift)
+        assert original_work.shift_kind == 'fixed' and shift != rest_id
+        assert (original_work.start_minute, original_work.end_minute, original_work.break_start_minute,
+                original_work.break_end_minute) == (540, 1080, 720, 780)
         for i in range(6):
             day = date(2026, 10, 26) + timedelta(days=i)
             db.add(ShiftSchedule(employee_id=s.eid, work_date=day, shift_id=shift))
@@ -71,6 +76,12 @@ async def period_case(payroll_transactions):
         response = await s.a.post(ROOT + '/attendance/calculate', json={
             'employee_ids': [s.eid], 'start_date': '2026-10-26', 'end_date': '2026-11-30'})
         assert response.status_code == 200, response.text
+        async with s.factory() as db:
+            rows = dict((await db.execute(select(DailyAttendance.work_date, DailyAttendance.standard_minutes)
+                        .where(DailyAttendance.employee_id == s.eid))).all())
+        first = date(2026, 10, 26)
+        assert rows == {first + timedelta(days=n): (0 if first + timedelta(days=n) in
+                        {date(2026, 11, 27), date(2026, 11, 28)} else 480) for n in range(36)}
         yield s, period_id
     finally:
         async with s.factory() as db:
@@ -186,3 +197,26 @@ async def test_missing_punch_follows_its_attendance_window_at_lock(period_case):
     denied = await lock(s, s.tids[0])
     assert denied.status_code == 409 and '2026-10-26' in denied.text
     assert await amounts(s, s.tids[0]) == before
+
+
+@pytest.mark.asyncio
+async def test_six_explicit_rest_days_change_weight_to_fifteen_and_ten(period_case):
+    """独立对照：六天改为排休，保留另二十五个排班工作日和原月薪档案。"""
+    s, pid = period_case
+    async with s.factory() as db:
+        rest_id = await db.scalar(select(ShiftSchedule.shift_id).where(
+            ShiftSchedule.employee_id == s.eid, ShiftSchedule.work_date == date(2026, 11, 27)))
+    first = date(2026, 10, 26)
+    result = await s.a.post(ROOT + '/attendance/schedule/assign', json={'items': [
+        {'employee_id': s.eid, 'work_date': (first + timedelta(days=i)).isoformat(), 'shift_id': rest_id}
+        for i in range(6)]})
+    assert result.status_code == 200, result.text
+    recalc = await s.a.post(ROOT + '/attendance/calculate', json={
+        'employee_ids': [s.eid], 'start_date': str(first), 'end_date': '2026-10-31'})
+    assert recalc.status_code == 200, recalc.text
+    assert (await assign(s, pid, NOV, '2026-10-26', '2026-11-25')).status_code == 200
+    response = await trial(s, NOV)
+    assert response.status_code == 200, response.text
+    result = await amounts(s, s.tids[0])
+    assert [row['workdays'] for row in result['rates']['segments']] == [15, 10]
+    assert result['lines']['BASE'] == Decimal('12180.00')
