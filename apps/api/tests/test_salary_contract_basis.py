@@ -8,6 +8,7 @@ import pytest_asyncio
 from sqlalchemy import delete, select
 
 from app.models.hr import Contract, SalaryProfile
+from app.models.contract_effect import ContractManualChange
 from app.models.salary_contract_basis import SalaryContractBasis
 from app.services.salary_contract_basis import disputed_profile_ids
 from tests.rbac_client import patch_role
@@ -46,6 +47,8 @@ async def sample(salary_state):
     finally:
         async with s.factory() as db:
             await clear(db,s.eid)
+            contract_ids=select(Contract.id).where(Contract.employee_id.in_([s.eid,s.other_eid]))
+            await db.execute(delete(ContractManualChange).where(ContractManualChange.contract_id.in_(contract_ids)))
             await db.execute(delete(Contract).where(Contract.employee_id.in_([s.eid,s.other_eid])))
             await db.commit()
 
