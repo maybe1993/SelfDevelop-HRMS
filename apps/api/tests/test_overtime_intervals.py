@@ -56,7 +56,10 @@ async def approved(basis,request):
  from app.api.deps import get_current_principal
  from app.services.permissions import Principal
  user=User(username='interval-'+str(uuid4()),employee_id=s.eid,password_hash='unused',status='active');s.db.add(user);await s.db.flush();uid=user.id
- app.dependency_overrides[get_current_principal]=lambda:Principal(uid,'isolated',s.eid,frozenset({'portal:access'}),is_super=True,scopes=(('company',frozenset()),))
+ override=lambda:Principal(uid,'isolated',s.eid,frozenset({'portal:access'}),is_super=True,scopes=(('company',frozenset()),))
+ app.dependency_overrides[get_current_principal]=override
+ from tests.trusted_attendance_client import register_trusted_override
+ register_trusted_override(s.client,override)
  t=FlowTemplate(business_type='overtime',name='审批交集隔离',status='published');s.db.add(t);await s.db.flush()
  v=FlowTemplateVersion(template_id=t.id,version=1,definition={'nodes':[{'id':'review','type':'approval','approver_rule':{'type':'specified_user','user_ids':[uid]}},{'id':'end','type':'end'}],'config':{'auto_pass_same_person':False}},variables=[]);s.db.add(v);await s.db.flush();t.current_version_id=v.id
  for r in (await s.db.execute(select(AttendanceSpecial).where(AttendanceSpecial.employee_id==s.eid))).scalars():r.status='cancelled'

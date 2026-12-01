@@ -38,6 +38,9 @@ async def test_manual_cancel_retains_restore_and_readonly_has_no_actions(complet
     app.dependency_overrides[get_current_principal]=lambda:Principal(actor,'read-only',eid,frozenset({'leave:read'}),scopes=(('self',frozenset()),))
     assert (await listed(s,rid))['allowed_actions']==[]
     assert (await s.client.patch(f'/api/v1/attendance/leaves/{rid}',json={'status':'approved'})).status_code==403
-    app.dependency_overrides[get_current_principal]=lambda:Principal(actor,'manager',eid,frozenset(),is_super=True,scopes=(('company',frozenset()),))
+    manager_override=lambda:Principal(actor,'manager',eid,frozenset(),is_super=True,scopes=(('company',frozenset()),))
+    app.dependency_overrides[get_current_principal]=manager_override
+    from tests.trusted_attendance_client import register_trusted_override
+    register_trusted_override(s.client,manager_override)
     assert (await s.client.patch(f'/api/v1/attendance/leaves/{rid}',json={'status':'approved'})).status_code==200
     assert (await listed(s,rid))['allowed_actions']==['cancelled']
