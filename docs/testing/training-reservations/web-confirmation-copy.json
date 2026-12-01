@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "ORIGINAL_DOCUMENT_UI_AND_AUTHORIZED_REQUESTS",
+  "candidate": "parallel-payroll-web-5c3ff05-20261201-r46",
+  "completed_files": {
+    "src/test/payroll-source-documents.test.tsx": 17,
+    "src/test/training-approval.test.tsx": 8,
+    "src/test/role-system.test.tsx": 33,
+    "src/test/portal-request-pages.test.tsx": 10,
+    "src/test/payroll-documents-transport.test.ts": 4,
+    "src/test/request-id.test.ts": 1
+  },
+  "total_tests": 73,
+  "builder_image": "sha256:947fcf621bc6019772acd8c17231b0d558a4529cb2806e7389b7d027a76c920a",
+  "runtime_image": "sha256:ba4c076fea57c7703b7bf0076692fd7bd2580885b5c86aac37590f24c38701a5",
+  "assets": {
+    "assets/antd-DdsxNeoN.js": "73fcee236c62839d27112538d0df85729fac8bfa20fb4f29672944c05c9e22f1",
+    "assets/index-BKIkkn2A.js": "623449f72619e7d8ecd55fe02cfd2622277f08aad35f9b86c820da530452122b",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "1956660d6a4f352243d1f6ac3da159a89dc45f10b49600421dda7f96594277a2"
+  },
+  "source_files": 728,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "not_full_regression": true
+}

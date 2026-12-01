@@ -296,3 +296,9 @@ R18 的 5 项失败和 45 项准备错误经修正后，R21 在服务器两种�
 实操库新备份的临时副本已从 0055 升到 0061。原有 109 张表和 1054 条记录保留，旧培训计划继续直接报名，12 张新增表均为空。[实操库副本核对](../testing/training-reservations/upgrade-copy/verification.json)
 
 两名员工同时申请最后一个培训名额时只有一人预留成功，驳回或撤回后另一人可申请，批准只产生一条正式报名。两种服务器设置各通过 12 项。 [两名员工实际办理的检查记录](../testing/training-reservations/concurrent-verification.json)
+
+三名员工跨月重算：甲、乙分别锁定不同日期，第一遍只重算丙；填写原因、只解锁甲后，第二遍重算甲和丙。乙两天经手工调整的结果、锁定记录和原工资税费均保持。两种服务器设置分别通过这项检查。 [结果](../testing/attendance-cross-period/selective-unlock/server-verification.json)
+
+同版完整候选 `parallel-integrated-bc53b55-20261201-r48` 的 731 份来源已到服务器。首次启动时服务器提示已有完整检查运行。已安排等前一份结束后再启动，候选的正式检查记录产生后才更新为运行中。
+
+培训报名在两种服务器设置各通过 35 项，包含普通员工申请、指定审批人批准、驳回、撤回、终止、重提、多人会签、员工回看正式报名，以及两人同时申请最后一个名额。旧成绩和原工资税费保持。 同版完整检查已将尚未开始的 R48 更换为修正测试后的 R49，保留首次排队及更换原因，正在运行的上一版继续。[实际办理结果](../testing/training-reservations/lifecycle-verification.json)
