@@ -4,6 +4,7 @@ export interface NativeWageItem { item_id: number; name: string; amount: string;
 export interface NativeAdjustment { id: number; adjust_type_label: string; amount: string; tax_effect: string; status_label: string }
 export interface NativeAdoption { record_id: number; period: string | null; concentrated_amount: string | null; snapshot_matches: boolean; message: string }
 export interface NativeWage {
+  can_select_for_opening?: boolean; can_confirm_no_annual_income?: boolean; annual_item_candidate_ids?: number[]
   detail_id: number; task_id: number; period: string; status_label: string; gross_pay: string; net_pay: string
   original_tax: { income_tax: string; si_employee: string; hf_employee: string }; native_snapshot_digest: string
   items: NativeWageItem[]; adjustments: NativeAdjustment[]; annual_adoptions: NativeAdoption[]

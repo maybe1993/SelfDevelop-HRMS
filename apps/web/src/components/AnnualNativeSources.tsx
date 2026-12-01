@@ -5,7 +5,7 @@ import { loadNativeSources, sourceMoney, sourceMonth, type NativeSources, type N
 import { useRoleAccess } from './RoleAccess'
 import { ErrorState } from './States'
 
-function OriginalItems({ wage }: { wage: NativeWage }) {
+export function OriginalItems({ wage }: { wage: NativeWage }) {
   return <Space direction="vertical" style={{ width: '100%' }}>
     {wage.issues.map(issue => <Alert key={issue.code} type="warning" showIcon message={issue.message} />)}
     <Typography.Text>{wage.message}</Typography.Text>
