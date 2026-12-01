@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "OVERTIME_COMPENSATION_RULE_AND_EXPIRY_VIEWS",
+  "candidate": "parallel-payroll-web-7fd50f1-20261201-overtime-expiry-r2",
+  "completed_files": {
+    "src/test/overtime-rule-management.test.tsx": 13,
+    "src/test/schedule-write-permission.test.tsx": 24,
+    "src/test/compensatory-leave-portal.test.tsx": 3
+  },
+  "total_tests": 40,
+  "builder_image": "sha256:0fe5d0b7855bfe819a8b5235853f6b4a73790f9664017a592a83161063a1357f",
+  "runtime_image": "sha256:5011672985b4dfa4de1716450c38141832bc22973545b5ea08334b920d0e7ab9",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-ChULWr4-.js": "74408e5d296841261c286968c24e9e775d4eb98c18ef520770f3b685988d2683",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "54dab4e5472c313a45fefd7f72aae8fc3f325c0051e73ab6a9ec9d849daf16be"
+  },
+  "source_files": 820,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

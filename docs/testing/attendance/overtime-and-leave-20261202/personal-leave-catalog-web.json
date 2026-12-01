@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "PERSONAL_LEAVE_AND_COMPENSATORY_CATALOG",
+  "candidate": "parallel-payroll-web-f27a9df-20261201-leave-catalog-r1",
+  "completed_files": {
+    "src/test/compensatory-leave-portal.test.tsx": 3,
+    "src/test/personal-leave-catalog.test.tsx": 2
+  },
+  "total_tests": 5,
+  "builder_image": "sha256:42cca7b879ccd0be61d04a74d29ff22497beaa838af388f90179ae4cd754aa4a",
+  "runtime_image": "sha256:a38dc0f9677a6bd72e8804c49ac16d44a1d29fd0008a6699358e59c0c080a9d1",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-wP5jFbpY.js": "1f4e14a95f6b57cffd70ed78cd7a6244d66c5f0a25e2623e157341fcc5f56321",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "7d1ae6669592ab179f7a19135c2c2e4224709885278d53b0f92449417b72069d"
+  },
+  "source_files": 829,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

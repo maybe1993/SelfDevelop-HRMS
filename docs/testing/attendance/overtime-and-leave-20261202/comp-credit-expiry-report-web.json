@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "COMP_LEAVE_HR_ANNUAL_CREDIT_EXPIRY_DISPLAY",
+  "candidate": "parallel-payroll-web-53a022e-20261201-comp-credit-history-r1",
+  "completed_files": {
+    "src/test/comp-credit-expiration-report.test.tsx": 1
+  },
+  "total_tests": 1,
+  "builder_image": "sha256:e7e2f9f213f54f89011e233c4e7dda58d87e6696caaa18b844d5099918708116",
+  "runtime_image": "sha256:4539dd7742e866be939d42bb179085f587de94496673bde58d532ca4b5800d4d",
+  "assets": {
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-D0g7DXiT.js": "c2da53ba238f06b41757c8b4df506d856da9d74744a389890f6c9528b6c7f263",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "c7a662f81e70282b1592c1857853bd4714817c5a6fa56d35764b73a9e5473e0f"
+  },
+  "source_files": 830,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
