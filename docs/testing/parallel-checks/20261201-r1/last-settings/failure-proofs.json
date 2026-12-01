@@ -1,0 +1,151 @@
+{
+  "status": "REPRODUCED",
+  "scope": "LAST_NINE_SETTINGS_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 9,
+  "authorization_failures": 17,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "update_alert",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_makeup",
+      "stage": "sources",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_period",
+      "stage": "sources",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_exempt",
+      "stage": "unique_target",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "update_compliance",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "update_comprehensive",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "enable_comprehensive",
+      "stage": "target",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_outing",
+      "stage": "sources",
+      "change": "permission",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "update_outing",
+      "stage": "sources",
+      "change": "permission",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_makeup",
+      "stage": "sources",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_period",
+      "stage": "sources",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_exempt",
+      "stage": "unique_target",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "update_compliance",
+      "stage": "target",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "update_comprehensive",
+      "stage": "target",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "enable_comprehensive",
+      "stage": "target",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "create_outing",
+      "stage": "sources",
+      "change": "scope",
+      "status": 201,
+      "original_records_unchanged": false
+    },
+    {
+      "proof": "LAST_NINE_SETTINGS_DATABASE_WAIT",
+      "operation": "update_outing",
+      "stage": "sources",
+      "change": "scope",
+      "status": 200,
+      "original_records_unchanged": false
+    }
+  ],
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true,
+  "log_sha256": "1d872082623e767019ef7e41b4b3bd4d69e14165e0791c7e3cce813b37792484"
+}

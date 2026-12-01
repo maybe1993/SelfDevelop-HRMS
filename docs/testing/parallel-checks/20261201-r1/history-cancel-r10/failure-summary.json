@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "SANITIZED_TARGETED_FAILURE_SUMMARY_ONLY",
+  "exit": 1,
+  "passed": [
+    "133"
+  ],
+  "failed": [],
+  "errors": [
+    "2"
+  ],
+  "failure_cases": [],
+  "error_cases": [
+    "tests/test_left_employee_calendar_boundaries.py::test_whole_month_only_recalculates_actual_employment_days_and_preserves_locked_person",
+    "tests/test_left_employee_calendar_boundaries.py::test_missing_in_service_schedule_refuses_all_other_unlocked_changes"
+  ],
+  "error_types": [],
+  "log_sha256": "e87a397d78dc219b4b13b905000508b8f29cc15fd5a470bd9bc33eb81fdadde2",
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "no_raw_log_exported": true
+}
