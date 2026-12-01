@@ -263,3 +263,14 @@ async def test_partial_historical_credit_record_requires_reconciliation_before_w
     assert (await wage(case)).status_code != 200
     assert (await lock(case)).status_code == 409
     assert await statement(case) == before
+
+def test_legacy_or_incomplete_locked_salary_keeps_unproven_days_for_review():
+    from app.services.payroll_overtime_compensation import _locked_choice
+    old = {'segments':[dict(workday_ot=120, restday_ot=0, holiday_ot=0)]}
+    assert _locked_choice(old, day(2)) == ('unknown',None)
+    assert _locked_choice({'segments':[dict(workday_ot=0, restday_ot=0, holiday_ot=0)]},day(2)) == ('none',0)
+    damaged = dict(old,overtime_days=[])
+    assert _locked_choice(damaged,day(2)) == ('unknown',None)
+    actual = dict(old,overtime_days=[dict(day=day(2).isoformat(),scene='workday',pay_mode='ot_pay',effective_minutes=120)])
+    assert _locked_choice(actual,day(2)) == ('ot_pay',120)
+    assert _locked_choice(actual,day(16)) == ('none',0)

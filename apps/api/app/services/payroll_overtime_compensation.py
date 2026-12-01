@@ -1,4 +1,5 @@
 """工资采用已生效的逐日加班补偿；原考勤分钟继续用于考勤统计。"""
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
@@ -136,6 +137,21 @@ def _locked_choice(basis, day):
     complete = 'overtime_days' in basis
     entries = basis.get('overtime_days' if complete else 'overtime_compensation', [])
     if not isinstance(entries, list) or any(not isinstance(item, dict) for item in entries):
+        return 'unknown', None
+    try:
+        for entry in entries:
+            source_day = date.fromisoformat(entry['day'])
+            if (source_day.strftime('%Y-%m') != day.strftime('%Y-%m') or entry.get('scene') not in SCENES
+                    or entry.get('pay_mode') not in ('ot_pay', 'compensatory')
+                    or type(entry.get('effective_minutes')) is not int or not 0 <= entry['effective_minutes'] <= 1440):
+                return 'unknown', None
+        if complete:
+            for scene in SCENES:
+                paid = sum(entry['effective_minutes'] for entry in entries
+                           if entry['scene'] == scene and entry['pay_mode'] == 'ot_pay')
+                if paid != sum(segment[scene+'_ot'] for segment in basis['segments']):
+                    return 'unknown', None
+    except (TypeError, KeyError, ValueError):
         return 'unknown', None
     today = [entry for entry in entries if entry.get('day') == day.isoformat()]
     if today:
