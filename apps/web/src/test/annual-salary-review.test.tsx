@@ -78,6 +78,6 @@ it.each([
   render(page(who(visible), status)); await open()
   fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
   await screen.findByText(visible ? '年度发放与待扣款说明' : '年度金额和扣回说明已隐藏。')
-  if (expected) expect(screen.getByText(expected)).toBeVisible()
+  if (expected) await waitFor(() => expect(screen.getByText(expected)).toBeVisible())
   if (!visible || status === 'locked') expect(screen.queryByText(reason)).not.toBeInTheDocument()
 })
