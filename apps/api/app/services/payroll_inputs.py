@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from app.services.payroll_overtime_compensation import compensation
 from app.services.payroll_insurance import (
     PayrollBasisError, Workload, daily_rate, hourly_rate, overtime_pay,
     proration_factor,
@@ -79,9 +80,11 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
             return processed[key] if processed is not None else getattr(r,key)
         agg.days_with_record += 1
         agg.actual_minutes += int(value('actual_minutes') or 0)
-        agg.workday_ot_minutes += int(r.workday_ot_minutes or 0)
-        agg.restday_ot_minutes += int(r.restday_ot_minutes or 0)
-        agg.holiday_ot_minutes += int(r.holiday_ot_minutes or 0)
+        choice = compensation(r)
+        if choice is None or choice['pay_mode'] == 'ot_pay':
+            agg.workday_ot_minutes += int(r.workday_ot_minutes or 0)
+            agg.restday_ot_minutes += int(r.restday_ot_minutes or 0)
+            agg.holiday_ot_minutes += int(r.holiday_ot_minutes or 0)
         agg.late_minutes += int(value('late_minutes') or 0)
         agg.early_leave_minutes += int(value('early_leave_minutes') or 0)
         agg.leave_minutes += int(value('leave_minutes') or 0)

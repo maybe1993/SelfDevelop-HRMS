@@ -303,8 +303,11 @@ async def validate(db,task,detail):
         fields={k:Decimal(v) for k,v in source['fields'].items()}
         restored={k:Decimal(v) for k,v in source['restored_absence'].items()}
         all_fields={k:Decimal(v) for k,v in source['restored_all'].items()}
-        current,rebuilt,absence,tax_snapshot=await perform(db,employee,task.period,items,fields_for(fields,ctx),
-            fields_for(restored,ctx),fields_for(all_fields,ctx),detail.attendance_snapshot,ctx)
+        inputs = [fields_for(value,ctx) for value in (fields,restored,all_fields)]
+        if (detail.salary_rate_basis or {}).get('overtime_compensation'):
+            from app.services.payroll_rate_segments import apply_segments
+            inputs = [apply_segments(value,detail.salary_rate_basis) for value in inputs]
+        current,rebuilt,absence,tax_snapshot=await perform(db,employee,task.period,items,*inputs,detail.attendance_snapshot,ctx)
         if rebuilt!=proof or absence!=detail.absence_payroll_basis or tax_snapshot!=detail.tax_snapshot:raise ValueError()
         for key in ['gross_pay','si_employee','hf_employee','taxable_income','tax','net_pay']:
             if getattr(detail,key)!=getattr(current,key):raise ValueError()

@@ -858,6 +858,13 @@ async def calculate(
         )
 
     attendance_snapshots = {emp.id: await checked_snapshot(db, emp.id, start, end) for emp in employees}
+    from app.services.payroll_overtime_compensation import check_records as check_overtime_records
+    from app.services.payroll_insurance import PayrollBasisError
+    try:
+        await check_overtime_records(db, [row for employee in employees for row in att_map[employee.id]])
+    except PayrollBasisError as exc:
+        raise NotFound(str(exc)) from exc
+
 
     from app.services.payroll_calc import piecework_item
     from app.services.piecework import approved_basis, PieceworkError
@@ -908,10 +915,10 @@ async def calculate(
         contribution_fields = payroll_amounts(contribution)
         fields.update(contribution_fields)
         annual_ctx=annual_contexts[emp.id]
-        from app.services.payroll_rate_segments import apply_segments, disputed_basis, salary_basis
-        from app.services.payroll_insurance import PayrollBasisError
+        from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, salary_basis, used_overtime_rates
         try:
             rate_basis = salary_basis(emp,histories[emp.id],att_map.get(emp.id, []),start,end)
+            check_formula_rates(emp, used_overtime_rates(rate_basis), calc_items)
             if await disputed_basis(db,emp.id,rate_basis):
                 raise PayrollBasisError('本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。')
             fields = apply_segments(fields_for(fields,annual_ctx), rate_basis)
