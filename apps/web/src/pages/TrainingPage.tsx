@@ -801,7 +801,7 @@ function TrainingContent() {
               columns={courseColumns}
               dataSource={courses}
               pagination={false}
-              locale={{ emptyText: '还没有课程——点「新建课程」开始' }}
+              locale={{ emptyText: '暂无课程' }}
             />
           </Card>
           <Card title={`培训计划（${plans.length}）`}>
@@ -811,7 +811,7 @@ function TrainingContent() {
               columns={planColumns}
               dataSource={plans}
               pagination={false}
-              locale={{ emptyText: '还没有培训计划——点「排培训计划」为已发布课程安排一次培训' }}
+              locale={{ emptyText: '暂无培训计划' }}
             />
           </Card>
         </>
@@ -837,7 +837,7 @@ function TrainingContent() {
             size="small"
             pagination={{ pageSize: 20 }}
             dataSource={papers}
-            locale={{ emptyText: '还没有试卷——点「新建固定试卷」自选题目，或用「随机组卷」按配额生成' }}
+            locale={{ emptyText: '暂无试卷' }}
             columns={[
               { title: '编号', dataIndex: 'id', width: 60 },
               { title: '试卷标题', dataIndex: 'title', width: 200 },
