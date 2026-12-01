@@ -58,7 +58,7 @@ export default function AnnualNativeSources({ employee }: { employee: number }) 
       <Button disabled={loading} onClick={() => { setResult(undefined); setReload(value => value + 1) }}>重新读取原工资</Button>
     </Space>
     {loading && <p role="status">正在读取原工资，请稍候…</p>}
-    {error && <ErrorState error={error} onRetry={() => { setResult(undefined); setReload(value => value + 1) }} />}
+    {error != null && <ErrorState error={error} onRetry={() => { setResult(undefined); setReload(value => value + 1) }} />}
     {data && <Space direction="vertical" style={{ width: '100%' }} size="middle">
       <Typography.Text>接续至{sourceMonth(data.opening.through_period)}，期初已发年度款{sourceMoney(data.opening.paid_annual)}元。</Typography.Text>
       <Alert type={data.status === 'NEEDS_REVIEW' ? 'warning' : 'info'} showIcon message={data.message} />
