@@ -1,0 +1,54 @@
+{
+  "status": "PASS",
+  "scope": "ALL_24_SETTINGS_WRITE_ACCESS_REAL_ROLE_WAITS_AND_EMPLOYMENT_TARGETED_ONLY",
+  "candidate": "parallel-settings-all-012033a-20261201-r12",
+  "image": "sha256:76da659979897cb57cc349e3f3dfbe2973f9a6d2bdcd2ef8a92d440d167e245f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    223,
+    223
+  ],
+  "files": [
+    "test_trusted_attendance_client.py",
+    "test_trusted_attendance_p2_client.py",
+    "test_trusted_attendance_cancellations.py",
+    "test_trusted_attendance_six_settings.py",
+    "test_trusted_attendance_nine_settings.py",
+    "test_trusted_attendance_four_settings.py",
+    "test_attendance_settings_shift_waiting_access.py",
+    "test_remaining_attendance_settings_waiting_access.py",
+    "test_last_thirteen_settings_waiting_access.py",
+    "test_last_four_settings_maintenance_waiting_access.py",
+    "test_last_thirteen_settings_roles.py",
+    "test_attendance_waiting_access.py",
+    "test_attendance_cancellation_waiting_access.py",
+    "test_training_actor_department_waiting_access.py",
+    "test_left_employee_historical_recalculation.py",
+    "test_left_employee_calendar_boundaries.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 627,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": true,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "log_sha256": "cda1529dca6e6fca4de781bde49a822d365260da99b020def0194429a059f7eb"
+}

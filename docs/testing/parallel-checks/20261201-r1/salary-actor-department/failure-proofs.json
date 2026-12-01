@@ -1,0 +1,36 @@
+{
+  "status": "REPRODUCED",
+  "scope": "SALARY_ACTOR_DEPARTMENT_SANITIZED_FAILURE_PROOFS_ONLY",
+  "normal_controls_passed": 2,
+  "authorization_failures": 2,
+  "setup_errors": 0,
+  "proofs": [
+    {
+      "proof": "SALARY_CURRENT_ACTOR_DEPARTMENT",
+      "operation": "profile",
+      "change": "transfer_actor",
+      "status": 200,
+      "original_cookie_still_valid": true,
+      "session_version_unchanged": true,
+      "actor_binding_unchanged": true,
+      "fresh_request_target_status": 404,
+      "fresh_request_new_department_status": 200,
+      "salary_and_plans_unchanged": false
+    },
+    {
+      "proof": "SALARY_CURRENT_ACTOR_DEPARTMENT",
+      "operation": "annual_plan",
+      "change": "transfer_actor",
+      "status": 201,
+      "original_cookie_still_valid": true,
+      "session_version_unchanged": true,
+      "actor_binding_unchanged": true,
+      "fresh_request_target_status": 404,
+      "fresh_request_new_department_status": 200,
+      "salary_and_plans_unchanged": false
+    }
+  ],
+  "log_sha256": "1fdb32bccf81d9df493f8920d3570eef2c9a6ccdb78db84f2b60617ad65c7ad3",
+  "original_source_unchanged": true,
+  "no_raw_log_or_personal_data_exported": true
+}
