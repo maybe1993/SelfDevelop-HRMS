@@ -21,9 +21,10 @@ def validate_leave_policy(detail, lt, has_quota, submitted_date):
             raise CompletionError('该假别已停用或属于排班公休，不能生成请假记录')
         if lt.require_proof or lt.gender_limit != 'none':
             raise CompletionError('该假别需要额外规则核对，自动生效功能尚未完成；本次审批未保存')
-        if lt.special_kind != 'compensatory' and (lt.min_unit == 'day' or not lt.allow_half_day) and (days != days.to_integral_value()):
+        use_legacy_step = lt.special_kind != 'compensatory' and getattr(lt, 'balance_step', None) is None
+        if use_legacy_step and (lt.min_unit == 'day' or not lt.allow_half_day) and (days != days.to_integral_value()):
             raise CompletionError('该假别要求按整天请假，请修改起止时间和天数后重提')
-        if lt.special_kind != 'compensatory' and lt.min_unit == 'half' and days * 2 != (days * 2).to_integral_value():
+        if use_legacy_step and lt.min_unit == 'half' and days * 2 != (days * 2).to_integral_value():
             raise CompletionError('该假别要求按半天请假，请修改天数后重提')
         if lt.max_continuous_days and days > lt.max_continuous_days:
             raise CompletionError('本次请假超过该假别的单次上限，请修改后重提')
