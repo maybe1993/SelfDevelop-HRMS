@@ -15,7 +15,7 @@ from app.models.system import Permission, Role, RolePermission, User, UserRole
 from tests.test_public_outing_preview import preview_sample, public, completion, requests_sample, sample
 from tests.test_public_exempt_cross_month import (
     START, END, unchanged_business,
-    test_cross_month_public_exempt_leave_and_single_cards_only_count_proved_union as arrange_cross_month,
+    arrange_public_exempt_leave,
 )
 
 
@@ -34,7 +34,7 @@ async def daily_snapshot(s):
 async def real_cookie_cross_month(preview_sample):
     s = preview_sample
     # 仅复用已受测的可信审批/启用/90分钟结果准备；不把其中模拟身份当实际登录验收。
-    await arrange_cross_month(s)
+    await arrange_public_exempt_leave(s, START, END)
     eid = s.people[0].id
     foreign = s.people[1].id
     for day, minutes in [(START, 7), (END, 23)]:
