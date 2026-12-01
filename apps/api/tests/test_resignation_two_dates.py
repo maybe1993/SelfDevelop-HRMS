@@ -1,13 +1,13 @@
 """通过员工申请、主管审批、HR花名册和到期任务检查离职双日期。"""
-from datetime import date, timedelta
-from sqlalchemy import select, func
+from datetime import timedelta
 import pytest
-from app.models.hr import LifecycleEvent
-from app.models.system import Employee
 from app.services import personnel_approval_effects as effects
 from tests.test_personnel_approval_effects import (
     accounts, training_writer, payroll_transactions, training_flow_case, personnel_case,
     request_body, submit, act, detail, clock)
+
+
+pytestmark = pytest.mark.parametrize('training_flow_case', [{'employee:view_dates': {'approval': 'visible'}}], indirect=True)
 
 
 async def profile(s):

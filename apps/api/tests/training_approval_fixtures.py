@@ -105,7 +105,7 @@ def same(actual, expected, message='原成绩、工资税费或审批资料有�
 
 
 @pytest_asyncio.fixture
-async def training_flow_case(training_writer, payroll_transactions):
+async def training_flow_case(training_writer, payroll_transactions, request):
     s = training_writer
     assert s is payroll_transactions
     s.tf_template = s.tf_reviewer_role = s.tf_reviewer_id = None
@@ -120,7 +120,7 @@ async def training_flow_case(training_writer, payroll_transactions):
         prefix = 'tflow_' + uuid4().hex[:12]
         created = await s.admin.post('/api/v1/rbac/roles', json=dict(code=prefix, name='合成培训审批经办',
             permission_codes=['portal:access', 'flow:read', 'flow:write'], data_scope_type='company',
-            field_visibility={'flow:view_other_sensitive': {'approval': 'visible'}}))
+            field_visibility={'flow:view_other_sensitive': {'approval': 'visible'}, **getattr(request, 'param', {})}))
         assert created.status_code == 201, created.text
         s.tf_reviewer_role = created.json()['id']
         old_password, new_password = secrets.token_hex(12), secrets.token_hex(12)

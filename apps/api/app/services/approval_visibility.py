@@ -58,6 +58,8 @@ def _project(kind, form, principal):
     if kind == 'business_trip':
         known.update(TimedTripDetail.model_fields)
     required = {_base(kind)}
+    if kind == 'resign' and isinstance(form, dict) and ('last_work_date' in form or 'last_pay_date' in form):
+        required.add('employee:view_dates')
     hidden = set()
     unregistered = 0
 
