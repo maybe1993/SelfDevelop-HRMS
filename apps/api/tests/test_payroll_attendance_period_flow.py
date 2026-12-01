@@ -59,7 +59,7 @@ async def period_case(payroll_transactions):
             for side, minute in [('punch_in', 540), ('punch_out', 1140 if i == 0 else 1080)]:
                 db.add(PunchRecord(employee_id=s.eid, work_date=day, punch_type=side, punch_minute=minute,
                                    source_system='csv', external_id=uuid4().hex, content_hash='a' * 64))
-        for day in [16, 26, 29]:
+        for day in [16, 26, 30]:
             punch = await db.scalar(select(PunchRecord).where(PunchRecord.employee_id == s.eid,
                 PunchRecord.work_date == date(2026, 11, day), PunchRecord.punch_type == 'punch_out'))
             punch.punch_minute = 1140
@@ -149,7 +149,7 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
     assert tail['window']['start_date'] == '2026-11-26' and tail['attendance']['days'] == 5
     assert [(Decimal(r['monthly']), r['workdays']) for r in tail['rates']['segments']] == [
         (Decimal('17400'), 1), (Decimal('26100'), 2)]
-    assert tail['lines']['OT'] == Decimal('375')          # 11月26日150元，29日225元
+    assert tail['lines']['OT'] == Decimal('375')          # 11月26日150元，30日225元
     expected = Decimal('3867.44') if prorated_scheme else Decimal('3200')  # 23200×0.1667 或 800×1＋1200×2
     assert tail['lines']['BASE'] == expected and tail['gross'] == expected + Decimal('375')
     assert tail['tax_basis']['period'] == tail['insurance']['period'] == DEC
