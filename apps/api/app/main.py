@@ -27,6 +27,7 @@ from app.api.flow import router as flow_router
 from app.api.hr import router as hr_router
 from app.api.payroll import router as payroll_router
 from app.api.insurance import router as insurance_router
+from app.api.insurance_changes import router as insurance_changes_router
 from app.api.training import router as training_router
 from app.api.employee import router as employee_router
 from app.api.rbac import router as rbac_router
@@ -235,6 +236,7 @@ app.include_router(payroll_router)
 from app.api.payroll_tax import router as payroll_tax_router
 app.include_router(payroll_tax_router)
 app.include_router(insurance_router)
+app.include_router(insurance_changes_router)
 app.include_router(training_router)
 app.include_router(employee_router)
 app.include_router(rbac_router)

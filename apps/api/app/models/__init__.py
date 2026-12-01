@@ -94,3 +94,4 @@ from .personnel_effect import PersonnelApprovalEffect
 from .contract_effect import ContractApprovalEffect
 from .salary_adjust_effect import SalaryAdjustApprovalEffect
 from .salary_contract_basis import SalaryContractBasis
+from .insurance_change import InsuranceMonthlyChange, InsuranceMonthlyComponent

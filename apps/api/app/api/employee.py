@@ -355,6 +355,8 @@ async def create_request(
 
     # W14 反馈⑤：员工端类型 → 审批流业务类型（punch_correction → makeup 等）
     business_type = REQUEST_TYPE_TO_BUSINESS.get(payload.request_type, payload.request_type)
+    if business_type == 'si_change':
+        raise Forbidden('insurance:write', '参保变更由 HR 办理，请联系社保经办人。')
 
     tpl = (await db.execute(
         select(FlowTemplate).where(
@@ -699,6 +701,8 @@ async def act_on_todo(
         raise NotFound("该申请不在待审批状态")
     if node.status != "pending":
         raise NotFound("该待办已被处理")
+    if inst.business_type == 'si_change':
+        raise Forbidden('insurance:write', '旧参保申请只能查看。如需变更，请联系 HR 办理。')
     require_approval_contents(principal, inst.business_type, inst.form_snapshot, instance_id=inst.id)
 
     if not can_transition(inst.status, payload.action):
@@ -847,6 +851,8 @@ async def withdraw_request(
         .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
+    if inst.business_type == 'si_change':
+        raise Forbidden('insurance:write', '旧参保申请只能查看。如需变更，请联系 HR 办理。')
     if inst.status != "pending":
         raise NotFound("该申请不在待审批状态，无法撤回")
     if inst.action_count > 0:
@@ -895,6 +901,8 @@ async def urge_request(
     inst = await db.scalar(select(FlowInstance).where(FlowInstance.id == instance_id, _own_requests(principal.user_id, emp.id)))
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
+    if inst.business_type == 'si_change':
+        raise Forbidden('insurance:write', '旧参保申请只能查看。如需变更，请联系 HR 办理。')
     if inst.status != "pending":
         raise NotFound("该申请已结束，无需催办")
     last = (await db.execute(
@@ -940,6 +948,8 @@ async def resubmit_request(
         .with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if inst is None or inst.applicant_id != principal.user_id:
         raise NotFound("申请不存在")
+    if inst.business_type == 'si_change':
+        raise Forbidden('insurance:write', '旧参保申请只能查看。如需变更，请联系 HR 办理。')
     if inst.status != "rejected":
         raise NotFound("仅被驳回的申请可以重新提交")
 

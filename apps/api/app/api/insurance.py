@@ -267,7 +267,7 @@ async def delete_policy(
     if not principal.has_permission("insurance:write"):
         raise Forbidden("insurance:write")
 
-    p = await db.get(SiPolicy, policy_id)
+    p = await db.scalar(select(SiPolicy).where(SiPolicy.id == policy_id).with_for_update())
     if p is None:
         raise NotFound("参保地政策不存在")
 
@@ -285,6 +285,10 @@ async def delete_policy(
             "可将其停用（status=disabled），停用后不再用于新建参保。"
         )
 
+    from app.models.insurance_change import InsuranceMonthlyComponent
+    if await db.scalar(select(InsuranceMonthlyComponent.change_id).where(
+            InsuranceMonthlyComponent.policy_id == policy_id).limit(1)):
+        raise NotFound('已有参保变更记录采用这项政策，需保留原政策供核对。')
     await db.delete(p)
     await _check_insurance_write(request, db)
     await db.commit()
@@ -453,61 +457,14 @@ async def preview_month(
     emps = (
         await db.execute(select(Employee).where(Employee.status != "left", access.predicate()))
     ).scalars().all()
-    enrollments = (
-        await db.execute(
-            select(EmployeeInsurance).where(EmployeeInsurance.status == "active", EmployeeInsurance.employee_id.in_(access.employee_ids()))
-        )
-    ).scalars().all()
-    policies = (await db.execute(select(SiPolicy))).scalars().all()
-    rate_rows = (await db.execute(select(SiPolicyRate))).scalars().all()
-
-    policies_by_code: dict[str, list] = {}
-    for p in policies:
-        policies_by_code.setdefault(p.code, []).append(p)
-    rates_by_policy: dict[int, list] = {}
-    for r in rate_rows:
-        rates_by_policy.setdefault(r.policy_id, []).append(r)
-
-    out: list[dict] = []
+    from app.services.insurance_coverage import amounts, coverage_data
+    groups = await coverage_data(db, [emp.id for emp in emps], settle)
+    out = []
     for emp in emps:
-        enr = hit_enrollment(enrollments, emp.id, settle)
-        if enr is None:
-            out.append({
-                "employee_id": emp.id, "employee_name": emp.name,
-                "employee_no": emp.employee_no,
-                "ok": False,
-                "problem": f"{settle.year}年{settle.month}月没有覆盖的参保记录，请先配置参保。",
-            })
-            continue
-        pol = pick_policy(policies_by_code.get(
-            (await db.get(SiPolicy, enr.policy_id)).code, []
-        ), settle)
-        if pol is None:
-            out.append({
-                "employee_id": emp.id, "employee_name": emp.name,
-                "employee_no": emp.employee_no,
-                "ok": False,
-                "problem": "参保政策在结算日还没有生效版本，请检查政策生效日期。",
-            })
-            continue
-
+        header = dict(employee_id=emp.id, employee_name=emp.name, employee_no=emp.employee_no)
         try:
-            policy_obj = assemble_policy(pol, rates_by_policy.get(pol.id, []))
-            result = calc_employee_insurance(
-                policy=policy_obj, declared_base=Decimal(enr.declared_base)
-            )
-        except InsuranceConfigError as e:
-            out.append({
-                "employee_id": emp.id, "employee_name": emp.name,
-                "employee_no": emp.employee_no, "ok": False, "problem": e.message,
-            })
-            continue
-
-        out.append({
-            "employee_id": emp.id, "employee_name": emp.name,
-            "employee_no": emp.employee_no,
-            "ok": True,
-            "policy_name": pol.name,
-            **result,
-        })
+            result = amounts(groups[emp.id])
+            out.append({**header, "ok": True, **result})
+        except InsuranceConfigError as exc:
+            out.append({**header, "ok": False, "problem": exc.message})
     return insurance_personal_view(out, principal)

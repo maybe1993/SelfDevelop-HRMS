@@ -155,6 +155,8 @@ def approval_row_view(row, principal, *, assigned=False):
     result['review_message'] = ('申请内容格式不完整，请先由HR核对原单。' if malformed
         else '含旧格式的其他填写内容，请先核对原单含义再处理。' if readable and unregistered
         else None if readable else '申请中需要核对的内容当前不能完整查看，请联系管理员调整角色设置后再处理。')
+    if row['business_type'] == 'si_change':
+        result.update(can_act=False, can_terminate=False, review_message='旧参保申请只供查看。如需变更，请联系 HR。')
     return result
 
 
