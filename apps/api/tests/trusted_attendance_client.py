@@ -127,6 +127,8 @@ PAYROLL_TAX_FIXED_TARGETS = {
 }
 
 
+BROWSER_IMPORT_FIXED_TARGETS = {('POST', '/api/v1/attendance/import/punches')}
+
 SCHEDULE_NAMED_FIXED_TARGETS = {('POST', '/api/v1/attendance/settings/weekly-warning-versions'), ('POST', '/api/v1/attendance/settings/edit-window-versions'), ('POST', '/api/v1/attendance/settings/calendar-restriction-versions'), ('POST', '/api/v1/attendance/settings/period-warning-versions'), ('POST', '/api/v1/attendance/settings/overlap-versions')}
 SCHEDULE_NAMED_TARGET_PATTERNS = (
     ('POST', re.compile(r'/api/v1/attendance/settings/calendar-restriction-versions/[1-9][0-9]*/action')),
@@ -172,7 +174,8 @@ def _supported_target(identity):
 
 
 def _supported_request_target(identity):
-    return _supported_target(identity) or identity in PAYROLL_TAX_FIXED_TARGETS or _public_named_target(identity)
+    return (_supported_target(identity) or identity in PAYROLL_TAX_FIXED_TARGETS
+            or _public_named_target(identity) or identity in BROWSER_IMPORT_FIXED_TARGETS)
 
 
 def register_trusted_override(client, override):
@@ -185,7 +188,7 @@ def register_trusted_override(client, override):
 
 def install_trusted_attendance_requests(client, monkeypatch):
     """并发请求独立持有标记；仅接受夹具逐一明确登记的身份闭包。"""
-    from app.api import attendance_schedule, attendance_settings, payroll, payroll_tax, rbac, rule_versions, scheduling
+    from app.api import attendance, attendance_schedule, attendance_settings, payroll, payroll_tax, rbac, rule_versions, scheduling
 
     live = {}
     registered = set()
@@ -233,6 +236,17 @@ def install_trusted_attendance_requests(client, monkeypatch):
         return await real_current_login(request, db, **kwargs)
 
 
+    async def dispatch_browser_import(request, db, **kwargs):
+        identity = (request.method.upper(), request.url.path)
+        token = request.headers.get(HEADER)
+        if (identity in BROWSER_IMPORT_FIXED_TARGETS and 'session_id' not in request.cookies
+                and live.get(token) == identity
+                and any(app.dependency_overrides.get(get_current_principal) is fn for fn in registered)):
+            return None
+        return await real_current_login(request, db, **kwargs)
+
+
+    monkeypatch.setattr(attendance, 'current_login', dispatch_browser_import, raising=False)
     monkeypatch.setattr(attendance_schedule, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(attendance_settings, 'current_login', dispatch, raising=False)
     monkeypatch.setattr(scheduling, 'current_login', dispatch, raising=False)
