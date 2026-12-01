@@ -1,0 +1,59 @@
+{
+  "website": {
+    "status": "ACTIVE",
+    "requested_web_revision": "0ae61f042e2f0357a302e312a6031d97018c20d4",
+    "tested_revision": "b09bbf1f03649cba74f97daf4e9e7d7cb35c02b8",
+    "checked_web_sources": 237,
+    "specific_tests": 18,
+    "tested_web_image": "sha256:45667db0e75ef75d8b3245437a25d6cd9f94504ed6ff80ce1224d982f042bf36",
+    "entry_assets_matched": 5,
+    "old_web_retained": true,
+    "both_proxies_resolve_new_web": true,
+    "same_api_database_cache_containers_and_start_times": true,
+    "existing_request_count": 8,
+    "existing_proof_count": 1,
+    "existing_request_and_proof_identities_retained": true,
+    "no_database_migration_or_backup": true,
+    "formal_entry_unchanged": true
+  },
+  "synthetic_account_logins": {
+    "status": "PASS",
+    "login_verified": {
+      "reviewer": true,
+      "sample": true
+    },
+    "role_and_employee_id_retained": true
+  },
+  "synthetic_approval_audit": {
+    "matching_synthetic_proofs": 1,
+    "request_status": "approved",
+    "approved_leave_records": 1,
+    "remaining_pending_nodes": 0,
+    "grouped_downloads": [
+      {
+        "actor": "指定审批人",
+        "access_as": "approver",
+        "current_round": false,
+        "downloads": 1
+      },
+      {
+        "actor": "HR",
+        "access_as": "hr",
+        "current_round": true,
+        "downloads": 1
+      },
+      {
+        "actor": "指定审批人",
+        "access_as": "approver",
+        "current_round": true,
+        "downloads": 1
+      },
+      {
+        "actor": "本人",
+        "access_as": "employee",
+        "current_round": true,
+        "downloads": 1
+      }
+    ]
+  }
+}
