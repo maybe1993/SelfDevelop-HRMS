@@ -480,7 +480,7 @@ async def list_makeup_rules(db: DbSession, principal: CurrentPrincipal) -> list[
 
 @router.post("/makeup-rules", status_code=201)
 async def create_makeup_rule(
-    payload: MakeupRuleIn, db: DbSession, principal: CurrentPrincipal,
+    payload: MakeupRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
@@ -504,6 +504,7 @@ async def create_makeup_rule(
         scope_values=json.dumps(payload.scope_values) if payload.scope_values else None,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"补卡规则「{row.name}」已创建。"}
 
@@ -593,7 +594,7 @@ async def list_periods(db: DbSession, principal: CurrentPrincipal) -> list[dict]
 
 
 @router.post("/periods", status_code=201)
-async def create_period(payload: PeriodIn, db: DbSession, principal: CurrentPrincipal) -> dict:
+async def create_period(payload: PeriodIn, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
@@ -611,6 +612,7 @@ async def create_period(payload: PeriodIn, db: DbSession, principal: CurrentPrin
         is_default=payload.is_default,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"考勤周期「{row.name}」已创建。"}
 
@@ -738,7 +740,7 @@ async def create_alert_rule(
 
 @router.put("/alert-rules/{rule_id}")
 async def update_alert_rule(
-    rule_id: int, payload: AlertRuleIn, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, payload: AlertRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     row = await db.get(ExceptionAlertRule, rule_id)
@@ -753,6 +755,7 @@ async def update_alert_rule(
     row.scope = payload.scope
     row.channels = payload.channels
     row.enabled = payload.enabled
+    await _recheck_settings_write(request, db, principal)
     await db.commit()
     return {"id": row.id, "message": "异常提醒规则已保存。"}
 
@@ -841,7 +844,7 @@ async def create_compliance(
 
 @router.put("/compliances/{rule_id}")
 async def update_compliance(
-    rule_id: int, payload: ComplianceIn, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, payload: ComplianceIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from decimal import Decimal
@@ -851,6 +854,7 @@ async def update_compliance(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     await validate_settings_people(db, principal, payload)
+    original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values)
     row.name = payload.name
     row.edit_window = payload.edit_window
     row.edit_window_days = payload.edit_window_days
@@ -866,6 +870,7 @@ async def update_compliance(
     row.notify_specialist = payload.notify_specialist
     row.scope_type = payload.scope_type
     row.scope_values = json.dumps(payload.scope_values) if payload.scope_values else None
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"排班合规规则「{row.name}」已保存。"}
 
@@ -898,7 +903,7 @@ async def list_exempts(db: DbSession, principal: CurrentPrincipal) -> list[dict]
 
 
 @router.post("/exempts", status_code=201)
-async def create_exempt(payload: ExemptIn, db: DbSession, principal: CurrentPrincipal) -> dict:
+async def create_exempt(payload: ExemptIn, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
     await validate_settings_people(db, principal, payload)
     dup = (await db.execute(
@@ -913,6 +918,7 @@ async def create_exempt(payload: ExemptIn, db: DbSession, principal: CurrentPrin
         target_type=payload.target_type, target_id=payload.target_id, reason=payload.reason,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal, payload=payload)
     await db.commit()
     return {"id": row.id, "message": "考勤豁免已添加。"}
 
@@ -1060,7 +1066,7 @@ async def create_comprehensive_hours(
 
 @router.put("/comprehensive-hours/{rule_id}")
 async def update_comprehensive_hours(
-    rule_id: int, payload: ComprehensiveHoursIn, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, payload: ComprehensiveHoursIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from decimal import Decimal
@@ -1070,6 +1076,7 @@ async def update_comprehensive_hours(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     await validate_settings_people(db, principal, payload)
+    original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values)
     row.name = payload.name
     row.scope_type = payload.scope_type
     row.scope_relation = payload.scope_relation
@@ -1088,20 +1095,23 @@ async def update_comprehensive_hours(
     row.under_hours_mode = payload.under_hours_mode
     row.defer_max_hours = Decimal(str(payload.defer_max_hours)) if payload.defer_max_hours is not None else None
     row.holiday_hours_mode = payload.holiday_hours_mode
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"综合工时规则「{row.name}」已保存。"}
 
 
 @router.post("/comprehensive-hours/{rule_id}/enable")
 async def enable_comprehensive_hours(
-    rule_id: int, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     row = await db.get(ComprehensiveHoursRule, rule_id)
     if row is None:
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
+    original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values)
     row.status = "active"
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope)
     await db.commit()
     return {"id": row.id, "message": f"综合工时规则「{row.name}」已启用。"}
 
@@ -1143,7 +1153,7 @@ async def list_outing_rules(db: DbSession, principal: CurrentPrincipal) -> list[
 
 @router.post("/outing-rules", status_code=201)
 async def create_outing_rule(
-    payload: OutingRuleIn, db: DbSession, principal: CurrentPrincipal,
+    payload: OutingRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
@@ -1158,13 +1168,14 @@ async def create_outing_rule(
         punch_required=payload.punch_required, count_rest_days=payload.count_rest_days,
     )
     db.add(row)
+    await _recheck_settings_write(request, db, principal, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"公出规则「{row.name}」已创建。"}
 
 
 @router.put("/outing-rules/{rule_id}")
 async def update_outing_rule(
-    rule_id: int, payload: OutingRuleIn, db: DbSession, principal: CurrentPrincipal,
+    rule_id: int, payload: OutingRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
     from app.services.attendance_freshness import lock_sources
@@ -1174,6 +1185,7 @@ async def update_outing_rule(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     await validate_settings_people(db, principal, payload)
+    original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values)
     from app.services.public_attendance_execution import protect_rule
     from app.api.auth import ApiError
     try:await protect_rule(db,rule_id)
@@ -1187,5 +1199,6 @@ async def update_outing_rule(
     row.max_minutes = payload.max_minutes
     row.punch_required = payload.punch_required
     row.count_rest_days = payload.count_rest_days
+    await _recheck_settings_write(request, db, principal, original_scope=original_scope, payload=payload)
     await db.commit()
     return {"id": row.id, "message": f"公出规则「{row.name}」已保存。"}
