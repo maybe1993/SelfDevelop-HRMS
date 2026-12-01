@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "revision": "aca95369b925bcc8bd368f852b97e73356d91147",
+  "checked_source_files": 591,
+  "passed_counts": [
+    "95",
+    "95"
+  ],
+  "failures": [],
+  "exit": 0,
+  "cases": [
+    "test_leave_proof_application.py",
+    "test_leave_employee_eligibility.py",
+    "test_leave_usage.py",
+    "test_approval_completion.py",
+    "test_personal_leave_type_catalog.py",
+    "test_comp_credit_flow.py",
+    "test_hs01_extension.py"
+  ],
+  "image": "sha256:897cffab37fed3ada351db199d24000fb023cbef2722e99939b3dd73c7c5c32d",
+  "test_log_sha256": "682b77bfaaaa229daf174a3b2596a429741f3938f347f7c8f57efbbd2c97ddb7"
+}
