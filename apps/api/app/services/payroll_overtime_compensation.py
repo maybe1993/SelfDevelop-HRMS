@@ -128,3 +128,50 @@ async def check_records(db, rows):
     views = await verified_compensation_views(db, rows)
     if any(view['state'] == 'review' for view in views.values()):
         raise PayrollBasisError(REVIEW)
+
+
+def _locked_choice(basis, day):
+    if not isinstance(basis, dict):
+        return 'unknown', None
+    complete = 'overtime_days' in basis
+    entries = basis.get('overtime_days' if complete else 'overtime_compensation', [])
+    if not isinstance(entries, list) or any(not isinstance(item, dict) for item in entries):
+        return 'unknown', None
+    today = [entry for entry in entries if entry.get('day') == day.isoformat()]
+    if today:
+        modes = {entry.get('pay_mode') for entry in today}
+        if (len(modes) != 1 or not modes <= {'ot_pay','compensatory'} or
+                any(type(entry.get('effective_minutes')) is not int or entry['effective_minutes'] < 0 for entry in today)):
+            return 'unknown', None
+        minutes = sum(entry['effective_minutes'] for entry in today)
+        return (modes.pop() if minutes else 'none'), minutes
+    if complete:
+        return 'none', 0
+    segments = basis.get('segments')
+    if isinstance(segments,list) and segments and all(isinstance(segment,dict)
+            and all(type(segment.get(kind+'_ot')) is int and segment[kind+'_ot']==0 for kind in SCENES)
+            for segment in segments):
+        return 'none', 0
+    return 'unknown', None
+
+
+async def locked_day_compensations(db, employee_dates):
+    """查询指定日期所有已锁工资采用的加班方式，调整单仍保留原工资口径。"""
+    from collections import defaultdict
+    from app.models.payroll import PayrollDetail, PayrollTask
+    days = defaultdict(set)
+    for employee_id, day in employee_dates:
+        days[(employee_id, day.strftime('%Y-%m'))].add(day)
+    if not days:
+        return {}
+    result = {}
+    rows = (await db.execute(select(PayrollDetail.employee_id, PayrollDetail.period,
+            PayrollDetail.task_id, PayrollDetail.salary_rate_basis).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
+            .where(PayrollTask.status == 'locked', PayrollDetail.employee_id.in_({key[0] for key in days}),
+                   PayrollDetail.period.in_({key[1] for key in days})).order_by(PayrollDetail.task_id))).all()
+    for employee_id, period, task_id, basis in rows:
+        for day in days.get((employee_id, period), ()):
+            mode, minutes = _locked_choice(basis, day)
+            result.setdefault((employee_id, day), []).append(dict(task_id=task_id, pay_mode=mode,
+                                                                  effective_minutes=minutes))
+    return result

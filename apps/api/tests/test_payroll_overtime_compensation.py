@@ -7,7 +7,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select, update
 
-from app.models.attendance import DailyAttendance, HolidayCalendar, LeaveQuota, LeaveType, OvertimeRule, PunchRecord
+from app.models.attendance import AttendanceShift, DailyAttendance, HolidayCalendar, LeaveQuota, LeaveType, OvertimeRule, PunchRecord, ShiftSchedule
 from app.models.payroll import PayrollDetail, SalaryItem
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
 from app.services.payroll_overtime_compensation import verified_compensation_views
@@ -54,6 +54,12 @@ async def prepared_compensation(case):
             await db.execute(delete(AttendanceRuleVersion).where(AttendanceRuleVersion.source_id.in_(sources)))
             await db.execute(delete(OvertimeRule).where(OvertimeRule.id.in_(sources)))
             await db.execute(delete(HolidayCalendar).where(HolidayCalendar.name == codes))
+            own_shift = select(AttendanceShift.id).where(AttendanceShift.code == codes)
+            await db.execute(delete(DailyAttendance).where(DailyAttendance.employee_id == case.eid,
+                                                          DailyAttendance.shift_id.in_(own_shift)))
+            await db.execute(delete(ShiftSchedule).where(ShiftSchedule.employee_id == case.eid,
+                                                        ShiftSchedule.shift_id.in_(own_shift)))
+            await db.execute(delete(AttendanceShift).where(AttendanceShift.code == codes))
             if own_type is not None:
                 await db.execute(delete(LeaveType).where(LeaveType.key == codes))
             await db.commit()
@@ -66,6 +72,23 @@ async def overtime_case(rates_case):
 
 
 async def enable(case, date_number, mode, ratio, kind='workday'):
+    if mode == 'compensatory':
+        # 标准工时下只有休息日加班可转调休。真实安排休息班，再按一小时打卡。
+        kind = 'restday'
+        async with case.factory() as db:
+            shift_id = getattr(case, 'rest', None)
+            if shift_id is None:
+                rest = AttendanceShift(code=case.ot_prefix, name='合成休息班', shift_kind='rest',
+                                       start_minute=0, end_minute=0, status='active')
+                db.add(rest)
+                await db.flush()
+                shift_id = rest.id
+            await db.execute(update(PunchRecord).where(PunchRecord.employee_id == case.eid,
+                PunchRecord.work_date == day(date_number), PunchRecord.punch_type == 'punch_out').values(punch_minute=600))
+            await db.commit()
+        assign = await case.a.post('/api/v1/attendance/schedule/assign', json={'items':[
+            dict(employee_id=case.eid,work_date=day(date_number).isoformat(),shift_id=shift_id)]})
+        assert assign.status_code == 200, assign.text
     fields = values(rule_type=kind, pay_mode=mode, ratio=Decimal(ratio), compensatory_ratio=Decimal('1'),
                     min_apply_hours=Decimal('0'), scope_values=f'[{case.eid}]')
     async with case.factory() as db:
@@ -90,13 +113,13 @@ async def result_day(case, number):
                                                               DailyAttendance.work_date == day(number)))
 
 
-async def test_compensated_workday_excluded_and_later_workday_paid_at_changed_hourly_rate(overtime_case):
+async def test_compensated_rest_day_excluded_and_later_workday_paid_at_changed_hourly_rate(overtime_case):
     case = overtime_case
     await save_salary(case,16,'17400')
-    await enable(case,2,'compensatory','1.5')
+    await enable(case,2,'compensatory','2')
     await enable(case,16,'ot_pay','2.5')
     await recalculate_attendance(case)
-    assert (await result_day(case,2)).workday_ot_minutes == 60
+    assert (await result_day(case,2)).restday_ot_minutes == 60
     assert (await result_day(case,16)).workday_ot_minutes == 60
     from app.models.comp_credit import OvertimeLeaveCredit
     async with case.factory() as db:
@@ -162,7 +185,7 @@ async def test_paid_rest_and_holiday_minutes_use_their_own_rates(overtime_case):
 
 async def test_incomplete_day_cannot_pay_and_other_day_remains_verifiable(overtime_case):
     case = overtime_case
-    await enable(case,2,'compensatory','1.5')
+    await enable(case,2,'compensatory','2')
     await enable(case,16,'ot_pay','1.5')
     await recalculate_attendance(case)
     assert (await wage(case)).status_code == 200
@@ -187,14 +210,18 @@ async def test_incomplete_day_cannot_pay_and_other_day_remains_verifiable(overti
 
 async def test_locked_wage_keeps_its_paid_overtime_after_later_compensation_registration(overtime_case):
     case = overtime_case
+    # 先用旧版原有的工资依据锁定，再尝试切换为调休。
     assert (await wage(case)).status_code == 200 and (await lock(case)).status_code == 200
     original = await statement(case)
     assert original['lines']['WORK_OT']['amount'] == 150
-    await enable(case,2,'compensatory','1.5')
-    await recalculate_attendance(case)
+    await enable(case,2,'compensatory','2')
+    recalc = await case.a.post('/api/v1/attendance/calculate', json=dict(employee_ids=[case.eid],
+        start_date=day(1).isoformat(), end_date=day(30).isoformat()))
+    assert recalc.status_code != 200 and '工资' in recalc.text
     assert (await wage(case)).status_code != 200
     assert (await lock(case)).json()['idempotent']
     assert await statement(case) == original
+
 
 async def test_annual_non_payment_month_uses_day_rate_without_paying_compensated_hours(annual_api):
     async with prepared_compensation(annual_api) as case:
@@ -205,7 +232,7 @@ async def test_annual_non_payment_month_uses_day_rate_without_paying_compensated
             db.add(SalaryItem(scheme_id=case.schemes[0],code='OVERTIME',name='年薪方案实际加班费',
                               formula='total_ot_pay',item_type='income'))
             await db.commit()
-        await enable(case,2,'compensatory','1.5')
+        await enable(case,2,'compensatory','2')
         await enable(case,16,'ot_pay','2.5')
         await recalculate_attendance(case)
         response = await wage(case)
@@ -222,7 +249,7 @@ async def test_annual_non_payment_month_uses_day_rate_without_paying_compensated
 async def test_partial_historical_credit_record_requires_reconciliation_before_wage_lock(overtime_case):
     from app.models.comp_credit import OvertimeLeaveCredit
     case = overtime_case
-    await enable(case,2,'compensatory','1.5')
+    await enable(case,2,'compensatory','2')
     await recalculate_attendance(case)
     assert (await wage(case)).status_code == 200
     before = await statement(case)

@@ -48,6 +48,7 @@ def salary_basis(employee, profiles, rows, start, end):
                          key=lambda r:r.work_date)
     position = 0
     choices = []
+    daily_compensations = []
     for row in actual_rows:
         day = row.work_date.isoformat()
         if day < periods[0]['start']:
@@ -58,11 +59,17 @@ def salary_basis(employee, profiles, rows, start, end):
         choice = compensation(row)
         if choice:
             choices.append({**choice, 'profile_id': segment['profile_id']})
+        for kind in SCENES:
+            minutes = getattr(row, kind+'_ot_minutes') or 0
+            if minutes:
+                mode = choice['pay_mode'] if choice else 'ot_pay'
+                daily_compensations.append(dict(day=day,scene=kind,pay_mode=mode,effective_minutes=minutes))
         daily = aggregate_attendance([row])
         segment['workdays'] += daily.scheduled_days
         for kind in ('workday', 'restday', 'holiday'):
             segment[kind+'_ot'] += getattr(daily,kind+'_ot_minutes')
-    result = {'version': 1, 'through': end.isoformat(), 'segments': periods}
+    result = {'version': 1, 'through': end.isoformat(), 'segments': periods,
+              'overtime_days': daily_compensations}
     if choices:
         result['overtime_compensation'] = choices
     return result
@@ -203,6 +210,9 @@ async def rate_status(db, detail, start, end):
         return None
     if (current or {}).get('overtime_compensation') != (detail.salary_rate_basis or {}).get('overtime_compensation'):
         return '加班费或调休的办理依据已变化，请重新试算本期工资。'
+    if current and detail.salary_rate_basis is not None and 'overtime_days' not in detail.salary_rate_basis:
+        # 历史试算没有逐日清单。保留原来可验证的工资标准和补偿依据。
+        current = {key:value for key,value in current.items() if key != 'overtime_days'}
     if current != detail.salary_rate_basis:
         return '工资标准、排班工作日或加班时段已经变化，请重新试算本期工资。'
     return None
