@@ -1,0 +1,64 @@
+{
+  "status": "PASS",
+  "scope": "RESIGN_WAGES_ATTENDANCE_ACCOUNT",
+  "candidate": "parallel-payroll-check-a1b1e57-20261201-r61",
+  "image": "sha256:ce1a76ce19a3f8c05cdb24e36050acbd4149cee045a1fe63a91d776a9c84e443",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    36,
+    36
+  ],
+  "files": [
+    "test_resignation_two_dates.py",
+    "test_payroll_last_pay_date.py",
+    "test_employment_attendance_account_cutoff.py",
+    "test_left_employee_historical_recalculation.py",
+    "test_left_employee_calendar_boundaries.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 760,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "a1b1e570e2ad024bba0a65b4c63fe4b83aefba87",
+  "log_sha256": "765d5951243b0b3b7a0f37aa8dd27788ad3567f9f5318bafe8ca9f54dc76b221"
+}

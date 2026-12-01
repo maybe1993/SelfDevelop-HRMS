@@ -1,0 +1,33 @@
+{
+  "status": "ACTIVE",
+  "scope": "ISOLATED_DEMO_18091_ONLY",
+  "target_revision": "0062_personnel_approval_effects",
+  "api_image": "sha256:00f159de77c6d74c0e9c35ae2464fc76efd9e2ae67919a330bd93c7b7f50f25a",
+  "web_image": "sha256:de3fc0fe3872c29f4e203cc91a3ed94f69a77a1a5fe1e8b61a4184f2b0860764",
+  "backup_sha256": "e33ea05a81676e74c76ab34088a83a5eb1df6f9eaf04a6a2bfbf0741d32ed845",
+  "api_tests_each_mode": [
+    44,
+    44
+  ],
+  "web_tests": 42,
+  "original_containers_and_database_retained": true,
+  "no_formal_operations": true,
+  "no_additional_published_endpoints": true,
+  "original_addresses_and_ports_reused": true,
+  "not_safari_or_company_acceptance": true,
+  "public_safari_url": "http://47.103.70.98:18091/",
+  "public_safari_check_performed": false,
+  "server_loopback_ready": true,
+  "server_direct_expected_403": true,
+  "activation_supported": true,
+  "activation_strategy": "PROXY_COPIES_KEEP_ORIGINAL_API_WEB",
+  "step": "核对18091回环可用和直接入口的既有来源限制",
+  "error_step": null,
+  "error_type": null,
+  "error_reason": null,
+  "rollback_error_type": null,
+  "rollback_error_reason": null,
+  "rollback_error_step": null,
+  "rollback_original_data_equals_backup": null,
+  "failed_prepare_resources_cleaned": null
+}
