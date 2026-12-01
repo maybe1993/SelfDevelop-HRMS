@@ -17,6 +17,7 @@ from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.payroll import PayrollDetail, SalaryItem, SalaryScheme
 from app.models.payroll_tax_config import PayrollTaxInput, PayrollTaxPolicy
 from app.models.system import Department, Employee, Permission, Position, Role, RolePermission, User, UserRole
+from app.services.payroll_rate_segments import salary_basis, apply_segments
 from app.services.payroll_tax import SPECIAL_DEDUCTION_MONTHLY, TAX_BRACKETS
 from app.services.payroll_tax_settlement import BALANCES
 
@@ -174,7 +175,24 @@ async def attendance():
     async with factory() as db:
         rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id.in_(ids)))).all()
         assert len(rows)==68 and all(not r.is_absent and not r.is_missing_punch for r in rows)
-        assert all(not r.restday_ot_minutes and not r.holiday_ot_minutes for r in rows)
+        assert all(not r.holiday_ot_minutes for r in rows)
+        weekend=[r for r in rows if r.restday_ot_minutes]
+        assert all(r.work_date.weekday()>=5 and r.restday_ot_minutes==480 for r in weekend)
+        scheme=(await db.scalars(select(SalaryScheme).where(SalaryScheme.code==CODE))).one()
+        income=(await db.scalars(select(SalaryItem).where(SalaryItem.scheme_id==scheme.id,SalaryItem.item_type=='income'))).all()
+        assert {i.code:i.formula for i in income} == {'BASE':'ROUND(MONTHLY,2) - hourly_rate * absent_minutes / 60','OT':'workday_ot_pay'}
+        expected=[]
+        for employee,month,first,last,want_base,want_ot in [
+            (people[0],'2026-11',date(2026,11,1),LAST,'8700.00','0.00'),
+            (people[1],'2026-11',FIRST,date(2026,11,25),'11506.45','225.00'),
+            (people[1],'2026-12',date(2026,11,26),date(2026,12,25),'3200.00','375.00')]:
+            profiles=(await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id))).all()
+            basis=salary_basis(employee,profiles,[r for r in rows if r.employee_id==employee.id],first,last,pay_month=month)
+            fields=apply_segments({'standard_workdays':Decimal('21.75'),'daily_work_hours':Decimal(8)},basis,explicit_period=True)
+            base=fields.get('_fixed_tail_pay',fields['base_salary'])
+            assert base==Decimal(want_base) and fields['workday_ot_pay']==Decimal(want_ot)
+            expected.append({'employee_no':employee.employee_no,'month':month,'base':want_base,'workday_overtime':want_ot,
+                             'gross':str(base+fields['workday_ot_pay'])})
         extra={r.work_date:r.workday_ot_minutes for r in rows if r.employee_id==ids[1] and r.workday_ot_minutes}
         assert extra==dict.fromkeys(EXTRA,60)
         assert not any(r.workday_ot_minutes for r in rows if r.employee_id==ids[0])
@@ -182,6 +200,7 @@ async def attendance():
                   if r.employee_id==ids[0] and r.work_date in FLEX}
         assert flexible=={'2026-10-22':[480,30,0],'2026-10-23':[450,30,30]}
         return dict(status='PASS', daily_rows=len(rows), flexible_actual_late_early=flexible, confirmed_overtime_days=sorted(str(d) for d in extra),
+                    weekend_records_with_rest_overtime=len(weekend), salary_input_check=expected,
                     no_missing_punches=True, new_account_final_role='本人', salary_tasks_created=False)
 
 
