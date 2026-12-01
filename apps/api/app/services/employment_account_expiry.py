@@ -2,7 +2,7 @@
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from app.models.system import Employee, User
-from app.services.employment_cutoffs import account_expired, shanghai_today
+from app.services import employment_cutoffs
 
 
 async def disable_due_accounts(db, *, limit=100, after_user_id=0):
@@ -12,7 +12,7 @@ async def disable_due_accounts(db, *, limit=100, after_user_id=0):
     """
     if type(limit) is not int or not 1 <= limit <= 1000 or type(after_user_id) is not int or after_user_id < 0:
         raise ValueError('每批账号数量或起始编号无效')
-    today = shanghai_today()
+    today = employment_cutoffs.shanghai_today()
     def candidates():
         return select(User.id, User.employee_id).join(Employee, Employee.id == User.employee_id).where(
             User.id > after_user_id, User.status == 'active', Employee.last_pay_date < today).order_by(User.id).limit(limit)
@@ -33,7 +33,7 @@ async def disable_due_accounts(db, *, limit=100, after_user_id=0):
                     .with_for_update(nowait=True).execution_options(populate_existing=True))
                 person = people.get(user.employee_id) if user is not None else None
                 if (user is None or user.status != 'active' or person is None
-                        or user.employee_id != candidate.employee_id or not account_expired(person, today=today)):
+                        or user.employee_id != candidate.employee_id or not employment_cutoffs.account_expired(person, today=today)):
                     continue
                 user.status = 'disabled'
                 user.session_version += 1
