@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "scope": "SYNTHETIC_OLD_CONTRACTS_ON_PRIOR_VERIFIED_BACKUP_COPY",
+  "source_revision": "0063_last_pay_date",
+  "source_archive_sha256": "72e32cd6302d38a8b04d293eb0b521e885c718d9d1615e5804fb4f7fa7c7b258",
+  "image": "sha256:7872d5f74c6b4261c5ab21ee246a30a61a131f63a97fe9b23c9fc80df9c529d8",
+  "source_manifest_sha256": "66c28c937d9639349546b56ab789525e6a1b632e1803527ecba4783e3ed70042",
+  "source_system_accessed": false,
+  "0064_contract_approval_effect_preserved": true,
+  "0065_contract_manual_change_preserved": true,
+  "old_contracts_checked": 3,
+  "terminated": 1,
+  "open_ended": 1,
+  "renewal_count_on_renewed_contract": 2,
+  "all_original_contract_fields_preserved": true,
+  "both_new_tables_empty": true,
+  "temporary_containers_removed": true,
+  "temporary_networks_removed": true
+}
