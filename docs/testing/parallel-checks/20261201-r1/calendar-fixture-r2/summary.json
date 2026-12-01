@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "CORRECTED_CALENDAR_FIXTURE_SAME_R10_APPLICATION_ONLY",
+  "base_candidate": "parallel-history-cancel-67dcee5-20261201-r10",
+  "image": "sha256:2ffe7e732a944068759f877f5672ea13826c677d825c1cdf246431388270c37f",
+  "runner_exit": 0,
+  "modes_requested": [
+    "development",
+    "production"
+  ],
+  "tests_each_completed_mode": [
+    3,
+    3
+  ],
+  "cases": {
+    "tests/test_left_employee_calendar_boundaries.py::test_whole_month_only_recalculates_actual_employment_days_and_preserves_locked_person": "PASSED",
+    "tests/test_left_employee_calendar_boundaries.py::test_unknown_or_reversed_left_dates_refuse_whole_batch_without_writing": "PASSED",
+    "tests/test_left_employee_calendar_boundaries.py::test_missing_in_service_schedule_refuses_all_other_unlocked_changes": "PASSED"
+  },
+  "failed_cases": [],
+  "error_cases": [],
+  "new_test_fingerprints": {
+    "test_left_employee_calendar_boundaries.py": "e6ce5179556531303da24a212cf8e7ec9be9085d7b7a1a1fff6d031246fd9de5"
+  },
+  "existing_source_count": 621,
+  "existing_sources_unchanged": true,
+  "application_unchanged": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "not_full_or_safari_or_payroll_acceptance": true,
+  "log_sha256": "96ea0281121b033097f683ef217931a5a28d63e9748139ed9e48247145bd0f52"
+}

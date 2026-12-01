@@ -1,0 +1,58 @@
+{
+  "status": "PASS",
+  "scope": "SHIFT_SETTINGS_WRITE_AUTH_REAL_ACTOR_SCOPE_AND_RELATED_ATTENDANCE_TARGETED_ONLY",
+  "candidate": "parallel-settings-bb92de7-20261201-r9",
+  "image": "sha256:4cf8d2e443f9f6d99c713f0d21c4b7e6ef22e2247c8e7a06f073f482988b7d3f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    378,
+    378
+  ],
+  "files": [
+    "test_trusted_attendance_client.py",
+    "test_trusted_attendance_p2_client.py",
+    "test_attendance_settings_shift_waiting_access.py",
+    "test_attendance_waiting_access.py",
+    "test_training_actor_department_waiting_access.py",
+    "test_shift_definition.py",
+    "test_shift_schedule_warnings.py",
+    "test_attendance_inputs.py",
+    "test_attendance_capabilities.py",
+    "test_settings_reference_scope.py",
+    "test_schedule_calendar.py",
+    "test_schedule_edit_more.py",
+    "test_schedule_edit_window.py",
+    "test_schedule_overlap.py",
+    "test_schedule_overtime_rest.py",
+    "test_schedule_period.py",
+    "test_schedule_week.py",
+    "test_hs01_scope.py",
+    "test_request_contract.py",
+    "test_approval_completion.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    }
+  ],
+  "source_files": 618,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_integration": false,
+  "web_integration": false,
+  "not_full_api_regression": true,
+  "log_sha256": "5c584233e4d6b77a326de408fd9f0680329b755bfc48861dd2b210a71b4bf229"
+}
