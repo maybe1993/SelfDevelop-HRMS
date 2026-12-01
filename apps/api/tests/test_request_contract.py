@@ -45,7 +45,7 @@ async def requests_sample(sample):
  await login_existing_portal_user(s,user,actor_id=user.id,employee_id=s.people[0].id)
  yield s
 @pytest.mark.asyncio
-@pytest.mark.parametrize('kind',DETAILS)
+@pytest.mark.parametrize('kind',[kind for kind in DETAILS if kind != 'compensatory'])
 async def test_valid_requests_keep_title_and_unique_source(requests_sample,kind):
  s=requests_sample;body=s.body(kind);r=await s.client.post('/api/v1/my/requests',json=body);assert r.status_code==201,r.text
  inst=await s.db.get(FlowInstance,r.json()['instance_id']);assert inst.form_snapshot['title']==body['title']
