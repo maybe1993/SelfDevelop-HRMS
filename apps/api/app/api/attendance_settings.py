@@ -51,7 +51,8 @@ async def _recheck_settings_write(request, db, principal, *, original_scope=None
 @router.get('/selector-options')
 async def selector_options(db: DbSession, principal: CurrentPrincipal) -> dict:
     """仅提供考勤选用的部门、职位名称，不借选项接口开放人事档案。"""
-    if not (principal.has_permission('attendance:read') or principal.has_permission('attendance:write')):
+    if not any(principal.has_permission(code) for code in
+               ('attendance:read', 'attendance:write', 'attendance:overtime_rule_manage')):
         raise Forbidden('attendance:read')
     from sqlalchemy import or_
     from app.models.system import Department, Position
@@ -127,7 +128,8 @@ def _require_write(principal: CurrentPrincipal) -> None:
 @router.get("/capabilities")
 async def list_capabilities(principal: CurrentPrincipal) -> dict:
     # 仅发布通用能力说明，不含人员、设置内容或权限扩大。
-    if not (principal.has_permission("attendance:read") or principal.has_permission("portal:access")):
+    if not any(principal.has_permission(code) for code in
+               ("attendance:read", "portal:access", "attendance:overtime_rule_manage")):
         raise Forbidden("attendance:read")
     from app.services.attendance_capabilities import capabilities
     return capabilities()

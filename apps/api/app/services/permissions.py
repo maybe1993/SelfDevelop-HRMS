@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+OVERTIME_RULE_MANAGE = 'attendance:overtime_rule_manage'
+
 # 数据范围枚举
 SCOPE_SELF = "self"
 SCOPE_DEPT = "dept"

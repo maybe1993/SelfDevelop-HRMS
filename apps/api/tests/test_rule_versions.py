@@ -62,7 +62,7 @@ async def publish(s,row,start=DAY,end=DAY+timedelta(days=5),token=None):
 
 @pytest.mark.asyncio
 async def test_versions_are_frozen_and_date_specific(sample):
-    s=sample;s.set_scope('company',permissions=frozenset({'attendance:write'}))
+    s=sample;s.set_scope('company',permissions=frozenset({'attendance:overtime_rule_manage'}))
     row=await create(s,s.prefix.lower(),'employee',[s.people[0].id])
     r=await publish(s,row);assert r.status_code==201,r.text
     first=r.json();assert first['version']==1 and first['consumer_state']=='preview_only'
@@ -81,7 +81,7 @@ async def test_versions_are_frozen_and_date_specific(sample):
 
 @pytest.mark.asyncio
 async def test_publish_rejects_empty_conflict_stale_and_missing_refs(sample):
-    s=sample;s.set_scope('company',permissions=frozenset({'attendance:write'}))
+    s=sample;s.set_scope('company',permissions=frozenset({'attendance:overtime_rule_manage'}))
     row=await create(s,s.prefix.lower(),'department',[])
     assert (await publish(s,row)).status_code==404
     row.scope_values=json.dumps([s.departments[0].id]);await s.db.commit()
@@ -99,7 +99,7 @@ async def test_publish_rejects_empty_conflict_stale_and_missing_refs(sample):
 
 @pytest.mark.asyncio
 async def test_permission_boundaries_and_missing_reference_no_fallback(sample):
-    s=sample;perms=frozenset({'attendance:write'})
+    s=sample;perms=frozenset({'attendance:overtime_rule_manage'})
     s.set_scope('company',permissions=perms)
     row=await create(s,s.prefix.lower(),'employee',[s.people[0].id])
     assert (await publish(s,row)).status_code==201
@@ -145,7 +145,7 @@ async def test_concurrent_same_level_publication_only_one_commits():
 
 @pytest.mark.asyncio
 async def test_source_planned_date_can_save_clear_and_limits_version_start(sample):
-    s=sample;s.set_scope('company',permissions=frozenset({'attendance:write'}))
+    s=sample;s.set_scope('company',permissions=frozenset({'attendance:overtime_rule_manage'}))
     body={'code':'plan_'+secrets.token_hex(5),'name':'隔离计划日期','rule_type':'workday','scope_type':'employee','scope_values':[s.people[0].id],'effective_date':str(date.today()+timedelta(days=2))}
     r=await s.client.post('/api/v1/attendance/overtime-rules',json=body);assert r.status_code==201,r.text
     row=await s.db.get(OvertimeRule,r.json()['id'])

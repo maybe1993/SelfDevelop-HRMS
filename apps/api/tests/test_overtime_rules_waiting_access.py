@@ -83,7 +83,7 @@ async def overtime_writer(training_writer, payroll_transactions):
             expected_digest=source.json()['digest'], effective_from=str(s.ot_day),
             effective_to=str(s.ot_day)), 201)
         result = await patch_role(s.admin, s.rid, dict(data_scope_type='company',
-            permission_codes=['attendance:read', 'attendance:write', 'attendance:calculate']))
+            permission_codes=['attendance:read', 'attendance:overtime_rule_manage','attendance:write', 'attendance:calculate']))
         assert result.status_code == 200
         s.ot_worker, result = await s.login()
         assert result.status_code == 200

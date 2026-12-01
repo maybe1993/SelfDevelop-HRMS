@@ -33,7 +33,7 @@ async def fingerprint(db):
 ])
 async def test_company_scheme_lists_and_valid_previews_require_function_and_company_scope(sample,scope,write,expected):
     s = sample
-    permissions = frozenset({'attendance:read', 'attendance:write', 'attendance:calculate'} if write else {'attendance:read'})
+    permissions = frozenset({'attendance:read', 'attendance:overtime_rule_manage','attendance:write', 'attendance:calculate'} if write else {'attendance:read'})
     s.set_scope(scope, permissions=permissions)
     common = dict(employee_ids=[s.people[0].id], start_date='2026-11-01', end_date='2026-11-30')
     checksum = 'a' * 64

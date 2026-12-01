@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
@@ -23,6 +24,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.employment_dates import employment_day
 from app.core.login_access import current_login
+from app.services.settings_access import require_settings_access, validate_settings_people, visible_settings
+from app.services.permissions import OVERTIME_RULE_MANAGE
 from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.api.scheduling import _split_by_break, _to_shift, ShiftCreate
@@ -479,6 +482,7 @@ async def create_leave(
     # 有额度的代录由统一凭据服务核对可用额及审批中预占。
 
     from decimal import Decimal
+from types import SimpleNamespace
     row = LeaveRecord(
         employee_id=payload.employee_id, leave_type=payload.leave_type,
         start_date=payload.start_date, end_date=payload.end_date,
@@ -978,8 +982,7 @@ async def monthly_report(
     extra=select(Employee,Department).outerjoin(Department,Department.id==Employee.department_id).where(
         Employee.id.in_(closed_ids-present))
     if keyword:extra=extra.where(or_(Employee.name.ilike(like),Employee.employee_no.ilike(like)))
-    from types import SimpleNamespace
-    for employee,department in (await db.execute(extra)).all():
+        for employee,department in (await db.execute(extra)).all():
         empty=SimpleNamespace(employee_id=employee.id,period=period,should_come_days=0,actual_days=0,
             workday_ot_minutes=0,restday_ot_minutes=0,holiday_ot_minutes=0,late_minutes=0,
             early_leave_minutes=0,absent_days=0,missing_punch_days=0,leave_days_by_type=None)
@@ -1322,20 +1325,23 @@ class OvertimeRuleIn(BaseModel):
 
 @router.get("/attendance/overtime-rules", response_model=list[dict])
 async def list_overtime_rules(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
-    if not principal.has_permission("attendance:read"):
+    can_manage = principal.has_permission(OVERTIME_RULE_MANAGE)
+    if not (can_manage or principal.has_permission("attendance:read")):
         raise Forbidden("attendance:read")
     rows = (await db.execute(
         select(OvertimeRule).order_by(OvertimeRule.id)
     )).scalars().all()
-    return [_ot_rule_out(r) for r in rows]
+    visible = await visible_settings(db, principal, rows)
+    return [dict(_ot_rule_out(r), can_manage=can_manage) for r in visible]
 
 
 @router.post("/attendance/overtime-rules", status_code=201, response_model=dict)
 async def create_overtime_rule(
     payload: OvertimeRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
-    if not principal.has_permission("attendance:write"):
-        raise Forbidden("attendance:write")
+    if not principal.has_permission(OVERTIME_RULE_MANAGE):
+        raise Forbidden(OVERTIME_RULE_MANAGE)
+    await validate_settings_people(db, principal, payload)
     exists = (await db.execute(
         select(OvertimeRule).where(OvertimeRule.code == payload.code)
     )).scalar_one_or_none()
@@ -1352,6 +1358,7 @@ async def create_overtime_rule(
     _apply_ot_v2(row, payload)
     db.add(row)
     await _recheck_schedule_access(request, db, principal, [])
+    await validate_settings_people(db, principal, payload)
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已创建。"}
 
@@ -1360,17 +1367,21 @@ async def create_overtime_rule(
 async def update_overtime_rule(
     rule_id: int, payload: OvertimeRuleIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
-    if not principal.has_permission("attendance:write"):
-        raise Forbidden("attendance:write")
-    row = await db.get(OvertimeRule, rule_id)
+    if not principal.has_permission(OVERTIME_RULE_MANAGE):
+        raise Forbidden(OVERTIME_RULE_MANAGE)
+    row = await db.scalar(select(OvertimeRule).where(OvertimeRule.id == rule_id)
+                          .with_for_update().execution_options(populate_existing=True))
     if row is None:
         raise NotFound("加班规则不存在")
+    await require_settings_access(db, principal, row)
+    original = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values)
+    await validate_settings_people(db, principal, payload)
     if row.code != payload.code:
         other = (await db.execute(
             select(OvertimeRule).where(OvertimeRule.code == payload.code)
         )).scalar_one_or_none()
         if other is not None:
-            raise NotFound(f"加班规则编码「{payload.code}」已被「{other.name}」使用")
+            raise NotFound(f"加班规则编码「{payload.code}」已被使用，请换一个编码")
     row.code = payload.code
     row.name = payload.name
     row.rule_type = payload.rule_type
@@ -1384,6 +1395,8 @@ async def update_overtime_rule(
     row.remark = payload.remark
     _apply_ot_v2(row, payload)
     await _recheck_schedule_access(request, db, principal, [])
+    await require_settings_access(db, principal, original)
+    await validate_settings_people(db, principal, payload)
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已保存。"}
 
@@ -1392,13 +1405,16 @@ async def update_overtime_rule(
 async def disable_overtime_rule(
     rule_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
-    if not principal.has_permission("attendance:write"):
-        raise Forbidden("attendance:write")
-    row = await db.get(OvertimeRule, rule_id)
+    if not principal.has_permission(OVERTIME_RULE_MANAGE):
+        raise Forbidden(OVERTIME_RULE_MANAGE)
+    row = await db.scalar(select(OvertimeRule).where(OvertimeRule.id == rule_id)
+                          .with_for_update().execution_options(populate_existing=True))
     if row is None:
         raise NotFound("加班规则不存在")
+    await require_settings_access(db, principal, row)
     row.status = "disabled"
     await _recheck_schedule_access(request, db, principal, [])
+    await require_settings_access(db, principal, row)
     await db.commit()
     return {"message": f"加班规则「{row.name}」已停用。"}
 
@@ -1408,16 +1424,20 @@ async def enable_overtime_rule(
     rule_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     """重新启用已停用的加班规则（W16：停用规则此前无法恢复/编辑）。"""
-    if not principal.has_permission("attendance:write"):
-        raise Forbidden("attendance:write")
-    row = await db.get(OvertimeRule, rule_id)
+    if not principal.has_permission(OVERTIME_RULE_MANAGE):
+        raise Forbidden(OVERTIME_RULE_MANAGE)
+    row = await db.scalar(select(OvertimeRule).where(OvertimeRule.id == rule_id)
+                          .with_for_update().execution_options(populate_existing=True))
     if row is None:
         raise NotFound("加班规则不存在")
+    await require_settings_access(db, principal, row)
     if row.status == "active":
         await _recheck_schedule_access(request, db, principal, [])
+        await require_settings_access(db, principal, row)
         return {"id": row.id, "message": f"加班规则「{row.name}」已是启用状态，本次未重复处理。", "idempotent": True}
     row.status = "active"
     await _recheck_schedule_access(request, db, principal, [])
+    await require_settings_access(db, principal, row)
     await db.commit()
     return {"id": row.id, "message": f"加班规则「{row.name}」已启用。", "idempotent": False}
 

@@ -36,7 +36,7 @@ def test_cap_threshold_then_round(raw,expected):
 
 
 async def setup(s):
-    s.set_scope('company',permissions=frozenset({'attendance:write','attendance:read','attendance:calculate','payroll:calculate','payroll:read','payroll:lock'}))
+    s.set_scope('company',permissions=frozenset({'attendance:overtime_rule_manage','attendance:write','attendance:read','attendance:calculate','payroll:calculate','payroll:read','payroll:lock'}))
     await s.db.execute(update(AttendanceSpecial).where(AttendanceSpecial.employee_id==s.eid).values(status='cancelled'))
     v=values(scope_values=json.dumps([s.eid]))
     # ORM全部默认值刷新后再取摘要，模拟正常保存的核对版本。
@@ -127,9 +127,9 @@ async def test_night_or_approved_leave_blocks_entire_batch_without_writes(basis)
 @pytest.mark.asyncio
 async def test_execution_permissions_expected_state_and_snapshot_unchanged(basis):
     s=basis;v=await setup(s)
-    s.set_scope('self',permissions=frozenset({'attendance:write','attendance:calculate'}));assert (await action(s,v,'enabled')).status_code==404
-    s.set_scope('company',permissions=frozenset({'attendance:write'}));assert (await action(s,v,'enabled')).status_code==403
-    s.set_scope('company',permissions=frozenset({'attendance:write','attendance:calculate'}))
+    s.set_scope('self',permissions=frozenset({'attendance:overtime_rule_manage','attendance:write','attendance:calculate'}));assert (await action(s,v,'enabled')).status_code==404
+    s.set_scope('company',permissions=frozenset({'attendance:overtime_rule_manage','attendance:write'}));assert (await action(s,v,'enabled')).status_code==403
+    s.set_scope('company',permissions=frozenset({'attendance:overtime_rule_manage','attendance:write','attendance:calculate'}))
     bad=dict(v,execution_event_id=999);assert (await action(s,bad,'enabled')).status_code==404
     r=await action(s,v,'enabled');assert r.status_code==200,r.text
     # 非幂等的旧状态不能覆盖新的启用记录。

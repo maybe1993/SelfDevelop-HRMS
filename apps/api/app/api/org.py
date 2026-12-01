@@ -313,7 +313,7 @@ async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal
         raise NotFound("人员选择用途不存在")
     allowed = [permission]
     if purpose == "attendance":
-        allowed = ["attendance:read", "attendance:write", "leave:read", "leave:write"]
+        allowed = ["attendance:read", "attendance:write", "attendance:overtime_rule_manage", "leave:read", "leave:write"]
     if purpose == "piecework":
         allowed = ["payroll:piecework_read", "payroll:piecework_write", "payroll:piecework_review"]
     if not any(principal.has_permission(code) for code in allowed):

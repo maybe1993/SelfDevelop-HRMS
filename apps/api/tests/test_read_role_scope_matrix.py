@@ -73,7 +73,7 @@ async def test_existing_rule_version_read_requires_company_manager(training_writ
         version_id = created.json()['id']
         before = (await saved_rows(s, OvertimeRule, [source_id]),
                   await saved_rows(s, AttendanceRuleVersion, [version_id]))
-        manager = await login_role(s, ['attendance:write'])
+        manager = await login_role(s, ['attendance:overtime_rule_manage'])
         response = await manager.get(root)
         assert response.status_code == 200
         row = next(row for row in response.json() if row['id'] == version_id)
@@ -81,7 +81,7 @@ async def test_existing_rule_version_read_requires_company_manager(training_writ
         response = await manager.get(source_path)
         assert response.status_code == 200 and response.json()['digest'] == source.json()['digest']
         # 两次拒绝都针对上面已经正常200回读的真实来源与版本，不采用未知编号。
-        limited = await login_role(s, ['attendance:write'], 'self')
+        limited = await login_role(s, ['attendance:overtime_rule_manage'], 'self')
         for path in [root, source_path]:
             assert (await limited.get(path)).status_code == 404
         readonly = await login_role(s, ['attendance:read'])

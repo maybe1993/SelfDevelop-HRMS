@@ -9,25 +9,26 @@ from app.models.attendance import OvertimeRule
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
 from app.models.system import Employee
 from app.services.employee_access import employee_access
+from app.services.permissions import OVERTIME_RULE_MANAGE
 from app.services import rule_versions as service
 
 router = APIRouter(prefix='/api/v1/attendance/rule-versions', tags=['rule-versions'])
 
 
-async def require_manager(db, principal):
-    if not principal.has_permission('attendance:write'): raise Forbidden('attendance:write')
+async def require_manager(db, principal, permission='attendance:write'):
+    if not principal.has_permission(permission): raise Forbidden(permission)
     if not (await employee_access(db, principal)).unrestricted:
         raise NotFound('核对版本需要全公司考勤管理范围，请联系管理员')
 
 
-async def _recheck_manager_write(request, db, principal):
+async def _recheck_manager_write(request, db, principal, permission='attendance:write'):
     # 来源、版本及启停记录的实际写入等待结束后，再核对登录和管理范围。
     await db.flush()
     await current_login(request, db, lock=True)
     if principal.employee_id is not None:
         await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
                         .execution_options(populate_existing=True))
-    await require_manager(db, principal)
+    await require_manager(db, principal, permission)
 
 
 def out(row, event=None):
@@ -41,14 +42,14 @@ def out(row, event=None):
 
 @router.get('')
 async def list_versions(db: DbSession, principal: CurrentPrincipal):
-    await require_manager(db, principal)
+    await require_manager(db, principal, OVERTIME_RULE_MANAGE)
     latest={e.version_id:e for e in (await db.execute(select(OvertimeExecutionEvent).order_by(OvertimeExecutionEvent.id))).scalars()}
     return [out(r,latest.get(r.id)) for r in (await db.execute(select(AttendanceRuleVersion).order_by(AttendanceRuleVersion.id))).scalars()]
 
 
 @router.get('/sources/{source_id}')
 async def source_digest(source_id: int, db: DbSession, principal: CurrentPrincipal):
-    await require_manager(db, principal)
+    await require_manager(db, principal, OVERTIME_RULE_MANAGE)
     row = await db.get(OvertimeRule, source_id)
     if row is None: raise NotFound()
     return {'digest': service.digest(service.snapshot(row)), 'message': service.MESSAGE}
@@ -63,12 +64,12 @@ class VersionIn(BaseModel):
 
 @router.post('', status_code=201)
 async def create_version(payload: VersionIn, request: Request, db: DbSession, principal: CurrentPrincipal):
-    await require_manager(db, principal)
+    await require_manager(db, principal, OVERTIME_RULE_MANAGE)
     try:
         row = await service.save_version(db, source_id=payload.source_id, expected_digest=payload.expected_digest,
             start=payload.effective_from, end=payload.effective_to, user_id=principal.user_id)
     except ValueError as e: raise NotFound(str(e)) from None
-    await _recheck_manager_write(request, db, principal)
+    await _recheck_manager_write(request, db, principal, OVERTIME_RULE_MANAGE)
     await db.commit()
     return out(row)
 
@@ -81,7 +82,7 @@ class PreviewIn(BaseModel):
 
 @router.post('/preview')
 async def preview(payload: PreviewIn, db: DbSession, principal: CurrentPrincipal):
-    await require_manager(db, principal)
+    await require_manager(db, principal, OVERTIME_RULE_MANAGE)
     employee = await db.get(Employee, payload.employee_id)
     if employee is None or employee.status != 'active': raise NotFound('员工不存在或无权处理')
     rows = (await db.execute(select(AttendanceRuleVersion))).scalars().all()
@@ -106,7 +107,7 @@ class ExecutionIn(BaseModel):
 
 @router.post('/{version_id}/execution/{action}')
 async def execution(version_id: int, action: str, payload: ExecutionIn, request: Request, db: DbSession, principal: CurrentPrincipal):
-    await require_manager(db,principal)
+    await require_manager(db, principal, OVERTIME_RULE_MANAGE)
     if not principal.has_permission('attendance:calculate'):raise Forbidden('attendance:calculate')
     if action not in ('enabled','stopped'):raise NotFound('请选择启用或暂停')
     from app.services.attendance_freshness import lock_sources
@@ -121,7 +122,7 @@ async def execution(version_id: int, action: str, payload: ExecutionIn, request:
     except (ValueError,TypeError,KeyError) as exc:raise NotFound(str(exc)) from None
     last=(await db.execute(select(OvertimeExecutionEvent).where(OvertimeExecutionEvent.version_id==version_id).order_by(OvertimeExecutionEvent.id.desc()).limit(1))).scalar_one_or_none()
     if last and last.action==action:
-        await _recheck_manager_write(request, db, principal)
+        await _recheck_manager_write(request, db, principal, OVERTIME_RULE_MANAGE)
         return dict(out(row,last),idempotent=True)
     if (last.id if last else 0)!=payload.expected_event_id:raise NotFound('启用状态已变化，请刷新后再处理')
     if not last and action=='stopped':raise NotFound('该版本尚未用于重算')
@@ -132,6 +133,6 @@ async def execution(version_id: int, action: str, payload: ExecutionIn, request:
                   row.effective_from, row.effective_to, neighbors=True)
     event=OvertimeExecutionEvent(version_id=row.id,action=action,actor_id=principal.user_id)
     db.add(event);await db.flush()
-    await _recheck_manager_write(request, db, principal)
+    await _recheck_manager_write(request, db, principal, OVERTIME_RULE_MANAGE)
     await db.commit()
     return dict(out(row,event),idempotent=False)
