@@ -1,0 +1,24 @@
+{
+  "status": "NEEDS_REVIEW",
+  "revision": "4ff30be191d8acc2d5730d9bb73157d49c1e3897",
+  "checked_source_files": 582,
+  "passed_counts": [
+    "95"
+  ],
+  "failures": [
+    "test_comp_credit_flow.py::test_locked_payroll_does_not_switch_between_cash_and_comp_leave[compensatory]",
+    "test_payroll_overtime_compensation.py::test_annual_non_payment_month_uses_day_rate_without_paying_compensated_hours"
+  ],
+  "exit": 1,
+  "cases": [
+    "test_comp_expiry_policy.py",
+    "test_comp_credit_flow.py",
+    "test_leave_usage.py",
+    "test_overtime_execution.py",
+    "test_rule_versions.py",
+    "test_personal_leave_type_catalog.py",
+    "test_payroll_overtime_compensation.py"
+  ],
+  "image": "sha256:bad00e47017691971edd2a378482576df5a2afa7562227f4badf300f14e70d0f",
+  "test_log_sha256": "dd7688e5ce535bc399e95a4ca7a1bddc26902514f91765e211a43aab1135e603"
+}

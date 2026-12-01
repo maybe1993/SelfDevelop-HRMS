@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "revision": "5e127b43d06f7f278f411b1249f64c487bbbb90f",
+  "checked_source_files": 582,
+  "passed_counts": [
+    "98",
+    "98"
+  ],
+  "failures": [],
+  "exit": 0,
+  "cases": [
+    "test_comp_expiry_policy.py",
+    "test_comp_credit_flow.py",
+    "test_leave_usage.py",
+    "test_overtime_execution.py",
+    "test_rule_versions.py",
+    "test_personal_leave_type_catalog.py",
+    "test_payroll_overtime_compensation.py"
+  ],
+  "image": "sha256:e3137e63711de9f3e92a9a31d3d35e97ffe51650b77685b0646ea05d95eb7b6e",
+  "test_log_sha256": "04ff0205c2130049a75857301b5bc52f30df6137a403e45e1fc45abdd8c211a1"
+}

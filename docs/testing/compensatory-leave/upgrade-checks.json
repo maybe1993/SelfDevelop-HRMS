@@ -1,0 +1,11 @@
+{
+  "proof": "COMP_EXPIRY_UPGRADE",
+  "status": "PASS",
+  "from_revision": "0070_payroll_insurance_basis",
+  "to_revision": "0072_comp_expiry_policy",
+  "original_types_preserved": true,
+  "original_quotas_preserved": true,
+  "old_deadline_preserved": true,
+  "no_new_credit_events": true,
+  "new_settings_unused": true
+}
