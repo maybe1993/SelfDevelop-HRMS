@@ -1,3 +1,4 @@
+import { CompCreditHistory } from '../components/CompCreditHistory'
 import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceAccess } from '../components/AttendanceAccess'
 /**
  * 考勤报表页（W13 用户反馈⑩）：考勤月报 + 假期额度两张报表。
@@ -49,6 +50,7 @@ function AttendanceReportPageContent() {
   const canReview = access.can('quotaReview')
   const active = useRef(true)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
+  const [credits, setCredits] = useState<LeaveQuotaRow | null>(null)
   const [review, setReview] = useState<LeaveQuotaRow | null>(null)
   const [view, setView] = useState<'monthly' | 'quota'>('monthly')
   const [loading, setLoading] = useState(true)
@@ -168,13 +170,14 @@ function AttendanceReportPageContent() {
       ) },
     { title: '假期类型', dataIndex: 'leave_type_label', width: 110 },
     { title: '年度', dataIndex: 'year', width: 70 },
-    { title: '已发放(天)', dataIndex: 'granted_days', width: 100, align: 'right' },
-    { title: '已使用(天)', dataIndex: 'used_days', width: 100, align: 'right' },
-    { title: '审批中预占(天)', dataIndex: 'reserved_days', width: 120, align: 'right' },
-    { title: '可用(天)', key: 'remain', width: 100, align: 'right',
-      render: (_, r) => (
-        <Text type={r.remaining_days > 0 ? undefined : 'danger'}>{r.remaining_days}</Text>
-      ) },
+    ...(['granted','used','reserved','remaining'] as const).map((key,i) => ({
+      title:['已发放','已使用','审批中预占','可用余额'][i], key, width:110,
+      render: (_:unknown,r:LeaveQuotaRow) => {
+        const amount = r[(key + '_amount') as 'granted_amount']
+        if (r.balance_unit) return amount == null ? '待核对' : `${amount} ${r.balance_unit === 'hour' ? '小时' : '天'}`
+        return `${r[(key + '_days') as 'granted_days']} 天`
+      },
+    })),
     { title: '来源', dataIndex: 'source', width: 110,
       render: (s: string) => {
         const meta = QUOTA_SOURCE[s] ?? { text: s, color: 'default' }
@@ -182,11 +185,13 @@ function AttendanceReportPageContent() {
       } },
     { title: '备注', dataIndex: 'remark', ellipsis: true,
       render: (v: string | null) => v ?? '-' },
+    { title:'加班转入', key:'credits', render:(_,r)=><Button type="link" size="small" onClick={()=>setCredits(r)}>查看转入记录</Button> },
     ...(canReview ? [{ title: '历史额度', key: 'review', width: 110, render: (_: unknown, r: LeaveQuotaRow) => <AttendanceWriteButton operation="quotaReview" type="link" onClick={() => setReview(r)}>核对旧账</AttendanceWriteButton> }] : []),
   ]
 
   return (
     <div style={{ padding: 24 }}>
+      {credits && <CompCreditHistory key={credits.id} id={credits.id} label={`${credits.employee_name ?? credits.employee_id} · ${credits.year}年 · ${credits.leave_type_label}`} close={()=>setCredits(null)} />}
       {canReview && review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
       <PageHeader
         title="考勤报表"

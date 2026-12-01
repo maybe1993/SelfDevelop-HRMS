@@ -1,3 +1,5 @@
+import { overtimeCompensationText } from '../utils/overtime-compensation'
+import { CompLeaveSelector, MyCompLeaveBalance } from '../components/CompLeaveSelector'
 import { SalaryRateExplanation } from '../components/SalaryRateExplanation'
 import { SalaryAdjustmentFields, SalaryAdjustmentResult, salaryAdjustmentDetail } from '../components/SalaryAdjustmentRequest'
 import { ContractRequestFields, contractDetail } from '../components/ContractRequestFields'
@@ -320,8 +322,8 @@ function PortalContent() {
     if (values.detail) detail.note = String(values.detail)
     if (t === 'salary_adjust') return salaryAdjustmentDetail(values)
     if (t === 'contract') return contractDetail(values)
-    if (t === 'leave') {
-      detail.leave_type = String(values.leave_type ?? 'personal')
+    if (t === 'leave' || t === 'compensatory') {
+      detail.leave_type = t === 'compensatory' ? String(values.comp_leave_type) : String(values.leave_type ?? 'personal')
       detail.start_date = values.leave_start ? String(values.leave_start) : undefined
       detail.end_date = values.leave_end ? String(values.leave_end) : undefined
       // 请假天数由服务器按假别和排班计算，前端不再手工指定。
@@ -345,9 +347,6 @@ function PortalContent() {
       detail.date = values.outing_date ? String(values.outing_date) : undefined
       detail.start_time = values.outing_start ? String(values.outing_start) : undefined
       detail.end_time = values.outing_end ? String(values.outing_end) : undefined
-    } else if (t === 'compensatory') {
-      detail.date = values.comp_date ? String(values.comp_date) : undefined
-      detail.hours = values.comp_hours != null ? Number(values.comp_hours) : undefined
     } else if (t === 'punch_correction') {
       detail.date = values.punch_date ? String(values.punch_date) : undefined
       detail.work_date = values.punch_work_date ? String(values.punch_work_date) : undefined
@@ -423,7 +422,7 @@ function PortalContent() {
     try {
       const res = await portalApi.createRequest({
         request_id: applyRequestId.current ?? (applyRequestId.current = newRequestId()),
-        request_type: String(values.request_type),
+        request_type: values.request_type === 'compensatory' ? 'leave' : String(values.request_type),
         title: String(values.title),
         detail: buildApplyDetail(values),
       })
@@ -619,7 +618,7 @@ function PortalContent() {
           {r.business_type !== 'si_change' && r.status === 'pending' && (
             <Button size="small" type="link" danger onClick={() => withdrawReq(r)}>撤回</Button>
           )}
-          {r.business_type !== 'si_change' && r.status === 'rejected' && (
+          {!['si_change', 'compensatory'].includes(r.business_type) && r.status === 'rejected' && (
             <Button size="small" type="link" onClick={() => resubmitReq(r)}>{r.business_type === 'overtime' ? '修改时段后重提' : '重新提交'}</Button>
           )}
         </Space>
@@ -663,6 +662,8 @@ function PortalContent() {
       render: (v: number | null) => (v ? (v / 60).toFixed(1) : '-') },
     { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
     { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
+    { title: '加班补偿', key: 'ot-compensation', width: 180, render: (_, day) =>
+      overtimeCompensationText(day.overtime_compensation, day.ot_minutes, day.needs_recalculation) },
     { title: '加班(小时)', dataIndex: 'ot_minutes', width: 100,
       render: (v: number) => (v ? (v / 60).toFixed(1) : '-') },
     {
@@ -996,6 +997,7 @@ function PortalContent() {
                     ))
                   )}
                 </Card>
+                {tab === 'more' && <MyCompLeaveBalance />}
                 {tab === 'more' && <MyInsurancePanel key={period} period={period} openPayslips={() => setTab('payslip')} />}
                 <Card title="我的培训" size="small" extra={
                   catalog.length > 0 ? <Text type="secondary" style={{ fontSize: 12 }}>以下为可报名课程</Text> : undefined
@@ -1091,7 +1093,7 @@ function PortalContent() {
                 { value: 'overtime', label: '加班' },
                 { value: 'business_trip', label: '出差' },
                 { value: 'outing', label: '外出' },
-                { value: 'compensatory', label: '调休' },
+                { value: 'compensatory', label: '调休（按请假审批）' },
                 { value: 'punch_correction', label: '补卡' },
                 { value: 'regular', label: '转正' },
                 { value: 'transfer', label: '调动' },
@@ -1131,10 +1133,11 @@ function PortalContent() {
                   }))} />
                 </Form.Item>
               </>
-              if (t === 'leave') {
+              if (t === 'leave' || t === 'compensatory') {
+                const comp = t === 'compensatory'
                 return (
                   <>
-                    <Form.Item name="leave_type" label="假别" initialValue="personal">
+                    {comp ? <CompLeaveSelector /> : <Form.Item name="leave_type" label="假别" initialValue="personal">
                       <Select options={[
                         { value: 'sick', label: '病假' },
                         { value: 'personal', label: '事假' },
@@ -1144,7 +1147,7 @@ function PortalContent() {
                         { value: 'paternity', label: '陪产假' },
                         { value: 'bereavement', label: '丧假' },
                       ]} />
-                    </Form.Item>
+                    </Form.Item>}
                     <Space size={12}>
                       <Form.Item name="leave_start" label="开始日期" rules={[{ required: true, message: '请填写开始日期' }]}>
                         <Input type="date" />
@@ -1152,8 +1155,8 @@ function PortalContent() {
                       <Form.Item name="leave_end" label="结束日期" rules={[{ required: true, message: '请填写结束日期' }]}>
                         <Input type="date" />
                       </Form.Item>
-                      <Form.Item name="leave_start_time" label="开始时间（选填）"><Input type="time" /></Form.Item>
-                      <Form.Item name="leave_end_time" label="结束时间（选填）"><Input type="time" /></Form.Item>
+                      <Form.Item name="leave_start_time" label={comp ? '开始时间' : '开始时间（选填）'} rules={comp ? [{ required: true, message: '请填写调休开始时间' }] : []}><Input type="time" /></Form.Item>
+                      <Form.Item name="leave_end_time" label={comp ? '结束时间' : '结束时间（选填）'} rules={comp ? [{ required: true, message: '请填写调休结束时间' }] : []}><Input type="time" /></Form.Item>
                       <Alert type="info" showIcon message="请假天数由系统按假别和排班计算。按工作日计算时，请先补齐起止日期及前一天的工作班或休息班；审批中也会预占额度。" />
                     </Space>
                   </>
@@ -1162,7 +1165,7 @@ function PortalContent() {
               if (t === 'overtime') {
                 return (
                   <>
-                      <Alert type="info" showIcon message="审批通过后保存加班申请来源；不会直接生成有效加班分钟、加班费或调休，仍需按已接入规则核对。小时数需与起止时段一致，最多两位小数。" style={{ marginBottom: 12 }} />
+                      <Alert type="info" showIcon message="请按实际起止时刻填写加班时数，最多保留两位小数。批准后还需核对考勤。同一段加班按考勤管理员设定的规则付加班费或转调休。" style={{ marginBottom: 12 }} />
                     <Space size={12}>
                       <Form.Item name="ot_date" label="加班日期" rules={[{ required: true, message: '请填写加班日期' }]}>
                         <Input type="date" />
@@ -1221,18 +1224,6 @@ function PortalContent() {
                     </Form.Item>
                     <Form.Item name="outing_end" label="结束时间" rules={[{ required: true, message: '请填写结束时间' }]}>
                       <Input type="time" />
-                    </Form.Item>
-                  </Space>
-                )
-              }
-              if (t === 'compensatory') {
-                return (
-                  <Space size={12}>
-                    <Form.Item name="comp_date" label="调休日期" rules={[{ required: true, message: '请填写调休日期' }]}>
-                      <Input type="date" />
-                    </Form.Item>
-                    <Form.Item name="comp_hours" label="调休时数" rules={[{ required: true, message: '请填写调休时数' }]}>
-                      <InputNumber min={0.5} max={8} step={0.5} addonAfter="小时" />
                     </Form.Item>
                   </Space>
                 )

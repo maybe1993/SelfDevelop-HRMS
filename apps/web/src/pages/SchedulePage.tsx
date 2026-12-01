@@ -612,6 +612,9 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<LeaveTypeConfig | null>(null)
   const [form] = Form.useForm()
+  const balanceUnit = Form.useWatch('balance_unit', form)
+  const overdraft = Form.useWatch('allow_overdraft', form)
+  const special = Form.useWatch('special_kind', form)
   const { message: toast } = App.useApp()
 
   const canManage = canWrite && !loading && error == null
@@ -641,7 +644,7 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
     if (!writable.current) return
     setEditing(null)
     form.resetFields()
-    form.setFieldsValue({ unit: 'day', quota_mode: 'none', allow_half_day: true, paid: false,
+    form.setFieldsValue({ balance_unit: 'day', balance_step: null, allow_overdraft: false, overdraft_limit: 0, unit: 'day', quota_mode: 'none', allow_half_day: true, paid: false,
       gender_limit: 'none', min_unit: 'day', max_continuous_days: 0, advance_notice_days: 0, require_proof: false,
       quota_calc_mode: 'none', special_kind: 'normal', ot_to_leave_ratio: 1, expiry_months: 0,
       is_public_rest: false, tenure_rules: [] })
@@ -652,6 +655,9 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
     if (!writable.current) return
     setEditing(r)
     form.setFieldsValue({
+      balance_unit: r.balance_unit ?? (r.special_kind === 'compensatory' || r.unit === 'hour' ? 'hour' : 'day'),
+      balance_step: r.balance_step == null ? (r.special_kind === 'compensatory' ? 0.5 : null) : Number(r.balance_step),
+      allow_overdraft: r.allow_overdraft === true, overdraft_limit: Number(r.overdraft_limit ?? 0),
       key: r.key, name: r.name, paid: r.paid, unit: r.unit,
       annual_quota: r.annual_quota != null ? Number(r.annual_quota) : undefined,
       quota_mode: r.quota_mode, allow_half_day: r.allow_half_day, remark: r.remark,
@@ -679,6 +685,8 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
       const body = {
         key: String(v.key),
         name: String(v.name),
+        balance_unit: v.balance_unit as 'hour' | 'day', balance_step: v.balance_step == null ? null : Number(v.balance_step),
+        allow_overdraft: v.allow_overdraft === true, overdraft_limit: v.allow_overdraft === true ? Number(v.overdraft_limit) : 0,
         paid: !!v.paid,
         unit: String(v.unit ?? 'day'),
         annual_quota: v.annual_quota != null ? Number(v.annual_quota) : null,
@@ -749,6 +757,11 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
         if (r.quota_calc_mode === 'tenure') return <Tag color="geekblue">按司龄计算</Tag>
         return (v != null ? `${v} 天` : '不限')
       } },
+    { title: '余额规则', key: 'balance', render: (_, r) => {
+      const unit = (r.balance_unit ?? (r.special_kind === 'compensatory' ? 'hour' : r.unit)) === 'hour' ? '小时' : '天'
+      const step = r.balance_step == null ? '' : `，每次按 ${Number(r.balance_step)} ${unit}计算`
+      return `${unit}${step}，${r.allow_overdraft ? '最多可透支 ' + r.overdraft_limit + ' ' + unit : '不允许透支'}`
+    } },
     { title: '额度模式', dataIndex: 'quota_mode', width: 110,
       render: (v: string) => ({ none: '不限额', annual: '按年发放', onboard: '入职发放' }[v] ?? v) },
     { title: '类别', key: 'kind', width: 90,
@@ -796,7 +809,17 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
         confirmLoading={busy}
         okText="保存"
       >
-        <Form form={form} layout="vertical">
+        <Form form={form} layout="vertical" onValuesChange={changed => {
+          if (changed.special_kind === 'compensatory' && editing?.special_kind !== 'compensatory') {
+            form.setFieldsValue({ balance_unit: 'hour', balance_step: 0.5 })
+          }
+          if (changed.balance_unit && form.getFieldValue('special_kind') === 'compensatory') {
+            const step = form.getFieldValue('balance_step')
+            if (changed.balance_unit === 'day' && step === 0.5) form.setFieldValue('balance_step', 0.0625)
+            if (changed.balance_unit === 'hour' && step === 0.0625) form.setFieldValue('balance_step', 0.5)
+          }
+          if (changed.allow_overdraft === false) form.setFieldValue('overdraft_limit', 0)
+        }}>
           <Space size={12}>
             <Form.Item name="key" label="编码" rules={[{ required: true, pattern: /^[a-z][a-z0-9_]*$/, message: '小写字母开头' }]}
               extra={editing ? '编码不可修改' : undefined}>
@@ -846,12 +869,28 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
               ]} />
             </Form.Item>
             <Form.Item name="special_kind" label="假期类别" initialValue="normal"
-              extra="调休的额度来自已批准加班">
+              extra="同一时间只可使用一个调休假别，额度按有效加班核对后转入。">
               <Select style={{ width: 120 }} options={[
                 { value: 'normal', label: '普通假期' },
                 { value: 'compensatory', label: '调休（关联加班）' },
               ]} />
             </Form.Item>
+          </Space>
+          <Space wrap align="start">
+            <Form.Item name="balance_unit" label="余额单位" rules={[{required:true,message:'请选择余额单位'}]}>
+              <Select style={{width:115}} options={[{value:'hour',label:'小时'},{value:'day',label:'天'}]}/>
+            </Form.Item>
+            <Form.Item name="balance_step" label="最小计算步长" extra={special === 'compensatory' ? '按天显示时 1 天为 8 小时。调休步长至少为 0.5 小时。' : '原来未设步长的普通假别可以留空。'}
+              rules={[{required:special === 'compensatory',message:'请填写调休的计算步长'}, {validator:(_, v) => v == null || (Number(v) > 0 && (special !== 'compensatory' || Number(v) * (balanceUnit === 'day' ? 8 : 1) >= 0.5)) ? Promise.resolve() : Promise.reject(new Error(special === 'compensatory' ? '调休步长至少为0.5小时（0.0625天）' : '计算步长须大于零'))}]}>
+              <InputNumber addonAfter={balanceUnit === 'hour' ? '小时' : '天'} style={{width:125}} min={0} />
+            </Form.Item>
+            <Form.Item name="allow_overdraft" label="余额不足时">
+              <Select style={{width:130}} options={[{value:false,label:'不允许透支'},{value:true,label:'允许透支'}]}/>
+            </Form.Item>
+            {overdraft && <Form.Item name="overdraft_limit" label="最多可透支" rules={[{required:true,message:'请填写透支上限'},
+              {validator:(_,v) => Number(v) > 0 ? Promise.resolve() : Promise.reject(new Error('透支上限须大于零'))}]}>
+              <InputNumber addonAfter={balanceUnit === 'hour' ? '小时' : '天'} min={0} style={{width:125}} />
+            </Form.Item>}
           </Space>
           <Form.Item noStyle shouldUpdate={(p, c) =>
             p.quota_calc_mode !== c.quota_calc_mode || p.special_kind !== c.special_kind}>
@@ -892,8 +931,8 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
                         { value: 'holiday', label: '仅法定节假日加班' },
                       ]} />
                     </Form.Item>
-                    <Form.Item name="ot_to_leave_ratio" label="加班→调休比例" initialValue={1}
-                      extra="1 = 加班 1 小时抵 1 小时调休">
+                    <Form.Item name="ot_to_leave_ratio" label="原假别中的加班换休比例" initialValue={1}
+                      extra="新转入额度使用加班发生日对应的已启用加班规则中的比例。">
                       <InputNumber min={0.1} max={10} step={0.1} style={{ width: 120 }} />
                     </Form.Item>
                   </Space>

@@ -41,6 +41,10 @@ export interface Shift {
 
 /** W11：员工假期类型配置 */
 export interface LeaveTypeConfig {
+  balance_unit?: 'hour' | 'day' | null
+  balance_step?: number | string | null
+  allow_overdraft?: boolean
+  overdraft_limit?: number | string | null
   id: number
   key: string
   name: string
@@ -144,7 +148,8 @@ export interface PunchSelection {
 }
 
 export interface RecordDetail {
-  record: RecordRow & { public_basis?: { execution_name: string; execution_version_id: number; day: { coverage: { public_minutes: number; punch_public_overlap_minutes: number } } } | null; trip_basis?: PublicDailyBasis | null; outing_basis?: PublicDailyBasis | null; shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
+  record: RecordRow & {
+    overtime_compensation?: import('../utils/overtime-compensation').OvertimeCompensation | null; public_basis?: { execution_name: string; execution_version_id: number; day: { coverage: { public_minutes: number; punch_public_overlap_minutes: number } } } | null; trip_basis?: PublicDailyBasis | null; outing_basis?: PublicDailyBasis | null; shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
   punches: {
     id: number
     punch_type: string
@@ -203,6 +208,10 @@ interface ShiftWriteBody {
 }
 
 interface LeaveTypeWriteBody {
+  balance_unit?: 'hour' | 'day' | null
+  balance_step?: number | string | null
+  allow_overdraft?: boolean
+  overdraft_limit?: number | string | null
   key: string
   name: string
   paid?: boolean
@@ -337,6 +346,11 @@ export interface MonthlyReportRow {
 }
 
 export interface LeaveQuotaRow {
+  balance_unit?: 'hour' | 'day'
+  granted_amount?: string | number
+  used_amount?: string | number
+  reserved_amount?: string | number
+  remaining_amount?: string | number
   employee_name?: string
   id: number
   employee_id: number
@@ -351,6 +365,10 @@ export interface LeaveQuotaRow {
   remark: string | null
 }
 
+export interface CompCredit {
+  id:number; work_date:string; changed_minutes:number; credited_minutes:number; created_at:string
+  rule_name:string; rule_version:number; effective_minutes:number; compensatory_ratio:string | number
+}
 export interface QuotaReview {
   quota_id: number; year: number; granted_days: string; used_days: string; reserved_days: string
   managed_used_days: string; managed_reserved_days: string; preview_token: string
@@ -414,6 +432,7 @@ export const schedulingApi = {
   /** 假期额度账本 */
   leaveQuotas: (qs: string) =>
     api.get<{ items: LeaveQuotaRow[] }>(`/v1/attendance/leave-quotas?${qs}`),
+  overtimeCredits: (id:number) => api.get<{items:CompCredit[]}>(`/v1/attendance/leave-quotas/${id}/overtime-credits`),
   previewQuotaReview: (id: number) => api.get<QuotaReview>(`/v1/attendance/leave-quotas/${id}/review`),
   confirmQuotaReview: (id: number, body: { preview_token: string; historical_days: string; reason: string }) =>
     api.post<{ id: number; idempotent: boolean; message: string }>(`/v1/attendance/leave-quotas/${id}/review`, body),

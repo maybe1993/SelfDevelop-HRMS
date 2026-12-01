@@ -144,3 +144,19 @@ it('仅加班专权的菜单只增加加班规则，不连带开放排班和其�
 it('权限提示说清需要加班规则管理权限', () => {
   expect(permissionText('attendance:overtime_rule_manage')).toBe('加班规则的管理权限')
 })
+
+it('旧并用规则可查看和编辑但不能直接启用，编辑时必须另选一种',async()=>{
+  vi.mocked(schedulingApi.overtimeRules).mockResolvedValue([{...row(8,true,'disabled'),pay_mode:'both',rule_type:'restday'}])
+  render(page(manager))
+  const tableRow = (await screen.findByText('规则8')).closest('tr')!
+  expect(within(tableRow).getByText('旧规则：同时付费和转调休（仅供查阅）')).toBeInTheDocument()
+  expect(within(tableRow).queryByRole('button',{name:'启用'})).not.toBeInTheDocument()
+  const edit = within(tableRow).getByRole('button',{name:'编辑'})
+  await waitFor(()=>expect(edit).toBeEnabled());fireEvent.click(edit)
+  const dialog = await screen.findByRole('dialog')
+  await within(dialog).findByText('旧规则同时设置了两种补偿。保存前请选定一种。')
+  fireEvent.mouseDown(within(dialog).getByLabelText('补偿方式'))
+  expect(await screen.findByText('转调休',{selector:'.ant-select-item-option-content'})).toBeInTheDocument()
+  expect(screen.queryByText(/同时付费|加班费 *\+ *调休/,{selector:'.ant-select-item-option-content'})).not.toBeInTheDocument()
+  expect(schedulingApi.enableOvertimeRule).not.toHaveBeenCalled()
+})

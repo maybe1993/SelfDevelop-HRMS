@@ -40,7 +40,7 @@ const RULE_TYPE: Record<string, { text: string; color: string }> = {
 const PAY_MODE: Record<string, string> = {
   ot_pay: '付加班费',
   compensatory: '转调休',
-  both: '加班费 + 调休',
+  both: '旧规则：同时付费和转调休（仅供查阅）',
 }
 
 const JUDGE_MODE: Record<string, string> = {
@@ -173,6 +173,7 @@ function OvertimeRulePageContent() {
     form.resetFields()
     form.setFieldsValue({
       ...r,
+      pay_mode: r.pay_mode === 'both' ? undefined : r.pay_mode,
       // 列表行的 round_minutes ↔ 表单字段 step_minutes（编辑时回填，否则计时单位丢失）
       step_minutes: r.step_minutes ?? r.round_minutes,
       effective_date: r.effective_date ? dayjs(r.effective_date) : null,
@@ -187,6 +188,12 @@ function OvertimeRulePageContent() {
     try {
       const v = { ...form.getFieldsValue(true), ...await form.validateFields() }
       if (!isCurrentPage() || !canMaintain || !candidatesReady || (editing && !canManageRow(editing))) return
+      if (v.pay_mode === 'compensatory' && v.rule_type !== 'restday') { toast.warning('只有休息日加班可以转调休，请改为付加班费。'); setActiveTab('basic'); return }
+      if (!['ot_pay', 'compensatory'].includes(v.pay_mode)) {
+        setActiveTab('basic')
+        toast.warning('请为这条规则选择付加班费或转调休。')
+        return
+      }
       setBusy(true)
       const body: import('../api/scheduling').OvertimeRuleWriteBody = {
         code: String(v.code),
@@ -267,7 +274,7 @@ function OvertimeRulePageContent() {
   }
 
   const enable = (r: OvertimeRuleRow) => {
-    if (!canManageRow(r)) return
+    if (!canManageRow(r) || r.pay_mode === 'both') return
     void schedulingApi.enableOvertimeRule(r.id).then((res) => {
       toast.success(res.message)
       return load()
@@ -307,9 +314,9 @@ function OvertimeRulePageContent() {
     { title: '归属日', dataIndex: 'belong_mode', width: 170,
       render: (m: string | undefined) => <Text style={{ fontSize: 12 }}>{(BELONG_MODE[m ?? 'natural_split'] ?? m ?? '').split('（')[0]}</Text> },
     { title: '计酬方式', dataIndex: 'pay_mode', width: 110,
-      render: (m: string) => PAY_MODE[m] ?? m },
+      render: (m: string) => PAY_MODE[m] ?? '补偿方式待核对' },
     { title: '倍率/调休', key: 'ratio', width: 95, align: 'right',
-      render: (_, r) => `${r.ratio}倍 / 1:${r.compensatory_ratio}` },
+      render: (_, r) => r.pay_mode === 'ot_pay' ? `${r.ratio} 倍工资` : r.pay_mode === 'compensatory' ? `1 小时换 ${r.compensatory_ratio} 小时调休` : '旧设置，请核对' },
     { title: '月/周上限', key: 'limit', width: 130, align: 'right',
       render: (_, r) => `${fmtMin(r.max_minutes_per_month)} / ${fmtMin(r.max_minutes_per_week)}` },
     { title: '休息扣除', dataIndex: 'rest_deduct_mode', width: 100,
@@ -326,12 +333,14 @@ function OvertimeRulePageContent() {
         </Space>
       ) : (
         <Space size={0}>
-          <AttendanceWriteButton operation="overtimeManage" size="small" type="link" onClick={() => enable(r)}>启用</AttendanceWriteButton>
+          {r.pay_mode !== 'both' && <AttendanceWriteButton operation="overtimeManage" size="small" type="link" onClick={() => enable(r)}>启用</AttendanceWriteButton>}
           <AttendanceWriteButton operation="overtimeManage" size="small" type="link" onClick={() => openEdit(r)} disabled={!candidatesReady}>编辑</AttendanceWriteButton>
         </Space>
       ) },
   ]
 
+  const ruleScene = Form.useWatch('rule_type', form)
+  const payMode = Form.useWatch('pay_mode', form)
   const restDeductMode = Form.useWatch('rest_deduct_mode', form)
   const restScope = Form.useWatch('rest_deduct_scope', form)
   const judgeMode = Form.useWatch('judge_mode', form)
@@ -450,21 +459,20 @@ function OvertimeRulePageContent() {
                     <Row gutter={12}>
                       <Col span={6}>
                         <Form.Item name="pay_mode" label="补偿方式" rules={[{ required: true }]}
-                          extra="转调休 = 加班时长按比例计入调休额度">
+                          extra={editing?.pay_mode === 'both' ? '旧规则同时设置了两种补偿。保存前请选定一种。' : '工作日和法定节假日付加班费。休息日可以在加班费和调休中选一种。'}>
                           <Select options={[
                             { value: 'ot_pay', label: '付加班费' },
-                            { value: 'compensatory', label: '转调休' },
-                            { value: 'both', label: '加班费 + 调休' },
+                            ...(ruleScene === 'restday' ? [{ value: 'compensatory', label: '转调休' }] : []),
                           ]} />
                         </Form.Item>
                       </Col>
                       <Col span={4}>
-                        <Form.Item name="ratio" label="加班费倍率" initialValue={1.5}>
+                        <Form.Item name="ratio" label="加班费倍率" initialValue={1.5} hidden={payMode !== 'ot_pay'}>
                           <InputNumber min={1} max={10} step={0.1} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                       <Col span={4}>
-                        <Form.Item name="compensatory_ratio" label="调休比例" initialValue={1}
+                        <Form.Item name="compensatory_ratio" label="调休比例" initialValue={1} hidden={payMode !== 'compensatory'}
                           extra="1 = 1小时抵1小时">
                           <InputNumber min={0.1} max={10} step={0.1} style={{ width: '100%' }} />
                         </Form.Item>
@@ -564,7 +572,7 @@ function OvertimeRulePageContent() {
                       </Col>
                       <Col span={8}>
                         <Form.Item name="type_judge" label="加班类型判定"
-                          extra="非员工自主时，补偿方式不可由员工自选">
+                          extra="此项用于区分工作日、休息日和节假日。补偿方式由考勤管理员在本规则中设置。">
                           <Select options={[
                             { value: 'self', label: '员工自主判定' },
                             { value: 'schedule_calendar', label: '排班日历' },

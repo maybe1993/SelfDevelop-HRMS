@@ -958,6 +958,8 @@ async def daily_record_detail(
     _,pending = await status(db, [r.employee_id], r.work_date, r.work_date)
     paired_makeup_sources = {p.external_id.removesuffix(':out') for p in punches
                              if p.source_system == 'makeup_approval' and p.external_id.endswith(':out')}
+    from app.services.payroll_overtime_compensation import verified_compensation_views
+    compensation = await verified_compensation_views(db, [r])
     return {
         "record": {
             "needs_recalculation": bool(shift_warning or pending.get((r.employee_id,r.work_date))),
@@ -988,6 +990,7 @@ async def daily_record_detail(
             "outing_basis": r.outing_basis,
             "trip_basis": r.trip_basis,
             "overtime_basis": r.overtime_basis,
+            "overtime_compensation": compensation.get(r.id),
             "punch_selection_basis": r.punch_selection_basis,
             "day_ownership_basis": r.day_ownership_basis,
             "rule_version": r.rule_version,

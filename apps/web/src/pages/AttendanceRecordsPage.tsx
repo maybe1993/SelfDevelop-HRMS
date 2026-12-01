@@ -1,3 +1,4 @@
+import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { attendanceDisplay } from '../utils/attendance'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 /**
@@ -420,6 +421,8 @@ export default function AttendanceRecordsPage() {
                 ...(detail.record.outing_basis ? [{ key: 'outing-basis', label: '外出计时依据', children: `${detail.record.outing_basis.execution_name}；规则存档${detail.record.outing_basis.rule_version_id}；归属版本${detail.record.outing_basis.day_version_id}；启用记录${detail.record.outing_basis.event_id}。原始时长${detail.record.outing_basis.calculation.candidate_minutes}分钟 → 封顶${detail.record.outing_basis.calculation.after_cap_minutes} → 取整${detail.record.outing_basis.calculation.after_step_minutes} → 单列${detail.record.outing_basis.calculation.trial_minutes}分钟；减少${detail.record.outing_basis.calculation.reduced_minutes}分钟，${detail.record.outing_basis.calculation.reason}；扣请假${detail.record.outing_basis.coverage.deducted_leave_minutes}分钟。${detail.record.outing_basis.basis}` }] : []),
                 ...(detail.record.trip_basis ? [{ key: 'trip-basis', label: '出差计时依据', children: `${detail.record.trip_basis.execution_name}；规则存档${detail.record.trip_basis.rule_version_id}；归属版本${detail.record.trip_basis.day_version_id}；启用记录${detail.record.trip_basis.event_id}。原始时长${detail.record.trip_basis.calculation.candidate_minutes}分钟 → 封顶${detail.record.trip_basis.calculation.after_cap_minutes} → 取整${detail.record.trip_basis.calculation.after_step_minutes} → 单列${detail.record.trip_basis.calculation.trial_minutes}分钟；减少${detail.record.trip_basis.calculation.reduced_minutes}分钟，${detail.record.trip_basis.calculation.reason}；扣请假${detail.record.trip_basis.coverage.deducted_leave_minutes}分钟。${detail.record.trip_basis.basis}` }] : []),
                 { key: 'day-basis', label: '考勤归属依据', children: detail.record.day_ownership_basis?.basis ?? '沿用原考勤口径' },
+                { key: 'ot-compensation', label: '加班补偿', children: overtimeCompensationText(detail.record.overtime_compensation,
+                  detail.record.workday_ot_minutes + detail.record.restday_ot_minutes + detail.record.holiday_ot_minutes, detail.record.needs_recalculation) },
                 { key: 'ot-basis', label: '加班依据', children: detail.record.overtime_basis ? `${detail.record.overtime_basis.name}，版本${detail.record.overtime_basis.version}；原始时长${detail.record.overtime_basis.raw_minutes}分钟 → 有效${detail.record.overtime_basis.effective_minutes}分钟。${detail.record.overtime_basis.basis}` : '沿用原出勤计算方式，未使用新加班版本' },
               ]}
             />

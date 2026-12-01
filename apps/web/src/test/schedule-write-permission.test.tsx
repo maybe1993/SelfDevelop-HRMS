@@ -53,3 +53,16 @@ it('假别读取失败时不提供写入口，重试成功后恢复',async()=>{
  render(<App><SchedulePage user={user(['attendance:write'])}/></App>);fireEvent.click(await screen.findByRole('tab',{name:'假期类型'}));await screen.findByText('加载失败');expect(screen.queryByRole('button',{name:/新增假期类型/})).not.toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));expect(await screen.findByRole('button',{name:/新增假期类型/})).toBeEnabled()
 })
+
+it('人事可编辑各假别的余额单位、步长及透支规则，关闭透支保存为零',async()=>{
+ const save=vi.spyOn(schedulingApi,'updateLeaveType').mockResolvedValue({id:1,message:'设置已保存'})
+ vi.mocked(schedulingApi.listLeaveTypes).mockResolvedValue([{...type,balance_unit:'hour',balance_step:'0.5',allow_overdraft:true,overdraft_limit:'3'}])
+ await open(user(['attendance:write']),'假期类型');fireEvent.click(screen.getByRole('button',{name:/编辑/}))
+ const dialog=await screen.findByRole('dialog')
+ expect(within(dialog).getByLabelText('最小计算步长')).toHaveValue('0.5')
+ const input=within(dialog).getByLabelText('余额不足时')
+ fireEvent.mouseDown(input.closest('.ant-select')!.querySelector('.ant-select-selector')!)
+ fireEvent.click(await screen.findByText('不允许透支',{selector:'.ant-select-item-option-content'}))
+ fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))
+ await waitFor(()=>expect(save).toHaveBeenCalledWith(1,expect.objectContaining({balance_unit:'hour',balance_step:0.5,allow_overdraft:false,overdraft_limit:0})),{timeout:90000})
+},120000)

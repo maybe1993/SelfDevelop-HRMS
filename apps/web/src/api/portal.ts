@@ -28,6 +28,8 @@ export interface MyAttendanceSummary {
     outing_message?: string | null
     actual_minutes: number | null
     ot_minutes: number
+    overtime_compensation?: import('../utils/overtime-compensation').OvertimeCompensation | null
+
     early_leave_minutes?: number | null
     late_minutes: number | null
     is_absent: boolean
@@ -161,7 +163,12 @@ export interface PersonnelOptions {
   positions: { id: number; name: string; department_id: number | null }[]
 }
 
+export interface CompLeaveInfo {
+  id:number; key:string; name:string; balance_unit?:'hour'|'day'; balance_step?: string | number | null
+  remaining_amount?: string | number | null; allow_overdraft?:boolean; overdraft_limit?: string | number | null
+}
 export const portalApi = {
+  compLeaveTypes: (onDate?: string) => api.get<{on_date:string;items:CompLeaveInfo[]}>('/v1/my/comp-leave-types' + (onDate ? '?' + new URLSearchParams({on_date:onDate}) : '')),
   insurance: (period: string) => api.get<MyInsurance>('/v1/my/insurance-coverage?effective_month=' + encodeURIComponent(period)),
   salaryAdjustmentBasis: (date: string) => api.get<SalaryAdjustmentBasis>(
     '/v1/my/salary-adjust-basis?effective_date=' + encodeURIComponent(date),

@@ -182,6 +182,8 @@ async def my_attendance_summary(
     from app.services.attendance_freshness import status
     _,pending = await status(db, [emp.id], start, end)
     from app.services.exempt_attendance_result import display,payload as exempt_payload
+    from app.services.payroll_overtime_compensation import verified_compensation_views
+    compensation_views = await verified_compensation_views(db, rows)
     attendance_values=[display(r) for r in rows]
     ot_minutes = (
         sum(r.workday_ot_minutes or 0 for r in rows)
@@ -210,6 +212,7 @@ async def my_attendance_summary(
             "ot_hours": round(ot_minutes / 60, 1),
         },
         "days": [{
+            "overtime_compensation": compensation_views.get(r.id),
             "needs_recalculation": bool(pending.get((r.employee_id,r.work_date))),
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
