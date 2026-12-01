@@ -169,16 +169,21 @@ function AttendanceReportPageContent() {
         </Space>
       ) },
     { title: '假期类型', dataIndex: 'leave_type_label', width: 110 },
-    { title: '年度', dataIndex: 'year', width: 70 },
+    { title: '额度来源年度', dataIndex: 'year', width: 105 },
     ...([
       ['已发放','granted_amount','granted_days'], ['已使用','used_amount','used_days'],
-      ['审批中预占','reserved_amount','reserved_days'], ['可用余额','remaining_amount','remaining_days'],
+      ['审批中预占','reserved_amount','reserved_days'], ['该年度可用余额','remaining_amount','remaining_days'],
     ] as const).map(([title,field,legacyField]) => ({
       title, key:field, width:110, render:(_:unknown,r:LeaveQuotaRow) => {
         if (r.balance_unit) return r[field] == null ? '待核对' : `${r[field]} ${r.balance_unit === 'hour' ? '小时' : '天'}`
         return `${r[legacyField]} 天`
       },
     })),
+    { title: '调休余额核对日期', key: 'asOf', width: 130, render: (_, r) => r.on_date ?? '—' },
+    { title: '已过期未休', key: 'expired', width: 110, render: (_, r) => {
+      if (r.expired_unused_minutes != null) return r.expired_unused_minutes + ' 分钟'
+      return r.on_date ? '待核对' : '—'
+    } },
     { title: '来源', dataIndex: 'source', width: 110,
       render: (s: string) => {
         const meta = QUOTA_SOURCE[s] ?? { text: s, color: 'default' }
@@ -255,6 +260,7 @@ function AttendanceReportPageContent() {
         )}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
+      {view === 'quota' && <Text type="secondary" style={{ display:'block', marginBottom:16 }}>调休按加班转入的年度分开列出。该年度可用余额已扣除用过、审批中预占和已过期的部分。</Text>}
       {view === 'monthly' && <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>折算出勤按累计考勤出勤工时除以8计算，保留1位小数；例如1小时折算0.1天。员工首页统计有出勤的天数，两者含义不同。处理前列保留处理前的结果供核对。</Text>}
       {view === 'monthly' && rows.some(r => r.needs_refresh) && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
         message="部分月报需要更新，以下仍为上次保存的结果。" description="先完成对应日期的考勤重算，再点击生成/刷新月报；月报不会自动改变工资。" />}
@@ -279,7 +285,7 @@ function AttendanceReportPageContent() {
             size="small"
             columns={quotaColumns}
             dataSource={quotas}
-            scroll={{ x: 900 }}
+            scroll={{ x: 1280 }}
             pagination={false}
             locale={{ emptyText: access.can('quota') ? '该年度还没有额度数据，可按司龄计算年假额度；其他调整请联系管理员。' : '该年度还没有额度数据，请联系假期管理员核对。' }}
           />

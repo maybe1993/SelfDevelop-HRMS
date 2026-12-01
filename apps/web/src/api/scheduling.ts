@@ -352,6 +352,8 @@ export interface MonthlyReportRow {
 }
 
 export interface LeaveQuotaRow {
+  on_date?: string
+  expired_unused_minutes?: string | null
   balance_unit?: 'hour' | 'day'
   granted_amount?: string | number
   used_amount?: string | number
@@ -371,7 +373,13 @@ export interface LeaveQuotaRow {
   remark: string | null
 }
 
+export interface CreditHistory {
+  on_date?: string
+  expired_unused_minutes?: string | null
+  items: CompCredit[]
+}
 export interface CompCredit {
+  expired_unused_minutes?: string | null
   id:number; work_date:string; changed_minutes:string; credited_minutes:string; created_at:string; expires_on?:string | null
   rule_name:string | null; rule_version:number | null; effective_minutes:number | null; compensatory_ratio:string | number | null
 }
@@ -438,7 +446,7 @@ export const schedulingApi = {
   /** 假期额度账本 */
   leaveQuotas: (qs: string) =>
     api.get<{ items: LeaveQuotaRow[] }>(`/v1/attendance/leave-quotas?${qs}`),
-  overtimeCredits: (id:number) => api.get<{items:CompCredit[]}>(`/v1/attendance/leave-quotas/${id}/overtime-credits`),
+  overtimeCredits: (id:number) => api.get<CreditHistory>(`/v1/attendance/leave-quotas/${id}/overtime-credits`),
   previewQuotaReview: (id: number) => api.get<QuotaReview>(`/v1/attendance/leave-quotas/${id}/review`),
   confirmQuotaReview: (id: number, body: { preview_token: string; historical_days: string; reason: string }) =>
     api.post<{ id: number; idempotent: boolean; message: string }>(`/v1/attendance/leave-quotas/${id}/review`, body),
