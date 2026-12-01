@@ -37,6 +37,7 @@ from app.models.approval import (
     FlowTemplateVersion,
 )
 from app.services.approval_template import (
+    BUSINESS_TYPE_LABELS,
     TemplateValidationError,
     validate_business_type,
     validate_definition,
@@ -49,15 +50,6 @@ async def _check_flow_write(request: Request, db) -> None:
     # 节点、版本引用及额度释放的实际等待全部结束后，再复核本次登录。
     await db.flush()
     await current_login(request, db, lock=True)
-
-
-BUSINESS_TYPE_LABELS: dict[str, str] = {
-    "leave": "请假", "overtime": "加班", "makeup": "补卡",
-    "business_trip": "出差", "outing": "外出", "compensatory": "调休",
-    "regular": "转正", "transfer": "调动", "resign": "离职",
-    "contract": "合同", "salary_adjust": "薪资调整",
-    "si_change": "社保变更", "training": "培训报名",
-}
 
 
 def _require_flow_read(principal: CurrentPrincipal) -> None:
@@ -141,7 +133,7 @@ async def create_template(
     )).scalar_one_or_none()
     if exists is not None:
         raise NotFound(
-            f"业务类型「{payload.business_type}」已有模板「{exists.name}」"
+            f"「{BUSINESS_TYPE_LABELS.get(payload.business_type, '此类申请')}」已有模板「{exists.name}」"
             f"（每个业务类型只允许一条流程）。如需调整请在原模板上设计新版并发布。"
         )
 

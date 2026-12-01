@@ -34,6 +34,7 @@ from app.models.attendance import DailyAttendance, PunchRecord
 from app.models.hr import Contract
 from app.models.system import Employee, User
 from app.services import training_reservations as seats
+from app.services.approval_template import BUSINESS_TYPE_LABELS
 from app.models.training import (
     ExamPaper,
     ExamQuestion,
@@ -311,8 +312,8 @@ async def create_request(
     )).scalar_one_or_none()
     if tpl is None or tpl.current_version_id is None:
         raise NotFound(
-            f"「{business_type}」还没有可用的审批模板。请先由管理员"
-            f"在流程模板中配置并发布该类型的审批流。"
+            f"「{BUSINESS_TYPE_LABELS.get(business_type, '此类申请')}」的审批流程尚未发布。"
+            "请联系管理员，在流程模板中发布后再提交。"
         )
 
     today = date.today().isoformat()
