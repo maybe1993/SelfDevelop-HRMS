@@ -1,5 +1,7 @@
 # 待办与交付记录对照
 
+2026-12-01接续（核对基准 `f470a4c`）：年薪、逐月原工资核对、跨年考勤和逐行/字段权限的分版证据已补到[原需求矩阵第6节](../requirements/traceability-matrix.md)，下方历史版本文字继续保留。本轮不新增测试、正式发布、Safari或公司验收结论；原47项和 `PARTIAL` 范围保持。
+
 2026-11-29最新：正式已发布计件R9、0050，后台各2191/网页633、Safari合成闭环和正式双账号只读、资料保护及恢复清理完成，见[正式交付](../operations/piecework-payroll-2026-11-29.md)。下一批角色显示设置R2仅基础各59及独立迁移保护通过，工资、社保等实际隐藏与网页仍未接入，见[显示方案](../design/field-visibility-permissions-2026-11-29.md)。原两项显示反例未关闭。47项及原工作包保持，以下旧“当前接续”保留为历史。
 
 2026-11-29当前接续：正式为统一核定与设置范围R5、0049，见[正式记录](../operations/settings-reference-scope-2026-11-29.md)。计件R5后台完整各2191及最终网页R9专项32通过，Safari合成录入、CSV、他人审核、零值、过期锁定拒绝、新工资锁定发放及本人中文明细通过，旧资料保留。R9完整仍在服务器继续，尚未正式部署，见[计件接入](../operations/piecework-payroll-2026-11-29.md)。下方早期“当前版本”属于历史，不代表正式现状；47个待办编号和原工作包保持。
@@ -15,9 +17,9 @@
 | 待办 | 从哪里继续 | 已有记录与尚缺内容 |
 |---|---|---|
 | UX-01 | [页面](../../apps/web/src/pages)、[共用组件](../../apps/web/src/components) | 文字已分批修订；新增个税页面继续按HR能看懂的语言复查，并收集实际使用反馈。 |
-| DOC-01 | [主计划](../project-master-plan.md)、[接手计划](../planning/takeover-development-plan-2026-10-28.md)、本表 | 已把47个待办关联到继续处理的入口；原始需求逐条追溯、最终验收意见仍须补齐，不能把索引写成整项完成。 |
+| DOC-01 | [主计划](../project-master-plan.md)、[接手计划](../planning/takeover-development-plan-2026-10-28.md)、本表 | 已把47个待办关联到继续处理的入口；原始需求逐条追溯、最终验收意见仍须补齐，不能把索引写成整项完成。本轮按原FR补具体证据与状态，见[矩阵第6节](../requirements/traceability-matrix.md)。 |
 | SEC-01 | [角色权限](../../apps/api/app/api/rbac.py)、[人员范围](../../apps/api/app/services/employee_access.py)、[页面权限](../../apps/web/src/utils/role-access.ts) | [角色体系交付](../operations/role-system-2026-11-27.md)和[配置说明](../operations/role-permissions-guide.md)；另发现公司级考勤入口前端缺人员范围能力，部门经办可能见到服务端会拒绝的按钮，须随统一锁定表单补齐并清理角色范围变化后的旧核对，不能只靠接口拒绝。真实使用验收仍未完成。 |
-| SEC-02 | [改密页面](../../apps/web/src/pages/ChangePasswordPage.tsx)、[登录接口](../../apps/api/app/api/auth.py) | [登录保护记录](../operations/hs02-login-security-completion-2026-10-29.md)；真实浏览器改密的最后输入和提交需用户亲自完成，不能用接口结果替代。 |
+| SEC-02 | [改密页面](../../apps/web/src/pages/ChangePasswordPage.tsx)、[登录接口](../../apps/api/app/api/auth.py) | [登录保护记录](../operations/hs02-login-security-completion-2026-10-29.md)为 `PASS / LIMITED-SCOPE`，接口改密、浏览器旧登录失效和新口令登录已有记录，但完整浏览器改密表单提交仍 `NOT VERIFIED`。按用户授权由助手用专用测试账号统一Safari补实际操作，不再要求用户亲自输入或提交，不在文档记录口令。 |
 | SEC-03 | [外部导入](../../apps/api/app/services/attendance_import.py) | [外部导入检查](../operations/hs03-external-import-2026-10-29.md)；仍缺指定外部系统、批准使用的测试资料及双侧对账。 |
 | SEC-04 | [工资锁定](../../apps/api/app/api/payroll.py)、[独立事务测试](../../apps/api/tests/test_payroll_transactions.py) | [本轮事务记录](../operations/payroll-transactions-2026-11-28.md)；旧镜像记录保留；R5同一镜像完整两模式各2162，另做独立并发各7项、6次真实等待及失败回滚通过，见[本版证据](../testing/settings-reference-scope/r5/payroll-concurrency-verification.json)。工资全业务及规模验收另列。 |
 | SEC-05 | [发布脚本](../../infra/scripts/deploy.sh)、[登录接口](../../apps/api/app/api/auth.py) | 历史凭据失效及服务器访问方式需有实际证据；文档和报告不保存口令。本轮未更改正式认证方式。 |
@@ -58,7 +60,7 @@
 | PAY-03 | [请假生效](../../apps/api/app/services/approval_completion.py)、[考勤依据](../../apps/api/app/services/attendance_freshness.py)、[工资入口](../../apps/api/app/api/payroll.py) | 继续串起申请、额度、日报、月报、工资锁定和本人查看；公出与豁免工资已有独立交付，最新缺卡核定候选补工资引用、未核定缺卡拒绝锁定和解锁旧试算失效。尚未完成旷工扣款的实际工资接口、方案间接引用及避免重复扣款检查，不能用引用聚合通过替代金额验收。 |
 | PAY-04 | [员工工资条](../../apps/web/src/pages/PortalPage.tsx) | 2026-11-28隔离Safari已回读非零个税及中文说明，接口他人工资404；新候选最终检查、正式双账号只读和交付封存仍进行中。 |
 | BIZ-01 | [审批完成处理](../../apps/api/app/services/approval_completion.py)、[人事变动](../../apps/api/app/services/hr_lifecycle.py) | 转正、调动、离职、合同、调薪、参保及培训报名须按类型核对生效时间、未来生效和重复执行，不能以审批状态“通过”代替业务已更新。 |
-| BIZ-02 | [人事](../../apps/api/app/api/hr.py)、[社保福利](../../apps/api/app/api/insurance.py)、[员工中心](../../apps/web/src/pages/PortalPage.tsx) | 按原始必交付需求继续逐条核对附件、导出、档案、合同、福利等；本表入口索引不替代原需求验收。 |
+| BIZ-02 | [人事](../../apps/api/app/api/hr.py)、[社保福利](../../apps/api/app/api/insurance.py)、[员工中心](../../apps/web/src/pages/PortalPage.tsx) | 按原始必交付需求继续逐条核对附件、导出、档案、合同、福利等；本表入口索引不替代原需求验收。本轮已确认FR-HR-02及关联合同/员工端的附件仍缺：`Contract.file_url` 只是字段，未有受控上传/回取及本人合同附件。工资原件不能替代，详见[矩阵第6.1节](../requirements/traceability-matrix.md)。 |
 
 ## 运维、规模和最终验收
 
@@ -88,3 +90,19 @@
 ## 2026-11-28正式发布后的接续点
 
 工资个税组合版本已发布，详见[交付记录](../operations/payroll-tax-pipeline-2026-11-28.md)。API R11两模式各1894、前端R10加明确测试等待修正完整覆盖54文件450项，Safari合成实操及正式双账号只读完成。正式原99表仅迁移标记变化，新个税资料未创建，213条待更新考勤保留。OPS-04已补99表662行真实隔离恢复及清理，公司恢复目标和保存期仍待确认；OPS-01补9种个税回退保护，完整失败演练仍待补。47项整体仍在推进，先处理薪资编辑编码显示，再接已确认的豁免工资、外出出差出勤和最终结账。
+
+## 2026-12-01原需求证据补充入口
+
+| 原需求/待办 | 具体证据 | 当前边界 |
+|---|---|---|
+| FR-PAY-03/07/09/10；PAY-02、DOC-01 | [本系统读取R26](../testing/parallel-checks/20261201-r1/opening-read-r26/verification.json)、[历史存储R28](../testing/parallel-checks/20261201-r1/opening-history-r28/verification.json)、[保存与回读R33](../testing/parallel-checks/20261201-r1/opening-review-r33/verification.json)、[逐月核对网页](../testing/salary-profiles/opening-reviews-web/server-result.json) | 各自两设置93/53/92及网页73是不同版本/组件，不相加。原核对接口 `payroll_integration:false`，不表示来源已自动采用发薪；公司逐月完整性、外部原件采用及实际对账未完成。 |
+| FR-ATT-03/04/05/06、FR-PAY-08；公出与豁免组合 | [跨月/跨年组合](../testing/attendance-cross-period/year-end-public/verification.json) | 原R34镜像和707来源保持，两设置各4项；只覆盖报告中的组合，不等于全部考勤或跨年工资验收。 |
+| FR-SYS-01/02/03；SEC-01 | [R20真实角色读取](../testing/parallel-checks/20261201-r1/read-r20/api-targeted-verification.json)、[R38行与字段条件](../testing/salary-profiles/original-file-scope/row-verification.json) | R20各177中含67项角色读取；R38各86仅为范围和读取服务。原件HR上传/下载实际角色操作不能据此写通过，统一Safari和全系统同版证据另补。 |
+| FR-HR-02/04、FR-SYS-05；BIZ-02 | [组织人事R6](../testing/parallel-checks/20261201-r1/org-r6/api-targeted-verification.json)、[当前人事代码](../../apps/api/app/api/hr.py)、[本人合同接口](../../apps/api/app/api/employee.py) | 基础人事和合同局部有证，附件原样保管、回取和本人权限仍未接入。不是新增可选扩展，不能拿工资文件保管抵消此原需求。 |
+| FR-TRN-02、FR-WF-02；BIZ-01关联 | [最后名额复验](../testing/parallel-checks/20261201-r1/training-capacity-r2/verification.json)及[首轮失败保留](../testing/parallel-checks/20261201-r1/training-capacity-r32/failure-summary.json) | 直接自报/代报名额保护已有两设置各22项；不能因此称培训审批通过后自动报名、未来生效及所有异常分支已完成。 |
+
+上述原FR均保留 `PARTIAL`、最终用户验收 `NOT VERIFIED`，不变更旧报告中的 `PASS`、失败、准备错误和运行版本。更多边界和待补步骤见原需求矩阵第6节；没有本次服务器、浏览器或公司验收的新结果。
+
+### SEC-02旧要求的历史留存
+
+原行“真实浏览器改密的最后输入和提交需用户亲自完成，不能用接口结果替代。”是过时安排，原文在此保留。用户已授权助手自行测试，不再把用户输入作为前置条件。保留的是“真实浏览器表单操作不能由接口结果冒充”的验证要求，不是要求用户亲自操作；本次未把仍未验证的表单提交改成通过。

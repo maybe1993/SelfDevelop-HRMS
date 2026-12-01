@@ -282,3 +282,11 @@ R18 的 5 项失败和 45 项准备错误经修正后，R21 在服务器两种�
 185698e 的逐月核对网页已在服务器通过 5 组共 73 项，其中新增 HR 逐月核对页面 14 项。发布网页与受测文件一致。[网页检查结果](../testing/salary-profiles/opening-reviews-web/server-result.json)
 
 原件按行和按字段核对在同一应用上两种设置各 86 项通过，包含最初因测试账号准备而未能执行的 8 项。实际上传下载角色操作另行记录。[逐行查看条件检查](../testing/salary-profiles/original-file-scope/row-verification.json)
+
+## 历史工资表查阅与培训名额
+
+历史工资原件登记与查阅接口在 8a49245 上运行，两种设置各 115 项通过。包含部门经办查本部门工资行、不能下载混有外部门员工的整份文件，以及金额和其他敏感信息的单独显示权限。服务器另以新备份恢复并升级了实操库副本，原 109 张表、1054 条记录和原工资签名均保持。[角色操作检查](../testing/salary-profiles/original-file-scope/api/verification.json) · [升级前后核对](../testing/salary-profiles/original-file-restore/demo-upgrade/verification.json)
+
+培训审批采用提交时留位。批准后转成正式报名，驳回或撤回后释放。原来直接报名的计划仍按原方式办理。[培训名额检查](../testing/training-reservations/README.md)
+
+培训报名和工资原件网页的 6 个测试文件共 73 项通过。首次工资网页检查有一项未能区分表头和隐藏的同名文字，修正该项检查后重新运行。 [服务器检查记录](../testing/payroll-source-documents-web/integrated-server-result.json)

@@ -2,6 +2,8 @@
 
 > 2026-11-27阅读提示：本文保留2026-10-05的验收计划，末尾“全部未实现”是当时状态，不能作为当前进度。基础功能已有交付，剩余工作见[统一待办清单](../progress/project-todo.md)。逐需求实际证据与用户验收结论仍需补齐。
 
+> 2026-12-01接续：本轮已取得的具体证据和未完成范围见第6节。核对基准为 `f470a4c99076ac9ed581215d447dd0dc7e1c8793`；保留原FR编号、原验收计划和全部历史结论，不把不同版本的通过数相加，也不把部分专项写成用户已验收。
+
 > **状态**：草案（待评审）
 > **日期**：2026-10-05
 > **关联**：`IDEA.md`、`docs/project-master-plan.md`（范围/波次/门禁权威入口）
@@ -103,3 +105,25 @@
 | FR-SYS-01、FR-SYS-02、FR-SYS-05 | SEC-01、UAT-03 | 计件查看、录入、审核分别配置并核对员工范围；录入人不能审核本人提交。临时审核专用角色恢复后旧登录失效；员工只看本人。 | 全系统余项权限验收和手机网页检查；不把桌面Safari当手机验收。 |
 
 各版失败和修正、受测后台与最终网页的来源对应、原资料保护见[计件接入记录](../operations/piecework-payroll-2026-11-29.md)。最终网页R9完整检查及正式发布已完成，正式0050；后续角色敏感内容显示0051仍为候选，基础各59项不代表真实业务隐藏已完成。
+
+## 6. 2026-12-01按原需求补齐的证据与缺口
+
+本节只回填已存在的服务器报告和当前代码核对结果，没有运行新测试或产生新的验收结论。`PASS` 只对应报告自己的版本与范围；下表的原需求状态均为 `PARTIAL`（已完成部分工作），用户最终验收仍为 `NOT VERIFIED`。前文“全部未实现”及第五节的当时版本继续作为历史保留。
+
+| 原FR及对应待办 | 已有具体实现和证据 | 尚缺范围及验收状态 |
+|---|---|---|
+| FR-PAY-03；PAY-02 | 已支持按员工和年份配置发放月份、比例并保留旧计划。年度计划 `db041a5/R1` 自身[完整后台](../testing/salary-profiles/annual-plans-r1/api-full-verification.json)两设置各2274项；后来 `385fbcd/R20` 的[15文件专项](../testing/parallel-checks/20261201-r1/read-r20/api-targeted-verification.json)两设置各177项包含年度计划、年度款及收退接续。两份是各自版本的证据。 | 公司各年薪发放方式、年中入离职与调薪、扣款结转、收回及退款的完整实际对账仍须完成；不能把旧完整结果当作本轮最终代码完整通过。`PARTIAL`；最终验收 `NOT VERIFIED`。 |
+| FR-PAY-03/07/09/10；PAY-02、DOC-01 | 本系统原工资读取 `ebb7204/R26` [两设置各93项](../testing/parallel-checks/20261201-r1/opening-read-r26/verification.json)；外部历史和核对存储 `71a92bd/R28` [两设置各53项](../testing/parallel-checks/20261201-r1/opening-history-r28/verification.json)；本系统逐月核对保存/历史 `df0bcfc/R33` [两设置各92项](../testing/parallel-checks/20261201-r1/opening-review-r33/verification.json)。`185698e` 的[网页专项](../testing/salary-profiles/opening-reviews-web/server-result.json)5文件73项，其中逐月核对页14项，五份网页产物一致。 | 核对记录保存不等于发薪：当前[接口](../../apps/api/app/api/annual_opening_reviews.py)仍返回 `payroll_integration: false`；外部来源仍须可取原件，空工资不能默认0。公司完整逐月来源、外部原件核实后采用、实际工资收退接续、同版完整和Safari仍须补齐。网页报告的 `payroll_integration` 标记不能替代接口实际采用证据。`PARTIAL`；最终验收 `NOT VERIFIED`。 |
+| FR-PAY-07/09/10；PAY-02/03/04 | 年度多发款接工资 `de7add0/R2` 的[自身完整](../testing/salary-profiles/annual-recovery/payroll-r2/api-full-verification.json)两设置各2496项通过，报告明确保留原工资税费；R20另含重新核定与后续工资退还的专项。 | 旧扣回完整与后来退款、逐月核对是不同来源，不能拼为最新完整。仍须公司税费、个人缴费、实际收回/退还及工资条逐项对账和最终验收。`PARTIAL`；最终验收 `NOT VERIFIED`。 |
+| FR-ATT-03/04/05/06、FR-PAY-08；ATT-01、OUT-01/02/03、EXEMPT-01 | [跨月/跨年组合](../testing/attendance-cross-period/year-end-public/verification.json)在原R34镜像、707来源不变下，两种设置各4项通过；关联测试覆盖外出与出差重叠、选定假别豁免、单侧打卡以及出勤/请假/待补分钟。额外测试摘要在报告中单独列出。 | 仅证明这组考勤组合，不代表所有跨年班次、所有员工、结账后的旷工扣款、完整工资链或公司业务通过；不能将额外挂载样本算进原707份清单。`PARTIAL`；最终验收 `NOT VERIFIED`，H2-04仍 `PARTIAL`。 |
+| FR-SYS-01/02/03；SEC-01 | R20上述177项中包含67项真实角色读取；`c32c445/R38` 的[行与字段范围检查](../testing/salary-profiles/original-file-scope/row-verification.json)在同一应用、713来源下两设置各86项通过，测试账号修正为 `79b4ab2`。核对工号/姓名、编码、合并布局、额外列、未知其他行和逐格银行账号许可，行与整件范围分开。 | R38是读取/范围服务检查，不能写成HR上传下载角色操作已通过；当前基准尚无这些实际接口操作和页面验收证据。全系统全部读写入口、敏感显示、统一Safari及公司角色验收仍须完成。`PARTIAL`；最终验收 `NOT VERIFIED`。 |
+| FR-PAY-03/10、NFR-10；PAY-02、DOC-01 | `.xlsx`、`.xls`、CSV原样保管已具备基础实现；[三份合成原件恢复](../testing/salary-profiles/original-file-restore/verification.json)核对原字节、名称、登记编号和登记人一致。原件识别首轮78项与后续86项[分别保留](../testing/salary-profiles/original-file-scope/README.md)。 | 合成文件恢复不等于公司所有原件完整，不替代人员/字段授权、档案附件或正式恢复时限。全需求的最终证据与用户意见仍须逐项补齐。`PARTIAL`；最终验收 `NOT VERIFIED`。 |
+
+### 6.1 BIZ-02：人事和培训原需求的精确查缺
+
+| 原需求 | 本次能确认的内容 | 精确缺口与下一步 |
+|---|---|---|
+| FR-HR-02、FR-HR-04、FR-SYS-05；PRD“人事档案（含附件）”、US-HR-10、US-EMP-04 | 已有人事/合同办理与本人合同日期读取；组织人事 `9a9e7f6/R6` 的[328项专项](../testing/parallel-checks/20261201-r1/org-r6/api-targeted-verification.json)只在所列版本覆盖相关正常、范围和等待检查。当前代码中 [Contract.file_url](../../apps/api/app/models/hr.py)仍只是字段，[合同办理](../../apps/api/app/api/hr.py)没有附件上传/下载入口，[本人合同](../../apps/api/app/api/employee.py)只返回合同编号、类别、日期和解除状态。 | **人事档案/合同附件上传、原样取回、按角色和本人范围查看仍缺。** 工资原件是另一业务，不能替代此需求；5000人列表性能也没有因这些专项得到证明。基础档案局部有证，附件未完成；`PARTIAL`，最终验收 `NOT VERIFIED`。下一步按原附件需求落实保管和授权，再做真实上传/回取及本人/他人对照，不新增审批制度。 |
+| FR-TRN-02、FR-WF-02；BIZ-01关联边界 | [培训名额复验](../testing/parallel-checks/20261201-r1/training-capacity-r2/verification.json)两设置各22项，真实排队后最后一名只新增一人，另一请求404，涵盖员工自报与HR代报竞争；[首轮20通过、2失败](../testing/parallel-checks/20261201-r1/training-capacity-r32/failure-summary.json)保留，不改成首轮通过。 | 已证明直接报名的部分业务规则；[审批完成处理](../../apps/api/app/services/approval_completion.py)仍未接 `training` 自动报名。申请绑定计划、最终批准时已满/已关闭、未来生效和重复执行仍待明确接入，不能用直接报名通过代替审批报名闭环。`PARTIAL`；最终验收 `NOT VERIFIED`。 |
+
+本轮没有修改原需求优先级、排除项或47项编号；DOC-01和BIZ-02只补齐上述查缺入口，不关闭其余尚未逐项核对的原需求。正式发布、统一Safari、规模和公司业务验收仍按各自证据另记。

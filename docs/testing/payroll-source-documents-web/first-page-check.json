@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "build_exit": 0,
+  "test_exit": 1,
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "1",
+      "passed"
+    ],
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "25",
+      "passed"
+    ]
+  ],
+  "cause": "工资原件页面检查选中了两处同名文字，已改为按表格标题定位",
+  "case_file": "payroll-source-documents.test.tsx",
+  "log_sha256": "10ac08571eeb0f7b730b0c5bd3f8695f440f9c06681a71a857d6dd2846fa6141"
+}

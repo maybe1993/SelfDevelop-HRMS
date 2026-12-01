@@ -1,0 +1,15 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "prior_production_commit": "c91b9c4",
+  "prior_preparation_commit": "3c6fb12",
+  "scope": "页面用词和对应正常显示断言；权限及请求条件不变",
+  "local_tests_run": false,
+  "local_build_run": false,
+  "server_operations": false,
+  "safari_operations": false,
+  "sha256": {
+    "apps/web/src/api/payroll-source-documents.ts": "081983a011a31f083e8aa41f5dac44afc38c44e5830d7198e6295848142c5ef6",
+    "apps/web/src/pages/PayrollSourceDocumentsPage.tsx": "9a7eda40def212acaf731d2d15157afca3c9055fbd2e8714ce17c35fd6dee40c",
+    "apps/web/src/test/payroll-source-documents.test.tsx": "50747598081c6e8e28afefe9d187b6c1440274e9344bbff82373415867b7d5d4"
+  }
+}
