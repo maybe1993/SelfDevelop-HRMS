@@ -150,3 +150,15 @@ async def test_applicant_auto_vote_counts_only_for_current_step(training_flow_ca
         assert created.json()['status'] == 'approved'
         await pending(s, iid)
     await assert_approved(s, iid, s.tf_plans[0])
+
+
+@pytest.mark.asyncio
+async def test_old_template_cannot_save_shared_targets_as_a_new_canvas(training_flow_case):
+    s = training_flow_case
+    path = f'/api/v1/flow/templates/{s.tf_template}'
+    before = (await s.admin.get(path)).json()
+    shared = canvas(condition('split', [('true', ['one'])], fallback=['one']),
+                    review('one', s.tf_reviewer_id), end('end'))
+    response = await s.admin.put(path, json={'definition': shared})
+    assert response.status_code == 404 and '放到分支汇合后' in response.text
+    assert (await s.admin.get(path)).json() == before
