@@ -2,7 +2,7 @@ import { editedNode, editorNodes, nodeFields, saveDefinition, type FlowDefinitio
 import { FlowConditionInput, type ConditionField } from '../components/FlowConditionInput'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
-import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
+import { RoleAccessProvider, RoleButton, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 审批流程配置页（flow:read / flow:write 权限）—— P6 可视化配置。
  *
@@ -265,13 +265,15 @@ function DesignerDrawer({
       open={templateId != null}
       onClose={() => {
         if (busy) return
+        if (nodeModalOpen) { setNodeModalOpen(false); return }
         if (!dirty) { onClose(); return }
         confirmations.confirm({
           title: '放弃尚未保存的修改？', content: '关闭后，这次修改会丢失。也可以返回继续编辑并保存草稿。',
           okText: '放弃修改并关闭', cancelText: '返回继续编辑', onOk: onClose,
         })
       }}
-      width="min(1160px, 100vw)"
+      width="100%"
+      rootClassName="flow-designer"
       destroyOnClose
       extra={
         <Space>
@@ -303,19 +305,21 @@ function DesignerDrawer({
               text={errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}
             />
           )}
-          <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
+          <div className="flow-settings-line"><Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
             <Input aria-label="流程名称" disabled={busy} readOnly={!access.can()} value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
           </Space>
-          <Space direction="vertical" size={4} style={{ marginBottom: 12 }}>
-            <Text strong>自动通过设置</Text>
+          <details className="flow-options"><summary>自动通过设置</summary><div>
             <Checkbox disabled={!access.can()} checked={Boolean(definition?.config?.auto_pass_same_person ?? true)}
               onChange={e => setApprovalOption('auto_pass_same_person', e.target.checked)}>发起人也是审批人时，自动通过该步骤</Checkbox>
             {usesCanvas ? <Text type="secondary">同一个人在多个步骤负责审批时，每一步都要分别办理。</Text> :
               <Checkbox disabled={!access.can()} checked={Boolean(definition?.config?.auto_pass_approved ?? true)}
                 onChange={e => setApprovalOption('auto_pass_approved', e.target.checked)}>同一人在这份申请中已经批准过，后续审批步骤自动通过</Checkbox>}
-          </Space>
+          </div></details></div>
           {/* W12 用户反馈⑨：画布上直接新建/编辑/移动/删除，不再有下方列表 */}
+          <div className="flow-workspace" data-editing={nodeModalOpen && access.can()}>
+          <div className="flow-stage" ref={el => { if (el) el.inert = nodeModalOpen }}>
           <ApprovalCanvas
+            selectedId={nodeModalOpen ? editingNode?.id : undefined}
             legacy={!usesCanvas}
             nodes={nodes}
             typeName={n => NODE_TYPE_LABEL[n.type]?.text ?? ({ fill: '填写', transfer: '转交' }[n.type] || '流程步骤')}
@@ -333,8 +337,7 @@ function DesignerDrawer({
               }[rule.type] ?? '按已保存的设置选人'
               if (n.type !== 'approval') return [who]
               return [who, n.need_all_or === 'all' ? '会签 · 所有人同意' : n.need_all_or === 'count'
-                ? '至少 ' + (n.min_approvals ?? 1) + ' 人同意' : '或签 · 一人同意即可',
-                n.reject_strategy === 'to_applicant' ? '退回时交给申请人' : usesCanvas ? '退回上一步重新审批' : '驳回后由申请人重新提交']
+                ? '至少 ' + (n.min_approvals ?? 1) + ' 人同意' : '或签 · 一人同意即可']
             }}
             onEdit={openEditNode}
             onDelete={removeNode}
@@ -344,17 +347,12 @@ function DesignerDrawer({
               openNewNode()
             }}
           />
-        </div>
-      )}
-
-      <RoleModal
-        title={editingNode ? '编辑节点' : '添加节点'}
-        open={nodeModalOpen}
-        onOk={() => void saveNode()}
-        onCancel={() => setNodeModalOpen(false)}
-        okText="确定"
-        destroyOnClose
-      >
+          </div>
+          {nodeModalOpen && access.can() && <aside role="region" aria-label="步骤设置" className="flow-inspector">
+            <header><strong>{editingNode ? '编辑步骤' : '添加步骤'}</strong>
+              <RoleButton type="text" onClick={() => setNodeModalOpen(false)}>取消</RoleButton>
+            </header>
+            <div className="flow-inspector-scroll">
         <Form form={nodeForm} layout="vertical">
           {/* 条件分支的候选目标：除自身外的全部节点 */}
           {(() => {
@@ -530,7 +528,12 @@ function DesignerDrawer({
             }}
           </Form.Item>
         </Form>
-      </RoleModal>
+            </div>
+            <footer><RoleButton type="primary" onClick={() => void saveNode()}>确定</RoleButton></footer>
+          </aside>}
+          </div>
+        </div>
+      )}
     </Drawer>
   )
 }
