@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "application_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "test_revision": "ffa09217",
+  "tested_files": {
+    "src/test/approval-task-fields.test.tsx": "01bcc8657990b582d6f31f3a18bd7faa97c9db5fd672398cab128b0228c6a67d"
+  },
+  "counts": {
+    "src/test/approval-task-fields.test.tsx": "6"
+  },
+  "exit": 0
+}
