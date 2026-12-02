@@ -65,8 +65,7 @@ async def return_to_previous(db, inst, node, group, definition, actor_id, *, for
         else:
             previous = await legacy_predecessor(db, inst, node)
     if not previous:
-        if not is_canvas:
-            inst.canvas_progress = {"applicant_restart": True}
+        inst.canvas_progress = {"applicant_restart": True}
         for task in await db.scalars(select(FlowNodeInstance).where(
             FlowNodeInstance.instance_id == inst.id, FlowNodeInstance.status == "pending",
         )):
