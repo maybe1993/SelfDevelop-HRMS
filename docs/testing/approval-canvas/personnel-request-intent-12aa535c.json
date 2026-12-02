@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "revision": "12aa535c",
+  "files": 268,
+  "counts": {
+    "src/test/resignation-two-dates.test.tsx": 24,
+    "src/test/portal-request-pages.test.tsx": 12
+  },
+  "exit": 0,
+  "assets_equal": true,
+  "image": "sha256:5ca266a12e576f353f4cf89a1cfb7e82eb3e7a0452bd099e4671316850412cf6",
+  "web": "sha256:832b5cb9a56b0a537e5eeceba4f08c5319f8090d5e277480c20e664f947c5448"
+}
