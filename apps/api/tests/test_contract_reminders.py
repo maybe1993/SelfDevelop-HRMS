@@ -91,3 +91,30 @@ async def test_days_enabled_terminations_and_current_recipients(demo, monkeypatc
     manager = await role_login(s, [READ, MANAGE], {})
     assert (await manager.get(URL+'/settings')).json() == config
     assert (await manager.get(URL)).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_application_startup_delivers_due_contract_and_skips_expired(demo, monkeypatch):
+    from app.main import app
+    from app.services import contract_reminders, personnel_effect_clock
+
+    s = demo
+    day = date.fromisoformat(s.cd_end)
+    monkeypatch.setattr(contract_reminders, 'shanghai_today', lambda: day)
+    monkeypatch.setattr(personnel_effect_clock, 'get_sessionmaker', lambda: s.factory)
+    async with s.factory.begin() as db:
+        ended = await db.get(Contract, s.cd_contracts[0])
+        ended.end_date = day - timedelta(days=1)
+    assert (await s.a.put(URL+'/settings', json={'enabled':True, 'advance_days':1})).status_code == 200
+
+    async with app.router.lifespan_context(app):
+        async with asyncio.timeout(60):
+            while True:
+                async with s.factory() as db:
+                    state = await db.get(ContractReminderSetting, 1)
+                    if state.last_checked_on == day:
+                        break
+                await asyncio.sleep(0.1)
+    async with s.factory() as db:
+        assert await db.get(ContractReminderEvent, s.cd_contracts[0]) is None
+        assert await db.get(ContractReminder, (s.cd_contracts[1], s.aid)) is not None
