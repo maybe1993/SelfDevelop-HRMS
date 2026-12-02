@@ -7,7 +7,18 @@ import type { RosterItem } from '../api/hr'
 import HrRosterPage from '../pages/HrRosterPage'
 
 configure({ asyncUtilTimeout: 60000 })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+let waitForDownloadCleanup: (() => Promise<void>) | undefined
+
+afterEach(async () => {
+  try {
+    await waitForDownloadCleanup?.()
+  } finally {
+    waitForDownloadCleanup = undefined
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
 
 const read = 'employee:read'
 const exportPermission = 'employee:roster_export'
@@ -50,9 +61,12 @@ function rosterFixture(count: number) {
 
 function watchDownloads() {
   const createUrl = vi.fn(() => 'blob:roster-test')
+  const revokeUrl = vi.fn()
+  // 页面会延后释放下载地址，等实际回调结束后再恢复浏览器模拟。
+  waitForDownloadCleanup = () => waitFor(() => expect(revokeUrl).toHaveBeenCalledTimes(createUrl.mock.calls.length))
   vi.stubGlobal('URL', class extends URL {
     static createObjectURL = createUrl
-    static revokeObjectURL = vi.fn()
+    static revokeObjectURL = revokeUrl
   })
   const links: { href: string; filename: string }[] = []
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
