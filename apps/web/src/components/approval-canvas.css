@@ -25,6 +25,7 @@
 .flow-paper, .flow-path, .flow-lane { display: flex; flex-direction: column; align-items: center; }
 .flow-step { --accent: #285bac; --tint: #edf3fd; width: 236px; position: relative; background: #fff; border: 1px solid #bfcde0;
   border-radius: 10px; overflow-wrap: anywhere; box-shadow: 0 2px 6px #253a5010; }
+.flow-step[data-kind="end"] { --accent: #475569; --tint: #edf1f5; }
 .flow-step[data-kind="condition"] { --accent: #965600; --tint: #fbf2df; }
 .flow-step[data-kind="cc_or"], .flow-step[data-kind="notify"] { --accent: #216c64; --tint: #e7f5f0; }
 .flow-step[data-kind="fill"], .flow-step[data-kind="transfer"] { --accent: #725198; --tint: #f2ebf9; }
