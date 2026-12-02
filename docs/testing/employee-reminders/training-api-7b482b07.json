@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_TRAINING_REMINDERS",
+  "candidate": "demo-training-reminders-7b482b07-api-r1",
+  "image": "sha256:8f28171474ff5d76cbcd50fec26e7e09479c426be52dc0876707059d725ccb87",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    9,
+    9
+  ],
+  "files": [
+    "test_employee_reminders.py",
+    "test_training_approval_flow.py::test_normal_role_approval_turns_hold_into_one_enrollment",
+    "test_contract_reminders.py::test_application_startup_delivers_due_contract_and_skips_expired"
+  ],
+  "empty_database_upgrade_0080_to_0081_and_back_then_head": true,
+  "source_files": 660,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "7b482b0774dc44124da7245fe7c49861e83f0647",
+  "log_sha256": "067604e88c9b0ea6a67d55d9d7c66b8079c75d21e8e8f2e6eb5e632668b1c4fa"
+}
