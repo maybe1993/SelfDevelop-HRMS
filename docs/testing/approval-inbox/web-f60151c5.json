@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "scope": "SAME_TESTED_APPLICATION_WITH_RECORDED_FIRST_RUN_AND_COMPLETE_FILE_RECHECKS",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "completed_files": {
+    "src/test/role-system.test.tsx": 33,
+    "src/test/contract-request-effects.test.tsx": 9,
+    "src/test/approval-handling.test.tsx": 10,
+    "src/test/portal-request-pages.test.tsx": 10,
+    "src/test/salary-adjust-request.test.tsx": 7,
+    "src/test/leave-proof-review.test.tsx": 6,
+    "src/test/approval-step-field-settings.test.tsx": 3,
+    "src/test/approval-canvas.test.tsx": 6,
+    "src/test/overtime-resubmit.test.tsx": 3,
+    "src/test/portal-permission.test.tsx": 5,
+    "src/test/role-form-current-account.test.tsx": 4,
+    "src/test/flow-inbox.test.tsx": 2,
+    "src/test/department-create-scope.test.tsx": 4,
+    "src/test/flow-designer-settings.test.tsx": 10,
+    "src/test/approval-task-fields.test.tsx": 6,
+    "src/test/my-approval-history.test.tsx": 1
+  },
+  "total_tests": 119,
+  "builder_image": "sha256:df8df11cd3083f79d7a7d2675e4c7d2a160a16b52c9ad47cbca7056e38f40469",
+  "runtime_image": "sha256:37360dd5195c17233a20ab50f06f1cdc4e19ea441c7796edc50382d5c85b4fb5",
+  "assets": {
+    "index.html": "90c3e99c6338f5396aebb09688aae74013ac972dcbb035fefabb16a0344a8c20",
+    "assets/antd-CxpDkPF1.js": "ef610e26cf05aaeccef0c4ec21bbc06cd22472e0bed35f6fd9713da9c8ebed2b",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-CpQIej1k.js": "4201061caf663ca59b2a320b0cbe65e15076144f6570ca4f7d8b830c804ac173",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "source_files": 912,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "first_run_exit": 1,
+  "original_failed_files": {
+    "src/test/flow-designer-settings.test.tsx": [
+      10,
+      2
+    ],
+    "src/test/approval-task-fields.test.tsx": [
+      6,
+      4
+    ],
+    "src/test/department-create-scope.test.tsx": [
+      4,
+      1
+    ],
+    "src/test/my-approval-history.test.tsx": [
+      1,
+      1
+    ]
+  },
+  "original_log_sha256": "02a1186d40358e85aaa4481441841e1ae164073682d194cce13227a93ca9be10",
+  "followup_files": {
+    "src/test/department-create-scope.test.tsx": 4,
+    "src/test/flow-designer-settings.test.tsx": 10,
+    "src/test/approval-task-fields.test.tsx": 6,
+    "src/test/my-approval-history.test.tsx": 1,
+    "src/test/approval-handling.test.tsx": 10
+  },
+  "followup_reports_sha256": {
+    "review-c700d0d8-web-followup": "1b39394d734bbfbc375211f1e85e0078a916894e9a1add6e56be568df8f0c304",
+    "review-ffa09217-fields-followup": "a40102f87c1753e86677c2f8cb862e977fc4bdb2c873e3c20722a5ef3f368cdc",
+    "review-0ae896b2-history-followup": "c863abee560976b27dee8241524f46b75f5612c2b3fe0a5ff84861b3fa9aaa7a"
+  },
+  "not_full_regression": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true
+}
