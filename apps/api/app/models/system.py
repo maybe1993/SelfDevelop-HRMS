@@ -43,6 +43,10 @@ class Department(Base, TimestampMixin):
     parent_id: Mapped[int | None] = mapped_column(
         ForeignKey("department.id", ondelete="RESTRICT"), nullable=True
     )
+    leader_employee_id: Mapped[int | None] = mapped_column(
+        ForeignKey("employee.id", name="fk_department_leader_employee", use_alter=True, ondelete="SET NULL"),
+        nullable=True,
+    )
     path: Mapped[str | None] = mapped_column(String(512), nullable=True)
     level: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     sort_no: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
