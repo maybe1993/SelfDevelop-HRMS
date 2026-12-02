@@ -175,3 +175,50 @@ async def test_manager_can_see_only_in_scope_and_cannot_act_on_hidden_salary(sal
     assert (await admin_action(s, iid, data["pending_nodes"][0]["id"], "approve", client=manager)).status_code == 403
     people = await manager.get(f"{BASE}/{iid}/assignees")
     assert people.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_required_extra_review_cannot_be_bypassed_by_another_yes_vote(training_flow_case):
+    from app.services.field_visibility import legacy_policy
+    s = training_flow_case
+    # 为这次三人办理准备第三位可查看培训申请的普通角色。
+    access = await patch_role(s.admin, s.rid, {"permission_codes":["portal:access"], "data_scope_type":"self",
+        "field_visibility":legacy_policy(["portal:access"])})
+    assert access.status_code == 200
+    s.tf_worker, logged = await s.login()
+    assert logged.status_code == 200
+    iid = await apply(s, flow(step("任选一位", s.aid, s.tf_reviewer_id)))
+    starting = (await pending(s,iid))["任选一位",s.tf_reviewer_id]
+    arranged = await admin_action(s, iid, starting, "add_before", target=s.uid)
+    assert arranged.status_code == 200, arranged.text
+    await vote(s, iid, "任选一位", s.aid, "approve", "pending")
+    await check_held(s, iid)
+    await vote(s, iid, "任选一位", s.uid, "approve", "pending")
+    await vote(s, iid, "任选一位", s.tf_reviewer_id, "reject", "rejected")
+    assert [r["status"] for r in reservations(await flow_state(s),iid)] == ["released"]
+
+
+@pytest.mark.asyncio
+async def test_only_one_employees_requests_are_listed_for_a_self_scope_manager(training_flow_case):
+    from tests.rbac_client import patch_user
+    s = training_flow_case
+    iid = await apply(s, flow(department()))
+    role = await patch_role(s.admin, s.rid, {"permission_codes":[PERMISSION], "data_scope_type":"self",
+        "field_visibility":{"flow:view_other_sensitive":{"approval":"visible"}}})
+    assert role.status_code == 200
+    owner, login = await s.login()
+    assert login.status_code == 200
+    result = await owner.get(BASE, params={"status":"pending", "unassigned_only":"true", "page_size":1})
+    assert result.status_code == 200 and result.json()["total"] == 1
+    assert result.json()["items"][0]["id"] == iid
+    # 保留同一个角色，将合成管理员账号正常关联到另一员工，其本人范围随之改变。
+    changed = await patch_user(s.admin, s.uid, {"employee_id":s.people[2]})
+    assert changed.status_code == 200
+    reader, reply = await s.login()
+    assert reply.status_code == 200
+    other = await reader.get(BASE, params={"unassigned_only":"true"})
+    assert other.status_code == 200 and other.json()["total"] == 0
+    assert (await reader.get(f"{BASE}/{iid}")).status_code == 404
+    task = (await pending(s,iid))["部门",None]
+    assert (await admin_action(s, iid, task, "approve", client=reader)).status_code == 404
+    await check_held(s,iid)

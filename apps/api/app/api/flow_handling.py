@@ -39,6 +39,7 @@ async def project_rows(db, principal, instances):
         .order_by(FlowNodeInstance.id)))
     users = dict((await db.execute(select(User.id, func.coalesce(func.nullif(User.display_name, ""), User.username))
         .where(User.id.in_({n.assignee_id for n in pending if n.assignee_id is not None})))).all())
+    votes = await handling.voted_groups(db, principal.user_id, [inst.id for inst in instances])
     result = []
     for inst in instances:
         readable = handling.can_read(principal, inst)
@@ -54,7 +55,7 @@ async def project_rows(db, principal, instances):
             if n.instance_id != inst.id:
                 continue
             actions = allowed.copy()
-            if "approve" in actions and await handling.has_voted(db, n, principal.user_id):
+            if "approve" in actions and handling.group_key(n) in votes:
                 actions.remove("approve")
             pending_nodes.append({"id": n.id, "node_key": n.node_key, "name": n.name,
                 "assignee_id": n.assignee_id, "assignee_name": users.get(n.assignee_id, "等待管理员处理"),
