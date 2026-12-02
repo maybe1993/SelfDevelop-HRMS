@@ -19,13 +19,19 @@ from app.models.contract_attachment import ContractAttachment, ContractAttachmen
 from app.models.hr import Contract
 from app.models.system import Employee
 from app.services.employee_access import employee_access
+from app.services.field_visibility import field_mode
 from app.services.leave_proof_files import MAX_BYTES, identify
-from app.services.leave_proofs import LeaveProofError
 
 PRIVATE = {'Cache-Control': 'private, no-store', 'Pragma': 'no-cache', 'X-Content-Type-Options': 'nosniff'}
 MISSING = '没有找到这份合同原件，或当前没有查看权限。'
 READ = 'employee:contract_attachment_read'
 UPLOAD = 'employee:contract_attachment_upload'
+SENSITIVE_FIELDS = (
+    ('employee:view_identity', 'personnel'),
+    ('employee:view_contact', 'personnel'),
+    ('employee:view_dates', 'personnel'),
+    ('payroll:view_amount', 'payroll'),
+)
 
 
 class PrivateContractRoute(APIRoute):
@@ -116,7 +122,7 @@ async def uploaded_file(request):
                 raise ApiError('CONTRACT_FILE_TOO_LARGE', '每份合同原件最大 5 MB。', 413)
             media = identify(file.filename, content)
             return file.filename, content, media
-    except (ValueError, LeaveProofError) as exc:
+    except ValueError as exc:
         raise ApiError('CONTRACT_FILE_INVALID', str(exc), 422) from None
     except HTTPException:
         raise ApiError('CONTRACT_FILE_INVALID', '无法读取所选文件，请重新选择。', 422) from None
@@ -136,3 +142,45 @@ async def save_file(db, principal, contract, file):
     saved = summary(doc)
     await db.commit()
     return JSONResponse(saved, status_code=201, headers=PRIVATE)
+
+
+async def managed_contract(db, request, principal, contract_id, *, writing=False):
+    required = ['employee:read', READ]
+    if writing:
+        required.extend(['employee:write', UPLOAD])
+    for code in required:
+        if not principal.has_permission(code):
+            raise Forbidden(code, '当前账号没有办理合同原件的权限。')
+    if any(field_mode(principal, code, context) != 'visible' for code, context in SENSITIVE_FIELDS):
+        raise Forbidden(READ, '查看整份合同原件需要完整查看身份证件、联系方式、个人日期和工资金额。')
+
+    access = await employee_access(db, principal)
+    contract = await db.scalar(select(Contract).where(Contract.id == contract_id,
+        Contract.employee_id.in_(access.employee_ids())).with_for_update(read=not writing))
+    if contract is None:
+        raise NotFound(MISSING)
+    await db.scalar(select(Employee.id).where(Employee.id == contract.employee_id).with_for_update(read=True))
+    await current_login(request, db, lock=True)
+    await (await employee_access(db, principal)).require_ids(db, [contract.employee_id], MISSING)
+    return contract
+
+
+@router.get('/hr/contracts/{contract_id}/attachments')
+async def hr_files(contract_id: int, request: Request, db: DbSession, principal: CurrentPrincipal):
+    return await list_files(db, await managed_contract(db, request, principal, contract_id))
+
+
+@router.post('/hr/contracts/{contract_id}/attachments', status_code=201)
+async def upload_original(contract_id: int, request: Request, db: DbSession, principal: CurrentPrincipal):
+    # 先确认收件合同及归属，再读文件。传输结束后重新核对当前登录及人员范围。
+    await managed_contract(db, request, principal, contract_id, writing=True)
+    await db.rollback()
+    file = await uploaded_file(request)
+    contract = await managed_contract(db, request, principal, contract_id, writing=True)
+    return await save_file(db, principal, contract, file)
+
+
+@router.get('/hr/contracts/{contract_id}/attachments/{attachment_id}/download')
+async def download_hr(contract_id: int, attachment_id: UUID, request: Request, db: DbSession, principal: CurrentPrincipal):
+    contract = await managed_contract(db, request, principal, contract_id)
+    return await download_file(db, principal, contract, attachment_id, 'hr')

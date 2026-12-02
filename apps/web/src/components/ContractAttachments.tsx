@@ -75,6 +75,7 @@ function FileList({ contractId, self, allowUpload }: { contractId: number; self:
       }} />
       <Typography.Text type="secondary">请选择该员工签署的合同或补充协议，每份最大 5 MB。</Typography.Text>
     </label>}
+    {!files && !error && <span>正在读取合同原件…</span>}
     {files && <List dataSource={files} locale={{ emptyText: '这份合同还没有已上传的原件' }}
       renderItem={file => <List.Item actions={[<Button key="download" disabled={busy} onClick={() => void download(file)}>下载</Button>]}>
         {file.filename}

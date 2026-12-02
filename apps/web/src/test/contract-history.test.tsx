@@ -81,3 +81,30 @@ it('翻到下一页会读取下一份合同，筛选已到期时从第一页开�
   expect([params.get('page'), params.get('status')]).toEqual(['1', 'expired'])
   expect(screen.getByText('已到期', { selector: '.ant-tag' })).toBeInTheDocument()
 })
+
+it.each([false, true])('身份证件只能部分显示时，HR看到缺少的权限，不能读取原件名称，超级管理员 %s', async isSuper => {
+  vi.spyOn(hrApi, 'contractHistory').mockResolvedValue({ total: 0, page: 1, page_size: 20, items: [] })
+  await open({ ...who, is_super: isSuper, permissions: ['employee:read', 'employee:contract_attachment_read'],
+    field_visibility: { 'employee:view_identity': { personnel: 'masked' }, 'employee:view_contact': { personnel: 'visible' },
+      'employee:view_dates': { personnel: 'visible' }, 'payroll:view_amount': { payroll: 'visible' } } })
+  expect(await screen.findByText(/你还缺少以下内容的完整查看权限：身份证件/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '查看合同原件' })).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.some(([url]) => url.includes('/attachments'))).toBe(false)
+})
+
+it('人事管理员在对应合同详情上传并回看签署原件', async () => {
+  vi.spyOn(hrApi, 'contractHistory').mockResolvedValue({ total: 0, page: 1, page_size: 20, items: [] })
+  const file = new File(['abc'], '合成签署件.pdf', { type: 'application/pdf' })
+  const saved = { id: 'demo-file', filename: file.name, size_bytes: 3 }
+  let uploaded = false
+  const save = vi.spyOn(api, 'upload').mockImplementation(async () => { uploaded = true; return saved })
+  vi.mocked(api.get).mockImplementation(async url => url.endsWith('/attachments') ? { items: uploaded ? [saved] : [] } : [])
+  await open({ ...who, permissions: ['employee:read', 'employee:write', 'employee:contract_attachment_read', 'employee:contract_attachment_upload'],
+    field_visibility: { 'employee:view_identity': { personnel: 'visible' }, 'employee:view_contact': { personnel: 'visible' },
+      'employee:view_dates': { personnel: 'visible' }, 'payroll:view_amount': { payroll: 'visible' } } })
+  fireEvent.click(await screen.findByRole('button', { name: '查看合同原件' }))
+  await screen.findByText('这份合同还没有已上传的原件')
+  fireEvent.change(screen.getByLabelText(/上传已签署的合同原件/), { target: { files: [file] } })
+  await screen.findByText(file.name)
+  expect(save).toHaveBeenCalledWith('/v1/hr/contracts/31/attachments', expect.any(FormData))
+})

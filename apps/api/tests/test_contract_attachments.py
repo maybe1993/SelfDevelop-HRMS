@@ -55,3 +55,82 @@ async def test_employee_original_only_for_current_person_and_matching_contract(d
         assert record.user_id == s.uid and record.access_as == 'employee'
     without_portal = await role_login(s, ['employee:read'], {})
     assert (await without_portal.get(link)).status_code == 403
+
+
+FILE_READ = 'employee:contract_attachment_read'
+FILE_UPLOAD = 'employee:contract_attachment_upload'
+HR_PERMISSIONS = ['employee:read', 'employee:write', FILE_READ, FILE_UPLOAD]
+FULL = {'employee:view_identity': {'personnel': 'visible'}, 'employee:view_contact': {'personnel': 'visible'},
+        'employee:view_dates': {'personnel': 'visible'}, 'payroll:view_amount': {'payroll': 'visible'}}
+
+
+@pytest.mark.asyncio
+async def test_hr_upload_read_and_employee_delivery_keep_original_and_history(documents):
+    import asyncio
+    from tests.rbac_client import patch_role
+
+    s = documents
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    hr = await role_login(s, HR_PERMISSIONS, FULL)
+    own, other = [f'/api/v1/hr/contracts/{cid}/attachments' for cid in s.cd_contracts]
+    first = png(81)
+    payload = {'file': ('签署文件一.png', first, 'image/png')}
+    assert (await hr.get(other)).status_code == 404
+    assert (await hr.post(other, files=payload)).status_code == 404
+    result = await asyncio.gather(hr.post(own, files=payload), hr.post(own, files=payload))
+    assert sorted(r.status_code for r in result) == [200, 201], [r.text for r in result]
+    item = result[0].json()
+    assert result[1].json() == item
+    assert item['size_bytes'] == len(first)
+    second = await hr.post(own, files={'file': ('签署补充协议.png', png(82), 'image/png')})
+    assert second.status_code == 201 and second.json()['id'] != item['id']
+    assert (await hr.post(own, files={'file': ('损坏的扫描件.png', b'example', 'image/png')})).status_code == 422
+    assert (await hr.get(own)).json()['items'] == [item, second.json()]
+    download = '/'+item['id']+'/download'
+    assert (await hr.get(own + download)).content == first
+    assert (await hr.get(other + download)).status_code == 404
+    reader = await role_login(s, ['employee:read', FILE_READ], FULL)
+    assert (await reader.get(own + download)).content == first
+    assert (await reader.post(own, files=payload)).status_code == 403
+    employee = await role_login(s, ['portal:access'], {})
+    own_portal = own.replace('/hr/', '/my/')
+    assert (await employee.get(own_portal)).json()['items'] == [item, second.json()]
+    assert (await employee.get(own_portal + download)).content == first
+    async with s.factory() as db:
+        docs = (await db.scalars(select(ContractAttachment).where(ContractAttachment.contract_id == s.cd_contracts[0]))).all()
+        assert len(docs) == 2 and all(d.uploaded_by == s.uid for d in docs)
+        logs = (await db.scalars(select(ContractAttachmentDownload).where(
+            ContractAttachmentDownload.attachment_id.in_([d.id for d in docs])
+        ).order_by(ContractAttachmentDownload.id))).all()
+        assert [r.access_as for r in logs] == ['hr', 'hr', 'employee']
+        assert all(r.user_id == s.uid for r in logs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing', [FILE_READ, 'employee:view_identity', 'employee:view_contact',
+                                     'employee:view_dates', 'payroll:view_amount'])
+async def test_hr_missing_any_full_permission_cannot_see_filename_or_bytes(documents, missing):
+    from copy import deepcopy
+
+    s = documents
+    url = f'/api/v1/hr/contracts/{s.cd_contracts[0]}/attachments'
+    allowed = await role_login(s, HR_PERMISSIONS, FULL)
+    payload = {'file': ('单独授权人可见的原件.png', png(81), 'image/png')}
+    prepared = await allowed.post(url, files=payload)
+    assert prepared.status_code == 201, prepared.text
+    policy, codes = deepcopy(FULL), HR_PERMISSIONS.copy()
+    if missing == FILE_READ:
+        codes.remove(missing)
+    elif missing in ('employee:view_identity', 'employee:view_contact'):
+        policy[missing]['personnel'] = 'masked'
+    else:
+        del policy[missing]
+    restricted = await role_login(s, codes, policy)
+    responses = [await restricted.get(url), await restricted.post(url, files=payload),
+                 await restricted.get(url + '/' + prepared.json()['id'] + '/download')]
+    for result in responses:
+        assert result.status_code == 403
+        assert '单独授权人可见的原件' not in result.text
+    async with s.factory() as db:
+        assert not await db.scalar(select(ContractAttachmentDownload.id).join(ContractAttachment)
+                                   .where(ContractAttachment.contract_id == s.cd_contracts[0]))
