@@ -174,6 +174,7 @@ export interface Department {
   leader_id?: number | null
   leader_name?: string | null
   has_leader?: boolean
+  leader_can_receive?: boolean | null
   id: number
   code: string
   name: string
