@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "notes": "收件两项及同版窗口检查分次复验",
+  "build_image": "sha256:ef1592f54ca262cf63048157abfbc8796aaba6864219a98a87a8e8c037c4ead5",
+  "runtime_image": "sha256:31bbc5f083900bc8b5915b4773bcb8b7b4782b97372f871d43608b985aa3c9ad",
+  "first_inbox_tests": 2,
+  "adjacent_regression_passed_first": 14,
+  "adjacent_regression_timed_out_first": 1,
+  "rerun_selected": 1,
+  "rerun_selected_passed": 1,
+  "timeout_first_seconds": 180,
+  "timeout_repeat_seconds": 420,
+  "original_error_kept": true,
+  "application_unchanged": true,
+  "five_assets_equal": true,
+  "test_revision": "4c2cac26",
+  "application_revision": "d2af1481",
+  "test_file_sha256": "b8168d6afa8f6101a6d6d6ce4088a7ed7000994b3bac019619c09fd64d5b74b2",
+  "first_repeat_saw_180000ms_limit_declared_in_test": true,
+  "exact_case_override_only": true,
+  "unchanged_assertions": true,
+  "overlay_sha256": "7a7c11bd659fccd40f98f8cd3151ca7e202b096cfa48e543c3805b024d7eb8b1"
+}
