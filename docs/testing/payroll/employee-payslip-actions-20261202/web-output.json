@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "tested_builder": "sha256:aee0af6cceda38f13e1c34c2ae510b58f0e99a8ed6e3c78c6cc5917899e7293a",
+  "runtime_image": "sha256:371269321b1ae87e07ab49363cd50ea89550f0c13cace00e1ac494e993719e8c",
+  "assets": {
+    "index.html": "b8263c2134c2e615f316e6786e958678d9bad750e8f213d07cf7fc94454d3646",
+    "assets/antd-6QbPy4I4.js": "7c831f0a1b6e2119b613de8ab4f776ebfd1d789d7951927e1684047d2906be14",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-DIyiSEdk.js": "5a654efaecf8a1e70b72c8e8258207203c0faae8f253e53fe53ad3d25ac92e71",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "base_source_revision": "da3ab956bed11a6572873075185771c5ae9f1020",
+  "base_sources_checked": 866,
+  "site_updated": false
+}

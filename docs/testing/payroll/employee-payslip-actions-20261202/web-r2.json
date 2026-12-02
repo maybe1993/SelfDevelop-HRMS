@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "scope": "employee_payslip_read_and_receipt_only",
+  "source_revision": "da3ab956bed11a6572873075185771c5ae9f1020",
+  "test_revision": "53f74379e9fe8304aba12fc9df9dd57c74867452",
+  "builder_image": "sha256:aee0af6cceda38f13e1c34c2ae510b58f0e99a8ed6e3c78c6cc5917899e7293a",
+  "test_override_sha256": "a9fdcae77b19d0fa4ab5d65c93908718e4eb9d7a168014e1e33b1650de556183",
+  "files": {
+    "src/test/annual-recovery-explanation.test.tsx": 6,
+    "src/test/my-piecework.test.tsx": 4,
+    "src/test/payroll-payslip-issue.test.tsx": 9
+  },
+  "count": 19,
+  "exit": 0,
+  "log_sha256": "b1b0a24f0956e114a6bd1be523a4a8a32545dbd5585c660862f64792fa3ccdf4",
+  "site_updated": false
+}

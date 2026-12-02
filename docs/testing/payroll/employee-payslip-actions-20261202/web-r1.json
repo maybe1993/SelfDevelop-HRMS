@@ -1,0 +1,9 @@
+{
+  "status": "NEEDS_REVIEW",
+  "failed": 1,
+  "passed": 18,
+  "total": 19,
+  "source_revision": "da3ab956bed11a6572873075185771c5ae9f1020",
+  "reason": "stale_table_row_after_successful_receipt_refresh",
+  "log_sha256": "02d7b3673a21ab805c03100bab8813ce4f470c2dff65da7ac373188c57acbff9"
+}

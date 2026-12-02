@@ -1,0 +1,17 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "employee_payslip_read_then_receive",
+  "source_revision": "05346ca8b436746e3fac563ce418a6552459c7ab",
+  "test_revision": "2857263b59d55eb8379249f3d6375d1c994a6309",
+  "image": "sha256:5456dc95a773c2775b0cd27339e6e709bf4178a63269193abdd70dabc790806f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "passed": [],
+  "exit": 4,
+  "case": "/app/tests/test_payroll_attendance_period_flow.py::test_published_period_and_rates_match_trial_for_hr_and_employee",
+  "test_file_sha256": "aef5a292ccfced685013f6a7d904883a67ebdab857c5d3aa155af48a3994df44",
+  "log_sha256": "2233ae95f057ec46ccc485dcf5d4bac98afb943b56db1c11d154aa4f683e2e95",
+  "site_updated": false
+}
