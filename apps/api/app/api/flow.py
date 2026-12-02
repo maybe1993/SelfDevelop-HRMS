@@ -25,6 +25,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 
+from app.services.approval_step_fields import field_settings_errors, step_field_catalog
 from app.services.employee_access import employee_access
 from app.core.login_access import current_login
 from app.services.approval_visibility import approval_row_view, require_approval_contents
@@ -95,7 +96,7 @@ async def list_business_types(principal: CurrentPrincipal) -> list[dict]:
     """业务类型清单（新建模板下拉）。"""
     _require_flow_read(principal)
     return [
-        {"value": bt, "label": BUSINESS_TYPE_LABELS.get(bt, bt)}
+        {"value": bt, "label": BUSINESS_TYPE_LABELS.get(bt, bt), "fields": step_field_catalog(bt)}
         for bt in BUSINESS_TYPES
     ]
 
@@ -140,7 +141,7 @@ async def create_template(
         validate_business_type(payload.business_type)
     except TemplateValidationError as e:
         raise NotFound(str(e))
-    errors = validate_definition(payload.definition)
+    errors = validate_definition(payload.definition) + field_settings_errors(payload.business_type, payload.definition)
     if errors and (payload.definition.get("nodes") or []):
         # 空定义允许存草稿；有节点但非法则拒绝——避免藏坏数据
         raise NotFound("流程设置还需修改。" + "；".join(errors))
@@ -216,6 +217,7 @@ async def get_template(
         "definition": latest.definition if latest else {"nodes": []},
         "draft_token": draft_token(tpl, latest),
         "condition_fields": condition_fields(tpl.business_type),
+        "fields": step_field_catalog(tpl.business_type),
         "versions": [{
             "id": v.id, "version": v.version, "published": v.published,
             "published_at": v.published_at.isoformat() if v.published_at else None,
@@ -249,7 +251,7 @@ async def update_template(
     if payload.definition is not None:
         from app.services.approval_canvas_layout import is_canvas_definition
         if is_canvas_definition(payload.definition) and payload.definition.get('nodes') != []:
-            errors = validate_definition(payload.definition)
+            errors = validate_definition(payload.definition) + field_settings_errors(tpl.business_type, payload.definition)
             if errors:
                 raise NotFound("流程设置还需修改。" + "；".join(errors))
         if latest is None or latest.published:
@@ -277,11 +279,11 @@ async def update_template(
     return {"id": tpl.id, "message": "模板已保存"}
 
 
-async def _publication_errors(db, definition, *, freeze=False):
+async def _publication_errors(db, kind, definition, *, freeze=False):
     from app.models.system import User
     from app.services.approval_template import named_approvers
 
-    errors = validate_definition(definition)
+    errors = validate_definition(definition) + field_settings_errors(kind, definition)
     if errors:
         return errors
     selected = named_approvers(definition)
@@ -312,7 +314,7 @@ async def validate_template(
     )).scalars().first()
     if ver is None:
         return {"ok": False, "errors": ["模板还没有任何版本"]}
-    errors = await _publication_errors(db, ver.definition)
+    errors = await _publication_errors(db, tpl.business_type, ver.definition)
     return {"ok": not errors, "errors": errors, "draft_token": draft_token(tpl, ver)}
 
 
@@ -341,7 +343,7 @@ async def publish_template(
         raise NotFound("模板还没有版本，无法发布")
 
     check_draft(payload.expected_draft_token, tpl, ver)
-    errors = await _publication_errors(db, ver.definition, freeze=True)
+    errors = await _publication_errors(db, tpl.business_type, ver.definition, freeze=True)
     if errors:
         raise NotFound("流程尚未发布。" + "；".join(errors))
 

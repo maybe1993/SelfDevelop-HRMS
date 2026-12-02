@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import undefer
 
 from app.api.deps import NotFound
-from app.models.approval import ApprovalBusinessEffect, FlowInstance, FlowNodeInstance
+from app.models.approval import ApprovalBusinessEffect, FlowInstance, FlowNodeInstance, FlowTemplateVersion
 from app.models.attendance import LeaveRecord
 from app.models.leave_proof import LeaveProof
 from app.models.system import Employee
@@ -110,12 +110,17 @@ async def _access_reasons(db, principal, documents):
     pending = {doc.instance_id: doc for doc in documents if doc.id not in result and doc.instance_id is not None}
     if portal and pending:
         # 并行分支的待办可能有不同节点名，每个仍在待办的实际审批节点都可办理。
-        flows = (await db.scalars(select(FlowInstance).join(FlowNodeInstance,
-            FlowNodeInstance.instance_id == FlowInstance.id).where(FlowInstance.id.in_(pending),
-            FlowInstance.business_type.in_(KINDS), FlowInstance.status == 'pending',
-            FlowNodeInstance.assignee_id == principal.user_id, FlowNodeInstance.node_type == 'approval',
-            FlowNodeInstance.status == 'pending'))).unique().all()
-        for flow in flows:
+        from app.services.approval_step_fields import field_access_for, frozen_step
+        tasks = (await db.execute(select(FlowInstance, FlowNodeInstance.node_key, FlowTemplateVersion.definition)
+            .join(FlowNodeInstance, FlowNodeInstance.instance_id == FlowInstance.id)
+            .join(FlowTemplateVersion, FlowTemplateVersion.id == FlowInstance.template_version_id)
+            .where(FlowInstance.id.in_(pending), FlowInstance.business_type.in_(KINDS), FlowInstance.status == 'pending',
+                   FlowNodeInstance.assignee_id == principal.user_id, FlowNodeInstance.node_type == 'approval',
+                   FlowNodeInstance.status == 'pending'))).all()
+        for flow, key, definition in tasks:
+            policy = field_access_for(principal, flow.business_type, frozen_step(definition, key))
+            if policy is not None and 'proof_id' not in policy:
+                continue
             doc = pending[flow.id]
             if (flow.form_snapshot or {}).get('applicant_employee_id') != doc.employee_id:
                 continue
