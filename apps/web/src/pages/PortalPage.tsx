@@ -12,6 +12,7 @@ import { ContractRequestFields, contractDetail } from '../components/ContractReq
 import { ContractRequestResult } from '../components/ContractRequestResult'
 import { useCurrentPage } from '../utils/use-current-page'
 import { attendanceDisplay } from '../utils/attendance'
+import { correctionForm, correctionDetail, type RequestDetail } from '../utils/request-correction'
 import { requestTitle, requestTypeLabel } from '../utils/request-labels'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
@@ -226,22 +227,56 @@ function PortalContent() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [applyModal, setApplyModal] = useState(false)
+  const [editRequest, setEditRequest] = useState<MyRequest | null>(null)
+  const [editSource, setEditSource] = useState<RequestDetail | null>(null)
+  const [editError, setEditError] = useState('')
+  const submitting = useRef(false)
   const applyRequestId = useRef<string | null>(null)
-  const openApply = () => { applyRequestId.current = newRequestId(); applyForm.resetFields(); setApplyModal(true) }
+  const openApply = () => { setEditRequest(null); applyRequestId.current = newRequestId(); applyForm.resetFields(); setApplyModal(true) }
   const openTrainingApply = (plan: TrainingCatalogItem) => {
     if (!plan.approval_required || plan.reservation_status === 'held' || plan.enrolled_by_me || plan.seats_left <= 0) return
-    applyRequestId.current = newRequestId(); applyForm.resetFields()
+    setEditRequest(null); applyRequestId.current = newRequestId(); applyForm.resetFields()
     applyForm.setFieldsValue({ request_type: 'training', training_plan_id: plan.plan_id, title: `培训申请：${plan.title}`.slice(0, 60) })
     setApplyModal(true)
   }
   const [slipDetail, setSlipDetail] = useState<MyPayslipDetail | null>(null)
   const [applyForm] = Form.useForm()
+  useEffect(() => {
+    if (!applyModal || !editRequest) return
+    let current = true
+    portalApi.requestDetail(editRequest.instance_id).then(detail => {
+      if (!current) return
+      applyForm.setFieldsValue(correctionForm(editRequest, detail))
+      setEditSource(detail)
+    }).catch(e => {
+      if (current) setEditError(e instanceof Error ? e.message : '暂时无法读取原申请，请关闭后重试。')
+    })
+    return () => { current = false }
+  }, [applyForm, applyModal, editRequest])
   const applyType = Form.useWatch('request_type', applyForm)
   const catalogKind = Form.useWatch('catalog_kind', {form:applyForm,preserve:true})
   const punchType = Form.useWatch('punch_type', applyForm)
   const makeupHints = useMakeupHints(applyModal && applyType === 'punch_correction')
   const correctingPunch = applyType === 'punch_correction' && (punchType === 'correct_in' || punchType === 'correct_out')
-  const bothPunches = punchType === 'both' && makeupHints.hints?.allow_both === true
+  const bothPunches = applyType === 'punch_correction' && punchType === 'both'
+  const legacyTrip = editRequest?.business_type === 'business_trip' && editSource?.form.time_mode !== 'specified'
+  const invalidPunch = bothPunches && !makeupHints.hints?.allow_both || correctingPunch && !makeupHints.hints?.allow_correction
+  const selectedPlan = Form.useWatch('training_plan_id', applyForm)
+  const editedTraining = editRequest?.business_type === 'training'
+  const openPlan = catalog.some(plan => plan.plan_id === selectedPlan && plan.approval_required && !plan.enrolled_by_me
+    && plan.reservation_status !== 'held' && plan.seats_left > 0)
+  const editBlocked = !!editRequest && (!editSource || editSource.instance_id !== editRequest.instance_id
+    || invalidPunch || (editedTraining && !openPlan))
+  const originalPlan = editedTraining ? editSource?.form.training_plan_id : null
+  const trainingOptions = catalog.filter(plan => plan.approval_required).map(plan => ({
+    value:plan.plan_id, label:`${plan.title}（剩余${plan.seats_left}个名额）`,
+    disabled:plan.reservation_status === 'held' || plan.enrolled_by_me || plan.seats_left <= 0,
+  }))
+  if (typeof originalPlan === 'number' && !trainingOptions.some(option => option.value === originalPlan)) {
+    const name = editSource?.form.training_plan_name
+    trainingOptions.push({value:originalPlan, label:typeof name === 'string' ? name + '（当前未开放）' : '原培训计划（当前未开放）', disabled:true})
+  }
+  const rejection = editSource?.timeline?.filter(entry => entry.action === 'reject' && entry.comment).at(-1)?.comment
   const { message: toast } = App.useApp()
   const confirmations = useRoleConfirm()
 
@@ -426,28 +461,36 @@ function PortalContent() {
   }
 
   const submitApply = async (values: Record<string, unknown>) => {
-    if (!isCurrentPage()) return
+    if (!isCurrentPage() || submitting.current || editBlocked || invalidPunch) return
+    submitting.current = true
     setBusy(true)
     try {
-      const res = await portalApi.createRequest({
-        request_id: applyRequestId.current ?? (applyRequestId.current = newRequestId()),
-        request_type: values.request_type === 'compensatory' ? 'leave' : String(values.request_type),
-        title: String(values.title),
-        detail: buildApplyDetail(values),
-      })
-      if (res.idempotent) {
-        toast.info(res.message)
-      } else {
+      const detail = buildApplyDetail(values)
+      if (editRequest && editSource) {
+        const res = await portalApi.resubmitRequest(editRequest.instance_id, correctionDetail(editSource, detail))
+        if (!isCurrentPage()) return
         toast.success(res.message)
+      } else {
+        const res = await portalApi.createRequest({
+          request_id: applyRequestId.current ?? (applyRequestId.current = newRequestId()),
+          request_type: values.request_type === 'compensatory' ? 'leave' : String(values.request_type),
+          title: String(values.title), detail,
+        })
+        if (!isCurrentPage()) return
+        if (res.idempotent) toast.info(res.message)
+        else toast.success(res.message)
       }
       setApplyModal(false)
       applyForm.resetFields()
       applyRequestId.current = null
-      reloadRequests(true)
+      reloadRequests(!editRequest)
+      setEditRequest(null)
+      setEditSource(null)
       await load()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '提交失败')
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
@@ -532,21 +575,12 @@ function PortalContent() {
     if (r.business_type === 'contract') { setContractRequest({ id: r.instance_id, edit: true }); return }
     if (['regular', 'transfer', 'resign'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
     if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
-    confirmations.confirm({
-      title: '重新提交该申请？',
-      content: '按审批模板的驳回策略重新进入流程（表单内容不变）。',
-      okText: '重新提交',
-      onOk: async () => {
-        try {
-          const res = await portalApi.resubmitRequest(r.instance_id)
-          toast.success(res.message)
-          reloadRequests()
-          await load()
-        } catch (e) {
-          toast.error(e instanceof Error ? e.message : '操作失败')
-        }
-      },
-    })
+    applyForm.resetFields()
+    setEditError('')
+    setEditSource(null)
+    setEditRequest(r)
+    setApplyModal(true)
+
   }
 
   const requestColumns: ColumnsType<MyRequest> = [
@@ -1053,16 +1087,23 @@ function PortalContent() {
 
       {/* 申请 Modal */}
       <Modal
-        title="发起申请"
+        title={editRequest ? "修改申请后重新提交" : "发起申请"}
         open={applyModal}
-        onCancel={() => setApplyModal(false)}
+        onCancel={() => { if (!submitting.current) { setApplyModal(false); setEditRequest(null); setEditSource(null) } }}
+        okButtonProps={{disabled:editBlocked || invalidPunch}}
+        closable={!busy} maskClosable={!busy} keyboard={!busy}
         onOk={() => applyForm.submit()}
         confirmLoading={busy}
-        okText="提交"
+        okText={editRequest ? "确认修改并重提" : "提交"}
       >
-        <Form form={applyForm} layout="vertical" onFinish={submitApply}>
+        {editRequest && !editSource && (editError ? <Alert type="error" message={editError}/> : <Spin aria-label="正在读取原申请"/>)}
+        {editRequest && rejection && <Alert type="warning" message="驳回原因" description={rejection}/>}
+        {editRequest && makeupHints.hints && invalidPunch && <Alert type="warning" message="当前规则未开放原补卡方式。请核对并重新选择，或联系考勤管理员。"/>}
+        {editedTraining && editSource && !openPlan && <Alert type="warning" message="原培训目前不能报名，请重新选择可报名的计划。"
+          description={typeof editSource.form.training_plan_name === 'string' ? '原培训：' + editSource.form.training_plan_name : undefined}/>}
+        <Form disabled={busy || (!!editRequest && !editSource)} form={applyForm} layout="vertical" onFinish={submitApply}>
           <Form.Item name="request_type" label="类型" rules={[{ required: true, message: '请选择类型' }]}>
-            <Select virtual={false}
+            <Select virtual={false} disabled={!!editRequest}
               options={[
                 { value: 'leave', label: '请假' },
                 { value: 'overtime', label: '加班' },
@@ -1083,12 +1124,12 @@ function PortalContent() {
           <Form.Item
             name="title"
             label="标题"
-            rules={[
+            rules={editRequest ? [] : [
               { required: true, message: '请填写标题' },
               { max: 60, message: '标题不超过 60 字' },
             ]}
           >
-            <Input placeholder="如：10月20日事假" />
+            <Input readOnly={!!editRequest} placeholder="如：10月20日事假" />
           </Form.Item>
           {applyModal && applyType === 'punch_correction' && <MakeupAttendanceHints {...makeupHints} />}
           {/* W13 反馈⑧：不同申请类型有不同的表单内容 */}
@@ -1102,10 +1143,7 @@ function PortalContent() {
               if (t === 'training') return <>
                 <Alert type="info" showIcon style={{ marginBottom: 12 }} message="提交后先预留名额，审批通过后正式报名。驳回或撤回会释放名额；审批期间不能直接报名或考试。" />
                 <Form.Item name="training_plan_id" label="培训计划" rules={[{ required: true, message: '请选择需要审批的培训计划' }]}>
-                  <Select placeholder="选择需要审批的培训计划" options={catalog.filter(plan => plan.approval_required).map(plan => ({
-                    value: plan.plan_id, label: `${plan.title}（剩余${plan.seats_left}个名额）`,
-                    disabled: plan.reservation_status === 'held' || plan.enrolled_by_me || plan.seats_left <= 0,
-                  }))} />
+                  <Select placeholder="选择需要审批的培训计划" options={trainingOptions} />
                 </Form.Item>
               </>
               if (t === 'leave' || t === 'compensatory') {
@@ -1170,9 +1208,10 @@ function PortalContent() {
                     <Form.Item name="trip_end" label="申报结束日期" rules={[{ required: true, message: '请填写结束日期' }]}>
                       <Input type="date" />
                     </Form.Item>
+                    {legacyTrip ? <span>原出差申请只登记了日期。如需填写具体时刻，请另发一份出差申请。</span> : <>
                     <Form.Item name="trip_start_time" label="申报开始时间" rules={[{ required: true, message: '请填写申报开始时间' }]}><Input type="time" /></Form.Item>
                     <Form.Item name="trip_end_time" label="申报结束时间" rules={[{ required: true, message: '请填写申报结束时间' }]}><Input type="time" /></Form.Item>
-                      <span>按上海时间填写，跨午夜请明确填次日。批准后保留申报时刻；计入出勤须由HR启用公出方案并重算考勤，休息日不自动增加出勤或加班。</span>
+                      <span>按上海时间填写，跨午夜请明确填次日。批准后保留申报时刻；计入出勤须由HR启用公出方案并重算考勤，休息日不自动增加出勤或加班。</span></>}
                   </Space>
                 )
               }
@@ -1189,7 +1228,7 @@ function PortalContent() {
                       <Input type="time" />
                     </Form.Item>
                     <Form.Item name="outing_end" label="结束时间" rules={[{ required: true, message: '请填写结束时间' }]}>
-                      <Input type="time" />
+                      <Input type={editRequest && editSource?.form.end_time === '24:00' ? 'text' : 'time'} />
                     </Form.Item>
                   </Space>
                 )
@@ -1207,10 +1246,10 @@ function PortalContent() {
                   <Select style={{ minWidth: 150 }} options={[
                     { value: 'punch_in', label: '上班卡' },
                     { value: 'punch_out', label: '下班卡' },
-                    ...(makeupHints.hints?.allow_both ? [{ value: 'both', label: '同时补两张卡' }] : []),
-                    ...(makeupHints.hints?.allow_correction ? [
-                      { value: 'correct_in', label: '更正已有上班卡' },
-                      { value: 'correct_out', label: '更正已有下班卡' },
+                    ...(makeupHints.hints?.allow_both || (editRequest && bothPunches) ? [{ value: 'both', label: '同时补两张卡', disabled: !makeupHints.hints?.allow_both }] : []),
+                    ...(makeupHints.hints?.allow_correction || (editRequest && correctingPunch) ? [
+                      { value: 'correct_in', label: '更正已有上班卡', disabled: !makeupHints.hints?.allow_correction },
+                      { value: 'correct_out', label: '更正已有下班卡', disabled: !makeupHints.hints?.allow_correction },
                     ] : []),
                   ]} />
                 </Form.Item>
