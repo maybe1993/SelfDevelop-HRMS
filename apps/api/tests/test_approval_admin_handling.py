@@ -1,0 +1,177 @@
+"""在服务器以实际角色检查管理员办理、加签、缺负责人和业务预占。"""
+import pytest
+from sqlalchemy import select
+
+from app.models.approval import FlowTemplate, FlowTemplateVersion, FlowNodeInstance
+from app.models.system import Department, Employee, User
+from tests.rbac_client import patch_role
+from tests.test_approval_completion import completion
+from tests.test_canvas_approval_rework import apply, check_held, flow, pending, step, vote
+from tests.test_hs01_scope import sample
+from tests.test_hs02_sessions import accounts
+from tests.test_leave_usage import quota
+from tests.test_payroll_transactions import payroll_transactions
+from tests.test_request_contract import requests_sample
+from tests.test_salary_adjust_business_flow import basis, salary_case, submit
+from tests.test_training_approval_flow import assert_approved, reservations
+from tests.test_training_write_access import training_writer
+from tests.training_approval_fixtures import flow_state, training_flow_case
+
+BASE = "/api/v1/flow/handling"
+PERMISSION = "flow:manage_actions"
+
+
+async def admin_action(s, iid, node_id, action, target=None, client=None):
+    body = {"action": action, "reason": "已核对申请和相关人员"}
+    if target is not None:
+        body["target_user_id"] = target
+    return await (client or s.admin).post(f"{BASE}/{iid}/tasks/{node_id}/act", json=body)
+
+
+def department():
+    return {"id": "部门", "name": "部门负责人审批", "type": "approval", "empty_action": "auto_skip",
+            "approver_rule": {"type": "department_manager"}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("action", ["add_before", "add_after"])
+async def test_added_reviewer_and_original_both_vote_without_double_count(training_flow_case, action):
+    s = training_flow_case
+    iid = await apply(s, flow(step("培训", s.tf_reviewer_id)))
+    initial = (await pending(s, iid))["培训", s.tf_reviewer_id]
+    response = await admin_action(s, iid, initial, action, target=s.aid)
+    assert response.status_code == 200, response.text
+    first, second = (s.aid, s.tf_reviewer_id) if action == "add_before" else (s.tf_reviewer_id, s.aid)
+    assert set(await pending(s, iid)) == {("培训", first)}
+    assert (await admin_action(s, iid, initial, "approve")).status_code == 404
+    await vote(s, iid, "培训", first, "approve", "pending")
+    await check_held(s, iid)
+    assert set(await pending(s, iid)) == {("培训", second)}
+    await vote(s, iid, "培训", second, "approve", "approved")
+    await assert_approved(s, iid, s.tf_plans[0])
+    history = (await s.admin.get(f"{BASE}/{iid}")).json()["timeline"]
+    assert any(row["action"] == action and row["actor_name"] and row["target_name"] for row in history)
+    assert any(row["action"] == "sign_approve" for row in history)
+
+
+@pytest.mark.asyncio
+async def test_admin_vote_is_one_seat_and_a_different_person_still_has_to_vote(training_flow_case):
+    s = training_flow_case
+    iid = await apply(s, flow(step("会签", s.aid, s.tf_reviewer_id, mode="all")))
+    original = (await pending(s, iid))["会签", s.aid]
+    response = await admin_action(s, iid, original, "approve")
+    assert response.status_code == 200 and response.json()["status"] == "pending"
+    await check_held(s, iid)
+    other = (await pending(s, iid))["会签", s.tf_reviewer_id]
+    assert (await admin_action(s, iid, other, "approve")).status_code == 404
+    view = (await s.admin.get(f"{BASE}/{iid}")).json()
+    assert "approve" not in view["pending_nodes"][0]["allowed_actions"]
+    await vote(s, iid, "会签", s.tf_reviewer_id, "approve", "approved")
+    await assert_approved(s, iid, s.tf_plans[0])
+
+
+@pytest.mark.asyncio
+async def test_transfer_replaces_old_todo_and_returns_to_actual_reviewer(training_flow_case):
+    s = training_flow_case
+    iid = await apply(s, flow(step("主管", s.tf_reviewer_id), step("培训", s.tf_reviewer_id)))
+    old = (await pending(s, iid))["主管", s.tf_reviewer_id]
+    response = await admin_action(s, iid, old, "transfer", target=s.aid)
+    assert response.status_code == 200, response.text
+    items = (await s.tf_reviewer.get("/api/v1/my/todo")).json()
+    assert all(item["node_id"] != old for item in items)
+    assert (await s.tf_reviewer.post(f"/api/v1/my/todo/{old}/act", json={"action": "approve"})).status_code == 404
+    await vote(s, iid, "主管", s.aid, "approve", "pending")
+    current = (await pending(s, iid))["培训", s.tf_reviewer_id]
+    assert (await admin_action(s, iid, current, "return")).json()["status"] == "pending"
+    assert set(await pending(s, iid)) == {("主管", s.aid)}
+    await vote(s, iid, "主管", s.aid, "approve", "pending")
+    last = (await pending(s, iid))["培训", s.tf_reviewer_id]
+    assert (await admin_action(s, iid, last, "reject")).json()["status"] == "rejected"
+    assert [row["status"] for row in reservations(await flow_state(s), iid)] == ["released"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("canvas,scenario", [(False,"unassigned"), (True,"unassigned"),
+                                            (True,"no_account"), (True,"multiple_accounts")])
+async def test_missing_department_manager_preserves_training_seat_until_handled(training_flow_case, canvas, scenario):
+    s = training_flow_case
+    async with s.factory() as db:
+        person = await db.get(Employee, s.people[0])
+        dept = await db.get(Department, person.department_id)
+        assert dept.leader_employee_id is None
+        if scenario == "no_account":
+            dept.leader_employee_id = s.people[2]
+        if scenario == "multiple_accounts":
+            dept.leader_employee_id = s.people[1]
+            admin_user = await db.get(User, s.aid)
+            old_employee = admin_user.employee_id
+            admin_user.employee_id = s.people[1]
+        await db.commit()
+    try:
+        iid = await apply(s, flow(step("初审", s.tf_reviewer_id), department(), canvas=canvas))
+        await vote(s, iid, "初审", s.tf_reviewer_id, "approve", "pending")
+        await check_held(s, iid)
+        available = (await s.admin.get(BASE, params={"status":"pending", "unassigned_only":"true"})).json()
+        assert iid in [row["id"] for row in available["items"]]
+        tasks = await pending(s, iid)
+        assert set(tasks) == {("部门", None)}
+        # 普通审批人仍只能处理分给自己的待办。
+        assert (await s.tf_reviewer.get(BASE)).status_code == 403
+        returned = await admin_action(s, iid, tasks["部门", None], "return")
+        assert returned.status_code == 200 and returned.json()["status"] == "pending", returned.text
+        await vote(s, iid, "初审", s.tf_reviewer_id, "approve", "pending")
+        next_id = (await pending(s, iid))["部门", None]
+        assert next_id != tasks["部门", None]
+        assert (await admin_action(s, iid, next_id, "approve")).json()["status"] == "approved"
+        await assert_approved(s, iid, s.tf_plans[0])
+    finally:
+        async with s.factory() as db:
+            dept = await db.get(Department, dept.id)
+            dept.leader_employee_id = None
+            if scenario == "multiple_accounts":
+                admin_user = await db.get(User, s.aid)
+                admin_user.employee_id = old_employee
+            await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_missing_department_manager_keeps_and_releases_leave_quota(completion):
+    s = completion
+    balance = await quota(s)
+    version = await s.db.scalar(select(FlowTemplateVersion).join(FlowTemplate,
+        FlowTemplate.id == FlowTemplateVersion.template_id).where(FlowTemplate.business_type == "leave"))
+    version.definition = flow(department())
+    await s.db.flush()
+    submitted = await s.client.post("/api/v1/my/requests", json=s.body())
+    assert submitted.status_code == 201, submitted.text
+    assert submitted.json()["status"] == "pending"
+    iid = submitted.json()["instance_id"]
+    await s.db.refresh(balance)
+    assert (balance.reserved_days, balance.used_days) == (1, 0)
+    node = await s.db.scalar(select(FlowNodeInstance).where(FlowNodeInstance.instance_id == iid))
+    assert node.assignee_id is None and node.status == "pending"
+    rejected = await s.client.post(f"{BASE}/{iid}/tasks/{node.id}/act",
+        json={"action":"reject", "reason":"核对后退回"})
+    assert rejected.status_code == 200 and rejected.json()["status"] == "rejected", rejected.text
+    await s.db.refresh(balance)
+    assert (balance.reserved_days, balance.used_days) == (0, 0)
+
+
+@pytest.mark.asyncio
+async def test_manager_can_see_only_in_scope_and_cannot_act_on_hidden_salary(salary_case):
+    s = salary_case
+    created = await submit(s, {**await basis(s), "new_amount":"11543.21"})
+    assert created.status_code == 201
+    iid = created.json()["instance_id"]
+    grant = await patch_role(s.admin, s.rid, {"permission_codes":[PERMISSION], "data_scope_type":"self",
+                                              "field_visibility":{}})
+    assert grant.status_code == 200, grant.text
+    manager, response = await s.login()
+    assert response.status_code == 200
+    view = await manager.get(f"{BASE}/{iid}")
+    assert view.status_code == 200 and "11543.21" not in view.text
+    data = view.json()
+    assert data["content_hidden"] and not data["pending_nodes"][0]["allowed_actions"]
+    assert (await admin_action(s, iid, data["pending_nodes"][0]["id"], "approve", client=manager)).status_code == 403
+    people = await manager.get(f"{BASE}/{iid}/assignees")
+    assert people.status_code == 404
