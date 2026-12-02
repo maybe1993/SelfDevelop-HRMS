@@ -88,3 +88,39 @@ it('仅发布已经保存和检查的同一份草稿，旧流程升级须明确�
   await waitFor(() => expect(post).toHaveBeenCalledWith(path + '/publish', { expected_draft_token: token }))
   expect(put).toHaveBeenCalledTimes(2)
 }, 55000)
+
+it('管理员能在条件步骤切换办理方式，保留分支去向，关闭未保存的画布时可返回', async () => {
+  const path = '/v1/flow/templates/2'
+  const definition = { config: { routing_version: 2 }, nodes: [
+    { id: 'c', type: 'condition', name: '按调整后金额判断', branches: {
+      cases: [{ expr: 'new_amount > 5000', targets: ['review'], reference: '原审批依据' }], else: [], parallel: true } },
+    { id: 'review', type: 'approval', name: '主管审批', approver_rule: { type: 'direct_manager' } },
+  ] }
+  const record = { id: 2, name: '调薪流程', status: 'draft', business_type_label: '调薪', definition,
+    draft_token: 'd'.repeat(64), condition_fields: [{ value: 'new_amount', label: '调整后金额' }], versions: [{ published: false }] }
+  vi.spyOn(api, 'get').mockImplementation(async url => {
+    if (url === path) return record as never
+    if (url === '/v1/flow/templates') return [record] as never
+    if (url === '/v1/flow/designer-options') return { users: [], roles: [], positions: [] } as never
+    return [] as never
+  })
+  const save = vi.spyOn(api, 'put').mockResolvedValue({} as never)
+  const user = { user_id: 1, username: '配置', roles: ['custom'], permissions: ['flow:read', 'flow:write'] } as CurrentUser
+  render(<FlowConfigPage user={user} />)
+  fireEvent.click(await screen.findByRole('button', { name: /设\s*计/ }))
+  fireEvent.click(await screen.findByText('按调整后金额判断'))
+  const first = await screen.findByRole('radio', { name: '只走第一个符合的分支' })
+  expect(screen.getByRole('radio', { name: '同时办理所有符合的分支' })).toBeChecked()
+  expect(screen.getByLabelText('比较值')).toHaveValue('5000')
+  fireEvent.click(first)
+  fireEvent.click(screen.getByRole('button', { name: /确\s*定/ }))
+  const submit = screen.getByRole('button', { name: '保存草稿' })
+  await waitFor(() => expect(submit).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: /close/i }))
+  fireEvent.click(await screen.findByRole('button', { name: '返回继续编辑' }))
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(submit)
+  await waitFor(() => expect(save).toHaveBeenCalledWith(path, expect.objectContaining({ definition: {
+    ...definition, nodes: [{ ...definition.nodes[0], branches: { ...definition.nodes[0].branches, parallel: false } }, definition.nodes[1]],
+  } })))
+}, 55000)
