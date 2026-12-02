@@ -1,0 +1,234 @@
+{
+  "status": "PASS",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "image": "sha256:f878423bcd747c7f270e199ddeca838ce139c43feb739c8c6fb6602e95402fd1",
+  "source_files": 912,
+  "sources_before_and_after_match": true,
+  "extra_test_sha256": "5de27249b75760878d9e9c2dadbb3f5e412979ca77e2657ada85389c0d4c7fd5",
+  "test_revision": "a6087e37fad6ca7b17169f85cfbae5b5795e673e",
+  "modes": {
+    "development": {
+      "passed": 8,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "change_salary_standard",
+          "path": "/api/v1/hr/employees/{employee_id}/salary-profile",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "set_annual_payment_months",
+          "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calculate_monthly_payroll",
+          "path": "/api/v1/payroll/calculate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "confirm_outstanding_employee_balance",
+          "path": "/api/v1/payroll/annual-balances/{employee_id}",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "record_overpayment",
+          "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "record_overpayment_repayment",
+          "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "reassess_amount_to_collect",
+          "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "save_tax_policy",
+          "path": "/api/v1/payroll/tax/policies",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "register_employee_monthly_tax",
+          "path": "/api/v1/payroll/tax/inputs",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "enter_piecework",
+          "path": "/api/v1/payroll/piecework/batches",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "review_other_person_piecework",
+          "path": "/api/v1/payroll/piecework/versions/{version_id}/review",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "edit_employment_contract",
+          "path": "/api/v1/hr/contracts/{contract_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "withdraw_own_request",
+          "path": "/api/v1/my/requests/{instance_id}/withdraw",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    },
+    "production": {
+      "passed": 8,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "change_salary_standard",
+          "path": "/api/v1/hr/employees/{employee_id}/salary-profile",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "set_annual_payment_months",
+          "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calculate_monthly_payroll",
+          "path": "/api/v1/payroll/calculate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "confirm_outstanding_employee_balance",
+          "path": "/api/v1/payroll/annual-balances/{employee_id}",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "record_overpayment",
+          "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "record_overpayment_repayment",
+          "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "reassess_amount_to_collect",
+          "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "save_tax_policy",
+          "path": "/api/v1/payroll/tax/policies",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "register_employee_monthly_tax",
+          "path": "/api/v1/payroll/tax/inputs",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "enter_piecework",
+          "path": "/api/v1/payroll/piecework/batches",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "review_other_person_piecework",
+          "path": "/api/v1/payroll/piecework/versions/{version_id}/review",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "edit_employment_contract",
+          "path": "/api/v1/hr/contracts/{contract_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "withdraw_own_request",
+          "path": "/api/v1/my/requests/{instance_id}/withdraw",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "851d01ffb1d082ac43b44a1decf9db36825969b04a88279fa609639ac6115763"
+}

@@ -1,0 +1,826 @@
+{
+  "status": "PASS",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "image": "sha256:f878423bcd747c7f270e199ddeca838ce139c43feb739c8c6fb6602e95402fd1",
+  "source_files": 912,
+  "sources_before_and_after_match": true,
+  "extra_test_sha256": "85cda8849e80838955c6c41b5b7a98de544ddacfd57fae32a5806f4ccc5e57be",
+  "test_revision": "f08702724dbc0d2eb4990d2316e51cb76046a4b3",
+  "modes": {
+    "development": {
+      "passed": 50,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calendar_create",
+          "path": "/api/v1/attendance/settings/calendars",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "exempt_delete",
+          "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "exempt_update",
+          "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "group_calendar",
+          "path": "/api/v1/attendance/settings/groups/{group_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "group_create",
+          "path": "/api/v1/attendance/settings/groups",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "group_update",
+          "path": "/api/v1/attendance/settings/groups/{group_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "punch_update",
+          "path": "/api/v1/attendance/settings/punch-methods/{pm_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "calendar_default",
+          "path": "/api/v1/attendance/settings/calendars/{cal_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "makeup_scope",
+          "path": "/api/v1/attendance/settings/makeup-rules/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_lock",
+          "path": "/api/v1/attendance/settings/periods/{period_id}/lock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_unlock",
+          "path": "/api/v1/attendance/settings/periods/{period_id}/unlock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "period_update",
+          "path": "/api/v1/attendance/settings/periods/{period_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "shift_create",
+          "path": "/api/v1/attendance/shifts",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "shift_disable",
+          "path": "/api/v1/attendance/shifts/{shift_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "shift_enable",
+          "path": "/api/v1/attendance/shifts/{shift_id}/enable",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "shift_name",
+          "path": "/api/v1/attendance/shifts/{shift_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "shift_time",
+          "path": "/api/v1/attendance/shifts/{shift_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "assign",
+          "path": "/api/v1/attendance/schedule/assign",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calculate",
+          "path": "/api/v1/attendance/calculate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "clear",
+          "path": "/api/v1/attendance/schedule",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cycle",
+          "path": "/api/v1/attendance/schedule/cycle",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "report",
+          "path": "/api/v1/attendance/monthly-report/generate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "day_save",
+          "path": "/api/v1/attendance/settings/day-policies",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "day_enable",
+          "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "day_stop",
+          "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_lock",
+          "path": "/api/v1/attendance/settings/period-locks",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_unlock",
+          "path": "/api/v1/attendance/settings/period-locks/{lock_id}/unlock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "holidays",
+          "path": "/api/v1/attendance/holidays",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_leave",
+          "path": "/api/v1/attendance/leaves",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PATCH",
+          "operation": "cancel_leave",
+          "path": "/api/v1/attendance/leaves/{leave_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_type",
+          "path": "/api/v1/attendance/leave-types",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_type",
+          "path": "/api/v1/attendance/leave-types/{type_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "delete_unused_type",
+          "path": "/api/v1/attendance/leave-types/{type_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "disable_referenced_type",
+          "path": "/api/v1/attendance/leave-types/{type_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "review",
+          "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "grant",
+          "path": "/api/v1/attendance/leave-quotas/grant",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "annual",
+          "path": "/api/v1/attendance/leave-quotas/calculate-annual",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "version_create",
+          "path": "/api/v1/attendance/rule-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "version_enable",
+          "path": "/api/v1/attendance/rule-versions/{version_id}/execution/{action}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cap_create",
+          "path": "/api/v1/attendance/settings/overtime-cap-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cap_enable",
+          "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "template_create",
+          "path": "/api/v1/flow/templates",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "template_name",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "template_draft_definition",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "template_new_version",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "template_publish",
+          "path": "/api/v1/flow/templates/{template_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "template_delete",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "terminate_instance",
+          "path": "/api/v1/flow/instances/{instance_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "terminate_node",
+          "path": "/api/v1/flow/instances/{instance_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "terminate_quota",
+          "path": "/api/v1/flow/instances/{instance_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    },
+    "production": {
+      "passed": 50,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calendar_create",
+          "path": "/api/v1/attendance/settings/calendars",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "exempt_delete",
+          "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "exempt_update",
+          "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "group_calendar",
+          "path": "/api/v1/attendance/settings/groups/{group_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "group_create",
+          "path": "/api/v1/attendance/settings/groups",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "group_update",
+          "path": "/api/v1/attendance/settings/groups/{group_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "punch_update",
+          "path": "/api/v1/attendance/settings/punch-methods/{pm_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "calendar_default",
+          "path": "/api/v1/attendance/settings/calendars/{cal_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "makeup_scope",
+          "path": "/api/v1/attendance/settings/makeup-rules/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_lock",
+          "path": "/api/v1/attendance/settings/periods/{period_id}/lock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_unlock",
+          "path": "/api/v1/attendance/settings/periods/{period_id}/unlock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "period_update",
+          "path": "/api/v1/attendance/settings/periods/{period_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "shift_create",
+          "path": "/api/v1/attendance/shifts",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "shift_disable",
+          "path": "/api/v1/attendance/shifts/{shift_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "shift_enable",
+          "path": "/api/v1/attendance/shifts/{shift_id}/enable",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "shift_name",
+          "path": "/api/v1/attendance/shifts/{shift_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "shift_time",
+          "path": "/api/v1/attendance/shifts/{shift_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "assign",
+          "path": "/api/v1/attendance/schedule/assign",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calculate",
+          "path": "/api/v1/attendance/calculate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "clear",
+          "path": "/api/v1/attendance/schedule",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cycle",
+          "path": "/api/v1/attendance/schedule/cycle",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "report",
+          "path": "/api/v1/attendance/monthly-report/generate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "day_save",
+          "path": "/api/v1/attendance/settings/day-policies",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "day_enable",
+          "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "day_stop",
+          "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_lock",
+          "path": "/api/v1/attendance/settings/period-locks",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_unlock",
+          "path": "/api/v1/attendance/settings/period-locks/{lock_id}/unlock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "holidays",
+          "path": "/api/v1/attendance/holidays",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_leave",
+          "path": "/api/v1/attendance/leaves",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PATCH",
+          "operation": "cancel_leave",
+          "path": "/api/v1/attendance/leaves/{leave_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_type",
+          "path": "/api/v1/attendance/leave-types",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_type",
+          "path": "/api/v1/attendance/leave-types/{type_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "delete_unused_type",
+          "path": "/api/v1/attendance/leave-types/{type_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "disable_referenced_type",
+          "path": "/api/v1/attendance/leave-types/{type_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "review",
+          "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "grant",
+          "path": "/api/v1/attendance/leave-quotas/grant",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "annual",
+          "path": "/api/v1/attendance/leave-quotas/calculate-annual",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "version_create",
+          "path": "/api/v1/attendance/rule-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "version_enable",
+          "path": "/api/v1/attendance/rule-versions/{version_id}/execution/{action}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cap_create",
+          "path": "/api/v1/attendance/settings/overtime-cap-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cap_enable",
+          "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "template_create",
+          "path": "/api/v1/flow/templates",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "template_name",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "template_draft_definition",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "template_new_version",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "template_publish",
+          "path": "/api/v1/flow/templates/{template_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "template_delete",
+          "path": "/api/v1/flow/templates/{template_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "terminate_instance",
+          "path": "/api/v1/flow/instances/{instance_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "terminate_node",
+          "path": "/api/v1/flow/instances/{instance_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "terminate_quota",
+          "path": "/api/v1/flow/instances/{instance_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "fde865be2130729e8a3957669ef9bcdc1c9fb305f4c7bd4fac796dce38f1612f"
+}

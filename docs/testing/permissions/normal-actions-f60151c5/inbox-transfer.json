@@ -1,0 +1,170 @@
+{
+  "status": "PASS",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "image": "sha256:f878423bcd747c7f270e199ddeca838ce139c43feb739c8c6fb6602e95402fd1",
+  "source_files": 912,
+  "sources_before_and_after_match": true,
+  "extra_test_sha256": "06d5fe5baf4811ece116570a1ec5c3e084d6901ee8e865d69811579f38ed2e0e",
+  "test_revision": "b6d57644e9f65c9ff9c4b43104c2e810d5bc77a8",
+  "modes": {
+    "development": {
+      "passed": 1,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "submit_training_application",
+          "path": "/api/v1/my/requests",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "employee_reads_inbox",
+          "path": "/api/v1/my/flow-inbox",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "manager_lists_applications",
+          "path": "/api/v1/flow/handling",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "manager_reads_application",
+          "path": "/api/v1/flow/handling/{instance_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "manager_selects_recipient",
+          "path": "/api/v1/flow/handling/{instance_id}/assignees",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "manager_transfers",
+          "path": "/api/v1/flow/handling/{instance_id}/tasks/{node_id}/act",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "new_reviewer_approves",
+          "path": "/api/v1/my/todo/{node_id}/act",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "employee_reads_copy",
+          "path": "/api/v1/my/flow-inbox/{receipt_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "employee_marks_copy_read",
+          "path": "/api/v1/my/flow-inbox/{receipt_id}/read",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    },
+    "production": {
+      "passed": 1,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "submit_training_application",
+          "path": "/api/v1/my/requests",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "employee_reads_inbox",
+          "path": "/api/v1/my/flow-inbox",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "manager_lists_applications",
+          "path": "/api/v1/flow/handling",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "manager_reads_application",
+          "path": "/api/v1/flow/handling/{instance_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "manager_selects_recipient",
+          "path": "/api/v1/flow/handling/{instance_id}/assignees",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "manager_transfers",
+          "path": "/api/v1/flow/handling/{instance_id}/tasks/{node_id}/act",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "new_reviewer_approves",
+          "path": "/api/v1/my/todo/{node_id}/act",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "GET",
+          "operation": "employee_reads_copy",
+          "path": "/api/v1/my/flow-inbox/{receipt_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "employee_marks_copy_read",
+          "path": "/api/v1/my/flow-inbox/{receipt_id}/read",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "3b1d8b7358d167c833354f6adb79cda74df32c7332268ff571a9777971ceb8af"
+}
