@@ -9,7 +9,7 @@ from app.models.approval import FlowActionLog, FlowCC, FlowInstance, FlowNodeDef
 from app.models.approval import FlowTemplate, FlowTemplateVersion, OvertimeApprovalEffect
 from app.models.attendance import AttendanceChange, AttendanceSpecial
 from tests.test_canvas_approval_rework import flow, step
-from tests.test_contract_request_business_flow import contract_case, contracts, direct_contract, read_request
+from tests.test_contract_request_business_flow import check_resubmit_views, contract_case, contracts, direct_contract, read_request
 from tests.test_contract_request_business_flow import submit as submit_contract, use_contract
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions
@@ -58,6 +58,7 @@ async def correct_and_review(s, submitted, key, new_value):
     assert (await current('业务复核'))['form'][key] == original
     returned = await decide(second, 'reject_to_applicant')
     assert returned.status_code == 200 and returned.json()['status'] == 'rejected', returned.text
+    await check_resubmit_views(s, iid, allowed=True)
     assert (await read_request(s, iid))['form'][key] == original
     retried = await s.tf_worker.post(f'/api/v1/my/requests/{iid}/resubmit', json={'detail':{key:new_value}})
     assert retried.status_code == 200 and retried.json()['status'] == 'pending', retried.text

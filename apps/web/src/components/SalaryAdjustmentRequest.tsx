@@ -71,7 +71,7 @@ export function SalaryAdjustmentResult({ id, edit, close, saved }: { id: number;
     }).catch(e => { if (active) setError(e instanceof Error ? e.message : '暂时无法读取调薪申请。') })
     return () => { active = false }
   }, [id])
-  const editing = edit && row?.status === 'rejected'
+  const editing = edit && row?.instance_id === id && row.status === 'rejected' && row.can_resubmit === true
   const effect = row?.salary_adjust_effect
   async function submit(values: Record<string, unknown>) {
     if (!editing || busy) return
@@ -83,6 +83,7 @@ export function SalaryAdjustmentResult({ id, edit, close, saved }: { id: number;
   return <Modal open title={editing ? '核对调薪后重新提交' : '调薪申请详情'} onCancel={() => { if (!busy) close() }}
     footer={editing ? <Button type="primary" loading={busy} onClick={() => form.submit()}>重新提交调薪申请</Button> : null}>
     {error && <Alert type="warning" message={error} />}
+    {row?.instance_id === id && row.resubmit_message && <Alert type="info" message={row.resubmit_message} />}
     {!row && !error && <Spin />}
     {row && <Space direction="vertical">
       {typeof row.form.effective_date === 'string' && <p>申请生效日期：{row.form.effective_date}</p>}

@@ -15,7 +15,7 @@ from app.models.hr import SalaryProfile
 from app.models.system import Employee
 from app.services.annual_payment_projection import year_entitlement
 from tests.rbac_client import patch_user
-from tests.test_contract_request_business_flow import assigned_node, handle, read_request
+from tests.test_contract_request_business_flow import assigned_node, check_resubmit_views, handle, read_request
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
 from tests.test_training_write_access import training_writer  # noqa: F401
@@ -306,6 +306,8 @@ async def test_old_generic_salary_request_has_no_effect_on_pay(salary_case):
     node = await assigned_node(s, iid)
     assert (await handle(s, node)).status_code == 409
     assert (await read_request(s, iid))['status'] == 'pending'
+    assert (await handle(s, node, 'reject')).status_code == 200
+    await check_resubmit_views(s, iid, allowed=False)
     assert original['salary_adjust_effect'] is None
     same(await profiles(s), before)
     same(await old_wages(s), wages)

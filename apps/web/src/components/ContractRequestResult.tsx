@@ -17,7 +17,7 @@ export function ContractRequestResult({ id, edit, close, saved }: { id: number; 
     }).catch(e => { if (current) setError(e instanceof Error ? e.message : '暂时无法读取合同申请。') })
     return () => { current = false }
   }, [id])
-  const editing = edit && detail?.status === 'rejected'
+  const editing = edit && detail?.instance_id === id && detail.status === 'rejected' && detail.can_resubmit === true
   const save = async (values: Record<string, unknown>) => {
     if (!editing || busy) return
     setError(''); setBusy(true)
@@ -33,6 +33,7 @@ export function ContractRequestResult({ id, edit, close, saved }: { id: number; 
   return <Modal open title={editing ? '核对合同后重新提交' : '合同申请详情'} onCancel={() => { if (!busy) close() }}
     footer={editing ? <Button type="primary" loading={busy} onClick={() => form.submit()}>重新提交合同申请</Button> : null}>
     {error && <Alert type="warning" showIcon message={error} />}
+    {detail?.instance_id === id && detail.resubmit_message && <Alert type="info" message={detail.resubmit_message} />}
     {!detail && !error && <Spin />}
     {detail && <Space direction="vertical" style={{ width: '100%' }}>
       <p>{op ? '申请事项：' + op : '这份旧申请没有记录具体办理事项。'}</p>

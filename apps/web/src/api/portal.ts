@@ -41,6 +41,8 @@ export interface MyAttendanceSummary {
 }
 
 export interface MyRequest {
+  can_resubmit?: boolean
+  resubmit_message?: string
   leave_days?: string | null
   makeup_applied?: boolean
   makeup_revoked?: boolean
@@ -219,6 +221,8 @@ export const portalApi = {
       business_type: string
       status: string
       form: Record<string, unknown>
+      can_resubmit?: boolean
+      resubmit_message?: string
       salary_adjust_effect?: { salary_kind: string; new_amount: string | number; effective_date: string; profile_id: number } | null
       require_proof?: boolean
       proof?: LeaveProof | null

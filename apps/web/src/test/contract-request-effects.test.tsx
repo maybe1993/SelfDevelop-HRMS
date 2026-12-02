@@ -80,7 +80,7 @@ it('已变更的合同能从本人申请回看当时的前后条款', async () =
 })
 
 it('原合同已变且申请被驳回后必须重新选择当前合同并核对条款', async () => {
-  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...detail, status: 'rejected', form: { ...detail.form, expected_contract_version: 'b'.repeat(64) },
+  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...detail, status: 'rejected', can_resubmit: true, form: { ...detail.form, expected_contract_version: 'b'.repeat(64) },
     timeline: [{ action: 'reject', actor_id: 4, at: null, comment: '合同条款已变，请核对后重提' }] })
   show(<ContractRequestResult id={12} edit close={() => {}} saved={() => {}} />)
   fireEvent.click(await screen.findByRole('button', { name: '重新提交合同申请' }))
@@ -119,4 +119,15 @@ it('已解除合同能更正备注，页面不再提供修改起止日期', asyn
   await waitFor(() => expect(portalApi.createRequest).toHaveBeenCalledWith(expect.objectContaining({ detail: {
     contract_action: 'amend', contract_id: 9, expected_contract_version: version, remark: '更正当时备注',
   } })))
+})
+
+it('旧合同即使从重提链接打开也只显示原详情', async () => {
+  const message='原申请资料需要核对，请另发新申请。'
+  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...detail, status:'rejected', can_resubmit:false, resubmit_message:message,
+    form:{note:'历史申请填写的说明'} })
+  show(<ContractRequestResult id={12} edit close={vi.fn()} saved={vi.fn()} />)
+  expect(await screen.findByText(message)).toBeVisible()
+  expect(screen.getByText(/历史申请填写的说明/)).toBeVisible()
+  expect(screen.queryByRole('button', {name:'重新提交合同申请'})).not.toBeInTheDocument()
+  expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
 })
