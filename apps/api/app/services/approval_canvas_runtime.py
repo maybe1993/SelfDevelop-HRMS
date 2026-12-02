@@ -28,6 +28,12 @@ def _check_group(steps, group):
     return key, turn
 
 
+def _save(inst, state):
+    inst.canvas_progress = state
+    inst.current_node_key = next((key for key in state['order']
+                                  if state['steps'][key]['phase'] == 'waiting'), None)
+
+
 def _set_current_phase(inst, group, phase):
     state = _progress(inst)
     key, turn = _check_group(state['steps'], group)
@@ -37,7 +43,7 @@ def _set_current_phase(inst, group, phase):
     step['phase'] = phase
     if phase == 'done':
         step['last_human'] = [key]
-    inst.canvas_progress = state
+    _save(inst, state)
 
 
 def mark_canvas_group_reviewed(inst, group):
@@ -53,20 +59,26 @@ def reopen_canvas_groups(inst, reopened_groups):
     for group in reopened_groups:
         key, turn = _check_group(state['steps'], group)
         state['steps'][key].update(phase='waiting', round=turn, last_human=[])
-    inst.canvas_progress = state
+    _save(inst, state)
 
 
 async def previous_approval_groups(db, inst, node, definition):
     if not is_canvas_definition(definition):
         return []
-    steps = _progress(inst)['steps']
-    key, turn = _check_group(steps,[node])
+    state = _progress(inst)
+    steps = state['steps']
+    undergoing_review = set()
+    for route in state.get('review_routes', []):
+        undergoing_review.add(route['step'])
+        undergoing_review.update(route['waiting'])
+    key, turn = _check_group(steps, [node])
     if steps[key].get('round') != turn:
         raise NotFound('这不是当前轮次的待办，请重新打开。')
     result = []
     for prior in steps[key].get('previous', []):
         step = steps[prior]
-        if step['phase'] != 'done' or not step.get('round'):
+        ready = step['phase'] == 'done' or (prior in undergoing_review and step['phase'] in ('waiting', 'held'))
+        if not ready or not step.get('round'):
             raise NotFound('找不到可以重新办理的上一步，请联系审批管理员。')
         rows = (await db.scalars(select(FlowNodeInstance).where(FlowNodeInstance.instance_id==inst.id,
             FlowNodeInstance.node_key==prior, FlowNodeInstance.dedup_key.endswith(':'+step['round']))
@@ -114,12 +126,19 @@ async def advance_canvas(db, inst, nodes, start_key, variables, *, action_count)
             aggregate.finished_status = 'terminated'
             aggregate.empty_action_used = part.empty_action_used
             step['phase'] = 'terminated'
+            await db.flush()
+            for row in await db.scalars(select(FlowNodeInstance).where(
+                    FlowNodeInstance.instance_id == inst.id, FlowNodeInstance.status == 'pending')):
+                row.status = 'cancelled'
+            for sibling in steps.values():
+                if sibling['phase'] == 'waiting':
+                    sibling['phase'] = 'cancelled'
             break
         if part.produced_todo:
             step.update(phase='waiting', round=str(action_count))
         else:
             step.update(phase='done', last_human=previous)
-    inst.canvas_progress = state
+    _save(inst, state)
     if not aggregate.finished:
         waiting = [k for k in state['order'] if steps[k]['phase']=='waiting']
         if waiting:

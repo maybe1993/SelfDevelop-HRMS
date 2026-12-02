@@ -129,3 +129,24 @@ async def test_current_legacy_training_is_unchanged_when_new_canvas_is_published
 ])
 def test_invalid_canvas_explains_shared_steps_cycles_and_missing_steps(nodes, notice):
     assert any(notice in item for item in validate_definition(canvas(*nodes)))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('mode,manual', [('any', False), ('all', True), ('count', True)])
+async def test_applicant_auto_vote_counts_only_for_current_step(training_flow_case, mode, manual):
+    s = training_flow_case
+    step = review('group', s.tf_reviewer_id)
+    step.update(need_all_or=mode, min_approvals=2 if mode == 'count' else 1)
+    step['approver_rule']['user_ids'].append(s.uid)
+    value = canvas(step, end('end'))
+    value['config']['auto_pass_same_person'] = True
+    await publish_definition(s, value)
+    created, _ = await create(s)
+    iid = created.json()['instance_id']
+    if manual:
+        tasks = await pending(s, iid, 'group')
+        assert await approve(s, tasks['group']) == 'approved'
+    else:
+        assert created.json()['status'] == 'approved'
+        await pending(s, iid)
+    await assert_approved(s, iid, s.tf_plans[0])

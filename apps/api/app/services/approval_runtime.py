@@ -431,6 +431,11 @@ async def _advance_linear(
                     "action": "auto_approve", "node_key": nkey,
                     "actor_id": a, "comment": why,
                 })
+            # 新画布在自动同意已经达到本步骤要求时直接继续，其他人保留免办记录。
+            skip_remaining = False
+            if todo_assignees and auto_passed and cfg.get("routing_version") == 2:
+                votes = ["approved"] * len(auto_passed) + ["pending"] * len(todo_assignees)
+                skip_remaining = group_decision(votes, node.get("need_all_or", "any"), node.get("min_approvals", 1)) == "approved"
             if todo_assignees:
                 for a in todo_assignees:
                     db.add(FlowNodeInstance(
@@ -440,7 +445,11 @@ async def _advance_linear(
                         need_all_or=node.get("need_all_or", "any"),
                         min_approvals=node.get("min_approvals", 1),
                         dedup_key=f"{inst.id}:{nkey}:{a}:{action_count}",
+                        status="skipped" if skip_remaining else "pending",
                     ))
+                if skip_remaining:
+                    i += 1
+                    continue
                 inst.current_node_key = nkey
                 result.produced_todo = True
                 return result
