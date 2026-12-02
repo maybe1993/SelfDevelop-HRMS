@@ -92,8 +92,8 @@ it.each(['contract', 'salary_adjust'])('旧%s只保留详情和办理记录，�
  const message='原申请缺少可核对的资料，请另发新申请。'
  const base={business_type,status:'rejected',submitted_at:null}
  vi.mocked(portalApi.myRequestsPage).mockResolvedValueOnce({total:2,page:1,page_size:50,items:[
-  {...base,instance_id:71,title:'旧申请',can_resubmit:false,resubmit_message:message},
-  {...base,instance_id:72,title:'现行申请',can_resubmit:true}]})
+  {...base,instance_id:72,title:'旧申请',can_resubmit:false,resubmit_message:message},
+  {...base,instance_id:71,title:'现行申请',can_resubmit:true}]})
  await open()
  const old=within((await screen.findByText('旧申请')).closest('tr')!)
  await waitFor(() => expect(old.getByText(message)).toBeVisible())
