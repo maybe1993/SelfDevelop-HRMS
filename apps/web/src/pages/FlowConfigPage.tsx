@@ -1,3 +1,5 @@
+import { editedNode, editorNodes, nodeFields, saveDefinition, type FlowDefinition, type FlowNode, type NodeFields } from '../utils/flow-designer-form'
+import { FlowConditionInput } from '../components/FlowConditionInput'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess, RoleOnly } from '../components/RoleAccess'
@@ -6,7 +8,7 @@ import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAcces
  *
  * - 模板列表：按业务类型展示当前生效版本与状态
  * - 设计器抽屉：节点列表（审批/条件/抄送/结束），增删改、拖动排序（上移/下移）
- *   每个审批节点可配置：审批人（指定用户/角色/直属上级）、会签模式、驳回策略
+ *   每个审批节点可配置：审批人（指定用户/角色/直属上级）、会签模式、驳回后交给谁
  * - 校验：发布前调 /validate 收集全部错误一次性展示
  * - 发布：冻结当前版本，切换生效版本；同类型旧模板自动停用
  *
@@ -16,7 +18,7 @@ import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAcces
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Alert, App, Card, Drawer, Form, Input, InputNumber, Radio,
+  Alert, App, Card, Drawer, Form, Input, InputNumber,
   Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
@@ -32,28 +34,6 @@ const { Text } = Typography
 
 /* ---------------- 类型 ---------------- */
 
-interface BranchCase { expr: string; targets: string[] }
-
-interface FlowNode {
-  id: string
-  type: string          // approval / condition / cc_or / notify / end
-  name: string
-  approver_rule?: { type: string; user_ids?: number[]; role?: string; position_id?: number }
-  need_all_or?: string  // all / any / count
-  min_approvals?: number
-  reject_strategy?: string
-  empty_action?: string // W16：审批人为空 terminate/auto_skip
-  condition?: { expr: string }
-  // W15：多条件分支（树状）cases 顺序求值第一个真命中；else 其他情况。
-  // 旧 true/false 二元结构继续兼容。
-  branches?: {
-    true?: string[]
-    false?: string[]
-    cases?: BranchCase[]
-    else?: string[]
-  }
-}
-
 interface TemplateItem {
   id: number
   business_type: string
@@ -67,7 +47,8 @@ interface TemplateItem {
 }
 
 interface TemplateDetail extends TemplateItem {
-  definition: { nodes: FlowNode[] }
+  definition: FlowDefinition
+  draft_token: string
   versions: {
     id: number; version: number; published: boolean
     published_at: string | null; node_count: number
@@ -82,12 +63,12 @@ const flowApi = {
   get: (id: number) => api.get<TemplateDetail>(`/v1/flow/templates/${id}`),
   create: (body: { business_type: string; name: string; definition: object }) =>
     api.post<{ id: number; message: string }>('/v1/flow/templates', body),
-  update: (id: number, body: { name?: string; definition?: object }) =>
+  update: (id: number, body: { name?: string; definition?: object; expected_draft_token: string }) =>
     api.put<{ message: string }>(`/v1/flow/templates/${id}`, body),
   validate: (id: number) =>
-    api.post<{ ok: boolean; errors: string[] }>(`/v1/flow/templates/${id}/validate`),
-  publish: (id: number) =>
-    api.post<{ message: string }>(`/v1/flow/templates/${id}/publish`, {}),
+    api.post<{ ok: boolean; errors: string[]; draft_token: string }>(`/v1/flow/templates/${id}/validate`),
+  publish: (id: number, expected_draft_token: string) =>
+    api.post<{ message: string }>(`/v1/flow/templates/${id}/publish`, { expected_draft_token }),
   remove: (id: number) => api.delete<{ message: string }>(`/v1/flow/templates/${id}`),
 
 }
@@ -95,6 +76,7 @@ const flowApi = {
 const NODE_TYPE_LABEL: Record<string, { text: string; color: string }> = {
   approval: { text: '审批', color: 'blue' },
   condition: { text: '条件分支', color: 'orange' },
+  fill: { text: '填写', color: 'purple' },
   cc_or: { text: '抄送', color: 'cyan' },
   notify: { text: '通知', color: 'default' },
   end: { text: '结束', color: 'red' },
@@ -112,8 +94,18 @@ function DesignerDrawer({
   templateId, onClose, onSaved,
 }: { templateId: number | null; onClose: () => void; onSaved: () => void }) {
   const access = useRoleAccess()
+  const confirmations = useRoleConfirm()
   const [detail, setDetail] = useState<TemplateDetail | null>(null)
   const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [newRoutes, setNewRoutes] = useState(false)
+  const [checked, setChecked] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const inFlight = useRef(false)
+  const currentId = useRef(templateId)
+  currentId.current = templateId
+  const alive = useCurrentPage()
+  const sequence = useRef(0)
   const [nodes, setNodes] = useState<FlowNode[]>([])
   const [name, setName] = useState('')
   const [editingNode, setEditingNode] = useState<FlowNode | null>(null)
@@ -122,7 +114,7 @@ function DesignerDrawer({
   const [userOptions, setUserOptions] = useState<UserOption[]>([])
   const [roleOptions, setRoleOptions] = useState<{ id: number; name: string }[]>([])
   const [positionOptions, setPositionOptions] = useState<{ id: number; name: string }[]>([])
-  const [nodeForm] = Form.useForm()
+  const [nodeForm] = Form.useForm<NodeFields>()
   const { message: toast } = App.useApp()
   // W12 用户反馈⑨：画布「+」插入新节点的位置（索引）
   const insertAtRef = useRef<number | null>(null)
@@ -130,28 +122,36 @@ function DesignerDrawer({
   let branchTargetOptions: { value: string; label: string }[] = []
 
   const load = useCallback(async (id: number) => {
-    setLoading(true)
+    const ticket = ++sequence.current
+    setLoading(true); setLoadError(''); setChecked(null)
     try {
       const d = await flowApi.get(id)
+      if (!alive() || currentId.current !== id || sequence.current !== ticket) return
+      if (!d.definition || !Array.isArray(d.definition.nodes)) throw new Error('这份流程缺少步骤资料，请重新读取。')
+      setNewRoutes(false)
       setDetail(d)
-      setNodes(d.definition?.nodes ?? [])
+      setNodes(editorNodes(d.definition))
       setName(d.name)
       setErrors(null)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '加载失败')
+      if (alive() && currentId.current === id && sequence.current === ticket) {
+        setDetail(null); setLoadError(e instanceof Error ? e.message : '未能读取流程，请重试。')
+      }
     } finally {
-      setLoading(false)
+      if (alive() && currentId.current === id && sequence.current === ticket) setLoading(false)
     }
-  }, [toast])
+  }, [alive])
 
   useEffect(() => {
     if (templateId != null) {
+      setDetail(null); setNodeModalOpen(false); setErrors(null)
       void load(templateId)
       if (access.can()) void (async () => {
         try {
           const options = await api.get<{users: UserOption[]; roles:{id:number;name:string}[];positions:{id:number;name:string}[]}>('/v1/flow/designer-options')
+          if (!alive() || currentId.current !== templateId) return
           setUserOptions(options.users); setRoleOptions(options.roles); setPositionOptions(options.positions)
-        } catch { setUserOptions([]); setRoleOptions([]); setPositionOptions([]); toast.error('审批人员选项未读完整，请关闭后重试。') }
+        } catch { if (!alive() || currentId.current !== templateId) return; setUserOptions([]); setRoleOptions([]); setPositionOptions([]); toast.error('审批人员选项未读完整，请关闭后重试。') }
       })()
     }
   }, [templateId, load])
@@ -168,25 +168,7 @@ function DesignerDrawer({
 
   const openEditNode = (n: FlowNode) => {
     nodeForm.resetFields()
-    nodeForm.setFieldsValue({
-      id: n.id, type: n.type, name: n.name,
-      need_all_or: n.need_all_or ?? 'any',
-      min_approvals: n.min_approvals ?? 1,
-      approver_type: n.approver_rule?.type ?? 'direct_manager',
-      approver_user: n.approver_rule?.user_ids ?? [],
-      approver_role: n.approver_rule?.role,
-      approver_position: n.approver_rule?.position_id,
-      empty_action: n.empty_action,
-      reject_strategy: n.reject_strategy ?? 'to_previous',
-      condition_expr: n.condition?.expr,
-      branch_else: n.branches?.else ?? [],
-      // W15：cases 优先；旧二元数据回显为「满足→true 目标」单条件（保存后升级）
-      branch_cases: (n.branches?.cases?.length ?? 0) > 0
-        ? n.branches!.cases
-        : (n.condition?.expr
-            ? [{ expr: n.condition.expr, targets: n.branches?.true ?? [] }]
-            : []),
-    })
+    nodeForm.setFieldsValue(nodeFields(n))
     setEditingNode(n)
     setNodeModalOpen(true)
   }
@@ -194,47 +176,7 @@ function DesignerDrawer({
   const saveNode = async () => {
     try {
       const v = await nodeForm.validateFields()
-      const node: FlowNode = {
-        id: v.id || `node-${Date.now()}`,
-        type: v.type,
-        name: v.name,
-      }
-      if (v.type === 'approval' || v.type === 'cc_or') {
-        node.approver_rule = { type: v.approver_type }
-        if (v.approver_type === 'specified_user') node.approver_rule.user_ids = v.approver_user
-        if (v.approver_type === 'role') node.approver_rule.role = v.approver_role
-        node.need_all_or = v.need_all_or
-        if (v.need_all_or === 'count') node.min_approvals = v.min_approvals
-        node.reject_strategy = v.reject_strategy
-      }
-      if (v.type === 'condition') {
-        // 条件构建器把表达式写在 nodeForm 的 condition_expr 字段里；
-        // 若为空则其他情况读取构建器内部输入（防止 form 绑定失效）
-        let expr = v.condition_expr
-        if (!expr) {
-          const buildWrap = document.querySelector<HTMLInputElement>(
-            '[data-condition-builder] input.ant-input',
-          )
-          expr = buildWrap?.value || ''
-        }
-        node.condition = { expr: expr || 'true' }
-        // W15 反馈②：多条件分支（cases 顺序判定 + else 其他情况）
-        const cases = (v.branch_cases ?? [])
-          .filter((x: BranchCase) => x && String(x.expr || '').trim())
-          .map((x: BranchCase) => ({
-            expr: String(x.expr),
-            targets: (x.targets ?? []).map(String),
-          }))
-        if (cases.length > 0 || v.branch_else?.length) {
-          node.branches = {
-            cases,
-            else: (v.branch_else ?? []).map(String),
-          }
-        } else {
-          // 其他情况：没有任何分支配置时保持旧二元语义（true=条件成立）
-          node.branches = { true: [], false: [] }
-        }
-      }
+      const node = editedNode(v, editingNode)
       if (editingNode) {
         setNodes((prev) => prev.map((n) => (n.id === editingNode.id ? node : n)))
       } else {
@@ -266,41 +208,40 @@ function DesignerDrawer({
 
   /* W12 用户反馈⑦：结束节点隐含（后端自动视为流程终点），不再强制添加 end 节点 */
 
-  const saveDraft = async () => {
-    if (!detail) return
-    try {
-      await flowApi.update(detail.id, { name, definition: { nodes } })
-      toast.success('已保存草稿')
-      await load(detail.id)
-      onSaved()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : '保存失败')
-    }
-  }
+  const definition = detail ? saveDefinition(detail.definition, nodes) : null
+  if (definition && newRoutes) definition.config = { ...definition.config, routing_version: 2 }
+  const usesCanvas = definition?.config?.routing_version === 2
+  const dirty = detail && (name !== detail.name || JSON.stringify(definition) !== JSON.stringify(detail.definition))
+  const usable = !!detail && detail.id === templateId && !!detail.draft_token && !loading && !busy && !nodeModalOpen
+  const canPublish = usable && !dirty && checked === detail?.draft_token && !detail?.versions?.[0]?.published
 
-  const validate = async () => {
-    if (!detail) return
+  async function run(action: 'save' | 'validate' | 'publish') {
+    if (!usable || !detail || !definition || inFlight.current || !access.can()) return
+    if (action === 'save' && !name.trim()) { toast.error('请填写流程名称。'); return }
+    if (action !== 'save' && dirty) return
+    if (action === 'publish' && !canPublish) return
+    const id = detail.id
+    const active = () => alive() && currentId.current === id
+    inFlight.current = true; setBusy(true)
     try {
-      await flowApi.update(detail.id, { name, definition: { nodes } })
-      const res = await flowApi.validate(detail.id)
-      setErrors(res.errors)
-      if (res.ok) toast.success('校验通过，可以发布')
-      else toast.error(`发现 ${res.errors.length} 个问题`)
+      if (action === 'save') {
+        await flowApi.update(id, { name: name.trim(), definition, expected_draft_token: detail.draft_token })
+        if (active()) { await load(id); onSaved(); toast.success('已保存草稿。') }
+      } else if (action === 'validate') {
+        const result = await flowApi.validate(id)
+        if (!active()) return
+        if (result.draft_token !== detail.draft_token) throw new Error('流程已被修改，请重新打开核对。')
+        setErrors(result.errors); setChecked(result.ok ? result.draft_token : null)
+        if (result.ok) toast.success('流程检查通过。')
+      } else {
+        const result = await flowApi.publish(id, detail.draft_token)
+        if (active()) { await load(id); onSaved(); toast.success(result.message) }
+      }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '校验失败')
-    }
-  }
-
-  const publish = async () => {
-    if (!detail) return
-    try {
-      await flowApi.update(detail.id, { name, definition: { nodes } })
-      const res = await flowApi.publish(detail.id)
-      toast.success(res.message)
-      await load(detail.id)
-      onSaved()
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : '发布失败')
+      if (active()) { setChecked(null); toast.error(e instanceof Error ? e.message : '操作未完成，请重新核对。') }
+    } finally {
+      inFlight.current = false
+      if (alive()) setBusy(false)
     }
   }
 
@@ -308,23 +249,37 @@ function DesignerDrawer({
     <Drawer
       title={`${access.can() ? '流程设计' : '查看流程'}：${detail?.name ?? ''}`}
       open={templateId != null}
-      onClose={onClose}
+      onClose={() => {
+        if (busy) return
+        if (!dirty) { onClose(); return }
+        confirmations.confirm({
+          title: '放弃尚未保存的修改？', content: '关闭后，这次修改会丢失。也可以返回继续编辑并保存草稿。',
+          okText: '放弃修改并关闭', cancelText: '返回继续编辑', onOk: onClose,
+        })
+      }}
       width={760}
       destroyOnClose
       extra={
         <Space>
-          <RoleButton onClick={() => void saveDraft()}>保存草稿</RoleButton>
-          <RoleButton onClick={() => void validate()}>校验</RoleButton>
-          <RoleButton type="primary" icon={<RocketOutlined />} onClick={() => void publish()}>
+          <RoleButton disabled={!usable || !dirty} onClick={() => void run('save')}>保存草稿</RoleButton>
+          <RoleButton disabled={!usable || !!dirty} onClick={() => void run('validate')}>检查流程</RoleButton>
+          <RoleButton type="primary" icon={<RocketOutlined />} disabled={!canPublish} onClick={() => void run('publish')}>
             发布
           </RoleButton>
         </Space>
       }
     >
-      {loading || !detail ? (
+      {loadError ? <Alert type="error" message={loadError} action={<RoleButton permission="flow:read" onClick={() => templateId && void load(templateId)}>重新读取</RoleButton>} /> : loading || !detail ? (
         <LoadingSkeleton />
       ) : (
-        <>
+        <div ref={element => { if (element) element.inert = busy }}>
+          {!usesCanvas && <Alert type="info" showIcon message="这份流程沿用原来的办理顺序。条件成立时会跳到指定步骤，再往下办理。"
+            action={<RoleButton onClick={() => setNewRoutes(true)}>改用画布路线</RoleButton>} />}
+          {newRoutes && <Alert type="info" showIcon message="发布后，新申请将按画布上各分支独立办理，再回到主线；已经提交的申请继续原来的路线。"
+            action={<RoleButton onClick={() => setNewRoutes(false)}>继续沿用原路线</RoleButton>} />}
+          {access.can() && dirty && <AlertNote text="有修改尚未保存。请先保存草稿，再检查并发布。" />}
+          {access.can() && !dirty && checked === detail.draft_token && <Alert type="success" message="当前保存的流程已检查通过。" />}
+          {access.can() && !dirty && !checked && !detail.versions?.[0]?.published && <Alert type="info" message="先检查已保存的流程，通过后即可发布。" />}
           {detail.status === 'published' && (
             <AlertNote text="该模板已发布。再次保存会生成新草稿版本，发布后自动切换生效版本（运行中的审批不受影响）。" />
           )}
@@ -335,7 +290,7 @@ function DesignerDrawer({
             />
           )}
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
-            <Input readOnly={!access.can()} value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
+            <Input aria-label="流程名称" disabled={busy} readOnly={!access.can()} value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
           </Space>
           {/* W12 用户反馈⑨：画布上直接新建/编辑/移动/删除，不再有下方列表 */}
           <FlowCanvas
@@ -354,7 +309,7 @@ function DesignerDrawer({
               添加节点
             </RoleButton>
           </div>
-        </>
+        </div>
       )}
 
       <RoleModal
@@ -369,7 +324,7 @@ function DesignerDrawer({
           {/* 条件分支的候选目标：除自身外的全部节点 */}
           {(() => {
             branchTargetOptions = nodes
-              .filter((n) => n.id !== editingNode?.id && n.type !== 'end')
+              .filter((n) => n.id !== editingNode?.id)
               .map((n) => ({ value: n.id, label: `${n.name}（${NODE_TYPE_LABEL[n.type]?.text ?? n.type}）` }))
             return null
           })()}
@@ -380,6 +335,7 @@ function DesignerDrawer({
                 { value: 'condition', label: '条件分支' },
                 { value: 'cc_or', label: '抄送' },
                 { value: 'notify', label: '通知' },
+                { value: 'end', label: '结束' },
                 { value: 'fill', label: '填写节点' },
               ]}
             />
@@ -390,11 +346,11 @@ function DesignerDrawer({
           <Form.Item noStyle shouldUpdate={(p, c) => p.type !== c.type}>
             {({ getFieldValue }) => {
               const t = getFieldValue('type')
-              if (t === 'approval' || t === 'cc_or') {
+              if (t === 'approval' || t === 'cc_or' || t === 'fill') {
                 return (
                   <>
-                    <Form.Item name="approver_type" label="审批人" rules={[{ required: true }]}
-                      extra={t === 'fill' ? '填写节点：被通知人补录信息后流程继续（按通过处理）' : undefined}>
+                    <Form.Item name="approver_type" label={t === 'fill' ? '填写人' : t === 'cc_or' ? '抄送给谁' : '审批人'} rules={[{ required: true }]}
+                      extra={t === 'fill' ? '填写人补齐资料后，流程继续。' : undefined}>
                       <Select
                         options={[
                           { value: 'direct_manager', label: '直属上级' },
@@ -408,9 +364,9 @@ function DesignerDrawer({
                     <Form.Item noStyle shouldUpdate={(p, c) => p.approver_type !== c.approver_type}>
                       {({ getFieldValue: gf }) =>
                         gf('approver_type') === 'specified_user' ? (
-                          <Form.Item name="approver_user" label="选择审批人" rules={[{ required: true, message: '请选择审批人' }]}>
+                          <Form.Item name="approver_user" label={t === 'fill' ? '选择填写人' : t === 'cc_or' ? '选择收件人' : '选择审批人'} rules={[{ required: true, message: '请选择审批人' }]}>
                             <Select
-                              mode="multiple"
+                              mode="multiple" showSearch optionFilterProp="label"
                               options={userOptions.map((u) => ({
                                 value: u.id, label: `${u.display_name ?? u.username} (${u.username})`,
                               }))}
@@ -431,7 +387,7 @@ function DesignerDrawer({
                         ) : null
                       }
                     </Form.Item>
-                    <Form.Item name="need_all_or" label="会签模式">
+                    {t === 'approval' && <><Form.Item name="need_all_or" label="会签模式">
                       <Select
                         options={[
                           { value: 'any', label: '或签：一人通过即过' },
@@ -449,7 +405,8 @@ function DesignerDrawer({
                         ) : null
                       }
                     </Form.Item>
-                    <Form.Item name="reject_strategy" label="驳回策略"
+                    </>}
+                    {t !== 'cc_or' && <Form.Item name="reject_strategy" label="驳回后交给谁"
                       extra="驳回后：上一节点重审，或退回发起人重新提交">
                       <Select
                         options={[
@@ -458,12 +415,13 @@ function DesignerDrawer({
                         ]}
                       />
                     </Form.Item>
-                    {t === 'approval' && (
-                      <Form.Item name="empty_action" label="审批人为空时"
-                        extra="按规则解析不到审批人（如无直属上级）时的处理">
+                    }
+                    {t !== 'cc_or' && (
+                      <Form.Item name="empty_action"  label={t === 'fill' ? '找不到填写人时' : '找不到审批人时'}
+                        extra="例如员工没有直属上级时，按这里选择的方式处理。">
                         <Select
                           options={[
-                            { value: 'terminate', label: '流程终止（保守，默认）' },
+                            { value: 'terminate', label: '结束这份申请（默认）' },
                             { value: 'auto_skip', label: '自动跳过该节点' },
                           ]}
                         />
@@ -475,58 +433,20 @@ function DesignerDrawer({
               if (t === 'condition') {
                 return (
                   <>
-                    <Form.Item noStyle shouldUpdate={(p, c) => p.condition_mode !== c.condition_mode}>
-                      {({ getFieldValue: gf }) => {
-                        const mode = gf('condition_mode') ?? 'builder'
-                        if (mode === 'raw') {
-                          return (
-                            <Form.Item
-                              name="condition_expr" label="条件表达式"
-                              rules={[{ required: true, message: '如 days > 3' }]}
-                              extra="高级模式：直接书写表达式。变量见左侧提示。"
-                            >
-                              <Input placeholder="如 (days > 3 and amount >= 100) or urgent == 1" />
-                            </Form.Item>
-                          )
-                        }
-                        return (
-                          <Form.Item
-                            name="condition_expr"
-                            rules={[{ required: true, message: '请配置条件' }]}
-                          >
-                            <ConditionBuilder
-                              value={nodeForm.getFieldValue('condition_expr')}
-                              onChange={(expr) => nodeForm.setFieldsValue({ condition_expr: expr })}
-                            />
-                          </Form.Item>
-                        )
-                      }}
-                    </Form.Item>
-                    <Form.Item name="condition_mode" label="配置方式" initialValue="builder">
-                      <Radio.Group
-                        options={[
-                          { value: 'builder', label: '选择条件' },
-                          { value: 'raw', label: '高级（表达式）' },
-                        ]}
-                        optionType="button"
-                        buttonStyle="solid"
-                      />
-                    </Form.Item>
-                    {/* W15 反馈②：多条件分支——各条件走各自分支（树状），else 其他情况 */}
-                    <Form.List name="branch_cases">
+                    <Form.List name="branch_cases" initialValue={[{ expr: '', targets: [] }]}>
                       {(fields, { add, remove }) => (
                         <div style={{ border: '1px solid #ffd591', borderRadius: 6, padding: 8, background: '#fffbe6' }}>
                           <Text type="secondary" style={{ fontSize: 12 }}>
-                            按从上到下的顺序检查条件，只走第一个符合条件的分支；都不符合时走“其他情况”。
+                            {editingNode?.branches?.parallel ? '符合条件的分支会同时办理，都不符合时走“其他情况”。' : '按从上到下的顺序检查，走第一个符合条件的分支。都不符合时走“其他情况”。'}
                           </Text>
                           {fields.map((field) => (
                             <Space key={field.key} align="baseline" style={{ display: 'flex', marginTop: 6 }} wrap>
                               <Form.Item
                                 name={[field.name, 'expr']}
-                                rules={[{ required: true, message: '条件表达式' }]}
+                                rules={[{ required: true, message: '请填写完整的分支条件。' }]}
                                 style={{ marginBottom: 0 }}
                               >
-                                <Input placeholder="如 days > 3" style={{ width: 170 }} />
+                                <FlowConditionInput />
                               </Form.Item>
                               <Text type="secondary" style={{ fontSize: 12 }}>→</Text>
                               <Form.Item
@@ -535,14 +455,14 @@ function DesignerDrawer({
                               >
                                 <Select
                                   mode="multiple"
-                                  placeholder="去向节点（不选 = 结束）"
+                                  aria-label="符合条件时的去向" placeholder={usesCanvas ? "选择依次办理的步骤，留空则回主线" : "选择下一步，留空则结束"}
                                   allowClear
                                   style={{ minWidth: 200 }}
                                   options={branchTargetOptions}
                                 />
                               </Form.Item>
                               <RoleButton size="small" type="text" danger icon={<DeleteOutlined />}
-                                onClick={() => remove(field.name)} />
+                                aria-label="删除分支条件" disabled={fields.length === 1} onClick={() => remove(field.name)} />
                             </Space>
                           ))}
                           <RoleButton size="small" icon={<PlusOutlined />}
@@ -556,7 +476,7 @@ function DesignerDrawer({
                     <Form.Item name="branch_else" label="其他情况（以上都不满足 → 下一步）">
                       <Select
                         mode="multiple"
-                        placeholder="不选 = 流程直接结束"
+                        placeholder={usesCanvas ? "留空则回到主线" : "留空则结束流程"}
                         allowClear
                         options={branchTargetOptions}
                       />
@@ -570,234 +490,6 @@ function DesignerDrawer({
         </Form>
       </RoleModal>
     </Drawer>
-  )
-}
-
-/* ---------------- 条件构建器（W11 用户反馈⑦：条件选择化） ---------------- */
-
-/** 条件构建器可用字段（申请表单保存时的内容的常用变量）。 */
-const CONDITION_FIELDS = [
-  { value: 'days', label: '请假天数 (days)' },
-  { value: 'hours', label: '小时数 (hours)' },
-  { value: 'amount', label: '金额 (amount)' },
-  { value: 'note', label: '说明文字 (note)' },
-]
-
-const CONDITION_OPS = [
-  { value: '>', label: '大于' },
-  { value: '>=', label: '大于等于' },
-  { value: '<', label: '小于' },
-  { value: '<=', label: '小于等于' },
-  { value: '==', label: '等于' },
-  { value: '!=', label: '不等于' },
-]
-
-interface CondRow { field: string; op: string; value: string }
-interface CondGroup { rows: CondRow[] }
-
-/** W12 用户反馈⑥：分组条件构建器 —— 组内 and，组间可选 and/or，支持 (1 and 2) or (3 and 4)。 */
-function buildExpr(groups: CondGroup[], joins: string[]): string {
-  const parts = groups
-    .map((g) => {
-      const conds = g.rows
-        .filter((r) => r.field && r.op && r.value !== '')
-        .map((r) => `${r.field} ${r.op} ${r.value}`)
-      if (conds.length > 1) return `(${conds.join(' and ')})`
-      return conds[0] ?? ''
-    })
-    .filter(Boolean)
-  if (parts.length === 0) return ''
-  if (parts.length === 1) return parts[0]
-  let out = parts[0]
-  parts.slice(1).forEach((p, i) => {
-    out += ` ${joins[i] === 'or' ? 'or' : 'and'} ${p}`
-  })
-  return out
-}
-
-/** 宽松解析：把既有表达式拆回分组结构（能还原括号组；解析不了就作为单组单行）。 */
-function parseExprGroups(expr: string | undefined): { groups: CondGroup[]; joins: string[] } {
-  const row = (s: string): CondRow | null => {
-    const m = s.trim().match(/^(\w+)\s*(>=|<=|==|!=|>|<)\s*(\S+)$/)
-    return m ? { field: m[1], op: m[2], value: m[3] } : null
-  }
-  if (expr && expr.trim()) {
-    // 优先按顶层 or 拆组（简化：以 " or " / ") or (" 为界）
-    const orParts: string[] = []
-    let depth = 0
-    let cur = ''
-    const src = expr.trim()
-    let i = 0
-    while (i < src.length) {
-      const ch = src[i]
-      if (ch === '(') depth++
-      if (ch === ')') depth--
-      // 检测顶层 " or " / " and "
-      if (depth === 0) {
-        const rest = src.slice(i)
-        const orM = rest.match(/^(\s+or\s+)/i)
-        const andM = rest.match(/^(\s+and\s+)/i)
-        if (orM) {
-          orParts.push(cur.trim().replace(/^\(|\)$/g, ''))
-          cur = ''
-          i += orM[1].length
-          continue
-        }
-        if (andM) {
-          orParts.push(`__AND__${cur.trim().replace(/^\(|\)$/g, '')}`)
-          cur = ''
-          i += andM[1].length
-          continue
-        }
-      }
-      cur += ch
-      i++
-    }
-    orParts.push(cur.trim().replace(/^\(|\)$/g, ''))
-    if (orParts.length > 1) {
-      // 多组：每组内 and 分行
-      const groups: CondGroup[] = []
-      const joins: string[] = []
-      orParts.forEach((p) => {
-        const isAnd = p.startsWith('__AND__')
-        const body = isAnd ? p.slice(7) : p
-        const rows = body
-          .split(/\s+and\s+/i)
-          .map(row)
-          .filter((r): r is CondRow => r != null)
-        groups.push({ rows: rows.length ? rows : [{ field: 'days', op: '>', value: '3' }] })
-        joins.push(isAnd ? 'and' : 'or')
-      })
-      return { groups, joins }
-    }
-    // 单组（可能组内多个 and）
-    const rows = expr
-      .split(/\s+and\s+/i)
-      .map(row)
-      .filter((r): r is CondRow => r != null)
-    if (rows.length) return { groups: [{ rows }], joins: [] }
-  }
-  return { groups: [{ rows: [{ field: 'days', op: '>', value: '' }] }], joins: [] }
-}
-
-function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr: string) => void }) {
-  const initial = useRef(parseExprGroups(value))
-  const [groups, setGroups] = useState<CondGroup[]>(initial.current.groups)
-  const [joins, setJoins] = useState<string[]>(initial.current.joins)
-
-  const update = (g: CondGroup[], j: string[]) => {
-    setGroups(g)
-    setJoins(j)
-    onChange(buildExpr(g, j))
-  }
-
-  return (
-    <div
-      data-condition-builder="1"
-      style={{ border: '1px solid #d9d9d9', borderRadius: 6, padding: 12, marginBottom: 16 }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
-        同一分组内的条件同时满足（且）；分组之间可自由选择「且 / 或」——
-        例如 (天数 &gt; 3 且 金额 ≥ 100) 或 (加急 = 1)。
-      </Text>
-      {groups.map((g, gi) => (
-        <div key={gi} style={{ marginBottom: 10 }}>
-          {gi > 0 && (
-            <Select
-              value={joins[gi - 1] ?? 'and'}
-              onChange={(v) => update(groups, joins.map((x, i) => (i === gi - 1 ? v : x)))}
-              style={{ width: 90, marginBottom: 6 }}
-              size="small"
-              options={[{ value: 'and', label: '且（and）' }, { value: 'or', label: '或（or）' }]}
-            />
-          )}
-          <div
-            style={{
-              border: '1px dashed #d9d9d9', borderRadius: 6, padding: 8, background: '#fafafa',
-            }}
-          >
-            {g.rows.map((r, ri) => (
-              <Space key={ri} style={{ display: 'flex', marginBottom: 6 }} wrap>
-                {ri > 0 && <Text type="secondary" style={{ fontSize: 12 }}>且</Text>}
-                <Select
-                  value={r.field}
-                  onChange={(v) => update(
-                    groups.map((gg, i) => i === gi
-                      ? { rows: gg.rows.map((x, j) => (j === ri ? { ...x, field: v } : x)) }
-                      : gg),
-                    joins,
-                  )}
-                  style={{ width: 170 }}
-                  size="small"
-                  options={CONDITION_FIELDS}
-                />
-                <Select
-                  value={r.op}
-                  onChange={(v) => update(
-                    groups.map((gg, i) => i === gi
-                      ? { rows: gg.rows.map((x, j) => (j === ri ? { ...x, op: v } : x)) }
-                      : gg),
-                    joins,
-                  )}
-                  style={{ width: 110 }}
-                  size="small"
-                  options={CONDITION_OPS}
-                />
-                <Input
-                  value={r.value}
-                  onChange={(e) => update(
-                    groups.map((gg, i) => i === gi
-                      ? { rows: gg.rows.map((x, j) => (j === ri ? { ...x, value: e.target.value } : x)) }
-                      : gg),
-                    joins,
-                  )}
-                  style={{ width: 100 }}
-                  size="small"
-                  placeholder="值"
-                />
-                <RoleButton
-                  size="small" type="text" danger icon={<DeleteOutlined />}
-                  disabled={groups.length === 1 && g.rows.length === 1}
-                  onClick={() => {
-                    if (g.rows.length > 1) {
-                      update(groups.map((gg, i) => i === gi
-                        ? { rows: gg.rows.filter((_, j) => j !== ri) }
-                        : gg), joins)
-                    } else if (groups.length > 1) {
-                      update(groups.filter((_, i) => i !== gi),
-                        joins.filter((_, i) => i !== gi - 1 && i !== gi))
-                    }
-                  }}
-                />
-              </Space>
-            ))}
-            <RoleButton
-              size="small" icon={<PlusOutlined />}
-              onClick={() => update(
-                groups.map((gg, i) => i === gi
-                  ? { rows: [...gg.rows, { field: 'days', op: '>', value: '' }] }
-                  : gg),
-                joins,
-              )}
-            >
-              添加条件（且）
-            </RoleButton>
-          </div>
-        </div>
-      ))}
-      <RoleButton
-        size="small" icon={<PlusOutlined />}
-        onClick={() => {
-          update(
-            [...groups, { rows: [{ field: 'days', op: '>', value: '' }] }],
-            [...joins, 'or'],
-          )
-        }}
-      >
-        添加分组（默认或）
-      </RoleButton>
-    </div>
   )
 }
 
@@ -1258,7 +950,7 @@ function FlowConfigContent() {
       if (!isCurrentPage()) return
       const res = await flowApi.create({
         business_type: v.business_type, name: v.name,
-        definition: { nodes: [] },
+        definition: { nodes: [], config: { routing_version: 2 } },
       })
       toast.success(res.message)
       setCreateOpen(false)
@@ -1399,7 +1091,7 @@ function FlowConfigContent() {
         </div>
       </Drawer>
 
-      <DesignerDrawer
+      <DesignerDrawer key={designId ?? 'closed'}
         templateId={designId}
         onClose={() => setDesignId(null)}
         onSaved={load}
