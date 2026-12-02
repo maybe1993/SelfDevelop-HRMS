@@ -25,13 +25,14 @@ it.each([
  vi.spyOn(Form,'useForm').mockImplementation(form=>{const result=original(form);forms.add(result[0]);return result})
  vi.spyOn(api,'get').mockImplementation(async path=>{
   if(path.startsWith('/v1/hr/contracts?'))return {total:0,items:[]} as never
-  if(path.startsWith('/v1/employees?'))return {total:1,items:[{id:1,employee_no:'E1',name:'合成合同员工',status:'active'}]} as never
+  if(path.startsWith('/v1/staff-options/contract?'))return {total:1,items:[{id:1,employee_no:'E1',name:'合成合同员工',status:'active'}]} as never
   return [] as never
  })
  vi.spyOn(api,'post').mockResolvedValue({id:1,message:'已保存'} as never)
  const rendered=render(view())
  fireEvent.click((await screen.findAllByRole('button',{name:open},{timeout:90000}))[0]!)
  const dialog=screen.getByRole('dialog',{name:title})
+ await waitFor(()=>expect(within(dialog).getByRole('button',{name:/创\s*建/})).toBeEnabled(),{timeout:90000})
  act(()=>{forms.forEach(form=>form.setFieldsValue({code:'AUTO-PENDING',name:'合成待核对方案',effective_from:dayjs('2026-11-30'),employee_id:1,contract_no:'DEMO-PENDING',start_date:dayjs('2026-11-30'),end_date:dayjs('2027-11-29')}))})
  fireEvent.click(within(dialog).getByRole('button',{name:/创\s*建/}))
  await waitFor(()=>expect(validation).toHaveBeenCalled(),{timeout:90000})

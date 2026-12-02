@@ -20,7 +20,7 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { hrApi, type ContractRowItem } from '../api/hr'
-import { orgApi, type Employee } from '../api/client'
+import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
 const { Text } = Typography
@@ -67,7 +67,9 @@ function ContractManageContent() {
   const [createModal, setCreateModal] = useState(false)
   const [renewRow, setRenewRow] = useState<ContractRow | null>(null)
   const [detailRow, setDetailRow] = useState<ContractRow | null>(null)
-  const [employees, setEmployees] = useState<Employee[]>([])
+  const [employees, setEmployees] = useState<StaffOption[]>()
+  const [employeeListFailed, setEmployeeListFailed] = useState(false)
+  const [employeeListAttempt, setEmployeeListAttempt] = useState(0)
 
   const [createForm] = Form.useForm()
   const [renewForm] = Form.useForm()
@@ -105,13 +107,17 @@ function ContractManageContent() {
   }, [load])
 
   useEffect(() => {
-    if (createModal && employees.length === 0) {
-      orgApi.listEmployees({ page_size: 200 }).then((res) => setEmployees(res.items)).catch(() => undefined)
-    }
-  }, [createModal, employees.length])
+    if (!createModal) return
+    let current = true
+    loadStaffOptions('contract').then(
+      items => { if (current) setEmployees(items) },
+      () => { if (current) setEmployeeListFailed(true) },
+    )
+    return () => { current = false }
+  }, [createModal, employeeListAttempt])
 
   const createContract = async (values: Record<string, unknown>) => {
-    if (!isCurrentPage()) return
+    if (!isCurrentPage() || !employees?.some(employee => employee.id === values.employee_id)) return
     setBusy(true)
     try {
       const empId = Number(values.employee_id)
@@ -269,7 +275,12 @@ function ContractManageContent() {
               onChange={(v) => { setPage(1); setCategory(v) }}
             />
             <RoleButton permission="employee:read" icon={<ReloadOutlined />} onClick={() => void load()} />
-            <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => setCreateModal(true)}>
+            <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => {
+              setEmployees(undefined)
+              setEmployeeListFailed(false)
+              createForm.setFieldValue('employee_id', undefined)
+              setCreateModal(true)
+            }}>
               新建合同
             </RoleButton>
           </Space>
@@ -292,15 +303,23 @@ function ContractManageContent() {
         open={createModal}
         onCancel={() => setCreateModal(false)}
         onOk={() => createForm.submit()}
+        okButtonProps={{ disabled: !employees?.length }}
         confirmLoading={busy}
         okText="创建"
         width={560}
       >
+        {employeeListFailed && <Alert type="warning" showIcon message="员工名单未能读全，请重新加载。"
+          action={<RoleButton size="small" onClick={() => {
+            setEmployeeListFailed(false)
+            setEmployeeListAttempt(attempt => attempt + 1)
+          }}>重新加载名单</RoleButton>} />}
+        {employees?.length === 0 && <Alert type="info" showIcon message="你负责的范围内暂时没有可选员工。" />}
         <Form form={createForm} layout="vertical" onFinish={createContract}>
           <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
             <Select
               showSearch optionFilterProp="label"
-              options={employees.map((e) => ({ value: e.id, label: `${e.name} (${e.employee_no})` }))}
+              loading={!employees && !employeeListFailed} disabled={!employees?.length}
+              options={employees?.map((e) => ({ value: e.id, label: `${e.name} (${e.employee_no})` }))}
               placeholder="选择员工"
             />
           </Form.Item>
