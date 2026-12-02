@@ -61,13 +61,17 @@ async def test_historical_lock_without_new_basis_remains_verifiable(final_lock):
 
 
 @pytest.mark.asyncio
-async def test_irregular_cross_midnight_requires_selected_ownership_then_uses_real_dates(basis):
+@pytest.mark.parametrize('events,expected,intervals',[
+    ([('in',1320),('out',1470),('in',1500),('out',1740)],330,[[1320,1470],[1500,1740]]),
+    ([('in',1310),('out',1800)],430,[[1310,1800]]),
+])
+async def test_irregular_cross_midnight_requires_selected_ownership_then_uses_real_dates(basis,events,expected,intervals):
     s=basis
     shift=await s.db.get(AttendanceShift,s.shiftid)
     shift.shift_kind='free'
     shift.start_minute,shift.end_minute=1320,1860
     shift.break_start_minute,shift.break_end_minute=1560,1620
-    for side,m in [('in',1320),('out',1470),('in',1500),('out',1740)]:
+    for side,m in events:
         await add_card(s,DAY,side,m)
     await s.db.commit()
     r=await s.recalc(str(DAY),str(DAY))
@@ -80,7 +84,7 @@ async def test_irregular_cross_midnight_requires_selected_ownership_then_uses_re
             expected_digest=saved['digest'],expected_event_id=saved['event_id'])))
     good(await s.recalc(str(DAY),str(DAY)))
     daily=await s.db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid,DailyAttendance.work_date==DAY))
-    assert daily.actual_minutes==330 and daily.normal_time_basis['intervals']==[[1320,1470],[1500,1740]]
+    assert daily.actual_minutes==expected and daily.normal_time_basis['intervals']==intervals
     assert not daily.late_minutes and not daily.early_leave_minutes and not daily.workday_ot_minutes
 
 
