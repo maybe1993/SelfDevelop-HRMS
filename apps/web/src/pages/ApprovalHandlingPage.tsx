@@ -5,6 +5,7 @@ import {
   handlingActions, handlingApi, handlingPermission, needsAssignee, type HandlingAction,
   type HandlingAssignee, type HandlingCase, type HandlingDetail, type HandlingTask,
 } from '../api/approval-handling'
+import { missingStepField, StepReviewFields } from '../components/StepReviewFields'
 import { ApprovalContent } from '../components/ApprovalContent'
 import { RoleAccessProvider, RoleButton, RoleModal } from '../components/RoleAccess'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
@@ -18,7 +19,7 @@ const actions: Record<string, string> = {
   ...handlingActions, admin_approve: '管理员批准', admin_reject: '管理员驳回', admin_return: '管理员退回重办',
   sign_approve: '已同意，交下一位加签人员', await_admin: '等待管理员处理',
   return_previous: '退回上一步', return_applicant: '退回发起人', review_again: '重新审批',
-  submit: '提交申请', resubmit: '重新提交', withdraw: '撤回申请', terminate: '终止申请',
+  step_note: '补充说明', submit: '提交申请', resubmit: '重新提交', withdraw: '撤回申请', terminate: '终止申请',
   urge: '催办', route_guard: '流程暂停核对', auto_approve: '自动通过', empty_approver: '核对审批人', cc: '抄送', notify: '通知', fill: '填写资料',
 }
 const explain: Record<HandlingAction, string> = {
@@ -45,6 +46,8 @@ function ActionForm({ detail, selection: { task, action }, close, saved, changed
   const alive = useCurrentPage()
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const fields = { ...task, form: task.form ?? {} }
   const [reason, setReason] = useState('')
   const [target, setTarget] = useState<number>()
   const [people, setPeople] = useState<HandlingAssignee[]>([])
@@ -61,13 +64,14 @@ function ActionForm({ detail, selection: { task, action }, close, saved, changed
   }, [alive, detail.id])
   useEffect(() => { if (needsAssignee(action)) void loadPeople() }, [action, loadPeople])
 
-  const ready = !!reason.trim() && reason.trim().length <= 500 && (!needsAssignee(action) || people.some(person => person.id === target))
+  const ready = !(action === 'approve' && missingStepField(fields,note)) && !!reason.trim() && reason.trim().length <= 500 && (!needsAssignee(action) || people.some(person => person.id === target))
   async function submit() {
     if (!ready || pending.current || !alive()) return
     pending.current = true; setBusy(true); setError('')
     try {
       const result = await handlingApi.act(detail.id, task.id, {
-        action, reason: reason.trim(), ...(needsAssignee(action) ? { target_user_id: target } : {}),
+        action, reason: reason.trim(),
+        ...(action === 'approve' && fields.field_access?.note?.mode === 'editable' && note.trim() ? {field_updates:{note:note.trim()}} : {}), ...(needsAssignee(action) ? { target_user_id: target } : {}),
       })
       if (alive()) saved(result.message)
     } catch (e) {
@@ -82,6 +86,7 @@ function ActionForm({ detail, selection: { task, action }, close, saved, changed
     onCancel={() => { if (!pending.current) close() }} onOk={() => void submit()}>
     <Space direction="vertical" style={{ width: '100%' }}>
       <Typography.Text strong>{requestTitle(detail.business_type, detail.title)} · {task.name}</Typography.Text>
+      {action === 'approve' && <StepReviewFields item={fields} note={note} onNote={setNote}/>}
       <span>申请人：{detail.applicant_name || '姓名待核对'}。当前审批人：{holder(task)}。</span>
       <span>{explain[action]}</span>
       <Form layout="vertical" disabled={busy}>
@@ -130,6 +135,7 @@ function CaseDrawer({ id, close, refreshList }: { id: number; close: () => void;
           <List dataSource={detail.pending_nodes} renderItem={task => <List.Item>
             <Space direction="vertical">
               <Typography.Text strong>{task.name} · {holder(task)}</Typography.Text>
+              {task.form && <ApprovalContent item={{...task, business_type:detail.business_type, form:task.form}}/>}
               {detail.status === 'pending' && detail.can_act !== false && <Space wrap>
                 {(task.allowed_actions ?? []).filter(knownAction).map(action => <RoleButton size="small" key={action}
                   onClick={() => setSelection({ task, action })}>{handlingActions[action]}</RoleButton>)}

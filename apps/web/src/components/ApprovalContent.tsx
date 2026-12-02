@@ -64,13 +64,16 @@ export function ApprovalFieldValue({value,field}: {value:unknown;field:string}) 
   return <>内容需核对</>
 }
 
-type VisibleApproval = Pick<TodoItem, 'business_type' | 'form' | 'proof' | 'can_act' | 'review_message' | 'content_hidden'>
+type VisibleApproval = Pick<TodoItem, 'business_type' | 'form' | 'proof' | 'step_notes' | 'can_act' | 'review_message' | 'content_hidden'>
 export function ApprovalContent<T extends VisibleApproval>({item}: {item:T}) {
   return <Space direction="vertical" size={4} style={{width:'100%'}}>
     {item.review_message ? <Alert type={item.can_act?'info':'warning'} showIcon message={item.review_message}/> :
       item.content_hidden && <Typography.Text type="secondary">部分个人资料已按角色设置隐藏或部分显示。</Typography.Text>}
     {item.business_type === 'makeup' && item.can_act === true && <Typography.Text type="secondary">{makeupTargetText(item.form)}</Typography.Text>}
     {item.business_type === 'leave' && item.proof && <LeaveProofDownload key={item.proof.id} proof={item.proof} />}
+    {item.step_notes?.map((entry, index) => <Typography.Paragraph key={index}>
+      {entry.node_name}补充说明：{entry.note}
+    </Typography.Paragraph>)}
     <Descriptions size="small" column={1} items={fields(item.form ?? {}).map(([key,value],index) => ({
       key,label:approvalFieldLabel(key,index),children:<ApprovalFieldValue value={value} field={key}/>,
     }))}/>

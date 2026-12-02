@@ -57,7 +57,7 @@ export interface TodoItemW16 {
   field_access?: StepFieldAccess
   node_type?: string
   reject_strategy?: string
-  field_options?: Record<string, Array<{ value: string | number; label: string }>>
+  step_notes?: {node_name: string; note: string; at: string}[]
   proof?: LeaveProof | null
   can_act?: boolean
   content_hidden?: boolean

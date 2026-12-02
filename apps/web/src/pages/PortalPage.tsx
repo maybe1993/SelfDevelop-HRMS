@@ -1,3 +1,4 @@
+import { MyApprovalHistory } from '../components/MyApprovalHistory'
 import { PayrollAttendanceReview } from '../components/PayrollAttendanceReview'
 import { LeaveRequestProof } from '../components/LeaveRequestProof'
 import { PersonalLeaveSelector } from '../components/PersonalLeaveSelector'
@@ -167,6 +168,7 @@ function PortalContent() {
   const isCurrentPage = useCurrentPage()
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
   const [salaryRequest, setSalaryRequest] = useState<{ id: number; edit: boolean } | null>(null)
+  const [historyId,setHistoryId] = useState<number | null>(null)
   const [leaveRequest, setLeaveRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [contractRequest, setContractRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [personnelRequest, setPersonnelRequest] = useState<number | null>(null)
@@ -573,6 +575,7 @@ function PortalContent() {
       render: (_, r) => (
         <Space size={0}>
           {['regular', 'transfer'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看生效情况</Button>}
+          <Button size="small" type="link" onClick={() => setHistoryId(r.instance_id)}>办理记录</Button>
           {r.business_type === 'leave' && <Button size="small" type="link" onClick={() => setLeaveRequest({ id:r.instance_id, edit:false })}>查看请假申请</Button>}
           {r.business_type === 'salary_adjust' && <Button size="small" type="link" onClick={() => setSalaryRequest({ id: r.instance_id, edit: false })}>查看调薪申请</Button>}
           {r.business_type === 'contract' && <Button size="small" type="link" onClick={() => setContractRequest({ id: r.instance_id, edit: false })}>查看合同申请</Button>}
@@ -1034,6 +1037,7 @@ function PortalContent() {
         ]}
       />
 
+      {historyId !== null && <MyApprovalHistory key={historyId} id={historyId} close={() => setHistoryId(null)}/>}
       {leaveRequest && <LeaveRequestProof key={leaveRequest.id} id={leaveRequest.id} edit={leaveRequest.edit}
         close={() => setLeaveRequest(null)} saved={() => { reloadRequests(); void load() }} />}
       {publicSourceRequest != null && <PublicOutingSourceModal requestId={publicSourceRequest} onClose={() => setPublicSourceRequest(null)} />}

@@ -56,3 +56,21 @@ def test_only_submitter_can_correct_leave_period_after_rejection(key):
     assert view['field_access'][key] == {'mode':'readonly','required':True}
     with pytest.raises(ValueError, match='不能修改'):
         check_step_input('leave', step, principal, {key:'原值'}, {key:'改动后'})
+
+
+@pytest.mark.parametrize('kind,key', [('overtime','hours'), ('salary_adjust','new_amount'),
+                                     ('contract','remark'), ('contract','contract_no'), ('leave','leave_type')])
+def test_business_fields_cannot_be_changed_by_reviewers(kind, key):
+    principal = Principal(user_id=1, username='admin-test', employee_id=None, is_super=True)
+    step = node([(key, 'editable', False)])
+    assert field_settings_errors(kind, {'nodes':[step]})
+    with pytest.raises(ValueError, match='不能修改'):
+        check_step_input(kind, step, principal, {key:'原值'}, {key:'新值'})
+
+
+def test_original_request_note_cannot_fulfil_required_step_supplement():
+    principal = Principal(user_id=1, username='reviewer', employee_id=None, is_super=True)
+    step = node([('note', 'editable', True)])
+    with pytest.raises(ValueError, match='必填'):
+        check_step_input('leave', step, principal, {'note':'原来的请假原因'}, {})
+    check_step_input('leave', step, principal, {'note':'原来的请假原因'}, {'note':'本步已核对'})
