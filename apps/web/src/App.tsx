@@ -21,6 +21,7 @@ import InsurancePage from './pages/InsurancePage'
 import TrainingPage from './pages/TrainingPage'
 import PortalPage from './pages/PortalPage'
 import RbacPage from './pages/RbacPage'
+import ApprovalHandlingPage from './pages/ApprovalHandlingPage'
 import FlowConfigPage from './pages/FlowConfigPage'
 import SchedulePage from './pages/SchedulePage'
 import AttendanceReportPage from './pages/AttendanceReportPage'
@@ -131,6 +132,7 @@ export default function App() {
               <Route path="/training" element={<TrainingPage user={user} />} />
               <Route path="/portal" element={<PortalPage user={user} />} />
               <Route path="/rbac" element={<RbacPage user={user} />} />
+              <Route path="/flow/handling" element={<ApprovalHandlingPage user={user} />} />
               <Route path="/flow" element={<FlowConfigPage user={user} />} />
               <Route path="/403" element={<ForbiddenPage />} />
             </Routes>

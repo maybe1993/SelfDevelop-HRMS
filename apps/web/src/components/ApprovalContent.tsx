@@ -64,7 +64,7 @@ function Value({value,field}: {value:unknown;field:string}) {
   return <>内容需核对</>
 }
 
-export function ApprovalContent({item}: {item:TodoItem}) {
+export function ApprovalContent({item}: {item:Pick<TodoItem, 'business_type' | 'form' | 'proof' | 'can_act' | 'review_message' | 'content_hidden'>}) {
   return <Space direction="vertical" size={4} style={{width:'100%'}}>
     {item.review_message ? <Alert type={item.can_act?'info':'warning'} showIcon message={item.review_message}/> :
       item.content_hidden && <Typography.Text type="secondary">部分个人资料已按角色设置隐藏或部分显示。</Typography.Text>}

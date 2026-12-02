@@ -87,6 +87,8 @@ export function AppShell({ user, onLogout, children }: Props) {
     ...(can('system:rbac')
       ? [{ key: '/rbac', icon: <SafetyOutlined />, label: <Link to="/rbac">角色权限</Link> }]
       : []),
+    ...(can('flow:manage_actions')
+      ? [{ key: '/flow/handling', icon: <AuditOutlined />, label: <Link to="/flow/handling">管理员办理审批</Link> }] : []),
     ...(can('flow:read')
       ? [{ key: '/flow', icon: <AuditOutlined />, label: <Link to="/flow">审批流程</Link> }]
       : []),
