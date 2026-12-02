@@ -1,0 +1,55 @@
+{
+  "checked_at_utc": "2026-12-02T08:55:23.492099+00:00",
+  "versions": [
+    {
+      "directory": "demo-period-flex-ef660b16-20261202-r2-api-full-recovery-1",
+      "qualified": false,
+      "started": true,
+      "complete": false,
+      "modes": [
+        {
+          "mode": "development",
+          "completed": true,
+          "batches": 24,
+          "tested": 3871,
+          "passed": 3862,
+          "failed": [
+            "tests/test_annual_opening_review_store.py::test_changed_reason_same_request_or_stale_previous_cannot_append",
+            "tests/test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
+            "tests/test_approval_field_visibility.py::test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_si_is_separate",
+            "tests/test_approval_field_visibility.py::test_own_request_stays_readable_with_empty_display_settings",
+            "tests/test_approval_field_visibility.py::test_malformed_old_form_does_not_break_lists_or_tell_user_to_change_permissions",
+            "tests/test_attendance_freshness.py::test_concurrent_approval_and_payroll_lock_serialize",
+            "tests/test_attendance_inputs.py::test_schedule_change_vs_lock_and_import_vs_recalc_serialize",
+            "tests/test_hs01_scope.py::test_allowed_profile_and_contract_writes_still_work",
+            "tests/test_role_field_visibility.py::test_display_update_requires_original_policy_and_rejects_stale_form_without_other_changes"
+          ]
+        },
+        {
+          "mode": "production",
+          "completed": false,
+          "batches": 9,
+          "tested": 1500,
+          "passed": 1492,
+          "failed": [
+            "tests/test_annual_opening_review_store.py::test_changed_reason_same_request_or_stale_previous_cannot_append",
+            "tests/test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
+            "tests/test_approval_field_visibility.py::test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_si_is_separate",
+            "tests/test_approval_field_visibility.py::test_own_request_stays_readable_with_empty_display_settings",
+            "tests/test_approval_field_visibility.py::test_malformed_old_form_does_not_break_lists_or_tell_user_to_change_permissions",
+            "tests/test_attendance_freshness.py::test_concurrent_approval_and_payroll_lock_serialize",
+            "tests/test_attendance_inputs.py::test_schedule_change_vs_lock_and_import_vs_recalc_serialize",
+            "tests/test_hs01_scope.py::test_allowed_profile_and_contract_writes_still_work"
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "demo-irregular-05346ca8-20261202-r1-api-full-r1",
+      "qualified": true,
+      "started": false,
+      "complete": false,
+      "modes": []
+    }
+  ]
+}
