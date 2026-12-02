@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "database_and_cache_ready": true,
+  "candidate_database_revision": "0075_shift_punch_requirement",
+  "entry_artifacts_compared": 5,
+  "all_entry_files_match_tested_image": true,
+  "old_database_api_web_cache_running": true,
+  "old_proxy_pair_retained": true,
+  "formal_8080_identity_and_start_unchanged": true
+}

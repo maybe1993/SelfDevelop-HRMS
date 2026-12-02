@@ -1,0 +1,70 @@
+{
+  "status": "PASS",
+  "scope": "INTEGRATED_0075_SHIFT_AND_PAY_STATEMENT",
+  "candidate": "demo-irregular-05346ca8-20261202-r1-api",
+  "image": "sha256:5456dc95a773c2775b0cd27339e6e709bf4178a63269193abdd70dabc790806f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    99,
+    99
+  ],
+  "files": [
+    "test_payroll_attendance_period_flow.py",
+    "test_payroll_period_assignment.py",
+    "test_payroll_field_visibility.py",
+    "test_attendance_capabilities.py",
+    "test_approval_field_visibility.py",
+    "test_payroll_transactions.py",
+    "test_irregular_shift_attendance.py",
+    "test_irregular_shift_workflows.py",
+    "test_shift_definition.py",
+    "test_flexible_shift_arrival.py",
+    "test_flexible_shift_workflows.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 866,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "05346ca8b436746e3fac563ce418a6552459c7ab",
+  "log_sha256": "27dc16d6feda57580c2e98a77afdd43d501bcba4c40b996196444d288a8e2e0b"
+}
