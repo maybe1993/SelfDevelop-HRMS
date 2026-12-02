@@ -1452,7 +1452,10 @@ async def issue_payslip(
     require_visible(principal, 'payroll:view_amount', 'payroll')
 
     access = await employee_access(db, principal)
-    detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
+    detail = await db.scalar(select(PayrollDetail).where(PayrollDetail.id == detail_id,
+        PayrollDetail.employee_id.in_(access.employee_ids())).with_for_update(key_share=True))
+    if detail is None:
+        raise NotFound("工资单不存在或无权访问")
     employee_ids = [detail.employee_id]
 
     try:
@@ -1462,7 +1465,7 @@ async def issue_payslip(
 
     existing = (
         await db.execute(
-            select(PayslipIssue).where(PayslipIssue.detail_id == detail_id)
+            select(PayslipIssue).where(PayslipIssue.detail_id == detail_id).order_by(PayslipIssue.id).limit(1)
         )
     ).scalar_one_or_none()
     if existing is not None:
@@ -1515,6 +1518,7 @@ async def issue_task_payslips(
     details = (
         await db.execute(
             select(PayrollDetail).where(PayrollDetail.task_id == task_id)
+            .order_by(PayrollDetail.id).with_for_update(key_share=True)
         )
     ).scalars().all()
     if not details:
@@ -1527,7 +1531,7 @@ async def issue_task_payslips(
     for d in details:
         exists = (
             await db.execute(
-                select(PayslipIssue.id).where(PayslipIssue.detail_id == d.id)
+                select(PayslipIssue.id).where(PayslipIssue.detail_id == d.id).limit(1)
             )
         ).scalar_one_or_none()
         if exists is not None:

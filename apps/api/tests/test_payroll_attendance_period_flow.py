@@ -1,4 +1,5 @@
 """工资程序从已指定的考勤期间取数，两笔工资各自核对、锁定。"""
+import asyncio
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -9,7 +10,7 @@ from sqlalchemy import delete, select
 
 from app.models.attendance import AttendancePeriod, AttendanceShift, DailyAttendance, PunchRecord, ShiftSchedule
 from app.models.hr import SalaryProfile
-from app.models.payroll import PayrollDetail, PayrollDetailItem, SalaryItem
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayslipIssue, SalaryItem
 from app.models.payroll_attendance_period import PayrollAttendancePeriod
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee
@@ -275,3 +276,26 @@ async def test_published_period_and_rates_match_trial_for_hr_and_employee(period
         assert all(part['monthly'] == '***' for part in hidden['salary_rate_explanation']['segments'])
     finally:
         assert (await patch_user(s.a, s.uid, {'clear_employee': True})).status_code == 200
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('second_batch', [False, True])
+async def test_simultaneous_single_and_batch_issue_one_payslip(period_case, second_batch):
+    s, pid = period_case
+    assert (await assign(s, pid, NOV, '2026-10-26', '2026-11-25')).status_code == 200
+    response = await trial(s, NOV)
+    assert response.status_code == 200
+    task_id = response.json()['task_id']
+    assert (await lock(s, task_id)).status_code == 200
+    listing = await s.a.get(f'{ROOT}/payroll/tasks/{task_id}/details')
+    assert listing.status_code == 200
+    row, = listing.json()['items']
+    single = f"{ROOT}/payroll/details/{row['id']}/payslip"
+    batch = f'{ROOT}/payroll/tasks/{task_id}/issue-payslips'
+    first, second = await asyncio.gather(s.a.post(single, json={}), s.b.post(batch if second_batch else single, json={}))
+    assert first.status_code == 201 and second.status_code == (200 if second_batch else 201)
+    new_count = int(not first.json()['already_issued'])
+    new_count += second.json()['issued'] if second_batch else int(not second.json()['already_issued'])
+    assert new_count == 1
+    async with s.factory() as db:
+        issues = (await db.scalars(select(PayslipIssue.id).where(PayslipIssue.detail_id == row['id']))).all()
+    assert issues == [first.json()['payslip_id']]
