@@ -26,7 +26,7 @@ def upgrade():
         sa.Column('sha256', sa.String(64), nullable=False),
         sa.Column('content', sa.LargeBinary, nullable=False),
         sa.UniqueConstraint('contract_id', 'sha256', name='uq_contract_attachment_content'),
-        sa.CheckConstraint('size_bytes BETWEEN 1 AND 5242880 AND size_bytes = octet_length(content)',
+        sa.CheckConstraint('size_bytes BETWEEN 1 AND 16777216 AND size_bytes = octet_length(content)',
                            name='contract_attachment_size'))
     op.create_table('contract_attachment_download',
         sa.Column('id', sa.BigInteger, primary_key=True),

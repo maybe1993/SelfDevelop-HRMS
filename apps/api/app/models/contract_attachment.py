@@ -12,7 +12,7 @@ class ContractAttachment(Base):
     __tablename__ = 'contract_attachment'
     __table_args__ = (
         UniqueConstraint('contract_id', 'sha256', name='uq_contract_attachment_content'),
-        CheckConstraint('size_bytes BETWEEN 1 AND 5242880 AND size_bytes = octet_length(content)',
+        CheckConstraint('size_bytes BETWEEN 1 AND 16777216 AND size_bytes = octet_length(content)',
                         name='contract_attachment_size'),
     )
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)

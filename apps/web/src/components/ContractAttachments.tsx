@@ -46,8 +46,8 @@ function FileList({ contractId, self, allowUpload }: { contractId: number; self:
   }
 
   async function upload(file: File) {
-    if (file.size < 1 || file.size > 5 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(file.name)) {
-      setError('请选择 PDF、JPG 或 PNG 文件，每份最大 5 MB。')
+    if (file.size < 1 || file.size > 16 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(file.name)) {
+      setError('请选择 PDF、JPG 或 PNG 文件，当前每份最大 16 MB。')
       return
     }
     setBusy(true)
@@ -73,7 +73,7 @@ function FileList({ contractId, self, allowUpload }: { contractId: number; self:
         event.target.value = ''
         if (file) void upload(file)
       }} />
-      <Typography.Text type="secondary">请选择该员工签署的合同或补充协议，每份最大 5 MB。</Typography.Text>
+      <Typography.Text type="secondary">请选择该员工签署的合同或补充协议，当前每份最大 16 MB。</Typography.Text>
     </label>}
     {!files && !error && <span>正在读取合同原件…</span>}
     {files && <List dataSource={files} locale={{ emptyText: '这份合同还没有已上传的原件' }}
