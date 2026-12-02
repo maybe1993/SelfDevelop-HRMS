@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { type CurrentUser } from '../api/client'
+import { ApiError, type CurrentUser } from '../api/client'
 import { handlingActions, handlingApi, handlingPermission, needsAssignee, type HandlingAction, type HandlingDetail } from '../api/approval-handling'
 import ApprovalHandlingPage from '../pages/ApprovalHandlingPage'
 import { AppShell } from '../components/AppShell'
@@ -84,10 +84,26 @@ it.each(['reject', 'return', 'transfer', 'add_before', 'add_after'] as const)('%
 it('资料被隐藏且不允许办理时，详情仅显示允许查看的内容和记录', async () => {
   fixture([])
   vi.mocked(handlingApi.detail).mockResolvedValue({ ...initial, can_act: false, content_hidden: true,
+    pending_nodes: [{ ...initial.pending_nodes[0], allowed_actions: ['approve'] }],
     form: {}, review_message: '部分资料按角色设置隐藏', timeline: [] })
   await open()
   const drawer = screen.getByRole('dialog', { name: '申请详情与办理记录' })
   expect(within(drawer).getByText('部分资料按角色设置隐藏')).toBeVisible()
   expect(within(drawer).queryByRole('button', { name: /批\s*准|驳回|退回重办|前加签/ })).not.toBeInTheDocument()
   expect(handlingApi.act).not.toHaveBeenCalled()
+})
+
+it('办理前待办已变更时读取最新记录，旧按钮不再可用', async () => {
+  fixture(['approve'])
+  vi.mocked(handlingApi.act).mockRejectedValue(new ApiError(409, { code: 'TASK_CHANGED', message: '待办已由他人办理。' }))
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: /批\s*准/ }))
+  fireEvent.change(screen.getByLabelText('办理原因'), { target: { value: '已核对' } })
+  vi.mocked(handlingApi.detail).mockResolvedValue({ ...initial, status: 'approved', pending_nodes: [], timeline: [
+    { actor_name: '其他审批人', action: 'approve', comment: '主管已办理' },
+  ] })
+  fireEvent.click(screen.getByRole('button', { name: '确认批准' }))
+  await screen.findByText('说明：主管已办理')
+  expect(handlingApi.act).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole('button', { name: /批\s*准/ })).not.toBeInTheDocument()
 })
