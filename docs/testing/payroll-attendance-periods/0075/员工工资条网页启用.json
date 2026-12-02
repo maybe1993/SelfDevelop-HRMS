@@ -1,0 +1,18 @@
+{
+  "status": "ACTIVE",
+  "requested_web_revision": "e003732c932a0513c1f7290217beb1be3067f6f8",
+  "tested_revision": "e003732c932a0513c1f7290217beb1be3067f6f8",
+  "checked_web_sources": 243,
+  "specific_tests": 71,
+  "tested_web_image": "sha256:461191a4a2968b9e6314dee37beabd9b2cea99eb5f9804788189aece71f1d37b",
+  "entry_assets_matched": 5,
+  "old_web_retained": true,
+  "both_proxies_resolve_new_web": true,
+  "same_api_database_cache_containers_and_start_times": true,
+  "locked_tasks_details_accounts_and_issued_slips_unchanged": true,
+  "existing_request_count": 9,
+  "existing_proof_count": 2,
+  "existing_request_and_proof_identities_retained": true,
+  "no_database_migration_or_backup": true,
+  "formal_entry_unchanged": true
+}
