@@ -1,0 +1,45 @@
+{
+  "status": "PASS",
+  "source_revision": "eecd4e262d6616b098d9a6f6d82367e82b0a8847",
+  "image": "sha256:cc477938f9591faeebf0a069492e260bc4a3863cd1825f02b427158e82577fed",
+  "selected_samples": 23,
+  "nodes": [
+    "test_annual_opening_native_api.py::test_real_readonly_role_actual_resource_scope_and_amount_gate",
+    "test_annual_opening_reviews_api.py::test_actual_native_zero_confirmation_saved_read_and_retried_with_original_records_unchanged",
+    "test_annual_opening_reviews_api.py::test_history_uses_real_read_role_scope_and_amount_permission",
+    "test_comp_credit_flow.py::test_real_daily_calculation_repeats_and_locked_employee_keeps_original_credit",
+    "test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope",
+    "test_department_leader_assignment.py::test_hr_designates_and_clears_actual_department_leader",
+    "test_insurance_monthly_admin.py::test_employee_reads_own_state_and_estimated_payment_even_without_base_visibility",
+    "test_insurance_monthly_admin.py::test_role_controls_staff_scope_and_who_can_read_or_change_bases",
+    "test_leave_employee_eligibility.py::test_options_follow_role_and_employee_scope",
+    "test_leave_proof_originals.py::test_employee_original_downloaded_unchanged_and_logged",
+    "test_legacy_payroll_document_links_api.py::test_normal_salary_operator_registers_reads_and_retries_one_month_without_rewriting_originals",
+    "test_payroll_month_attendance_review.py::test_cross_month_and_natural_month_closed_absence_and_scoped_self",
+    "test_payroll_period_assignment.py::test_assignment_history_and_batch_overlap",
+    "test_payroll_period_assignment.py::test_assignment_roles",
+    "test_payroll_source_documents_api.py::test_normal_registration_receipt_rows_download_and_retry_preserve_old_wages",
+    "test_personal_comp_catalog_balance.py::test_both_personal_entries_follow_reservations_expiry_and_carryover",
+    "test_personal_leave_type_catalog.py::test_custom_types_and_amounts_follow_account_employee_and_selected_year",
+    "test_personnel_approval_effects.py::test_approved_today_applies_once_and_keeps_original_payroll_and_results",
+    "test_personnel_approval_effects.py::test_cancel_old_future_arrangement_before_new_approval_and_keep_old_approval",
+    "test_personnel_approval_effects.py::test_employee_options_are_names_only_and_retaining_position_requires_valid_department",
+    "test_personnel_approval_effects.py::test_role_permissions_amount_independent_and_full_target_scope_control_actions",
+    "test_salary_adjust_business_flow.py::test_salary_approval_keeps_previous_wages_and_applies_one_new_dated_profile",
+    "test_salary_contract_basis.py::test_salary_writer_selects_only_own_labor_contract_and_freezes_approved_reference"
+  ],
+  "modes": {
+    "development": {
+      "passed": 42,
+      "failed": 0
+    },
+    "production": {
+      "passed": 42,
+      "failed": 0
+    }
+  },
+  "exit": 0,
+  "source_files": 891,
+  "sources_before_and_after_match": true,
+  "full_suite": false
+}
