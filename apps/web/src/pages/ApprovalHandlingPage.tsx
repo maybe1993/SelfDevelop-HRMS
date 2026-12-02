@@ -16,7 +16,7 @@ const states: Record<string, string> = {
 }
 const actions: Record<string, string> = {
   ...handlingActions, submit: '提交申请', resubmit: '重新提交', withdraw: '撤回申请', terminate: '终止申请',
-  auto_approve: '自动通过', empty_approver: '核对审批人', cc: '抄送', notify: '通知', fill: '填写资料',
+  urge: '催办', route_guard: '流程暂停核对', auto_approve: '自动通过', empty_approver: '核对审批人', cc: '抄送', notify: '通知', fill: '填写资料',
 }
 const explain: Record<HandlingAction, string> = {
   approve: '按当前步骤同意这份申请。', reject: '将这份申请驳回给发起人。',
@@ -25,7 +25,11 @@ const explain: Record<HandlingAction, string> = {
   add_before: '所选人员先审批，通过后再由原审批人办理。',
   add_after: '原审批人先办理，通过后再由所选人员审批。',
 }
-const timeText = (value?: string | null) => value ? new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '—'
+function timeText(value?: string | null) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '时间待核对' : date.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
+}
 function holder(task: HandlingTask) {
   return task.assignee_id == null ? '等待管理员处理' : task.assignee_name || '审批人姓名待核对'
 }
@@ -132,7 +136,7 @@ function CaseDrawer({ id, close, refreshList }: { id: number; close: () => void;
         </Card>}
         <Card title="办理记录" size="small"><List dataSource={detail.timeline} locale={{ emptyText: '暂无办理记录' }}
           renderItem={entry => <List.Item><Space direction="vertical" size={2}>
-            <span>{entry.actor_name || '系统'} · {actions[entry.action] || '办理记录'}{entry.node_name ? ' · ' + entry.node_name : ''}</span>
+            <span>{entry.actor_name || '操作人姓名待核对'} · {actions[entry.action] || '办理记录'}{entry.node_name ? ' · ' + entry.node_name : ''}</span>
             {entry.target_name && <span>交给：{entry.target_name}</span>}
             {entry.comment && <span>说明：{entry.comment}</span>}
             <Typography.Text type="secondary">{timeText(entry.at)}</Typography.Text>
