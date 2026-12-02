@@ -1,0 +1,26 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "MISSING_PUNCH_LATE_SCHEDULE",
+  "candidate": "demo-late-schedule-b81d5e08-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_missing_punch_late_schedule.py::test_new_schedule_after_finished_scan[missing]"
+    ],
+    [
+      "FAILED",
+      "tests/test_missing_punch_late_schedule.py::test_new_schedule_after_finished_scan[complete]"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "2",
+      "failed"
+    ],
+    [
+      "1",
+      "passed"
+    ]
+  ],
+  "log_sha256": "103eccd733607b1aaa5344bb5ea9277b8ebaefa9c3b382e722880a93d5a30220"
+}

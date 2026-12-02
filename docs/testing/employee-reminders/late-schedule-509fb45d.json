@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "MISSING_PUNCH_LATE_SCHEDULE",
+  "candidate": "demo-late-schedule-509fb45d-api-r1",
+  "image": "sha256:f85d30e8fd39cdd204fe7af5b4edf761484fd485e731903556d3b6ca5eec2a1d",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    15,
+    15
+  ],
+  "files": [
+    "test_missing_punch_late_schedule.py",
+    "test_missing_punch_reminders.py"
+  ],
+  "empty_database_upgrade_0080_to_0081_and_back_then_head": true,
+  "source_files": 666,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "509fb45d1f4c485bf4a6cf0d244142f803eb2c6b",
+  "log_sha256": "a2eea48d851db0ad2992c6d64b49aec35c3c98b40bb5e186c8aea34c67e3da3f"
+}
