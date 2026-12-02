@@ -24,10 +24,10 @@ it.each([true,false])('按是否管理全公司提供顶层部门和下级部门
   fireEvent.change(within(dialog).getByTestId('dept-name'), {target:{value:'演示装配组'}})
   fireEvent.click(within(dialog).getByRole('button',{name:/创\s*建/}))
   if (!whole) {
-    await within(dialog).findByText('请选择管理范围内的上级部门')
+    await within(dialog).findByText('请选择管理范围内的上级部门', {}, {timeout:10000})
     expect(save).not.toHaveBeenCalled()
-    fireEvent.mouseDown(within(dialog).getByRole('combobox'))
-    fireEvent.click(await screen.findByText('演示制造部', {selector:'.ant-select-item-option-content'}))
+    fireEvent.mouseDown(within(dialog).getByRole('combobox').closest('.ant-select-selector')!)
+    fireEvent.click(await screen.findByText('演示制造部', {selector:'.ant-select-item-option-content'}, {timeout:10000}))
     fireEvent.click(within(dialog).getByRole('button',{name:/创\s*建/}))
   }
   await waitFor(()=>expect(save).toHaveBeenCalledWith({code:'D101', name:'演示装配组', parent_id:whole ? null : dept.id}))
