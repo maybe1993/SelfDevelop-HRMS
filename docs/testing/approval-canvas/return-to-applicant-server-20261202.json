@@ -1,0 +1,105 @@
+[
+  {
+    "status": "PASS",
+    "source_revision": "ef825f71070f353e12fad980f706d3905ff15c7a",
+    "image": "sha256:87ae1e3450ea401697440b63312509d9f64bd9594262c7eb9905d55c107c7b77",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      63,
+      63
+    ],
+    "files": [
+      "test_approval_admin_handling.py",
+      "test_approval_step_fields.py",
+      "test_canvas_approval_rework.py",
+      "test_leave_usage.py",
+      "test_approval_field_visibility.py"
+    ],
+    "source_files": 894,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "1d9412f1925050864b8eda58b5fdef801570cc3e17b529c4d27247dfab614b22"
+  },
+  {
+    "status": "PASS",
+    "source_revision": "f0cb068c20e1833791ec76a21d0c211ba0a28916",
+    "image": "sha256:6eaceffd1e7e55c9c6a0be9398cbbfb629f3087061bf1bb4035b745a04582ce7",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      89,
+      89
+    ],
+    "files": [
+      "test_approval_admin_handling.py",
+      "test_approval_step_fields.py",
+      "test_canvas_approval_rework.py",
+      "test_leave_usage.py",
+      "test_approval_field_visibility.py",
+      "test_leave_proof_application.py",
+      "test_leave_proof_originals.py",
+      "test_salary_adjust_business_flow.py"
+    ],
+    "source_files": 894,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "d505d19ce4c2a52c34720271b958d3d5e8dd0ec9787ae02659cf0b78e9641ea7"
+  },
+  {
+    "status": "PASS",
+    "source_revision": "37c09ff3322795c701f1b993e9e4637a88a787c3",
+    "image": "sha256:6f33447a407d096435ef6f7af608a1ff2d5d8d9b00fc37e280d54c9344f8f233",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      102,
+      102
+    ],
+    "files": [
+      "test_approval_admin_handling.py",
+      "test_approval_step_fields.py",
+      "test_canvas_approval_rework.py",
+      "test_leave_usage.py",
+      "test_approval_field_visibility.py",
+      "test_leave_proof_application.py",
+      "test_leave_proof_originals.py",
+      "test_salary_adjust_business_flow.py",
+      "test_contract_request_business_flow.py"
+    ],
+    "source_files": 894,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "c2ee74ff2b963f624634ef600c5214f5fc309a72bdc32d3db266f0e5178109b6"
+  },
+  {
+    "status": "PASS",
+    "source_revision": "2669433fb6f8ab282ca2e7eb069ae16c47d91460",
+    "image": "sha256:1b253679817dada89ad3a688cb122117b2756e6092b2233aed55af5a11abed41",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      4,
+      4
+    ],
+    "files": [
+      "test_approval_business_corrections.py"
+    ],
+    "source_files": 895,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "f76acc57e804ab1b58dff5e5bb614151056320020846729b7b341b322fe6e16e"
+  }
+]
