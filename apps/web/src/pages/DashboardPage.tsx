@@ -1,3 +1,4 @@
+import { ApprovalTaskActions } from '../components/ApprovalTaskActions'
 import { accessSignature, canAccess } from '../utils/role-access'
 import { requestTitle, requestTypeLabel } from '../utils/request-labels'
 /**
@@ -7,10 +8,9 @@ import { requestTitle, requestTypeLabel } from '../utils/request-labels'
  * W10：待办事项卡接通真实数据（/my/todo）——审批人（含未关联员工的
  * 管理员账号）在工作台即可看到并处理待办，不再依赖员工中心。
  */
-import { Alert, Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag, App, Input } from 'antd'
+import { Alert, Card, Col, Row, Statistic, Typography, Space, Button, Empty, Tag } from 'antd'
 import {
   TeamOutlined, ApartmentOutlined, ClockCircleOutlined, FileTextOutlined,
-  CheckOutlined, CloseOutlined,
 } from '@ant-design/icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -39,24 +39,13 @@ function DashboardContent({ user }: { user: CurrentUser }) {
   const [stats, setStats] = useState<{ employees: number; departments: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [todos, setTodos] = useState<TodoItem[]>([])
-  const latestTodos = useRef(todos); latestTodos.current = todos
   const [todoLoading, setTodoLoading] = useState(false)
   const [todoError, setTodoError] = useState(false)
-  const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
-  const { message: toast, modal } = App.useApp()
-  const latestUser = useRef(user); latestUser.current = user
-  const alive = useRef(true)
   const generation = useRef(0)
-  const confirmations = useRef(new Set<{ destroy: () => void }>())
   const signature = accessSignature(user)
 
-  useEffect(() => { alive.current = true; return () => {
-    alive.current = false
-    generation.current += 1
-    confirmations.current.forEach(handle => handle.destroy())
-    confirmations.current.clear()
-  } }, [signature])
+  useEffect(() => () => { generation.current += 1 }, [signature])
 
   const loadTodos = useCallback(async () => {
     const request = ++generation.current
@@ -90,40 +79,6 @@ function DashboardContent({ user }: { user: CurrentUser }) {
     void loadTodos()
     return () => { cancelled = true }
   }, [loadTodos, user])
-
-  const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
-    if (!alive.current || !canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
-    const owner = accessSignature(latestUser.current)
-    let comment = ''
-    const handle = modal.confirm({
-      title: action === 'approve' ? '通过该申请？' : '驳回该申请？',
-      content: (
-        <Input.TextArea
-          rows={2}
-          placeholder={action === 'reject' ? '驳回原因（建议填写）' : '审批意见（可选）'}
-          onChange={(e) => { comment = e.target.value }}
-          style={{ marginTop: 8 }}
-        />
-      ),
-      okText: action === 'approve' ? '通过' : '驳回',
-      okButtonProps: { danger: action === 'reject' },
-      onOk: async () => {
-        if (!alive.current || accessSignature(latestUser.current) !== owner || !canAccess(latestUser.current, 'portal:access') || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
-        setBusy(true)
-        try {
-          const res = await portalApi.actTodo(nodeId, { action, comment: comment || undefined })
-          if (!alive.current || accessSignature(latestUser.current) !== owner) return
-          toast.success(res.message)
-          await loadTodos()
-        } catch (e) {
-          if (alive.current && accessSignature(latestUser.current) === owner) toast.error(e instanceof Error ? e.message : '操作失败')
-        } finally {
-          if (alive.current) setBusy(false)
-        }
-      },
-    })
-    confirmations.current.add(handle)
-  }
 
   const isSuper = user.is_super === true
 
@@ -208,22 +163,7 @@ function DashboardContent({ user }: { user: CurrentUser }) {
                         </Text>
                       </Space>
                       <ApprovalContent item={t}/>
-                      {t.can_act === true && <Space>
-                        <Button
-                          size="small" type="primary" icon={<CheckOutlined />}
-                          disabled={busy}
-                          onClick={() => actTodo(t.node_id, 'approve')}
-                        >
-                          通过
-                        </Button>
-                        <Button
-                          size="small" danger icon={<CloseOutlined />}
-                          disabled={busy}
-                          onClick={() => actTodo(t.node_id, 'reject')}
-                        >
-                          驳回
-                        </Button>
-                      </Space>}
+                      {t.can_act === true && <ApprovalTaskActions item={t} saved={() => void loadTodos()}/> }
                     </Space>
                   </Card>
                 ))}

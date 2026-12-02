@@ -1,0 +1,56 @@
+import { App } from 'antd'
+import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { portalApi, type TodoItem } from '../api/portal'
+import { ApprovalTaskActions } from '../components/ApprovalTaskActions'
+
+const item: TodoItem = { node_id: 3, instance_id: 2, business_type: 'leave', node_name: '补充资料', node_type: 'fill',
+  applicant_id: 4, submitted_at: null, can_act: true, form: { start_date: '2026-12-01', days: '1' },
+  field_access: { note: { mode:'editable', required:true }, start_date: { mode:'readonly', required:true },
+    days: {mode:'readonly',required:false} }, reject_strategy: 'to_previous' }
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+it('填写步骤只送出实际修改的内容，请假日期和天数保持只读', async () => {
+  const act = vi.spyOn(portalApi,'actTodo').mockResolvedValue({ message:'已提交填写' } as never)
+  const saved = vi.fn()
+  render(<App><ApprovalTaskActions item={item} saved={saved}/></App>)
+  fireEvent.click(screen.getByRole('button',{name:'填写资料'}))
+  const dialog = within(await screen.findByRole('dialog'))
+  const submit = dialog.getByRole('button',{name:'提交填写'})
+  expect(submit).toBeDisabled()
+  expect(dialog.getByText('2026-12-01')).toBeVisible()
+  expect(dialog.queryByRole('textbox',{name:'开始日期'})).not.toBeInTheDocument()
+  fireEvent.change(dialog.getByRole('textbox',{name:'填写说明'}),{target:{value:'原申请已核对'}})
+  fireEvent.click(submit)
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  expect(act).toHaveBeenCalledWith(3,{action:'approve',comment:undefined,field_updates:{note:'原申请已核对'}})
+})
+it('只读必填缺值时暂停通过，驳回给提交人与退回上一步分开', async () => {
+  const act = vi.spyOn(portalApi,'actTodo').mockResolvedValue({message:'已驳回给提交人'} as never)
+  render(<App><ApprovalTaskActions item={{...item,form:{note:'资料错误'},field_access:{start_date:{mode:'readonly',required:true}}}} saved={vi.fn()}/></App>)
+  fireEvent.click(screen.getByRole('button',{name:'填写资料'}))
+  let dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByRole('button',{name:'提交填写'})).toBeDisabled()
+  expect(dialog.getByText(/是只读必填项/)).toBeVisible()
+  fireEvent.click(dialog.getByRole('button',{name:/返\s*回/}))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.getByRole('button',{name:'退回上一步'})).toBeVisible()
+  fireEvent.click(screen.getByRole('button',{name:'驳回给提交人'}))
+  dialog=within(await screen.findByRole('dialog'))
+  const reject=dialog.getByRole('button',{name:'驳回给提交人'})
+  expect(reject).toBeDisabled()
+  fireEvent.change(dialog.getByLabelText('驳回原因'),{target:{value:'请调整请假日期'}})
+  fireEvent.click(reject)
+  await waitFor(()=>expect(act).toHaveBeenCalledWith(3,{action:'reject_to_applicant',comment:'请调整请假日期'}))
+})
+it('角色仅能查看时禁改，零及否都算已填写，旧步骤不提交额外字段', async () => {
+  const act = vi.spyOn(portalApi,'actTodo').mockResolvedValue({message:'已通过'} as never)
+  const row: TodoItem = {...item,node_type:'approval',business_type:'contract',form:{probation_months:0, correct_existing:false},
+    field_access:{probation_months:{mode:'readonly',required:true},correct_existing:{mode:'readonly',required:true}}}
+  render(<App><ApprovalTaskActions item={row} saved={vi.fn()}/></App>)
+  fireEvent.click(screen.getByRole('button',{name:/通\s*过/}))
+  const dialog=within(await screen.findByRole('dialog'))
+  const submit = dialog.getByRole('button',{name:/通\s*过/})
+  expect(submit).toBeEnabled()
+  fireEvent.click(submit)
+  await waitFor(()=>expect(act).toHaveBeenCalledWith(3,{action:'approve',comment:undefined}))
+})

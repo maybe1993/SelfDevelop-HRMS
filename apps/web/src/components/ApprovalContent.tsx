@@ -48,19 +48,19 @@ function fields(value: Record<string,unknown>) {
   })
 }
 const own = (value:object,key:string) => Object.prototype.hasOwnProperty.call(value,key)
-const label = (key:string,index:number) => own(labels,key) ? labels[key] : `其他填写内容${index+1}`
+export const approvalFieldLabel = (key:string,index:number) => own(labels,key) ? labels[key] : `其他填写内容${index+1}`
 function choice(field:string,value:string) {
   const options = own(choices,field) ? choices[field] : undefined
   return options && own(options,value) ? options[value] : value
 }
-function Value({value,field}: {value:unknown;field:string}) {
+export function ApprovalFieldValue({value,field}: {value:unknown;field:string}) {
   if (value === null || value === undefined || value === '') return <>未填写</>
   if (own(references,field) && value !== '***' && (typeof value === 'string' || typeof value === 'number')) return <>原单只记录了编号，请先由HR核对{references[field]}名称。</>
   if (typeof value === 'boolean') return <>{value?'是':'否'}</>
   if (typeof value === 'string' || typeof value === 'number') return <>{choice(field,String(value))}</>
-  if (Array.isArray(value)) return <Space direction="vertical">{value.map((row,index) => <span key={index}>第{index+1}项：<Value value={row} field={field}/></span>)}</Space>
+  if (Array.isArray(value)) return <Space direction="vertical">{value.map((row,index) => <span key={index}>第{index+1}项：<ApprovalFieldValue value={row} field={field}/></span>)}</Space>
   if (typeof value === 'object') return <Space direction="vertical">{fields(value as Record<string,unknown>).map(([key,row],index) =>
-    <span key={key}>{label(key,index)}：<Value value={row} field={key}/></span>)}</Space>
+    <span key={key}>{approvalFieldLabel(key,index)}：<ApprovalFieldValue value={row} field={key}/></span>)}</Space>
   return <>内容需核对</>
 }
 
@@ -72,7 +72,7 @@ export function ApprovalContent<T extends VisibleApproval>({item}: {item:T}) {
     {item.business_type === 'makeup' && item.can_act === true && <Typography.Text type="secondary">{makeupTargetText(item.form)}</Typography.Text>}
     {item.business_type === 'leave' && item.proof && <LeaveProofDownload key={item.proof.id} proof={item.proof} />}
     <Descriptions size="small" column={1} items={fields(item.form ?? {}).map(([key,value],index) => ({
-      key,label:label(key,index),children:<Value value={value} field={key}/>,
+      key,label:approvalFieldLabel(key,index),children:<ApprovalFieldValue value={value} field={key}/>,
     }))}/>
   </Space>
 }
