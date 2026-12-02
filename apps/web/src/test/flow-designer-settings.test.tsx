@@ -131,3 +131,14 @@ it('管理员能在条件步骤切换办理方式，保留分支去向，关闭�
     ...definition, nodes: [{ ...definition.nodes[0], branches: { ...definition.nodes[0].branches, parallel: false } }, definition.nodes[1]],
   } })))
 }, 180000)
+
+it('草稿列表须先打开更多操作，才能选择删除', async () => {
+  const draft = {id:8,name:'草稿入口检查',status:'draft',business_type_label:'请假',definition:{nodes:[]},versions:[]}
+  vi.spyOn(api,'get').mockResolvedValue([draft] as never)
+  const user = {user_id:1,username:'审批设置',roles:['custom'],permissions:['flow:read','flow:write']} as CurrentUser
+  render(<FlowConfigPage user={user}/>)
+  const more=await screen.findByRole('button',{name:'更多操作：草稿入口检查'})
+  expect(screen.queryByText('删除这份草稿')).not.toBeInTheDocument()
+  fireEvent.click(more)
+  expect(await screen.findByText('删除这份草稿')).toBeVisible()
+})

@@ -55,3 +55,21 @@ it('角色仅能查看时禁改，零及否都算已填写，旧步骤不提交�
   fireEvent.click(submit)
   await waitFor(()=>expect(act).toHaveBeenCalledWith(3,{action:'approve',comment:undefined}))
 })
+
+it('旧配置即使把调薪金额标成可编辑，办理人仍只能补充说明', async () => {
+  const act=vi.spyOn(portalApi,'actTodo').mockResolvedValue({message:'已记录'} as never)
+  const row: TodoItem = {...item,node_type:'approval',business_type:'salary_adjust',
+    form:{new_amount:'8000', note:'提交人申请调薪'},
+    field_access:{new_amount:{mode:'editable',required:true},note:{mode:'editable',required:true}}}
+  render(<App><ApprovalTaskActions item={row} saved={vi.fn()}/></App>)
+  fireEvent.click(screen.getByRole('button',{name:/通\s*过/}))
+  const dialog=within(await screen.findByRole('dialog'))
+  expect(dialog.getByText('8000')).toBeVisible()
+  expect(dialog.queryByRole('spinbutton')).not.toBeInTheDocument()
+  expect(dialog.getByText(/提交人申请调薪/)).toBeVisible()
+  const submit=dialog.getByRole('button',{name:/通\s*过/})
+  expect(submit).toBeDisabled()
+  fireEvent.change(dialog.getByLabelText('本次补充说明'),{target:{value:'已核对申请依据'}})
+  fireEvent.click(submit)
+  await waitFor(()=>expect(act).toHaveBeenCalledWith(3,{action:'approve',comment:undefined,field_updates:{note:'已核对申请依据'}}))
+})

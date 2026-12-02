@@ -72,3 +72,7 @@
   .flow-inspector { position: fixed; z-index: 5; inset: auto 0 0; max-height: 70dvh; box-shadow: 0 -4px 24px #20385030; }
   .flow-inspector > footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 }
+
+.flow-template-actions { display: flex; align-items: center; gap: 6px; }
+.flow-template-actions > .ant-btn { flex: 1; }
+.flow-more { border: 1px solid #cdd8e3; border-radius: 5px; background: white; color: #334958; cursor: pointer; width: 26px; height: 24px; }

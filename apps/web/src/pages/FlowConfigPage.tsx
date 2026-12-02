@@ -20,12 +20,12 @@ import { RoleAccessProvider, RoleButton, useRoleConfirm, useRoleAccess } from '.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Alert, App, Card, Checkbox, Drawer, Radio, Form, Input, InputNumber,
+  Alert, App, Card, Checkbox, Drawer, Dropdown, Radio, Form, Input, InputNumber,
   Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
   ReloadOutlined, PlusOutlined, DeleteOutlined,
-  EditOutlined, RocketOutlined,
+  EditOutlined, MoreOutlined, RocketOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { ApprovalCanvas } from '../components/ApprovalCanvas'
@@ -674,16 +674,19 @@ function FlowConfigContent() {
       render: (v: string | null) => (v ? new Date(v).toLocaleString('zh-CN') : '—'),
     },
     {
-      title: '操作', key: 'act', width: 230, fixed: 'right',
+      title: '操作', key: 'act', width: 180, fixed: 'right',
       render: (_, r) => (
-        <Space size={4}>
+        <div className="flow-template-actions">
           <RoleButton permission="flow:read" size="small" type="primary" icon={<EditOutlined />} onClick={() => setDesignId(r.id)}>
             {access.can() ? '设计' : '查看'}
           </RoleButton>
-          {r.status === 'draft' && (
-            <RoleButton size="small" danger onClick={() => void remove(r)}>删除</RoleButton>
-          )}
-        </Space>
+          {r.status === 'draft' && access.can() && <Dropdown trigger={['click']} menu={{
+            items: [{ key: 'remove', label: '删除这份草稿', danger: true }],
+            onClick: () => void remove(r),
+          }}>
+            <button type="button" className="flow-more" aria-label={'更多操作：' + r.name} title="更多操作"><MoreOutlined/></button>
+          </Dropdown>}
+        </div>
       ),
     },
   ]

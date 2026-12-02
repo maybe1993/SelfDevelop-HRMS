@@ -106,10 +106,16 @@ def check_step_input(kind, node_definition, principal, form, changes):
     if not isinstance(changes, dict) or any(policy.get(k, {}).get('mode') != 'editable' for k in changes):
         raise ValueError('提交内容包含此步骤不能修改的字段，请刷新后核对。')
     merged = {**form, **changes}
-    if policy.get('note', {}).get('mode') == 'editable':
+    raw_policy = node_definition.get('field_access')
+    if not isinstance(raw_policy, dict):
+        raise ValueError('此步骤的字段设置无法核对，请联系流程管理员。')
+    note_rule = raw_policy.get('note')
+    if isinstance(note_rule, dict) and note_rule.get('mode') == 'editable':
         # 员工写的请假原因与本步骤要求填写的补充说明分别保留。
         merged['note'] = changes.get('note')
-    for key, rule in node_definition['field_access'].items():
+    for key, rule in raw_policy.items():
+        if not isinstance(rule, dict) or type(rule.get('required')) is not bool:
+            raise ValueError('此步骤的字段设置不完整，请联系流程管理员。')
         value = merged.get(key)
         if rule['required'] and (value is None or isinstance(value, str) and not value.strip()):
             if key not in policy:
