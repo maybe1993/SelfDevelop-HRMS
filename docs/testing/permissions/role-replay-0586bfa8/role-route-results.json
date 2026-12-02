@@ -14,8 +14,7 @@
       "CONFIGURED_ROLE_TESTED": 22
     },
     "prior_actor_unverified": {
-      "CONFIGURED_ROLE_TESTED": 9,
-      "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED": 1
+      "CONFIGURED_ROLE_TESTED": 10
     },
     "new_in_current": {
       "CONFIGURED_ROLE_TESTED": 4
@@ -635,7 +634,7 @@
       "path": "/api/v1/auth/me",
       "comparison_group": "prior_actor_unverified",
       "previous_result": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
-      "current_result": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
+      "current_result": "CONFIGURED_ROLE_TESTED",
       "current_evidence": [
         {
           "report": "followup-server-result.json",
@@ -651,6 +650,11 @@
           "report": "followup-server-result.json",
           "actor": "unconfirmed",
           "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[cancel]"
+        },
+        {
+          "report": "identity-server-result.json",
+          "actor": "role",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
         },
         {
           "report": "priority-server-result.json",
@@ -855,6 +859,11 @@
       "current_result": "CONFIGURED_ROLE_TESTED",
       "current_evidence": [
         {
+          "report": "identity-server-result.json",
+          "actor": "role",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
+        },
+        {
           "report": "priority-server-result.json",
           "actor": "role",
           "test": "tests/test_contract_reminders.py::test_daily_delivery_is_atomic_scoped_and_once"
@@ -873,6 +882,11 @@
       "previous_result": null,
       "current_result": "CONFIGURED_ROLE_TESTED",
       "current_evidence": [
+        {
+          "report": "identity-server-result.json",
+          "actor": "role",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
+        },
         {
           "report": "priority-server-result.json",
           "actor": "role",
@@ -1603,6 +1617,11 @@
           "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[cancel]"
         },
         {
+          "report": "identity-server-result.json",
+          "actor": "super",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
+        },
+        {
           "report": "priority-server-result.json",
           "actor": "role",
           "test": "tests/test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity[account-manager]"
@@ -1842,6 +1861,11 @@
           "report": "followup-server-result.json",
           "actor": "super",
           "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[cancel]"
+        },
+        {
+          "report": "identity-server-result.json",
+          "actor": "super",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
         },
         {
           "report": "priority-server-result.json",
@@ -2579,6 +2603,11 @@
           "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[cancel]"
         },
         {
+          "report": "identity-server-result.json",
+          "actor": "unconfirmed",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
+        },
+        {
           "report": "priority-server-result.json",
           "actor": "unconfirmed",
           "test": "tests/test_annual_balances_api.py::test_hidden_readonly_scope_and_locked_month_protect_balances"
@@ -2756,6 +2785,11 @@
       "previous_result": null,
       "current_result": "CONFIGURED_ROLE_TESTED",
       "current_evidence": [
+        {
+          "report": "identity-server-result.json",
+          "actor": "role",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
+        },
         {
           "report": "priority-server-result.json",
           "actor": "role",
@@ -3425,6 +3459,11 @@
       "previous_result": null,
       "current_result": "CONFIGURED_ROLE_TESTED",
       "current_evidence": [
+        {
+          "report": "identity-server-result.json",
+          "actor": "role",
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
+        },
         {
           "report": "priority-server-result.json",
           "actor": "role",
