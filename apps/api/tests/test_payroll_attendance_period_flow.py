@@ -266,6 +266,13 @@ async def test_published_period_and_rates_match_trial_for_hr_and_employee(period
         own = await employee.get(f"{ROOT}/payroll/my/payslips/{row['id']}")
         assert own.status_code == 200 and own.json()['attendance_period'] == dates
         assert own.json()['salary_rate_explanation'] == explanation
+        receipt_url = f"{ROOT}/payroll/my/payslips/{row['id']}/acknowledge"
+        reread = await employee.get(f'{ROOT}/payroll/my/payslips')
+        assert reread.status_code == 200 and reread.json()[0]['acknowledged'] is False
+        receipt = await employee.post(receipt_url, json={})
+        assert receipt.status_code == 200 and receipt.json()['acknowledged'] is True
+        reread = await employee.get(f'{ROOT}/payroll/my/payslips')
+        assert reread.status_code == 200 and reread.json()[0]['acknowledged'] is True
         assert (await employee.get(task_url + '/details')).status_code == 403
 
         restricted = await role_login(s, ['payroll:read'], {})
