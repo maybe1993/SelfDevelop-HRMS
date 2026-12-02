@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "revision": "1fa7f700",
+  "files": 270,
+  "counts": {
+    "src/test/contract-request-effects.test.tsx": 10,
+    "src/test/contract-reminders.test.tsx": 3
+  },
+  "exit": 0,
+  "assets_equal": true,
+  "image": "sha256:5e8e52fea2a0fcf589155cfe7af65bb1b5ffd188c63b65bebfdbddb3e796c239",
+  "web": "sha256:327b0066f3ef55eb2511e035a365adf20366e1eb1fd5748c1a8e5657bb723c8a"
+}

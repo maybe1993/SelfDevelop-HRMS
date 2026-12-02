@@ -1,0 +1,62 @@
+{
+  "status": "PASS",
+  "scope": "CONTRACT_REMINDERS",
+  "candidate": "contract-expiry-0586bfa8-api",
+  "image": "sha256:9fb410cf7c104f24a7643f6604a80aeef273388a9844aad50df5bbebb0ecafa7",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    11,
+    11
+  ],
+  "files": [
+    "test_contract_reminders.py",
+    "test_contract_directory_read_real_role.py",
+    "test_contract_period_edit.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 921,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "0586bfa8956851953735c4e076beac9da8ad11fc",
+  "log_sha256": "d8ec8bf4ec66426689f30234d148f8f5bbd8749c7e7edc184b1c47b52de4c1a2"
+}
