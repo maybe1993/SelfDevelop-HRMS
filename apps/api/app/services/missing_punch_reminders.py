@@ -45,18 +45,21 @@ async def day_result(db, employee, day):
     return item['day']
 
 
+def due_schedules(today, after_id):
+    return (select(ShiftSchedule, AttendanceShift, Employee).select_from(ShiftSchedule)
+            .join(AttendanceShift, AttendanceShift.id == ShiftSchedule.shift_id)
+            .join(Employee, Employee.id == ShiftSchedule.employee_id)
+            .where(ShiftSchedule.id > after_id,
+                   ShiftSchedule.work_date.between(today - timedelta(days=3), today - timedelta(days=1)),
+                   AttendanceShift.status == 'active', AttendanceShift.shift_kind != 'rest'))
+
+
 async def check_batch(db, today, after_id, limit=BATCH_SIZE):
     from app.services.employee_reminders import add_employee_reminder
 
     # 与打卡导入和考勤锁定采用相同的加锁顺序，同批发送期间按最新资料判断。
     await lock_sources(db)
-    rows = (await db.execute(select(ShiftSchedule, AttendanceShift, Employee)
-        .join(AttendanceShift, AttendanceShift.id == ShiftSchedule.shift_id)
-        .join(Employee, Employee.id == ShiftSchedule.employee_id)
-        .where(ShiftSchedule.id > after_id,
-               ShiftSchedule.work_date.between(today - timedelta(days=3), today - timedelta(days=1)),
-               AttendanceShift.status == 'active', AttendanceShift.shift_kind != 'rest')
-        .order_by(ShiftSchedule.id).limit(limit))).all()
+    rows = (await db.execute(due_schedules(today, after_id).order_by(ShiftSchedule.id).limit(limit))).all()
     if not rows:
         return after_id, 0, 0
     locks = await active_locks(db)
@@ -116,18 +119,30 @@ async def process_due_missing_punches(factory, *, today=None):
             await db.execute(text("""INSERT INTO missing_punch_reminder_scan
                 (scan_date, last_id, pending) VALUES (:day, 0, false)
                 ON CONFLICT (scan_date) DO NOTHING"""), {'day': today})
-            cursor = (await db.execute(text("""SELECT last_id, pending FROM missing_punch_reminder_scan
-                WHERE scan_date=:day AND (retry_at IS NULL OR retry_at <= now()) AND NOT finished
-                FOR UPDATE SKIP LOCKED"""), {'day': today})).first()
+            cursor = (await db.execute(text("""SELECT last_id, finished,
+                retry_at <= now() AS retry_due FROM missing_punch_reminder_scan
+                WHERE scan_date=:day FOR UPDATE SKIP LOCKED"""), {'day': today})).first()
             if cursor is None:
                 return
+            if cursor.retry_due:
+                # 只在约定的重试时间到达后，从头复核有歧义的资料。
+                await db.execute(text("""UPDATE missing_punch_reminder_scan
+                    SET last_id=0, pending=false, retry_at=NULL, finished=false WHERE scan_date=:day"""),
+                    {'day': today})
+                continue
+            if cursor.finished:
+                # 当日首轮结束，或正在等待歧义资料重试时，均可立即接着查新增排班。
+                # 没有新增排班时不占用考勤资料锁，也不再计算已查过的人员。
+                additional = await db.scalar(select(due_schedules(today, cursor.last_id).exists()))
+                if not additional:
+                    return
             next_id, _, pending = await check_batch(db, today, cursor.last_id)
             if next_id != cursor.last_id:
                 await db.execute(text("""UPDATE missing_punch_reminder_scan SET last_id=:last,
-                    pending=pending OR :pending WHERE scan_date=:day"""),
+                    pending=pending OR :pending, finished=false WHERE scan_date=:day"""),
                     {'last': next_id, 'pending': bool(pending), 'day': today})
                 continue
-            await db.execute(text("""UPDATE missing_punch_reminder_scan SET last_id=0, finished=NOT pending,
-                retry_at=CASE WHEN pending THEN now() + interval '1 hour' END, pending=false
+            await db.execute(text("""UPDATE missing_punch_reminder_scan SET finished=true,
+                retry_at=COALESCE(retry_at, CASE WHEN pending THEN now() + interval '1 hour' END), pending=false
                 WHERE scan_date=:day"""), {'day': today})
             return
