@@ -1,0 +1,35 @@
+{
+  "status": "PASS",
+  "revision": "1d02890bb212328c910623e1303639db45b7374a",
+  "scope": "PAYROLL_ATTENDANCE_PERIOD_FORM_SERVER_WEB_ONLY",
+  "prior_builder": "sha256:f2fa88b421d7d1c2aacd3c64e10e6743a7a50a9997b5a9a0e64e0c40bdafb8f6",
+  "baseline": {
+    "exit": 1,
+    "failed": true,
+    "duplicate_key": true,
+    "log_sha256": "c38c7f4f2472069ae90401b891cd0ebda4bc249e72688f1d67d0e49da7fac17d"
+  },
+  "tests_exit": 0,
+  "tests": {
+    "src/test/payroll-attendance-periods.test.tsx": 6,
+    "src/test/payroll-month-attendance-review.test.tsx": 2
+  },
+  "unhandled_errors": false,
+  "built_files_equal": true,
+  "public_assets": {
+    "index.html": "6ecaa7500a6be16eaac94097ad0e7d5443e58414f14824e810663ff0c8c9f3b1",
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-BFN3uFju.js": "209c863417f6c748e5f21f9585cd2d65d40e4c78cee4d50ee14b27c5666ab348",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "builder_image": "sha256:a0eb44b2718b7484e663f02c34fb2c6ceaee5eef42de42b3e9157d484e6a5336",
+  "runtime_image": "sha256:25d2d932314a3b9c6754904da75c3e12ce53ced3d3836ece0b71d440b05f1ed3",
+  "runtime_tag": "hrms-web:period-form-1d02890b-web-r1",
+  "verified_source_files": 242,
+  "checked_before_and_after": true,
+  "source_manifest_sha256": "3ee3b441d2a5d59fc4d3173a7c296e9ec2ba3e14085d0b814f29522d1e383131",
+  "test_log_sha256": "c7f2b858fdea41d0267fb11105bd898fa33fcb04fead1d2971d556f08c177b14",
+  "formal_changed": false,
+  "independent_site_changed": false
+}
