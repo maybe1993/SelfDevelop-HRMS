@@ -4,7 +4,13 @@ import { portalApi } from '../api/portal'
 import { PersonnelRequestFields } from './PersonnelRequestFields'
 import { ResignationDateFields, resignationDateNote, resignationDateText } from './ResignationDateFields'
 
-export function PersonnelRequestResult({ id, onClose, onSaved }: { id: number; onClose: () => void; onSaved: () => void }) {
+export interface PersonnelRequestSelection {
+  id: number
+  kind: 'transfer' | 'regular' | 'resign'
+  intent: 'view' | 'resubmit'
+}
+
+export function PersonnelRequestResult({ id, kind, intent, onClose, onSaved }: PersonnelRequestSelection & { onClose: () => void; onSaved: () => void }) {
   const [value, setValue] = useState<Awaited<ReturnType<typeof portalApi.requestDetail>>>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -15,16 +21,16 @@ export function PersonnelRequestResult({ id, onClose, onSaved }: { id: number; o
     let active = true
     portalApi.requestDetail(id).then(result => {
       if (!active) return
-      if (!['transfer', 'regular', 'resign'].includes(result.business_type)) throw new Error('请重新打开这份人事申请。')
+      if (result.instance_id !== id || result.business_type !== kind) throw new Error('暂时无法核对这份人事申请，请关闭后重新打开。')
       setValue(result)
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : '暂时无法读取这份申请。') })
     return () => { active = false }
-  }, [id])
+  }, [id, kind])
 
-  const rejected = value?.status === 'rejected'
+  const canEdit = intent === 'resubmit' && value?.status === 'rejected' && value.can_resubmit === true
   const effect = value?.personnel_effect
   const resubmit = async () => {
-    if (!rejected || !value || busy) return
+    if (!canEdit || !value || busy) return
     const v = await form.validateFields().catch(() => undefined)
     if (!v) return
     setBusy(true); setError('')
@@ -45,11 +51,12 @@ export function PersonnelRequestResult({ id, onClose, onSaved }: { id: number; o
     } finally { setBusy(false) }
   }
 
-  return <Modal open title={rejected ? '核对人事安排后重新提交' : '人事申请生效情况'} onCancel={() => { if (!busy) onClose() }}
-    footer={rejected ? <Button type="primary" loading={busy} onClick={() => void resubmit()}>重新提交审批</Button> : null}>
+  return <Modal open title={canEdit ? '核对人事安排后重新提交' : kind === 'resign' ? '离职安排' : '人事申请生效情况'} onCancel={() => { if (!busy) onClose() }}
+    footer={canEdit ? <Button type="primary" loading={busy} onClick={() => void resubmit()}>重新提交审批</Button> : null}>
     {!error && !value && <Spin />}
     {error && <Alert type="warning" showIcon message={error} />}
-    {value && (rejected ? <Form form={form} layout="vertical" disabled={busy} initialValues={{
+    {value && intent === 'resubmit' && !canEdit && <Alert type="info" showIcon message={value.resubmit_message || '这份申请当前只能查看。'} />}
+    {value && (canEdit ? <Form form={form} layout="vertical" disabled={busy} initialValues={{
       personnel_date: typeof value.form.effective_date === 'string' && value.form.effective_date !== '***' ? value.form.effective_date : undefined,
       personnel_department: typeof value.form.department_id === 'number' ? value.form.department_id : undefined,
       personnel_position: typeof value.form.position_id === 'number' ? value.form.position_id : undefined,

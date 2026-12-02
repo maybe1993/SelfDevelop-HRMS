@@ -60,8 +60,8 @@ it('员工没有填最后计薪日期时要求补填，不用工作日期代替'
 })
 
 it.each([{ form: { effective_date: '2026-12-20', note: '旧离职单' }, work: '' }, { form: { last_work_date: '2026-12-20', note: '旧离职单' }, work: '2026-12-20' }])('旧离职单重提必须补明确双日期，不猜最后计薪日期：$work', async ({ form, work }) => {
-  vi.mocked(portalApi.requestDetail).mockResolvedValue(request({ status: 'rejected', form, personnel_effect: null }))
-  const saved = vi.fn(); render(wrap(<PersonnelRequestResult id={81} onClose={() => {}} onSaved={saved} />))
+  vi.mocked(portalApi.requestDetail).mockResolvedValue(request({ status: 'rejected', can_resubmit: true, form, personnel_effect: null }))
+  const saved = vi.fn(); render(wrap(<PersonnelRequestResult id={81} kind="resign" intent="resubmit" onClose={() => {}} onSaved={saved} />))
   expect(await screen.findByLabelText('最后工作日期')).toHaveValue(work)
   expect(screen.getByLabelText('最后计薪日期')).toHaveValue('')
   fireEvent.click(screen.getByRole('button', { name: '重新提交审批' })); await screen.findByText('请填写最后计薪日期')
@@ -82,11 +82,71 @@ it('员工从我的申请打开待批离职单，回看分别填写的未来日�
   expect(screen.getByText(/工资按员工原工资方案算到最后计薪日当天。最后计薪日的次日，原账号停用，工资明细由 HR 提供/)).toBeInTheDocument(); expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
 })
 
+it.each([true, false])('员工查看已驳回的离职安排始终只读，原单允许重提为 %s', async allowed => {
+  vi.mocked(portalApi.requestDetail).mockResolvedValue(request({ status: 'rejected', can_resubmit: allowed, personnel_effect: null }))
+  vi.spyOn(portalApi, 'myRequestsPage').mockResolvedValue({ total: 1, page: 1, page_size: 50,
+    items: [{ instance_id: 81, business_type: 'resign', title: '核对离职安排', status: 'rejected', can_resubmit: allowed, submitted_at: null }] })
+  render(wrap(<PortalPage user={who()} />))
+  fireEvent.click(await screen.findByRole('tab', { name: '我的申请' }))
+  fireEvent.click(await screen.findByRole('button', { name: '查看离职安排' }))
+  await screen.findByText('最后工作日期：2026-12-20')
+  expect(screen.getByText('最后计薪日期：2026-12-31')).toBeInTheDocument()
+  expect(screen.queryByLabelText('最后计薪日期')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '重新提交审批' })).not.toBeInTheDocument()
+  expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
+})
+
+it.each([
+  { kind: 'regular' as const, status: 'rejected', allowed: undefined },
+  { kind: 'transfer' as const, status: 'rejected', allowed: false },
+  { kind: 'resign' as const, status: 'approved', allowed: true },
+])('列表还能重提时，打开申请后按最新办理情况核对 $kind', async ({ kind, status, allowed }) => {
+  const reason = '这份申请的办理情况已更新，请查看原申请。'
+  vi.mocked(portalApi.requestDetail).mockResolvedValue(request({ business_type: kind, status, can_resubmit: allowed, resubmit_message: reason, personnel_effect: null }))
+  vi.spyOn(portalApi, 'myRequestsPage').mockResolvedValue({ total: 1, page: 1, page_size: 50,
+    items: [{ instance_id: 81, business_type: kind, title: '已退回的人事安排', status: 'rejected', can_resubmit: true, submitted_at: null }] })
+  render(wrap(<PortalPage user={who()} />))
+  fireEvent.click(await screen.findByRole('tab', { name: '我的申请' }))
+  fireEvent.click(await screen.findByRole('button', { name: '重新提交' }))
+  await screen.findByText(reason)
+  expect(screen.queryByLabelText('说明')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '重新提交审批' })).not.toBeInTheDocument()
+  expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
+})
+
+it.each([{ instance_id: 82, business_type: 'resign' }, { instance_id: 81, business_type: 'regular' }])(
+  '申请编号或类型与选中单据不符时，不显示日期或提交按钮 %#', async mismatch => {
+    vi.mocked(portalApi.requestDetail).mockResolvedValue(request({ ...mismatch, status: 'rejected', can_resubmit: true }))
+    render(wrap(<PersonnelRequestResult id={81} kind="resign" intent="resubmit" onClose={vi.fn()} onSaved={vi.fn()} />))
+    await screen.findByText('暂时无法核对这份人事申请，请关闭后重新打开。')
+    expect(screen.queryByText(/2026-12-20/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('最后工作日期')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '重新提交审批' })).not.toBeInTheDocument()
+    expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
+  })
+
+it.each(['regular', 'transfer'] as const)('员工从原单修改生效日期后重新提交 %s', async kind => {
+  vi.mocked(portalApi.requestDetail).mockResolvedValue(request({ business_type: kind, status: 'rejected', can_resubmit: true,
+    form: { effective_date: '2026-12-20', department_id: 5, note: '原申请说明' }, personnel_effect: null }))
+  vi.spyOn(portalApi, 'myRequestsPage').mockResolvedValue({ total: 1, page: 1, page_size: 50,
+    items: [{ instance_id: 81, business_type: kind, title: '本人原申请', status: 'rejected', can_resubmit: true, submitted_at: null }] })
+  vi.spyOn(portalApi, 'personnelOptions').mockResolvedValue({ departments: [{ id: 5, name: '目标部门' }], positions: [] })
+  render(wrap(<PortalPage user={who()} />))
+  fireEvent.click(await screen.findByRole('tab', { name: '我的申请' }))
+  fireEvent.click(await screen.findByRole('button', { name: '重新提交' }))
+  expect(await screen.findByLabelText('生效日期')).toHaveValue('2026-12-20')
+  fill('生效日期', '2026-12-25')
+  fireEvent.click(await screen.findByRole('button', { name: '重新提交审批' }))
+  await waitFor(() => expect(portalApi.resubmitRequest).toHaveBeenCalledWith(81, {
+    effective_date: '2026-12-25', note: '原申请说明', ...(kind === 'transfer' ? { department_id: 5, position_id: null } : {}),
+  }))
+})
+
 it('本人办理记录缺最后计薪日期时明确显示未记录，不回落到其他日期', async () => {
   vi.mocked(portalApi.requestDetail).mockResolvedValue(request({ form: { effective_date: '2026-12-20' }, personnel_effect: {
     status: 'needs_review', effective_date: '2026-12-20', last_work_date: '2026-12-20', last_pay_date: null, message: '旧日期资料需要HR核对。',
   } }))
-  render(wrap(<PersonnelRequestResult id={81} onClose={() => {}} onSaved={() => {}} />))
+  render(wrap(<PersonnelRequestResult id={81} kind="resign" intent="view" onClose={() => {}} onSaved={() => {}} />))
   await screen.findByText('最后计薪日期：未记录，请由HR核对')
   expect(screen.getByText('最后工作日期：2026-12-20')).toBeInTheDocument(); expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
 })
