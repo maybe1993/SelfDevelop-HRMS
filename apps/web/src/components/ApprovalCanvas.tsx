@@ -75,6 +75,7 @@ export function ApprovalCanvas<T extends CanvasStep>({ nodes, typeName, describe
   const detached = nodes.filter(step => !visited.has(step.id))
   return <section className="approval-canvas" aria-label="审批流程画布">
     <div className="flow-bar"><strong>审批流程</strong>
+      {!access.can() && <span className="flow-note">仅供查看审批步骤</span>}
       <div aria-label="画布大小">
         <button type="button" disabled={zoom <= 50} aria-label="缩小画布" onClick={() => setZoom(zoom - 25)}>−</button>
         <button type="button" title="恢复原大小" onClick={() => setZoom(100)}>{zoom}%</button>
