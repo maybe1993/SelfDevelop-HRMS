@@ -6,6 +6,7 @@ from app.models.approval import FlowTemplate, FlowTemplateVersion, FlowNodeInsta
 from app.models.system import Department, Employee, User
 from tests.rbac_client import patch_role
 from tests.test_approval_completion import completion
+from tests.test_approval_field_visibility import approval_state, historical_request, protected_workflow
 from tests.test_canvas_approval_rework import apply, check_held, flow, pending, step, vote
 from tests.test_hs01_scope import sample
 from tests.test_hs02_sessions import accounts
@@ -222,3 +223,17 @@ async def test_only_one_employees_requests_are_listed_for_a_self_scope_manager(t
     task = (await pending(s,iid))["部门",None]
     assert (await admin_action(s, iid, task, "approve", client=reader)).status_code == 404
     await check_held(s,iid)
+
+@pytest.mark.asyncio
+async def test_malformed_original_has_no_manager_actions_even_with_all_display_permissions(approval_state):
+    s = approval_state
+    iid, nid = await historical_request(s, "salary_adjust", "缺少原填写内容")
+    before = await protected_workflow(s, iid)
+    view = await s.a.get(f"{BASE}/{iid}")
+    assert view.status_code == 200
+    data = view.json()
+    assert data["form"] == {} and not data["pending_nodes"][0]["allowed_actions"]
+    for action in ("approve", "reject", "return"):
+        res = await s.a.post(f"{BASE}/{iid}/tasks/{nid}/act", json={"action":action,"reason":"核对原单"})
+        assert res.status_code == 404 and "核对原单" in res.text
+    assert await protected_workflow(s, iid) == before

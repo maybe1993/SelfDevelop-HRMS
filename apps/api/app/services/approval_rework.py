@@ -52,7 +52,11 @@ def save_routes(inst, routes):
 
 async def return_to_previous(db, inst, node, group, definition, actor_id, *, force_previous=False, force_applicant=False):
     """第一次人工审批或明确退发起人时交还员工，其余直接退给上一步。"""
-    step = next(step for step in definition["nodes"] if (step.get("id") or step.get("key")) == node.node_key)
+    from app.api.deps import NotFound
+    step = next((step for step in (definition or {}).get("nodes", []) if isinstance(step, dict)
+                 and (step.get("id") or step.get("key")) == node.node_key), None)
+    if not step:
+        raise NotFound("找不到本步骤对应的原审批设置，请联系审批管理员核对。")
     previous = []
     is_canvas = canvas.is_canvas_definition(definition)
     if not force_applicant and (force_previous or step.get("reject_strategy", inst.reject_strategy) == "to_previous"):
