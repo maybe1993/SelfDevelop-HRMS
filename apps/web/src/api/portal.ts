@@ -1,3 +1,4 @@
+import type { StepFieldAccess } from '../utils/approval-step-fields'
 import type { LeaveProof } from './leave-proofs'
 import type { CoveragePart, CoverageLine } from './insurance'
 /**
@@ -50,7 +51,13 @@ export interface MyRequest {
   submitted_at: string | null
 }
 
+export type TodoAction = 'approve' | 'reject' | 'reject_to_applicant'
+export type FieldChanges = Record<string, string | number | boolean | null>
 export interface TodoItemW16 {
+  field_access?: StepFieldAccess
+  node_type?: string
+  reject_strategy?: string
+  field_options?: Record<string, Array<{ value: string | number; label: string }>>
   proof?: LeaveProof | null
   can_act?: boolean
   content_hidden?: boolean
@@ -221,7 +228,7 @@ export const portalApi = {
     }>(`/v1/my/requests/${instanceId}`),
 
   todo: () => api.get<TodoItem[]>('/v1/my/todo'),
-  actTodo: (nodeId: number, body: { action: 'approve' | 'reject'; comment?: string }) =>
+  actTodo: (nodeId: number, body: { action: TodoAction; comment?: string; field_updates?: FieldChanges }) =>
     api.post<{ instance_id: number; status: string; message: string }>(
       `/v1/my/todo/${nodeId}/act`,
       body,

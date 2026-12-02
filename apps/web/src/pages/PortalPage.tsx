@@ -32,7 +32,7 @@ import {
   Alert, App, Button, Card, DatePicker, Descriptions, Form, Input, InputNumber,
   Modal, Select, Space, Spin, Statistic, Table, Tabs, Tag, Tooltip, Typography,
 } from 'antd'
-import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { newRequestId } from '../utils/request-id'
@@ -56,6 +56,7 @@ import { RoleAccessProvider, useRoleConfirm } from '../components/RoleAccess'
 import { PersonnelRequestResult } from '../components/PersonnelRequestResult'
 import { PersonnelRequestFields } from '../components/PersonnelRequestFields'
 import { ResignationDateFields } from '../components/ResignationDateFields'
+import { ApprovalTaskActions } from '../components/ApprovalTaskActions'
 import { ApprovalContent } from '../components/ApprovalContent'
 import type { CurrentUser } from '../api/client'
 
@@ -175,9 +176,6 @@ function PortalContent() {
   const [period, setPeriod] = useState(dayjs().format('YYYY-MM'))
   const [att, setAtt] = useState<MyAttendanceSummary | null>(null)
   const [todos, setTodos] = useState<TodoItem[]>([])
-  const latestTodos = useRef(todos); latestTodos.current = todos
-  const alive = useRef(true)
-  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const [requests, setRequests] = useState<MyRequest[]>([])
   const [requestPage, setRequestPage] = useState(1)
   const [requestTotal, setRequestTotal] = useState(0)
@@ -451,43 +449,6 @@ function PortalContent() {
     }
   }
 
-  const actTodo = (nodeId: number, action: 'approve' | 'reject') => {
-    if (latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
-    let comment = ''
-    confirmations.confirm({
-      title: action === 'approve' ? '通过该申请？' : '驳回该申请？',
-      content: (
-        <Input.TextArea
-          rows={2}
-          placeholder={action === 'reject' ? '驳回原因（建议填写）' : '审批意见（可选）'}
-          onChange={(e) => {
-            comment = e.target.value
-          }}
-          style={{ marginTop: 8 }}
-        />
-      ),
-      okText: action === 'approve' ? '通过' : '驳回',
-      okButtonProps: { danger: action === 'reject' },
-      onOk: async () => {
-        if (!alive.current || latestTodos.current.find(row => row.node_id === nodeId)?.can_act !== true) return
-        setBusy(true)
-        try {
-          const res = await portalApi.actTodo(nodeId, {
-            action,
-            comment: comment || undefined,
-          })
-          if (!alive.current) return
-          toast.success(res.message)
-          await load()
-        } catch (e) {
-          if (alive.current) toast.error(e instanceof Error ? e.message : '操作失败')
-        } finally {
-          if (alive.current) setBusy(false)
-        }
-      },
-    })
-  }
-
   const openSlip = async (detailId: number) => {
     try {
       const d = await payrollApi.myPayslipDetail(detailId)
@@ -530,12 +491,7 @@ function PortalContent() {
     {
       title: '操作', width: 130,
       render: (_, t) => t.can_act === true ? (
-        <Space size={4}>
-          <Button size="small" type="primary" icon={<CheckOutlined />}
-                  onClick={() => actTodo(t.node_id, 'approve')}>通过</Button>
-          <Button size="small" danger icon={<CloseOutlined />}
-                  onClick={() => actTodo(t.node_id, 'reject')}>驳回</Button>
-        </Space>
+        <ApprovalTaskActions item={t} saved={() => void load()}/>
       ) : <Text type="secondary">{t.business_type === 'si_change' ? '旧参保申请仅供查阅' : '需核对查看权限'}</Text>,
     },
   ]
