@@ -1,0 +1,62 @@
+{
+  "status": "PASS",
+  "scope": "PERMISSION_SCOPED_ROSTER_XLSX",
+  "candidate": "roster-61d07584-api",
+  "image": "sha256:82bc728e1bc9298162c1366682f0508898e2b008ba2f2c32d08b6d8dc0de9c34",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    14,
+    14
+  ],
+  "files": [
+    "test_roster_export.py",
+    "test_contract_directory_read_real_role.py",
+    "test_contract_staff_options.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 948,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "61d07584427f5fe933211ba2e9a5de1f01a8aa0b",
+  "log_sha256": "a811335157ce9db02336190990a8a78cd28938e0648f801c28fa68df286779aa"
+}
