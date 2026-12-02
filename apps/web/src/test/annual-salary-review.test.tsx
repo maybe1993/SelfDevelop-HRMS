@@ -116,7 +116,7 @@ it.each([false, true])('逐人发放显示姓名工号和工资月份，回读�
   const second = () => within(screen.getByRole('row', { name: /合成人员22/ }))
   fireEvent.click(first().getByRole('button', { name: '发放此人工资条' }))
   const confirmation = await openIssueConfirmation()
-  expect(confirmation.getByText(/只向合成人员21（S21）发放 2026-12/)).toBeVisible()
+  await waitFor(() => expect(confirmation.getByText(/只向合成人员21（S21）发放 2026-12/)).toBeVisible())
   expect(post).not.toHaveBeenCalled()
   fireEvent.click(confirmation.getByRole('button', { name: '确认发放' }))
   await screen.findByText(already ? '这张工资条此前已经发放。' : '已向选定员工发放工资条。')
