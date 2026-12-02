@@ -1,6 +1,6 @@
 """旧参保单只作历史查阅，员工及原审批人都不能再办理。"""
 import pytest
-from tests.test_approval_field_visibility import approval_state, old_insurance_request, protected_workflow  # noqa: F401
+from tests.test_approval_field_visibility import approval_state, historical_request, protected_workflow  # noqa: F401
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
 
@@ -8,7 +8,8 @@ from tests.test_insurance_piecework_visibility import role_login
 @pytest.mark.asyncio
 async def test_legacy_insurance_application_is_readable_without_any_remaining_write_actions(approval_state):
     s=approval_state
-    iid,nid=await old_insurance_request(s)
+    iid,nid=await historical_request(s, 'si_change', {
+        'title': '历史参保核对', 'declared_base': '5000', 'note': '合成参保核对'})
     original=await protected_workflow(s,iid)
     me=await s.a.get(f'/api/v1/my/requests/{iid}')
     assert me.status_code==200 and me.json()['form']['declared_base']=='5000'
