@@ -1,0 +1,319 @@
+{
+  "status": "PASS",
+  "source_revision": "0586bfa8956851953735c4e076beac9da8ad11fc",
+  "image": "sha256:9fb410cf7c104f24a7643f6604a80aeef273388a9844aad50df5bbebb0ecafa7",
+  "source_files": 921,
+  "sources_before_and_after_match": true,
+  "selected_cases": [
+    "test_normal_role_attendance_personnel_followup.py"
+  ],
+  "extra_test_sha256": "3e4bc33482739b40b3f85788364316c2252d6bd93b3094a964b11210ffd75181",
+  "test_revision": "74d5f91593af73ca02459d6522ae15fb8c7fc7a3",
+  "modes": {
+    "development": {
+      "passed": 3,
+      "failed_cases": [],
+      "operations": [
+        {
+          "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_and_employee_read_actual_time_off_credit",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/attendance/leave-quotas/{quota_id}/overtime-credits",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/attendance/leaves/options",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/my/comp-leave-types",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/my/leave-types",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/users",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/users/{user_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[apply]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/my/requests/{instance_id}",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/personnel-effects/{effect_id}/apply",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/requests",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/todo/{node_id}/act",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[cancel]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/my/requests/{instance_id}",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/personnel-effects/{effect_id}/cancel",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/requests",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/todo/{node_id}/act",
+              "role"
+            ]
+          ]
+        }
+      ]
+    },
+    "production": {
+      "passed": 3,
+      "failed_cases": [],
+      "operations": [
+        {
+          "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_and_employee_read_actual_time_off_credit",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/attendance/leave-quotas/{quota_id}/overtime-credits",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/attendance/leaves/options",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/my/comp-leave-types",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/my/leave-types",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/users",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/users/{user_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[apply]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/my/requests/{instance_id}",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/personnel-effects/{effect_id}/apply",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/requests",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/todo/{node_id}/act",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_normal_role_attendance_personnel_followup.py::test_hr_handles_approved_transfer[cancel]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/my/requests/{instance_id}",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/personnel-effects/{effect_id}/cancel",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/requests",
+              "role"
+            ],
+            [
+              "POST",
+              "/api/v1/my/todo/{node_id}/act",
+              "role"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "c1c71185036fa608ad7703a1992cc5cf81c1c7a2c161afcae33e7b3f79348491"
+}
