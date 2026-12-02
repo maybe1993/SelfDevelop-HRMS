@@ -1,0 +1,6 @@
+{
+  "status": "QUEUED",
+  "wait_for_targeted": true,
+  "wait_for_old_full": "single-slip-a541d735-web-r3",
+  "source_revision": "05346ca8"
+}

@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "SAFARI_0075_WEB",
+  "candidate": "demo-irregular-05346ca8-20261202-r1-web",
+  "completed_files": {
+    "src/test/attendance-records-pagination.test.tsx": 29,
+    "src/test/shift-import-permission.test.tsx": 23,
+    "src/test/annual-salary-review.test.tsx": 15,
+    "src/test/payroll-attendance-periods.test.tsx": 6,
+    "src/test/attendance-access.test.tsx": 26,
+    "src/test/payroll-payslip-issue.test.tsx": 9,
+    "src/test/payroll-display.test.tsx": 2,
+    "src/test/attendance-access-current-user.test.tsx": 8
+  },
+  "total_tests": 118,
+  "builder_image": "sha256:a3de38196d5eb8240fca2f2cec63e4bed026a9ac8e6d8c30b22d0d1b1feee95f",
+  "runtime_image": "sha256:51082c541c270d1fa2ea1215db68a2f6b2c1fb5fedc475f26f01577e136b54bb",
+  "assets": {
+    "assets/antd-6QbPy4I4.js": "7c831f0a1b6e2119b613de8ab4f776ebfd1d789d7951927e1684047d2906be14",
+    "assets/index-CmFHLEcu.js": "bee6723d4d8befb60690d42cf056986fd9af35ecfbc40d16faa5eb1f2bab06d9",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "69dfa8ca801272ac529617e066b0fcf390b745b788f38556f6631bcc73c85148"
+  },
+  "source_files": 866,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
