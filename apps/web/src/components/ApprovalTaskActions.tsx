@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Alert, App, Button, Checkbox, Form, Input, InputNumber, Modal, Select, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Radio, Form, Input, InputNumber, Modal, Select, Space, Tag, Typography } from 'antd'
 import { portalApi, type FieldChanges, type TodoAction, type TodoItem } from '../api/portal'
 import { ApprovalFieldValue, approvalFieldLabel } from './ApprovalContent'
 import { useCurrentPage } from '../utils/use-current-page'
@@ -26,9 +26,10 @@ function canEdit(item: TodoItem, key: string) {
 function EditValue({ item, field, value, change }: { item: TodoItem; field: string; value: unknown; change: (v: FieldChanges[string]) => void }) {
   const label = approvalFieldLabel(field,0)
   const options = fieldOptions(item, field)
-  if (options) return <Select aria-label={label} options={options} value={value as string | number | undefined}
+  if (options?.length) return <Select aria-label={label} options={options} value={value as string | number | undefined}
     onChange={change} showSearch optionFilterProp="label" placeholder="请选择" />
-  if (boolFields.has(field)) return <Checkbox aria-label={label} checked={value === true} onChange={e => change(e.target.checked)}>是</Checkbox>
+  if (boolFields.has(field)) return <Radio.Group aria-label={label} value={typeof value === 'boolean' ? value : undefined}
+    onChange={e => change(e.target.value)}><Radio value={true}>是</Radio><Radio value={false}>否</Radio></Radio.Group>
   if (intFields.has(field)) return <InputNumber aria-label={label} precision={0} value={value == null ? null : Number(value)}
     onChange={change} />
   if (decimalFields.has(field)) return <InputNumber stringMode aria-label={label} value={value == null ? null : String(value)} onChange={change}/>
