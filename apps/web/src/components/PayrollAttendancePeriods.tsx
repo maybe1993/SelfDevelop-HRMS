@@ -114,13 +114,13 @@ export function PayrollAttendancePeriods({ canRead, canWrite }: { canRead: boole
       {!validMonth(month) && <Typography.Text>请先选择工资月份。</Typography.Text>}
       {validMonth(month) && canWrite && <>
         <Typography.Text>请选择员工，填写一个完整考勤周期的起止日期。工资锁定前可重新指定。</Typography.Text>
-        <EditPeriods key={month} month={month} onSaved={count => {
+        <EditPeriods key={`edit-${month}`} month={month} onSaved={count => {
           setConfirmation('已为 ' + count + ' 名员工保存 ' + month + ' 的考勤周期。')
           setRefresh(n => n + 1)
         }} />
       </>}
       {confirmation && <Alert type="success" showIcon message={confirmation} />}
-      {validMonth(month) && canRead && <SavedPeriods key={month} month={month} refresh={refresh} />}
+      {validMonth(month) && canRead && <SavedPeriods key={`saved-${month}`} month={month} refresh={refresh} />}
     </Space>
   </Card>
 }
