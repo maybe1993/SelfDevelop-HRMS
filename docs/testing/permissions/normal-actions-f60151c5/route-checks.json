@@ -1,17 +1,21 @@
 {
-  "app_revision": "f60151c58d",
+  "app_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
   "source_route_count": 332,
   "earlier_count": 325,
   "old_routes_still_present": 325,
   "known_new_routes": 7,
   "all_status_counts": {
-    "CONFIGURED_ROLE_TESTED": 116,
-    "EARLIER_VERSION_TESTED": 158,
-    "PENDING": 58
+    "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED": 6,
+    "CONFIGURED_ROLE_TESTED": 171,
+    "EARLIER_VERSION_TESTED": 139,
+    "SIGNED_DEVICE_TESTED": 1,
+    "SUPER_ADMIN_TESTED": 15
   },
   "previously_open_165": {
-    "CONFIGURED_ROLE_TESTED": 107,
-    "PENDING": 58
+    "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED": 2,
+    "CONFIGURED_ROLE_TESTED": 153,
+    "SIGNED_DEVICE_TESTED": 1,
+    "SUPER_ADMIN_TESTED": 9
   },
   "rows": [
     {
@@ -52,6 +56,11 @@
           "group": "attendance",
           "actor": "role",
           "case": "clear"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs01_extension.py::test_all_allowed_bulk_writes_and_import_retry"
         }
       ]
     },
@@ -461,9 +470,15 @@
       "method": "GET",
       "path": "/api/v1/attendance/settings/capabilities",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
       "old_sample": "test_attendance_catalog_warning_read_roles.py::test_portal_can_read_common_attendance_guidance_without_manager_access",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_preview.py::test_merge_break_leave_cancel_and_no_writes"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -677,9 +692,25 @@
       "method": "GET",
       "path": "/api/v1/auth/me",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
       "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -693,9 +724,15 @@
       "method": "GET",
       "path": "/api/v1/employees",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_personnel_field_visibility.py::test_new_role_hides_personnel_and_basic_dates_without_changing_records",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -791,9 +828,15 @@
       "method": "GET",
       "path": "/api/v1/hr/contracts",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_contract_directory_read_real_role.py::test_actual_contracts_and_directories_follow_existing_function_and_scope",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -807,9 +850,20 @@
       "method": "GET",
       "path": "/api/v1/hr/contracts/{contract_id}/history",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -839,9 +893,15 @@
       "method": "GET",
       "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": "test_annual_payment_plans.py::test_function_amount_and_self_scope_are_separate",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_payment_plans.py::test_custom_months_keep_history_and_reject_old_forms"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -855,9 +915,20 @@
       "method": "GET",
       "path": "/api/v1/hr/employees/{employee_id}/salary-profiles",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": "test_salary_profile_history.py::test_history_masks_all_amounts_and_does_not_merge_approval_permission",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_salary_profile_history.py::test_new_version_keeps_old_values_and_rejects_stale_or_missing_token"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -903,17 +974,29 @@
       "method": "GET",
       "path": "/api/v1/insurance/enrollments",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write"
+        }
+      ]
     },
     {
       "method": "GET",
       "path": "/api/v1/insurance/monthly-changes",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_insurance_monthly_admin.py::test_role_controls_staff_scope_and_who_can_read_or_change_bases",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_insurance_monthly_admin.py::test_old_interval_and_monthly_change_each_keep_their_dates"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -943,9 +1026,15 @@
       "method": "GET",
       "path": "/api/v1/my/attendance/summary",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
       "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_outing_punch_overlap.py::test_real_daily_full_overlap_leave_and_no_business_writes"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1067,9 +1156,20 @@
       "method": "GET",
       "path": "/api/v1/my/todo",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_request_names.py::test_normal_resubmission_captures_new_selected_plan_name"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs01_extension.py::test_positive_write_and_assigned_todo_remain_available"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1099,17 +1199,34 @@
       "method": "GET",
       "path": "/api/v1/payroll/annual-balances/{employee_id}",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": "test_annual_balances_api.py::test_hidden_readonly_scope_and_locked_month_protect_balances",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once"
+        }
+      ]
     },
     {
       "method": "GET",
       "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": "test_annual_recoveries_api.py::test_readonly_hidden_no_function_and_self_scope_use_configured_roles",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recoveries_api.py::test_register_actual_receivable_receive_partial_and_keep_original_wages"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1155,17 +1272,34 @@
       "method": "GET",
       "path": "/api/v1/payroll/piecework/my",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_piecework.py::test_real_two_users_review_replay_and_history"
+        }
+      ]
     },
     {
       "method": "GET",
       "path": "/api/v1/payroll/piecework/sheets",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_piecework.py::test_actual_payroll_missing_pending_rejected_and_approved"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_piecework.py::test_real_two_users_review_replay_and_history"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1179,9 +1313,15 @@
       "method": "GET",
       "path": "/api/v1/payroll/piecework/versions/{version_id}",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_piecework.py::test_real_two_users_review_replay_and_history"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1323,17 +1463,59 @@
       "method": "GET",
       "path": "/api/v1/rbac/roles",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_training_write_access.py::test_portal_enrollment_uses_own_employee_and_does_not_grant_management_write"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_training_write_access.py::test_training_writer_scope_and_result_access_remain_separate_from_read"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_batch_accounts_receive_only_selected_roles_and_preserve_existing"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_combined_role_save_is_atomic"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        }
+      ]
     },
     {
       "method": "GET",
       "path": "/api/v1/rbac/users",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
       "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        }
+      ]
     },
     {
       "method": "GET",
@@ -1410,6 +1592,11 @@
           "group": "attendance",
           "actor": "role",
           "case": "cancel_leave"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs01_extension.py::test_positive_write_and_assigned_todo_remain_available"
         }
       ]
     },
@@ -1439,17 +1626,64 @@
       "method": "PATCH",
       "path": "/api/v1/rbac/roles/{role_id}",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_training_write_access.py::test_portal_enrollment_uses_own_employee_and_does_not_grant_management_write"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_training_write_access.py::test_training_writer_scope_and_result_access_remain_separate_from_read"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_combined_role_save_is_atomic"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "rename_portal_role"
+        }
+      ]
     },
     {
       "method": "PATCH",
       "path": "/api/v1/rbac/users/{user_id}",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "save_staff_account"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1462,6 +1696,31 @@
           "group": "attendance",
           "actor": "role",
           "case": "calculate"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_outing_punch_overlap.py::test_real_daily_full_overlap_leave_and_no_business_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_real_raw77_effective60_pending_union_and_equal_no_writes"
         }
       ]
     },
@@ -1501,6 +1760,11 @@
       "old_sample": null,
       "current_proofs": [
         {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_exempt_full_preview.py::test_real_approved_leave_full_and_unselected_deduction_no_writes"
+        },
+        {
           "group": "management",
           "actor": "role",
           "case": "exempt_review_create"
@@ -1511,9 +1775,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/exempt-review-versions/full-preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_exempt_full_preview.py::test_real_approved_leave_full_and_unselected_deduction_no_writes"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "exempt_preview"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1533,17 +1808,39 @@
       "method": "POST",
       "path": "/api/v1/attendance/import/precheck",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "check_punch_import"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/attendance/import/punches",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_browser_punch_import_commit_boundary.py::test_browser_import_partial_error_and_retry_keep_original_counts"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs01_extension.py::test_all_allowed_bulk_writes_and_import_retry"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "import_punch_records"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1637,6 +1934,11 @@
       "old_sample": null,
       "current_proofs": [
         {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_outing_punch_overlap.py::test_real_daily_full_overlap_leave_and_no_business_writes"
+        },
+        {
           "group": "management",
           "actor": "role",
           "case": "outing_create"
@@ -1647,9 +1949,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/outing-execution/punch-overlap-preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_outing_punch_overlap.py::test_real_daily_full_overlap_leave_and_no_business_writes"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "punch_overlap"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1658,6 +1971,11 @@
       "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_outing_punch_overlap.py::test_real_daily_full_overlap_leave_and_no_business_writes"
+        },
         {
           "group": "management",
           "actor": "role",
@@ -1669,9 +1987,15 @@
       "method": "POST",
       "path": "/api/v1/attendance/overtime-records/{record_id}/cancel",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "cancel_overtime"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1721,9 +2045,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/public-outing-records/{record_id}/cancel",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_preview.py::test_merge_break_leave_cancel_and_no_writes"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "cancel_outing"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1743,33 +2078,77 @@
       "method": "POST",
       "path": "/api/v1/attendance/public-outing-rule-versions/minute-trial",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_minute_trial.py::test_merge_then_leave_then_daily_trial_and_no_writes"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "outing_statistical_minutes"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/attendance/public-outing-rule-versions/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_minute_trial.py::test_merge_then_leave_then_daily_trial_and_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_version_preview.py::test_selected_version_raw_coverage_leave_and_no_writes"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "outing_version_preview"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/attendance/public-outing-rule-versions/trip-preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_business_trip_preview.py::test_continuous_merge_leave_and_no_business_writes"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "trip_preview"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/attendance/punch-records/{record_id}/revoke-makeup",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "cancel_makeup"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1782,6 +2161,11 @@
           "group": "attendance",
           "actor": "role",
           "case": "version_create"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_rule_versions.py::test_versions_are_frozen_and_date_specific"
         }
       ]
     },
@@ -1789,9 +2173,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/rule-versions/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_rule_versions.py::test_versions_are_frozen_and_date_specific"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "overtime_rule_for_worker"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1818,6 +2213,16 @@
           "group": "attendance",
           "actor": "role",
           "case": "assign"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs01_extension.py::test_all_allowed_bulk_writes_and_import_retry"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_schedule_calendar.py::test_preview_save_no_enable_and_existing_conflict"
         }
       ]
     },
@@ -1857,6 +2262,11 @@
       "old_sample": null,
       "current_proofs": [
         {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_schedule_calendar.py::test_preview_save_no_enable_and_existing_conflict"
+        },
+        {
           "group": "management",
           "actor": "role",
           "case": "calendar_create"
@@ -1867,9 +2277,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/settings/calendar-restriction-versions/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_schedule_calendar.py::test_preview_save_no_enable_and_existing_conflict"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "calendar_preview"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1878,6 +2299,11 @@
       "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_schedule_calendar.py::test_preview_save_no_enable_and_existing_conflict"
+        },
         {
           "group": "management",
           "actor": "role",
@@ -1952,6 +2378,11 @@
           "group": "attendance",
           "actor": "role",
           "case": "day_save"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_day_policies.py::test_draft_support_dates_and_conflict"
         }
       ]
     },
@@ -1959,9 +2390,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/settings/day-policies/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_day_policies.py::test_draft_support_dates_and_conflict"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "day_rule_preview"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -1979,6 +2421,11 @@
           "group": "attendance",
           "actor": "role",
           "case": "day_stop"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_day_policies.py::test_draft_support_dates_and_conflict"
         }
       ]
     },
@@ -2098,9 +2545,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/settings/overtime-cap-preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_real_raw77_effective60_pending_union_and_equal_no_writes"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "overtime_cap_check"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2113,6 +2571,11 @@
           "group": "attendance",
           "actor": "role",
           "case": "cap_create"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
         }
       ]
     },
@@ -2120,9 +2583,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/settings/overtime-cap-versions/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "overtime_cap_plan"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2135,6 +2609,11 @@
           "group": "attendance",
           "actor": "role",
           "case": "cap_enable"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
         }
       ]
     },
@@ -2142,9 +2621,20 @@
       "method": "POST",
       "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "overtime_cap_version"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2164,9 +2654,15 @@
       "method": "POST",
       "path": "/api/v1/attendance/settings/period-locks/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "period_lock_preview"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2256,9 +2752,30 @@
       "method": "POST",
       "path": "/api/v1/attendance/settings/public-outing-preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_business_trip_preview.py::test_continuous_merge_leave_and_no_business_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_preview.py::test_merge_break_leave_cancel_and_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_version_preview.py::test_selected_version_raw_coverage_leave_and_no_writes"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "outing_preview"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2362,25 +2879,78 @@
       "method": "POST",
       "path": "/api/v1/auth/change-password",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs02_sessions.py::test_password_change_revokes_both_logins"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "employee_changes_password"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/auth/login",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs02_sessions.py::test_password_change_revokes_both_logins"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_training_write_access.py::test_portal_enrollment_uses_own_employee_and_does_not_grant_management_write"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_training_write_access.py::test_training_writer_scope_and_result_access_remain_separate_from_read"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "login_configured_admin"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/auth/logout",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "logout_configured_admin"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2400,9 +2970,15 @@
       "method": "POST",
       "path": "/api/v1/external/v1/attendance/import/punches",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SIGNED_DEVICE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs03_external.py::test_signed_without_browser_cookie_really_persists"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2439,6 +3015,16 @@
           "group": "attendance",
           "actor": "role",
           "case": "terminate_quota"
+        },
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_approval_flow.py::test_finished_without_approval_releases_but_retains_hold_history[terminate]"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs01_extension.py::test_all_allowed_bulk_writes_and_import_retry"
         }
       ]
     },
@@ -2474,9 +3060,15 @@
       "method": "POST",
       "path": "/api/v1/flow/templates/{template_id}/validate",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "validate_template"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2546,9 +3138,15 @@
       "method": "POST",
       "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_payment_plans.py::test_custom_months_keep_history_and_reject_old_forms"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2618,6 +3216,11 @@
       "old_sample": null,
       "current_proofs": [
         {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_insurance_monthly_admin.py::test_old_interval_and_monthly_change_each_keep_their_dates"
+        },
+        {
           "group": "management",
           "actor": "role",
           "case": "insurance_enrollment_create"
@@ -2628,33 +3231,72 @@
       "method": "POST",
       "path": "/api/v1/insurance/enrollments/{enrollment_id}/close",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_insurance_monthly_admin.py::test_old_interval_and_monthly_change_each_keep_their_dates"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_hs01_extension.py::test_positive_write_and_assigned_todo_remain_available"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "close_insurance_enrollment"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/insurance/monthly-changes",
       "prior_scope": "earlier_route",
-      "status": "EARLIER_VERSION_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": "test_insurance_monthly_admin.py::test_role_controls_staff_scope_and_who_can_read_or_change_bases",
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_insurance_monthly_admin.py::test_old_interval_and_monthly_change_each_keep_their_dates"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/insurance/policies",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "create_insurance_policy"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/insurance/preview",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "preview_insurance_month"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2686,6 +3328,66 @@
       "old_sample": null,
       "current_proofs": [
         {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_approval_flow.py::test_finished_without_approval_releases_but_retains_hold_history[reject]"
+        },
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_approval_flow.py::test_finished_without_approval_releases_but_retains_hold_history[terminate]"
+        },
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_approval_flow.py::test_finished_without_approval_releases_but_retains_hold_history[withdraw]"
+        },
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_request_names.py::test_normal_resubmission_captures_new_selected_plan_name"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_business_trip_preview.py::test_continuous_merge_leave_and_no_business_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_exempt_full_preview.py::test_real_approved_leave_full_and_unselected_deduction_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_outing_punch_overlap.py::test_real_daily_full_overlap_leave_and_no_business_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_real_raw77_effective60_pending_union_and_equal_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_minute_trial.py::test_merge_then_leave_then_daily_trial_and_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_preview.py::test_merge_break_leave_cancel_and_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_version_preview.py::test_selected_version_raw_coverage_leave_and_no_writes"
+        },
+        {
           "group": "inbox-transfer",
           "actor": "role",
           "case": "submit_training_application"
@@ -2696,25 +3398,53 @@
       "method": "POST",
       "path": "/api/v1/my/requests/{instance_id}/resubmit",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_request_names.py::test_normal_resubmission_captures_new_selected_plan_name"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "resubmit"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/my/requests/{instance_id}/urge",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "urge"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/my/requests/{instance_id}/withdraw",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_approval_flow.py::test_finished_without_approval_releases_but_retains_hold_history[withdraw]"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2723,6 +3453,56 @@
       "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_approval_flow.py::test_finished_without_approval_releases_but_retains_hold_history[reject]"
+        },
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_request_names.py::test_normal_resubmission_captures_new_selected_plan_name"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_business_trip_preview.py::test_continuous_merge_leave_and_no_business_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_exempt_full_preview.py::test_real_approved_leave_full_and_unselected_deduction_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_outing_punch_overlap.py::test_real_daily_full_overlap_leave_and_no_business_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_overtime_cap.py::test_real_raw77_effective60_pending_union_and_equal_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_minute_trial.py::test_merge_then_leave_then_daily_trial_and_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_preview.py::test_merge_break_leave_cancel_and_no_writes"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_public_outing_version_preview.py::test_selected_version_raw_coverage_leave_and_no_writes"
+        },
         {
           "group": "inbox-transfer",
           "actor": "role",
@@ -2734,49 +3514,95 @@
       "method": "POST",
       "path": "/api/v1/my/training/catalog/{plan_id}/exam/submit",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "exam_submit"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/my/training/catalog/{plan_id}/self-enroll",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_write_access.py::test_portal_enrollment_uses_own_employee_and_does_not_grant_management_write"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "self_enroll"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/annual-balances/{employee_id}",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recoveries_api.py::test_register_actual_receivable_receive_partial_and_keep_original_wages"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recoveries_api.py::test_register_actual_receivable_receive_partial_and_keep_original_wages"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2790,17 +3616,39 @@
       "method": "POST",
       "path": "/api/v1/payroll/calculate",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_piecework.py::test_actual_payroll_missing_pending_rejected_and_approved"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/details/{detail_id}/adjustments",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "adjust_locked_wages"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2834,17 +3682,39 @@
       "method": "POST",
       "path": "/api/v1/payroll/piecework/batches",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_piecework.py::test_actual_payroll_missing_pending_rejected_and_approved"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_piecework.py::test_real_two_users_review_replay_and_history"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/piecework/versions/{version_id}/review",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_piecework.py::test_actual_payroll_missing_pending_rejected_and_approved"
+        },
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_piecework.py::test_real_two_users_review_replay_and_history"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2906,9 +3776,15 @@
       "method": "POST",
       "path": "/api/v1/payroll/schemes/{scheme_id}/validate",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "validate_salary_scheme"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -2936,81 +3812,186 @@
       "method": "POST",
       "path": "/api/v1/payroll/tasks/{task_id}/lock",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_piecework.py::test_actual_payroll_missing_pending_rejected_and_approved"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "lock_test_wages"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/tax/inputs",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_payroll_tax_access.py::test_valid_policy_and_monthly_input_append_without_overwriting"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/payroll/tax/policies",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_payroll_tax_access.py::test_valid_policy_and_monthly_input_append_without_overwriting"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/rbac/roles",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_batch_accounts_receive_only_selected_roles_and_preserve_existing"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_combined_role_save_is_atomic"
+        },
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "create_portal_role"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/rbac/roles/{role_id}/permissions",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "grant_role_permissions"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/rbac/users",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_new_account_role_changes_and_disabled_role_revoke_real_login"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "create_staff_account"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/rbac/users/match-employees",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "unconfirmed",
+          "case": "tests/test_role_system.py::test_batch_accounts_receive_only_selected_roles_and_preserve_existing"
+        },
+        {
+          "group": "preview",
+          "actor": "role",
+          "case": "match_staff_accounts"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/training/courses",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "create_course"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/training/courses/{course_id}/publish",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "publish_course"
+        }
+      ]
     },
     {
       "method": "POST",
       "path": "/api/v1/training/enrollments/{enrollment_id}/record",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_write_access.py::test_training_writer_scope_and_result_access_remain_separate_from_read"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "record_training_result"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -3058,9 +4039,20 @@
       "method": "POST",
       "path": "/api/v1/training/plans/{plan_id}/enroll",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "role",
+          "case": "tests/test_training_write_access.py::test_training_writer_scope_and_result_access_remain_separate_from_read"
+        },
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "enroll_employee"
+        }
+      ]
     },
     {
       "method": "POST",
@@ -3304,9 +4296,15 @@
       "method": "PUT",
       "path": "/api/v1/hr/contracts/{contract_id}",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        }
+      ]
     },
     {
       "method": "PUT",
@@ -3326,9 +4324,20 @@
       "method": "PUT",
       "path": "/api/v1/hr/employees/{employee_id}/salary-profile",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "SUPER_ADMIN_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "existing",
+          "actor": "super",
+          "case": "tests/test_salary_profile_history.py::test_new_version_keeps_old_values_and_rejects_stale_or_missing_token"
+        }
+      ]
     },
     {
       "method": "PUT",
@@ -3367,9 +4376,15 @@
       "method": "PUT",
       "path": "/api/v1/training/courses/{course_id}",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "update_course"
+        }
+      ]
     },
     {
       "method": "PUT",
@@ -3389,9 +4404,15 @@
       "method": "PUT",
       "path": "/api/v1/training/plans/{plan_id}",
       "prior_scope": "old_165_actions",
-      "status": "PENDING",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
-      "current_proofs": []
+      "current_proofs": [
+        {
+          "group": "staff",
+          "actor": "role",
+          "case": "edit_training_plan"
+        }
+      ]
     },
     {
       "method": "PUT",
