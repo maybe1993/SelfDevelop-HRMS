@@ -56,6 +56,7 @@ export type FieldChanges = Record<string, string | number | boolean | null>
 export interface TodoItemW16 {
   field_access?: StepFieldAccess
   node_type?: string
+  can_reject_to_applicant?: boolean
   reject_strategy?: string
   step_notes?: {node_name: string; note: string; at: string}[]
   proof?: LeaveProof | null

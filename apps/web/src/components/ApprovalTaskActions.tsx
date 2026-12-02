@@ -45,8 +45,8 @@ export function ApprovalTaskActions({item, saved}: {item: TodoItem; saved: () =>
   if (item.can_act !== true) return null
   return <Space size={4} wrap>
     <Button size="small" type="primary" onClick={() => setAction('approve')}>{item.node_type === 'fill' ? '填写资料' : '通过'}</Button>
-    {item.reject_strategy !== 'to_applicant' && <Button size="small" onClick={() => setAction('reject')}>{item.reject_strategy === 'to_previous' ? '退回上一步' : '按流程设置退回'}</Button>}
-    <Button size="small" danger onClick={() => setAction('reject_to_applicant')}>驳回给提交人</Button>
+    {(!item.can_reject_to_applicant || item.reject_strategy !== 'to_applicant') && <Button size="small" onClick={() => setAction('reject')}>{item.reject_strategy === 'to_previous' ? '退回上一步' : '按流程设置退回'}</Button>}
+    {item.can_reject_to_applicant && <Button size="small" danger onClick={() => setAction('reject_to_applicant')}>驳回给提交人</Button>}
     {action && <Decision key={action} item={item} action={action} close={() => setAction(undefined)} saved={saved}/>}
   </Space>
 }

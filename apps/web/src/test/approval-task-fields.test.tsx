@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { portalApi, type TodoItem } from '../api/portal'
 import { ApprovalTaskActions } from '../components/ApprovalTaskActions'
 
-const item: TodoItem = { node_id: 3, instance_id: 2, business_type: 'leave', node_name: '补充资料', node_type: 'fill',
+const item: TodoItem = { node_id: 3, instance_id: 2, business_type: 'leave', node_name: '补充资料', node_type: 'fill', can_reject_to_applicant:true,
   applicant_id: 4, submitted_at: null, can_act: true, form: { start_date: '2026-12-01', days: '1' },
   field_access: { note: { mode:'editable', required:true }, start_date: { mode:'readonly', required:true },
     days: {mode:'readonly',required:false} }, reject_strategy: 'to_previous' }
