@@ -18,6 +18,7 @@ export function RoleAccessProvider({ user, permission, read, writeField, childre
 export function useRoleAccess() {
   const context = useContext(Context)
   return {
+    isAssigned: (permission: string) => context.user?.permissions.includes(permission) === true,
     canView: (code: string, entry: string) => canViewField(context.user, code, entry),
     can: (permission = context.permission) => {
       const field = context.writeField

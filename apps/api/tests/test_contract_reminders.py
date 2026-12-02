@@ -79,7 +79,7 @@ async def test_days_enabled_terminations_and_current_recipients(demo, monkeypatc
     assert (await reader.get(URL)).json() == {'total':0, 'items':[]}
     async with s.factory() as db:
         assert await db.get(ContractReminderEvent, s.cd_contracts[0]) is None
-        assert await db.get(ContractReminderEvent, s.cd_contracts[1]) is not None
+        assert await db.get(ContractReminderEvent, s.cd_contracts[1]) is None
     assert (await s.a.put(URL+'/settings', json={**config,'enabled':False})).status_code == 200
     async with s.factory.begin() as db:
         c=await db.get(Contract,s.cd_contracts[0]);c.terminated=False
@@ -105,6 +105,7 @@ async def test_application_startup_delivers_due_contract_and_skips_expired(demo,
     async with s.factory.begin() as db:
         ended = await db.get(Contract, s.cd_contracts[0])
         ended.end_date = day - timedelta(days=1)
+    await role_login(s, [READ, RECEIVE], {})
     assert (await s.a.put(URL+'/settings', json={'enabled':True, 'advance_days':1})).status_code == 200
 
     async with app.router.lifespan_context(app):
@@ -117,4 +118,6 @@ async def test_application_startup_delivers_due_contract_and_skips_expired(demo,
                 await asyncio.sleep(0.1)
     async with s.factory() as db:
         assert await db.get(ContractReminderEvent, s.cd_contracts[0]) is None
-        assert await db.get(ContractReminder, (s.cd_contracts[1], s.aid)) is not None
+        assert await db.get(ContractReminder, (s.cd_contracts[1], s.uid)) is not None
+        assert await db.get(ContractReminder, (s.cd_contracts[1], s.aid)) is None
+    assert (await s.a.get(URL)).status_code == 403

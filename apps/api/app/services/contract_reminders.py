@@ -23,7 +23,7 @@ async def _recipients(db, contracts, today):
     rows = await db.execute(select(User.id, User.username, User.employee_id)
         .join(UserRole, UserRole.user_id == User.id).join(Role, Role.id == UserRole.role_id)
         .outerjoin(Employee, Employee.id == User.employee_id)
-        .where(User.status == 'active', Role.status == 'active', or_(Role.is_super, Role.id.in_(can_receive)),
+        .where(User.status == 'active', Role.status == 'active', Role.id.in_(can_receive),
                or_(Employee.last_pay_date.is_(None), Employee.last_pay_date >= today)).distinct())
     people = {c.employee_id for c in contracts}
     by_employee = defaultdict(list)
@@ -33,7 +33,7 @@ async def _recipients(db, contracts, today):
         superuser = any(role.is_super for role in roles)
         permissions = set(await db.scalars(select(Permission.code).join(RolePermission)
             .where(RolePermission.role_id.in_(ids), Permission.code.in_((READ, RECEIVE)))))
-        if not superuser and not {READ, RECEIVE} <= permissions:
+        if RECEIVE not in permissions or (not superuser and READ not in permissions):
             continue
         rules = (await db.scalars(select(DataScopeRule).where(DataScopeRule.role_id.in_(ids)))).all()
         scopes = scopes_for_roles(roles, rules)

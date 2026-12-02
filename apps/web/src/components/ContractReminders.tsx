@@ -10,7 +10,7 @@ interface Options { enabled: boolean; advance_days: number }
 interface Reminder { contract_id: number; contract_no: string; employee_name: string; sent_on: string; end_date: string; read: boolean }
 
 export function ContractReminders() {
-  const { can } = useRoleAccess()
+  const { can, isAssigned } = useRoleAccess()
   const { message } = App.useApp()
   const [view, setView] = useState<'settings' | 'inbox' | null>(null)
   const [options, setOptions] = useState<Options | null>(null)
@@ -49,14 +49,14 @@ export function ContractReminders() {
     finally { setBusy(false) }
   }
   async function markRead(row: Reminder) {
-    if (!can(receive)) return
+    if (!isAssigned(receive)) return
     try {
       await api.post(endpoint + '/' + row.contract_id + '/read')
       setRows(items => items.map(item => item.contract_id === row.contract_id ? { ...item, read: true } : item))
     } catch (e) { message.error(e instanceof Error ? e.message : '未能标记已读'); setReload(i => i + 1) }
   }
   return <Space wrap>
-    {can(receive) && <Button onClick={() => { setPage(1); setView('inbox') }}>我的合同到期提醒</Button>}
+    {isAssigned(receive) && <Button onClick={() => { setPage(1); setView('inbox') }}>我的合同到期提醒</Button>}
     {can(manage) && <Button onClick={() => setView('settings')}>设置到期提醒</Button>}
     <Modal open={view === 'settings' && can(manage)} title="设置合同到期提醒" okText="保存设置" cancelText="取消"
       confirmLoading={busy} okButtonProps={{ disabled: !options || !days || !Number.isInteger(days) || days < 1 || days > 180 }}
@@ -68,7 +68,7 @@ export function ContractReminders() {
         <span>系统按北京时间每天检查。合同进入提醒期时，负责该员工且有收件权限的 HR 会收到一次站内提醒。</span>
       </Space>}
     </Modal>
-    <Modal open={view === 'inbox' && can(receive)} title="我的合同到期提醒" width={780} footer={null} onCancel={() => setView(null)}>
+    <Modal open={view === 'inbox' && isAssigned(receive)} title="我的合同到期提醒" width={780} footer={null} onCancel={() => setView(null)}>
       {error ? <Alert type="error" message={error} action={<Button onClick={() => setReload(i => i + 1)}>重试</Button>} /> :
         <Table<Reminder> loading={busy} rowKey="contract_id" dataSource={rows} size="small"
           locale={{ emptyText: '暂无合同到期提醒' }} pagination={{ current: page, total, pageSize: 20, showSizeChanger: false, onChange: setPage }}

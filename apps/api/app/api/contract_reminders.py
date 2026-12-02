@@ -23,6 +23,8 @@ class ReminderOptions(BaseModel):
 
 
 def require(principal, permission):
+    if permission == RECEIVE and permission not in principal.permission_codes:
+        raise Forbidden(RECEIVE, '你的角色尚未被指定为合同到期提醒收件人')
     for code in (READ, permission):
         if not principal.has_permission(code):
             raise Forbidden(code)

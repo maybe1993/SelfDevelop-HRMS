@@ -5,8 +5,8 @@ import { RoleAccessProvider } from '../components/RoleAccess'
 import { ContractReminders } from '../components/ContractReminders'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
-function show(permissions: string[]) {
-  return render(<RoleAccessProvider user={{ user_id: 1, username: 'hr', employee_id: null, roles: [], permissions: ['employee:read', ...permissions] }}
+function show(permissions: string[], isSuper = false) {
+  return render(<RoleAccessProvider user={{ is_super: isSuper, user_id: 1, username: 'hr', employee_id: null, roles: [], permissions: ['employee:read', ...permissions] }}
     read="employee:read" permission="employee:write"><ContractReminders /></RoleAccessProvider>)
 }
 it('只有合同查看权时不显示提醒设置或收件入口', () => {
@@ -37,4 +37,13 @@ it('负责收件的人能核对员工合同和到期日并标记已读', async (
   fireEvent.click(screen.getByRole('button', { name: '标记已读' }))
   await waitFor(() => expect(screen.getByText('已读')).toBeVisible(), { timeout: 20000 })
   expect(post).toHaveBeenCalledWith('/v1/hr/contract-reminders/19/read')
+})
+
+it('系统管理员能设置提醒，只有明确担任收件人时才有自己的提醒入口', () => {
+  const first = show([], true)
+  expect(screen.getByRole('button', { name: '设置到期提醒' })).toBeVisible()
+  expect(screen.queryByRole('button', { name: '我的合同到期提醒' })).not.toBeInTheDocument()
+  first.unmount()
+  show(['employee:contract_alert_receive'], true)
+  expect(screen.getByRole('button', { name: '我的合同到期提醒' })).toBeVisible()
 })
