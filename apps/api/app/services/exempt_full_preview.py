@@ -37,23 +37,30 @@ def candidate(day,shift,cards,leaves,policy):
     all_spans=intersect(work,all_spans);exempt=intersect(work,exempt);deduct=intersect(work,deduct)
     if intersect(exempt,deduct):raise ValueError('豁免与未豁免假别的请假重叠，请先核对，不推定处理顺序')
     selected=[];selection=[];punch=[];missing=False;a=b=None
-    if policy['punch_exempt']:
+    punch_exempt = policy['punch_exempt'] or not shift.punch_required
+    required=subtract(work,all_spans)
+    if punch_exempt:
         accepted=subtract(work,deduct)
     else:
         selected,_,selection=regular_selection(cards,day,shift,intervals,minutes(all_spans))
         a,b=pair_punches(selected)
-        required=subtract(work,all_spans)
         missing=bool(required) and (a is None or b is None)
-        if a is not None and b is not None:
+        if shift.irregular:
+            from app.services.irregular_attendance import pairs, net_intervals
+            spans,unpaired=pairs(shift,((r.punch_minute,r.punch_type) for r in selected))
+            punch=net_intervals(shift,spans)
+            missing=bool(required) and unpaired
+        elif a is not None and b is not None:
             if shift.is_cross_day and b<a:b+=1440
             if not 0<=a<b<=min(2880,a+1440):raise ValueError('打卡区间无法核对，请先核对原卡')
             punch=intersect(work,[(a,b)])
         accepted=merge(subtract(punch,all_spans)+exempt)
     net=minutes(work);count=minutes(accepted)
     extra = {}
-    if shift.latest_arrival is not None and a is not None and not policy['punch_exempt'] and required:
+    if shift.irregular or not shift.punch_required:extra['skip_punctuality'] = True
+    if shift.latest_arrival is not None and a is not None and not punch_exempt and required:
         extra['flex_late_minutes'] = minutes(subtract(late_span(shift),excused_late))
-    return dict(**extra, scheduled_minutes=net,approved_leave_minutes=minutes(all_spans),exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deduct),punch_work_minutes=minutes(punch) if not policy['punch_exempt'] else None,candidate_minutes=count,full_attendance_candidate=net>0 and count==net,rest_day=net==0,missing_punch=missing,intervals=dict(work=work,exempt_leave=exempt,deducted_leave=deduct,accepted=accepted),punch_bounds=[a,b],selected_card_ids=[r.record_id for r in selected],selection_basis=selection)
+    return dict(**extra, scheduled_minutes=net,approved_leave_minutes=minutes(all_spans),exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deduct),punch_work_minutes=minutes(punch) if not punch_exempt else None,candidate_minutes=count,full_attendance_candidate=net>0 and count==net,rest_day=net==0,missing_punch=missing,intervals=dict(work=work,exempt_leave=exempt,deducted_leave=deduct,accepted=accepted),punch_bounds=[a,b],selected_card_ids=[r.record_id for r in selected],selection_basis=selection)
 
 async def preview(db,version_id,expected_digest,day_version_id,expected_day_digest,employee_ids,start_date,end_date,*,locking=True):
     if start_date<=date.min+timedelta(days=2) or end_date>=date.max-timedelta(days=2) or not 0<=(end_date-start_date).days<=30:raise ValueError('请选择最多31天的有效排班日期')

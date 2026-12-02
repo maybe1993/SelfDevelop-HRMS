@@ -18,7 +18,7 @@ def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective
     from dataclasses import replace
     from app.services.attendance_rules import PunchRule
     from app.services.shift_definition import shift_from_row
-    from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift
+    from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift, leave_intervals_on_axis
     from app.services.punch_selection import regular_selection
     shift = effective_shift or shift_from_row(raw_shift)
     if day_type is not None:
@@ -31,7 +31,8 @@ def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective
     value = summarize_day(work_date=day, rows=selected, shift=shift,
         rule=PunchRule(late_tolerance=raw_shift.late_tolerance_minutes,
                        early_tolerance=raw_shift.early_tolerance_minutes),
-        is_holiday=day_type == 'holiday', leave_minutes=leave_minutes, expected_bounds=bounds)
+        is_holiday=day_type == 'holiday', leave_minutes=leave_minutes, expected_bounds=bounds,
+        leave_intervals=leave_intervals_on_axis(day, intervals))
     if cards and not selected:
         value.missing_punch = False
     return original(value)
@@ -119,7 +120,7 @@ async def prepare(db, employee_ids, start, end):
                     if entry['cross_day'] and not exempts.get((eid,day)):
                         selected = assignments.get((eid,day),{}).get('versions',[])
                         methods = {v['scenario']:v.get('method') for v in selected if v.get('action') == 'enabled'}
-                        if methods.get('schedule') != 'schedule_day' or methods.get('punch') != 'provided_work_date':
+                        if methods.get('schedule') != 'schedule_day' or (entry.get('needs_punch_ownership',True) and methods.get('punch') != 'provided_work_date'):
                             issues.append('跨夜结账须先在考勤设置启用排班日归属和按报送考勤日归属的打卡方案')
             if entry:
                 if entry.get('error'):issues.append(entry['error'])

@@ -33,6 +33,7 @@ def calculate(verified_coverage, *, missing_punch, confirmed=False, punch_exempt
             work=spans['work'], punch=spans['punch'], outings=spans['outing'],
             trips=spans['trip'], exempt_leave=spans['exempt_leave'],
             deducted_leave=spans['deducted_leave'], punch_exempt=punch_exempt,
+            outside_work_punch=spans.get('outside_work_punch',()), schedule_default=spans.get('schedule_default',()),
         )
         if canonical(verified_coverage) != canonical(rebuilt):
             raise ValueError('时段合计与原始覆盖不一致')

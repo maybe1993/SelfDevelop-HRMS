@@ -22,7 +22,7 @@ def calculate(row, entry):
     required = c['intervals']['normal_punch_required']
     start, end = day['normal_punch_bounds']
     late = early = 0
-    if required and not day['punch_exempt']:
+    if required and not day['punch_exempt'] and not day.get('skip_punctuality'):
         if start is not None:
             late = max(0, day.get('flex_late_minutes', minutes(intersect(required, [(required[0][0], start)])))-late_tolerance)
         if end is not None:

@@ -59,6 +59,8 @@ class Shift:
     flexible_minutes: int = 0
     latest_arrival: int | None = None
     selected_arrival: int | None = None
+    irregular: bool = False
+    punch_required: bool = True
 
     @property
     def is_cross_day(self) -> bool:
@@ -145,6 +147,7 @@ class AttendanceResult:
     # 请假扣减
     leave_minutes: int = 0
     exception_flags: list[str] = field(default_factory=list)
+    normal_time_basis: dict | None = None
 
     @property
     def total_ot_minutes(self) -> int:
@@ -169,6 +172,7 @@ def compute_attendance(
     is_holiday: bool = False,
     leave_minutes: int = 0,
     expected_bounds: tuple[int, int] | None = None,
+    irregular_pairs=None, leave_intervals=(),
 ) -> AttendanceResult:
     """计算单日考勤结果。
 
@@ -178,7 +182,7 @@ def compute_attendance(
     - 迟到/早退按容忍分钟判定
     - 无排班却有打卡 → 按休息日加班计（INV：不静默丢弃工时）
     """
-    if punch is not None:
+    if punch is not None and shift is not None and shift.punch_required:
         shift = flexible_shift(shift, punch.punch_in_minute)
     day_type = (
         DAY_TYPE_HOLIDAY if is_holiday
@@ -197,6 +201,28 @@ def compute_attendance(
 
     if shift is not None:
         result.standard_minutes = shift.work_minutes
+
+    if shift is not None and shift.work_minutes and (not shift.punch_required or shift.irregular):
+        from app.services.leave_work_minutes import work_intervals
+        from app.services.overtime_intervals import subtract
+        from app.services.irregular_attendance import pairs, net_intervals
+        if not shift.punch_required:
+            spans = work_intervals(shift)
+            result.actual_minutes = max(0, shift.work_minutes - leave_minutes)
+            result.normal_time_basis = dict(mode='schedule', intervals=spans, unpaired=False)
+        else:
+            if irregular_pairs is None:
+                events = [] if punch is None else [(v,k) for k,v in (
+                    ('punch_in',punch.punch_in_minute),('punch_out',punch.punch_out_minute)) if v is not None]
+                irregular_pairs = pairs(shift, events)
+            spans, unpaired = irregular_pairs
+            paid = subtract(net_intervals(shift,spans),leave_intervals)
+            result.actual_minutes = sum(b-a for a,b in paid)
+            result.missing_punch = unpaired and shift.work_minutes > leave_minutes
+            if result.missing_punch:
+                result.exception_flags.append('missing_punch')
+            result.normal_time_basis = dict(mode='paired_punches', intervals=spans, unpaired=unpaired)
+        return result
 
     if punch is None or (punch.punch_in_minute is None and punch.punch_out_minute is None):
         if shift is not None:

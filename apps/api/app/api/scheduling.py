@@ -99,6 +99,7 @@ class ShiftCreate(BaseModel):
         default="fixed", pattern="^(fixed|flexible|free|rest)$",
         description="fixed固定/flexible弹性/free不定时/rest休",
     )
+    punch_required: bool = Field(default=True, strict=True)
     flexible_minutes: int = Field(
         default=0, ge=0, le=480,
         description="弹性宽放分钟数（flexible 班次专用）",
@@ -128,6 +129,7 @@ class ShiftOut(BaseModel):
     early_tolerance_minutes: int
     status: str
     shift_kind: str = "fixed"
+    punch_required: bool = True
     flexible_minutes: int = 0
     segments: list[dict] | None = None
     remark: str | None = None
@@ -201,6 +203,10 @@ async def _create_or_replace_shift(
     if exists is not None:
         raise NotFound(f"班次编码「{payload.code}」已存在，请换一个")
 
+    if replace_id is not None and "punch_required" not in payload.model_fields_set:
+        existing = await db.get(AttendanceShift, replace_id)
+        if existing is not None:
+            payload = payload.model_copy(update={"punch_required": existing.punch_required})
     try:
         normalized = _to_shift(payload)
     except ValueError as exc:
@@ -234,6 +240,7 @@ async def _create_or_replace_shift(
     row.late_tolerance_minutes = payload.late_tolerance_minutes
     row.early_tolerance_minutes = payload.early_tolerance_minutes
     row.shift_kind = payload.shift_kind
+    row.punch_required = payload.punch_required
     row.flexible_minutes = payload.flexible_minutes
     row.segments_json = segments_json
     row.status = "active"
@@ -274,6 +281,7 @@ def _shift_out(row: AttendanceShift) -> ShiftOut:
         status=row.status,
         shift_kind=row.shift_kind or "fixed",
         flexible_minutes=row.flexible_minutes or 0,
+        punch_required=row.punch_required,
         segments=_json.loads(row.segments_json) if row.segments_json else None,
         remark=row.remark,
     )
@@ -463,6 +471,7 @@ async def recalculate(
     # 节假日/调休 → 日期性质
     day_types = await load_day_type_map(db, payload.start_date, payload.end_date)
 
+    from app.services.leave_work_minutes import leave_intervals_on_axis
     from app.services.punch_selection import from_record, regular_selection
 
     # 打卡
@@ -554,6 +563,11 @@ async def recalculate(
                         policies = (assignment_basis or {}).get('versions', [])
                         if not {'schedule','punch'} <= {p['scenario'] for p in policies}:
                             raise ValueError('弹性班顺延后跨天，请在考勤设置核对排班和打卡的归属方案，再重新计算。')
+                if (shift_obj.irregular or not shift_obj.punch_required) and (
+                        shift_obj.is_cross_day or any(r.punch_minute >= 1440 for r in rows)):
+                    refs = {p['scenario']: p.get('method') for p in (assignment_basis or {}).get('versions', [])}
+                    if refs.get('schedule') != 'schedule_day' or (rows and refs.get('punch') != 'provided_work_date'):
+                        raise ValueError('请在考勤设置中确认跨夜排班和实际打卡的归属，再重新计算')
                 leave_minutes = leave_minutes_for_shift(day, shift_obj, leave_map.get(emp.id, []))
             except ValueError as exc:
                 raise NotFound(str(exc))
@@ -567,6 +581,7 @@ async def recalculate(
                 is_holiday=(day_type == DAY_TYPE_HOLIDAY),
                 leave_minutes=leave_minutes,
                 expected_bounds=expected,
+                leave_intervals=leave_intervals_on_axis(day, leave_map.get(emp.id, [])),
             )
             if rows and not normal_rows:
                 result.missing_punch = False
@@ -604,6 +619,7 @@ async def recalculate(
             overtime_basis=ot_basis,
             day_ownership_basis=assignment_basis,
             punch_selection_basis=selection or None,
+            normal_time_basis=result.normal_time_basis,
             rule_version=overtime_execution.reference(ot_basis),
             employee_id=emp.id,
             work_date=day,
@@ -635,6 +651,7 @@ async def recalculate(
                 "overtime_basis": stmt.excluded.overtime_basis,
                 "day_ownership_basis": stmt.excluded.day_ownership_basis,
                 "punch_selection_basis": stmt.excluded.punch_selection_basis,
+                "normal_time_basis": stmt.excluded.normal_time_basis,
                 "rule_version": stmt.excluded.rule_version,
                 "basis_event_id": stmt.excluded.basis_event_id,
                 "input_signature": stmt.excluded.input_signature,
@@ -999,6 +1016,7 @@ async def daily_record_detail(
             "overtime_basis": r.overtime_basis,
             "overtime_compensation": compensation.get(r.id),
             "punch_selection_basis": r.punch_selection_basis,
+            "normal_time_basis": r.normal_time_basis,
             "day_ownership_basis": r.day_ownership_basis,
             "rule_version": r.rule_version,
         },

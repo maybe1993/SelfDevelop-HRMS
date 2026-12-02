@@ -128,6 +128,7 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
                     from app.services.attendance_closing_review import expected_original
                     values[key]['closing_original']=expected_original(day,raw,cards_by_day.get(key,[]),valid_leaves,day_types.get(day),effective_shift=shift)
                     values[key]['cross_day']=shift.is_cross_day
+                    values[key]['needs_punch_ownership']=shift.punch_required or bool(cards_by_day.get(key))
             except (ValueError,TypeError,KeyError,AttributeError) as exc:
                 label='考勤结账' if closing_review else '公出出勤'
                 raise ValueError(f'{day}{label}待核对：{exc}') from None

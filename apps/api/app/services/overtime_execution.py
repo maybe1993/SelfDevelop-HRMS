@@ -153,6 +153,15 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
         raise ValueError('当天有已批准请假或专项记录，首批加班规则暂不能合并处理，请先核对')
     field={'workday':'workday_ot_minutes','restday':'restday_ot_minutes','holiday':'holiday_ot_minutes'}[scene]
     raw=getattr(result,field)
+    if not approval_mode and (shift.irregular or not shift.punch_required):
+        from app.services.irregular_attendance import pairs, net_intervals
+        from app.services.punch_selection import select_cards
+        from app.services.leave_work_minutes import work_intervals
+        planned = work_intervals(shift)
+        selected, selection = select_cards(rows, (planned[0][0],planned[-1][1]))
+        spans, _ = pairs(shift, ((r.punch_minute,r.punch_type) for r in selected))
+        actual = sum(end-start for start,end in net_intervals(shift,spans))
+        raw = max(0,actual - shift.work_minutes) if scene == 'workday' else actual
     intervals=None; explanation=None
     if approval_mode:
         from app.services.overtime_intervals import calculate

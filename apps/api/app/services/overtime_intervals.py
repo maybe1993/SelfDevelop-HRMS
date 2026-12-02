@@ -44,7 +44,11 @@ def calculate(spans, rows, shift, day_type, selection=None):
     if shift.is_cross_day or any(not 0<=p.punch_minute<1440 for p in rows) or (a is not None and b is not None and b<a):
         raise ValueError('审批计时首批只支持当天班次与当天打卡，跨日请先核对')
     if a is None or b is None:return 0,[], '缺少完整上下班打卡，审批加班计0；请先核对打卡'
-    intersections=merge((max(x,a),min(y,b)) for x,y in spans)
+    actual = [(a,b)]
+    if shift.irregular:
+        from app.services.irregular_attendance import pairs
+        actual, _ = pairs(shift, ((r.punch_minute,r.punch_type) for r in rows))
+    intersections=merge((max(x,start),min(y,end)) for x,y in spans for start,end in actual)
     # 工作日的工作与休息都不能改算为加班；休息/节假日按批准与打卡交集。
     masks=[(s.start_minute,s.end_minute) for s in shift.segments] if day_type=='work' else []
     accepted=subtract(intersections,masks)

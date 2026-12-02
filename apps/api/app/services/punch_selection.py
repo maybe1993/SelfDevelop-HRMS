@@ -54,7 +54,7 @@ def select_cards(rows, boundaries):
 
 def shift_for_cards(day, shift, rows, leaves):
     from app.services.attendance_rules import flexible_shift
-    if shift is None or not shift.flexible_minutes:
+    if shift is None or not shift.flexible_minutes or not shift.punch_required:
         return shift
     boundaries = regular_boundaries(day, shift, leaves)
     if boundaries is None:
@@ -68,6 +68,8 @@ def shift_for_cards(day, shift, rows, leaves):
 
 def regular_selection(rows, day, shift, leaves, leave_minutes):
     """普通日报和只读核对共用选卡；保留原有全日请假处理。"""
+    if shift is not None and not shift.punch_required:
+        return [], None, []
     if not conflicting_sides(rows):
         return rows, None, []
     expected = regular_boundaries(day, shift, leaves)

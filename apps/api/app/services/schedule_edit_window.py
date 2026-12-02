@@ -79,6 +79,7 @@ async def check_shift(db,shift_id):
 def affects_attendance(row,payload):
     fields=('start_minute','end_minute','start_day_offset','end_day_offset','break_start_minute',
             'break_end_minute','late_tolerance_minutes','early_tolerance_minutes','shift_kind','flexible_minutes')
+    if getattr(row,'punch_required',True) != getattr(payload,'punch_required',True):return True
     if row.status!='active' or any(getattr(row,k)!=getattr(payload,k) for k in fields):return True
     try:segments=json.loads(row.segments_json) if row.segments_json else None
     except (ValueError,TypeError):return True

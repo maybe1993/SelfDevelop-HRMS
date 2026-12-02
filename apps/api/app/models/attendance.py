@@ -161,6 +161,7 @@ class DailyAttendance(Base, TimestampMixin):
     trip_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     trip_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     overtime_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    normal_time_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     punch_selection_basis: Mapped[list[dict] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     day_ownership_basis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     calculated_at: Mapped[datetime | None] = mapped_column(
@@ -211,6 +212,7 @@ class AttendanceShift(Base, TimestampMixin):
         String(16), nullable=False, default="fixed", server_default="fixed",
         comment="fixed固定/flexible弹性（宽放内到岗即算）/free不定时（不计迟到早退）/rest休",
     )
+    punch_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
     flexible_minutes: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0",
         comment="弹性宽放分钟数（flexible 班次专用）",

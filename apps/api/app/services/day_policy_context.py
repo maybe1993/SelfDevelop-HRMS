@@ -135,6 +135,10 @@ def _calculate(context,day,day_type):
   if type(x) is not int or type(y) is not int or not 0<=x<1440 or not x<y<=x+1440:raise ValueError('审批区间超过开始日后24小时或起止异常，请先核对')
   intervals.append((max(x,a),min(y,b)))
  accepted=merge(intervals)
+ if shifts[0].irregular:
+  from app.services.irregular_attendance import pairs
+  actual,_=pairs(shifts[0],((r.punch_minute,r.punch_type) for r in punches[0]))
+  accepted=merge((max(x,s),min(y,e)) for x,y in accepted for s,e in actual)
  if day_type=='work':accepted=subtract(accepted,spans[0])
  if any(min(y,d)>max(x,c) for x,y in accepted for delta in (-1,1) for c,d in spans[delta]):raise ValueError('审批加班延伸到相邻班次，本次先暂停处理，请核对归属')
  def clock(m):

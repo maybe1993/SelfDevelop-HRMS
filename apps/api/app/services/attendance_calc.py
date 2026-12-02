@@ -96,6 +96,7 @@ def summarize_day(
     is_holiday: bool = False,
     leave_minutes: int = 0,
     expected_bounds: tuple[int, int] | None = None,
+    leave_intervals=(),
 ):
     """计算单日汇总并返回 AttendanceResult。
 
@@ -114,6 +115,10 @@ def summarize_day(
         else None
     )
 
+    pairs = None
+    if shift is not None and shift.irregular and shift.punch_required:
+        from app.services.irregular_attendance import pairs as irregular_pairs
+        pairs = irregular_pairs(shift, ((r.punch_minute, r.punch_type) for r in rows))
     return compute_attendance(
         work_date=work_date,
         shift=shift,
@@ -121,7 +126,7 @@ def summarize_day(
         rule=rule,
         is_holiday=is_holiday,
         leave_minutes=leave_minutes,
-        expected_bounds=expected_bounds,
+        expected_bounds=expected_bounds, irregular_pairs=pairs, leave_intervals=leave_intervals,
     )
 
 

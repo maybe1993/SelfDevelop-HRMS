@@ -30,8 +30,8 @@ def _span(start,end,anchor):
 
 def shift_from_row(row):
     kind=getattr(row,'shift_kind','fixed')
-    if kind not in ('fixed','flexible','rest'):
-        raise ValueError('不定时班次尚未支持计算，请选择固定班、弹性班或休息班')
+    if kind not in ('fixed','flexible','free','rest'):
+        raise ValueError('班次类型无法识别，请重新选择')
     flex = getattr(row, 'flexible_minutes', 0)
     if kind == 'flexible' and (type(flex) is not int or not 1 <= flex <= 480):
         raise ValueError('请填写允许延后到岗的分钟数，范围为 1 至 480 分钟')
@@ -102,7 +102,8 @@ def shift_from_row(row):
         if a>cursor:normalized.append(ShiftSegment(cursor,a,'rest'))
         normalized.append(ShiftSegment(a,b,'work'));cursor=b
     if cursor<end:normalized.append(ShiftSegment(cursor,end,'rest'))
-    return Shift(row.code,row.name,tuple(normalized),'workday', flexible_minutes=flex)
+    return Shift(row.code,row.name,tuple(normalized),'workday', flexible_minutes=flex,
+                 irregular=kind == 'free', punch_required=getattr(row, 'punch_required', True) is not False)
 
 
 def require_assignable(rows):

@@ -45,7 +45,7 @@ def approved_coverage(spans,*,punch_required,punch_start=None,punch_end=None):
     return dict(intervals=intersect(approved,punch),missing_punch=False)
 
 
-def coverage(*,work,punch=(),outings=(),trips=(),exempt_leave=(),deducted_leave=(),punch_exempt=False):
+def coverage(*,work,punch=(),outings=(),trips=(),exempt_leave=(),deducted_leave=(),punch_exempt=False,outside_work_punch=(),schedule_default=()):
     """公出先按各自打卡要求核对，再与原卡及假别豁免合并。
 
     只接受有依据的完整打卡区间。单侧打卡应传空区间，其余应出勤
@@ -64,12 +64,24 @@ def coverage(*,work,punch=(),outings=(),trips=(),exempt_leave=(),deducted_leave=
     trip=subtract(intersect(work,normalized(trips)),leave)
     public=merge(outing+trip)
     overlap=intersect(punch,public)
-    accepted=subtract(work,deducted) if punch_exempt else merge(punch+public+exempt)
+    scheduled = subtract(intersect(work, normalized(schedule_default)),leave)
+    accepted=subtract(work,deducted) if punch_exempt else merge(punch+public+exempt+scheduled)
     unproved=subtract(subtract(work,leave),accepted)
     required=[] if punch_exempt else subtract(subtract(work,leave),public)
     net=minutes(work);actual=minutes(accepted)
     if actual+minutes(deducted)+minutes(unproved)!=net:
         raise ValueError('出勤与待核对时间不一致，本次不能保存')
+    outside = normalized(outside_work_punch)
+    if intersect(outside, work) or (outside and punch_exempt):
+        raise ValueError('排班外打卡与班内时段重复，请核对不定时班的原始打卡')
+    extra = {}
+    if scheduled:extra['schedule_default'] = scheduled
+    if outside:
+        # 不定时班可在排班时刻以外完成工时，原始工作时段真实保留。
+        accepted = merge(accepted + outside)
+        punch = merge(punch + outside)
+        actual = minutes(accepted)
+        extra['outside_work_punch'] = outside
     return dict(
         algorithm=ALGORITHM,scheduled_minutes=net,actual_minutes=actual,
         punch_minutes=minutes(punch),public_minutes=minutes(public),
@@ -77,8 +89,8 @@ def coverage(*,work,punch=(),outings=(),trips=(),exempt_leave=(),deducted_leave=
         independent_public_minutes=minutes(subtract(public,punch)),
         outing_trip_overlap_minutes=minutes(intersect(outing,trip)),
         exempt_leave_minutes=minutes(exempt),deducted_leave_minutes=minutes(deducted),
-        unproved_minutes=minutes(unproved),
-        intervals=dict(work=work,punch=punch,outing=outing,trip=trip,public=public,
+        unproved_minutes=max(0,minutes(unproved)-minutes(outside)),
+        intervals=dict(**extra,work=work,punch=punch,outing=outing,trip=trip,public=public,
                        exempt_leave=exempt,deducted_leave=deducted,accepted=accepted,
                        unproved=unproved,normal_punch_required=required),
     )

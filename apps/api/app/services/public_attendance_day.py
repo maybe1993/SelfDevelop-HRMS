@@ -55,6 +55,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
     evidence = []
     identities = {}
     missing_public = False
+    public_needs_cards = []
     for source in sources:
         if (not isinstance(source, ApprovedPublicSource) or source.employee_id != employee_id
                 or source.kind not in punch_required):
@@ -74,6 +75,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
         selected = []
         selection = []
         if punch_required[source.kind]:
+            public_needs_cards.extend(approved)
             required_spans = normalized(approved + late_part)
             start, end, selected, selection = _pair(cards, (required_spans[0][0], required_spans[-1][1]))
         if late_part:
@@ -81,6 +83,13 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
                 punch_start=start, punch_end=end)['intervals'])
         accepted = approved_coverage(approved, punch_required=punch_required[source.kind],
                                      punch_start=start, punch_end=end)
+        if shift.irregular and punch_required[source.kind] and approved:
+            from app.services.irregular_attendance import pairs, net_intervals
+            picked, selection = select_cards(cards, (approved[0][0], approved[-1][1]))
+            spans, pending = pairs(shift, ((card.punch_minute,card.punch_type) for card in picked))
+            selected = [card.record_id for card in picked]
+            accepted['intervals'] = intersect(approved, net_intervals(shift,spans))
+            accepted['missing_punch'] = pending and bool(subtract(approved,accepted['intervals']))
         missing_public |= accepted['missing_punch']
         public[source.kind] += accepted['intervals']
         evidence.append(dict(kind=source.kind, record_id=source.record_id,
@@ -96,18 +105,30 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
     selected = []
     selection = []
     punch = []
-    if required and not punch_exempt:
+    outside = []
+    unpaired = False
+    if shift.irregular and shift.punch_required and not punch_exempt and work:
+        from app.services.irregular_attendance import pairs, net_intervals
+        chosen, selection = select_cards(cards, (work[0][0], work[-1][1]) if not required else (required[0][0],required[-1][1]))
+        spans, unpaired = pairs(shift, ((card.punch_minute,card.punch_type) for card in chosen))
+        punch = net_intervals(shift, spans)
+        outside = subtract(punch, work)
+        selected = [card.record_id for card in chosen]
+        if spans:start,end=spans[0][0],spans[-1][1]
+    elif required and shift.punch_required and not punch_exempt:
         start, end, selected, selection = _pair(cards, (required[0][0], required[-1][1]))
         if start is not None and end is not None:
             punch = [(start, end)]
+    scheduled = subtract(work, public_needs_cards) if not shift.punch_required and not punch_exempt else []
     value = coverage(work=work, punch=punch, outings=public['outing'],
                      trips=public['business_trip'], exempt_leave=exempt,
-                     deducted_leave=deducted, punch_exempt=punch_exempt)
+                     deducted_leave=deducted, punch_exempt=punch_exempt, outside_work_punch=outside, schedule_default=scheduled)
     extra = {}
+    if shift.irregular or not shift.punch_required:extra['skip_punctuality'] = True
     if shift.latest_arrival is not None and start is not None and required and not punch_exempt:
         extra['flex_late_minutes'] = minutes(subtract(late_window,merge(excused_late)))
     return dict(**extra, algorithm=ALGORITHM, coverage=value,
                 normal_punch_bounds=[start, end], normal_selected_card_ids=selected,
                 normal_selection_basis=selection, public_sources=evidence,
-                normal_missing_punch=bool(required) and not punch_exempt and (start is None or end is None),
+                normal_missing_punch=bool(required) and shift.punch_required and not punch_exempt and (unpaired or start is None or end is None),
                 public_missing_punch=missing_public, punch_exempt=punch_exempt)

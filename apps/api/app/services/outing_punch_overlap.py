@@ -11,7 +11,7 @@ from app.services.attendance_calc import build_punches_by_employee, days_in_rang
 from app.services.attendance_freshness import lock_sources, events, row_status
 from app.services.attendance_inputs import signatures, digest
 from app.services.attendance_rules import PunchRule
-from app.services.leave_work_minutes import leave_minutes_for_shift, work_intervals
+from app.services.leave_work_minutes import leave_intervals_on_axis, leave_minutes_for_shift, work_intervals
 from app.services.overtime_intervals import merge, subtract
 from app.services.punch_selection import from_record, regular_selection, shift_for_cards
 from app.services.public_outing_versions import ids as checked_ids
@@ -41,6 +41,8 @@ def checked_day(day, row, shift_row, cards, leaves, expected_outing):
     selected, bounds, selection = regular_selection(cards, day, shift, leaves, leave_minutes)
     if not isinstance(row.punch_selection_basis, (list, type(None))) or (row.punch_selection_basis or []) != selection:
         raise ValueError('原日报选卡依据无法核对，请正常重算后再核对')
+    if not shift.punch_required:
+        raise ValueError("该班次按排班时刻计普通出勤，无法从日报选出真实打卡来核对重叠")
     start, end = pair_punches(selected)
     if start is None or end is None:
         raise ValueError('缺少一侧或两侧打卡，不能推定外出替代缺卡')
@@ -50,7 +52,7 @@ def checked_day(day, row, shift_row, cards, leaves, expected_outing):
         work_date=day, rows=selected, shift=shift,
         rule=PunchRule(late_tolerance=shift_row.late_tolerance_minutes,
                        early_tolerance=shift_row.early_tolerance_minutes),
-        leave_minutes=leave_minutes, expected_bounds=bounds,
+        leave_minutes=leave_minutes, expected_bounds=bounds, leave_intervals=leave_intervals_on_axis(day, leaves),
     )
     original = (row.actual_minutes, row.standard_minutes, row.late_minutes,
                 row.early_leave_minutes, row.is_missing_punch, row.is_absent, row.leave_minutes)
@@ -67,7 +69,12 @@ def checked_day(day, row, shift_row, cards, leaves, expected_outing):
     outing = merge(outing)
     if minutes(outing) != coverage['candidate_minutes']:
         raise ValueError('外出覆盖与候选分钟不一致')
-    punch = intersect([(start, end)], work)
+    spans = [(start,end)]
+    if shift.irregular:
+        from app.services.irregular_attendance import pairs
+        spans, pending = pairs(shift, ((p.punch_minute,p.punch_type) for p in selected))
+        if pending:raise ValueError("有打卡尚未配对，请先核对后查看重叠时段")
+    punch = intersect(spans, work)
     overlap = intersect(punch, outing)
     independent = subtract(outing, punch)
     return dict(

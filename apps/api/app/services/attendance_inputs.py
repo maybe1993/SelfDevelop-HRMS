@@ -24,6 +24,9 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
     shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_(
         {s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
     shift_map={s.id:{f:getattr(s,f) for f in SHIFT_FIELDS} for s in shifts}
+    for row in shifts:
+        if not row.punch_required:
+            shift_map[row.id]["punch_required"] = False
     schedule_map={(s.employee_id,s.work_date):s.shift_id for s in schedules}
     holidays=dict((await db.execute(select(HolidayCalendar.holiday_date,HolidayCalendar.kind).where(
         HolidayCalendar.holiday_date>=start,HolidayCalendar.holiday_date<=end))).all())

@@ -42,7 +42,7 @@ def test_multi_segment_net_and_actual_minutes_match(segments):
 
 
 @pytest.mark.parametrize('changes',[
- {'shift_kind':'flexible'},{'shift_kind':'free'},{'flexible_minutes':10},
+ {'shift_kind':'flexible'},{'shift_kind':'unknown'},{'flexible_minutes':10},
  {'start_day_offset':1},{'end_day_offset':-1},{'end_minute':540},
  {'break_end_minute':None},{'break_end_minute':720},{'break_start_minute':500},
  {'segments':[{'start':'09:00','end':'18:00','punch':'optional'}]},
