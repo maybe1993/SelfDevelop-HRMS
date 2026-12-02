@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "revision": "28531e3b",
+  "files": 253,
+  "counts": {
+    "src/test/contract-request-effects.test.tsx": 9,
+    "src/test/approval-handling.test.tsx": 10
+  },
+  "exit": 0,
+  "assets_equal": true,
+  "image": "sha256:1be40285d2b0c3309deecc91d6d51783fbdf5812c5581d7bb5031eba0878d152",
+  "web": "sha256:cfc032a3a02b1f00be376fc8d5047f22c3a504bd522f8b7aa73d44c3869952cf"
+}
