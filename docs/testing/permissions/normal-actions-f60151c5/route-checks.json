@@ -5,17 +5,15 @@
   "old_routes_still_present": 325,
   "known_new_routes": 7,
   "all_status_counts": {
-    "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED": 6,
-    "CONFIGURED_ROLE_TESTED": 171,
+    "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED": 4,
+    "CONFIGURED_ROLE_TESTED": 182,
     "EARLIER_VERSION_TESTED": 139,
     "SIGNED_DEVICE_TESTED": 1,
-    "SUPER_ADMIN_TESTED": 15
+    "SUPER_ADMIN_TESTED": 6
   },
   "previously_open_165": {
-    "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED": 2,
-    "CONFIGURED_ROLE_TESTED": 153,
-    "SIGNED_DEVICE_TESTED": 1,
-    "SUPER_ADMIN_TESTED": 9
+    "CONFIGURED_ROLE_TESTED": 164,
+    "SIGNED_DEVICE_TESTED": 1
   },
   "rows": [
     {
@@ -3138,13 +3136,18 @@
       "method": "POST",
       "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
           "group": "existing",
           "actor": "super",
           "case": "tests/test_annual_payment_plans.py::test_custom_months_keep_history_and_reject_old_forms"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "set_annual_payment_months"
         }
       ]
     },
@@ -3443,6 +3446,11 @@
           "group": "existing",
           "actor": "unconfirmed",
           "case": "tests/test_overtime_cap.py::test_cap_draft_no_effect_equal_union_and_atomic_block"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "withdraw_own_request"
         }
       ]
     },
@@ -3547,13 +3555,18 @@
       "method": "POST",
       "path": "/api/v1/payroll/annual-balances/{employee_id}",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
           "group": "existing",
           "actor": "super",
           "case": "tests/test_annual_balances_api.py::test_review_does_not_collect_waiver_receipt_then_payroll_once"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "confirm_outstanding_employee_balance"
         }
       ]
     },
@@ -3561,13 +3574,18 @@
       "method": "POST",
       "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
           "group": "existing",
           "actor": "super",
           "case": "tests/test_annual_recoveries_api.py::test_register_actual_receivable_receive_partial_and_keep_original_wages"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "record_overpayment"
         }
       ]
     },
@@ -3575,7 +3593,7 @@
       "method": "POST",
       "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
@@ -3587,6 +3605,11 @@
           "group": "existing",
           "actor": "super",
           "case": "tests/test_annual_recoveries_api.py::test_register_actual_receivable_receive_partial_and_keep_original_wages"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "record_overpayment_repayment"
         }
       ]
     },
@@ -3594,13 +3617,18 @@
       "method": "POST",
       "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
           "group": "existing",
           "actor": "super",
           "case": "tests/test_annual_recheck_followup.py::test_actual_refund_then_higher_recheck_collects_only_net_gap_next_year"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "reassess_amount_to_collect"
         }
       ]
     },
@@ -3616,7 +3644,7 @@
       "method": "POST",
       "path": "/api/v1/payroll/calculate",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
@@ -3633,6 +3661,11 @@
           "group": "existing",
           "actor": "super",
           "case": "tests/test_piecework.py::test_actual_payroll_missing_pending_rejected_and_approved"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "calculate_monthly_payroll"
         }
       ]
     },
@@ -3682,7 +3715,7 @@
       "method": "POST",
       "path": "/api/v1/payroll/piecework/batches",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
@@ -3694,6 +3727,11 @@
           "group": "existing",
           "actor": "super",
           "case": "tests/test_piecework.py::test_real_two_users_review_replay_and_history"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "enter_piecework"
         }
       ]
     },
@@ -3713,6 +3751,11 @@
           "group": "existing",
           "actor": "role",
           "case": "tests/test_piecework.py::test_real_two_users_review_replay_and_history"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "review_other_person_piecework"
         }
       ]
     },
@@ -3841,13 +3884,18 @@
       "method": "POST",
       "path": "/api/v1/payroll/tax/inputs",
       "prior_scope": "old_165_actions",
-      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
           "group": "existing",
           "actor": "unconfirmed",
           "case": "tests/test_payroll_tax_access.py::test_valid_policy_and_monthly_input_append_without_overwriting"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "register_employee_monthly_tax"
         }
       ]
     },
@@ -3855,13 +3903,18 @@
       "method": "POST",
       "path": "/api/v1/payroll/tax/policies",
       "prior_scope": "old_165_actions",
-      "status": "BUSINESS_SAMPLE_ACTOR_UNCONFIRMED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
           "group": "existing",
           "actor": "unconfirmed",
           "case": "tests/test_payroll_tax_access.py::test_valid_policy_and_monthly_input_append_without_overwriting"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "save_tax_policy"
         }
       ]
     },
@@ -4296,13 +4349,18 @@
       "method": "PUT",
       "path": "/api/v1/hr/contracts/{contract_id}",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
           "group": "existing",
           "actor": "super",
           "case": "tests/test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "edit_employment_contract"
         }
       ]
     },
@@ -4324,7 +4382,7 @@
       "method": "PUT",
       "path": "/api/v1/hr/employees/{employee_id}/salary-profile",
       "prior_scope": "old_165_actions",
-      "status": "SUPER_ADMIN_TESTED",
+      "status": "CONFIGURED_ROLE_TESTED",
       "old_sample": null,
       "current_proofs": [
         {
@@ -4336,6 +4394,11 @@
           "group": "existing",
           "actor": "super",
           "case": "tests/test_salary_profile_history.py::test_new_version_keeps_old_values_and_rejects_stale_or_missing_token"
+        },
+        {
+          "group": "money",
+          "actor": "role",
+          "case": "change_salary_standard"
         }
       ]
     },
