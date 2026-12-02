@@ -26,8 +26,9 @@ export function editorNodes(definition: FlowDefinition) {
 
 export function saveDefinition(original: FlowDefinition, nodes: FlowNode[]): FlowDefinition {
   const loaded = new Map(editorNodes(original).map((n, i) => [n.id, { display: n, raw: original.nodes[i] }]))
-  return { ...original, nodes: nodes.map(node => {
+  return { ...original, nodes: nodes.map((node, index) => {
     const prior = loaded.get(node.id)
+    if (prior && !prior.raw.id && !prior.raw.key && node.id !== 'node-' + (index + 1)) return node
     return prior && JSON.stringify(prior.display) === JSON.stringify(node) ? prior.raw : node
   }) }
 }
@@ -82,7 +83,7 @@ export function editedNode(values: NodeFields, prior: FlowNode | null): FlowNode
     if (values.branch_parallel !== undefined && (values.branch_parallel || branches.parallel !== undefined)) {
       branches.parallel = values.branch_parallel
     }
-    if (prior?.type === 'condition' && !prior.branches?.cases?.length && cases.length === 1 && !branches.parallel) {
+    if (prior?.type === 'condition' && !prior.branches?.cases?.length && cases.length === 1 && (!branches.parallel || prior.branches?.parallel === true)) {
       node.condition = { ...node.condition, expr: cases[0].expr }
       branches.true = cases[0].targets; branches.false = values.branch_else ?? []
     } else {

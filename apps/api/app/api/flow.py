@@ -69,7 +69,7 @@ def _require_flow_write(principal: CurrentPrincipal) -> None:
 class TemplateCreate(BaseModel):
     business_type: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=128)
-    definition: dict = Field(default_factory=lambda: {"nodes": []})
+    definition: dict = Field(default_factory=lambda: {"nodes": [], "config": {"routing_version": 2}})
 
 
 def draft_token(template, version):
