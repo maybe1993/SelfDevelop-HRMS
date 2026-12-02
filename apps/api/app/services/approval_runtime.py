@@ -164,18 +164,17 @@ async def resolve_assignees(
 
 
 def group_decision(
-    decisions: list[str], mode: str, min_approvals: int
+    decisions: list[str], mode: str, min_approvals: int, *, canvas: bool = False
 ) -> str | None:
     """一组同节点待办的组状态：'approved' / 'rejected' / None(仍等待)。
 
     decisions 为组内每条待办的当前状态（pending/approved/rejected/skipped）。
-    一票否决：any/all 模式下任一 reject → rejected。
-    count 模式：全部决定完仍未达标 → rejected。
+    或签一人同意即可，会签全部同意才可通过。
+    新流程按人数审批时，剩余人全部同意也不足人数即不通过。
     """
     approved = sum(1 for d in decisions if d == "approved")
     rejected = sum(1 for d in decisions if d == "rejected")
     waiting = sum(1 for d in decisions if d == "pending")
-    total = len(decisions)
 
     if mode == "any":
         if approved >= 1:
@@ -194,7 +193,7 @@ def group_decision(
             min_approvals = 1
         if approved >= min_approvals:
             return "approved"
-        if waiting == 0 and approved < min_approvals:
+        if waiting == 0 or (canvas and approved + waiting < min_approvals):
             return "rejected"
         return None
     # 未知模式按或签兜底

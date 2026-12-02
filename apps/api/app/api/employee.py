@@ -730,14 +730,7 @@ async def act_on_todo(
     node_id: int, payload: ApproveAction, request: Request,
     db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
-    """审批动作：通过/驳回（W16 会签组判定 + 统一路由引擎）。
-
-    - 同节点多人待办构成审批组：按节点 need_all_or（any/all/count）判定组状态
-    - 组未完成 → 流程继续等待其他人
-    - 组通过 → 从该节点之后由 approval_runtime.advance 推进（条件/并行/抄送/自动通过）
-    - 任一拒绝 → 整单驳回（一票否决），驳回去向 = 实例 reject_strategy
-      （to_previous=退回上一审批节点重审；to_applicant=退回发起人重新提交）
-    """
+    """按申请提交时的流程版本处理审批，保留每个人的决定及各轮待办。"""
     if not principal.has_permission("portal:access"):
         raise Forbidden(
             "portal:access",
@@ -792,42 +785,29 @@ async def act_on_todo(
     variables = dict(inst.form_snapshot or {})
     variables["_definition"] = ver_def or {}
 
-    if node.status == "rejected":
-        # 一票否决 → 整单驳回
-        inst.action_count += 1
-        inst.status = "rejected"
-        inst.finished_at = now
-        await apply_leave_usage(db, 'release_instance', inst)
-        if inst.business_type == 'training':
-            from app.services.training_reservations import release
-            await release(db, inst)
-        await _commit_request_write(request, db, principal)
-        return {
-            "instance_id": inst.id, "status": inst.status,
-            "message": "已驳回。",
-        }
+    from app.services import approval_canvas_runtime as canvas, approval_rework
 
-    # 组判定：同 instance 同 node_key 的全部待办
-    group = (await db.execute(
-        select(FlowNodeInstance).where(
-            FlowNodeInstance.instance_id == inst.id,
-            FlowNodeInstance.node_key == node.node_key,
-            FlowNodeInstance.dedup_key.endswith(":" + node.dedup_key.rsplit(":", 1)[-1]),
-        )
-    )).scalars().all()
+    is_canvas = canvas.is_canvas_definition(ver_def or {})
+    await db.flush()
+    group = await approval_rework.approval_group(db, inst, node)
     decision = approval_runtime.group_decision(
-        [n.status for n in group], node.need_all_or, node.min_approvals,
+        [n.status for n in group], node.need_all_or, node.min_approvals, canvas=is_canvas,
     )
+    if not is_canvas and node.status == "rejected":
+        # 旧单沿用提交当时的规则，一人驳回即交还发起人。
+        decision = "rejected"
+    inst.action_count += 1
     if decision is None:
         # 组未完成：等待其他人
-        inst.action_count += 1
         await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
             "message": "已记录你的审批（等待其他审批人）。",
         }
     if decision == "rejected":
-        inst.action_count += 1
+        if is_canvas and await approval_rework.return_to_previous(db, inst, group, ver_def, principal.user_id):
+            await _commit_request_write(request, db, principal)
+            return {"instance_id": inst.id, "status": inst.status, "message": "已退回上一步，等待重新审批。"}
         inst.status = "rejected"
         inst.finished_at = now
         await apply_leave_usage(db, 'release_instance', inst)
@@ -837,14 +817,16 @@ async def act_on_todo(
         await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
-            "message": "该审批组未通过，申请已驳回。",
+            "message": "已退回发起人，可修改后重新提交。" if is_canvas else "已驳回。",
         }
 
     # 组通过：同步组内其余 pending 待办状态，推进流程
     for n in group:
         if n.status == "pending":
             n.status = "skipped"
-    inst.action_count += 1
+    if is_canvas and await approval_rework.resume_returned_steps(db, inst, group, principal.user_id):
+        await _commit_request_write(request, db, principal)
+        return {"instance_id": inst.id, "status": inst.status, "message": "已记录重审结果，申请继续审批。"}
     result = await approval_runtime.advance(
         db, inst, nodes, node.node_key, variables,
         action_count=inst.action_count,
@@ -1109,7 +1091,8 @@ async def resubmit_request(
         from app.services.training_reservations import reserve
         await reserve(db, inst)
     start_key = None  # to_applicant / 默认：从头重跑
-    if inst.reject_strategy == "to_previous" and inst.current_node_key:
+    from app.services.approval_canvas_runtime import is_canvas_definition
+    if not is_canvas_definition(ver_def or {}) and inst.reject_strategy == "to_previous" and inst.current_node_key:
         # 直接返回被驳回的节点：重新为该节点生成待办
         cur = next(
             (n for n in nodes if isinstance(n, dict)
