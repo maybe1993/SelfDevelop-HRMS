@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "application_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "test_revision": "c700d0d8",
+  "tested_files": {
+    "src/test/department-create-scope.test.tsx": "822921cad7ceadc8660de5c6871c63f80d4c5d2a4a5f494851412f9d3ce2cacc",
+    "src/test/flow-designer-settings.test.tsx": "92f1197b02852b71637bf39b6512bdff1eb40676ba612124b58a563e601e5d1a"
+  },
+  "counts": {
+    "src/test/flow-designer-settings.test.tsx": "10",
+    "src/test/department-create-scope.test.tsx": "4"
+  },
+  "exit": 0
+}
