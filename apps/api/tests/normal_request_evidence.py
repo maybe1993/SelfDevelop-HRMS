@@ -44,6 +44,12 @@ def pytest_configure(config):
             scope = {'type': 'http', 'method': request.method, 'path': request.url.path, 'root_path': ''}
             route = next((route.path for route in app.routes if route.matches(scope)[0] == Match.FULL), None)
             if route:
+                # 本人资料入口直接读取登录信息，成功响应中明确标有该账号的角色。
+                if route == '/api/v1/auth/me' and not kinds and request.headers.get('cookie'):
+                    await response.aread()
+                    identity = response.json()
+                    if identity.get('roles') and type(identity.get('is_super')) is bool:
+                        kinds.add('super' if identity['is_super'] else 'role')
                 actor = next(iter(kinds)) if len(kinds) == 1 else 'unconfirmed'
                 _observed[current.removesuffix(' (call)')].add((request.method, route, actor))
         return response
