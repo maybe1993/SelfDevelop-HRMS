@@ -1,0 +1,39 @@
+{
+  "status": "PASS",
+  "employee": "PER75-A",
+  "temporary_account_disabled": true,
+  "days": [
+    {
+      "date": "2026-12-01",
+      "mode": "paired_punches",
+      "intervals": [
+        [
+          540,
+          660
+        ],
+        [
+          840,
+          1020
+        ]
+      ],
+      "actual_minutes": 300,
+      "expected_minutes": 480
+    },
+    {
+      "date": "2026-12-02",
+      "mode": "schedule",
+      "intervals": [
+        [
+          540,
+          720
+        ],
+        [
+          780,
+          1080
+        ]
+      ],
+      "actual_minutes": 480,
+      "expected_minutes": 480
+    }
+  ]
+}
