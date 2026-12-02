@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "tests_each_mode": [
+    6,
+    6
+  ],
+  "exit": 0,
+  "old_receipts_preserved": true,
+  "image": "sha256:a31e04557ad830952e4fdd5c3f4621349faa0f93362df34afea1975451a916b9",
+  "test_file_sha256": "62445a5305656328d0b97a5f6412e21a0f510e8a07308b597b19204e10d89a39",
+  "source_revision": "256c67986b7a269ddc0e6ab53694c31c789a58f9",
+  "extra_test_revision": "b39d212a"
+}
