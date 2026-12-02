@@ -18,6 +18,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
+import json
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
@@ -26,6 +28,7 @@ from sqlalchemy import delete, func, select
 from app.services.employee_access import employee_access
 from app.core.login_access import current_login
 from app.services.approval_visibility import approval_row_view, require_approval_contents
+from app.api.auth import ApiError
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.approval import (
     BUSINESS_TYPES,
@@ -68,7 +71,20 @@ class TemplateCreate(BaseModel):
     definition: dict = Field(default_factory=lambda: {"nodes": []})
 
 
+def draft_token(template, version):
+    data = [template.id, template.name, template.status, template.current_version_id,
+            version.id if version else None, version.published if version else False,
+            version.definition if version else None]
+    return hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+
+def check_draft(expected, template, version):
+    if expected is not None and expected != draft_token(template, version):
+        raise ApiError("FLOW_DRAFT_CHANGED", "流程已被其他人修改，请重新打开核对后再操作。", 409)
+
+
 class TemplateUpdate(BaseModel):
+    expected_draft_token: str | None = Field(default=None, min_length=64, max_length=64)
     name: str | None = Field(default=None, min_length=1, max_length=128)
     definition: dict | None = None
 
@@ -197,6 +213,7 @@ async def get_template(
         "status": tpl.status,
         "current_version_id": tpl.current_version_id,
         "definition": latest.definition if latest else {"nodes": []},
+        "draft_token": draft_token(tpl, latest),
         "versions": [{
             "id": v.id, "version": v.version, "published": v.published,
             "published_at": v.published_at.isoformat() if v.published_at else None,
@@ -217,39 +234,36 @@ async def update_template(
     if tpl is None:
         raise NotFound("模板不存在")
 
-    if payload.name is not None:
-        tpl.name = payload.name
-
     latest = (await db.execute(
         select(FlowTemplateVersion)
         .where(FlowTemplateVersion.template_id == template_id)
         .order_by(FlowTemplateVersion.version.desc())
     )).scalars().first()
 
+    check_draft(payload.expected_draft_token, tpl, latest)
+    if payload.name is not None:
+        tpl.name = payload.name
+
     if payload.definition is not None:
-        if latest and latest.published:
-            # 已发布版本不可改（INV-030）：生成下一个版本作为新草稿
-            ver = FlowTemplateVersion(
-                template_id=template_id, version=latest.version + 1,
-                definition=payload.definition, variables=[],
-                published=False,
+        if latest is None or latest.published:
+            draft = FlowTemplateVersion(
+                template_id=template_id, version=latest.version + 1 if latest else 1,
+                definition=payload.definition, variables=latest.variables if latest else [], published=False,
             )
-            db.add(ver)
+            db.add(draft)
             await db.flush()
-            tpl.current_version_id = ver.id
-        elif latest is not None:
-            latest.definition = payload.definition
         else:
-            ver = FlowTemplateVersion(
-                template_id=template_id, version=1,
-                definition=payload.definition, variables=[],
-                published=False,
-            )
-            db.add(ver)
-            await db.flush()
-            tpl.current_version_id = ver.id
-        if tpl.current_version_id is not None:
-            await _sync_node_defs(db, tpl.current_version_id, payload.definition)
+            draft = latest
+            draft.definition = payload.definition
+        if tpl.status == "published":
+            published = await db.scalar(select(FlowTemplateVersion.id).where(
+                FlowTemplateVersion.template_id == template_id, FlowTemplateVersion.published.is_(True)
+            ).order_by(FlowTemplateVersion.version.desc()).limit(1))
+            if published is not None:
+                tpl.current_version_id = published
+        else:
+            tpl.current_version_id = draft.id
+        await _sync_node_defs(db, draft.id, payload.definition)
 
     await _check_flow_write(request, db)
     await db.commit()
@@ -292,10 +306,11 @@ async def validate_template(
     if ver is None:
         return {"ok": False, "errors": ["模板还没有任何版本"]}
     errors = await _publication_errors(db, ver.definition)
-    return {"ok": not errors, "errors": errors}
+    return {"ok": not errors, "errors": errors, "draft_token": draft_token(tpl, ver)}
 
 
 class PublishRequest(BaseModel):
+    expected_draft_token: str | None = Field(default=None, min_length=64, max_length=64)
     comment: str | None = Field(default=None, max_length=255)
 
 
@@ -318,6 +333,7 @@ async def publish_template(
     if ver is None:
         raise NotFound("模板还没有版本，无法发布")
 
+    check_draft(payload.expected_draft_token, tpl, ver)
     errors = await _publication_errors(db, ver.definition, freeze=True)
     if errors:
         raise NotFound("流程尚未发布。" + "；".join(errors))
