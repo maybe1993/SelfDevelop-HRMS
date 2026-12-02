@@ -112,22 +112,20 @@ async def arrange(db, inst, node, actor, action, reason, target):
     replace_task(db, node, plan, "transferred" if action == "transfer" else "sign_arranged")
 
 
-async def has_voted(db, node, actor):
-    """同一人不能代投同一组的多张票，也不能独自完成前后加签。"""
-    suffix = ":" + node.dedup_key.rsplit(":", 1)[-1]
-    prior = await db.scalar(select(FlowActionLog.id).join(
-        FlowNodeInstance, FlowNodeInstance.id == FlowActionLog.node_instance_id
-    ).where(FlowActionLog.instance_id == node.instance_id,
-            FlowActionLog.actor_id == actor,
-            FlowActionLog.action.in_(("approve", "sign_approve", "reject")),
-            FlowNodeInstance.node_key == node.node_key,
-            FlowNodeInstance.dedup_key.endswith(suffix)
-    ).limit(1))
-    return prior is not None
+async def voted_groups(db, actor, instance_ids):
+    rows = await db.execute(select(FlowNodeInstance.instance_id, FlowNodeInstance.node_key, FlowNodeInstance.dedup_key)
+        .join(FlowActionLog, FlowActionLog.node_instance_id == FlowNodeInstance.id)
+        .where(FlowNodeInstance.instance_id.in_(instance_ids),
+               FlowActionLog.actor_id == actor, FlowActionLog.action.in_(("approve", "sign_approve", "reject"))))
+    return {(iid, key, dedup.rsplit(":", 1)[-1]) for iid, key, dedup in rows}
+
+
+def group_key(node):
+    return node.instance_id, node.node_key, node.dedup_key.rsplit(":", 1)[-1]
 
 
 async def require_distinct_vote(db, node, actor):
-    if await has_voted(db, node, actor):
+    if group_key(node) in await voted_groups(db, actor, [node.instance_id]):
         raise NotFound("你已在本步骤表达过意见，请由其他审批人继续办理。")
 
 
