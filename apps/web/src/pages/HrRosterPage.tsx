@@ -250,6 +250,7 @@ function HrRosterContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [keyword, setKeyword] = useState('')
+  const [searchText, setSearchText] = useState('')
   const [status, setStatus] = useState<string | undefined>()
   const [departmentId, setDepartmentId] = useState<number | undefined>()
   const [departments, setDepartments] = useState<{ id: number; name: string }[]>([])
@@ -305,7 +306,11 @@ function HrRosterContent() {
   const exportRoster = async () => {
     setExporting(true)
     try {
-      const { blob } = await hrApi.exportRoster({ keyword, status, department_id: departmentId })
+      if (searchText !== keyword) {
+        setKeyword(searchText)
+        setPage(1)
+      }
+      const { blob } = await hrApi.exportRoster({ keyword: searchText, status, department_id: departmentId })
       if (!isCurrentPage()) return
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -407,6 +412,7 @@ function HrRosterContent() {
 
   const resetFilters = () => {
     setPage(1)
+    setSearchText('')
     setKeyword('')
     setStatus(undefined)
     setDepartmentId(undefined)
@@ -570,6 +576,8 @@ function HrRosterContent() {
           <Input.Search
             placeholder="搜索工号或姓名"
             allowClear
+            value={searchText}
+            onChange={event => setSearchText(event.target.value)}
             onSearch={value => { setPage(1); setKeyword(value) }}
             style={{ width: 220 }}
           />
