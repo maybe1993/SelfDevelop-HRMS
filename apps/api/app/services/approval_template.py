@@ -153,6 +153,13 @@ def validate_definition(definition: object) -> list[str]:
             errors.append(f"{label}请填写步骤名称。")
         if ntype == NODE_CONDITION:
             _check_condition(node, label, idx, positions, errors, canvas=canvas)
+        if canvas and ntype == NODE_NOTIFY:
+            rule = node.get("approver_rule")
+            members = rule.get("user_ids") if isinstance(rule, dict) and rule.get("type") == "specified_user" else None
+            ids = [_person_id(value) for value in members] if isinstance(members, list) else []
+            if not ids or None in ids or len(ids) != len(set(ids)):
+                errors.append(f"{label}请从名单中选择通知收件人，每人只选一次。")
+            continue
         if ntype not in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL):
             continue
         rule = node.get("approver_rule")
@@ -206,7 +213,11 @@ def named_approvers(definition):
     for idx, original in enumerate(definition["nodes"]):
         node = _normalize_node(original, idx)
         rule = node.get("approver_rule") or {}
-        if node["type"] in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL) and rule.get("type") == "specified_user":
+        named = node["type"] in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL)
+        if node["type"] == NODE_NOTIFY:
+            from app.services.approval_canvas_layout import is_canvas_definition
+            named = is_canvas_definition(definition)
+        if named and rule.get("type") == "specified_user":
             result[idx + 1] = {_person_id(value) for value in rule["user_ids"]}
     return result
 
