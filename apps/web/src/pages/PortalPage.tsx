@@ -56,7 +56,7 @@ import {
 import { MyInsurancePanel } from '../components/MyInsurancePanel'
 import { ErrorState, PageHeader } from '../components/States'
 import { RoleAccessProvider, useRoleConfirm } from '../components/RoleAccess'
-import { PersonnelRequestResult } from '../components/PersonnelRequestResult'
+import { PersonnelRequestResult, type PersonnelRequestSelection } from '../components/PersonnelRequestResult'
 import { PersonnelRequestFields } from '../components/PersonnelRequestFields'
 import { ResignationDateFields } from '../components/ResignationDateFields'
 import { ApprovalTaskActions } from '../components/ApprovalTaskActions'
@@ -173,7 +173,7 @@ function PortalContent() {
   const [historyId,setHistoryId] = useState<number | null>(null)
   const [leaveRequest, setLeaveRequest] = useState<{ id: number; edit: boolean } | null>(null)
   const [contractRequest, setContractRequest] = useState<{ id: number; edit: boolean } | null>(null)
-  const [personnelRequest, setPersonnelRequest] = useState<number | null>(null)
+  const [personnelRequest, setPersonnelRequest] = useState<PersonnelRequestSelection | null>(null)
   const [overtimeResubmit, setOvertimeResubmit] = useState<number | null>(null)
   const [tab, setTab] = useState('home')
   const [reviewPayrollMonth, setReviewPayrollMonth] = useState(false)
@@ -573,7 +573,10 @@ function PortalContent() {
     if (r.business_type === 'leave') { setLeaveRequest({id:r.instance_id, edit:true}); return }
     if (r.business_type === 'salary_adjust') { setSalaryRequest({ id: r.instance_id, edit: true }); return }
     if (r.business_type === 'contract') { setContractRequest({ id: r.instance_id, edit: true }); return }
-    if (['regular', 'transfer', 'resign'].includes(r.business_type)) { setPersonnelRequest(r.instance_id); return }
+    if (r.business_type === 'regular' || r.business_type === 'transfer' || r.business_type === 'resign') {
+      setPersonnelRequest({ id: r.instance_id, kind: r.business_type, intent: 'resubmit' })
+      return
+    }
     if (r.business_type === 'overtime') { setOvertimeResubmit(r.instance_id); return }
     applyForm.resetFields()
     setEditError('')
@@ -607,14 +610,15 @@ function PortalContent() {
     },
     {
       title: '操作', key: 'act', width: 200,
-      render: (_, r) => (
-        <Space size={0}>
-          {['regular', 'transfer'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看生效情况</Button>}
+      render: (_, r) => {
+        const kind = r.business_type
+        return <Space size={0}>
+          {(kind === 'regular' || kind === 'transfer') && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPersonnelRequest({ id: r.instance_id, kind, intent: 'view' })}>查看生效情况</Button>}
           <Button size="small" type="link" onClick={() => setHistoryId(r.instance_id)}>办理记录</Button>
           {r.business_type === 'leave' && <Button size="small" type="link" onClick={() => setLeaveRequest({ id:r.instance_id, edit:false })}>查看请假申请</Button>}
           {r.business_type === 'salary_adjust' && <Button size="small" type="link" onClick={() => setSalaryRequest({ id: r.instance_id, edit: false })}>查看调薪申请</Button>}
           {r.business_type === 'contract' && <Button size="small" type="link" onClick={() => setContractRequest({ id: r.instance_id, edit: false })}>查看合同申请</Button>}
-          {r.business_type === 'resign' && <Button size="small" type="link" onClick={() => setPersonnelRequest(r.instance_id)}>查看离职安排</Button>}
+          {kind === 'resign' && <Button size="small" type="link" onClick={() => setPersonnelRequest({ id: r.instance_id, kind, intent: 'view' })}>查看离职安排</Button>}
           {['outing', 'business_trip'].includes(r.business_type) && r.status === 'approved' && <Button size="small" type="link" onClick={() => setPublicSourceRequest(r.instance_id)}>批准来源</Button>}
           {r.business_type !== 'si_change' && r.status === 'pending' && (
             <Button size="small" type="link" onClick={() => void urgeReq(r)}>催办</Button>
@@ -627,7 +631,7 @@ function PortalContent() {
             <Button size="small" type="link" onClick={() => resubmitReq(r)}>{r.business_type === 'overtime' ? '修改时段后重提' : '重新提交'}</Button>
           )}
         </Space>
-      ),
+      },
     },
   ]
 
@@ -1082,7 +1086,7 @@ function PortalContent() {
         close={() => setSalaryRequest(null)} saved={() => { reloadRequests(); void load() }} />}
       {contractRequest && <ContractRequestResult key={contractRequest.id} id={contractRequest.id} edit={contractRequest.edit}
         close={() => setContractRequest(null)} saved={() => { reloadRequests(); void load() }} />}
-      {personnelRequest !== null && <PersonnelRequestResult key={personnelRequest} id={personnelRequest} onClose={() => setPersonnelRequest(null)} onSaved={() => { reloadRequests(); void load() }} />}
+      {personnelRequest !== null && <PersonnelRequestResult key={`${personnelRequest.id}-${personnelRequest.kind}-${personnelRequest.intent}`} {...personnelRequest} onClose={() => setPersonnelRequest(null)} onSaved={() => { reloadRequests(); void load() }} />}
       <OvertimeResubmitModal requestId={overtimeResubmit} onClose={() => setOvertimeResubmit(null)} onSubmitted={async () => { reloadRequests(); await load() }} />
 
       {/* 申请 Modal */}
