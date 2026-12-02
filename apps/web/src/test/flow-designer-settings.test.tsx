@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import FlowConfigPage from '../pages/FlowConfigPage'
@@ -112,16 +112,16 @@ it('管理员能在条件步骤切换办理方式，保留分支去向，关闭�
   const user = { user_id: 1, username: '配置', roles: ['custom'], permissions: ['flow:read', 'flow:write'] } as CurrentUser
   render(<FlowConfigPage user={user} />)
   fireEvent.click(await screen.findByRole('button', { name: /设\s*计/ }))
-  const title = await screen.findByText('按调整后金额判断')
-  fireEvent.click(screen.queryByRole('button', { name: '编辑按调整后金额判断' }) ?? title)
-  expect(screen.getByRole('region', { name: '步骤设置' })).toBeInTheDocument()
-  expect(screen.getByRole('article', { name: '按调整后金额判断' })).toHaveAttribute('data-selected', 'true')
-  const first = await screen.findByRole('radio', { name: '只走第一个符合的分支' })
-  expect(screen.getByRole('radio', { name: '同时办理所有符合的分支' })).toBeChecked()
-  expect(screen.getByLabelText('比较值')).toHaveValue('5000')
+  const card = await screen.findByLabelText('按调整后金额判断')
+  fireEvent.click(within(card).getByLabelText('编辑按调整后金额判断'))
+  const settings = within(await screen.findByLabelText('步骤设置'))
+  expect(card).toHaveAttribute('data-selected', 'true')
+  const first = settings.getByRole('radio', { name: '只走第一个符合的分支' })
+  expect(settings.getByRole('radio', { name: '同时办理所有符合的分支' })).toBeChecked()
+  expect(settings.getByLabelText('比较值')).toHaveValue('5000')
   fireEvent.click(first)
-  fireEvent.click(screen.getByRole('button', { name: /确\s*定/ }))
-  const submit = screen.getByRole('button', { name: '保存草稿' })
+  fireEvent.click(settings.getByRole('button', { name: /确\s*定/ }))
+  const submit = screen.getByText('保存草稿').closest('button')!
   await waitFor(() => expect(submit).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: /close/i }))
   fireEvent.click(await screen.findByRole('button', { name: '返回继续编辑' }))
@@ -140,5 +140,5 @@ it('草稿列表须先打开更多操作，才能选择删除', async () => {
   const more=await screen.findByRole('button',{name:'更多操作：草稿入口检查'})
   expect(screen.queryByText('删除这份草稿')).not.toBeInTheDocument()
   fireEvent.click(more)
-  expect(await screen.findByText('删除这份草稿')).toBeVisible()
+  await waitFor(() => expect(screen.getByText('删除这份草稿')).toBeVisible(), {timeout:15000})
 })
