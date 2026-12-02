@@ -1,3 +1,4 @@
+import { DepartmentLeaderDialog } from '../components/DepartmentLeaderDialog'
 import { useCurrentPage } from '../utils/use-current-page'
 import { RoleAccessProvider } from '../components/RoleAccess'
 import { canAccess } from '../utils/role-access'
@@ -24,6 +25,8 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
   const isCurrentPage = useCurrentPage()
   // W13 反馈⑪：员工角色只有 department:read 时不得新建/维护部门。
   // 此前按钮对所有人可见，员工点了才报 403——入口与权限必须一致。
+  const canAssign = canAccess(user, 'department:update')
+  const [leaderDept, setLeaderDept] = useState<Department | null>(null)
   const canCreate = canAccess(user, 'department:create')
   const [rows, setRows] = useState<Department[]>([])
   const [loading, setLoading] = useState(true)
@@ -95,6 +98,11 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
   const columns: ColumnsType<Department> = [
     { title: '编码', dataIndex: 'code', width: 130 },
     { title: '名称', dataIndex: 'name' },
+    { title: '部门负责人', render: (_, dept) => <Space wrap>
+        <span>{dept.leader_name || (dept.has_leader ? '已指定' : '未指定')}</span>
+        {canAssign && dept.status === 'active' && (!dept.has_leader || dept.leader_id != null) &&
+          <Button type="link" size="small" aria-label={'设置' + dept.name + '负责人'} onClick={() => setLeaderDept(dept)}>设置负责人</Button>}
+      </Space> },
     { title: '层级', dataIndex: 'level', width: 90, render: (v: number) => `第 ${v} 级` },
     {
       title: '状态',
@@ -159,6 +167,9 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
           />
         </>
       )}
+
+      {canAssign && leaderDept && <DepartmentLeaderDialog key={leaderDept.id} department={leaderDept}
+        onClose={() => setLeaderDept(null)} onSaved={() => { setLeaderDept(null); message.success('部门负责人已保存'); void load() }} />}
 
       <Modal
         title="新建部门"

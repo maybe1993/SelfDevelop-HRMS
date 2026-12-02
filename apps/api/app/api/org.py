@@ -24,6 +24,7 @@ from app.api.deps import (
     visible_departments,
     load_subtree_department_ids,
 )
+from app.api.auth import ApiError
 from app.services.employee_access import employee_access
 from app.services.field_visibility import personnel_view
 from app.core.login_access import current_login
@@ -65,6 +66,14 @@ class DepartmentOut(BaseModel):
     level: int
     status: str
     sort_no: int
+    has_leader: bool = False
+    leader_name: str | None = None
+    leader_id: int | None = None
+
+
+class DepartmentLeaderChange(BaseModel):
+    leader_employee_id: int | None = Field(ge=1)
+    expected_leader_id: int | None = Field(ge=1)
 
 
 class EmployeeOut(BaseModel):
@@ -85,7 +94,7 @@ class PageOut(BaseModel):
 
 # ---------- 部门 ----------
 @router.get("/departments", response_model=list[DepartmentOut])
-async def list_departments(db: DbSession, principal: CurrentPrincipal) -> list[Department]:
+async def list_departments(db: DbSession, principal: CurrentPrincipal) -> list[DepartmentOut]:
     """部门列表。
 
     数据范围：无部门可见权限的用户只能看到自己的部门及下级；
@@ -101,7 +110,51 @@ async def list_departments(db: DbSession, principal: CurrentPrincipal) -> list[D
             return []
         stmt = stmt.where(Department.id.in_(visible))
     rows = (await db.execute(stmt)).scalars().all()
-    return list(rows)
+    assigned = {d.leader_employee_id for d in rows if d.leader_employee_id is not None}
+    names = {}
+    if assigned:
+        access = await employee_access(db, principal)
+        names = dict((await db.execute(select(Employee.id, Employee.name).where(
+            Employee.id.in_(assigned), access.predicate()
+        ))).all())
+    return [DepartmentOut(id=d.id, code=d.code, name=d.name, parent_id=d.parent_id,
+                          level=d.level, status=d.status, sort_no=d.sort_no,
+                          has_leader=d.leader_employee_id is not None,
+                          leader_name=names.get(d.leader_employee_id),
+                          leader_id=d.leader_employee_id if d.leader_employee_id in names else None)
+            for d in rows]
+
+
+@router.patch("/departments/{department_id}/leader")
+async def change_department_leader(department_id: int, payload: DepartmentLeaderChange,
+                                   request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
+    if not principal.has_permission("department:update"):
+        raise Forbidden("department:update")
+    scope = await visible_departments(db, principal)
+    if scope is not None and department_id not in scope:
+        raise NotFound("部门不存在或无权处理")
+    dept = await db.scalar(select(Department).where(Department.id == department_id)
+                           .with_for_update().execution_options(populate_existing=True))
+    if dept is None or dept.status != "active":
+        raise NotFound("部门不存在或已停用")
+    if dept.leader_employee_id != payload.expected_leader_id:
+        raise ApiError("DEPT_LEADER_CHANGED", "部门负责人已变更，请刷新部门档案后再操作。", 409)
+    people = {v for v in (dept.leader_employee_id, payload.leader_employee_id) if v is not None}
+    access = await employee_access(db, principal)
+    await access.require_ids(db, people)
+    if payload.leader_employee_id is not None:
+        active = await db.scalar(select(Employee.id).where(Employee.id == payload.leader_employee_id,
+            Employee.status.in_(("active", "probation"))).with_for_update())
+        if active is None:
+            raise NotFound("请选择在职员工担任部门负责人")
+    dept.leader_employee_id = payload.leader_employee_id
+    await db.flush()
+    scope = await _current_department_scope(request, db, principal)
+    if scope is not None and department_id not in scope:
+        raise NotFound("部门不存在或无权处理")
+    await (await employee_access(db, principal)).require_ids(db, people)
+    await db.commit()
+    return {"message": "部门负责人已保存。"}
 
 
 @router.post("/departments", response_model=DepartmentOut, status_code=201)
@@ -304,7 +357,7 @@ async def get_employee(
 async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal,
                         page: int = Query(default=1, ge=1),
                         page_size: int = Query(default=200, ge=1, le=200)) -> dict:
-    permissions = {"insurance": "insurance:write", "insurance-coverage": "insurance:read", "training": "training:write",
+    permissions = {"department-leader": "department:update", "insurance": "insurance:write", "insurance-coverage": "insurance:read", "training": "training:write",
                    "payroll": "payroll:calculate", "attendance": "attendance:write",
                    "leave": "leave:write", "payroll-tax": "payroll:write",
                    "piecework": "payroll:piecework_write", "salary-profiles": "payroll:read"}
@@ -319,7 +372,10 @@ async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal
     if not any(principal.has_permission(code) for code in allowed):
         raise Forbidden(permission)
     access = await employee_access(db, principal)
-    query = select(Employee).where(access.predicate()).order_by(Employee.id)
-    total = (await db.execute(select(func.count(Employee.id)).where(access.predicate()))).scalar_one()
+    filters = [access.predicate()]
+    if purpose == "department-leader":
+        filters.append(Employee.status.in_(("active", "probation")))
+    query = select(Employee).where(*filters).order_by(Employee.id)
+    total = (await db.execute(select(func.count(Employee.id)).where(*filters))).scalar_one()
     employees = (await db.execute(query.offset((page-1)*page_size).limit(page_size))).scalars().all()
     return {"total": total, "items": [{"id": e.id, "employee_no": e.employee_no, "name": e.name} for e in employees]}

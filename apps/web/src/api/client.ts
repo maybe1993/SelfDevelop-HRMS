@@ -171,6 +171,9 @@ export const authApi = {
 /* ---------------- 组织架构 ---------------- */
 
 export interface Department {
+  leader_id?: number | null
+  leader_name?: string | null
+  has_leader?: boolean
   id: number
   code: string
   name: string
@@ -199,6 +202,8 @@ export interface Page<T> {
 }
 
 export const orgApi = {
+  setDepartmentLeader: (id: number, leader: number | null, previous: number | null) =>
+    api.patch<{ message: string }>(`/v1/departments/${id}/leader`, { leader_employee_id: leader, expected_leader_id: previous }),
   listDepartments: () => api.get<Department[]>('/v1/departments'),
   createDepartment: (body: { code: string; name: string; parent_id?: number | null }) =>
     api.post<Department>('/v1/departments', body),

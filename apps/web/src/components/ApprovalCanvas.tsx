@@ -16,13 +16,13 @@ interface Props<T extends CanvasStep> {
 }
 
 const words: Record<string, string> = {
-  days: '请假天数', leave_days: '请假天数', hours: '小时数', amount: '金额', note: '说明文字',
+  days: '请假天数', leave_days: '请假天数', hours: '小时数', amount: '金额', new_amount: '调整后金额', note: '说明文字',
   and: '且', or: '或', true: '成立', false: '不成立', '>=': '不少于', '<=': '不超过',
   '==': '等于', '!=': '不等于', '>': '大于', '<': '小于',
 }
 
 function conditionLabel(text: string) {
-  return text.replace(/"[^"]*"|'[^']*'|[a-zA-Z_][a-zA-Z_0-9]*|>=|<=|==|!=|>|</g, part => words[part] ?? part)
+  return text.replace(/\((days|hours|new_amount) \+ 0\)/g, '$1').replace(/"[^"]*"|'[^']*'|[a-zA-Z_][a-zA-Z_0-9]*|>=|<=|==|!=|>|</g, part => words[part] ?? part)
 }
 
 export function ApprovalCanvas<T extends CanvasStep>({ legacy = false, nodes, typeName, describe, onEdit, onDelete, onMove, onInsert }: Props<T>) {

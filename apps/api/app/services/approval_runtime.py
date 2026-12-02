@@ -47,7 +47,7 @@ from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.approval import FlowActionLog, FlowCC, FlowNodeInstance
-from app.models.system import Employee, Role, User, UserRole
+from app.models.system import Department, Employee, Role, User, UserRole
 from app.services.expr import evaluate_condition
 
 APPROVAL = "approval"
@@ -124,33 +124,19 @@ async def resolve_assignees(
         uid = await employee_user_id(db, emp.manager_id)
         return [uid] if uid else []
     if rtype == "department_manager":
-        emp = await db.get(Employee, applicant_employee_id) if applicant_employee_id else None
-        if emp is None or emp.department_id is None:
+        if applicant_employee_id is None:
             return []
-        dept_id = emp.department_id
-        # 部门负责人 = 本部门在职员工中，被同部门成员设为直属上级次数最多者
-        #（组织未设 leader 字段时的确定性规则；无人则回退最早入职者）
-        rows = (await db.execute(
-            select(Employee.id).where(
-                Employee.department_id == dept_id, Employee.status.in_(("active", "probation"))
-            ).order_by(Employee.hire_date.asc().nullslast(), Employee.id.asc())
-        )).scalars().all()
-        if not rows:
-            return []
-        member_ids = set(rows)
-        mgr_rows = (await db.execute(
-            select(Employee.manager_id).where(
-                Employee.department_id == dept_id,
-                Employee.manager_id.in_(member_ids),
-            )
-        )).scalars().all()
-        counts: dict[int, int] = {}
-        for m in mgr_rows:
-            if m is not None:
-                counts[m] = counts.get(m, 0) + 1
-        leader_id = max(counts, key=lambda k: counts[k]) if counts else rows[0]
-        uid = await employee_user_id(db, leader_id)
-        return [uid] if uid else []
+        applicant_department = select(Employee.department_id).where(
+            Employee.id == applicant_employee_id
+        ).scalar_subquery()
+        accounts = list(await db.scalars(select(User.id).select_from(Department)
+            .join(Employee, Employee.id == Department.leader_employee_id)
+            .join(User, User.employee_id == Employee.id)
+            .where(Department.id == applicant_department, Department.status == "active",
+                   Employee.status.in_(("active", "probation")), User.status == "active")
+            .limit(2)))
+        # 负责人离职、没有账号或有多个账号时，交管理员核对。
+        return accounts if len(accounts) == 1 else []
     if rtype == "position":
         pid = rule.get("position_id")
         return await _position_user_ids(db, int(pid)) if pid else []
