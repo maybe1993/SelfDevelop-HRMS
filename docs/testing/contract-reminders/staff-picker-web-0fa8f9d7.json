@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "revision": "0fa8f9d7",
+  "files": 273,
+  "counts": {
+    "src/test/contract-staff-picker.test.tsx": 2,
+    "src/test/automatic-form-current-account.test.tsx": 4,
+    "src/test/contract-reminders.test.tsx": 4
+  },
+  "exit": 0,
+  "assets_equal": true,
+  "image": "sha256:463058a3bf3117f3e6008498a4e2605654c5fef47e263d09646758540f10c5f9",
+  "web": "sha256:33c2b11df09a9587cd6d0e6ed7d840978649fd36b22eee00c63226b742c8e264"
+}

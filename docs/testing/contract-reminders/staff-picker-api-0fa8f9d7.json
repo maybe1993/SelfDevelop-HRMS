@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "CONTRACT_STAFF_OPTIONS",
+  "candidate": "demo-contract-staff-0fa8f9d7-api-r1",
+  "image": "sha256:ee06e717767e0bb622e126901fb754522678267944dd1cea2b42492d21802be2",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    9,
+    9
+  ],
+  "files": [
+    "test_contract_staff_options.py",
+    "test_contract_directory_read_real_role.py",
+    "test_contract_reminder_role_actions.py"
+  ],
+  "empty_database_upgrade_0080_to_0081_and_back_then_head": true,
+  "source_files": 665,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "0fa8f9d7ccb46bf9496d33daea8713cba5c5d11b",
+  "log_sha256": "90aabaf4becc66e802d12b1b4b61928933a711e3f30d52ea19d78d21371d47aa"
+}
