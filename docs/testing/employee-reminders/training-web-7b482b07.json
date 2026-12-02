@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "revision": "7b482b07",
+  "files": 272,
+  "counts": {
+    "src/test/employee-reminders.test.tsx": 2,
+    "src/test/flow-inbox.test.tsx": 2
+  },
+  "exit": 0,
+  "assets_equal": true,
+  "image": "sha256:291cf5209170d3eefc8d888eb10d45488b62deff7a1af03b7da19f2ce4444268",
+  "web": "sha256:67d5fcbfbedf382c5c3681e985eba5bc901331caa1141660b76244a432cc1bd4"
+}
