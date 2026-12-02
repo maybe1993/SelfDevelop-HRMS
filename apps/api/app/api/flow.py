@@ -245,6 +245,11 @@ async def update_template(
         tpl.name = payload.name
 
     if payload.definition is not None:
+        from app.services.approval_canvas_layout import is_canvas_definition
+        if is_canvas_definition(payload.definition) and payload.definition.get('nodes') != []:
+            errors = validate_definition(payload.definition)
+            if errors:
+                raise NotFound("流程设置还需修改。" + "；".join(errors))
         if latest is None or latest.published:
             draft = FlowTemplateVersion(
                 template_id=template_id, version=latest.version + 1 if latest else 1,
