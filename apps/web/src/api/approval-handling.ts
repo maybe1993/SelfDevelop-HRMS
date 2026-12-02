@@ -22,9 +22,10 @@ export interface HandlingDetail extends HandlingCase {
 export interface HandlingAssignee { id: number; name: string }
 const path = '/v1/flow/handling'
 export const handlingApi = {
-  list: (page: number, status: string) => {
+  list: (page: number, status: string, unassignedOnly = false) => {
     const query = new URLSearchParams({ page: String(page), page_size: '20' })
     if (status) query.set('status', status)
+    if (unassignedOnly) query.set('unassigned_only', 'true')
     return api.get<{ items: HandlingCase[]; total: number }>(path + '?' + query)
   },
   detail: (id: number) => api.get<HandlingDetail>(path + '/' + id),

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { ApiError, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 import { handlingActions, handlingApi, handlingPermission, needsAssignee, type HandlingAction, type HandlingDetail } from '../api/approval-handling'
 import ApprovalHandlingPage from '../pages/ApprovalHandlingPage'
 import { AppShell } from '../components/AppShell'
@@ -113,4 +113,16 @@ it('办理前待办已变更时读取最新记录，旧按钮不再可用', asyn
   await screen.findByText('说明：主管已办理')
   expect(handlingApi.act).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('button', { name: /批\s*准/ })).not.toBeInTheDocument()
+})
+
+it('勾选等待管理员处理后按专属范围重新查询，取消后恢复审批中列表', async () => {
+  const get = vi.spyOn(api, 'get').mockResolvedValue({ items: [], total: 0 } as never)
+  render(<ApprovalHandlingPage user={user([handlingPermission])} />)
+  const filter = screen.getByLabelText('只看等待管理员处理的申请')
+  await waitFor(() => expect(get).toHaveBeenCalledWith('/v1/flow/handling?page=1&page_size=20&status=pending'))
+  fireEvent.click(filter)
+  await waitFor(() => expect(get).toHaveBeenLastCalledWith('/v1/flow/handling?page=1&page_size=20&status=pending&unassigned_only=true'))
+  expect(filter).toBeChecked()
+  fireEvent.click(filter)
+  await waitFor(() => expect(get).toHaveBeenLastCalledWith('/v1/flow/handling?page=1&page_size=20&status=pending'))
 })
