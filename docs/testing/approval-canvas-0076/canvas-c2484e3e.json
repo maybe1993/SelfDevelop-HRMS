@@ -1,0 +1,69 @@
+{
+  "status": "PASS",
+  "scope": "APPROVAL_CANVAS_AND_DRAFT_PUBLICATION",
+  "candidate": "demo-canvas-c2484e3e-20261202-r2-api",
+  "image": "sha256:f47a2bcce01a34383512bc5779bde4223a38c077b91e3eb78c42deef7fd09c93",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    117,
+    117
+  ],
+  "files": [
+    "test_flow_designer_draft_binding.py",
+    "test_flow_designer_condition_fields.py",
+    "test_approval_canvas_runtime.py",
+    "test_training_approval_flow.py",
+    "test_approval_publication_checks.py",
+    "test_approval_template.py",
+    "test_approval_multi_branch.py",
+    "test_flow_template_history_protection.py",
+    "test_approval_field_visibility.py",
+    "test_salary_adjust_business_flow.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 873,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "c2484e3ef1c16b335c5fbddfae0a977b1cf4ef19",
+  "log_sha256": "36b637e271e0f0506e25809ed4f29961380e031af3accba3ac173368155e537a"
+}
