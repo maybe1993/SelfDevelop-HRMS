@@ -7,6 +7,7 @@ LABEL_OVERRIDES = {
     'work_date': '排班日期', 'out_date': '下班打卡日期', 'out_time': '下班打卡时间',
     'correct_existing': '更正已有打卡', 'time_mode': '出差时间填写方式',
 }
+LEAVE_PERIOD = {'start_date', 'start_time', 'end_date', 'end_time'}
 SYSTEM_FIELDS = {'expected_salary_version', 'expected_contract_version', 'time_mode'}
 
 
@@ -22,7 +23,7 @@ def step_field_catalog(kind):
         if not label:
             continue
         # 请假天数按排班计算，证明原件的登记和查看使用专用入口。
-        editable = key != 'proof_id' and (kind, key) != ('leave', 'days')
+        editable = key != 'proof_id' and not (kind == 'leave' and (key == 'days' or key in LEAVE_PERIOD))
         result.append({'value': key, 'label': label, 'editable': editable})
     return result
 
@@ -54,7 +55,10 @@ def field_settings_errors(kind, definition):
             if mode == 'hidden' and required:
                 errors.append(f'{label}的“{field["label"]}”已隐藏，不能设为必填。')
             if mode == 'editable' and not field['editable']:
-                errors.append(f'{label}的“{field["label"]}”由系统计算或由专门入口提供，只能查看。')
+                if kind == 'leave' and key in LEAVE_PERIOD:
+                    errors.append(f'{label}的请假时段由提交人填写。时段有误，请驳回给提交人修改后重新提交。')
+                else:
+                    errors.append(f'{label}的“{field["label"]}”由系统计算或由专门入口提供，只能查看。')
             if node['type'] == 'cc_or' and (mode == 'editable' or required):
                 errors.append(f'{label}是抄送步骤，收件人只能查看“{field["label"]}”。')
     return errors

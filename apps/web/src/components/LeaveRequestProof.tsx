@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Alert, App, Button, Form, Modal, Space, Spin } from 'antd'
+import { Alert, App, Button, Form, Input, Modal, Space, Spin } from 'antd'
 import { portalApi } from '../api/portal'
 import { LeaveProofDownload, LeaveProofField } from './LeaveProofFields'
+
+const periodKeys = ['start_date', 'start_time', 'end_date', 'end_time'] as const
+type LeaveChanges = Partial<Record<typeof periodKeys[number] | 'proof_id', string>>
 
 export function LeaveRequestProof({ id, edit, close, saved }: {
   id: number; edit: boolean; close: () => void; saved: () => void
@@ -10,6 +13,7 @@ export function LeaveRequestProof({ id, edit, close, saved }: {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [replace, setReplace] = useState(false)
+  const [changePeriod, setChangePeriod] = useState(false)
   const [busy, setBusy] = useState(false)
   const [form] = Form.useForm()
   const newProof = Form.useWatch('proof_id', {form, preserve:true})
@@ -27,12 +31,17 @@ export function LeaveRequestProof({ id, edit, close, saved }: {
 
   const editing = edit && detail?.status === 'rejected'
   const upload = editing && (replace || (!!detail?.require_proof && !detail.proof))
-  const submit = async (fields: { proof_id?: string }) => {
+  const submit = async (fields: LeaveChanges) => {
     if (!editing || busy || (upload && !fields.proof_id)) return
     setBusy(true)
     setError('')
     try {
-      const res = await portalApi.resubmitRequest(id, upload ? { proof_id: fields.proof_id } : undefined)
+      const changes: LeaveChanges = {}
+      if (changePeriod) {
+        for (const key of periodKeys) changes[key] = fields[key]
+      }
+      if (upload) changes.proof_id = fields.proof_id
+      const res = await portalApi.resubmitRequest(id, Object.keys(changes).length ? changes : undefined)
       message.success(res.message)
       saved()
       close()
@@ -54,7 +63,24 @@ export function LeaveRequestProof({ id, edit, close, saved }: {
       {typeof request.note === 'string' && request.note && <p>申请说明：{request.note}</p>}
       {detail.proof ? <LeaveProofDownload key={detail.proof.id} proof={detail.proof} /> : <p>此申请暂无可查看的请假证明。</p>}
       {editing && <Form form={form} layout="vertical" onFinish={submit}>
-        <p>重新提交沿用原申请的假别和时段。</p>
+        <Button disabled={busy} onClick={() => setChangePeriod(value => !value)}>
+          {changePeriod ? '沿用原请假时段' : '修改请假时段'}
+        </Button>
+        {changePeriod && <>
+          <Form.Item label="开始日期" name="start_date" initialValue={request.start_date} rules={[{required:true, message:'请选择开始日期'}]}>
+            <Input type="date" />
+          </Form.Item>
+          <Form.Item label="开始时间" name="start_time" initialValue={request.start_time ?? '00:00'} rules={[{required:true, message:'请填写开始时间'}]}>
+            <Input type="time" />
+          </Form.Item>
+          <Form.Item label="结束日期" name="end_date" initialValue={request.end_date} rules={[{required:true, message:'请选择结束日期'}]}>
+            <Input type="date" />
+          </Form.Item>
+          <Form.Item label="结束时间" name="end_time" initialValue={request.end_time ?? '24:00'} extra="当天结束可填 24:00。"
+            rules={[{required:true, message:'请填写结束时间'}, {pattern:/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/, message:'请按小时和分钟填写，如 17:30。'}]}>
+            <Input placeholder="17:30" />
+          </Form.Item>
+        </>}
         {detail.proof && detail.require_proof && <Button onClick={() => setReplace(value => !value)}>
           {replace ? '继续使用原证明' : '更换请假证明'}
         </Button>}
