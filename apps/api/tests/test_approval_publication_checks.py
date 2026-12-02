@@ -58,7 +58,10 @@ async def test_publish_checks_current_accounts_and_read_only_role_sees_frozen_fl
     draft['nodes'][0].update(need_all_or='count', min_approvals=2)
     draft['nodes'][0]['approver_rule']['user_ids']=[s.uid,s.aid]
     assert (await s.admin.put(url,json={'definition':draft})).status_code==200
-    assert (await s.admin.post(url+'/validate')).json()=={'ok':True,'errors':[]}
+    check = await s.admin.post(url+'/validate')
+    assert check.status_code == 200
+    saved = (await s.admin.get(url)).json()
+    assert check.json() == {'ok': True, 'errors': [], 'draft_token': saved['draft_token']}
     assert (await patch_user(s.admin,s.uid,{'status':'disabled'})).status_code==200
     before = (await s.admin.get(url)).json()
     check = await s.admin.post(url+'/validate')
