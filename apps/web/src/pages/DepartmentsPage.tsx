@@ -27,8 +27,10 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
   // 此前按钮对所有人可见，员工点了才报 403——入口与权限必须一致。
   const canAssign = canAccess(user, 'department:update')
   const [leaderDept, setLeaderDept] = useState<Department | null>(null)
-  const canCreate = canAccess(user, 'department:create')
+  const allowedToCreate = canAccess(user, 'department:create')
+  const canCreateRoot = user?.is_super === true || user?.data_scope_unrestricted === true
   const [rows, setRows] = useState<Department[]>([])
+  const canCreate = allowedToCreate && (canCreateRoot || rows.length > 0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [open, setOpen] = useState(false)
@@ -68,8 +70,8 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
   }, [rows])
 
   const submit = async () => {
-    const values = await form.validateFields()
-    if (!isCurrentPage()) return
+    const values = await form.validateFields().catch(() => null)
+    if (!values || !isCurrentPage() || !canCreate) return
     setSaving(true)
     try {
       await orgApi.createDepartment({
@@ -157,7 +159,7 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
               emptyText: rows.length === 0 ? (
                 <FirstRunEmpty
                   title="还没有部门"
-                  description={canCreate ? '先创建顶层部门，再逐级添加下级部门' : '你的账号没有部门管理权限，请联系管理员配置。'}
+                  description={canCreate ? '先创建顶层部门，再逐级添加下级部门。' : allowedToCreate ? '当前管理范围内没有可选的上级部门，请联系管理员核对部门范围。' : '你的账号没有部门管理权限，请联系管理员配置。'}
                   actionText={canCreate ? '新建部门' : undefined}
                   onAction={() => setOpen(true)}
                 />
@@ -201,11 +203,12 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
           <Form.Item
             label="上级部门"
             name="parent_id"
-            extra="留空表示创建顶层部门"
+            rules={[{ required: !canCreateRoot, message: '请选择管理范围内的上级部门' }]}
+            extra={canCreateRoot ? '留空即可创建顶层部门。' : '可在你管理的部门下添加下级部门。'}
           >
             <Select
               allowClear
-              placeholder="不选则为顶级部门"
+              placeholder={canCreateRoot ? '可留空' : '请选择上级部门'}
               options={rows.map((d) => ({
                 value: d.id,
                 label: `${'　'.repeat(d.level - 1)}${d.name}`,

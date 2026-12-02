@@ -6,7 +6,7 @@ import RbacPage from '../pages/RbacPage'
 import DepartmentsPage from '../pages/DepartmentsPage'
 import { api, type CurrentUser } from '../api/client'
 
-const user: CurrentUser={user_id:41,username:'原合成经办',employee_id:1,roles:['custom'],permissions:['system:rbac','department:read','department:create']}
+const user: CurrentUser={user_id:41,username:'原合成经办',employee_id:1,data_scope_unrestricted:true,roles:['custom'],permissions:['system:rbac','department:read','department:create']}
 afterEach(()=>{cleanup();vi.restoreAllMocks()})
 it.each([
  {label:'角色',Page:RbacPage,open:/新增角色/,path:'/v1/rbac/roles'},
