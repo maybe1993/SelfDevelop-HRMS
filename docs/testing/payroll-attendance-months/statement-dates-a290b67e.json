@@ -1,0 +1,64 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_STATEMENT_DATES_AND_ISSUE_STATUS",
+  "candidate": "demo-slip-dates-a290b67e-20261202-r1-api",
+  "image": "sha256:4f2b5db9afe8fe71b00c77e0cdb0d4ac45e1254bb946d138664d0131b26d4a9a",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    26,
+    26
+  ],
+  "files": [
+    "test_payroll_attendance_period_flow.py",
+    "test_payroll_period_assignment.py",
+    "test_payroll_field_visibility.py",
+    "test_attendance_capabilities.py",
+    "test_approval_field_visibility.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 862,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "a290b67ee3a907c562bb8dbfa435ee3cd929236d",
+  "log_sha256": "f8e1b446cff939fb3da15a2ef6dd228ff2ed63f4d5ff6993ace7dea6e81fda75"
+}
