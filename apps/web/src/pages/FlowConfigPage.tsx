@@ -50,6 +50,7 @@ interface FlowNode {
   branches?: {
     true?: string[]
     false?: string[]
+    parallel?: boolean
     cases?: BranchCase[]
     else?: string[]
   }
@@ -341,6 +342,8 @@ function DesignerDrawer({
             typeName={n => NODE_TYPE_LABEL[n.type]?.text ?? ({ fill: '填写', transfer: '转交' }[n.type] || '流程步骤')}
             describe={n => {
               const rule = n.approver_rule
+              if (n.type === 'condition') return [n.branches?.parallel
+                ? '同时办理所有满足的分支' : '从左到右，办理第一个满足的分支']
               if (!rule) return []
               const who = {
                 direct_manager: '直属上级', department_manager: '部门负责人',
@@ -351,7 +354,8 @@ function DesignerDrawer({
               }[rule.type] ?? '按已保存的设置选人'
               if (n.type !== 'approval') return [who]
               return [who, n.need_all_or === 'all' ? '会签 · 所有人同意' : n.need_all_or === 'count'
-                ? '至少 ' + n.min_approvals + ' 人同意' : '或签 · 一人同意即可']
+                ? '至少 ' + (n.min_approvals ?? 1) + ' 人同意' : '或签 · 一人同意即可',
+                n.reject_strategy === 'to_applicant' ? '退回时交给申请人' : '退回方式：上一步重新审批']
             }}
             onEdit={openEditNode}
             onDelete={removeNode}
