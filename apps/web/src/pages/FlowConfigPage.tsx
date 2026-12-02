@@ -1,3 +1,5 @@
+import { StepFieldSettings } from '../components/StepFieldSettings'
+import { stepAccessForSave, type StepField } from '../utils/approval-step-fields'
 import { editedNode, editorNodes, nodeFields, saveDefinition, type FlowDefinition, type FlowNode, type NodeFields } from '../utils/flow-designer-form'
 import { FlowConditionInput, type ConditionField } from '../components/FlowConditionInput'
 import { useCurrentPage } from '../utils/use-current-page'
@@ -50,6 +52,7 @@ interface TemplateItem {
 interface TemplateDetail extends TemplateItem {
   definition: FlowDefinition
   draft_token: string
+  fields?: StepField[]
   condition_fields?: ConditionField[]
   versions: {
     id: number; version: number; published: boolean
@@ -187,6 +190,9 @@ function DesignerDrawer({
         v.branch_cases = v.branch_cases.map((item, index) => ({ ...rows[index], ...item }))
       }
       const node = editedNode(v, editingNode)
+      const fieldAccess = stepAccessForSave(v.field_access, node.type, usesCanvas && !editingNode)
+      if (fieldAccess !== undefined) node.field_access = fieldAccess
+      else delete node.field_access
       if (editingNode) {
         setNodes((prev) => prev.map((n) => (n.id === editingNode.id ? node : n)))
       } else {
@@ -529,6 +535,15 @@ function DesignerDrawer({
                 )
               }
               return null
+            }}
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(previous, current) => previous.type !== current.type}>
+            {({ getFieldValue }) => {
+              const type = getFieldValue('type')
+              return ['approval', 'fill', 'cc_or'].includes(type) ? <Form.Item name="field_access" label="本步骤的表单字段">
+                <StepFieldSettings catalog={detail?.fields ?? []} copy={type === 'cc_or'} leave={detail?.business_type === 'leave'}
+                  newStep={usesCanvas && !editingNode} />
+              </Form.Item> : null
             }}
           </Form.Item>
         </Form>

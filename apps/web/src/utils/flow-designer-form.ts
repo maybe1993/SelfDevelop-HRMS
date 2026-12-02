@@ -1,8 +1,10 @@
+import type { StepFieldAccess } from './approval-step-fields'
 import { newRequestId } from './request-id'
 
 export interface BranchCase { expr: string; targets: string[] }
 export interface FlowNode {
   id: string; type: string; name: string
+  field_access?: StepFieldAccess
   key?: string; assignee_id?: number
   approver_rule?: { type: string; user_ids?: number[]; role?: string; position_id?: number }
   need_all_or?: string; min_approvals?: number; reject_strategy?: string; empty_action?: string
@@ -11,6 +13,7 @@ export interface FlowNode {
 }
 export interface FlowDefinition { config?: Record<string, unknown>; nodes: FlowNode[]; [key: string]: unknown }
 export interface NodeFields {
+  field_access?: StepFieldAccess
   name: string; type: string; approver_type?: string; approver_user?: number[]
   approver_role?: string; approver_position?: number; need_all_or?: string; min_approvals?: number
   reject_strategy?: string; empty_action?: string; branch_parallel?: boolean; branch_cases?: BranchCase[]; branch_else?: string[]
@@ -36,7 +39,7 @@ export function saveDefinition(original: FlowDefinition, nodes: FlowNode[]): Flo
 export function nodeFields(node: FlowNode): NodeFields {
   const multi = !!node.branches?.cases?.length
   return {
-    name: node.name, type: node.type, need_all_or: node.need_all_or ?? 'any',
+    field_access: node.field_access, name: node.name, type: node.type, need_all_or: node.need_all_or ?? 'any',
     min_approvals: node.min_approvals ?? 1, approver_type: node.approver_rule?.type ?? 'direct_manager',
     approver_user: node.approver_rule?.user_ids, approver_role: node.approver_rule?.role,
     approver_position: node.approver_rule?.position_id, empty_action: node.empty_action ?? 'terminate',
