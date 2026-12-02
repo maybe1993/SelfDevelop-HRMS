@@ -1,0 +1,69 @@
+{
+  "api": {
+    "status": "PASS",
+    "source_revision": "5d5940dc7df55401395f1441d0bd66078b336a67",
+    "image": "sha256:a0a25cce19540f1cf6a631a6afee9ae47c3c986cc944b4bdb2e22087499c1d0a",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      6,
+      6
+    ],
+    "files": [
+      "test_contract_request_business_flow.py::test_legacy_free_text_contract_request_stays_readable_and_leaves_contract_untouched",
+      "test_salary_adjust_business_flow.py::test_old_generic_salary_request_has_no_effect_on_pay",
+      "test_approval_business_corrections.py"
+    ],
+    "source_files": 912,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "log_sha256": "3fba9231b60ac483d155f70b96402332dc46d20bd7ffe0cd00d28c63e8a7de68"
+  },
+  "web": [
+    {
+      "status": "NEEDS_REVIEW",
+      "revision": "5d5940dc",
+      "files": 266,
+      "counts": {},
+      "exit": 1,
+      "assets_equal": true,
+      "image": "sha256:21ec7bb3ea480e2ab5727910c8ff8d610a3db69e78dfc2fa067667ef35814931",
+      "web": "sha256:ddd3d2fb12209d7c204924fbf1771363a06cb526df8113fecffe2ee4369f1578",
+      "tests_passed": 26,
+      "tests_failed": 4
+    },
+    {
+      "status": "NEEDS_REVIEW",
+      "revision": "8bd697be",
+      "files": 266,
+      "counts": {
+        "src/test/contract-request-effects.test.tsx": 10,
+        "src/test/salary-adjust-request.test.tsx": 8
+      },
+      "exit": 1,
+      "assets_equal": true,
+      "image": "sha256:54f0dd649d1834a339637bfff55c4bc5fc168077dacce2bb734ad0ae398e13d9",
+      "web": "sha256:469f537a743daf7f1003f9be11898395af6686d172aed1f1c053e942ed443ec4",
+      "tests_passed": 28,
+      "tests_failed": 2
+    },
+    {
+      "status": "PASS",
+      "revision": "57f600e6",
+      "files": 266,
+      "counts": {
+        "src/test/contract-request-effects.test.tsx": 10,
+        "src/test/portal-request-pages.test.tsx": 12,
+        "src/test/salary-adjust-request.test.tsx": 8
+      },
+      "exit": 0,
+      "assets_equal": true,
+      "image": "sha256:08888eb3f1a1424cbc7ced9a21db1024b6ed1d4f3af0cf70bd9f036955852865",
+      "web": "sha256:718da0ae0a3603a3a96c7f5cbe9be33268e5e750ad4b08964dd7ff2c2dbf0b07",
+      "tests_passed": 30,
+      "tests_failed": 0
+    }
+  ]
+}
