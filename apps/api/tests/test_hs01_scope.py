@@ -95,9 +95,9 @@ async def sample(monkeypatch):
     install_trusted_attendance_requests(client, monkeypatch)
     register_trusted_override(client, app.dependency_overrides[get_current_principal])
 
-    def set_scope(scope, custom=(), own=True, superuser=False, permissions=PERMISSIONS):
+    def set_scope(scope, custom=(), own=True, superuser=False, permissions=PERMISSIONS, actor_id=1):
         nonlocal current
-        current = Principal(1, 'isolated', people[0].id if own else None, permissions,
+        current = Principal(actor_id, 'isolated', people[0].id if own else None, permissions,
                             is_super=superuser, scopes=((scope, frozenset(custom)),) if scope else (),
                             field_visibility=policy_pairs(legacy_policy(permissions, is_super=superuser)))
 
@@ -321,12 +321,19 @@ async def test_allowed_profile_and_contract_writes_still_work(sample,monkeypatch
     import app.api.hr as hr_api
     async def trusted_scope_identity(*args,**kwargs):return None
     monkeypatch.setattr(hr_api,'current_login',trusted_scope_identity)
-    s=sample;s.set_scope('dept')
+    from app.models.contract_effect import ContractManualChange
+    s=sample
+    operator=User(username=s.prefix+'-contract',password_hash='!',employee_id=s.people[0].id,status='active')
+    s.db.add(operator)
+    await s.db.flush()
+    s.set_scope('dept', actor_id=operator.id)
     r=await s.client.put(f'/api/v1/hr/employees/{s.people[1].id}/profile',json={'phone':'13800000000'})
     assert r.status_code==200,r.text
     r=await s.client.put(f'/api/v1/hr/contracts/{s.contracts[1].id}',json={'remark':'隔离维护测试'})
     assert r.status_code==200,r.text
     await s.db.refresh(s.contracts[1]);assert s.contracts[1].remark=='隔离维护测试'
+    assert (await s.db.scalars(select(ContractManualChange.operator_id).where(
+        ContractManualChange.contract_id == s.contracts[1].id))).one() == operator.id
 
 
 @pytest.mark.asyncio

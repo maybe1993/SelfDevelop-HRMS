@@ -146,7 +146,7 @@ async def test_changed_reason_same_request_or_stale_previous_cannot_append(openi
         first, _ = await append(db, s); await db.commit()
     for key, reason, previous, message in [
         ('first', '另一份核对说明', None, '请求编号'),
-        ('new-request', '核对两类原工资逐月来源后保存', None, '其他经办'),
+        ('new-request', '核对两类原工资逐月来源后保存', None, '逐月来源已由其他办理人更新，请重新读取后再核对'),
     ]:
         async with s.factory() as db:
             with pytest.raises(store.OpeningReviewStoreError, match=message):
