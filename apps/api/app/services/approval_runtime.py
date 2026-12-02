@@ -286,6 +286,21 @@ async def advance(
     *,
     action_count: int,
 ) -> AdvanceResult:
+    from app.services.approval_canvas_runtime import advance_canvas, is_canvas_definition
+    if is_canvas_definition(variables.get("_definition")):
+        return await advance_canvas(db, inst, nodes, start_key, variables, action_count=action_count)
+    return await _advance_linear(db, inst, nodes, start_key, variables, action_count=action_count)
+
+
+async def _advance_linear(
+    db: AsyncSession,
+    inst,                       # FlowInstance
+    nodes: list[dict],
+    start_key: str | None,
+    variables: dict,
+    *,
+    action_count: int,
+) -> AdvanceResult:
     """从 start_key 之后推进流程（start_key=None = 从模板头开始）。
 
     顺序扫描直到：产生待办（return produced_todo）或流程结束。

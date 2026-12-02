@@ -73,7 +73,7 @@ def _person_id(value):
     return value if type(value) is int and 0 < value <= 2_147_483_647 else None
 
 
-def _check_condition(node, label, idx, positions, errors):
+def _check_condition(node, label, idx, positions, errors, *, canvas):
     def expression(value, name):
         if not isinstance(value, str) or not value.strip():
             errors.append(f"{label}的{name}缺少表达式，请填写判断条件。")
@@ -90,7 +90,7 @@ def _check_condition(node, label, idx, positions, errors):
         for value in values:
             if not isinstance(value, str) or value not in positions:
                 errors.append(f"{label}的{name}指向不存在的节点，请重新选择后续步骤。")
-            elif positions[value] <= idx:
+            elif not canvas and positions[value] <= idx:
                 errors.append(f"{label}的{name}只能指向后面的步骤，请调整顺序。")
 
     branches = node.get("branches")
@@ -127,6 +127,8 @@ def _check_condition(node, label, idx, positions, errors):
 
 def validate_definition(definition: object) -> list[str]:
     """保存与发布采用相同的步骤检查。保留旧模板的编号和空分支结束语义。"""
+    from app.services.approval_canvas_layout import is_canvas_definition, layout
+    canvas = is_canvas_definition(definition)
     raw = definition.get("nodes") if isinstance(definition, dict) else None
     if not isinstance(raw, list) or not raw:
         return ["请至少添加一个审批流程步骤。"]
@@ -150,7 +152,7 @@ def validate_definition(definition: object) -> list[str]:
         if node.get("_name_missing") or not isinstance(node.get("name"), str) or not node["name"].strip():
             errors.append(f"{label}请填写步骤名称。")
         if ntype == NODE_CONDITION:
-            _check_condition(node, label, idx, positions, errors)
+            _check_condition(node, label, idx, positions, errors, canvas=canvas)
         if ntype not in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL):
             continue
         rule = node.get("approver_rule")
@@ -190,6 +192,11 @@ def validate_definition(definition: object) -> list[str]:
             errors.append(f"{label}请选择找不到审批人时终止流程还是跳过此步。")
     if nodes[0].get("type") == NODE_END:
         errors.append("第一个节点不能是结束节点。")
+    if canvas and not errors:
+        try:
+            layout(raw)
+        except ValueError as exc:
+            errors.append(str(exc))
     return errors
 
 

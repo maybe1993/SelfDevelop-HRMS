@@ -349,6 +349,11 @@ def evaluate_expression(src: str, variables: dict) -> object:
     return evaluate(parse(src), variables)
 
 
+def evaluate_condition_strict(src: str, variables: dict) -> bool:
+    """条件缺资料或无法判断时，由调用方决定是否继续办理。"""
+    return _to_bool(evaluate_expression(src, variables))
+
+
 def evaluate_condition(src: str, variables: dict) -> bool:
     """求值条件表达式。
 
