@@ -386,3 +386,20 @@ async def test_locked_leave_after_resubmission_rolls_back_final_vote_and_note(co
     assert accepted.status_code == 200 and accepted.json()["status"] == "approved", accepted.text
     await s.db.refresh(balance)
     assert (balance.used_days,balance.reserved_days) == (1,0)
+
+@pytest.mark.asyncio
+async def test_old_salary_request_keeps_original_actions_without_unavailable_resubmission(approval_state):
+    from app.services.field_visibility import legacy_policy
+    from tests.test_insurance_piecework_visibility import role_login
+
+    s = approval_state
+    iid, nid = await historical_request(s, 'salary_adjust', {'note':'旧申请'})
+    codes = ['portal:access']
+    client = await role_login(s, codes, legacy_policy(codes))
+    row = next(r for r in (await client.get('/api/v1/my/todo')).json() if r['instance_id'] == iid)
+    assert row['can_act'] and not row['can_reject_to_applicant']
+    before = await protected_workflow(s, iid)
+    denied = await client.post(f'/api/v1/my/todo/{nid}/act',
+        json={'action':'reject_to_applicant','comment':'核对原单'})
+    assert denied.status_code == 404 and '不支持' in denied.text
+    assert await protected_workflow(s, iid) == before
