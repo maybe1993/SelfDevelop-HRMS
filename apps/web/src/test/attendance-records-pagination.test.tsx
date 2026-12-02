@@ -166,3 +166,13 @@ it.each(['success','failure'])('切换专项类型后旧请求%s不覆盖新列�
  await act(async()=>{if(kind==='success')finish(special(6) as Awaited<ReturnType<typeof schedulingApi.specialRecords>>);else fail(new Error('old special'))})
  expect(data()).toBe('');expect(screen.queryByText('加载失败')).not.toBeInTheDocument()
 })
+
+it('不定时班的日报分别显示成对打卡和仍要补卡的部分', async () => {
+  vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(publicDetail({
+    normal_time_basis: { mode: 'paired_punches', intervals: [[1320, 1530]], unpaired: true },
+  }))
+  open()
+  await screen.findByTestId('page-data')
+  fireEvent.click(screen.getByText('详情'))
+  await screen.findByText(/22:00 至 次日 01:30.*还有打卡未配对，需要补卡/)
+})

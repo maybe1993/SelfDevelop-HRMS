@@ -29,6 +29,13 @@ function selectionClock(minute: number) {
   return `${minute >= 1440 ? '次日 ' : ''}${String(Math.floor((minute % 1440) / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
 }
 
+function normalTimeText(basis: NonNullable<RecordDetail['record']['normal_time_basis']>) {
+  const spans = basis.intervals.map(([start, end]) => `${selectionClock(start)} 至 ${selectionClock(end)}`).join('、')
+  if (basis.mode === 'schedule') return `班次无需打卡，按排班工作时段计算。${spans}`
+  const coverage = spans ? `已配对的打卡时段为${spans}，其中的固定休息时间已扣除。` : '当天没有成对的上下班打卡。'
+  return coverage + (basis.unpaired ? '还有打卡未配对，需要补卡。' : '')
+}
+
 function formatPunchSelection(card: import('../api/scheduling').PunchSelection) {
   const source = punchSourceLabel(card.source)
   return `${card.side === 'punch_in' ? '上班' : '下班'}应打 ${selectionClock(card.expected_minute)}，采用 ${selectionClock(card.selected_minute)}（${source}）`
@@ -397,6 +404,7 @@ export default function AttendanceRecordsPage() {
                 ...(detail.record.raw_attendance ? [{ key: 'raw', label: '原打卡工时与异常', children: `${formatDuration(detail.record.raw_attendance.actual_minutes)}；${attendanceExceptionText(detail.record.raw_attendance)}。原卡保留；新工资试算采用已启用方案处理后的出勤，已锁定工资不改。` }] : []),
                 { key: 'std', label: '标准工时', children: formatDuration(detail.record.standard_minutes) },
                 { key: 'act', label: '考勤出勤', children: formatDuration(detail.record.actual_minutes) },
+                ...(detail.record.normal_time_basis ? [{ key: 'normal-time', label: '出勤时间怎么算', children: normalTimeText(detail.record.normal_time_basis) }] : []),
                 { key: 'ot', label: '加班合计', children: formatDuration(
                     detail.record.workday_ot_minutes
                     + detail.record.restday_ot_minutes

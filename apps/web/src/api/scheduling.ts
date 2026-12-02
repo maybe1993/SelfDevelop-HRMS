@@ -153,6 +153,7 @@ export interface PunchSelection {
 
 export interface RecordDetail {
   record: RecordRow & {
+    normal_time_basis?: { mode: 'schedule' | 'paired_punches'; intervals: [number, number][]; unpaired: boolean } | null
     overtime_compensation?: import('../utils/overtime-compensation').OvertimeCompensation | null; public_basis?: { execution_name: string; execution_version_id: number; day: { coverage: { public_minutes: number; punch_public_overlap_minutes: number } } } | null; trip_basis?: PublicDailyBasis | null; outing_basis?: PublicDailyBasis | null; shift_name: string | null; punch_selection_basis?: PunchSelection[] | null; overtime_basis?: { name: string; version: number; raw_minutes: number; effective_minutes: number; basis: string; punch_selection?: { interval: number[]; cards: PunchSelection[] }[] } | null; day_ownership_basis?: { basis: string } | null }
   punches: {
     id: number
