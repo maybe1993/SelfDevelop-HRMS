@@ -95,3 +95,26 @@ it('候选名单加载失败后可以重读，切换工资月份清空上次选�
   await screen.findByText('请至少选择一名员工。')
   await waitFor(() => expect(post).not.toHaveBeenCalled())
 })
+
+it('查看和维护人员切换月份后只看到一份表单，并按新月份和新选择保存', async () => {
+  let saved = false
+  vi.spyOn(api, 'get').mockImplementation(async path => {
+    if (path === base + '/options') return { employees: staff, periods }
+    return path.endsWith(month) && saved ? [row] : []
+  })
+  const post = vi.spyOn(api, 'post').mockImplementation(async () => { saved = true; return { count: 1 } })
+  render(<App><PayrollAttendancePeriods canRead canWrite /></App>)
+  await choose('适用员工', '演示员工乙（A019）')
+  change('工资月份', '2031-03')
+  await screen.findByLabelText('适用员工')
+  await choose('适用员工', '演示员工乙（A019）')
+  await fill()
+  expect(screen.getAllByRole('button', { name: '保存员工的考勤周期' })).toHaveLength(1)
+  expect(screen.getAllByLabelText('适用员工')).toHaveLength(1)
+  submit()
+  await screen.findByText('已为 1 名员工保存 2027-01 的考勤周期。')
+  await screen.findByText(row.employee_name)
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(post).toHaveBeenCalledWith(base, { employee_ids: [11], period_id: 6, pay_month: month,
+    start_date: row.start_date, end_date: row.end_date })
+})
