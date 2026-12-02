@@ -1,3 +1,4 @@
+import type { TodoItem } from './portal'
 import { api } from './client'
 
 export const handlingPermission = 'flow:manage_actions'
@@ -7,7 +8,7 @@ export const handlingActions = {
 } as const
 export type HandlingAction = keyof typeof handlingActions
 export const needsAssignee = (action: HandlingAction) => ['transfer', 'add_before', 'add_after'].includes(action)
-export interface HandlingTask {
+export interface HandlingTask extends Partial<Pick<TodoItem, 'form' | 'field_access' | 'step_notes' | 'proof'>> {
   id: number; node_key: string; name: string; assignee_id: number | null; assignee_name?: string | null
   allowed_actions?: HandlingAction[]
 }
@@ -30,6 +31,6 @@ export const handlingApi = {
   },
   detail: (id: number) => api.get<HandlingDetail>(path + '/' + id),
   assignees: (id: number) => api.get<{ items: HandlingAssignee[] }>(path + '/' + id + '/assignees'),
-  act: (id: number, node: number, body: { action: HandlingAction; reason: string; target_user_id?: number }) =>
+  act: (id: number, node: number, body: { action: HandlingAction; reason: string; target_user_id?: number; field_updates?: {note: string} }) =>
     api.post<{ instance_id: number; status: string; message: string }>(path + '/' + id + '/tasks/' + node + '/act', body),
 }

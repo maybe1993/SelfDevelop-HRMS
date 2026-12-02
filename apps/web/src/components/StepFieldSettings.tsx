@@ -15,7 +15,7 @@ export function StepFieldSettings({ catalog, copy, leave, newStep, value, onChan
   }
   const unknown = Object.keys(rules).filter(k => !catalog.some(f => f.value === k))
   return <Space direction="vertical" style={{ width: '100%' }}>
-    {leave && <Typography.Text>请假时段由提交人填写。开始或结束的日期、时间填错时，请驳回给提交人。</Typography.Text>}
+    <Typography.Text>{leave ? '请假时段由提交人填写。' : ''}申请内容填错时，请驳回给提交人修改。审批人可以另外补充说明。</Typography.Text>
     {!active ? <>
       <span>这个步骤沿用原有的只读显示。需要逐项设置时，可从全部隐藏开始。</span>
       <RoleButton onClick={() => onChange?.({})}>设置本步骤字段</RoleButton>
@@ -26,13 +26,13 @@ export function StepFieldSettings({ catalog, copy, leave, newStep, value, onChan
       {catalog.map(field => {
         const rule = rules[field.value]
         const mode = rule?.mode ?? 'hidden'
-        const writable = !copy && field.editable === true
+        const writable = !copy && field.value === 'note' && field.editable === true
         return <div key={field.value} style={{ borderTop: '1px solid #eee', paddingTop: 8 }}>
           <Typography.Text strong>{field.label}</Typography.Text>
           <div><Radio.Group aria-label={field.label + '的显示方式'} value={copy && mode === 'editable' ? 'readonly' : mode}
             onChange={e => setMode(field.value, e.target.value)}>
             <Radio value="hidden">隐藏</Radio><Radio value="readonly">只读</Radio>
-            {writable && <Radio value="editable">可编辑</Radio>}
+            {writable && <Radio value="editable">可补充说明</Radio>}
           </Radio.Group>
           {!copy && <Checkbox aria-label={field.label + '必填'} disabled={mode === 'hidden'} checked={mode !== 'hidden' && !!rule?.required}
             onChange={e => onChange?.({ ...rules, [field.value]: { mode, required: e.target.checked } })}>必填</Checkbox>}</div>
