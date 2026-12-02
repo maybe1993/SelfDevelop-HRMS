@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "revision": "2a31330f",
+  "files": 252,
+  "counts": {
+    "src/test/approval-canvas.test.tsx": 5,
+    "src/test/department-leader.test.tsx": 2
+  },
+  "exit": 0,
+  "assets_equal": true,
+  "image": "sha256:f395bdab88efad5a15e996b0fe0bcc34d1ea9b51dc095d8bb2556fa1517318d7",
+  "web": "sha256:ca39cb712d120476b3e28a97215883e26db9e885f0f91bf2e657db3ed8306e2d"
+}
