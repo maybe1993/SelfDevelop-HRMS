@@ -48,6 +48,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.approval import FlowActionLog, FlowCC, FlowNodeInstance
 from app.models.system import Department, Employee, Role, User, UserRole
+from app.services.department_leader import available_leader_accounts
 from app.services.expr import evaluate_condition
 
 APPROVAL = "approval"
@@ -129,14 +130,11 @@ async def resolve_assignees(
         applicant_department = select(Employee.department_id).where(
             Employee.id == applicant_employee_id
         ).scalar_subquery()
-        accounts = list(await db.scalars(select(User.id).select_from(Department)
-            .join(Employee, Employee.id == Department.leader_employee_id)
-            .join(User, User.employee_id == Employee.id)
-            .where(Department.id == applicant_department, Department.status == "active",
-                   Employee.status.in_(("active", "probation")), User.status == "active")
-            .limit(2)))
-        # 负责人离职、没有账号或有多个账号时，交管理员核对。
-        return accounts if len(accounts) == 1 else []
+        leader = select(Department.leader_employee_id).where(
+            Department.id == applicant_department, Department.status == "active"
+        ).scalar_subquery()
+        account = (await db.execute(available_leader_accounts().where(Employee.id == leader))).one_or_none()
+        return [account.account_id] if account is not None else []
     if rtype == "position":
         pid = rule.get("position_id")
         return await _position_user_ids(db, int(pid)) if pid else []

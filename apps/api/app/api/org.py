@@ -25,6 +25,7 @@ from app.api.deps import (
     load_subtree_department_ids,
 )
 from app.api.auth import ApiError
+from app.services.department_leader import available_leader_accounts
 from app.services.employee_access import employee_access
 from app.services.field_visibility import personnel_view
 from app.core.login_access import current_login
@@ -66,6 +67,7 @@ class DepartmentOut(BaseModel):
     level: int
     status: str
     sort_no: int
+    leader_can_receive: bool | None = None
     has_leader: bool = False
     leader_name: str | None = None
     leader_id: int | None = None
@@ -117,10 +119,15 @@ async def list_departments(db: DbSession, principal: CurrentPrincipal) -> list[D
         names = dict((await db.execute(select(Employee.id, Employee.name).where(
             Employee.id.in_(assigned), access.predicate()
         ))).all())
+    eligible = None
+    if names and principal.has_permission("department:update"):
+        eligible = set(await db.scalars(available_leader_accounts().where(Employee.id.in_(names.keys()))))
     return [DepartmentOut(id=d.id, code=d.code, name=d.name, parent_id=d.parent_id,
                           level=d.level, status=d.status, sort_no=d.sort_no,
                           has_leader=d.leader_employee_id is not None,
                           leader_name=names.get(d.leader_employee_id),
+                          leader_can_receive=(d.leader_employee_id in eligible
+                              if eligible is not None and d.leader_employee_id in names else None),
                           leader_id=d.leader_employee_id if d.leader_employee_id in names else None)
             for d in rows]
 
