@@ -2,16 +2,17 @@
 from typing import Literal
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func, select
 
 from app.api.auth import ApiError
 from app.api.deps import CurrentPrincipal, DbSession, NotFound
 from app.api.employee import _commit_request_write, process_approval_vote
 from app.api.flow import _instance_scope
-from app.models.approval import FlowActionLog, FlowInstance, FlowNodeInstance
+from app.models.approval import FlowActionLog, FlowInstance, FlowNodeInstance, FlowTemplateVersion
 from app.models.system import User
 from app.services import approval_handling as handling
+from app.services.approval_step_fields import apply_step_input, frozen_step, project_step_row
 from app.services.approval_template import BUSINESS_TYPE_LABELS
 from app.services.approval_visibility import approval_row_view, require_approval_contents
 from app.services.employee_access import employee_access
@@ -40,8 +41,12 @@ async def project_rows(db, principal, instances):
     users = dict((await db.execute(select(User.id, func.coalesce(func.nullif(User.display_name, ""), User.username))
         .where(User.id.in_({n.assignee_id for n in pending if n.assignee_id is not None})))).all())
     votes = await handling.voted_groups(db, principal.user_id, [inst.id for inst in instances])
+    versions = {inst.template_version_id for inst in instances}
+    definitions = dict((await db.execute(select(FlowTemplateVersion.id, FlowTemplateVersion.definition)
+        .where(FlowTemplateVersion.id.in_(versions)))).all())
     result = []
     for inst in instances:
+        definition = definitions.get(inst.template_version_id) or {}
         readable = handling.can_read(principal, inst)
         allowed = list(handling.ACTIONS) if inst.status == "pending" and readable else []
         if "approve" in allowed and handling.self_restricted(inst, principal.user_id, principal.employee_id):
@@ -57,9 +62,17 @@ async def project_rows(db, principal, instances):
             actions = allowed.copy()
             if "approve" in actions and handling.group_key(n) in votes:
                 actions.remove("approve")
-            pending_nodes.append({"id": n.id, "node_key": n.node_key, "name": n.name,
+            step = frozen_step(definition, n.node_key)
+            step_view = project_step_row(view, step, principal)
+            pending_nodes.append({"node_type": n.node_type, "reject_strategy": step.get("reject_strategy", inst.reject_strategy),
+                "form": step_view["form"], "field_access": step_view.get("field_access"), "id": n.id, "node_key": n.node_key, "name": n.name,
                 "assignee_id": n.assignee_id, "assignee_name": users.get(n.assignee_id, "等待管理员处理"),
                 "allowed_actions": actions})
+        # 有步骤字段设置时，查看者按所选待办分别核对，列表只显示单据基本信息。
+        if not definition.get("nodes") or any("field_access" in n for n in definition["nodes"] if isinstance(n, dict)):
+            view["form"] = {}
+            view["title"] = view["business_type_label"]
+            view["step_fields_configured"] = True
         view.update(can_act=any(item["allowed_actions"] for item in pending_nodes), pending_nodes=pending_nodes)
         result.append(view)
     return result
@@ -104,7 +117,7 @@ async def handling_detail(instance_id: int, db: DbSession, principal: CurrentPri
         action = meta.get("admin_action")
         view["timeline"].append({"action": "admin_" + action if action else event.action,
             "actor_name": names.get(event.actor_id), "node_name": task_names.get(event.node_instance_id),
-            "target_name": names.get(meta.get("target")), "comment": event.comment,
+            "target_name": names.get(meta.get("target")), "comment": None if view.get("step_fields_configured") else event.comment,
             "at": event.created_at.isoformat()})
     return view
 
@@ -118,6 +131,9 @@ async def assignee_options(instance_id: int, db: DbSession, principal: CurrentPr
 
 
 class AdminDecision(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    field_updates: dict = Field(default_factory=dict)
     action: Literal["approve", "reject", "return", "transfer", "add_before", "add_after"]
     reason: str = Field(min_length=1, max_length=500)
     target_user_id: int | None = Field(default=None, gt=0, strict=True)
@@ -150,6 +166,7 @@ async def act_on_behalf(instance_id: int, node_id: int, payload: AdminDecision,
     require_approval_contents(principal, inst.business_type, inst.form_snapshot, instance_id=inst.id)
     if payload.action == "approve" and handling.self_restricted(inst, principal.user_id, principal.employee_id):
         raise NotFound("这份申请须由其他审批人批准。")
+    await apply_step_input(db, inst, node, principal, payload.action, payload.field_updates)
     if payload.target_user_id is not None:
         if not await handling.eligible_assignees(db, principal, inst, selected=payload.target_user_id):
             raise NotFound("所选人员不能处理这份申请，请重新选择。")

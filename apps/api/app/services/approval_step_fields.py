@@ -121,3 +121,23 @@ def frozen_step(definition, key):
             return node
     # 无法确认步骤时，不提供任何表单字段。
     return {'field_access': {}}
+
+
+async def apply_step_input(db, inst, node, principal, action, changes):
+    """当前待办和申请已锁定。仅在同意或提交填写时接收该步骤的补充资料。"""
+    from app.api.auth import ApiError
+    from app.models.approval import FlowTemplateVersion
+
+    if action != 'approve':
+        if changes:
+            raise ApiError('APPROVAL_STEP_FIELDS', '退回、驳回、转交或加签时不能同时填写申请资料。', status=422)
+        return
+    version = await db.get(FlowTemplateVersion, inst.template_version_id)
+    step = frozen_step(version.definition if version else None, node.node_key)
+    try:
+        check_step_input(inst.business_type, step, principal, inst.form_snapshot or {}, changes)
+    except ValueError as exc:
+        raise ApiError('APPROVAL_STEP_FIELDS', str(exc), status=422) from None
+    if changes:
+        from app.services.approval_field_updates import apply_updates
+        await apply_updates(db, inst, node, principal, changes)
