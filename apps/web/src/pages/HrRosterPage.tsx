@@ -244,6 +244,9 @@ function HrRosterContent() {
   const confirmations = useRoleConfirm()
   const [rows, setRows] = useState<RosterItem[]>([])
   const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [exporting, setExporting] = useState(false)
+  const latestLoad = useRef(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [keyword, setKeyword] = useState('')
@@ -264,24 +267,27 @@ function HrRosterContent() {
   const { message } = App.useApp()
 
   const load = useCallback(async () => {
+    const request = ++latestLoad.current
     setLoading(true)
     setError(null)
     try {
       const [data, exp] = await Promise.all([
         hrApi.roster({
-          keyword, status, department_id: departmentId, page_size: 50,
+          keyword, status, department_id: departmentId, page, page_size: 20,
         }),
         hrApi.expiringContracts(30).catch(() => [] as ExpiringContract[]),
       ])
+      if (request !== latestLoad.current || !isCurrentPage()) return
+      if (page > 1 && !data.items.length) { setPage(Math.max(1, Math.ceil(data.total / 20))); return }
       setRows(data.items)
       setTotal(data.total)
       setExpiring(exp)
     } catch (e) {
-      setError(e)
+      if (request === latestLoad.current && isCurrentPage()) setError(e)
     } finally {
-      setLoading(false)
+      if (request === latestLoad.current && isCurrentPage()) setLoading(false)
     }
-  }, [keyword, status, departmentId])
+  }, [keyword, status, departmentId, page, isCurrentPage])
 
   useEffect(() => {
     void load()
@@ -295,6 +301,26 @@ function HrRosterContent() {
       .then((p) => setPositions(p.map((x) => ({ id: x.id, name: x.name }))))
       .catch(() => undefined)
   }, [])
+
+  const exportRoster = async () => {
+    setExporting(true)
+    try {
+      const { blob } = await hrApi.exportRoster({ keyword, status, department_id: departmentId })
+      if (!isCurrentPage()) return
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = '人事花名册.xlsx'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 2500)
+    } catch (error) {
+      if (isCurrentPage()) message.error(error instanceof Error ? error.message : '花名册暂时未能导出，请重试。')
+    } finally {
+      if (isCurrentPage()) setExporting(false)
+    }
+  }
 
   const submitLifecycle = async (values: {
     effective_date: Dayjs
@@ -380,6 +406,7 @@ function HrRosterContent() {
   )
 
   const resetFilters = () => {
+    setPage(1)
     setKeyword('')
     setStatus(undefined)
     setDepartmentId(undefined)
@@ -496,6 +523,9 @@ function HrRosterContent() {
             <RoleButton permission="employee:read" icon={<ReloadOutlined />} onClick={() => void load()}>
               刷新
             </RoleButton>
+            <RoleButton permission="employee:roster_export" loading={exporting} onClick={exportRoster}>
+              导出花名册
+            </RoleButton>
             {canDates && <RoleButton type="primary" icon={<UserAddOutlined />} onClick={() => setHireModal(true)}>
               办理入职
             </RoleButton>}
@@ -540,14 +570,14 @@ function HrRosterContent() {
           <Input.Search
             placeholder="搜索工号或姓名"
             allowClear
-            onSearch={setKeyword}
+            onSearch={value => { setPage(1); setKeyword(value) }}
             style={{ width: 220 }}
           />
           <Select
             placeholder="全部状态"
             allowClear
             value={status}
-            onChange={setStatus}
+            onChange={value => { setPage(1); setStatus(value) }}
             style={{ width: 140 }}
             options={Object.entries(STATUS_META).map(([v, m]) => ({
               value: v, label: m.text,
@@ -557,7 +587,7 @@ function HrRosterContent() {
             placeholder="全部部门"
             allowClear
             value={departmentId}
-            onChange={setDepartmentId}
+            onChange={value => { setPage(1); setDepartmentId(value) }}
             style={{ width: 180 }}
             options={departments.map((d) => ({ value: d.id, label: d.name }))}
           />
@@ -581,7 +611,7 @@ function HrRosterContent() {
               rowKey="id"
               dataSource={rows}
               columns={columns}
-              pagination={{ pageSize: 20, showSizeChanger: false }}
+              pagination={{ current: page, pageSize: 20, total, showSizeChanger: false, onChange: setPage }}
               scroll={{ x: 1200 }}
             />
           )}

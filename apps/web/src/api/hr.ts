@@ -6,6 +6,15 @@
  */
 import { api } from './client'
 
+interface RosterFilters { keyword?: string; department_id?: number; status?: string }
+function rosterQuery(params: RosterFilters & { page?: number; page_size?: number }) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') query.set(key, String(value))
+  }
+  return query.toString()
+}
+
 export interface RosterItem {
   id: number
   employee_no: string
@@ -130,19 +139,9 @@ export const hrApi = {
   },
   applyPersonnelEffect: (id: number) => api.post(`/v1/hr/personnel-effects/${id}/apply`, {}),
   cancelPersonnelEffect: (id: number, reason: string) => api.post(`/v1/hr/personnel-effects/${id}/cancel`, { reason }),
-  roster: (params: {
-    keyword?: string
-    department_id?: number
-    status?: string
-    page?: number
-    page_size?: number
-  }) => {
-    const qs = new URLSearchParams()
-    for (const [k, v] of Object.entries(params)) {
-      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v))
-    }
-    return api.get<{ total: number; items: RosterItem[] }>(`/v1/hr/roster?${qs.toString()}`)
-  },
+  roster: (params: RosterFilters & { page?: number; page_size?: number }) =>
+    api.get<{ total: number; items: RosterItem[] }>(`/v1/hr/roster?${rosterQuery(params)}`),
+  exportRoster: (filters: RosterFilters) => api.download(`/v1/hr/roster/export?${rosterQuery(filters)}`),
 
   listPositions: () => api.get<Position[]>('/v1/hr/positions'),
 
