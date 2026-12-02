@@ -102,8 +102,8 @@ async def test_irregular_approved_overtime_excludes_gap_in_actual_punches(approv
     await prepare(s)
     await s.create('18:00','20:30','2.5')
     good(await s.recalc(str(D),str(D)))
-    record=await s.db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid,DailyAttendance.work_date==D))
-    assert record.actual_minutes==570 and record.workday_ot_minutes==90
+    record=await s.db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id==s.eid,DailyAttendance.work_date==D).execution_options(populate_existing=True))
+    assert (record.actual_minutes,record.workday_ot_minutes,record.normal_time_basis)==(570,90,dict(mode='paired_punches',intervals=[[540,1110],[1170,1230]],unpaired=False))
     assert record.overtime_basis['accepted_intervals']==[[1080,1110],[1170,1230]]
 
 

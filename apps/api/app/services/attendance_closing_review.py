@@ -43,7 +43,10 @@ def _dates(start, end):
 
 
 def _raw(row):
-    return json.loads(json.dumps({c.name:getattr(row,c.name) for c in row.__table__.columns}, default=str))
+    values = {c.name:getattr(row,c.name) for c in row.__table__.columns}
+    if values.get('normal_time_basis') is None:
+        values.pop('normal_time_basis', None)
+    return json.loads(json.dumps(values, default=str))
 
 
 async def prepare(db, employee_ids, start, end):
