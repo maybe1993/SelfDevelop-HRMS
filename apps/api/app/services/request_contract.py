@@ -209,6 +209,15 @@ class ResignDetail(Detail):
 SCHEMAS={'salary_adjust':SalaryAdjustDetail,'contract':ContractDetail,'leave':LeaveDetail,'overtime':OvertimeDetail,'business_trip':TripDetail,'outing':OutingDetail,'compensatory':CompensatoryDetail,'makeup':MakeupDetail,'training':TrainingDetail,'resign':ResignDetail,'regular':RegularDetail,'transfer':TransferDetail}
 LABELS={'proof_id':'请假证明','salary_kind':'调薪方式','new_amount':'调整后金额','expected_salary_version':'原薪资依据','contract_action':'合同办理方式','contract_id':'原合同','expected_contract_version':'原合同','contract_no':'合同编号','contract_category':'合同性质','contract_type':'合同期限类型','probation_months':'试用月数','signed_date':'签订日期','remark':'合同备注','last_work_date':'最后工作日期','last_pay_date':'最后计薪日期','start_date':'开始日期','end_date':'结束日期','date':'日期','ot_date':'加班日期','days':'请假天数','hours':'小时数','start_time':'开始时间','end_time':'结束时间','time':'补卡时间','punch_type':'补卡类型','leave_type':'假别','ot_kind':'加班类型','time_mode':'申报时刻模式','destination':'目的地','note':'说明','training_plan_id':'培训计划','effective_date':'生效日期','department_id':'目标部门','position_id':'目标岗位'}
 
+# 这些数值确实写入申请记录，且审批条件可以按数字比较。
+def condition_fields(business_type):
+    schema = SCHEMAS.get(business_type)
+    if not schema:
+        return []
+    return [{"value": key, "label": LABELS[key]} for key in ("days", "hours", "new_amount")
+            if key in schema.model_fields]
+
+
 def reject_reserved(detail):
     def walk(value):
         if isinstance(value,dict):
