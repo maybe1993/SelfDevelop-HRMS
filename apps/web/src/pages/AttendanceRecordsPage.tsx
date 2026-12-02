@@ -60,9 +60,7 @@ const LEAVE_STATUS: Record<string, { text: string; color: string }> = {
 
 function fmtMin(m: number | null | undefined): string {
   if (m == null || m === 0) return '-'
-  const h = Math.floor(m / 60)
-  const mm = m % 60
-  return h > 0 ? `${h}h${mm ? ` ${mm}m` : ''}` : `${mm}m`
+  return formatDuration(m)
 }
 
 function publicAttendanceNote(record: RecordDetail['record']): string {
