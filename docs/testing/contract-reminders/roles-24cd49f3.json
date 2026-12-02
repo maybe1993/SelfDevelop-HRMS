@@ -1,0 +1,36 @@
+{
+  "status": "PASS",
+  "scope": "FOUR_NEW_ROUTES_ACTUAL_CONFIGURED_HR_ONLY",
+  "original_application": "24cd49f3ebd4138663723cdbc54ae990ec4c8f87",
+  "additional_test_sha256": "a25257928b2ac7b471301b6015d0a948369fe4e302322b1480a5db6ec55d81a4",
+  "api_image": "sha256:799e42c91c14604571780aab939f4bdb788b2621aff58f227b6d62d9c506d727",
+  "source_files": 928,
+  "previous_routes": 332,
+  "current_routes": 336,
+  "added": [
+    [
+      "GET",
+      "/api/v1/hr/contract-reminders"
+    ],
+    [
+      "GET",
+      "/api/v1/hr/contract-reminders/settings"
+    ],
+    [
+      "POST",
+      "/api/v1/hr/contract-reminders/{contract_id}/read"
+    ],
+    [
+      "PUT",
+      "/api/v1/hr/contract-reminders/settings"
+    ]
+  ],
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "real_hr_account": true,
+  "scoped_read_and_update": true,
+  "application_source_intact": true,
+  "log_sha256": "69c9ba8bbe6a8d505f452072fae39935ac43a3b971e3834e1e84c236d6fcadc2"
+}
