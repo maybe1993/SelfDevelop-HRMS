@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "CONTRACT_EXPIRY_AND_PAGING_WEB",
+  "candidate": "review-601ac821-web",
+  "completed_files": {
+    "src/test/contract-history.test.tsx": 5
+  },
+  "total_tests": 5,
+  "builder_image": "sha256:486a5cbc61b094bee0e5c088d673fae4b4c0f6767e92da2bd521b71d34cf66e5",
+  "runtime_image": "sha256:c27f0f8c750bc6703e33fcac101563d2dae8705ab1e173ad426da499da4cf841",
+  "assets": {
+    "assets/antd-CxpDkPF1.js": "ef610e26cf05aaeccef0c4ec21bbc06cd22472e0bed35f6fd9713da9c8ebed2b",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-p7o-aI1Q.js": "f6125b28f3b667cda1893437cc52731af61372868ecddddb667660e6a7e94048",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "9596e8c3292965282427b378c071a984df292ec277629b1a5d2c2f53fadc141d"
+  },
+  "source_files": 915,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
