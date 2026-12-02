@@ -23,8 +23,10 @@ def records(response):
     assert 'no-store' in response.headers['cache-control']
     book = load_workbook(BytesIO(response.content), read_only=True, data_only=False)
     try:
-        rows = book.active.values
-        headers = next(rows)
+        sheet = book.active
+        headers = next(sheet.values)
+        # Excel 可省略行末的空白单元格，按表头宽度读回空白合同栏目。
+        rows = sheet.iter_rows(min_row=2, max_col=len(headers), values_only=True)
         return [dict(zip(headers, row, strict=True)) for row in rows]
     finally:
         book.close()
