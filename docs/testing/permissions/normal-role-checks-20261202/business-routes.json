@@ -2300,5 +2300,10 @@
     "read-and-departments": 80,
     "new-business-routes": 34
   },
-  "test_link_meaning": "测试名称用于定位相关业务检查。某组运行通过，只说明所列资料、角色和操作组合通过。"
+  "test_link_meaning": "测试名称用于定位相关业务检查。某组运行通过，只说明所列资料、角色和操作组合通过。",
+  "check_group_reports": {
+    "read-and-departments": "read-and-department-checks.json",
+    "new-business-routes": "added-route-checks.json",
+    "other-existing-reads": "other-read-checks.json"
+  }
 }
