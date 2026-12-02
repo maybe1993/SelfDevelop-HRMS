@@ -1,0 +1,38 @@
+{
+  "status": "PASS",
+  "revision": "a541d735363f06a7b934276dacc82f53dde59fb8",
+  "scope": "INDIVIDUAL_PAYSLIP_ISSUE_AND_PAYROLL_PERIOD_WEB_ONLY",
+  "prior_builder": "sha256:f2fa88b421d7d1c2aacd3c64e10e6743a7a50a9997b5a9a0e64e0c40bdafb8f6",
+  "baseline": {
+    "exit": 1,
+    "failed": true,
+    "duplicate_key": true,
+    "log_sha256": "c38c7f4f2472069ae90401b891cd0ebda4bc249e72688f1d67d0e49da7fac17d"
+  },
+  "tests_exit": 0,
+  "tests": {
+    "src/test/annual-salary-review.test.tsx": 15,
+    "src/test/payroll-attendance-periods.test.tsx": 6,
+    "src/test/payroll-payslip-issue.test.tsx": 9,
+    "src/test/payroll-display.test.tsx": 2,
+    "src/test/payroll-month-attendance-review.test.tsx": 2
+  },
+  "unhandled_errors": false,
+  "built_files_equal": true,
+  "public_assets": {
+    "index.html": "ca673158b293c5ec453a43cd410e383ef99b1865cc4c8f6ac7e2d2b5f2ab72dc",
+    "assets/antd-BbtcIjOn.js": "3eadc8a2c7204ea926ebfe34dc1bba27943fe04c8887b5d80fd0d2b539ede099",
+    "assets/index-C_Rvhq7Q.js": "2ad52e642f1a8424bf9f59f6692fcd467ee3a450f8e79f5285766bbdff5cc0e2",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "builder_image": "sha256:833f59ef0463d5ebc47136b70bbe4e6990448122990419a1b58764ceb594fc9a",
+  "runtime_image": "sha256:e42f587588828688f49d3329efd71cface88805892f57a5aca70d5b6085a2f48",
+  "runtime_tag": "hrms-web:single-slip-a541d735-web-r3",
+  "verified_source_files": 242,
+  "checked_before_and_after": true,
+  "source_manifest_sha256": "16cb9893338b841216a8a79f7fe580b26060da108793e075957b22fa12f30daf",
+  "test_log_sha256": "c7fdf8d9275e1d3296d20d694c02fb62bb1ae714ecfc94f4496b9dabae9a06b7",
+  "formal_changed": false,
+  "independent_site_changed": false
+}
