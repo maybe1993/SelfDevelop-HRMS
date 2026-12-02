@@ -66,210 +66,149 @@ def _normalize_node(node: dict, idx: int) -> dict:
     return out
 
 
-def validate_definition(definition: object) -> list[str]:
-    """校验模板定义，返回错误列表（空列表 = 合法）。
+def _person_id(value):
+    # 旧模板里有保存成数字文本的账号编号。
+    if isinstance(value, str) and value.isascii() and value.isdecimal() and len(value) <= 10:
+        value = int(value)
+    return value if type(value) is int and 0 < value <= 2_147_483_647 else None
 
-    收集**全部**错误而不是遇到第一个就抛错——
-    HR 配错时一次性看到所有问题，比改一次报一个更友好。
-    """
-    errors: list[str] = []
 
-    if not isinstance(definition, dict):
-        return ["模板定义必须是对象"]
+def _check_condition(node, label, idx, positions, errors):
+    def expression(value, name):
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{label}的{name}缺少表达式，请填写判断条件。")
+            return
+        try:
+            parse_expr(value)
+        except ExpressionError:
+            errors.append(f"{label}的{name}语法错误，请检查条件中的比较方式、数字和括号。")
 
-    nodes = definition.get("nodes")
-    if not nodes or not isinstance(nodes, list):
-        return ["模板必须包含 nodes 节点列表"]
+    def targets(values, name):
+        if not isinstance(values, list):
+            errors.append(f"{label}的{name}设置不完整，请重新选择后续步骤。")
+            return
+        for value in values:
+            if not isinstance(value, str) or value not in positions:
+                errors.append(f"{label}的{name}指向不存在的节点，请重新选择后续步骤。")
+            elif positions[value] <= idx:
+                errors.append(f"{label}的{name}只能指向后面的步骤，请调整顺序。")
 
-    # 归一化旧格式（校验在副本上进行，不改调用方数据）
-    normalized = [
-        _normalize_node(n, i) if isinstance(n, dict) else n
-        for i, n in enumerate(nodes)
-    ]
-    nodes = normalized
-
-    node_keys: set[str] = set()
-    real_keys: set[str] = set()  # 纯节点 id/key（存在性判断基准）
-    ref_keys: set[str] = set()  # 分支目标引用（W15：cases/else 收集）
-    for idx, node in enumerate(nodes):
-        label = f"第 {idx + 1} 个节点"
-        if not isinstance(node, dict):
-            errors.append(f"{label}：节点定义必须是对象")
-            continue
-
-        key = node.get("id")
-        if not key or not isinstance(key, str):
-            errors.append(f"{label}：缺少节点 id")
-            key = node.get("key")  # W12：旧格式无 id 时回退 key（引用完整性按 key 校验）
-        else:
-            if key in node_keys:
-                errors.append(f"{label}：节点 id「{key}」重复")
-            node_keys.add(key)
-            real_keys.add(key)
-        if node.get("key"):
-            node_keys.add(node["key"])
-            real_keys.add(node["key"])
-
-        ntype = node.get("type")
-        if ntype not in VALID_NODE_TYPES:
-            errors.append(
-                f"{label}：节点类型「{ntype}」无效，应为 {sorted(VALID_NODE_TYPES)}"
-            )
-            continue
-
-        if not node.get("name") or node.get("_name_missing"):
-            errors.append(f"{label}：缺少节点名称")
-
-        # 审批类节点必须有审批人规则（W16：填写节点同样新增待办，也要求规则）
-        if ntype in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL):
-            rule = node.get("approver_rule")
-            if not isinstance(rule, dict):
-                errors.append(f"{label}：审批节点必须配置 approver_rule")
-            else:
-                rtype = rule.get("type")
-                if rtype not in VALID_APPROVER_RULE_TYPES:
-                    errors.append(
-                        f"{label}：审批人规则类型「{rtype}」无效，"
-                        f"应为 {sorted(VALID_APPROVER_RULE_TYPES)}"
-                    )
-                if rtype == "specified_user" and not rule.get("user_ids"):
-                    errors.append(f"{label}：指定审批人时必须填写 user_ids")
-                if rtype == "role" and not rule.get("role"):
-                    errors.append(f"{label}：按角色审批时必须填写 role")
-
-            if ntype in (NODE_APPROVAL, NODE_CC_OR):
-                need = node.get("need_all_or")
-                # 未配置 = 默认或签（any），只在显式配置了才校验合法性
-                if need is not None and need not in ("all", "any", "count"):
-                    errors.append(
-                        f"{label}：会签模式「{need}」无效，应为 all/any/count"
-                    )
-                if need == "count":
-                    m = node.get("min_approvals")
-                    if not isinstance(m, int) or m < 1:
-                        errors.append(f"{label}：计数会签必须配置 min_approvals（≥1）")
-
-            rs = node.get("reject_strategy")
-            if rs is not None and rs not in ("to_previous", "to_applicant"):
-                errors.append(
-                    f"{label}：驳回策略「{rs}」无效，应为 to_previous/to_applicant"
-                )
-
-        # W16：审批/填写人为空处理方式校验
-        if ntype in (NODE_APPROVAL, NODE_FILL):
-            ea = node.get("empty_action")
-            if ea is not None and ea not in VALID_EMPTY_ACTIONS:
-                errors.append(
-                    f"{label}：审批人为空处理「{ea}」无效，应为 terminate/auto_skip"
-                )
-
-        # 条件节点必须有合法表达式
-        if ntype == NODE_CONDITION:
-            cond = node.get("condition")
-            expr = cond.get("expr") if isinstance(cond, dict) else None
-            branches = node.get("branches")
-            # W15：多条件分支模式下 condition.expr 可省略（每个 case 自带表达式）
-            cases = branches.get("cases") if isinstance(branches, dict) else None
-            has_cases = isinstance(cases, list) and bool(cases)
-            if not expr and not has_cases:
-                errors.append(f"{label}：条件节点必须配置 condition.expr 或至少一个分支条件（cases）")
-            elif expr:
-                try:
-                    parse_expr(expr)
-                except ExpressionError as exc:
-                    errors.append(f"{label}：条件表达式语法错误——{exc}")
-            # branches 可为空（空 = 该分支直接结束），但给了就必须是合法结构
-            if branches is not None and not isinstance(branches, dict):
-                errors.append(f"{label}：branches 必须是对象（true/false 或 cases/else）")
-            # W15：cases 结构校验 + case 表达式语法
-            if has_cases and isinstance(cases, list):
-                for ci, case in enumerate(cases, 1):
-                    if not isinstance(case, dict):
-                        errors.append(f"{label}：第 {ci} 个分支条件必须是对象")
-                        continue
-                    cexpr = case.get("expr")
-                    if not cexpr or not str(cexpr).strip():
-                        errors.append(f"{label}：第 {ci} 个分支条件缺少表达式")
-                        continue
-                    try:
-                        parse_expr(str(cexpr))
-                    except ExpressionError as exc:
-                        errors.append(
-                            f"{label}：第 {ci} 个分支条件表达式语法错误——{exc}")
-                    targets = case.get("targets")
-                    if targets is not None and not isinstance(targets, list):
-                        errors.append(f"{label}：第 {ci} 个分支条件的 targets 必须是节点 id 列表")
-                # case 里配置了目标的节点 key 收集进引用校验集合
-                # （独立集合，避免与节点 id 重复检查互相污染——W15 修复）
-                for case in cases:
-                    if isinstance(case, dict) and isinstance(case.get("targets"), list):
-                        for t in case["targets"]:
-                            if isinstance(t, str):
-                                ref_keys.add(t)
-                else_targets = branches.get("else")
-                if else_targets is not None and not isinstance(else_targets, list):
-                    errors.append(f"{label}：branches.else 必须是节点 id 列表")
-                elif isinstance(else_targets, list):
-                    for t in else_targets:
-                        if isinstance(t, str):
-                            ref_keys.add(t)
-
-    node_keys |= ref_keys
-
-    # 起点与终点（W12 用户反馈⑦：结束节点隐含，模板不再强制显式 end 节点）
-    # W16：不再依赖 errors 为空——有其他错误时也要报告首节点问题（收集全部错误）
-    first = nodes[0]
-    if isinstance(first, dict) and first.get("type") == NODE_END:
-        errors.append("第一个节点不能是结束节点")
-
-    # W15：cases/else 分支目标的引用完整性（独立于旧 true/false 循环）
-    for idx, node in enumerate(nodes):
-        if not isinstance(node, dict) or node.get("type") != NODE_CONDITION:
-            continue
-        branches = node.get("branches") or {}
-        if not isinstance(branches, dict):
-            continue
+    branches = node.get("branches")
+    if branches is None:
+        branches = {}
+    if not isinstance(branches, dict):
+        errors.append(f"{label}的分支设置不完整，请重新选择条件和后续步骤。")
+        return
+    if "parallel" in branches and type(branches["parallel"]) is not bool:
+        errors.append(f"{label}请选择多条条件同时满足时是否一起办理。")
+    if "cases" in branches or "else" in branches:
+        if set(branches) - {"cases", "else", "parallel"}:
+            errors.append(f"{label}混用了不同的分支设置，请重新选择各条件的后续步骤。")
         cases = branches.get("cases")
-        refs: list[tuple[str, object]] = []
-        if isinstance(cases, list):
-            for ci, case in enumerate(cases, 1):
-                if isinstance(case, dict):
-                    for t in (case.get("targets") or []):
-                        refs.append((f"分支条件 {ci}", t))
-            for t in (branches.get("else") or []):
-                refs.append(("兜底分支", t))
-        for where, t in refs:
-            if isinstance(t, str) and t not in real_keys:
-                errors.append(
-                    f"第 {idx + 1} 个节点：{where}指向不存在的节点「{t}」")
+        if not isinstance(cases, list) or not cases:
+            errors.append(f"{label}请至少填写一个分支条件。")
+        else:
+            for i, case in enumerate(cases, 1):
+                name = f"第 {i} 个条件"
+                if not isinstance(case, dict):
+                    errors.append(f"{label}的{name}填写不完整，请重新设置。")
+                    continue
+                expression(case.get("expr"), name)
+                targets(case.get("targets", []), name)
+        targets(branches.get("else", []), "其他情况")
+    else:
+        if set(branches) - {"true", "false", "parallel"}:
+            errors.append(f"{label}的分支类型无法识别，请重新选择后续步骤。")
+        cond = node.get("condition")
+        expression(cond.get("expr") if isinstance(cond, dict) else None, "判断条件")
+        targets(branches.get("true", []), "满足条件时")
+        targets(branches.get("false", []), "不满足条件时")
 
-    # 引用完整性：条件分支指向的节点必须存在
+
+def validate_definition(definition: object) -> list[str]:
+    """保存与发布采用相同的步骤检查。保留旧模板的编号和空分支结束语义。"""
+    raw = definition.get("nodes") if isinstance(definition, dict) else None
+    if not isinstance(raw, list) or not raw:
+        return ["请至少添加一个审批流程步骤。"]
+    nodes = [_normalize_node(n, i) if isinstance(n, dict) else {} for i, n in enumerate(raw)]
+    positions = {}
+    errors = []
     for idx, node in enumerate(nodes):
-        if not isinstance(node, dict) or node.get("type") != NODE_CONDITION:
+        key = node.get("id")
+        if not isinstance(key, str) or not key.strip():
+            errors.append(f"第 {idx+1} 个步骤缺少有效的步骤编号。")
+        elif key in positions:
+            errors.append(f"第 {idx+1} 个步骤与前面的步骤编号重复，请重新设置。")
+        else:
+            positions[key] = idx
+    for idx, node in enumerate(nodes):
+        label = f"第 {idx+1} 个步骤"
+        ntype = node.get("type")
+        if not isinstance(ntype, str) or ntype not in VALID_NODE_TYPES:
+            errors.append(f"{label}的类型无法识别，请重新选择步骤类型。")
             continue
-        branches = node.get("branches") or {}
-        if not isinstance(branches, dict):
+        if node.get("_name_missing") or not isinstance(node.get("name"), str) or not node["name"].strip():
+            errors.append(f"{label}请填写步骤名称。")
+        if ntype == NODE_CONDITION:
+            _check_condition(node, label, idx, positions, errors)
+        if ntype not in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL):
             continue
-        for side, targets in branches.items():
-            if not isinstance(targets, list):
-                errors.append(f"第 {idx + 1} 个节点：branches.{side} 必须是节点 id 列表")
-                continue
-            for t in targets:
-                if not isinstance(t, str):
-                    continue  # W15：cases 结构在上方已单独校验
-                if t not in node_keys:
-                    errors.append(
-                        f"第 {idx + 1} 个节点：branches.{side} 指向不存在的节点「{t}」"
-                    )
-
+        rule = node.get("approver_rule")
+        rule = rule if isinstance(rule, dict) else {}
+        rtype = rule.get("type")
+        selected_count = None
+        if not rule:
+            errors.append(f"{label}请选择审批人。")
+        elif not isinstance(rtype, str) or rtype not in VALID_APPROVER_RULE_TYPES:
+            errors.append(f"{label}的审批人规则类型无法识别，请重新选择。")
+        elif rtype == "specified_user":
+            raw_ids = rule.get("user_ids")
+            ids = [_person_id(v) for v in raw_ids] if isinstance(raw_ids, list) else []
+            if not ids or None in ids:
+                errors.append(f"{label}请从人员名单中选择有效的审批人。")
+            elif len(set(ids)) != len(ids):
+                errors.append(f"{label}有重复的审批人，请每人只选一次。")
+            else:
+                selected_count = len(ids)
+        elif rtype == "role" and not rule.get("role"):
+            errors.append(f"{label}请选择负责审批的角色。")
+        elif rtype == "position" and not _person_id(rule.get("position_id")):
+            errors.append(f"{label}请选择负责审批的职位。")
+        if ntype in (NODE_APPROVAL, NODE_CC_OR):
+            mode = node.get("need_all_or")
+            if mode is not None and mode not in ("all", "any", "count"):
+                errors.append(f"{label}的会签模式无效，请选择一人、全部或指定人数同意。")
+            if mode == "count":
+                needed = node.get("min_approvals")
+                if type(needed) is not int or needed < 1:
+                    errors.append(f"{label}的同意人数必须填写大于零的整数。")
+                elif selected_count is not None and needed > selected_count:
+                    errors.append(f"{label}只选了 {selected_count} 名审批人，无法达到 {needed} 人同意。请调整人数或增加审批人。")
+        if node.get("reject_strategy") not in (None, "to_previous", "to_applicant"):
+            errors.append(f"{label}请选择驳回后退给上一步还是申请人。")
+        if ntype in (NODE_APPROVAL, NODE_FILL) and node.get("empty_action") not in (None,"terminate","auto_skip"):
+            errors.append(f"{label}请选择找不到审批人时终止流程还是跳过此步。")
+    if nodes[0].get("type") == NODE_END:
+        errors.append("第一个节点不能是结束节点。")
     return errors
+
+
+def named_approvers(definition):
+    """校验成功后提取真正采用的指定账号；角色、职位和主管在提交申请时确定。"""
+    result = {}
+    for idx, original in enumerate(definition["nodes"]):
+        node = _normalize_node(original, idx)
+        rule = node.get("approver_rule") or {}
+        if node["type"] in (NODE_APPROVAL, NODE_CC_OR, NODE_FILL) and rule.get("type") == "specified_user":
+            result[idx + 1] = {_person_id(value) for value in rule["user_ids"]}
+    return result
 
 
 def validate_business_type(business_type: str) -> None:
     """业务类型必须在 IDEA.md 要求的 10 类场景内。"""
     if business_type not in BUSINESS_TYPES:
         raise TemplateValidationError(
-            f"业务类型「{business_type}」无效，应为 {sorted(BUSINESS_TYPES)}"
+            "请选择系统支持的申请类型。"
         )
 
 

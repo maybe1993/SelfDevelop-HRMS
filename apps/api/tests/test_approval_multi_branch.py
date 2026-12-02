@@ -142,7 +142,7 @@ class TestMultiCaseValidation:
     def test_condition_without_expr_and_cases_rejected(self):
         bad = [{"id": "c", "type": "condition", "name": "C"}]
         errors = validate_definition({"nodes": bad})
-        assert any("condition.expr" in e for e in errors)
+        assert any("判断条件" in e for e in errors)
 
 
 class TestBranchExclusivity:
