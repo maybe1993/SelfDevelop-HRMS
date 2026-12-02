@@ -25,6 +25,7 @@ from app.api.auth import ApiError, router as auth_router
 from app.api.deps import Forbidden, NotFound, Unauthenticated
 from app.api.flow import router as flow_router
 from app.api.flow_handling import router as flow_handling_router
+from app.api.contract_attachments import router as contract_attachments_router
 from app.api.contract_reminders import router as contract_reminders_router
 from app.api.hr import router as hr_router
 from app.api.payroll import router as payroll_router
@@ -236,6 +237,7 @@ app.include_router(attendance_settings_router)
 app.include_router(scheduling_router)
 app.include_router(hr_router)
 app.include_router(contract_reminders_router)
+app.include_router(contract_attachments_router)
 app.include_router(payroll_router)
 from app.api.payroll_tax import router as payroll_tax_router
 app.include_router(payroll_tax_router)
