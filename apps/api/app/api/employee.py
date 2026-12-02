@@ -805,7 +805,7 @@ async def act_on_todo(
             "message": "已记录你的审批（等待其他审批人）。",
         }
     if decision == "rejected":
-        if is_canvas and await approval_rework.return_to_previous(db, inst, group, ver_def, principal.user_id):
+        if is_canvas and await approval_rework.return_to_previous(db, inst, node, group, ver_def, principal.user_id):
             await _commit_request_write(request, db, principal)
             return {"instance_id": inst.id, "status": inst.status, "message": "已退回上一步，等待重新审批。"}
         inst.status = "rejected"

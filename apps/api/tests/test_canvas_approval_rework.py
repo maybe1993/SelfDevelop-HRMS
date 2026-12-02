@@ -93,7 +93,7 @@ async def test_nested_rework_reuses_actual_reviewers_and_returns_to_rejecting_st
     assert set(await pending(s, iid)) == {("部门复核", a), ("部门复核", b)}
     await check_held(s, iid)
     # 在重审的一步再次退回，随后两轮都必须有新的决定。
-    await vote(s, iid, "部门复核", b, "reject", "pending")
+    rejecting_task = await vote(s, iid, "部门复核", b, "reject", "pending")
     tasks = await pending(s, iid)
     assert set(tasks) == {("主管", a)} and tasks["主管", a] != first
     replay = await s.tf_reviewer.post(f"/api/v1/my/todo/{first}/act", json={"action": "approve"})
@@ -107,6 +107,8 @@ async def test_nested_rework_reuses_actual_reviewers_and_returns_to_rejecting_st
     records = await assert_approved(s, iid, s.tf_plans[0])
     actions = [r["action"] for r in records["flow_action_log"].values() if r["instance_id"] == iid]
     assert actions.count("return_previous") == actions.count("review_again") == 2
+    returned = [r for r in records["flow_action_log"].values() if r["action"] == "return_previous"]
+    assert any(r["node_instance_id"] == rejecting_task and r["actor_id"] == b for r in returned)
 
 
 @pytest.mark.asyncio
