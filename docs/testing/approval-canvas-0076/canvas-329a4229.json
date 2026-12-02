@@ -1,0 +1,68 @@
+{
+  "status": "PASS",
+  "scope": "APPROVAL_CANVAS_AND_DRAFT_PUBLICATION",
+  "candidate": "demo-canvas-329a4229-20261202-r1-api",
+  "image": "sha256:5dadf97c2dba650f19efe24f7fd8e4593a5d87a39715a57fda6c75635c3a1521",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    113,
+    113
+  ],
+  "files": [
+    "test_flow_designer_draft_binding.py",
+    "test_approval_canvas_runtime.py",
+    "test_training_approval_flow.py",
+    "test_approval_publication_checks.py",
+    "test_approval_template.py",
+    "test_approval_multi_branch.py",
+    "test_flow_template_history_protection.py",
+    "test_approval_field_visibility.py",
+    "test_salary_adjust_business_flow.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 872,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "329a4229a0052c08d33cedac02e4bfdc780c28da",
+  "log_sha256": "c72a7b81cc3d596df7b770b2136fdec99ef048b9327c7545bb2afc6cbea48f74"
+}
