@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "kind": "synthetic_overtime",
+  "procedure": "rehearse",
+  "template": "演示加班：主管初审、人事复核",
+  "initial_date": "2026-11-29",
+  "correct_date": "2026-11-30",
+  "both_dates_working_and_unlocked": true,
+  "rejected_original": true,
+  "resubmitted_with_new_date": true,
+  "both_reviewed_new_date": true,
+  "temporary_resources_cleaned": true,
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "no_entry_or_formal_changes": true,
+  "tested_roles": [
+    "员工",
+    "指定主管",
+    "指定人事审批人"
+  ]
+}
