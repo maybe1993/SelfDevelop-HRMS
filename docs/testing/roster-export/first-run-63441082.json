@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "PERMISSION_SCOPED_ROSTER_XLSX",
+  "candidate": "roster-63441082-api",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_roster_export.py::test_large_roster_pages_and_whole_filtered_workbook"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "13",
+      "passed"
+    ]
+  ],
+  "log_sha256": "932977f1dc6b16bd63913f725026f1ace1b84b96ade4112b63332520d40e29c9"
+}
