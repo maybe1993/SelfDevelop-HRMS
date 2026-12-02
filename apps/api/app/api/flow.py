@@ -463,7 +463,7 @@ async def list_instances(
     for iid, nkey, nname, aid in pending_rows:
         pending_map.setdefault(iid, []).append({
             "node_key": nkey, "name": nname,
-            "assignee_id": aid, "assignee_name": user_names.get(aid, f"#{aid}"),
+            "assignee_id": aid, "assignee_name": user_names.get(aid, f"#{aid}") if aid is not None else "等待管理员处理",
         })
     return {
         "total": total,
