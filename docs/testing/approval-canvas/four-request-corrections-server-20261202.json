@@ -1,0 +1,46 @@
+{
+  "first_check": {
+    "status": "NEEDS_REVIEW",
+    "scope": "FOUR_REQUEST_CORRECTIONS",
+    "candidate": "demo-four-e5b65383-api-r1",
+    "affected_cases": [
+      [
+        "FAILED",
+        "tests/test_makeup_transactions.py::test_employee_changes_two_missing_cards_to_one_after_device_supplies_other_side"
+      ]
+    ],
+    "summary_counts": [
+      [
+        "1",
+        "failed"
+      ],
+      [
+        "11",
+        "passed"
+      ]
+    ],
+    "log_sha256": "30eb981b5c49ddf599661f3dc0d86a184e249b4c9894c768af290bd50eba71d4"
+  },
+  "repeat_check": {
+    "status": "PASS",
+    "source_revision": "48d8d084ed877e03e0b8f09050d2cdfacb91ed4c",
+    "image": "sha256:cccd393eb6ef48a5f327ec44e39b2a2ca9c5d3b60625e06b1367eb657246143c",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      12,
+      12
+    ],
+    "files": [
+      "test_approval_business_corrections.py",
+      "test_makeup_transactions.py::test_employee_changes_two_missing_cards_to_one_after_device_supplies_other_side",
+      "test_training_approval_flow.py::test_rejected_request_resubmits_under_both_existing_instance_strategies"
+    ],
+    "source_files": 912,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "log_sha256": "62baa9e63d700d36b3e6ff7dfc199ed5d631dd3b51ea704319f96f70c2f73393"
+  }
+}
