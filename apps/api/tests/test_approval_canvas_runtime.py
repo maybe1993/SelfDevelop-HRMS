@@ -162,3 +162,25 @@ async def test_old_template_cannot_save_shared_targets_as_a_new_canvas(training_
     response = await s.admin.put(path, json={'definition': shared})
     assert response.status_code == 404 and '放到分支汇合后' in response.text
     assert (await s.admin.get(path)).json() == before
+
+
+@pytest.mark.asyncio
+async def test_two_approvers_finishing_together_open_one_shared_step(training_flow_case):
+    import asyncio
+    s = training_flow_case
+    value = canvas(condition('split', [('true', ['first']), ('true', ['second'])], parallel=True),
+                   review('first', s.tf_reviewer_id), review('second', s.aid),
+                   review('joined', s.tf_reviewer_id), end('end'))
+    await publish_definition(s, value)
+    created, _ = await create(s)
+    iid = created.json()['instance_id']
+    tasks = await pending(s, iid, 'first', 'second')
+    replies = await asyncio.gather(*[
+        client.post(f'/api/v1/my/todo/{tasks[key]}/act', json={'action': 'approve'})
+        for client, key in [(s.tf_reviewer, 'first'), (s.admin, 'second')]
+    ])
+    assert all(r.status_code == 200 and r.json()['status'] == 'pending' for r in replies)
+    common = await pending(s, iid, 'joined')
+    assert await approve(s, common['joined']) == 'approved'
+    state = await assert_approved(s, iid, s.tf_plans[0])
+    assert len([r for r in state['flow_node_instance'].values() if r['instance_id'] == iid]) == 3
