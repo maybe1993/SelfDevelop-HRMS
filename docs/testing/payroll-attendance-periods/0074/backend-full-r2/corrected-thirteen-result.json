@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "revision": "ef660b16ffb6c33bed93a2b23d4fc1c50c3b594a",
+  "image": "sha256:36d464fe196c0d91b2e883bce730a22567699acbb8925b930c46cd5833a9e65a",
+  "checked_at_utc": "2026-12-02T06:12:53.816053+00:00",
+  "scoped_cases": [
+    "tests/test_annual_opening_review_store.py::test_changed_reason_same_request_or_stale_previous_cannot_append",
+    "tests/test_attendance_freshness.py::test_concurrent_approval_and_payroll_lock_serialize",
+    "tests/test_attendance_inputs.py::test_schedule_change_vs_lock_and_import_vs_recalc_serialize",
+    "tests/test_hs01_scope.py::test_allowed_profile_and_contract_writes_still_work",
+    "tests/test_outing_execution.py::test_real_transaction_wait_preserves_one_enabled_scheme[stale_stop]",
+    "tests/test_approval_field_visibility.py::test_nested_known_and_unknown_approval_fields_do_not_escape_display_rules",
+    "tests/test_approval_field_visibility.py::test_unknown_field_names_cannot_expose_personal_values_either",
+    "tests/test_approval_field_visibility.py::test_structured_values_and_scalar_lists_do_not_hide_under_public_or_note_fields",
+    "tests/test_approval_field_visibility.py::test_visible_business_content_can_be_reviewed_while_contact_information_stays_hidden",
+    "tests/test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
+    "tests/test_approval_field_visibility.py::test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_si_is_separate",
+    "tests/test_approval_field_visibility.py::test_own_request_stays_readable_with_empty_display_settings",
+    "tests/test_approval_field_visibility.py::test_malformed_old_form_does_not_break_lists_or_tell_user_to_change_permissions"
+  ],
+  "modes": {
+    "development": {
+      "exit": 0,
+      "passed": 13,
+      "failed_cases": []
+    },
+    "production": {
+      "exit": 0,
+      "passed": 13,
+      "failed_cases": []
+    }
+  },
+  "base_source_files_checked_before_after": 861,
+  "test_overrides": {
+    "apps/api/tests/test_annual_opening_review_store.py": "ae0cc6b246f1394717e1f1a53f3010ff29b2ae423a81cc49af0c0ca2a5a12de5",
+    "apps/api/tests/test_attendance_freshness.py": "a0ce348641ad19016edb429c8d8d86dc310f7ff00ac2006dc449e837de33583c",
+    "apps/api/tests/test_hs01_scope.py": "506a8216b00f105dde8ad70d4276e612b864775eba1f8067c4640242ecd90a5f",
+    "apps/api/tests/test_approval_field_visibility.py": "f2cfc11c9f934d1a7db55e309fadd21e15e46b5da8b31d8573c997bb3d77dc78"
+  },
+  "log_sha256": "3f5b13630bd581feabff21e5d725561ce25991f604a15ff64ffd1731fa0474cf",
+  "probes_completed": true
+}

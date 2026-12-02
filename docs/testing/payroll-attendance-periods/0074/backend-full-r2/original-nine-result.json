@@ -1,0 +1,34 @@
+{
+  "status": "NEEDS_REVIEW",
+  "revision": "ef660b16ffb6c33bed93a2b23d4fc1c50c3b594a",
+  "image": "sha256:36d464fe196c0d91b2e883bce730a22567699acbb8925b930c46cd5833a9e65a",
+  "mode": "development",
+  "exit": 1,
+  "candidate_cases": [
+    "tests/test_annual_opening_review_store.py::test_changed_reason_same_request_or_stale_previous_cannot_append",
+    "tests/test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
+    "tests/test_approval_field_visibility.py::test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_si_is_separate",
+    "tests/test_approval_field_visibility.py::test_own_request_stays_readable_with_empty_display_settings",
+    "tests/test_approval_field_visibility.py::test_malformed_old_form_does_not_break_lists_or_tell_user_to_change_permissions",
+    "tests/test_attendance_freshness.py::test_concurrent_approval_and_payroll_lock_serialize",
+    "tests/test_attendance_inputs.py::test_schedule_change_vs_lock_and_import_vs_recalc_serialize",
+    "tests/test_hs01_scope.py::test_allowed_profile_and_contract_writes_still_work",
+    "tests/test_outing_execution.py::test_real_transaction_wait_preserves_one_enabled_scheme[stale_stop]"
+  ],
+  "failed_cases": [
+    "tests/test_annual_opening_review_store.py::test_changed_reason_same_request_or_stale_previous_cannot_append",
+    "tests/test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
+    "tests/test_approval_field_visibility.py::test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_si_is_separate",
+    "tests/test_approval_field_visibility.py::test_own_request_stays_readable_with_empty_display_settings",
+    "tests/test_approval_field_visibility.py::test_malformed_old_form_does_not_break_lists_or_tell_user_to_change_permissions",
+    "tests/test_attendance_freshness.py::test_concurrent_approval_and_payroll_lock_serialize",
+    "tests/test_attendance_inputs.py::test_schedule_change_vs_lock_and_import_vs_recalc_serialize",
+    "tests/test_hs01_scope.py::test_allowed_profile_and_contract_writes_still_work"
+  ],
+  "counts": [
+    "8 failed",
+    "1 passed"
+  ],
+  "log_sha256": "022ce1dd43ce608b8f46f4201026ef58d6342978bb141d9de14cd148c8d0d30e",
+  "source_files": 861
+}
