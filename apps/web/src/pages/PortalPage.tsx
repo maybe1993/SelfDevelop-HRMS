@@ -649,18 +649,16 @@ function PortalContent() {
     { title: '实发', dataIndex: 'final_net_pay', width: 110,
       render: (v: string) => <Text strong>¥ {fmtMoney(v)}</Text> },
     {
-      title: '操作', width: 130,
+      title: '查看明细', key: 'details', width: 100,
       render: (_, p) => (
-        <Space size={4}>
-          <Button size="small" onClick={() => void openSlip(p.detail_id)}>明细</Button>
-          {!p.acknowledged && (
-            <Button size="small" type="link" onClick={() => void ackSlip(p.detail_id)}>
-              确认收到
-            </Button>
-          )}
-          {p.acknowledged && <Tag color="green">已确认</Tag>}
-        </Space>
+        <Button size="small" onClick={() => void openSlip(p.detail_id)}>查看明细</Button>
       ),
+    },
+    {
+      title: '收件状态', key: 'receipt', width: 110,
+      render: (_, p) => p.acknowledged
+        ? <Tag color="green">已确认收到</Tag>
+        : <Button size="small" type="link" onClick={() => void ackSlip(p.detail_id)}>确认收到</Button>,
     },
   ]
 
@@ -875,7 +873,7 @@ function PortalContent() {
             children: (
               <Card title="我的工资条" size="small">
                 <Table rowKey="payslip_id" size="small" columns={slipColumns}
-                       dataSource={payslips} pagination={false}
+                       dataSource={payslips} pagination={false} scroll={{ x: 820 }}
                        locale={{ emptyText: '还没有收到工资条' }} />
               </Card>
             ),

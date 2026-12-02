@@ -1,5 +1,5 @@
 import { App } from 'antd'
-import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import MyPieceworkPanel from '../components/MyPieceworkPanel'
@@ -29,24 +29,43 @@ it('工资采用的计件明细单独展示，不重新按出勤比例折减',()
   render(<PieceworkExplanationView value={{period:'2026-11',amount:'600.69',submitted_at:'2026-11-01',reviewed_at:'2026-11-02',message:'按已审核数量乘单价，未再次按出勤比例折减。',lines:[{project:'工资采用的原项目',quantity:'250.1250',unit:'件',unit_price:'2.3456',source:'审核来源',amount:'586.69'}]}}/>)
   expect(screen.getByText('已采用2026-11计件收入 600.69 元')).toBeInTheDocument();expect(screen.getByText('工资采用的原项目')).toBeInTheDocument()
 })
-it('实际员工工资条把计件公式显示成中文，查看明细不确认收到',async()=>{
+it('工资条查看明细与收件分别操作，实际确认后只读回收件状态',async()=>{
   const slip={payslip_id:1,detail_id:41,period:'2026-12',status:'locked',issued_at:null,acknowledged:false,
     gross_pay:'22350.69',si_employee:'0',hf_employee:'0',tax:'520.52',net_pay:'21830.17',final_net_pay:'21830.17'}
   vi.spyOn(api,'get').mockImplementation(async path=>path.includes('/attendance/summary')
     ? {period:'2026-11',summary:{worked_days:0,absent_days:0,missing_punch_days:0,late_minutes:0,early_leave_minutes:0,ot_hours:0},days:[]} as never
     : path.includes('/capabilities') ? {items:[]} as never : [] as never)
   vi.spyOn(api,'post').mockResolvedValue({} as never)
-  vi.spyOn(payrollApi,'myPayslips').mockResolvedValue([slip])
+  let received=false
+  const acknowledge=vi.spyOn(payrollApi,'acknowledge').mockImplementation(async () => {
+    received=true
+    return {message:'已确认收到',acknowledged:true}
+  })
+  vi.spyOn(payrollApi,'myPayslips').mockImplementation(async () => [{...slip,acknowledged:received}])
   vi.spyOn(payrollApi,'myPayslipDetail').mockResolvedValue({...slip,attendance_period:{start_date:'2026-11-21',end_date:'2026-12-20'},salary_rate_explanation:{
     segments:[{start:'2026-12-01',end:'2026-12-15',monthly:'5100.00',workdays:10},{start:'2026-12-16',end:'2026-12-31',monthly:'5300.00',workdays:10}],
     workdays:20,weighted_monthly:'5200.00'},items:[{code:'PIECE',name:'已审核计件收入',amount:'600.69',item_type:'income',formula:'piecework_pay'}],adjustments:[]})
   render(<App><PortalPage user={{user_id:9,username:'合成员工',employee_id:3,roles:[],permissions:['portal:access']}}/></App>)
   fireEvent.click(await screen.findByRole('tab',{name:'工资条'}))
-  fireEvent.click(await screen.findByRole('button',{name:/明\s*细/}))
+  const view=await screen.findByRole('button',{name:'查看明细'})
+  const receipt=screen.getByRole('button',{name:'确认收到'})
+  expect(screen.getByRole('columnheader',{name:'查看明细'})).toBeInTheDocument()
+  expect(screen.getByRole('columnheader',{name:'收件状态'})).toBeInTheDocument()
+  expect(view.closest('td')).not.toBe(receipt.closest('td'))
+  fireEvent.click(view)
+  expect(payrollApi.myPayslipDetail).toHaveBeenCalledWith(41)
   await screen.findByText('计件资料_已审核计件金额',{}, {timeout:90000})
   expect(screen.getByText('本次工资采用的考勤日期为 2026-11-21 至 2026-12-20。')).toBeInTheDocument()
   expect(screen.getByText('本期月薪分段计算')).toBeInTheDocument()
   expect(screen.getByText(/折算月薪为 5200.00 元/)).toBeInTheDocument()
   expect(screen.queryByText('piecework_pay')).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
+  expect(acknowledge).not.toHaveBeenCalled()
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:/关\s*闭/}))
+  fireEvent.click(receipt)
+  const payslipRow=within(view.closest('tr')!)
+  await payslipRow.findByText('已确认收到')
+  expect(acknowledge.mock.calls).toEqual([[41]])
+  expect(payslipRow.queryByRole('button',{name:'确认收到'})).not.toBeInTheDocument()
+  expect(payslipRow.getByRole('button',{name:'查看明细'})).toBeInTheDocument()
 })
