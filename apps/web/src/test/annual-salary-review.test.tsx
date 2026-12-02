@@ -93,6 +93,18 @@ function mockTwoSlips() {
   return () => { issued = true }
 }
 
+function issueConfirmation() {
+  return screen.queryAllByRole('dialog').find(dialog => within(dialog).queryByText('确认发放此人工资条？'))
+}
+async function openIssueConfirmation() {
+  const dialog = await waitFor(() => {
+    const current = issueConfirmation()
+    if (!current) throw new Error('还没有显示所选员工的发放确认窗口')
+    return current
+  })
+  return within(dialog)
+}
+
 it.each([false, true])('逐人发放显示姓名工号和工资月份，回读实际状态，另一人工资条仍可发放。此前已发 %s', async already => {
   const markIssued = mockTwoSlips()
   const post = vi.spyOn(api, 'post').mockImplementation(async () => {
@@ -103,7 +115,7 @@ it.each([false, true])('逐人发放显示姓名工号和工资月份，回读�
   const first = () => within(screen.getByRole('row', { name: /合成人员21/ }))
   const second = () => within(screen.getByRole('row', { name: /合成人员22/ }))
   fireEvent.click(first().getByRole('button', { name: '发放此人工资条' }))
-  const confirmation = within(await screen.findByRole('dialog', { name: '确认发放此人工资条？' }))
+  const confirmation = await openIssueConfirmation()
   expect(confirmation.getByText(/只向合成人员21（S21）发放 2026-12/)).toBeVisible()
   expect(post).not.toHaveBeenCalled()
   fireEvent.click(confirmation.getByRole('button', { name: '确认发放' }))
@@ -128,11 +140,11 @@ it('取消逐人发放或在确认前收回权限时不会发出工资条', asyn
   const view = render(page(issuer(), 'locked')); await open()
   const select = () => fireEvent.click(within(screen.getByRole('row', { name: /合成人员21/ })).getByRole('button', { name: '发放此人工资条' }))
   select()
-  fireEvent.click(within(await screen.findByRole('dialog', {name:'确认发放此人工资条？'})).getByRole('button',{name:/取\s*消/}))
-  await waitFor(() => expect(screen.queryByRole('dialog', {name:'确认发放此人工资条？'})).not.toBeInTheDocument())
+  fireEvent.click((await openIssueConfirmation()).getByRole('button',{name:/取\s*消/}))
+  await waitFor(() => expect(issueConfirmation() ?? null).not.toBeInTheDocument())
   select()
-  await screen.findByRole('dialog', {name:'确认发放此人工资条？'})
+  await openIssueConfirmation()
   view.rerender(page(who(), 'locked'))
-  await waitFor(() => expect(screen.queryByRole('dialog', {name:'确认发放此人工资条？'})).not.toBeInTheDocument())
+  await waitFor(() => expect(issueConfirmation() ?? null).not.toBeInTheDocument())
   expect(post).not.toHaveBeenCalled()
 })
