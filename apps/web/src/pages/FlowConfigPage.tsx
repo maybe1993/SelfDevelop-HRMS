@@ -179,6 +179,11 @@ function DesignerDrawer({
   const saveNode = async () => {
     try {
       const v = await nodeForm.validateFields()
+      // 旧分支可能还保存了其他设置。只替换本次通过校验的项目。
+      if (v.type === 'condition' && v.branch_cases) {
+        const rows = nodeForm.getFieldValue('branch_cases') ?? []
+        v.branch_cases = v.branch_cases.map((item, index) => ({ ...rows[index], ...item }))
+      }
       const node = editedNode(v, editingNode)
       if (editingNode) {
         setNodes((prev) => prev.map((n) => (n.id === editingNode.id ? node : n)))
