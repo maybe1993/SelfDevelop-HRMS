@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_AND_CONTRACT_REMINDERS_WEB",
+  "candidate": "review-f0372d23-web",
+  "completed_files": {
+    "src/test/resignation-two-dates.test.tsx": 24,
+    "src/test/request-correction.test.tsx": 6,
+    "src/test/contract-history.test.tsx": 5,
+    "src/test/contract-reminders.test.tsx": 4,
+    "src/test/employee-reminders.test.tsx": 2,
+    "src/test/my-approval-history.test.tsx": 1
+  },
+  "total_tests": 42,
+  "builder_image": "sha256:6dd925ea2fd4121af8520763a8e74a9c656c749c0e823ac400726d7d18f72d92",
+  "runtime_image": "sha256:203a7a20d8d2e0c68949c804a889b46c8d90fac39be6c93bb5c9a0d38238f935",
+  "assets": {
+    "assets/antd-Mi_1vjT0.js": "7e4e0bd96308d83a302e2a33034bde2411d67a90b4c74e86af7442b0e7395fe3",
+    "assets/index-BHwADY_v.js": "c01f1578053b61991ac0257a27936213ebf0c9c1bb0998827cd673c7cd8bfa41",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "842c9d4b4d7585bc6a78a2b80d028287df340c8e55593949cac3dfbdaaee73c5"
+  },
+  "source_files": 942,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
