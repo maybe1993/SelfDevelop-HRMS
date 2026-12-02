@@ -24,7 +24,7 @@ def test_steps_choose_only_fields_of_this_request():
 
 
 def test_step_limits_visible_content_even_for_admin_and_keeps_required_readonly():
-    principal = Principal(user_id=1, is_super=True)
+    principal = Principal(user_id=1, username="admin-test", employee_id=None, is_super=True)
     step = node([('new_amount','readonly',True), ('note','editable',True)])
     row = {'business_type':'salary_adjust','form':{'new_amount':'0','note':'原说明','salary_kind':'annual'}}
     view = project_step_row(row, step, principal)
@@ -38,7 +38,7 @@ def test_step_limits_visible_content_even_for_admin_and_keeps_required_readonly(
 
 
 def test_config_cannot_grant_hidden_salary_or_proof_access():
-    principal = Principal(user_id=1)
+    principal = Principal(user_id=1, username="employee-test", employee_id=None)
     step = node([('new_amount','editable',False)])
     row = {'business_type':'salary_adjust','form':{'new_amount':'不显示'}}
     assert project_step_row(row, step, principal)['field_access']=={}
