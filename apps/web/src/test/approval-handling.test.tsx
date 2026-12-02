@@ -36,7 +36,10 @@ function fixture(allowed: HandlingAction[]) {
 }
 async function open(who = user([handlingPermission])) {
   render(<ApprovalHandlingPage user={who} />)
-  fireEvent.click(await screen.findByRole('button', { name: /查\s*看/ }))
+  const title = await screen.findByText('隔离请假', {}, {timeout:15000})
+  const row = title.closest('tr')
+  if (!row) throw new Error('审批列表缺少对应的申请行')
+  fireEvent.click(within(row).getByRole('button', { name: /查\s*看/ }))
   await screen.findByText('主管审批 · 等待管理员处理')
 }
 it('只有流程查看和设计权限时，页面与菜单都不开放管理员办理', async () => {
