@@ -230,7 +230,10 @@ class FlowCC(Base):
     """抄送记录。"""
 
     __tablename__ = "flow_cc"
-    __table_args__ = (Index("ix_flow_cc_receiver_id", "receiver_id"),)
+    __table_args__ = (
+        Index("ix_flow_cc_receiver_id", "receiver_id"),
+        UniqueConstraint("instance_id", "node_key", "receiver_id", "dispatch_round", name="uq_flow_cc_delivery"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     instance_id: Mapped[int] = mapped_column(
@@ -239,6 +242,8 @@ class FlowCC(Base):
     receiver_id: Mapped[int] = mapped_column(Integer, nullable=False)
     node_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    dispatch_round: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    content_snapshot: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 

@@ -139,6 +139,7 @@ async def training_flow_case(training_writer, payroll_transactions, request):
         response = await s.tf_reviewer.post('/api/v1/auth/change-password', json={'old_password': old_password, 'new_password': new_password})
         assert response.status_code == 200
         await login(new_password)
+        s.tf_relogin = lambda: login(new_password)
         me = await s.tf_reviewer.get('/api/v1/auth/me')
         assert me.status_code == 200 and not me.json()['is_super']
         assert set(me.json()['permissions']) == {'portal:access', 'flow:read', 'flow:write'}
