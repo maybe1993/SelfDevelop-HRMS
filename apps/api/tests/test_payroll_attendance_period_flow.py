@@ -240,7 +240,7 @@ async def test_published_period_and_rates_match_trial_for_hr_and_employee(period
     review = await s.a.get(task_url + '/details')
     assert review.status_code == 200
     row, = review.json()['items']
-    assert row['attendance_period'] == dates
+    assert row['attendance_period'] == dates and row['payslip_issued'] is False
     explanation = row['salary_rate_explanation']
     assert [part['workdays'] for part in explanation['segments']] == [21, 10]
     detail_url = f"{ROOT}/payroll/details/{row['id']}"
@@ -248,7 +248,12 @@ async def test_published_period_and_rates_match_trial_for_hr_and_employee(period
     assert detail.status_code == 200 and detail.json()['attendance_period'] == dates
     assert detail.json()['salary_rate_explanation'] == explanation
     assert (await lock(s, task_id)).status_code == 200
+    locked_review = await s.a.get(task_url + '/details')
+    assert locked_review.status_code == 200 and locked_review.json()['items'][0]['payslip_issued'] is False
     assert (await s.a.post(task_url + '/issue-payslips', json={})).status_code == 200
+    issued_review = await s.a.get(task_url + '/details')
+    assert issued_review.status_code == 200 and issued_review.json()['items'][0]['payslip_issued'] is True
+    assert issued_review.json()['read_token'] != locked_review.json()['read_token']
 
     assert (await patch_user(s.a, s.uid, {'employee_id': s.eid})).status_code == 200
     try:

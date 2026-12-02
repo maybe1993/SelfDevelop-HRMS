@@ -1720,13 +1720,16 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
     if not principal.has_permission('payroll:read'):raise Forbidden('payroll:read')
     access=await employee_access(db,principal);task=await _accessible_task(db,principal,access,task_id)
     total=await db.scalar(select(func.count(PayrollDetail.id)).where(PayrollDetail.task_id==task_id))
-    rows=(await db.execute(select(PayrollDetail,Employee).join(Employee,Employee.id==PayrollDetail.employee_id)
+    issued = select(PayslipIssue.id).where(PayslipIssue.detail_id == PayrollDetail.id).exists()
+    rows=(await db.execute(select(PayrollDetail,Employee,issued).join(Employee,Employee.id==PayrollDetail.employee_id)
         .where(PayrollDetail.task_id==task_id).order_by(PayrollDetail.id).offset((page-1)*page_size).limit(page_size))).all()
-    ids=[d.id for d,_ in rows]
+    ids=[d.id for d,_,_ in rows]
     item_rows=list((await db.scalars(select(PayrollDetailItem).where(PayrollDetailItem.detail_id.in_(ids)).order_by(PayrollDetailItem.id))).all())
     adjustment_rows=list((await db.scalars(select(PayrollAdjustment).where(PayrollAdjustment.detail_id.in_(ids)))).all())
     count,last= (await db.execute(select(func.count(PayrollAdjustment.id),func.max(PayrollAdjustment.id)).where(
         PayrollAdjustment.detail_id.in_(select(PayrollDetail.id).where(PayrollDetail.task_id==task_id))))).one()
+    issued_count = await db.scalar(select(func.count(PayslipIssue.id)).join(PayrollDetail,
+        PayrollDetail.id == PayslipIssue.detail_id).where(PayrollDetail.task_id == task_id))
     from app.services.annual_payment_ledger import signed
     messages = {}
     if task.status == TASK_CALCULATED:
@@ -1737,15 +1740,16 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
         messages = await contribution_messages(db, task, details, end)
     token=signed(dict(task=task.id,status=task.status,updated_at=str(task.updated_at),rule_snapshot=task.rule_snapshot,
         total_net=str(task.total_net),total_tax=str(task.total_tax),count=total,adjustments=[count,last],
-        insurance_reviews=messages))
+        insurance_reviews=messages, issued_count=issued_count))
     values=[]
-    for detail,employee in rows:
+    for detail,employee,payslip_issued in rows:
         adjustments=[r.amount for r in adjustment_rows if r.detail_id==detail.id]
         values.append(dict(id=detail.id,employee_id=employee.id,employee_no=employee.employee_no,employee_name=employee.name,
             insurance_needs_refresh=employee.id in messages,insurance_message=messages.get(employee.id),
             period=detail.period,status=detail.status,gross_pay=str(detail.gross_pay),tax=str(detail.tax),net_pay=str(detail.net_pay),
             final_net_pay=str(net_after_adjustments(detail.net_pay,adjustments)),annual_explanation=annual_explanation(detail),
             attendance_period=statement_dates(detail),salary_rate_explanation=salary_rate_explanation(detail),
+            payslip_issued=payslip_issued,
             items=[dict(name=r.item_name,amount=str(r.amount),item_type=r.item_type) for r in item_rows if r.detail_id==detail.id]))
     return payroll_management_view(dict(task_id=task_id,total=total,read_token=token,items=values),principal)
 
