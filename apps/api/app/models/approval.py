@@ -148,6 +148,7 @@ class FlowInstance(Base, TimestampMixin):
     current_node_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # 业务数据快照：审批时展示的表单内容，保证历史可解释
     form_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    canvas_progress: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     # 幂等键：防止同一单据重复发起
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
     action_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
