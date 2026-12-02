@@ -81,6 +81,10 @@ async def test_outing_previews(minute_sample):
     s=minute_sample
     await s.approved()
     async with configured_reader(s) as actor:
+        result=await preview(actor,'/api/v1/attendance/rule-versions/preview',
+                             {'employee_id':s.people[0].id,'work_date':'2026-12-02','rule_type':'workday'},
+                             'overtime_rule_for_worker')
+        assert 'selected' in result
         await preview(actor,'/api/v1/attendance/settings/public-outing-preview',s.preview_body,'outing_preview')
         base='/api/v1/attendance/public-outing-rule-versions'
         body={k:v for k,v in s.mbody.items() if k!='business_type'}
@@ -188,7 +192,7 @@ async def test_system_admin_creates_role_and_staff_accounts(sample):
         assert response.status_code==200 and response.json()['created']>0,response.text
         record('match_staff_accounts',response,True)
         updated=(await actor.get('/api/v1/rbac/users',params={'user_id':uid})).json()['items'][0]
-        assert updated['display_name']=='演示员工本人' and updated['role_ids']==[rid]
+        assert updated['display_name']=='演示员工本人' and [entry['id'] for entry in updated['roles']]==[rid]
 
 
 @pytest.mark.asyncio
