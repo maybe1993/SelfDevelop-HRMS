@@ -25,10 +25,11 @@ from app.api.deps import (
     load_subtree_department_ids,
 )
 from app.api.auth import ApiError
+from app.services.department_leader import available_leader_accounts
 from app.services.employee_access import employee_access
 from app.services.field_visibility import personnel_view
 from app.core.login_access import current_login
-from app.models.system import Department, Employee, User
+from app.models.system import Department, Employee
 from app.services.org_tree import build_path, compute_level
 
 router = APIRouter(prefix="/api/v1", tags=["org"])
@@ -120,9 +121,7 @@ async def list_departments(db: DbSession, principal: CurrentPrincipal) -> list[D
         ))).all())
     eligible = None
     if names and principal.has_permission("department:update"):
-        eligible = set(await db.scalars(select(Employee.id).join(User, User.employee_id == Employee.id)
-            .where(Employee.id.in_(names.keys()), Employee.status.in_(("active", "probation")),
-                   User.status == "active").group_by(Employee.id).having(func.count(User.id) == 1)))
+        eligible = set(await db.scalars(available_leader_accounts().where(Employee.id.in_(names.keys()))))
     return [DepartmentOut(id=d.id, code=d.code, name=d.name, parent_id=d.parent_id,
                           level=d.level, status=d.status, sort_no=d.sort_no,
                           has_leader=d.leader_employee_id is not None,
