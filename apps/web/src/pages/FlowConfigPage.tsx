@@ -118,6 +118,7 @@ function DesignerDrawer({
   const [roleOptions, setRoleOptions] = useState<{ id: number; name: string }[]>([])
   const [positionOptions, setPositionOptions] = useState<{ id: number; name: string }[]>([])
   const [nodeForm] = Form.useForm<NodeFields>()
+  const approverSource = Form.useWatch('approver_type', nodeForm)
   const { message: toast } = App.useApp()
   // W12 用户反馈⑨：画布「+」插入新节点的位置（索引）
   const insertAtRef = useRef<CanvasPlace>({ lane: null, before: null })
@@ -452,7 +453,8 @@ function DesignerDrawer({
                       />
                     </Form.Item>
                     }
-                    {t !== 'cc_or' && (
+                    {t !== 'cc_or' && (approverSource === 'department_manager' ?
+                      <Alert type="info" message="使用部门档案中指定的负责人。没有负责人或负责人无法办理时，交给有权限的管理员。" /> :
                       <Form.Item name="empty_action"  label={t === 'fill' ? '找不到填写人时' : '找不到审批人时'}
                         extra="例如员工没有直属上级时，按这里选择的方式处理。">
                         <Select
