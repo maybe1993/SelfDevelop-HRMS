@@ -1,5 +1,5 @@
 import { editedNode, editorNodes, nodeFields, saveDefinition, type FlowDefinition, type FlowNode, type NodeFields } from '../utils/flow-designer-form'
-import { FlowConditionInput } from '../components/FlowConditionInput'
+import { FlowConditionInput, type ConditionField } from '../components/FlowConditionInput'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
@@ -50,6 +50,7 @@ interface TemplateItem {
 interface TemplateDetail extends TemplateItem {
   definition: FlowDefinition
   draft_token: string
+  condition_fields?: ConditionField[]
   versions: {
     id: number; version: number; published: boolean
     published_at: string | null; node_count: number
@@ -361,7 +362,8 @@ function DesignerDrawer({
             <Select
               options={[
                 { value: 'approval', label: '审批节点' },
-                { value: 'condition', label: '条件分支' },
+                { value: 'condition', label: detail?.condition_fields?.length || editingNode?.type === 'condition' ? '条件分支' : '条件分支（此申请暂无判断项目）',
+                  disabled: !detail?.condition_fields?.length && editingNode?.type !== 'condition' },
                 { value: 'cc_or', label: '抄送' },
                 { value: 'notify', label: '通知' },
                 { value: 'end', label: '结束' },
@@ -481,7 +483,7 @@ function DesignerDrawer({
                                 rules={[{ required: true, message: '请填写完整的分支条件。' }]}
                                 style={{ marginBottom: 0 }}
                               >
-                                <FlowConditionInput />
+                                <FlowConditionInput fields={detail?.condition_fields ?? []} />
                               </Form.Item>
                               <Text type="secondary" style={{ fontSize: 12 }}>→</Text>
                               <Form.Item

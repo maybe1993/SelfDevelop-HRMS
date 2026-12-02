@@ -37,13 +37,14 @@ it('编辑多分支保留同时办理，各条路线分别保存', () => {
 })
 it('原有复杂公式原样显示，修改数字时保留分组', () => {
   const change = vi.fn()
-  const view = render(<FlowConditionInput value="special_value > 20" onChange={change} />)
+  const fields = [{ value: 'days', label: '请假天数' }]
+  const view = render(<FlowConditionInput fields={fields} value="special_value > 20" onChange={change} />)
   expect(screen.getByLabelText('条件公式')).toHaveValue('special_value > 20')
   expect(change).not.toHaveBeenCalled()
   view.unmount()
-  render(<FlowConditionInput value={'(days > 2 and hours > 1) or note == "已 and 确认"'} onChange={change} />)
+  render(<FlowConditionInput fields={fields} value={'(days > 2 and days < 12) or (days + 0) == 1'} onChange={change} />)
   fireEvent.change(screen.getAllByLabelText('比较值')[0], { target: { value: '5' } })
-  expect(change).toHaveBeenLastCalledWith('(days > 5 and hours > 1) or note == "已 and 确认"')
+  expect(change).toHaveBeenLastCalledWith('(days > 5 and days < 12) or (days + 0) == 1')
 })
 
 it('仅发布已经保存和检查的同一份草稿，旧流程升级须明确选择', async () => {
