@@ -1,4 +1,6 @@
 """考勤和审批模板的日常办理。逐项核对成功状态、实际保存结果和角色。"""
+from copy import deepcopy
+
 import pytest
 
 from tests import test_attendance_settings_shift_waiting_access as shifts
@@ -54,6 +56,11 @@ async def test_shift_and_schedule_preferences(settings_shift_writer, operation):
 @pytest.mark.parametrize('operation', sorted({name for name, _ in attendance.CASES}))
 async def test_schedule_day_and_month(attendance_writer, operation):
     s = attendance_writer
+    current = await attendance.snapshot(s)
+    s.attendance_current_daily = deepcopy(attendance.target_row(current, 'daily_attendance', s))
+    s.attendance_current_month = deepcopy(attendance.target_row(current, 'attendance_month_summary', s))
+    assert s.attendance_current_daily['actual_minutes'] == 480
+    assert s.attendance_current_month['actual_days'] == 1
     await attendance.prepare_operation(s, operation)
     method, path, payload = attendance.command(s, operation)
     company, response, before, after = await save(s.attendance_worker, (method, path, payload, 200),
