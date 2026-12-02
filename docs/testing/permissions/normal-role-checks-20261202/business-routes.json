@@ -23,8 +23,9 @@
       "method": "DELETE",
       "path": "/api/v1/attendance/overtime-rules/{rule_id}",
       "previous_inventory": "2026-12-01-write",
-      "check_group": "existing-action-to-review",
-      "previous_action_class": "EXCLUDED_ALREADY_SCOPED"
+      "check_group": "other-existing-reads",
+      "previous_action_class": "EXCLUDED_ALREADY_SCOPED",
+      "normal_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules"
     },
     {
       "method": "DELETE",
@@ -1262,15 +1263,17 @@
       "method": "POST",
       "path": "/api/v1/attendance/overtime-rules",
       "previous_inventory": "2026-12-01-write",
-      "check_group": "existing-action-to-review",
-      "previous_action_class": "EXCLUDED_ALREADY_SCOPED"
+      "check_group": "other-existing-reads",
+      "previous_action_class": "EXCLUDED_ALREADY_SCOPED",
+      "normal_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules"
     },
     {
       "method": "POST",
       "path": "/api/v1/attendance/overtime-rules/{rule_id}/enable",
       "previous_inventory": "2026-12-01-write",
-      "check_group": "existing-action-to-review",
-      "previous_action_class": "EXCLUDED_ALREADY_SCOPED"
+      "check_group": "other-existing-reads",
+      "previous_action_class": "EXCLUDED_ALREADY_SCOPED",
+      "normal_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules"
     },
     {
       "method": "POST",
@@ -1668,8 +1671,9 @@
       "method": "POST",
       "path": "/api/v1/departments",
       "previous_inventory": "2026-12-01-write",
-      "check_group": "existing-action-to-review",
-      "previous_action_class": "EXCLUDED_ALREADY_SCOPED"
+      "check_group": "read-and-departments",
+      "previous_action_class": "EXCLUDED_ALREADY_SCOPED",
+      "normal_sample": "test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_create_under_authorized_child"
     },
     {
       "method": "POST",
@@ -1759,8 +1763,9 @@
       "method": "POST",
       "path": "/api/v1/hr/employees/{employee_id}/lifecycle",
       "previous_inventory": "2026-12-01-write",
-      "check_group": "existing-action-to-review",
-      "previous_action_class": "EXCLUDED_ALREADY_SCOPED"
+      "check_group": "read-and-departments",
+      "previous_action_class": "EXCLUDED_ALREADY_SCOPED",
+      "normal_sample": "test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_transfer_from_parent_to_child"
     },
     {
       "method": "POST",
@@ -2130,8 +2135,9 @@
       "method": "PUT",
       "path": "/api/v1/attendance/overtime-rules/{rule_id}",
       "previous_inventory": "2026-12-01-write",
-      "check_group": "existing-action-to-review",
-      "previous_action_class": "EXCLUDED_ALREADY_SCOPED"
+      "check_group": "other-existing-reads",
+      "previous_action_class": "EXCLUDED_ALREADY_SCOPED",
+      "normal_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules"
     },
     {
       "method": "PUT",
@@ -2289,10 +2295,10 @@
     }
   ],
   "check_groups": {
-    "existing-action-to-review": 171,
-    "read-and-departments": 78,
-    "new-business-routes": 34,
-    "other-existing-reads": 42
+    "existing-action-to-review": 165,
+    "other-existing-reads": 46,
+    "read-and-departments": 80,
+    "new-business-routes": 34
   },
   "test_link_meaning": "测试名称用于定位相关业务检查。某组运行通过，只说明所列资料、角色和操作组合通过。"
 }
