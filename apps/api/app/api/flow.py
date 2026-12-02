@@ -29,6 +29,7 @@ from app.services.employee_access import employee_access
 from app.core.login_access import current_login
 from app.services.approval_visibility import approval_row_view, require_approval_contents
 from app.api.auth import ApiError
+from app.services.request_contract import condition_fields
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.approval import (
     BUSINESS_TYPES,
@@ -214,6 +215,7 @@ async def get_template(
         "current_version_id": tpl.current_version_id,
         "definition": latest.definition if latest else {"nodes": []},
         "draft_token": draft_token(tpl, latest),
+        "condition_fields": condition_fields(tpl.business_type),
         "versions": [{
             "id": v.id, "version": v.version, "published": v.published,
             "published_at": v.published_at.isoformat() if v.published_at else None,
