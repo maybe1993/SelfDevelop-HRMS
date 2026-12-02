@@ -275,6 +275,20 @@ async def advance(
     return await _advance_linear(db, inst, nodes, start_key, variables, action_count=action_count)
 
 
+def queue_department_review(db, inst, node, action_count, result):
+    """没有部门负责人时，保留这一步，让有办理权限的管理员接手。"""
+    key = node.get("id") or node.get("key")
+    db.add(FlowNodeInstance(
+        instance_id=inst.id, node_key=key, node_type=node["type"], name=node.get("name") or "部门审批",
+        assignee_id=None, need_all_or="any", min_approvals=1,
+        dedup_key=f"{inst.id}:{key}:admin:{action_count}",
+    ))
+    inst.current_node_key = key
+    result.produced_todo = True
+    result.logs.append({"action": "await_admin", "node_key": key,
+                        "comment": "此步骤未找到可办理的部门负责人，等待管理员处理。"})
+
+
 async def _advance_linear(
     db: AsyncSession,
     inst,                       # FlowInstance
@@ -378,6 +392,9 @@ async def _advance_linear(
             rule = node.get("approver_rule") or {}
             assignees = await resolve_assignees(db, rule, variables.get("applicant_employee_id"))
             assignees = [a for a in assignees if a]
+            if not assignees and rule.get("type") == "department_manager":
+                queue_department_review(db, inst, node, action_count, result)
+                return result
             if not assignees:
                 empty_action = node.get("empty_action") or "terminate"
                 result.empty_action_used = empty_action
@@ -490,6 +507,9 @@ async def _scan_segment(
             rule = node.get("approver_rule") or {}
             assignees = await resolve_assignees(db, rule, variables.get("applicant_employee_id"))
             assignees = [a for a in assignees if a]
+            if not assignees and rule.get("type") == "department_manager":
+                queue_department_review(db, inst, node, action_count, result)
+                return True
             if not assignees:
                 if (node.get("empty_action") or "terminate") == "auto_skip":
                     i += 1

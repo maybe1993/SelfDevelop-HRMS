@@ -103,6 +103,8 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "查看流程模板与实例。"},
     {"code": "flow:write", "name": "配置审批流", "group": "审批",
      "description": "新建/修改/发布流程模板。"},
+    {"code": "flow:manage_actions", "name": "管理审批办理", "group": "审批",
+     "description": "在获准的人员范围内办理审批、退回、转交和加签。"},
     {"code": "system:rbac", "name": "角色权限管理", "group": "系统",
      "description": "角色/用户/权限/数据范围管理。"},
 ]

@@ -183,7 +183,8 @@ class FlowNodeInstance(Base, TimestampMixin):
     node_key: Mapped[str] = mapped_column(String(64), nullable=False)
     node_type: Mapped[str] = mapped_column(String(16), nullable=False)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
-    assignee_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    assignee_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    handling_plan: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     # all / any / count
     need_all_or: Mapped[str] = mapped_column(String(8), nullable=False, default="all", server_default="all")
     min_approvals: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
