@@ -1,0 +1,3425 @@
+{
+  "app_revision": "f60151c58d",
+  "source_route_count": 332,
+  "earlier_count": 325,
+  "old_routes_still_present": 325,
+  "known_new_routes": 7,
+  "all_status_counts": {
+    "CONFIGURED_ROLE_TESTED": 116,
+    "EARLIER_VERSION_TESTED": 158,
+    "PENDING": 58
+  },
+  "previously_open_165": {
+    "CONFIGURED_ROLE_TESTED": 107,
+    "PENDING": 58
+  },
+  "rows": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/leave-types/{type_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "delete_unused_type"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "disable_referenced_type"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules",
+      "current_proofs": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/schedule",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "clear"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "exempt_delete"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/shifts/{shift_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "shift_disable"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "template_delete"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/insurance/policies/{policy_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "insurance_policy_delete"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "item_delete"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/courses/{course_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "course_archive"
+        },
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "course_delete"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/plans/{plan_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "plan_cancel"
+        },
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "plan_delete"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/questions/{question_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "question_disable"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/daily",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/exempt-execution",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/exempt-review-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/exempt-review-versions/sources/{source_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/holidays",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_catalog_warning_read_roles.py::test_shared_attendance_catalog_has_function_gate_without_personal_data",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/import/batches",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_nonpayroll_summary_access.py::test_import_summary_real_role_hides_foreign_mixed_and_unattributed_batches",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/import/batches/{batch_no}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_nonpayroll_summary_access.py::test_import_summary_real_role_hides_foreign_mixed_and_unattributed_batches",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-quotas",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_leave_read_ledger_and_existing_review_follow_real_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/overtime-credits",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_comp_credit_flow.py::test_real_daily_calculation_repeats_and_locked_employee_keeps_original_credit",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_leave_read_ledger_and_existing_review_follow_real_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-types",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_catalog_warning_read_roles.py::test_shared_attendance_catalog_has_function_gate_without_personal_data",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leaves",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_leave_read_ledger_and_existing_review_follow_real_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leaves/options",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_leave_employee_eligibility.py::test_options_follow_role_and_employee_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/monthly-report",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/outing-execution",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/overtime-records/{record_id}/source",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_trusted_special_source_and_list_read_real_owner_and_foreign",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/overtime-rules",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/payroll-month-review",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_month_attendance_review.py::test_cross_month_and_natural_month_closed_absence_and_scoped_self",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-attendance",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-outing-records/{record_id}/source",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_trusted_special_source_and_list_read_real_owner_and_foreign",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-outing-rule-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-outing-rule-versions/sources/{source_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/recalculation-status",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/reconciliation/{work_date}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/records",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/records/{record_id}/detail",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/rule-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_read_role_scope_matrix.py::test_existing_rule_version_read_requires_company_manager",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/rule-versions/sources/{source_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_read_role_scope_matrix.py::test_existing_rule_version_read_requires_company_manager",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/schedule",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_core_attendance_reads_existing_results_and_self_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/schedule/period-warnings",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_catalog_warning_read_roles.py::test_enabled_schedule_warning_reads_only_authorized_existing_employee",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/schedule/weekly-warnings",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_catalog_warning_read_roles.py::test_enabled_schedule_warning_reads_only_authorized_existing_employee",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/alert-rules",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/preview",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/calendars",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/capabilities",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_catalog_warning_read_roles.py::test_portal_can_read_common_attendance_guidance_without_manager_access",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/compliances",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/comprehensive-hours",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_day_plan_and_period_lock_read_real_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/day-policies/catalog",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_catalog_warning_read_roles.py::test_portal_can_read_common_attendance_guidance_without_manager_access",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/edit-window-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/edit-window-versions/sources/{source_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/exempts",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/groups",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/makeup-rules",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/outing-rules",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/overlap-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/overlap-versions/sources/{source_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_overtime_cap_read_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-locks",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_day_plan_and_period_lock_read_real_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-warning-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-warning-versions/periods/{period_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-warning-versions/sources/{source_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/periods",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/punch-methods",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_existing_settings_read_normal_function_and_person_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/selector-options",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/specialist-candidates",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_setting_read_roles.py::test_remaining_settings_options_read_normal_and_limited_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions/sources/{source_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_schedule_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/shifts",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_catalog_warning_read_roles.py::test_shared_attendance_catalog_has_function_gate_without_personal_data",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/special-records",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_core_read_roles.py::test_trusted_special_source_and_list_read_real_owner_and_foreign",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/trip-execution",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_attendance_named_read_roles.py::test_saved_public_versions_read_with_real_company_and_limited_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/departments",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_contract_directory_read_real_role.py::test_actual_contracts_and_directories_follow_existing_function_and_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/employees",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_field_visibility.py::test_new_role_hides_personnel_and_basic_dates_without_changing_records",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/employees/{employee_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_field_visibility.py::test_new_role_hides_personnel_and_basic_dates_without_changing_records",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/business-types",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_flow_catalogs_follow_read_write_roles_without_private_account_fields",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/designer-options",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_flow_catalogs_follow_read_write_roles_without_private_account_fields",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/handling",
+      "prior_scope": "new_in_this_version",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "manager_lists_applications"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/handling/{instance_id}",
+      "prior_scope": "new_in_this_version",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "manager_reads_application"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/handling/{instance_id}/assignees",
+      "prior_scope": "new_in_this_version",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "manager_selects_recipient"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/instances",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/templates",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_flow_catalogs_follow_read_write_roles_without_private_account_fields",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_flow_catalogs_follow_read_write_roles_without_private_account_fields",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_contract_directory_read_real_role.py::test_actual_contracts_and_directories_follow_existing_function_and_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts/expiring",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_contract_directory_read_real_role.py::test_actual_contracts_and_directories_follow_existing_function_and_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts/{contract_id}/history",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_contract_period_edit.py::test_direct_changes_show_before_and_after_only_within_role_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_field_visibility.py::test_new_role_hides_personnel_and_basic_dates_without_changing_records",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-opening-sources/native",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_annual_opening_native_api.py::test_real_readonly_role_actual_resource_scope_and_amount_gate",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_annual_opening_reviews_api.py::test_history_uses_real_read_role_scope_and_amount_permission",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_annual_payment_plans.py::test_function_amount_and_self_scope_are_separate",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/legacy-payroll-document-links",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_legacy_payroll_document_links_api.py::test_normal_salary_operator_registers_reads_and_retries_one_month_without_rewriting_originals",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_salary_profile_history.py::test_history_masks_all_amounts_and_does_not_merge_approval_permission",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles/{profile_id}/contract-basis",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_salary_contract_basis.py::test_salary_writer_selects_only_own_labor_contract_and_freezes_approved_reference",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles/{profile_id}/contract-basis/contracts",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_salary_contract_basis.py::test_salary_writer_selects_only_own_labor_contract_and_freezes_approved_reference",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/personnel-effects",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_approval_effects.py::test_role_permissions_amount_independent_and_full_target_scope_control_actions",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/positions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_contract_directory_read_real_role.py::test_actual_contracts_and_directories_follow_existing_function_and_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/roster",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_field_visibility.py::test_new_role_hides_personnel_and_basic_dates_without_changing_records",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insurance/enrollments",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_piecework_visibility.py::test_insurance_nested_results_hidden_grant_revoke_and_no_blind_write",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insurance/monthly-changes",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_monthly_admin.py::test_role_controls_staff_scope_and_who_can_read_or_change_bases",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insurance/policies",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_financial_read_real_role_matrix.py::test_financial_reads_with_existing_resources_and_real_configured_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/leave-proofs/{proof_id}/download",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_leave_proof_originals.py::test_employee_original_downloaded_unchanged_and_logged",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/payroll-month-review",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_month_attendance_review.py::test_cross_month_and_natural_month_closed_absence_and_scoped_self",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/summary",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/comp-leave-types",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personal_comp_catalog_balance.py::test_both_personal_entries_follow_reservations_expiry_and_carryover",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/contracts",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/flow-inbox",
+      "prior_scope": "new_in_this_version",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "employee_reads_inbox"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/flow-inbox/{receipt_id}",
+      "prior_scope": "new_in_this_version",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "employee_reads_copy"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/insurance-coverage",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_monthly_admin.py::test_employee_reads_own_state_and_estimated_payment_even_without_base_visibility",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/leave-types",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personal_leave_type_catalog.py::test_custom_types_and_amounts_follow_account_employee_and_selected_year",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/makeup-hints",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/personnel-options",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_approval_effects.py::test_employee_options_are_names_only_and_retaining_position_requires_valid_department",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/page",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/{instance_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_approval_field_visibility.py::test_own_request_stays_readable_with_empty_display_settings",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/{instance_id}/public-outing-source",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/salary-adjust-basis",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_salary_adjust_business_flow.py::test_salary_approval_keeps_previous_wages_and_applies_one_new_dated_profile",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/todo",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/catalog",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/catalog/{plan_id}/exam",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/annual-balances/{employee_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_annual_balances_api.py::test_hidden_readonly_scope_and_locked_month_protect_balances",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_annual_recoveries_api.py::test_readonly_hidden_no_function_and_self_scope_use_configured_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/attendance-periods",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_period_assignment.py::test_assignment_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/attendance-periods/options",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_period_assignment.py::test_assignment_roles",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/details/{detail_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_field_visibility.py::test_payroll_lists_details_tax_inputs_hide_then_grant_and_revoke",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/my/payslips",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_field_visibility.py::test_own_payslip_remains_visible_without_management_amount_grant",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/my/payslips/{detail_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_field_visibility.py::test_own_payslip_remains_visible_without_management_amount_grant",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/my",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/sheets",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/sheets/{sheet_id}/versions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/versions/{version_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/schemes",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_financial_read_real_role_matrix.py::test_financial_reads_with_existing_resources_and_real_configured_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_field_visibility.py::test_payroll_lists_details_tax_inputs_hide_then_grant_and_revoke",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_source_documents_api.py::test_normal_registration_receipt_rows_download_and_retry_preserve_old_wages",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents/{document_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_source_documents_api.py::test_normal_registration_receipt_rows_download_and_retry_preserve_old_wages",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents/{document_id}/download",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_source_documents_api.py::test_normal_registration_receipt_rows_download_and_retry_preserve_old_wages",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents/{document_id}/rows",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_source_documents_api.py::test_normal_registration_receipt_rows_download_and_retry_preserve_old_wages",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tasks",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_field_visibility.py::test_payroll_lists_details_tax_inputs_hide_then_grant_and_revoke",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tasks/{task_id}/details",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_financial_read_real_role_matrix.py::test_financial_reads_with_existing_resources_and_real_configured_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tax/employees/{employee_id}/basis",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_field_visibility.py::test_payroll_lists_details_tax_inputs_hide_then_grant_and_revoke",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tax/inputs",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_field_visibility.py::test_payroll_lists_details_tax_inputs_hide_then_grant_and_revoke",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tax/policies",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_financial_read_real_role_matrix.py::test_financial_reads_with_existing_resources_and_real_configured_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/variable-catalog",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_financial_read_real_role_matrix.py::test_financial_reads_with_existing_resources_and_real_configured_role",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/data-scopes",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/departments",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/employees",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/field-visibility-catalog",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/permissions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/roles",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/users",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/staff-options/{purpose}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_read_role_scope_matrix.py::test_staff_option_read_combines_real_roles_without_granting_function",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/courses",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_training_catalogs_require_real_function_and_separate_answers",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/papers",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_training_catalogs_require_real_function_and_separate_answers",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/papers/{paper_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_training_catalogs_require_real_function_and_separate_answers",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_nonpayroll_summary_access.py::test_training_summary_real_role_self_unbound_and_function_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans/{plan_id}/enrollments",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_nonpayroll_summary_access.py::test_training_summary_real_role_self_unbound_and_function_scope",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans/{plan_id}/exam-paper",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_training_catalogs_require_real_function_and_separate_answers",
+      "current_proofs": []
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/questions",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_employee_training_flow_real_get_matrix.py::test_training_catalogs_require_real_function_and_separate_answers",
+      "current_proofs": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/attendance/leaves/{leave_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "cancel_leave"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/departments/{department_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "department_update"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/departments/{department_id}/leader",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_department_leader_assignment.py::test_hr_designates_and_clears_actual_department_leader",
+      "current_proofs": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/roles/{role_id}",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/users/{user_id}",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/calculate",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "calculate"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "exempt_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution/{version_id}/actions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "exempt_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-review-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "exempt_review_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-review-versions/full-preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/holidays",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "holidays"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/precheck",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/punches",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/calculate-annual",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "annual"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/grant",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "grant"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "review"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-types",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "create_type"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leaves",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "create_leave"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/monthly-report/generate",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "report"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "outing_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution/punch-overlap-preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution/{version_id}/actions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "outing_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-records/{record_id}/cancel",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-rules",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}/enable",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "public_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance/{version_id}/actions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "public_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-records/{record_id}/cancel",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "public_review_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/minute-trial",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/trip-preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/punch-records/{record_id}/revoke-makeup",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "version_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions/{version_id}/execution/{action}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "version_enable"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/assign",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "assign"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/cycle",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "cycle"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/alert-rules",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_alert"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "calendar_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/action",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "calendar_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendars",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "calendar_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/compliances",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_compliance"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_comprehensive"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/enable",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "enable_comprehensive"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "day_save"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "day_enable"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "day_stop"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "edit_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions/{version_id}/action",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "edit_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/exempts",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_exempt"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/groups",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "group_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/makeup-rules",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_makeup"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/outing-rules",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_outing"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "overlap_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions/{version_id}/action",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "overlap_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "cap_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/action",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "cap_enable"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "period_lock"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks/{lock_id}/unlock",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "period_unlock"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "period_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions/{version_id}/action",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "period_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_period"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods/{period_id}/lock",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "period_lock"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods/{period_id}/unlock",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "period_unlock"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/public-outing-preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/punch-methods",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "create_punch"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "week_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions/{version_id}/action",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "week_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/shifts",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "shift_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/shifts/{shift_id}/enable",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "shift_enable"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "trip_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution/{version_id}/actions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "trip_action"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/change-password",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "prior_scope": "earlier_route",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": "test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_create_under_authorized_child",
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "department_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/v1/attendance/import/punches",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/handling/{instance_id}/tasks/{node_id}/act",
+      "prior_scope": "new_in_this_version",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "manager_transfers"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/instances/{instance_id}/terminate",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "terminate_instance"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "terminate_node"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "terminate_quota"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "template_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates/{template_id}/publish",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "template_publish"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates/{template_id}/validate",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "contract_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts/{contract_id}/renew",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "contract_renew"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts/{contract_id}/terminate",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "contract_terminate"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "employee_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_annual_opening_reviews_api.py::test_actual_native_zero_confirmation_saved_read_and_retried_with_original_records_unchanged",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/legacy-payroll-document-links",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_legacy_payroll_document_links_api.py::test_normal_salary_operator_registers_reads_and_retries_one_month_without_rewriting_originals",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/lifecycle",
+      "prior_scope": "earlier_route",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": "test_org_hr_authorized_department_moves.py::test_department_and_children_role_can_transfer_from_parent_to_child",
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "employee_transfer"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles/{profile_id}/contract-basis",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_salary_contract_basis.py::test_salary_writer_selects_only_own_labor_contract_and_freezes_approved_reference",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/personnel-effects/{effect_id}/apply",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_approval_effects.py::test_approved_today_applies_once_and_keeps_original_payroll_and_results",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/personnel-effects/{effect_id}/cancel",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_personnel_approval_effects.py::test_cancel_old_future_arrangement_before_new_approval_and_keep_old_approval",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/positions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "position_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/enrollments",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "insurance_enrollment_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/enrollments/{enrollment_id}/close",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/monthly-changes",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_insurance_monthly_admin.py::test_role_controls_staff_scope_and_who_can_read_or_change_bases",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/policies",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/preview",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/leave-proofs",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_leave_proof_originals.py::test_employee_original_downloaded_unchanged_and_logged",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/flow-inbox/{receipt_id}/read",
+      "prior_scope": "new_in_this_version",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "employee_marks_copy_read"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "submit_training_application"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/resubmit",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/urge",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/withdraw",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/todo/{node_id}/act",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "inbox-transfer",
+          "actor": "role",
+          "case": "new_reviewer_approves"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/exam/submit",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/self-enroll",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-balances/{employee_id}",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/attendance-periods",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_period_assignment.py::test_assignment_history_and_batch_overlap",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/calculate",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/details/{detail_id}/adjustments",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/details/{detail_id}/payslip",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "issue_one"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/my/payslips/{detail_id}/acknowledge",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "acknowledge"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/batches",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/versions/{version_id}/review",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "scheme_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "item_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/publish",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "scheme_publish"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/unpublish",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "scheme_unpublish"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/validate",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/source-documents",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_payroll_source_documents_api.py::test_normal_registration_receipt_rows_download_and_retry_preserve_old_wages",
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tasks/{task_id}/issue-payslips",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "issue_batch"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tasks/{task_id}/lock",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/inputs",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/policies",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles/{role_id}/permissions",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users/match-employees",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses/{course_id}/publish",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/record",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/papers/generate",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "paper_generate"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/papers/manual",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "paper_manual"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "plan_create"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans/{plan_id}/enroll",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans/{plan_id}/publish",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "plan_publish"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/questions",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "question_create"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/leave-types/{type_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "update_type"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}",
+      "prior_scope": "earlier_route",
+      "status": "EARLIER_VERSION_TESTED",
+      "old_sample": "test_overtime_rule_management_role.py::test_rule_manager_only_sees_complete_scope_and_can_maintain_own_rules",
+      "current_proofs": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/alert-rules/{rule_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "update_alert"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/calendars/{cal_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "calendar_default"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/compliances/{rule_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "update_compliance"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "update_comprehensive"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "exempt_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/groups/{group_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "group_calendar"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "group_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/makeup-rules/{rule_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "makeup_scope"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/outing-rules/{rule_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "update_outing"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/periods/{period_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "period_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/punch-methods/{pm_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "punch_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/shifts/{shift_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "shift_name"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "shift_time"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "template_draft_definition"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "template_name"
+        },
+        {
+          "group": "attendance",
+          "actor": "role",
+          "case": "template_new_version"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/contracts/{contract_id}",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/employees/{employee_id}/profile",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "profile_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profile",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/insurance/policies/{policy_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "insurance_policy_update"
+        },
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "insurance_rate_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "item_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/courses/{course_id}",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/papers/{paper_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "paper_update"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/plans/{plan_id}",
+      "prior_scope": "old_165_actions",
+      "status": "PENDING",
+      "old_sample": null,
+      "current_proofs": []
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/plans/{plan_id}/paper",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "plan_paper_create"
+        }
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/questions/{question_id}",
+      "prior_scope": "old_165_actions",
+      "status": "CONFIGURED_ROLE_TESTED",
+      "old_sample": null,
+      "current_proofs": [
+        {
+          "group": "management",
+          "actor": "role",
+          "case": "question_update"
+        }
+      ]
+    }
+  ]
+}

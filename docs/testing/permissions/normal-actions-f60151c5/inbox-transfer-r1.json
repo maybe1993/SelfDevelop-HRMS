@@ -1,0 +1,21 @@
+{
+  "status": "NEEDS_REVIEW",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "image": "sha256:f878423bcd747c7f270e199ddeca838ce139c43feb739c8c6fb6602e95402fd1",
+  "source_files": 912,
+  "sources_before_and_after_match": true,
+  "extra_test_sha256": "900994c00ec2a86b7ac254f81c495bd5c762b375d31635e07b27850ef12ff5d5",
+  "test_revision": "f60a26559d0ae47da11c97bec5008ebcaab25967",
+  "modes": {
+    "development": {
+      "passed": 0,
+      "failed_cases": [
+        "tests/test_normal_role_inbox_transfer.py::test_manager_uses_listed_reviewer_and_employee_receives_notice_and_copy"
+      ],
+      "operations": []
+    }
+  },
+  "exit": 1,
+  "full_suite": false,
+  "private_log_sha256": "fbe7f858fa638d7c20388632cdabb170a4b183738ba5da1698408c339ca93246"
+}
