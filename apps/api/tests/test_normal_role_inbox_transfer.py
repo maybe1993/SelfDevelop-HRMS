@@ -6,6 +6,7 @@ from tests.test_approval_canvas_runtime import canvas, end, review
 from tests.test_flow_inbox import INBOX, send
 from tests.test_hs02_sessions import accounts
 from tests.test_normal_role_business_actions import confirm_actor, record
+from tests.test_payroll_transactions import payroll_transactions
 from tests.test_training_approval_flow import act, create
 from tests.test_training_write_access import training_writer
 from tests.training_approval_fixtures import publish_definition, training_flow_case
