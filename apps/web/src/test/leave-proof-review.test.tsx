@@ -79,3 +79,16 @@ it('审批人切到另一份原件时能立即下载，之前延迟返回的文�
   await act(async()=>finish(doc))
   expect(url).toHaveBeenCalledTimes(1)
 })
+
+it('提交人被驳回后可改时段，用原证明重新提交', async () => {
+  vi.spyOn(portalApi,'requestDetail').mockResolvedValue({...detail,proof})
+  const posted=vi.spyOn(portalApi,'resubmitRequest').mockResolvedValue({instance_id:10,status:'pending',message:'已提交'})
+  show()
+  fireEvent.click(await screen.findByRole('button',{name:'修改请假时段'}))
+  fireEvent.change(screen.getByLabelText('开始时间'),{target:{value:'09:30'}})
+  fireEvent.change(screen.getByLabelText('结束日期'),{target:{value:'2027-03-03'}})
+  fireEvent.click(action())
+  await waitFor(()=>expect(posted).toHaveBeenCalledWith(10,{
+    start_date:'2027-03-01', start_time:'09:30', end_date:'2027-03-03', end_time:'24:00',
+  }))
+})
