@@ -29,6 +29,7 @@ async def test_hr_designates_and_clears_actual_department_leader(flow_writer):
     assert saved.status_code == 200, saved.text
     record = next(d for d in (await hr.get('/api/v1/departments')).json() if d['id'] == dept)
     assert record['leader_id'] == leader and record['leader_name'] and record['has_leader']
+    assert record['leader_can_receive'] is True
     async with s.factory() as db:
         assert await resolve_assignees(db, rule, applicant) == [s.aid]
         person = await db.get(Employee, leader)
@@ -60,4 +61,5 @@ async def test_department_reader_sees_assignment_within_scope(flow_writer):
     assert login.status_code == 200
     row = next(d for d in (await reader.get('/api/v1/departments')).json() if d['id'] == dept)
     assert row['has_leader'] and row['leader_name'] is None and row['leader_id'] is None
+    assert row['leader_can_receive'] is None
     assert (await reader.get('/api/v1/staff-options/department-leader')).status_code == 403

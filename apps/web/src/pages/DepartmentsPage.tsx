@@ -100,6 +100,7 @@ function DepartmentsContent({ user }: { user?: CurrentUser | null }) {
     { title: '名称', dataIndex: 'name' },
     { title: '部门负责人', render: (_, dept) => <Space wrap>
         <span>{dept.leader_name || (dept.has_leader ? '已指定' : '未指定')}</span>
+        {canAssign && dept.leader_can_receive === false && <Tag color="orange">暂不能接收审批，请核对人员和账号</Tag>}
         {canAssign && dept.status === 'active' && (!dept.has_leader || dept.leader_id != null) &&
           <Button type="link" size="small" aria-label={'设置' + dept.name + '负责人'} onClick={() => setLeaderDept(dept)}>设置负责人</Button>}
       </Space> },
