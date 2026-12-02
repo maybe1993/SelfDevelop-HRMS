@@ -17,6 +17,7 @@ from app.services.approval_step_fields import apply_step_input, frozen_step, pro
 from app.services.approval_template import BUSINESS_TYPE_LABELS
 from app.services.approval_visibility import approval_row_view, require_approval_contents
 from app.services.employee_access import employee_access
+from app.services.leave_proofs import step_proof_fields, step_proofs
 
 router = APIRouter(prefix="/api/v1/flow/handling", tags=["flow"])
 
@@ -43,6 +44,7 @@ async def project_rows(db, principal, instances):
         .where(User.id.in_({n.assignee_id for n in pending if n.assignee_id is not None})))).all())
     votes = await handling.voted_groups(db, principal.user_id, [inst.id for inst in instances])
     notes = await current_notes(db, [inst.id for inst in instances])
+    proofs = await step_proofs(db, principal, instances)
     versions = {inst.template_version_id for inst in instances}
     definitions = dict((await db.execute(select(FlowTemplateVersion.id, FlowTemplateVersion.definition)
         .where(FlowTemplateVersion.id.in_(versions)))).all())
@@ -66,7 +68,8 @@ async def project_rows(db, principal, instances):
                 actions.remove("approve")
             step = frozen_step(definition, n.node_key)
             step_view = attach_notes(project_step_row(view, step, principal), notes.get(inst.id, []), principal, step)
-            pending_nodes.append({"node_type": n.node_type, "reject_strategy": step.get("reject_strategy", inst.reject_strategy),
+            pending_nodes.append({**step_proof_fields(step_view, principal, inst.id, proofs),
+                "node_type": n.node_type, "reject_strategy": step.get("reject_strategy", inst.reject_strategy),
                 "step_notes": step_view.get("step_notes", []), "form": step_view["form"], "field_access": step_view.get("field_access"), "id": n.id, "node_key": n.node_key, "name": n.name,
                 "assignee_id": n.assignee_id, "assignee_name": users.get(n.assignee_id, "等待管理员处理"),
                 "allowed_actions": actions})

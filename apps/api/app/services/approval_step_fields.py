@@ -138,7 +138,12 @@ async def apply_step_input(db, inst, node, principal, action, changes):
     version = await db.get(FlowTemplateVersion, inst.template_version_id)
     step = frozen_step(version.definition if version else None, node.node_key)
     try:
-        check_step_input(inst.business_type, step, principal, inst.form_snapshot or {}, changes)
+        form = inst.form_snapshot or {}
+        check_step_input(inst.business_type, step, principal, form, changes)
+        if inst.business_type == 'leave' and (step.get('field_access') or {}).get('proof_id', {}).get('required'):
+            from app.services.leave_proofs import require_bound_proof
+            await require_bound_proof(db, form.get('proof_id'), employee_id=form.get('applicant_employee_id'),
+                                      instance_id=inst.id)
         if changes:
             from app.services.approval_field_updates import apply_updates
             await apply_updates(db, inst, node, principal, changes)
