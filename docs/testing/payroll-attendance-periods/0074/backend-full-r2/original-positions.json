@@ -1,0 +1,58 @@
+{
+  "revision": "ef660b16ffb6c33bed93a2b23d4fc1c50c3b594a",
+  "same_image": true,
+  "collected": 3871,
+  "estimated_shown_tests": 2636,
+  "mapping": "original_progress_position_against_new_collection_order",
+  "observed_scope": "development",
+  "requires_independent_confirmation": true,
+  "collection_log_sha256": "bd531c7b6b4f2e37264bf77b937dfdfb1973fa8511d46aeb962668e961ee42af",
+  "original_log_sha256": "2d7460b1bb1cb71b3fb9891b53c60e8737472853e42722ee318bfbcddf41fa2a",
+  "suspected_failures": [
+    {
+      "position": 108,
+      "marker": "F",
+      "node": "tests/test_annual_opening_review_store.py::test_changed_reason_same_request_or_stale_previous_cannot_append"
+    },
+    {
+      "position": 520,
+      "marker": "F",
+      "node": "tests/test_approval_field_visibility.py::test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion"
+    },
+    {
+      "position": 521,
+      "marker": "F",
+      "node": "tests/test_approval_field_visibility.py::test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_si_is_separate"
+    },
+    {
+      "position": 522,
+      "marker": "F",
+      "node": "tests/test_approval_field_visibility.py::test_own_request_stays_readable_with_empty_display_settings"
+    },
+    {
+      "position": 523,
+      "marker": "F",
+      "node": "tests/test_approval_field_visibility.py::test_malformed_old_form_does_not_break_lists_or_tell_user_to_change_permissions"
+    },
+    {
+      "position": 752,
+      "marker": "F",
+      "node": "tests/test_attendance_freshness.py::test_concurrent_approval_and_payroll_lock_serialize"
+    },
+    {
+      "position": 802,
+      "marker": "F",
+      "node": "tests/test_attendance_inputs.py::test_schedule_change_vs_lock_and_import_vs_recalc_serialize"
+    },
+    {
+      "position": 1544,
+      "marker": "F",
+      "node": "tests/test_hs01_scope.py::test_allowed_profile_and_contract_writes_still_work"
+    },
+    {
+      "position": 2042,
+      "marker": "F",
+      "node": "tests/test_outing_execution.py::test_real_transaction_wait_preserves_one_enabled_scheme[stale_stop]"
+    }
+  ]
+}
