@@ -45,3 +45,14 @@ def test_config_cannot_grant_hidden_salary_or_proof_access():
     assert project_step_row(row, step, principal)['form']=={}
     missing = frozen_step({'nodes': [step]}, '找不到的步骤')
     assert 'proof' not in project_step_row({'business_type':'leave','form':{},'proof':{}}, missing, principal)
+
+
+@pytest.mark.parametrize('key', ['start_date','start_time','end_date','end_time'])
+def test_only_submitter_can_correct_leave_period_after_rejection(key):
+    principal = Principal(user_id=1, username='admin-test', employee_id=None, is_super=True)
+    step = node([(key, 'editable', True)])
+    assert any('提交人' in msg for msg in field_settings_errors('leave', {'nodes': [step]}))
+    view = project_step_row({'business_type':'leave','form':{key:'原值'}}, step, principal)
+    assert view['field_access'][key] == {'mode':'readonly','required':True}
+    with pytest.raises(ValueError, match='不能修改'):
+        check_step_input('leave', step, principal, {key:'原值'}, {key:'改动后'})
