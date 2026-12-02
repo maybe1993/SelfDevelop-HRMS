@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "exit_code": 0,
+  "fixture_revision": "7e7cdfca",
+  "source_revision": "ef660b16ffb6c33bed93a2b23d4fc1c50c3b594a",
+  "source_files": 861,
+  "source_checked_before_and_after": true,
+  "image": "sha256:36d464fe196c0d91b2e883bce730a22567699acbb8925b930c46cd5833a9e65a",
+  "case_file": "test_role_field_visibility.py",
+  "passed": [
+    15,
+    15
+  ],
+  "fixture_sha256": "847bd46b58d430455bd21c5c336257ee9484354387ccd5cfc30f66a144bce019",
+  "failed": [],
+  "log_sha256": "c9830195bb014c61eb0bf17eca6e1313105585827d39b4de8ff5fd72cb1c4289"
+}
