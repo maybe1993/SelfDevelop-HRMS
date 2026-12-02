@@ -752,14 +752,29 @@ async def act_on_todo(
         raise Forbidden('insurance:write', '旧参保申请只能查看。如需变更，请联系 HR 办理。')
     require_approval_contents(principal, inst.business_type, inst.form_snapshot, instance_id=inst.id)
 
-    if not can_transition(inst.status, payload.action):
+    from app.services.approval_handling import self_restricted
+    if payload.action == "approve" and self_restricted(inst, principal.user_id, principal.employee_id):
+        raise NotFound("这份申请须由其他审批人批准。")
+    result = await process_approval_vote(db, inst, node, principal.user_id, payload.action, payload.comment)
+    await _commit_request_write(request, db, principal)
+    return result
+
+
+async def process_approval_vote(db, inst, node, actor_id, action, comment, *, admin_action=None):
+    """申请与待办已核对并加锁。由实际入口按当时的登录与范围复核后提交。"""
+    if not can_transition(inst.status, action):
         raise NotFound(
             "该申请当前不能执行这项操作，请刷新后核对申请状态"
         )
 
+    from app.services.approval_handling import further_signature, require_distinct_vote, required_signatures
+    if action == "approve":
+        await require_distinct_vote(db, node, actor_id)
+    if action == "approve" and further_signature(db, node, actor_id, comment):
+        return {"instance_id": inst.id, "status": "pending", "message": "已同意，等待下一位审批人。"}
     now = datetime.now(timezone.utc)
-    node.status = "approved" if payload.action == "approve" else "rejected"
-    if payload.action == "approve":
+    node.status = "approved" if action == "approve" else "rejected"
+    if action == "approve":
         node.approved_count += 1
     else:
         node.rejected_count += 1
@@ -767,9 +782,9 @@ async def act_on_todo(
     db.add(FlowActionLog(
         instance_id=inst.id, node_instance_id=node.id,
         node_key=node.node_key,
-        action=payload.action, actor_id=principal.user_id,
-        comment=payload.comment,
-        form_snapshot={"status_after": inst.status},
+        action=action, actor_id=actor_id,
+        comment=comment,
+        form_snapshot={"status_after": inst.status, **({"admin_action": admin_action} if admin_action else {})},
         created_at=now,
     ))
 
@@ -796,17 +811,21 @@ async def act_on_todo(
     if not is_canvas and node.status == "rejected":
         # 旧单沿用提交当时的规则，一人驳回即交还发起人。
         decision = "rejected"
+    decision = required_signatures(group, decision)
+    if admin_action in ("reject", "return"):
+        decision = "rejected"
     inst.action_count += 1
     if decision is None:
         # 组未完成：等待其他人
-        await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
             "message": "已记录你的审批（等待其他审批人）。",
         }
     if decision == "rejected":
-        if is_canvas and await approval_rework.return_to_previous(db, inst, node, group, ver_def, principal.user_id):
-            await _commit_request_write(request, db, principal)
+        if (is_canvas or admin_action in ("return", "reject")) and await approval_rework.return_to_previous(
+            db, inst, node, group, ver_def, actor_id,
+            force_previous=admin_action == "return", force_applicant=admin_action == "reject",
+        ):
             return {"instance_id": inst.id, "status": inst.status, "message": "已退回上一步，等待重新审批。"}
         inst.status = "rejected"
         inst.finished_at = now
@@ -814,7 +833,6 @@ async def act_on_todo(
         if inst.business_type == 'training':
             from app.services.training_reservations import release
             await release(db, inst)
-        await _commit_request_write(request, db, principal)
         return {
             "instance_id": inst.id, "status": inst.status,
             "message": "已退回发起人，可修改后重新提交。" if is_canvas else "已驳回。",
@@ -824,8 +842,7 @@ async def act_on_todo(
     for n in group:
         if n.status == "pending":
             n.status = "skipped"
-    if is_canvas and await approval_rework.resume_returned_steps(db, inst, group, principal.user_id):
-        await _commit_request_write(request, db, principal)
+    if inst.canvas_progress and await approval_rework.resume_returned_steps(db, inst, group, actor_id):
         return {"instance_id": inst.id, "status": inst.status, "message": "已记录重审结果，申请继续审批。"}
     result = await approval_runtime.advance(
         db, inst, nodes, node.node_key, variables,
@@ -835,15 +852,14 @@ async def act_on_todo(
         db.add(FlowActionLog(
             instance_id=inst.id, node_instance_id=None,
             node_key=lg.get("node_key"),
-            action=lg["action"], actor_id=lg.get("actor_id", principal.user_id),
+            action=lg["action"], actor_id=lg.get("actor_id", actor_id),
             comment=lg.get("comment"), form_snapshot={},
             created_at=now,
         ))
     if inst.business_type == 'salary_adjust':
-        await _finish_advance(db, inst, result, salary_approver_id=principal.user_id)
+        await _finish_advance(db, inst, result, salary_approver_id=actor_id)
     else:
         await _finish_advance(db, inst, result)
-    await _commit_request_write(request, db, principal)
     msg = "已通过。"
     if result.empty_action_used == "auto_skip":
         msg = "已通过（部分节点审批人为空已自动跳过）。"
@@ -1090,9 +1106,12 @@ async def resubmit_request(
     if inst.business_type == 'training':
         from app.services.training_reservations import reserve
         await reserve(db, inst)
+    had_admin_return = (inst.canvas_progress or {}).get("applicant_restart", False)
+    if had_admin_return or (inst.canvas_progress or {}).get("review_routes"):
+        inst.canvas_progress = None
     start_key = None  # to_applicant / 默认：从头重跑
     from app.services.approval_canvas_runtime import is_canvas_definition
-    if not is_canvas_definition(ver_def or {}) and inst.reject_strategy == "to_previous" and inst.current_node_key:
+    if not had_admin_return and not is_canvas_definition(ver_def or {}) and inst.reject_strategy == "to_previous" and inst.current_node_key:
         # 直接返回被驳回的节点：重新为该节点生成待办
         cur = next(
             (n for n in nodes if isinstance(n, dict)
@@ -1104,9 +1123,16 @@ async def resubmit_request(
             assignees = await approval_runtime.resolve_assignees(
                 db, rule, variables.get("applicant_employee_id"))
             assignees = [a for a in assignees if a]
-            if inst.business_type == 'salary_adjust' and not assignees:
+            if not assignees and rule.get("type") == "department_manager":
+                status = approval_runtime.AdvanceResult()
+                approval_runtime.queue_department_review(db, inst, cur, inst.action_count, status)
+                db.add(FlowActionLog(instance_id=inst.id, node_instance_id=None, node_key=inst.current_node_key,
+                    action="await_admin", actor_id=principal.user_id, comment=status.logs[0]["comment"],
+                    form_snapshot={}, created_at=now))
+                start_key = "RESUMED"
+            if not start_key and inst.business_type == 'salary_adjust' and not assignees:
                 raise ApiError('SALARY_APPROVER_REQUIRED', '原审批节点现在没有指定审批人，请联系 HR 核对审批安排。', status=409)
-            if not assignees:
+            if not assignees and not start_key:
                 assignees = [inst.applicant_id]
             for a in assignees:
                 db.add(FlowNodeInstance(

@@ -24,6 +24,7 @@ from app.api.scheduling import router as scheduling_router
 from app.api.auth import ApiError, router as auth_router
 from app.api.deps import Forbidden, NotFound, Unauthenticated
 from app.api.flow import router as flow_router
+from app.api.flow_handling import router as flow_handling_router
 from app.api.hr import router as hr_router
 from app.api.payroll import router as payroll_router
 from app.api.insurance import router as insurance_router
@@ -241,6 +242,7 @@ app.include_router(training_router)
 app.include_router(employee_router)
 app.include_router(rbac_router)
 app.include_router(flow_router)
+app.include_router(flow_handling_router)
 
 
 @app.get("/healthz", tags=["system"])
