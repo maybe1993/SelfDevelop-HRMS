@@ -25,7 +25,8 @@ function fixture(allowed: HandlingAction[]) {
   vi.spyOn(handlingApi, 'act').mockImplementation(async (_id, _node, body) => {
     const delegated = needsAssignee(body.action)
     const nextState = delegated ? 'pending' : body.action === 'approve' ? 'approved' : 'rejected'
-    const next = delegated ? [{ ...item.pending_nodes[0], id: 18, assignee_id: 32, assignee_name: '可选审批人' }] : []
+    const currentPerson = body.action === 'add_after' ? {} : { assignee_id: 32, assignee_name: '可选审批人' }
+    const next = delegated ? [{ ...item.pending_nodes[0], id: 18, ...currentPerson }] : []
     item = { ...item, status: nextState, pending_nodes: next, timeline: [{
       action: delegated ? body.action : 'admin_' + body.action, actor_name: '主管', comment: body.reason, node_name: '主管审批', at: '2026-12-02T04:02:00Z',
       ...(body.target_user_id ? { target_name: '可选审批人' } : {}),
@@ -83,7 +84,7 @@ it.each(['reject', 'return', 'transfer', 'add_before', 'add_after'] as const)('%
   })
   if (needsAssignee(action)) {
     expect(screen.getByText('交给：可选审批人')).toBeVisible()
-    expect(screen.getByText('主管审批 · 可选审批人')).toBeVisible()
+    expect(screen.getByText(action === 'add_after' ? '主管审批 · 等待管理员处理' : '主管审批 · 可选审批人')).toBeVisible()
   }
   else expect(handlingApi.assignees).not.toHaveBeenCalled()
 }, 120000)
