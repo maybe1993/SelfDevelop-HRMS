@@ -1,4 +1,5 @@
 import { MyApprovalHistory } from '../components/MyApprovalHistory'
+import { EmployeeReminders } from '../components/EmployeeReminders'
 import { FlowInbox } from '../components/FlowInbox'
 import { PayrollAttendanceReview } from '../components/PayrollAttendanceReview'
 import { LeaveRequestProof } from '../components/LeaveRequestProof'
@@ -843,6 +844,7 @@ function PortalContent() {
               </Card>
             ),
           },
+          { key: 'employee-reminders', label: '我的提醒', children: tab === 'employee-reminders' ? <EmployeeReminders /> : null },
           { key: 'flow-inbox', label: '通知和抄送', children: tab === 'flow-inbox' ? <FlowInbox /> : null },
           {
             key: 'requests',

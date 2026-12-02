@@ -40,6 +40,11 @@ async def _run():
             await process_due_reminders(get_sessionmaker())
         except Exception as exc:
             logger.warning('本次合同到期提醒暂未发完，将自动重试', extra={'error_type': type(exc).__name__})
+        try:
+            from app.services.training_reminders import process_due_training_reminders
+            await process_due_training_reminders(get_sessionmaker())
+        except Exception as exc:
+            logger.warning('本次培训开课提醒暂未发完，将自动重试', extra={'error_type': type(exc).__name__})
         await asyncio.sleep(60)
 
 
