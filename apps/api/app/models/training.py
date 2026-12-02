@@ -48,7 +48,8 @@ class TrainingPlan(Base, TimestampMixin):
     """培训计划（可包含多个课程——W13 反馈⑫：一个计划下多门课程）。"""
 
     __tablename__ = "training_plan"
-    __table_args__ = (Index("ix_training_plan_course", "course_id"),)
+    __table_args__ = (Index("ix_training_plan_course", "course_id"),
+                      Index("ix_training_plan_reminder_date", "training_date"))
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # 首课程（兼容旧契约；完整关系在 training_plan_course 关联表）
