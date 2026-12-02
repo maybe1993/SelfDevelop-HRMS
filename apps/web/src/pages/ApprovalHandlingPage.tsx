@@ -15,7 +15,10 @@ const states: Record<string, string> = {
   pending: '审批中', approved: '已批准', rejected: '已驳回', withdrawn: '已撤回', terminated: '已终止',
 }
 const actions: Record<string, string> = {
-  ...handlingActions, submit: '提交申请', resubmit: '重新提交', withdraw: '撤回申请', terminate: '终止申请',
+  ...handlingActions, admin_approve: '管理员批准', admin_reject: '管理员驳回', admin_return: '管理员退回重办',
+  sign_approve: '已同意，交下一位加签人员', await_admin: '等待管理员处理',
+  return_previous: '退回上一步', return_applicant: '退回发起人', review_again: '重新审批',
+  submit: '提交申请', resubmit: '重新提交', withdraw: '撤回申请', terminate: '终止申请',
   urge: '催办', route_guard: '流程暂停核对', auto_approve: '自动通过', empty_approver: '核对审批人', cc: '抄送', notify: '通知', fill: '填写资料',
 }
 const explain: Record<HandlingAction, string> = {
