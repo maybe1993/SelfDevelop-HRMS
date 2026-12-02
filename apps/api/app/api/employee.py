@@ -29,6 +29,7 @@ from app.models.approval import (
     FlowInstance,
     FlowNodeInstance,
     FlowTemplate,
+    FlowTemplateVersion,
 )
 from app.models.attendance import DailyAttendance, PunchRecord
 from app.models.hr import Contract
@@ -705,19 +706,32 @@ async def my_todo(
             .group_by(FlowNodeInstance.instance_id, FlowNodeInstance.node_key)
         )).all()
         group_counts = {(r[0], r[1]): r[2] for r in g_rows}
+    from app.services.approval_step_fields import frozen_step, project_step_row
     from app.services.leave_proofs import visible_proof
-    return [approval_row_view({
-        "node_id": n.id, "instance_id": i.id,
-        "business_type": i.business_type,
-        "node_name": n.name,
-        "applicant_id": i.applicant_id,
-        "applicant_name": None,
-        "group_pending": group_counts.get((i.id, n.node_key), 1),
-        "need_all_or": n.need_all_or,
-        "form": i.form_snapshot,
-        **({"proof": await visible_proof(db, principal, instance_id=i.id)} if i.business_type == 'leave' and (i.form_snapshot or {}).get('proof_id') else {}),
-        "submitted_at": i.created_at.isoformat() if i.created_at else None,
-    }, principal, assigned=True) for n, i in rows]
+    versions = {i.template_version_id for _, i in rows}
+    definitions = dict((await db.execute(select(FlowTemplateVersion.id, FlowTemplateVersion.definition)
+        .where(FlowTemplateVersion.id.in_(versions)))).all()) if versions else {}
+    result = []
+    for n, i in rows:
+        step = frozen_step(definitions.get(i.template_version_id), n.node_key)
+        row = approval_row_view({
+            "node_id": n.id, "instance_id": i.id,
+            "business_type": i.business_type,
+            "node_name": n.name,
+            "applicant_id": i.applicant_id,
+            "applicant_name": None,
+            "group_pending": group_counts.get((i.id, n.node_key), 1),
+            "need_all_or": n.need_all_or,
+            "form": i.form_snapshot,
+            "submitted_at": i.created_at.isoformat() if i.created_at else None,
+        }, principal, assigned=True)
+        row = project_step_row(row, step, principal)
+        policy = row.get('field_access')
+        if (i.business_type == 'leave' and (i.form_snapshot or {}).get('proof_id')
+                and (policy is None or 'proof_id' in policy)):
+            row['proof'] = await visible_proof(db, principal, instance_id=i.id)
+        result.append(row)
+    return result
 
 
 class ApproveAction(BaseModel):
