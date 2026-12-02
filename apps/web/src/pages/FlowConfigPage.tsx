@@ -1,6 +1,6 @@
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
-import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess, RoleOnly } from '../components/RoleAccess'
+import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 审批流程配置页（flow:read / flow:write 权限）—— P6 可视化配置。
  *
@@ -20,11 +20,12 @@ import {
   Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
-  ReloadOutlined, PlusOutlined, DeleteOutlined, ArrowUpOutlined,
-  ArrowDownOutlined, EditOutlined, RocketOutlined, PlusCircleOutlined,
-  FlagOutlined,
+  ReloadOutlined, PlusOutlined, DeleteOutlined,
+  EditOutlined, RocketOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
+import { ApprovalCanvas } from '../components/ApprovalCanvas'
+import { insertStep, moveStep, removeStep, type CanvasPlace } from '../utils/flow-canvas'
 import { api } from '../api/client'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
@@ -125,7 +126,8 @@ function DesignerDrawer({
   const [nodeForm] = Form.useForm()
   const { message: toast } = App.useApp()
   // W12 用户反馈⑨：画布「+」插入新节点的位置（索引）
-  const insertAtRef = useRef<number | null>(null)
+  const insertAtRef = useRef<CanvasPlace>({ lane: null, before: null })
+  const { confirm } = useRoleConfirm()
   // 条件分支的候选目标选项（在 Modal 渲染时刷新）
   let branchTargetOptions: { value: string; label: string }[] = []
 
@@ -238,13 +240,8 @@ function DesignerDrawer({
       if (editingNode) {
         setNodes((prev) => prev.map((n) => (n.id === editingNode.id ? node : n)))
       } else {
-        const at = insertAtRef.current
-        insertAtRef.current = null
-        setNodes((prev) => {
-          if (at == null || at >= prev.length) return [...prev, node]
-          // 插入到指定位置之后（画布「+」）
-          return [...prev.slice(0, at), node, ...prev.slice(at)]
-        })
+        const place = insertAtRef.current
+        setNodes(prev => insertStep(prev, place, node))
       }
       setNodeModalOpen(false)
     } catch {
@@ -252,17 +249,18 @@ function DesignerDrawer({
     }
   }
 
-  const moveNode = (idx: number, dir: -1 | 1) => {
-    setNodes((prev) => {
-      const next = [...prev]
-      const target = idx + dir
-      if (target < 0 || target >= next.length) return prev
-      ;[next[idx], next[target]] = [next[target], next[idx]]
-      return next
+  const removeNode = (id: string) => {
+    const step = nodes.find(item => item.id === id)
+    if (!step) return
+    confirm({
+      title: '删除「' + step.name + '」？',
+      content: step.type === 'condition'
+        ? '该步骤的条件连线会一起移除。原分支中的步骤会保留，请重新安排它们的位置。'
+        : '所有连到这个步骤的分支也会移除对它的引用。',
+      okText: '删除步骤', cancelText: '保留',
+      onOk: () => setNodes(prev => removeStep(prev, id)),
     })
   }
-
-  const removeNode = (id: string) => setNodes((prev) => prev.filter((n) => n.id !== id))
 
   /* W12 用户反馈⑦：结束节点隐含（后端自动视为流程终点），不再强制添加 end 节点 */
 
@@ -309,7 +307,7 @@ function DesignerDrawer({
       title={`${access.can() ? '流程设计' : '查看流程'}：${detail?.name ?? ''}`}
       open={templateId != null}
       onClose={onClose}
-      width={760}
+      width="min(1160px, 100vw)"
       destroyOnClose
       extra={
         <Space>
@@ -338,22 +336,31 @@ function DesignerDrawer({
             <Input readOnly={!access.can()} value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
           </Space>
           {/* W12 用户反馈⑨：画布上直接新建/编辑/移动/删除，不再有下方列表 */}
-          <FlowCanvas
+          <ApprovalCanvas
             nodes={nodes}
+            typeName={n => NODE_TYPE_LABEL[n.type]?.text ?? ({ fill: '填写', transfer: '转交' }[n.type] || '流程步骤')}
+            describe={n => {
+              const rule = n.approver_rule
+              if (!rule) return []
+              const who = {
+                direct_manager: '直属上级', department_manager: '部门负责人',
+                specified_user: (rule.user_ids ?? []).map(id => userOptions.find(u => u.id === id)?.display_name
+                  || userOptions.find(u => u.id === id)?.username).filter(Boolean).join('、') || '指定人员',
+                position: positionOptions.find(p => p.id === rule.position_id)?.name || '指定职位',
+                role: roleOptions.find(r => String(r.id) === rule.role)?.name || '指定角色',
+              }[rule.type] ?? '按已保存的设置选人'
+              if (n.type !== 'approval') return [who]
+              return [who, n.need_all_or === 'all' ? '会签 · 所有人同意' : n.need_all_or === 'count'
+                ? '至少 ' + n.min_approvals + ' 人同意' : '或签 · 一人同意即可']
+            }}
             onEdit={openEditNode}
-            onDelete={(id) => removeNode(id)}
-            onMove={moveNode}
-            onInsertAfter={(idx) => {
+            onDelete={removeNode}
+            onMove={(lane, id, direction) => setNodes(prev => moveStep(prev, lane, id, direction))}
+            onInsert={place => {
+              insertAtRef.current = place
               openNewNode()
-              // 记录插入位置：新节点保存在该节点之后
-              insertAtRef.current = idx + 1
             }}
           />
-          <div style={{ marginBottom: 12 }}>
-            <RoleButton type="primary" ghost icon={<PlusOutlined />} onClick={() => { insertAtRef.current = nodes.length; openNewNode() }}>
-              添加节点
-            </RoleButton>
-          </div>
         </>
       )}
 
@@ -797,407 +804,6 @@ function ConditionBuilder({ value, onChange }: { value?: string; onChange: (expr
       >
         添加分组（默认或）
       </RoleButton>
-    </div>
-  )
-}
-
-/* ---------------- 流程画布（W14 反馈⑥：参照钉钉/飞书审批流设计重做） ----------------
- * 设计要点（对标主流工作流设计器）：
- * - 节点纵向排列，每个节点是白底圆角卡片：图标 + 类型徽标 + 名称 + 摘要 + 操作钮
- * - 节点之间的连接线上悬浮「＋」，点击在该处插入节点
- * - 条件分支节点下方拆出「满足 / 不满足」两条列，各自由虚线框包裹，列内显示去向
- * - 末尾固定「结束」节点，所有分支汇聚
- * - 删除/上移/下移直接放在节点卡片上（hover 高亮）
- */
-
-const NODE_COLOR: Record<string, string> = {
-  approval: '#1677ff',
-  condition: '#fa8c16',
-  cc_or: '#722ed1',
-  notify: '#13c2c2',
-  end: '#8c8c8c',
-}
-
-const NODE_ICON: Record<string, string> = {
-  approval: '✓',
-  condition: '⑂',
-  cc_or: '⧉',
-  notify: '🔔',
-  end: '■',
-}
-
-function NodeCard({
-  node, idx, total, onEdit, onDelete, onMove,
-}: {
-  node: FlowNode
-  idx: number
-  total: number
-  onEdit: (n: FlowNode) => void
-  onDelete: (id: string) => void
-  onMove: (idx: number, dir: -1 | 1) => void
-}) {
-  const access = useRoleAccess()
-  const meta = NODE_TYPE_LABEL[node.type] ?? { text: node.type, color: 'default' }
-  const color = NODE_COLOR[node.type] ?? '#1677ff'
-  const isBranch = node.type === 'condition'
-  void isBranch  // 分支渲染已上移到 TreeCanvas，卡片统一宽度
-  const summary: string[] = []
-  if (node.approver_rule) {
-    const who = {
-      direct_manager: '直属上级',
-      department_manager: '部门负责人',
-      specified_user: `${(node.approver_rule.user_ids ?? []).length} 名指定用户`,
-      role: '按角色',
-    }[node.approver_rule.type] ?? node.approver_rule.type
-    let line = `由 ${who} 审批`
-    if (node.need_all_or === 'all') line += ' · 会签（全部通过）'
-    if (node.need_all_or === 'count') line += ` · 计数会签 ≥${node.min_approvals ?? 1} 人`
-    if (node.reject_strategy === 'to_applicant') line += ' · 驳回退发起人'
-    summary.push(line)
-  }
-  if (node.condition?.expr) summary.push(`条件：${node.condition.expr}`)
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-      {/* 节点卡片 */}
-      <div
-        onClick={() => { if (access.can()) onEdit(node) }}
-        style={{
-          cursor: 'pointer',
-          width: 300,
-          maxWidth: '95%',
-          background: '#fff',
-          border: `1px solid ${color}33`,
-          borderLeft: `4px solid ${color}`,
-          borderRadius: 10,
-          padding: '10px 14px',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
-        }}
-      >
-        <Space size={8} style={{ justifyContent: 'space-between', width: '100%' }}>
-          <Space size={8}>
-            <span
-              style={{
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                width: 24, height: 24, borderRadius: 6, background: `${color}1a`,
-                color, fontSize: 13, fontWeight: 600,
-              }}
-            >
-              {NODE_ICON[node.type] ?? '•'}
-            </span>
-            <Text strong style={{ fontSize: 14 }}>{node.name}</Text>
-            <Tag color={meta.color} style={{ marginRight: 0, fontSize: 11 }}>{meta.text}</Tag>
-          </Space>
-        </Space>
-        {summary.length > 0 && (
-          <div style={{ marginTop: 4, paddingLeft: 32 }}>
-            {summary.map((s, i) => (
-              <div key={i} style={{ fontSize: 12, color: '#8c8c8c', lineHeight: '18px' }}>{s}</div>
-            ))}
-          </div>
-        )}
-        {/* 操作条（hover 才出现） */}
-        <div className="flow-node-actions" style={{ marginTop: 6, paddingLeft: 32 }}>
-          <Space size={0}>
-            <RoleButton size="small" type="text" icon={<EditOutlined />}
-              onClick={(e) => { e.stopPropagation(); onEdit(node) }} />
-            <RoleButton size="small" type="text" icon={<ArrowUpOutlined />} disabled={idx === 0}
-              onClick={(e) => { e.stopPropagation(); onMove(idx, -1) }} />
-            <RoleButton size="small" type="text" icon={<ArrowDownOutlined />} disabled={idx === total - 1}
-              onClick={(e) => { e.stopPropagation(); onMove(idx, 1) }} />
-            <RoleButton size="small" type="text" danger icon={<DeleteOutlined />}
-              onClick={(e) => { e.stopPropagation(); onDelete(node.id) }} />
-          </Space>
-        </div>
-      </div>
-
-    </div>
-  )
-}
-
-/** 条件分支树状渲染：cases 多列 + else 其他情况列（列内显示表达式与去向节点名）。 */
-/**
- * 树状画布（对标低代码平台样式）：
- * 主干自上而下；condition 节点渲染为菱形分流器 + 各分支列并排，
- * 每列头部为「分支」条件卡，列内**内嵌渲染目标节点卡**（递归），列尾汇聚回主干。
- * 非条件节点保持线性主干。
- */
-
-const BRANCH_COLORS = ['#1677ff', '#722ed1', '#13c2c2', '#eb2f96', '#faad14', '#52c41a']
-
-/** 一棵画布树：主干节点序列；condition 节点携带分支列（每列是另一棵子树序列）。 */
-interface CanvasColumn {
-  key: string
-  label: string        // 分支条件摘要 / 其他情况
-  expr?: string
-  color: string
-  isElse: boolean
-  nodeIds: string[]    // 该分支列内联渲染的节点 id 序列
-  targetsRaw: string[] // 原始 targets（配置了但节点不存在时提示）
-}
-
-function branchColumnsOf(node: FlowNode): CanvasColumn[] {
-  const branches = node.branches ?? {}
-  const cases = branches.cases ?? []
-  if (cases.length > 0 || branches.else != null) {
-    const cols: CanvasColumn[] = cases.map((cs, i) => ({
-      key: `case-${i}`,
-      label: cs.expr ? cs.expr : `分支 ${i + 1}`,
-      expr: cs.expr,
-      color: BRANCH_COLORS[i % BRANCH_COLORS.length],
-      isElse: false,
-      nodeIds: (cs.targets ?? []).filter((t) => t),
-      targetsRaw: cs.targets ?? [],
-    }))
-    cols.push({
-      key: 'else',
-      label: '所有其他数据',
-      color: '#8c8c8c',
-      isElse: true,
-      nodeIds: (branches.else ?? []).filter((t) => t),
-      targetsRaw: branches.else ?? [],
-    })
-    return cols
-  }
-  // 旧二元结构
-  return [
-    { key: 'true', label: '满足条件', color: '#52c41a', isElse: false,
-      nodeIds: (branches.true ?? []).filter((t) => t), targetsRaw: branches.true ?? [] },
-    { key: 'false', label: '不满足条件', color: '#8c8c8c', isElse: true,
-      nodeIds: (branches.false ?? []).filter((t) => t), targetsRaw: branches.false ?? [] },
-  ]
-}
-
-/** 条件节点及其分支列内联渲染掉的节点 id 集合（主干跳过它们）。 */
-function inlinedIdsOf(nodes: FlowNode[]): Set<string> {
-  const inlined = new Set<string>()
-  for (const n of nodes) {
-    if (n.type !== 'condition') continue
-    for (const col of branchColumnsOf(n)) {
-      for (const id of col.nodeIds) {
-        // 只内联「顺序上紧跟在条件节点之后」的目标——与运行时 advance 的
-        // 唯一分支语义一致（分支目标执行完落汇聚点）；更远的节点留在主干
-        const tIdx = nodes.findIndex((x) => x.id === id)
-        const cIdx = nodes.findIndex((x) => x.id === n.id)
-        if (tIdx > cIdx) inlined.add(id)
-      }
-    }
-  }
-  return inlined
-}
-
-function TreeCanvas({
-  nodes, onEdit, onDelete, onMove, onInsertAfter, depth = 0, hideIds,
-}: {
-  nodes: FlowNode[]
-  onEdit: (n: FlowNode) => void
-  onDelete: (id: string) => void
-  onMove: (idx: number, dir: -1 | 1) => void
-  onInsertAfter: (idx: number) => void
-  depth?: number
-  hideIds?: Set<string>
-}) {
-  const hidden = hideIds ?? new Set<string>()
-  const idToName = (id: string) => nodes.find((n) => n.id === id)?.name ?? id
-  const mainline = nodes
-    .map((n, idx) => ({ n, idx }))
-    .filter(({ n }) => !hidden.has(n.id))
-
-  return (
-    <>
-      {mainline.length === 0 && depth === 0 && (
-        <>
-          <ConnectorWithPlus onInsert={() => onInsertAfter(-1)} />
-          <Text type="secondary" style={{ padding: '8px 0' }}>
-            还没有节点——点上方「＋」添加第一个审批节点
-          </Text>
-        </>
-      )}
-      {mainline.map(({ n, idx }) => {
-        const isCondition = n.type === 'condition'
-        const cols = isCondition ? branchColumnsOf(n) : []
-        return (
-          <div key={n.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-            <ConnectorWithPlus onInsert={() => onInsertAfter(idx - 1)} />
-            <NodeCard node={n} idx={idx} total={nodes.length} onEdit={onEdit} onDelete={onDelete} onMove={onMove} />
-
-            {isCondition && cols.length > 0 && (
-              <>
-                {/* 分流指示：三叉线 */}
-                <div style={{ position: 'relative', width: '100%', height: 26 }}>
-                  <div style={{ position: 'absolute', left: '50%', top: 0, width: 2, height: 13, background: '#d9d9d9', transform: 'translateX(-50%)' }} />
-                  <div style={{
-                    position: 'absolute', left: '12%', right: '12%', top: 13, height: 2,
-                    background: '#d9d9d9',
-                  }} />
-                  {cols.map((col, i) => {
-                    const left = cols.length === 1 ? '50%' : `${12 + (76 / (cols.length - 1)) * i}%`
-                    return (
-                      <div key={col.key} style={{
-                        position: 'absolute', top: 13, left, width: 2, height: 13,
-                        background: '#d9d9d9', transform: 'translateX(-50%)',
-                      }} />
-                    )
-                  })}
-                </div>
-                {/* 分支列并排 */}
-                <div style={{
-                  display: 'flex', width: '100%', justifyContent: 'center',
-                  gap: 12, overflowX: 'auto', padding: '0 8px 4px',
-                }}>
-                  {cols.map((col) => {
-                    const colNodes = col.nodeIds
-                      .map((id) => nodes.find((x) => x.id === id))
-                      .filter((x): x is FlowNode => !!x)
-                    const missing = col.targetsRaw.filter((t) => !nodes.find((x) => x.id === t))
-                    return (
-                      <div key={col.key} style={{
-                        minWidth: 220, maxWidth: 280, flex: '1 0 220px',
-                        border: `1px solid ${col.color}44`, borderTop: `3px solid ${col.color}`,
-                        borderRadius: 10, background: col.isElse ? '#fafafa' : '#fff',
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
-                        display: 'flex', flexDirection: 'column', alignItems: 'center',
-                        padding: '8px 8px 10px',
-                      }}>
-                        {/* 分支条件卡 */}
-                        <div style={{ width: '100%', textAlign: 'center', padding: '2px 6px 6px' }}>
-                          <Text strong style={{ fontSize: 13, color: col.color }}>
-                            {col.isElse ? '其他情况' : '分支'}{cols.length > 1 ? ` ${col.isElse ? '' : cols.indexOf(col) + 1}` : ''}
-                          </Text>
-                          <div style={{
-                            marginTop: 4, background: `${col.color}0d`, borderRadius: 6,
-                            padding: '3px 8px', fontSize: 12, color: '#595959',
-                            wordBreak: 'break-all',
-                          }}>
-                            {col.label}
-                          </div>
-                        </div>
-                        {/* 列内目标节点（递归主干渲染） */}
-                        {colNodes.length > 0 ? (
-                          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <TreeCanvas
-                              nodes={colNodes}
-                              onEdit={onEdit}
-                              onDelete={onDelete}
-                              onMove={depth === 0 ? onMove : () => undefined}
-                              onInsertAfter={onInsertAfter}
-                              depth={depth + 1}
-                            />
-                          </div>
-                        ) : (
-                          <Text type="secondary" style={{ fontSize: 12, padding: '6px 0' }}>
-                            {missing.length > 0
-                              ? `→ ${missing.map(idToName).join('、')}（节点未找到）`
-                              : '无节点，直接结束'}
-                          </Text>
-                        )}
-                        <RoleOnly><PlusCircleOutlined
-                          title="在此分支添加节点（插入到条件节点之后）"
-                          onClick={() => onInsertAfter(nodes.findIndex((x) => x.id === n.id))}
-                          style={{ color: '#1677ff', cursor: 'pointer', fontSize: 16, marginTop: 6 }}
-                        /></RoleOnly>
-                      </div>
-                    )
-                  })}
-                </div>
-                {/* 汇聚指示 */}
-                <div style={{ position: 'relative', width: '100%', height: 22 }}>
-                  {cols.map((col, i) => {
-                    const left = cols.length === 1 ? '50%' : `${12 + (76 / (cols.length - 1)) * i}%`
-                    return (
-                      <div key={col.key} style={{
-                        position: 'absolute', top: 0, left, width: 2, height: 11,
-                        background: '#d9d9d9', transform: 'translateX(-50%)',
-                      }} />
-                    )
-                  })}
-                  <div style={{ position: 'absolute', left: '12%', right: '12%', top: 11, height: 2, background: '#d9d9d9' }} />
-                  <div style={{ position: 'absolute', left: '50%', top: 11, width: 2, height: 11, background: '#d9d9d9', transform: 'translateX(-50%)' }} />
-                </div>
-              </>
-            )}
-          </div>
-        )
-      })}
-      {depth === 0 && mainline.length > 0 && (
-        <ConnectorWithPlus onInsert={() => onInsertAfter(nodes.length - 1)} />
-      )}
-    </>
-  )
-}
-
-/** 顶层画布：主干扫描渲染；条件分支目标节点内联进分支列。 */
-function FlowCanvas({
-  nodes, onEdit, onDelete, onMove, onInsertAfter,
-}: {
-  nodes: FlowNode[]
-  onEdit: (n: FlowNode) => void
-  onDelete: (id: string) => void
-  onMove: (idx: number, dir: -1 | 1) => void
-  onInsertAfter: (idx: number) => void
-}) {
-  const hideIds = inlinedIdsOf(nodes)
-  const access = useRoleAccess()
-  return (
-    <div
-      className="flow-canvas"
-      style={{
-        border: '1px solid #f0f0f0', borderRadius: 12, padding: 20,
-        background: 'linear-gradient(180deg,#fafafa 0%,#f5f7fa 100%)', marginBottom: 16,
-      }}
-    >
-      <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        {access.can() ? '点节点编辑 · 节点间「＋」插入 · 条件分支按树状并列展示 · 结束节点自动生成' : '仅供查看审批步骤；如需修改，请联系审批流程管理员。'}
-      </Text>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        {/* 发起节点（固定） */}
-        <div
-          style={{
-            width: 220, textAlign: 'center', background: '#fff',
-            border: '1px solid #d9d9d9', borderRadius: 10, padding: '8px 12px',
-            boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-          }}
-        >
-          <Text strong>👤 发起申请</Text>
-          <div style={{ fontSize: 12, color: '#8c8c8c' }}>申请人提交后进入流程</div>
-        </div>
-
-        <TreeCanvas
-          nodes={nodes}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onMove={onMove}
-          onInsertAfter={onInsertAfter}
-          hideIds={hideIds}
-        />
-
-        {/* 结束节点（固定） */}
-        <Tag icon={<FlagOutlined />} style={{ background: '#fff', padding: '4px 14px', marginTop: 12 }}>
-          流程结束
-        </Tag>
-      </div>
-    </div>
-  )
-}
-
-/** 节点间连接线 + 悬浮「＋」插入按钮 */
-function ConnectorWithPlus({
-  onInsert,
-}: { onInsert: () => void }) {
-  return (
-    <div
-      className="flow-connector"
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: 34, position: 'relative' }}
-    >
-      <div style={{ width: 2, flex: 1, background: '#d9d9d9' }} />
-      <RoleOnly><PlusCircleOutlined
-        title="在此插入节点"
-        onClick={onInsert}
-        style={{
-          position: 'absolute', top: '50%', transform: 'translateY(-50%)',
-          color: '#1677ff', cursor: 'pointer', fontSize: 17,
-          background: '#fff', borderRadius: '50%', zIndex: 1,
-        }}
-      /></RoleOnly>
     </div>
   )
 }

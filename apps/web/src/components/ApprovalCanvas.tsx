@@ -1,0 +1,93 @@
+import { Fragment, useState } from 'react'
+import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { RoleButton, useRoleAccess } from './RoleAccess'
+import { lanesOf, mainSteps, type CanvasPlace, type CanvasStep, type Lane } from '../utils/flow-canvas'
+import './approval-canvas.css'
+
+interface Props<T extends CanvasStep> {
+  nodes: T[]
+  typeName: (step: T) => string
+  describe: (step: T) => string[]
+  onEdit: (step: T) => void
+  onDelete: (id: string) => void
+  onMove: (lane: Lane | null, id: string, delta: -1 | 1) => void
+  onInsert: (place: CanvasPlace) => void
+}
+
+const words: Record<string, string> = {
+  days: '请假天数', leave_days: '请假天数', hours: '小时数', amount: '金额', note: '说明文字',
+  and: '且', or: '或', true: '成立', false: '不成立', '>=': '不少于', '<=': '不超过',
+  '==': '等于', '!=': '不等于', '>': '大于', '<': '小于',
+}
+
+function conditionLabel(text: string) {
+  return text.replace(/"[^"]*"|'[^']*'|[a-zA-Z_][a-zA-Z_0-9]*|>=|<=|==|!=|>|</g, part => words[part] ?? part)
+}
+
+export function ApprovalCanvas<T extends CanvasStep>({ nodes, typeName, describe, onEdit, onDelete, onMove, onInsert }: Props<T>) {
+  const access = useRoleAccess()
+  const [zoom, setZoom] = useState(100)
+  const byId = new Map(nodes.map(step => [step.id, step]))
+  const visited = new Set<string>()
+
+  function connector(lane: Lane | null, before: string | null, label: string) {
+    return <div className="flow-wire"><RoleButton shape="circle" size="small" aria-label={label}
+      title={label} icon={<PlusOutlined />} onClick={() => onInsert({ lane, before })} /></div>
+  }
+
+  function sequence(ids: string[], lane: Lane | null, label: string) {
+    return <div className="flow-path">
+      {ids.map((id, index) => {
+        const step = byId.get(id)
+        if (!step) return <span key={id} className="flow-problem">此步骤已找不到，请重新选择分支去向</span>
+        if (visited.has(id)) return <p key={id} className="flow-link">接到已有步骤「{step.name}」</p>
+        visited.add(id)
+        const cols = lanesOf(step)
+        return <Fragment key={id}>
+          {connector(lane, id, '在「' + step.name + '」前添加步骤')}
+          <article className="flow-step" data-kind={step.type} aria-label={step.name}>
+            <header><span className="flow-kind">{typeName(step)}</span><strong>{step.name}</strong></header>
+            {describe(step).map(line => <div key={line} className="flow-note">{line}</div>)}
+            {access.can() && <div className="flow-actions">
+              <RoleButton type="text" size="small" aria-label={'编辑' + step.name} icon={<EditOutlined />} onClick={() => onEdit(step)}>编辑</RoleButton>
+              <RoleButton type="text" size="small" title="上移" aria-label={'上移' + step.name} disabled={index === 0} icon={<ArrowUpOutlined />} onClick={() => onMove(lane, id, -1)} />
+              <RoleButton type="text" size="small" title="下移" aria-label={'下移' + step.name} disabled={index === ids.length - 1} icon={<ArrowDownOutlined />} onClick={() => onMove(lane, id, 1)} />
+              <RoleButton danger type="text" size="small" title="删除" aria-label={'删除' + step.name} icon={<DeleteOutlined />} onClick={() => onDelete(id)} />
+            </div>}
+          </article>
+          {cols.length > 0 && <div className="flow-fork">
+            {cols.map((col, i) => {
+              const title = typeof col.lane.key === 'number' ? '条件 ' + (i + 1) : col.lane.key === 'true' ? '满足条件' : '其他情况'
+              return <section key={col.lane.key} className="flow-lane" aria-label={step.name + ' · ' + title}>
+                <div className="flow-lane-head"><strong>{title}</strong>
+                  {col.label !== title && <span>{conditionLabel(col.label)}</span>}</div>
+                {sequence(col.ids, col.lane, step.name + '的' + title)}
+              </section>
+            })}
+          </div>}
+        </Fragment>
+      })}
+      {connector(lane, null, '在' + label + '末尾添加步骤')}
+    </div>
+  }
+
+  const diagram = sequence(mainSteps(nodes), null, '主流程')
+  const detached = nodes.filter(step => !visited.has(step.id))
+  return <section className="approval-canvas" aria-label="审批流程画布">
+    <div className="flow-bar"><strong>审批流程</strong>
+      <div aria-label="画布大小">
+        <button type="button" disabled={zoom <= 50} aria-label="缩小画布" onClick={() => setZoom(zoom - 25)}>−</button>
+        <button type="button" title="恢复原大小" onClick={() => setZoom(100)}>{zoom}%</button>
+        <button type="button" disabled={zoom >= 150} aria-label="放大画布" onClick={() => setZoom(zoom + 25)}>＋</button>
+      </div>
+    </div>
+    <div className="flow-scroll" tabIndex={0} aria-label="流程图，可横向滚动">
+      <div className="flow-paper" style={{ zoom: zoom / 100 }}>
+        <div className="flow-terminal">发起申请</div>{diagram}<div className="flow-terminal">流程结束</div>
+        {detached.length > 0 && <aside className="flow-problem">以下步骤的连线需要核对：
+          {detached.map(step => <div key={step.id}>{step.name} <RoleButton size="small" onClick={() => onEdit(step)}>编辑</RoleButton></div>)}
+        </aside>}
+      </div>
+    </div>
+  </section>
+}
