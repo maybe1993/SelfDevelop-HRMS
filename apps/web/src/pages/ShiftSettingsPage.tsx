@@ -16,7 +16,7 @@ import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNo
 import { useCallback, useEffect, useState } from 'react'
 import {
   Alert, App, Button, Card, Col, Divider, Form, Input, InputNumber,
-  Row, Select, Space, Switch, Table, Tag, Tooltip, Typography,
+  Radio, Row, Select, Space, Switch, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
@@ -71,6 +71,8 @@ function ShiftSettingsPageContent() {
   const [editing, setEditing] = useState<Shift | null>(null)
   const [warningResult, setWarningResult] = useState<{ operation: string; check?: ShiftWarningCheck | null } | null>(null)
   const [form] = Form.useForm()
+  const shiftKind = Form.useWatch('shift_kind', form)
+  const punchRequired = Form.useWatch('punch_required', form)
   const { message: toast } = App.useApp()
   const modal = useAttendanceConfirm()
 
@@ -105,7 +107,7 @@ function ShiftSettingsPageContent() {
     setEditing(null)
     form.resetFields()
     form.setFieldsValue({
-      shift_kind: 'fixed',
+      shift_kind: 'fixed', punch_required: true,
       start_time: '09:00', start_offset: 0,
       end_time: '18:00', end_offset: 0,
       has_break: true,
@@ -125,6 +127,7 @@ function ShiftSettingsPageContent() {
     form.setFieldsValue({
       code: s.code, name: s.name, shift_kind: s.shift_kind ?? 'fixed',
       flexible_minutes: s.flexible_minutes ?? 0,
+      punch_required: s.punch_required ?? true,
       start_time: st.time, start_offset: s.start_day_offset ?? st.offset,
       end_time: et.time, end_offset: Math.max(s.end_day_offset ?? 0, et.offset),
       has_break: hasBreak,
@@ -161,9 +164,10 @@ function ShiftSettingsPageContent() {
         end_day_offset: endOffset,
         break_start_minute: breakStart,
         break_end_minute: breakEnd,
-        late_tolerance_minutes: Number(values.late_tolerance_minutes ?? 0),
-        early_tolerance_minutes: Number(values.early_tolerance_minutes ?? 0),
+        late_tolerance_minutes: Number(values.late_tolerance_minutes ?? editing?.late_tolerance_minutes ?? 0),
+        early_tolerance_minutes: Number(values.early_tolerance_minutes ?? editing?.early_tolerance_minutes ?? 0),
         shift_kind: kind,
+        punch_required: kind === 'rest' || values.punch_required !== false,
         flexible_minutes: kind === 'flexible' ? Number(values.flexible_minutes ?? 0) : 0,
         segments: editing?.segments ?? null,
       }
@@ -232,6 +236,7 @@ function ShiftSettingsPageContent() {
             <Tag color={r.shift_kind === 'fixed' ? 'default' : 'blue'}>
               {KIND_LABEL[r.shift_kind ?? 'fixed'] ?? r.shift_kind}
             </Tag>
+            {r.punch_required === false && r.shift_kind !== 'rest' && <Tag>无需打卡</Tag>}
           </Space>
           <Text type="secondary" style={{ fontSize: 12 }}>{r.code}</Text>
         </Space>
@@ -270,7 +275,8 @@ function ShiftSettingsPageContent() {
     },
     {
       title: '迟到/早退容忍', key: 'tol', width: 120,
-      render: (_, r: Shift) => `${r.late_tolerance_minutes} / ${r.early_tolerance_minutes} 分`,
+      render: (_, r: Shift) => r.shift_kind === 'free' || r.shift_kind === 'rest' || r.punch_required === false
+        ? '不判断' : `${r.late_tolerance_minutes} / ${r.early_tolerance_minutes} 分`,
     },
     {
       title: '状态', dataIndex: 'status', width: 80,
@@ -297,7 +303,7 @@ function ShiftSettingsPageContent() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="班次设置"
-        description="定义每天的上下班时间与休息时段，考勤的迟到/早退/加班都以班次为基准计算。修改班次后请在考勤工作台点「重新计算」。"
+        description="设置上下班时间、休息时段和打卡要求。修改班次后，可在考勤工作台重新计算未锁定的考勤。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} disabled={busy} onClick={load}>刷新</Button>
@@ -365,18 +371,28 @@ function ShiftSettingsPageContent() {
             </Col>
             <Col span={8}>
               <Form.Item name="shift_kind" label="班次类型"
-                extra="固定班按约定时刻上下班，弹性班按实际到岗时间顺延下班。">
+                extra="固定班按约定时间上下班。弹性班允许顺延下班时间。不定时班按成对打卡计算，扣除固定休息时间。">
                 <Select
                   options={[
                     { value: 'fixed', label: '固定班次' },
                     { value: 'flexible', label: '弹性班次' },
-                    { value: 'free', label: '不定时班次（暂不支持）', disabled: true },
-                    { value: 'rest', label: '休班次' },
+                    { value: 'free', label: '不定时班次' },
+                    { value: 'rest', label: '休息班次' },
                   ]}
                 />
               </Form.Item>
             </Col>
           </Row>
+          {shiftKind !== 'rest' && (
+            <Form.Item name="punch_required" label="上下班是否需要打卡" initialValue={true}
+              extra={punchRequired === false
+                ? '系统按排班的上下班时间计算出勤。请假按原规则扣除。员工申请加班需要打卡时，仍需实际打卡。'
+                : shiftKind === 'free'
+                  ? '按实际打卡时段计算出勤，不判迟到和早退。缺少上班卡或下班卡时需要补卡。'
+                  : '按员工的实际打卡核对出勤。'}>
+              <Radio.Group options={[{ value: true, label: '需要打卡' }, { value: false, label: '不需要打卡' }]} />
+            </Form.Item>
+          )}
           <Form.Item noStyle shouldUpdate={(p, c) => p.shift_kind !== c.shift_kind}>
             {({ getFieldValue }) =>
               getFieldValue('shift_kind') === 'flexible' ? (
@@ -467,8 +483,9 @@ function ShiftSettingsPageContent() {
             }
           </Form.Item>
 
+          {shiftKind !== 'free' && shiftKind !== 'rest' && punchRequired !== false && <>
           <Divider orientation="left" plain style={{ fontSize: 13, margin: '8px 0 12px' }}>
-            打卡容差
+            迟到和早退的宽限时间
           </Divider>
           <Row gutter={12}>
             <Col span={12}>
@@ -484,6 +501,7 @@ function ShiftSettingsPageContent() {
               </Form.Item>
             </Col>
           </Row>
+          </>}
           <Alert
             type="info" showIcon
             message="标准工时 = 上班到下班之间的时长 − 休息时段。夜班（如 22:00–06:00）把「下班属于」选为「后一天」即可。"

@@ -33,6 +33,7 @@ export interface Shift {
   /** W11 班次类型：fixed固定/flexible弹性/free不定时/rest休 */
   shift_kind?: string
   flexible_minutes?: number
+  punch_required?: boolean
   /** W11 多班段：[{start:"09:00",end:"12:00",kind:"work|rest",punch:"required|optional"}] */
   segments?: { start: string; end: string; kind: string; punch?: string }[] | null
   remark?: string | null
@@ -207,6 +208,7 @@ interface ShiftWriteBody {
   early_tolerance_minutes?: number
   shift_kind?: string
   flexible_minutes?: number
+  punch_required?: boolean
   segments?: { start: string; end: string; kind: string; punch?: string }[] | null
 }
 

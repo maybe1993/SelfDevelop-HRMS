@@ -89,3 +89,22 @@ it('人事可以设置允许延后到岗的分钟数，午休时刻照常', asyn
     shift_kind:'flexible',flexible_minutes:60,break_start_minute:720,break_end_minute:780,
   })))
 })
+
+it('不定时班默认按打卡计时，也能明确选择按排班计出勤', async () => {
+  render(view('shift', writer))
+  fireEvent.click(await screen.findByRole('button', { name: /新增班次/ }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText('班次编码'), { target: { value: 'FREE-DEMO' } })
+  fireEvent.change(dialog.getByLabelText('班次名称'), { target: { value: '不定时演示' } })
+  fireEvent.mouseDown(dialog.getByLabelText('班次类型'))
+  fireEvent.click(await screen.findByText('不定时班次', { selector: '.ant-select-item-option-content' }))
+  expect(dialog.getByRole('radio', { name: '需要打卡' })).toBeChecked()
+  expect(dialog.getByText(/缺少上班卡或下班卡时需要补卡/)).toBeInTheDocument()
+  expect(dialog.queryByLabelText('迟到容忍（分钟）')).not.toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('radio', { name: '不需要打卡' }))
+  expect(dialog.getByText(/系统按排班的上下班时间计算出勤/)).toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: /创\s*建/ }))
+  await waitFor(() => expect(schedulingApi.createShift).toHaveBeenCalledWith(expect.objectContaining({
+    shift_kind: 'free', punch_required: false, break_start_minute: 720, break_end_minute: 780,
+  })))
+})
