@@ -138,11 +138,13 @@ async def test_execution_permissions_expected_state_and_snapshot_unchanged(basis
 @pytest.mark.parametrize('day_type,scene,ratio,field',[('work','workday','1.5','workday_ot_minutes'),('rest','restday','2','restday_ot_minutes'),('holiday','holiday','3','holiday_ot_minutes')])
 def test_three_scenes_remain_separate(day_type,scene,ratio,field):
     from app.services.overtime_execution import apply
-    from app.services.attendance_rules import AttendanceResult
+    from app.services.attendance_rules import AttendanceResult, Shift, ShiftSegment
     row=version(rule_type=scene,ratio=ratio);row.id=1;row.version=1
     result=AttendanceResult(date(2026,10,20),'UNIT',day_type)
     setattr(result,field,119)
-    basis=apply(result,[],SimpleNamespace(is_cross_day=False),[(row,SimpleNamespace(id=1,action='enabled'))],{},1,date(2026,10,20))
+    segments = (ShiftSegment(540, 720), ShiftSegment(780, 1080)) if day_type == 'work' else ()
+    shift = Shift('UNIT', '演示当天班次', segments, day_type=day_type)
+    basis=apply(result,[],shift,[(row,SimpleNamespace(id=1,action='enabled'))],{},1,date(2026,10,20))
     assert getattr(result,field)==90 and result.total_ot_minutes==90 and basis['scene']==scene
 
 
