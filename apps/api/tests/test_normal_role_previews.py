@@ -19,6 +19,8 @@ from tests.test_outing_punch_overlap import (
 from tests.test_day_period_waiting_access import accounts, payroll_transactions, day_period_writer, lock_body
 from tests.test_flow_management_waiting_access import flow_writer
 from tests.test_normal_role_business_actions import confirm_actor, record
+from tests.rbac_client import patch_role, patch_user, post_account, role_body
+from tests.test_browser_punch_import_waiting_access import browser_import_writer
 from tests.test_payroll_remaining_waiting_access import payroll_writer
 from tests.test_schedule_named_versions_waiting_access import (
     named_version_writer, schedule_named_writer, schedule_version_command,
@@ -26,10 +28,11 @@ from tests.test_schedule_named_versions_waiting_access import (
 
 
 @asynccontextmanager
-async def attendance_reader(s):
-    permissions = ['attendance:read','attendance:write','attendance:calculate','attendance:overtime_rule_manage']
+async def configured_reader(s, permissions=None):
+    if permissions is None:
+        permissions = ['attendance:read','attendance:write','attendance:calculate','attendance:overtime_rule_manage']
     prefix = 'RCHK-'+secrets.token_hex(5)
-    role = Role(code=prefix, name='演示考勤设置管理员', data_scope_type='company',
+    role = Role(code=prefix, name='演示设置管理员', data_scope_type='company',
                 is_super=False, field_visibility={}, status='active')
     password = secrets.token_hex(16)
     user = User(username=prefix, password_hash=hash_password(password), status='active', must_change_password=False)
@@ -77,7 +80,7 @@ async def preview(actor,path,payload,operation):
 async def test_outing_previews(minute_sample):
     s=minute_sample
     await s.approved()
-    async with attendance_reader(s) as actor:
+    async with configured_reader(s) as actor:
         await preview(actor,'/api/v1/attendance/settings/public-outing-preview',s.preview_body,'outing_preview')
         base='/api/v1/attendance/public-outing-rule-versions'
         body={k:v for k,v in s.mbody.items() if k!='business_type'}
@@ -89,14 +92,15 @@ async def test_outing_previews(minute_sample):
 async def test_approved_business_trip_coverage(trip_sample):
     s=trip_sample
     await s.trip()
-    async with attendance_reader(s) as actor:
+    async with configured_reader(s) as actor:
         await preview(actor,'/api/v1/attendance/public-outing-rule-versions/trip-preview',s.tbody,'trip_preview')
 
 
 @pytest.mark.asyncio
 async def test_outing_cards_overlap(overlap_sample):
     s=overlap_sample
-    async with attendance_reader(s) as actor:
+    await s.ostart()
+    async with configured_reader(s) as actor:
         await preview(actor,'/api/v1/attendance/outing-execution/punch-overlap-preview',s.obody,'punch_overlap')
 
 
@@ -104,7 +108,7 @@ async def test_outing_cards_overlap(overlap_sample):
 async def test_leave_exempt_full_attendance(full):
     s=full
     await s.approved('leave',start_time='14:00',end_time='15:00',days='0.125')
-    async with attendance_reader(s) as actor:
+    async with configured_reader(s) as actor:
         values=await preview(actor,'/api/v1/attendance/exempt-review-versions/full-preview',s.full_body,'exempt_preview')
         assert values['complete'] and values['rows'][0]['candidate_minutes']==480
 
@@ -115,7 +119,7 @@ async def test_overtime_cap_three_previews(cap):
     saved=await force_save(s)
     payload={'source_id':s.cap_source.id,'period_id':s.cap_period.id,'employee_ids':[s.eid],
              'start_date':str(DAY),'end_date':str(DAY)}
-    async with attendance_reader(s) as actor:
+    async with configured_reader(s) as actor:
         await preview(actor,CAP_URL,payload,'overtime_cap_check')
         await preview(actor,FORCE+'/preview',payload,'overtime_cap_plan')
         await preview(actor,f"{FORCE}/{saved['id']}/preview",{},'overtime_cap_version')
@@ -152,3 +156,64 @@ async def test_role_validates_approval_template(flow_writer):
 async def test_role_validates_salary_scheme(payroll_writer):
     s=payroll_writer
     await preview(s.payroll_worker,f'/api/v1/payroll/schemes/{s.payroll_scheme}/validate',{},'validate_salary_scheme')
+
+
+@pytest.mark.asyncio
+async def test_system_admin_creates_role_and_staff_accounts(sample):
+    s=sample
+    suffix=secrets.token_hex(6)
+    password=secrets.token_hex(16)
+    async with configured_reader(s,['system:rbac']) as actor:
+        response=await actor.post('/api/v1/rbac/roles',json={'code':'staff_'+suffix,'name':'演示员工',
+            'permission_codes':['employee:read'],'data_scope_type':'self'})
+        assert response.status_code==201,response.text
+        rid=response.json()['id']
+        record('create_portal_role',response,True)
+        response=await patch_role(actor,rid,{'name':'演示只读员工'})
+        assert response.status_code==200,response.text
+        record('rename_portal_role',response,True)
+        body=await role_body(actor,rid,{'permission_codes':['portal:access']})
+        response=await actor.post(f'/api/v1/rbac/roles/{rid}/permissions',json=body)
+        assert response.status_code==200,response.text
+        record('grant_role_permissions',response,True)
+        response=await post_account(actor,'/api/v1/rbac/users',{'username':'employee_'+suffix,
+            'password':password,'employee_id':s.people[0].id,'role_ids':[rid]})
+        assert response.status_code==201,response.text
+        uid=response.json()['id']
+        record('create_staff_account',response,True)
+        response=await patch_user(actor,uid,{'display_name':'演示员工本人','role_ids':[rid]})
+        assert response.status_code==200,response.text
+        record('save_staff_account',response,True)
+        response=await post_account(actor,'/api/v1/rbac/users/match-employees',{'password':password,'role_ids':[rid]})
+        assert response.status_code==200 and response.json()['created']>0,response.text
+        record('match_staff_accounts',response,True)
+        updated=(await actor.get('/api/v1/rbac/users',params={'user_id':uid})).json()['items'][0]
+        assert updated['display_name']=='演示员工本人' and updated['role_ids']==[rid]
+
+
+@pytest.mark.asyncio
+async def test_employee_changes_password_and_signs_in_again(accounts):
+    s=accounts
+    actor,login=await s.login()
+    assert login.status_code==200
+    company=await confirm_actor(actor)
+    response=await actor.post('/api/v1/auth/change-password',json={'old_password':s.password,'new_password':s.new})
+    assert response.status_code==200,response.text
+    actor,new_login=await s.login(pw=s.new)
+    assert new_login.status_code==200
+    assert await confirm_actor(actor)==company
+    record('employee_changes_password',response,company)
+
+
+@pytest.mark.asyncio
+async def test_punch_preview_and_import(browser_import_writer):
+    s=browser_import_writer
+    actor=s.bi_worker
+    role=await confirm_actor(actor)
+    previewed=await actor.post('/api/v1/attendance/import/precheck',json={'records':s.bi_records})
+    assert previewed.status_code==200 and previewed.json()['success_rows']>0,previewed.text
+    record('check_punch_import',previewed,role)
+    body={'client_batch_no':s.bi_batch,'source_system':s.bi_source,'mapping_version':'v1','records':s.bi_records}
+    saved=await actor.post('/api/v1/attendance/import/punches',json=body)
+    assert saved.status_code==200 and saved.json()['success_rows']==previewed.json()['success_rows'],saved.text
+    record('import_punch_records',saved,role)
