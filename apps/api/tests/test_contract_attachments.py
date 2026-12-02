@@ -134,3 +134,30 @@ async def test_hr_missing_any_full_permission_cannot_see_filename_or_bytes(docum
     async with s.factory() as db:
         assert not await db.scalar(select(ContractAttachmentDownload.id).join(ContractAttachment)
                                    .where(ContractAttachment.contract_id == s.cd_contracts[0]))
+
+
+
+@pytest.mark.asyncio
+async def test_hr_can_upload_large_scan_and_employee_downloads_same_bytes(documents):
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+
+    s = documents
+    # 2000 x 1000 RGB 的合成扫描图，保留未压缩像素，实际文件超过 5 MB。
+    pixels = (b'\0' + b'\xee\xed\xeb' * 2000) * 1000
+    scan = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 2000, 1000, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(pixels, level=0)) + chunk(b'IEND', b''))
+    assert 5 * 1024 ** 2 < len(scan) < 16 * 1024 ** 2
+    hr = await role_login(s, HR_PERMISSIONS, FULL)
+    url = f'/api/v1/hr/contracts/{s.cd_contracts[0]}/attachments'
+    saved = await hr.post(url, files={'file': ('大幅合成扫描件.png', scan, 'image/png')})
+    assert saved.status_code == 201, saved.text
+    too_large = await hr.post(url, files={'file': ('超过上限.png', b'x' * (16 * 1024 ** 2 + 1), 'image/png')})
+    assert too_large.status_code == 413
+    assert (await hr.get(url)).json()['items'] == [saved.json()]
+    employee = await role_login(s, ['portal:access'], {})
+    response = await employee.get(url.replace('/hr/', '/my/') + '/' + saved.json()['id'] + '/download')
+    assert response.status_code == 200 and response.content == scan

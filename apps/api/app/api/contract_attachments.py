@@ -20,8 +20,9 @@ from app.models.hr import Contract
 from app.models.system import Employee
 from app.services.employee_access import employee_access
 from app.services.field_visibility import field_mode
-from app.services.leave_proof_files import MAX_BYTES, identify
+from app.services.leave_proof_files import identify
 
+MAX_BYTES = 16 * 1024 * 1024
 PRIVATE = {'Cache-Control': 'private, no-store', 'Pragma': 'no-cache', 'X-Content-Type-Options': 'nosniff'}
 MISSING = '没有找到这份合同原件，或当前没有查看权限。'
 READ = 'employee:contract_attachment_read'
@@ -106,7 +107,7 @@ async def uploaded_file(request):
     body = bytearray()
     async for chunk in request.stream():
         if len(body) + len(chunk) > MAX_BYTES + 16 * 1024:
-            raise ApiError('CONTRACT_FILE_TOO_LARGE', '每份合同原件最大 5 MB。', 413)
+            raise ApiError('CONTRACT_FILE_TOO_LARGE', '当前每份合同原件最大 16 MB。', 413)
         body.extend(chunk)
 
     async def receive():
@@ -119,7 +120,7 @@ async def uploaded_file(request):
             file = form['file']
             content = await file.read(MAX_BYTES + 1)
             if len(content) > MAX_BYTES:
-                raise ApiError('CONTRACT_FILE_TOO_LARGE', '每份合同原件最大 5 MB。', 413)
+                raise ApiError('CONTRACT_FILE_TOO_LARGE', '当前每份合同原件最大 16 MB。', 413)
             media = identify(file.filename, content)
             return file.filename, content, media
     except ValueError as exc:
