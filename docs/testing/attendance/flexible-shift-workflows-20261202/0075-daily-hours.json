@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "INDEPENDENT_DAILY_TABLE_CHINESE_DURATION",
+  "revision": "05346ca8b436746e3fac563ce418a6552459c7ab",
+  "builder_image": "sha256:a3de38196d5eb8240fca2f2cec63e4bed026a9ac8e6d8c30b22d0d1b1feee95f",
+  "extra_read_only_test_files": 1,
+  "previous_manifest_unchanged": true,
+  "test_sha256": "b3ce0b1a3856846e70f02fffea50473dae499e31d6540c66a693e67e2e70aba2",
+  "original_manifest_sha256": "3ee3ce7003a3b4c18db48c9e61adface08038431d452f1c2f97b237fada93767",
+  "log_sha256": "0172d6851e290ad905051226a60842b973db08b0ded36387204c7c669971694c",
+  "passed": 1,
+  "actual_text": [
+    "8 小时",
+    "7 小时 30 分",
+    "迟到30 分",
+    "早退30 分"
+  ]
+}
