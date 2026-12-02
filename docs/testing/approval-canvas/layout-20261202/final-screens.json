@@ -1,0 +1,86 @@
+{
+  "status": "PASS",
+  "real_compiled_workflow_page": true,
+  "synthetic_only": true,
+  "one_end": true,
+  "branch_geometry": {
+    "lanes": [
+      {
+        "x": 486,
+        "y": 446.25,
+        "w": 264,
+        "h": 433.5,
+        "b": 879.75
+      },
+      {
+        "x": 750,
+        "y": 446.25,
+        "w": 264,
+        "h": 433.5,
+        "b": 879.75
+      }
+    ],
+    "join": {
+      "x": 632,
+      "y": 921.75,
+      "w": 236,
+      "h": 102.25,
+      "b": 1024
+    },
+    "end": {
+      "x": 632,
+      "y": 1066,
+      "w": 236,
+      "h": 77.75,
+      "b": 1143.75
+    },
+    "view": {
+      "x": 21,
+      "y": 221,
+      "w": 1458,
+      "h": 1151,
+      "b": 1372
+    },
+    "source": {
+      "x": 632,
+      "y": 328,
+      "w": 236,
+      "h": 102.25,
+      "b": 430.25
+    },
+    "nodes": 1
+  },
+  "mobile_scroll": {
+    "w": 402,
+    "sw": 588,
+    "h": 616,
+    "sh": 971,
+    "scrollTop": 40,
+    "scrollLeft": 50
+  },
+  "mobile_panel": {
+    "position": "fixed",
+    "x": 0,
+    "y": 270,
+    "width": 420,
+    "bottom": 900,
+    "field": true
+  },
+  "chromium": "Chromium 158.0.8127.36 Alpine Linux",
+  "source_revision": "cf9880566514cbde40a4b6018403c6ca509babdd",
+  "tested_assets_identical": true,
+  "runtime_image": "sha256:38e3dc9a558007e89f2148e3ed8658dccd2f94a4641148a76f76e287ea2ade24",
+  "screenshots": {
+    "canvas-full.png": {
+      "width": 1460,
+      "height": 1200,
+      "sha256": "0689476bba033ecd654b7210cfacd18391babf5b317eb7b70541b218c1396e50"
+    },
+    "canvas-sidebar.png": {
+      "width": 420,
+      "height": 900,
+      "sha256": "4f9a907aca329889c27e2c588c8d954ca7123fb21e7a3a95fdf374780503448e"
+    }
+  },
+  "mobile_viewport_capture": true
+}
