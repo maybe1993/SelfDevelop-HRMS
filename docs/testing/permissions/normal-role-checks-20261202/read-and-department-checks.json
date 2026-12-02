@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "NORMAL_ROLE_DEPARTMENT_AND_READS",
+  "image": "sha256:cc477938f9591faeebf0a069492e260bc4a3863cd1825f02b427158e82577fed",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    72,
+    72
+  ],
+  "files": [
+    "test_org_hr_authorized_department_moves.py",
+    "test_rbac_read_real_role_matrix.py",
+    "test_read_role_scope_matrix.py",
+    "test_financial_read_real_role_matrix.py",
+    "test_contract_directory_read_real_role.py",
+    "test_attendance_core_read_roles.py",
+    "test_attendance_setting_read_roles.py",
+    "test_attendance_catalog_warning_read_roles.py",
+    "test_attendance_named_read_roles.py",
+    "test_nonpayroll_summary_access.py"
+  ],
+  "source_files": 891,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "eecd4e262d6616b098d9a6f6d82367e82b0a8847",
+  "log_sha256": "65626e45b2fffa18db8ac809d3a7d003c6613351d5e05a92d18e834ad327b02b",
+  "exit": 0
+}
