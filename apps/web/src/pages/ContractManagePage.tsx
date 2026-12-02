@@ -1,3 +1,4 @@
+import { ContractReminders } from '../components/ContractReminders'
 import { ContractHistory } from '../components/ContractHistory'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
@@ -230,6 +231,7 @@ function ContractManageContent() {
   return (
     <div style={{ padding: 24 }}>
       <PageHeader title="人事合同管理" description="劳动合同初签/续签、实习/兼职/劳务/保密/竞业等协议的台账与到期预警。" />
+      <ContractReminders />
       {error != null && <ErrorState error={error} onRetry={() => void load()} />}
       {error == null && (
         <>

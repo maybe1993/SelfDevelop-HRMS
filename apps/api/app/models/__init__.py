@@ -98,3 +98,4 @@ from .insurance_change import InsuranceMonthlyChange, InsuranceMonthlyComponent
 from .comp_credit import OvertimeLeaveCredit
 from .leave_proof import LeaveProof, LeaveProofDownload
 from app.models.payroll_attendance_period import PayrollAttendancePeriod
+from .contract_reminder import ContractReminder, ContractReminderEvent, ContractReminderSetting
