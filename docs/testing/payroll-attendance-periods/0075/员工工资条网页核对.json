@@ -1,0 +1,35 @@
+{
+  "status": "PASS",
+  "revision": "e003732c932a0513c1f7290217beb1be3067f6f8",
+  "scope": "EMPLOYEE_PAYSLIP_VIEW_AND_ACKNOWLEDGE_SEPARATELY",
+  "prior_builder": "sha256:a3de38196d5eb8240fca2f2cec63e4bed026a9ac8e6d8c30b22d0d1b1feee95f",
+  "changed_from_05346ca8": [
+    "apps/web/src/pages/PortalPage.tsx",
+    "apps/web/src/test/my-piecework.test.tsx"
+  ],
+  "tests_exit": 0,
+  "tests": {
+    "src/test/attendance-records-pagination.test.tsx": 29,
+    "src/test/shift-import-permission.test.tsx": 23,
+    "src/test/annual-salary-review.test.tsx": 15,
+    "src/test/my-piecework.test.tsx": 4
+  },
+  "unhandled_errors": false,
+  "built_files_equal": true,
+  "public_assets": {
+    "index.html": "b8263c2134c2e615f316e6786e958678d9bad750e8f213d07cf7fc94454d3646",
+    "assets/antd-6QbPy4I4.js": "7c831f0a1b6e2119b613de8ab4f776ebfd1d789d7951927e1684047d2906be14",
+    "assets/index-D9ov42ta.css": "901c654fd449d897ba4ce91b32bb8d14bc01faed1340b1d7bc727b6ed73d0e4d",
+    "assets/index-DIyiSEdk.js": "5a654efaecf8a1e70b72c8e8258207203c0faae8f253e53fe53ad3d25ac92e71",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5"
+  },
+  "builder_image": "sha256:dd884e211b8089259ee0fc3e97f3d97eeb9ee1b5e639c3bccb0f161fa8413798",
+  "runtime_image": "sha256:461191a4a2968b9e6314dee37beabd9b2cea99eb5f9804788189aece71f1d37b",
+  "runtime_tag": "hrms-web:portal-receipt-e003732c-web-r1",
+  "verified_source_files": 243,
+  "checked_before_and_after": true,
+  "source_manifest_sha256": "d87b6c25c0e8c063f77e978365bd8df634c9d6cd3d9678f898c16e24c8c56aeb",
+  "test_log_sha256": "c3480ac425c0004e7cae19f37160e8377de21816fe83ca27299c90bcd6881985",
+  "formal_changed": false,
+  "independent_site_changed": false
+}
