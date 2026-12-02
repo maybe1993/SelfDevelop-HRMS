@@ -73,3 +73,13 @@ it('旧配置即使把调薪金额标成可编辑，办理人仍只能补充说�
   fireEvent.click(submit)
   await waitFor(()=>expect(act).toHaveBeenCalledWith(3,{action:'approve',comment:undefined,field_updates:{note:'已核对申请依据'}}))
 })
+
+it('只能确认已交证明的人员可办理必填项，页面不提供原件', async () => {
+  render(<App><ApprovalTaskActions item={{...item,proof_submitted:true,proof:null,
+    field_access:{proof_id:{mode:'readonly',required:true}}}} saved={vi.fn()}/></App>)
+  fireEvent.click(screen.getByRole('button',{name:'填写资料'}))
+  const dialog=within(await screen.findByRole('dialog'))
+  expect(dialog.getByText('已提交')).toBeVisible()
+  expect(dialog.queryByRole('button',{name:/下载/})).not.toBeInTheDocument()
+  expect(dialog.getByRole('button',{name:'提交填写'})).toBeEnabled()
+})

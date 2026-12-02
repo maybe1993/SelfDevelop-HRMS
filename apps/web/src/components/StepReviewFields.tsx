@@ -2,13 +2,13 @@ import { Alert, Form, Input, Tag } from 'antd'
 import type { TodoItem } from '../api/portal'
 import { ApprovalFieldValue, approvalFieldLabel } from './ApprovalContent'
 
-type Fields = Pick<TodoItem, 'field_access' | 'form' | 'proof'>
+type Fields = Pick<TodoItem, 'field_access' | 'form' | 'proof' | 'proof_submitted'>
 
 export function missingStepField(item: Fields, note: string) {
   return Object.entries(item.field_access ?? {}).find(([key, rule]) => {
     if (!rule.required || rule.mode === 'hidden') return false
     const value = key === 'note' && rule.mode === 'editable' ? note :
-      key === 'proof_id' ? item.proof : item.form[key]
+      key === 'proof_id' ? (item.proof_submitted || item.proof || null) : item.form[key]
     return value == null || (typeof value === 'string' && !value.trim())
   })?.[0]
 }
@@ -25,7 +25,7 @@ export function StepReviewFields({item, note, onNote}: {item: Fields; note: stri
         </Form.Item>
       </div>
       return <Form.Item key={key} label={<>{approvalFieldLabel(key,index)} <Tag>只读</Tag></>} required={rule.required}>
-        {key === 'proof_id' ? <span>{item.proof ? '已上传' : '待核对证明'}</span> :
+        {key === 'proof_id' ? <span>{item.proof ? '已提交，可在申请详情查看原件' : item.proof_submitted ? '已提交' : '待核对证明'}</span> :
           <ApprovalFieldValue field={key} value={item.form[key]}/>}
       </Form.Item>
     })}

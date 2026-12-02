@@ -8,7 +8,7 @@ export const handlingActions = {
 } as const
 export type HandlingAction = keyof typeof handlingActions
 export const needsAssignee = (action: HandlingAction) => ['transfer', 'add_before', 'add_after'].includes(action)
-export interface HandlingTask extends Partial<Pick<TodoItem, 'form' | 'field_access' | 'step_notes' | 'proof'>> {
+export interface HandlingTask extends Partial<Pick<TodoItem, 'form' | 'field_access' | 'step_notes' | 'proof' | 'proof_submitted'>> {
   id: number; node_key: string; name: string; assignee_id: number | null; assignee_name?: string | null
   allowed_actions?: HandlingAction[]
 }
