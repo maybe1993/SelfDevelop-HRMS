@@ -1,5 +1,5 @@
 import { App } from 'antd'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import PortalPage from '../pages/PortalPage'
 import { api, type CurrentUser } from '../api/client'
@@ -86,4 +86,19 @@ it('旧申请类型碰到对象自带属性时仍显示可读说明，不渲染�
  await open();await screen.findByText('待核对的申请')
  expect(screen.getByText('其他申请',{selector:'.ant-table-cell'})).toBeInTheDocument()
  expect(screen.queryByText('constructor')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+})
+
+it.each(['contract', 'salary_adjust'])('旧%s只保留详情和办理记录，现行申请可重提', async business_type => {
+ const message='原申请缺少可核对的资料，请另发新申请。'
+ const base={business_type,status:'rejected',submitted_at:null}
+ vi.mocked(portalApi.myRequestsPage).mockResolvedValueOnce({total:2,page:1,page_size:50,items:[
+  {...base,instance_id:71,title:'旧申请',can_resubmit:false,resubmit_message:message},
+  {...base,instance_id:72,title:'现行申请',can_resubmit:true}]})
+ await open()
+ const old=within((await screen.findByText('旧申请')).closest('tr')!)
+ expect(old.getByText(message)).toBeVisible()
+ expect(old.getByRole('button',{name:'办理记录'})).toBeVisible()
+ expect(old.queryByRole('button',{name:'重新提交'})).not.toBeInTheDocument()
+ const current=within(screen.getByText('现行申请').closest('tr')!)
+ expect(current.getByRole('button',{name:'重新提交'})).toBeVisible()
 })

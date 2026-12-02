@@ -588,7 +588,8 @@ function PortalContent() {
           {r.business_type !== 'si_change' && r.status === 'pending' && (
             <Button size="small" type="link" danger onClick={() => withdrawReq(r)}>撤回</Button>
           )}
-          {!['si_change', 'compensatory'].includes(r.business_type) && r.status === 'rejected' && (
+          {r.status === 'rejected' && r.resubmit_message && <Text type="secondary">{r.resubmit_message}</Text>}
+          {r.status === 'rejected' && r.can_resubmit === true && (
             <Button size="small" type="link" onClick={() => resubmitReq(r)}>{r.business_type === 'overtime' ? '修改时段后重提' : '重新提交'}</Button>
           )}
         </Space>

@@ -66,7 +66,7 @@ it('本人从我的申请查看已办理的新年薪与生效日期', async () =
   expect(screen.queryByText('42')).not.toBeInTheDocument()
 })
 it('驳回重提时重新读取当前方案，不沿用旧金额和旧版本', async () => {
-  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...data, status: 'rejected' })
+  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...data, status: 'rejected', can_resubmit: true })
   vi.spyOn(portalApi, 'salaryAdjustmentBasis').mockResolvedValue({ effective_date: day, salary_kind: 'monthly', expected_salary_version: v })
   show(<SalaryAdjustmentResult id={51} edit close={() => {}} saved={() => {}} />)
   expect(await screen.findByLabelText('调整后月薪（元）')).toHaveValue(''); fill('调整后月薪（元）', '8800')
@@ -78,4 +78,15 @@ it('审批显示工资类别并遵守服务器返回的金额隐藏状态', () =
     can_act: false, content_hidden: true, form: { salary_kind: 'annual', expected_salary_version: v, new_amount: '***' } }
   show(<ApprovalContent item={item} />); expect(screen.getByText('年薪')).toBeInTheDocument(); expect(screen.getByText('***')).toBeInTheDocument()
   expect(screen.queryByText(v)).not.toBeInTheDocument()
+})
+
+it('旧调薪即使从重提链接打开也只显示原详情', async () => {
+  const message='原申请资料需要核对，请另发新申请。'
+  vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...data, status:'rejected', can_resubmit:false, resubmit_message:message,
+    form:{note:'历史申请填写的说明'} })
+  show(<SalaryAdjustmentResult id={51} edit close={vi.fn()} saved={vi.fn()} />)
+  expect(await screen.findByText(message)).toBeVisible()
+  expect(screen.getByText(/历史申请填写的说明/)).toBeVisible()
+  expect(screen.queryByRole('button', {name:'重新提交调薪申请'})).not.toBeInTheDocument()
+  expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
 })

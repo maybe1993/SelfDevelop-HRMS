@@ -99,6 +99,21 @@ async def read_request(s, iid):
     return response.json()
 
 
+async def check_resubmit_views(s, iid, *, allowed):
+    flat = await s.tf_worker.get('/api/v1/my/requests')
+    paged = await s.tf_worker.get('/api/v1/my/requests/page')
+    assert flat.status_code == paged.status_code == 200
+    detail = await read_request(s, iid)
+    assert detail['status'] == 'rejected' and detail['can_resubmit'] is allowed
+    for items in (flat.json(), paged.json()['items']):
+        row, = [item for item in items if item['instance_id'] == iid]
+        assert row['can_resubmit'] is allowed and row.get('resubmit_message') == detail.get('resubmit_message')
+    if not allowed:
+        response = await s.tf_worker.post(f'/api/v1/my/requests/{iid}/resubmit', json={})
+        assert response.status_code == 409 and detail['resubmit_message'] in response.text
+        assert (await read_request(s, iid))['form'] == detail['form']
+
+
 async def assigned_node(s, iid):
     response = await s.tf_reviewer.get('/api/v1/my/todo')
     assert response.status_code == 200
@@ -282,6 +297,9 @@ async def test_legacy_free_text_contract_request_stays_readable_and_leaves_contr
         node = await assigned_node(s, iid)
         assert (await handle(s, node)).status_code == 409
     assert (await read_request(s, iid))['status'] == 'pending'
+    if not private_remark:
+        assert (await handle(s, node, 'reject')).status_code == 200
+        await check_resubmit_views(s, iid, allowed=False)
     same(await stored_contracts(s), before)
 
 

@@ -573,7 +573,7 @@ async def _request_items(db, emp, rows):
             PunchRecord.source_system == 'makeup_approval',
             PunchRecord.makeup_revocation.is_not(None)))).scalars())
     return [{
-        "instance_id": r.id, "business_type": r.business_type,
+        **resubmission_options(r), "instance_id": r.id, "business_type": r.business_type,
         "title": (r.form_snapshot or {}).get("title", ""),
         "leave_days": (r.form_snapshot or {}).get('days') if r.business_type == 'leave' and (r.form_snapshot or {}).get('_leave_charge') else None,
         **({"makeup_applied": bool((r.form_snapshot or {}).get('_makeup_result'))} if r.business_type == 'makeup' else {}),
@@ -647,7 +647,7 @@ async def my_request_detail(
         leave_view['require_proof'] = bool(await db.scalar(select(LeaveType.require_proof).where(
             LeaveType.key == (inst.form_snapshot or {}).get('leave_type'))))
     return {
-        **leave_view, "instance_id": inst.id, "business_type": inst.business_type,
+        **leave_view, **resubmission_options(inst), "instance_id": inst.id, "business_type": inst.business_type,
         **({'salary_adjust_effect': salary_adjust_effect} if inst.business_type == 'salary_adjust' else {}),
         **({'contract_effect': contract_effect} if inst.business_type == 'contract' else {}),
         **({'personnel_effect': personnel_effect} if inst.business_type in ('regular', 'transfer', 'resign') else {}),
@@ -746,6 +746,19 @@ def allows_applicant_correction(inst):
         from app.services.contract_approval import verified_proof
         return bool(verified_proof(inst.id, inst.form_snapshot))
     return inst.business_type in SCHEMAS and inst.business_type != 'compensatory'
+
+
+def resubmission_options(inst):
+    if inst.status != 'rejected':
+        return {'can_resubmit':False}
+    if allows_applicant_correction(inst):
+        return {'can_resubmit':True}
+    reasons = {
+        'contract':'这份旧申请没有可核对的原合同条款。如需办理，请发起新的合同申请。',
+        'salary_adjust':'这份旧申请没有可核对的原工资标准。如需调薪，请发起新的调薪申请。',
+    }
+    reason = reasons.get(inst.business_type)
+    return {'can_resubmit':False, **({'resubmit_message':reason} if reason else {})}
 
 
 class ApproveAction(BaseModel):
@@ -1059,14 +1072,11 @@ async def resubmit_request(
     nodes = ((ver_def or {}).get("nodes")) or []
 
     saved = dict(inst.form_snapshot or {})
-    if inst.business_type == 'salary_adjust':
-        from app.services.salary_adjust_approval import LEGACY, verified_proof
-        if not verified_proof(inst.id, saved):
-            raise ApiError('SALARY_ADJUST_INVALID', LEGACY, status=409)
-    if inst.business_type == 'contract':
-        from app.services.contract_approval import LEGACY, verified_proof
-        if not verified_proof(inst.id, saved):
-            raise ApiError('CONTRACT_REQUEST_INVALID', LEGACY, status=409)
+    options = resubmission_options(inst)
+    if not options['can_resubmit']:
+        code = {'salary_adjust':'SALARY_ADJUST_INVALID', 'contract':'CONTRACT_REQUEST_INVALID'}.get(
+            inst.business_type, 'REQUEST_INVALID')
+        raise ApiError(code, options.get('resubmit_message', '这类旧申请只供查看，如需办理请另行申请。'), status=409)
     raw_metadata = saved.get('_request')
     if raw_metadata is not None and not isinstance(raw_metadata, dict):
         raise ApiError("REQUEST_OWNER_CONFLICT", "原申请处理信息异常，请联系管理员核对", status=409)
