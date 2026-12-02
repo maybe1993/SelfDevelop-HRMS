@@ -574,7 +574,7 @@ function FlowConfigContent() {
   const remove = async (t: TemplateItem) => {
     confirmations.confirm({
       title: `删除模板「${t.name}」？`,
-      content: '仅草稿可删除；已发布模板请停用。',
+      content: '删除后，这份草稿将无法继续编辑。',
       okText: '删除', okType: 'danger', cancelText: '取消',
       onOk: async () => {
         try {
@@ -591,26 +591,21 @@ function FlowConfigContent() {
   const columns: ColumnsType<TemplateItem> = [
     {
       title: '业务类型', dataIndex: 'business_type_label', width: 120, fixed: 'left',
-      render: (v: string, r) => (
-        <Space direction="vertical" size={0}>
-          <Text strong>{v}</Text>
-          <Text type="secondary" style={{ fontSize: 11 }}>{r.business_type}</Text>
-        </Space>
-      ),
+      render: (label: string) => <Text strong>{label}</Text>,
     },
     { title: '模板名称', dataIndex: 'name', width: 200 },
     {
       title: '状态', dataIndex: 'status', width: 100,
       render: (v: string) => {
-        const s = STATUS_TAG[v] ?? { text: v, color: 'default' }
+        const s = STATUS_TAG[v] ?? { text: '状态待核对', color: 'default' }
         return <Tag color={s.color}>{s.text}</Tag>
       },
     },
     {
       title: '生效版本', key: 'ver', width: 140,
       render: (_, r) =>
-        r.current_version
-          ? <Tag color="blue">v{r.current_version} · {r.node_count} 节点</Tag>
+        r.status === 'published' && r.current_version
+          ? <Tag color="blue">第 {r.current_version} 版 · {r.node_count} 个步骤</Tag>
           : <Text type="secondary">未发布</Text>,
     },
     {
@@ -624,7 +619,7 @@ function FlowConfigContent() {
           <RoleButton permission="flow:read" size="small" type="primary" icon={<EditOutlined />} onClick={() => setDesignId(r.id)}>
             {access.can() ? '设计' : '查看'}
           </RoleButton>
-          {r.status !== 'published' && (
+          {r.status === 'draft' && (
             <RoleButton size="small" danger onClick={() => void remove(r)}>删除</RoleButton>
           )}
         </Space>
@@ -636,7 +631,7 @@ function FlowConfigContent() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="审批流程配置"
-        description="为请假/加班/补卡/转正等 10 类业务配置可视化审批流。发布后员工发起申请即按流程流转。"
+        description="选择申请类型，在画布上安排由谁审批、先后顺序以及不同条件下的办理路线。"
         extra={
           <Space>
             <RoleButton permission="flow:read" icon={<ReloadOutlined />} onClick={load}>刷新</RoleButton>
@@ -655,6 +650,7 @@ function FlowConfigContent() {
           <Table
             rowKey="id"
             columns={columns}
+            scroll={{ x: 800 }}
             dataSource={rows}
             pagination={false}
             locale={{ emptyText: '还没有流程模板，请联系审批流程管理员配置。' }}
@@ -666,7 +662,7 @@ function FlowConfigContent() {
         title="新建流程模板"
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        width={460}
+        width="min(460px, 100vw)"
         destroyOnClose
         extra={<RoleButton type="primary" onClick={() => void submitCreate()}>创建</RoleButton>}
       >
