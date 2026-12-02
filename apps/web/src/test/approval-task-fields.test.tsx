@@ -83,3 +83,14 @@ it('只能确认已交证明的人员可办理必填项，页面不提供原件'
   expect(dialog.queryByRole('button',{name:/下载/})).not.toBeInTheDocument()
   expect(dialog.getByRole('button',{name:'提交填写'})).toBeEnabled()
 })
+
+it('或签可以只投不同意票，也能将填错的整份申请驳回给提交人', async () => {
+  const act = vi.spyOn(portalApi, 'actTodo').mockResolvedValue({message:'已记录'} as never)
+  const row: TodoItem = {...item, node_type:'approval', need_all_or:'any', group_pending:2, reject_strategy:'to_applicant'}
+  render(<App><ApprovalTaskActions item={row} saved={vi.fn()}/></App>)
+  expect(screen.getByRole('button', {name:'驳回给提交人'})).toBeVisible()
+  fireEvent.click(screen.getByRole('button', {name:'本步不同意'}))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', {name:'确认投票'}))
+  await waitFor(() => expect(act).toHaveBeenCalledWith(3, {action:'reject', comment:undefined}))
+})
