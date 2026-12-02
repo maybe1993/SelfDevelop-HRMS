@@ -335,3 +335,54 @@ async def test_two_reviewers_append_independent_notes_and_only_current_step_can_
         rows = list(await db.scalars(select(FlowActionLog).where(
             FlowActionLog.instance_id==iid, FlowActionLog.action=="step_note").order_by(FlowActionLog.id)))
         assert [(r.actor_id,r.form_snapshot["note"]) for r in rows] == [(s.tf_reviewer_id,"主管已核对"),(s.aid,"人事已核对")]
+
+
+@pytest.mark.asyncio
+async def test_locked_leave_after_resubmission_rolls_back_final_vote_and_note(completion):
+    from datetime import date
+    from app.models.attendance import LeaveRecord
+    from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
+    from app.models.approval import FlowActionLog
+
+    s = completion
+    balance = await quota(s)
+    employee_id = s.people[0].id
+    review = step("请假审批", s.actor)
+    review["field_access"] = {"note":{"mode":"editable", "required":False}}
+    submitted, _ = await s.create(nodes=[review, {"id":"end","type":"end"}])
+    assert submitted.status_code == 201, submitted.text
+    iid = submitted.json()["instance_id"]
+    async def current():
+        return next(r for r in (await s.client.get("/api/v1/my/todo")).json() if r["instance_id"] == iid)
+    first = await current()
+    ret = await s.client.post(f"/api/v1/my/todo/{first['node_id']}/act",
+        json={"action":"reject_to_applicant", "comment":"请调整时间"})
+    assert ret.status_code == 200 and ret.json()["status"] == "rejected"
+    day = date(2026,11,3)
+    period = AttendanceLock(name="请假更正核对", start_date=day, end_date=day,
+        employee_ids=[employee_id], created_by=s.actor, reason="已核对")
+    s.db.add(period)
+    await s.db.flush()
+    period_id = period.id
+    s.db.add(AttendanceLockEvent(lock_id=period_id, action="locked", actor_id=s.actor, reason="已核对"))
+    await s.db.commit()
+    res = await s.client.post(f"/api/v1/my/requests/{iid}/resubmit",
+        json={"detail":{"start_date":day.isoformat(), "end_date":day.isoformat()}})
+    assert res.status_code == 200 and res.json()["status"] == "pending", res.text
+    task = await current()
+    path = f"{BASE}/{iid}/tasks/{task['node_id']}/act"
+    body = {"action":"approve","reason":"核对时段", "field_updates":{"note":"审批人补充说明"}}
+    denied = await s.client.post(path, json=body)
+    assert denied.status_code == 409 and "锁定" in denied.text, denied.text
+    assert (await current())["node_id"] == task["node_id"]
+    assert await s.db.scalar(select(FlowActionLog.id).where(FlowActionLog.instance_id==iid,
+        FlowActionLog.action=="step_note")) is None
+    assert await s.db.scalar(select(LeaveRecord.id).where(LeaveRecord.approval_instance_id==iid)) is None
+    await s.db.refresh(balance)
+    assert (balance.used_days,balance.reserved_days) == (0,1)
+    s.db.add(AttendanceLockEvent(lock_id=period_id, action="unlocked", actor_id=s.actor, reason="核对后重新办理"))
+    await s.db.commit()
+    accepted = await s.client.post(path, json=body)
+    assert accepted.status_code == 200 and accepted.json()["status"] == "approved", accepted.text
+    await s.db.refresh(balance)
+    assert (balance.used_days,balance.reserved_days) == (1,0)
