@@ -1,0 +1,302 @@
+{
+  "status": "NEEDS_REVIEW",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "image": "sha256:f878423bcd747c7f270e199ddeca838ce139c43feb739c8c6fb6602e95402fd1",
+  "source_files": 912,
+  "sources_before_and_after_match": true,
+  "extra_test_sha256": "b8bdd562344cc13a0fa302e50aa5c1ec69848df90ca1fcbe880c3e53fc232c8a",
+  "test_revision": "2feb13ea4662a855aee194e50ec2afcb3e3ba49f",
+  "modes": {
+    "development": {
+      "passed": 11,
+      "failed_cases": [
+        "tests/test_normal_role_previews.py::test_system_admin_creates_role_and_staff_accounts"
+      ],
+      "operations": [
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "login_configured_admin",
+          "path": "/api/v1/auth/login",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "outing_preview",
+          "path": "/api/v1/attendance/settings/public-outing-preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "outing_version_preview",
+          "path": "/api/v1/attendance/public-outing-rule-versions/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "outing_statistical_minutes",
+          "path": "/api/v1/attendance/public-outing-rule-versions/minute-trial",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "logout_configured_admin",
+          "path": "/api/v1/auth/logout",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "login_configured_admin",
+          "path": "/api/v1/auth/login",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "trip_preview",
+          "path": "/api/v1/attendance/public-outing-rule-versions/trip-preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "logout_configured_admin",
+          "path": "/api/v1/auth/logout",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "login_configured_admin",
+          "path": "/api/v1/auth/login",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "punch_overlap",
+          "path": "/api/v1/attendance/outing-execution/punch-overlap-preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "logout_configured_admin",
+          "path": "/api/v1/auth/logout",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "login_configured_admin",
+          "path": "/api/v1/auth/login",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "exempt_preview",
+          "path": "/api/v1/attendance/exempt-review-versions/full-preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "logout_configured_admin",
+          "path": "/api/v1/auth/logout",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "login_configured_admin",
+          "path": "/api/v1/auth/login",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "overtime_cap_check",
+          "path": "/api/v1/attendance/settings/overtime-cap-preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "overtime_cap_plan",
+          "path": "/api/v1/attendance/settings/overtime-cap-versions/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "overtime_cap_version",
+          "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "logout_configured_admin",
+          "path": "/api/v1/auth/logout",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calendar_preview",
+          "path": "/api/v1/attendance/settings/calendar-restriction-versions/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_lock_preview",
+          "path": "/api/v1/attendance/settings/period-locks/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "day_rule_preview",
+          "path": "/api/v1/attendance/settings/day-policies/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "validate_template",
+          "path": "/api/v1/flow/templates/{template_id}/validate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "validate_salary_scheme",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/validate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "login_configured_admin",
+          "path": "/api/v1/auth/login",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_portal_role",
+          "path": "/api/v1/rbac/roles",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PATCH",
+          "operation": "rename_portal_role",
+          "path": "/api/v1/rbac/roles/{role_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "grant_role_permissions",
+          "path": "/api/v1/rbac/roles/{role_id}/permissions",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_staff_account",
+          "path": "/api/v1/rbac/users",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PATCH",
+          "operation": "save_staff_account",
+          "path": "/api/v1/rbac/users/{user_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "match_staff_accounts",
+          "path": "/api/v1/rbac/users/match-employees",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "logout_configured_admin",
+          "path": "/api/v1/auth/logout",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "employee_changes_password",
+          "path": "/api/v1/auth/change-password",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "check_punch_import",
+          "path": "/api/v1/attendance/import/precheck",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "import_punch_records",
+          "path": "/api/v1/attendance/import/punches",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    }
+  },
+  "exit": 1,
+  "full_suite": false,
+  "private_log_sha256": "c06dce9e4357f099d716642f90994c68cd3e985651a5ef9aa80ed7df44fe180a"
+}

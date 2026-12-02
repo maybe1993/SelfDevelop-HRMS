@@ -1,0 +1,314 @@
+{
+  "status": "PASS",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "image": "sha256:f878423bcd747c7f270e199ddeca838ce139c43feb739c8c6fb6602e95402fd1",
+  "source_files": 912,
+  "sources_before_and_after_match": true,
+  "extra_test_sha256": "cd5847a8eeb6caed1ca665c35fc398ab0b5667f7326cbf95c92f65b3c2dca788",
+  "test_revision": "a7a593a4599ef45bddc4b8b7a03c078aedac13c9",
+  "modes": {
+    "development": {
+      "passed": 10,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "urge",
+          "path": "/api/v1/my/requests/{instance_id}/urge",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "resubmit",
+          "path": "/api/v1/my/requests/{instance_id}/resubmit",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "self_enroll",
+          "path": "/api/v1/my/training/catalog/{plan_id}/self-enroll",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "exam_submit",
+          "path": "/api/v1/my/training/catalog/{plan_id}/exam/submit",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cancel_makeup",
+          "path": "/api/v1/attendance/punch-records/{record_id}/revoke-makeup",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cancel_overtime",
+          "path": "/api/v1/attendance/overtime-records/{record_id}/cancel",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cancel_outing",
+          "path": "/api/v1/attendance/public-outing-records/{record_id}/cancel",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_course",
+          "path": "/api/v1/training/courses",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_course",
+          "path": "/api/v1/training/courses/{course_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "publish_course",
+          "path": "/api/v1/training/courses/{course_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "edit_training_plan",
+          "path": "/api/v1/training/plans/{plan_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "enroll_employee",
+          "path": "/api/v1/training/plans/{plan_id}/enroll",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "record_training_result",
+          "path": "/api/v1/training/enrollments/{enrollment_id}/record",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_insurance_policy",
+          "path": "/api/v1/insurance/policies",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "preview_insurance_month",
+          "path": "/api/v1/insurance/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "close_insurance_enrollment",
+          "path": "/api/v1/insurance/enrollments/{enrollment_id}/close",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "lock_test_wages",
+          "path": "/api/v1/payroll/tasks/{task_id}/lock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "adjust_locked_wages",
+          "path": "/api/v1/payroll/details/{detail_id}/adjustments",
+          "regular_role": true,
+          "status": 201
+        }
+      ]
+    },
+    "production": {
+      "passed": 10,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "urge",
+          "path": "/api/v1/my/requests/{instance_id}/urge",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "resubmit",
+          "path": "/api/v1/my/requests/{instance_id}/resubmit",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "self_enroll",
+          "path": "/api/v1/my/training/catalog/{plan_id}/self-enroll",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": false,
+          "method": "POST",
+          "operation": "exam_submit",
+          "path": "/api/v1/my/training/catalog/{plan_id}/exam/submit",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cancel_makeup",
+          "path": "/api/v1/attendance/punch-records/{record_id}/revoke-makeup",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cancel_overtime",
+          "path": "/api/v1/attendance/overtime-records/{record_id}/cancel",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "cancel_outing",
+          "path": "/api/v1/attendance/public-outing-records/{record_id}/cancel",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_course",
+          "path": "/api/v1/training/courses",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_course",
+          "path": "/api/v1/training/courses/{course_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "publish_course",
+          "path": "/api/v1/training/courses/{course_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "edit_training_plan",
+          "path": "/api/v1/training/plans/{plan_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "enroll_employee",
+          "path": "/api/v1/training/plans/{plan_id}/enroll",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "record_training_result",
+          "path": "/api/v1/training/enrollments/{enrollment_id}/record",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_insurance_policy",
+          "path": "/api/v1/insurance/policies",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "preview_insurance_month",
+          "path": "/api/v1/insurance/preview",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "close_insurance_enrollment",
+          "path": "/api/v1/insurance/enrollments/{enrollment_id}/close",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "lock_test_wages",
+          "path": "/api/v1/payroll/tasks/{task_id}/lock",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "adjust_locked_wages",
+          "path": "/api/v1/payroll/details/{detail_id}/adjustments",
+          "regular_role": true,
+          "status": 201
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "913fec7e9d3e27f601bf48f9b2a0eff3b021a2b1e772727e5050e17680f0cd60"
+}

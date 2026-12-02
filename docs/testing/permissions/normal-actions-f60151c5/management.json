@@ -1,0 +1,1114 @@
+{
+  "status": "PASS",
+  "source_revision": "f60151c58d8aaf3b24d2ad6cab6ea519be8a2f6a",
+  "image": "sha256:f878423bcd747c7f270e199ddeca838ce139c43feb739c8c6fb6602e95402fd1",
+  "source_files": 912,
+  "sources_before_and_after_match": true,
+  "extra_test_sha256": "6330ff5ee0b96266814ebc505619378a1c221fb75e2378df835dbbbbe0cf704a",
+  "test_revision": "db997be34c74167d728716492a74eb8cf982d7d9",
+  "modes": {
+    "development": {
+      "passed": 68,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "department_create",
+          "path": "/api/v1/departments",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PATCH",
+          "operation": "department_update",
+          "path": "/api/v1/departments/{department_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "position_create",
+          "path": "/api/v1/hr/positions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "employee_create",
+          "path": "/api/v1/hr/employees",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "profile_update",
+          "path": "/api/v1/hr/employees/{employee_id}/profile",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "employee_transfer",
+          "path": "/api/v1/hr/employees/{employee_id}/lifecycle",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "contract_create",
+          "path": "/api/v1/hr/contracts",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "contract_renew",
+          "path": "/api/v1/hr/contracts/{contract_id}/renew",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "contract_terminate",
+          "path": "/api/v1/hr/contracts/{contract_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "course_archive",
+          "path": "/api/v1/training/courses/{course_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "course_delete",
+          "path": "/api/v1/training/courses/{course_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "plan_create",
+          "path": "/api/v1/training/plans",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "plan_publish",
+          "path": "/api/v1/training/plans/{plan_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "plan_cancel",
+          "path": "/api/v1/training/plans/{plan_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "plan_delete",
+          "path": "/api/v1/training/plans/{plan_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "question_create",
+          "path": "/api/v1/training/questions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "question_update",
+          "path": "/api/v1/training/questions/{question_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "question_disable",
+          "path": "/api/v1/training/questions/{question_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "paper_generate",
+          "path": "/api/v1/training/papers/generate",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "paper_manual",
+          "path": "/api/v1/training/papers/manual",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "paper_update",
+          "path": "/api/v1/training/papers/{paper_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "plan_paper_create",
+          "path": "/api/v1/training/plans/{plan_id}/paper",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "insurance_policy_update",
+          "path": "/api/v1/insurance/policies/{policy_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "insurance_rate_update",
+          "path": "/api/v1/insurance/policies/{policy_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "insurance_policy_delete",
+          "path": "/api/v1/insurance/policies/{policy_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "insurance_enrollment_create",
+          "path": "/api/v1/insurance/enrollments",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_punch",
+          "path": "/api/v1/attendance/settings/punch-methods",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_alert",
+          "path": "/api/v1/attendance/settings/alert-rules",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_alert",
+          "path": "/api/v1/attendance/settings/alert-rules/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_makeup",
+          "path": "/api/v1/attendance/settings/makeup-rules",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_period",
+          "path": "/api/v1/attendance/settings/periods",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_exempt",
+          "path": "/api/v1/attendance/settings/exempts",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_compliance",
+          "path": "/api/v1/attendance/settings/compliances",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_compliance",
+          "path": "/api/v1/attendance/settings/compliances/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_comprehensive",
+          "path": "/api/v1/attendance/settings/comprehensive-hours",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_comprehensive",
+          "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "enable_comprehensive",
+          "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/enable",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_outing",
+          "path": "/api/v1/attendance/settings/outing-rules",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_outing",
+          "path": "/api/v1/attendance/settings/outing-rules/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "scheme_create",
+          "path": "/api/v1/payroll/schemes",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "scheme_publish",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "scheme_unpublish",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/unpublish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "item_create",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/items",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "item_update",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "item_delete",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "issue_one",
+          "path": "/api/v1/payroll/details/{detail_id}/payslip",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "issue_batch",
+          "path": "/api/v1/payroll/tasks/{task_id}/issue-payslips",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "acknowledge",
+          "path": "/api/v1/payroll/my/payslips/{detail_id}/acknowledge",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calendar_create",
+          "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calendar_action",
+          "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "edit_create",
+          "path": "/api/v1/attendance/settings/edit-window-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "edit_action",
+          "path": "/api/v1/attendance/settings/edit-window-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "overlap_create",
+          "path": "/api/v1/attendance/settings/overlap-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "overlap_action",
+          "path": "/api/v1/attendance/settings/overlap-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "week_create",
+          "path": "/api/v1/attendance/settings/weekly-warning-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "week_action",
+          "path": "/api/v1/attendance/settings/weekly-warning-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_create",
+          "path": "/api/v1/attendance/settings/period-warning-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_action",
+          "path": "/api/v1/attendance/settings/period-warning-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "public_review_create",
+          "path": "/api/v1/attendance/public-outing-rule-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "exempt_review_create",
+          "path": "/api/v1/attendance/exempt-review-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "outing_create",
+          "path": "/api/v1/attendance/outing-execution",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "outing_action",
+          "path": "/api/v1/attendance/outing-execution/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "trip_create",
+          "path": "/api/v1/attendance/trip-execution",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "trip_action",
+          "path": "/api/v1/attendance/trip-execution/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "exempt_create",
+          "path": "/api/v1/attendance/exempt-execution",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "exempt_action",
+          "path": "/api/v1/attendance/exempt-execution/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "public_create",
+          "path": "/api/v1/attendance/public-attendance",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "public_action",
+          "path": "/api/v1/attendance/public-attendance/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    },
+    "production": {
+      "passed": 68,
+      "failed_cases": [],
+      "operations": [
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "department_create",
+          "path": "/api/v1/departments",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PATCH",
+          "operation": "department_update",
+          "path": "/api/v1/departments/{department_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "position_create",
+          "path": "/api/v1/hr/positions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "employee_create",
+          "path": "/api/v1/hr/employees",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "profile_update",
+          "path": "/api/v1/hr/employees/{employee_id}/profile",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "employee_transfer",
+          "path": "/api/v1/hr/employees/{employee_id}/lifecycle",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "contract_create",
+          "path": "/api/v1/hr/contracts",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "contract_renew",
+          "path": "/api/v1/hr/contracts/{contract_id}/renew",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "contract_terminate",
+          "path": "/api/v1/hr/contracts/{contract_id}/terminate",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "course_archive",
+          "path": "/api/v1/training/courses/{course_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "course_delete",
+          "path": "/api/v1/training/courses/{course_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "plan_create",
+          "path": "/api/v1/training/plans",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "plan_publish",
+          "path": "/api/v1/training/plans/{plan_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "plan_cancel",
+          "path": "/api/v1/training/plans/{plan_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "plan_delete",
+          "path": "/api/v1/training/plans/{plan_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "question_create",
+          "path": "/api/v1/training/questions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "question_update",
+          "path": "/api/v1/training/questions/{question_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "question_disable",
+          "path": "/api/v1/training/questions/{question_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "paper_generate",
+          "path": "/api/v1/training/papers/generate",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "paper_manual",
+          "path": "/api/v1/training/papers/manual",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "paper_update",
+          "path": "/api/v1/training/papers/{paper_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "plan_paper_create",
+          "path": "/api/v1/training/plans/{plan_id}/paper",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "insurance_policy_update",
+          "path": "/api/v1/insurance/policies/{policy_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "insurance_rate_update",
+          "path": "/api/v1/insurance/policies/{policy_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "insurance_policy_delete",
+          "path": "/api/v1/insurance/policies/{policy_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "insurance_enrollment_create",
+          "path": "/api/v1/insurance/enrollments",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_punch",
+          "path": "/api/v1/attendance/settings/punch-methods",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_alert",
+          "path": "/api/v1/attendance/settings/alert-rules",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_alert",
+          "path": "/api/v1/attendance/settings/alert-rules/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_makeup",
+          "path": "/api/v1/attendance/settings/makeup-rules",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_period",
+          "path": "/api/v1/attendance/settings/periods",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_exempt",
+          "path": "/api/v1/attendance/settings/exempts",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_compliance",
+          "path": "/api/v1/attendance/settings/compliances",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_compliance",
+          "path": "/api/v1/attendance/settings/compliances/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_comprehensive",
+          "path": "/api/v1/attendance/settings/comprehensive-hours",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_comprehensive",
+          "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "enable_comprehensive",
+          "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/enable",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "create_outing",
+          "path": "/api/v1/attendance/settings/outing-rules",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "update_outing",
+          "path": "/api/v1/attendance/settings/outing-rules/{rule_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "scheme_create",
+          "path": "/api/v1/payroll/schemes",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "scheme_publish",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/publish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "scheme_unpublish",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/unpublish",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "item_create",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/items",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "PUT",
+          "operation": "item_update",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "DELETE",
+          "operation": "item_delete",
+          "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "issue_one",
+          "path": "/api/v1/payroll/details/{detail_id}/payslip",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "issue_batch",
+          "path": "/api/v1/payroll/tasks/{task_id}/issue-payslips",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "acknowledge",
+          "path": "/api/v1/payroll/my/payslips/{detail_id}/acknowledge",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calendar_create",
+          "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "calendar_action",
+          "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "edit_create",
+          "path": "/api/v1/attendance/settings/edit-window-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "edit_action",
+          "path": "/api/v1/attendance/settings/edit-window-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "overlap_create",
+          "path": "/api/v1/attendance/settings/overlap-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "overlap_action",
+          "path": "/api/v1/attendance/settings/overlap-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "week_create",
+          "path": "/api/v1/attendance/settings/weekly-warning-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "week_action",
+          "path": "/api/v1/attendance/settings/weekly-warning-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_create",
+          "path": "/api/v1/attendance/settings/period-warning-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "period_action",
+          "path": "/api/v1/attendance/settings/period-warning-versions/{version_id}/action",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "public_review_create",
+          "path": "/api/v1/attendance/public-outing-rule-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "exempt_review_create",
+          "path": "/api/v1/attendance/exempt-review-versions",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "outing_create",
+          "path": "/api/v1/attendance/outing-execution",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "outing_action",
+          "path": "/api/v1/attendance/outing-execution/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "trip_create",
+          "path": "/api/v1/attendance/trip-execution",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "trip_action",
+          "path": "/api/v1/attendance/trip-execution/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "exempt_create",
+          "path": "/api/v1/attendance/exempt-execution",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "exempt_action",
+          "path": "/api/v1/attendance/exempt-execution/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "public_create",
+          "path": "/api/v1/attendance/public-attendance",
+          "regular_role": true,
+          "status": 201
+        },
+        {
+          "company_scope": true,
+          "method": "POST",
+          "operation": "public_action",
+          "path": "/api/v1/attendance/public-attendance/{version_id}/actions",
+          "regular_role": true,
+          "status": 200
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "721db548a1b0b721f8d54211fb4c7f9901023a24a0c9f303f5a9a5c6dad00fce"
+}
