@@ -132,8 +132,10 @@ async def test_corrupt_stored_display_policy_does_not_open_login(accounts):
 async def test_display_update_requires_original_policy_and_rejects_stale_form_without_other_changes(accounts):
     s=accounts;admin,r=await s.login(is_admin=True);assert r.status_code==200
     first={'payroll:view_amount':{'payroll':'visible'}}
-    missing=await patch_role(admin, s.rid, {'field_visibility':first})
-    assert missing.status_code==409
+    incomplete = await role_body(admin, s.rid, {'field_visibility': first})
+    del incomplete['expected_field_visibility']
+    missing = await admin.patch(f'/api/v1/rbac/roles/{s.rid}', json=incomplete)
+    assert missing.status_code == 409 and missing.json()['code'] == 'ROLE_DISPLAY_CHANGED'
     saved=await patch_role(admin, s.rid, {'field_visibility':first,'expected_field_visibility':{}})
     assert saved.status_code==200
     async with s.factory() as db:
