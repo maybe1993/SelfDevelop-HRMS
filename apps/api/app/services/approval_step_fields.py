@@ -23,7 +23,7 @@ def step_field_catalog(kind):
         if not label:
             continue
         # 请假天数按排班计算，证明原件的登记和查看使用专用入口。
-        editable = key != 'proof_id' and not (kind == 'leave' and (key == 'days' or key in LEAVE_PERIOD))
+        editable = key == 'note'
         result.append({'value': key, 'label': label, 'editable': editable})
     return result
 
@@ -58,7 +58,7 @@ def field_settings_errors(kind, definition):
                 if kind == 'leave' and key in LEAVE_PERIOD:
                     errors.append(f'{label}的请假时段由提交人填写。时段有误，请驳回给提交人修改后重新提交。')
                 else:
-                    errors.append(f'{label}的“{field["label"]}”由系统计算或由专门入口提供，只能查看。')
+                    errors.append(f'{label}的“{field["label"]}”只能查看。如有错误，请驳回给提交人修改。')
             if node['type'] == 'cc_or' and (mode == 'editable' or required):
                 errors.append(f'{label}是抄送步骤，收件人只能查看“{field["label"]}”。')
     return errors
@@ -106,6 +106,9 @@ def check_step_input(kind, node_definition, principal, form, changes):
     if not isinstance(changes, dict) or any(policy.get(k, {}).get('mode') != 'editable' for k in changes):
         raise ValueError('提交内容包含此步骤不能修改的字段，请刷新后核对。')
     merged = {**form, **changes}
+    if policy.get('note', {}).get('mode') == 'editable':
+        # 员工写的请假原因与本步骤要求填写的补充说明分别保留。
+        merged['note'] = changes.get('note')
     for key, rule in node_definition['field_access'].items():
         value = merged.get(key)
         if rule['required'] and (value is None or isinstance(value, str) and not value.strip()):

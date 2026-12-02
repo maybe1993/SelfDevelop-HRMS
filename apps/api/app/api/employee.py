@@ -661,7 +661,8 @@ async def my_request_detail(
         } for n in nodes],
         "timeline": [{
             "action": lg.action, "actor_id": lg.actor_id,
-            "comment": lg.comment, "at": lg.created_at.isoformat()
+            "comment": (lg.form_snapshot or {}).get('note') if lg.action == 'step_note' else lg.comment,
+            "at": lg.created_at.isoformat()
             if lg.created_at else None,
         } for lg in logs],
     }
