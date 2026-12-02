@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "scope": "APPLICANT_BUSINESS_CORRECTIONS",
+  "candidate": "demo-return-2669433f-api-r4",
+  "files": [
+    "test_approval_business_corrections.py"
+  ],
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    4,
+    4
+  ],
+  "source_files": 895,
+  "source_revision": "2669433fb6f8ab282ca2e7eb069ae16c47d91460",
+  "log_sha256": "f76acc57e804ab1b58dff5e5bb614151056320020846729b7b341b322fe6e16e",
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true
+}
