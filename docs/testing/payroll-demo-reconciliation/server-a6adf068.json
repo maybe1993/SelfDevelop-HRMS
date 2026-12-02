@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "candidate": "demo-wages-a6adf068-api",
+  "source_revision": "a6adf068c3b6f346a5fb1485d7a89436a48e8be5",
+  "tests_each_mode": [
+    7,
+    7
+  ],
+  "modes": [
+    "development",
+    "production"
+  ],
+  "image": "sha256:51618f88d65eebc5ae3fef75bd1250e9f3610142545dbe9f33958af1b3aac2c3",
+  "source_files": 915,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "log_sha256": "4bdce81efba005d5386fb62bb77ac64efb1e6d1dc9de08abf84ddea5ab3b4acd",
+  "cases": [
+    "hourly_pay",
+    "piecework_pay",
+    "hourly_plus_piecework",
+    "midmonth_salary_change",
+    "fixed_salary_departure_tail",
+    "prorated_departure_tail",
+    "annual_payout_with_advance"
+  ]
+}
