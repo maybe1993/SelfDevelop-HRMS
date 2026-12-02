@@ -96,7 +96,7 @@ it.each(['contract', 'salary_adjust'])('旧%s只保留详情和办理记录，�
   {...base,instance_id:72,title:'现行申请',can_resubmit:true}]})
  await open()
  const old=within((await screen.findByText('旧申请')).closest('tr')!)
- expect(old.getByText(message)).toBeVisible()
+ await waitFor(() => expect(old.getByText(message)).toBeVisible())
  expect(old.getByRole('button',{name:'办理记录'})).toBeVisible()
  expect(old.queryByRole('button',{name:'重新提交'})).not.toBeInTheDocument()
  const current=within(screen.getByText('现行申请').closest('tr')!)
