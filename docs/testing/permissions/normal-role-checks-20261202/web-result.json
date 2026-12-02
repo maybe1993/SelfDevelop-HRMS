@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "completed_files": {
+    "src/test/role-system.test.tsx": 33,
+    "src/test/department-create-scope.test.tsx": 4,
+    "src/test/role-form-current-account.test.tsx": 4,
+    "src/test/department-leader.test.tsx": 2
+  },
+  "total_tests": 43,
+  "builder_image": "sha256:3f3d99e317a806e027ac37eb41501aaaa94a89fbd3e4ef49c2e2ce7dcc0a6fef",
+  "runtime_image": "sha256:7dbc727f435b4173a13e8c28f5bbd198a364676b267ebc02a56a7c154401f61a",
+  "asset_count": 5,
+  "all_runtime_files_equal": true,
+  "source_files": 891,
+  "source_fingerprints_checked_before_and_after": true,
+  "test_overlay_sha256": "822921cad7ceadc8660de5c6871c63f80d4c5d2a4a5f494851412f9d3ce2cacc",
+  "test_revision": "6322b815",
+  "first_run": {
+    "passed": 42,
+    "failed": 1,
+    "exit": 1,
+    "log_sha256": "bcc6a74c73fb3bc79c2f643b630fedbdb5cb2723143a0aa11fe2e1c0cdec5839"
+  },
+  "second_run_log_sha256": "593a064309d75c9ce377b5c848116483284634aee14c3ef6398dbeb57612ee0c"
+}
