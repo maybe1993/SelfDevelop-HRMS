@@ -23,8 +23,11 @@ function fixture(allowed: HandlingAction[]) {
   vi.spyOn(handlingApi, 'detail').mockImplementation(async () => item)
   vi.spyOn(handlingApi, 'assignees').mockResolvedValue({ items: [{ id: 32, name: '可选审批人' }] })
   vi.spyOn(handlingApi, 'act').mockImplementation(async (_id, _node, body) => {
-    item = { ...item, status: 'approved', pending_nodes: [], timeline: [{
-      action: body.action, actor_name: '主管', comment: body.reason, node_name: '主管审批', at: '2026-12-02T04:02:00Z',
+    const delegated = needsAssignee(body.action)
+    const nextState = delegated ? 'pending' : body.action === 'approve' ? 'approved' : 'rejected'
+    const next = delegated ? [{ ...item.pending_nodes[0], id: 18, assignee_id: 32, assignee_name: '可选审批人' }] : []
+    item = { ...item, status: nextState, pending_nodes: next, timeline: [{
+      action: delegated ? body.action : 'admin_' + body.action, actor_name: '主管', comment: body.reason, node_name: '主管审批', at: '2026-12-02T04:02:00Z',
       ...(body.target_user_id ? { target_name: '可选审批人' } : {}),
     }] }
     return { instance_id: 12, status: item.status, message: '已办理申请' }
@@ -78,7 +81,10 @@ it.each(['reject', 'return', 'transfer', 'add_before', 'add_after'] as const)('%
   expect(handlingApi.act).toHaveBeenCalledWith(12, 8, {
     action, reason: '核对本步骤', ...(needsAssignee(action) ? { target_user_id: 32 } : {}),
   })
-  if (needsAssignee(action)) expect(screen.getByText('交给：可选审批人')).toBeVisible()
+  if (needsAssignee(action)) {
+    expect(screen.getByText('交给：可选审批人')).toBeVisible()
+    expect(screen.getByText('主管审批 · 可选审批人')).toBeVisible()
+  }
   else expect(handlingApi.assignees).not.toHaveBeenCalled()
 }, 120000)
 it('资料被隐藏且不允许办理时，详情仅显示允许查看的内容和记录', async () => {
