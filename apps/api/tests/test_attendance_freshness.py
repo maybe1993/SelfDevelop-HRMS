@@ -11,16 +11,20 @@ from app.models.attendance import DailyAttendance, ShiftSchedule, LeaveRecord, L
 from app.models.payroll import SalaryItem, PayrollDetail, PayrollTask, TaxLedger
 
 
+def add_zero_contribution_rates(db, policy_id):
+    # 这些用例仅检查考勤对工资的影响，六项缴费均明确设置为零。
+    from app.models.insurance import SiPolicyRate
+    for kind in ('pension','medical','unemployment','work_injury','maternity','housing'):
+        db.add(SiPolicyRate(policy_id=policy_id, kind=kind, employee_rate=0, employer_rate=0,
+                              base_floor=0, base_ceiling=30000))
+
+
 @pytest_asyncio.fixture
 async def basis(expanded):
     s=expanded; s.set_scope('company')
     eid=s.people[0].id; sid=s.scheme.id; shiftid=s.shift.id
     s.shift.break_start_minute=720; s.shift.break_end_minute=780
-    # 这些用例仅检查考勤对工资的影响，六项缴费均明确设置为零。
-    from app.models.insurance import SiPolicyRate
-    for kind in ('pension','medical','unemployment','work_injury','maternity','housing'):
-        s.db.add(SiPolicyRate(policy_id=s.policy.id, kind=kind, employee_rate=0, employer_rate=0,
-                              base_floor=0, base_ceiling=30000))
+    add_zero_contribution_rates(s.db, s.policy.id)
     oldid=s.leaves[0].id
     # 测试旧单由正常状态接口撤销，先产生一次明确的考勤变更。
     await s.db.commit()
@@ -171,6 +175,7 @@ async def concurrent_basis(concurrent_requests):
         db.add(SalaryItem(scheme_id=sid,code='BASE',name='考勤联动演示',formula='1000 - leave_minutes',item_type='income',calc_order=1))
         db.add(SalaryProfile(employee_id=eid,effective_from=date(2025,1,1),monthly_salary=10000,status='active'))
         policy=SiPolicy(code='basis-'+str(eid),name='隔离零比例政策',effective_from=date(2025,1,1));db.add(policy);await db.flush();pid=policy.id
+        add_zero_contribution_rates(db, pid)
         db.add(EmployeeInsurance(employee_id=eid,policy_id=pid,effective_from=date(2025,1,1),declared_base=10000,base_year=2026));await db.commit()
     r=await admin.post('/api/v1/attendance/calculate',json={'start_date':'2026-11-01','end_date':'2026-11-30','employee_ids':[eid]});assert r.status_code==200,r.text
     try:yield SimpleNamespace(original=s,employee=employee,admin=admin,eid=eid,sid=sid)
