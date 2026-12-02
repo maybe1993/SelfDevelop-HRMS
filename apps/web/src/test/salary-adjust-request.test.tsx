@@ -85,7 +85,8 @@ it('旧调薪即使从重提链接打开也只显示原详情', async () => {
   vi.spyOn(portalApi, 'requestDetail').mockResolvedValue({ ...data, status:'rejected', can_resubmit:false, resubmit_message:message,
     form:{note:'历史申请填写的说明'} })
   show(<SalaryAdjustmentResult id={51} edit close={vi.fn()} saved={vi.fn()} />)
-  expect(await screen.findByText(message)).toBeVisible()
+  const notice = await screen.findByText(message)
+  await waitFor(() => expect(notice).toBeVisible())
   expect(screen.getByText(/历史申请填写的说明/)).toBeVisible()
   expect(screen.queryByRole('button', {name:'重新提交调薪申请'})).not.toBeInTheDocument()
   expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
