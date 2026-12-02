@@ -22,7 +22,7 @@ async def leave_hits_previous_shift(db, leave, day, raw):
 
 async def for_schedule(db, schedule, *, proposed=None):
     """只为弹性班读取卡和已批准请假。补卡审核传入批准后的有效卡。"""
-    flexible = {key: raw for key, raw in schedule.items() if raw and raw.shift_kind == 'flexible'}
+    flexible = {key: raw for key, raw in schedule.items() if raw and raw.shift_kind == 'flexible' and raw.punch_required}
     resolved = {}
     if flexible:
         from app.api.attendance_schedule import load_approved_leave_intervals

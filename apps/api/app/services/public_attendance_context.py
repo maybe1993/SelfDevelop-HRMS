@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.models.attendance import (AttendanceShift, ShiftSchedule, PunchRecord, AttendanceImportBatch,
                                    AttendanceSpecial, LeaveRecord)
 from app.models.approval import FlowInstance, ApprovalBusinessEffect, PublicOutingApprovalEffect
-from app.services.attendance_inputs import SHIFT_FIELDS
+from app.services.attendance_inputs import shift_inputs
 from app.services.leave_work_minutes import LeaveInterval, leave_intervals_on_axis, work_intervals
 from app.services.public_outing_preview import verify_leave, rough
 from app.services.public_attendance_source import validated, on_axis
@@ -134,7 +134,7 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
                 raise ValueError(f'{day}{label}待核对：{exc}') from None
     sources_digest=digest(dict(
         schedules=[[s.employee_id,str(s.work_date),s.shift_id] for s in schedules],
-        shifts=[[getattr(s,f) for f in SHIFT_FIELDS] for s in shifts],
+        shifts=[list(shift_inputs(s).values()) for s in shifts],
         cards=[[row_values(r),bool(device)] for r,device in cards],
         leaves=[row_values(r) for r in leaves],specials=[row_values(r) for r in specials],
         instances=[row_values(r) for r in sorted(by_instance.values(),key=lambda r:r.id)],

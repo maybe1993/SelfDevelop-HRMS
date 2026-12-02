@@ -11,6 +11,13 @@ SHIFT_FIELDS = ('id','status','shift_kind','start_minute','end_minute','start_da
                 'late_tolerance_minutes','early_tolerance_minutes','flexible_minutes')
 
 
+def shift_inputs(row):
+    values = {field:getattr(row,field) for field in SHIFT_FIELDS}
+    if row.punch_required is False:
+        values['punch_required'] = False
+    return values
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
 
@@ -23,10 +30,7 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
     ).execution_options(populate_existing=True))).scalars().all()
     shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_(
         {s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
-    shift_map={s.id:{f:getattr(s,f) for f in SHIFT_FIELDS} for s in shifts}
-    for row in shifts:
-        if not row.punch_required:
-            shift_map[row.id]["punch_required"] = False
+    shift_map={s.id:shift_inputs(s) for s in shifts}
     schedule_map={(s.employee_id,s.work_date):s.shift_id for s in schedules}
     holidays=dict((await db.execute(select(HolidayCalendar.holiday_date,HolidayCalendar.kind).where(
         HolidayCalendar.holiday_date>=start,HolidayCalendar.holiday_date<=end))).all())

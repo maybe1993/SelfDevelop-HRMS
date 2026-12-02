@@ -2,16 +2,13 @@
 from app.services.overtime_intervals import subtract
 
 
-def pairs(shift, events):
+def pairs(events):
     # 相同方向、同一分钟重复上报，只计一次。在同一分钟交接时先下班再上班。
-    # 旧夜班卡可能使用钟表时间；与归属本排班日的凌晨卡统一到次日分钟。
-    start = next(s.start_minute for s in shift.segments if s.kind == 'work')
+    # 跨夜次日实际卡应带展开后的分钟，不猜测缺失的日期。
     ordered = set()
     for minute, side in events:
         if side not in ('punch_in', 'punch_out') or type(minute) is not int or not 0 <= minute <= 2880:
             raise ValueError('打卡方向或时间不完整，请先核对原卡')
-        if shift.is_cross_day and minute < start:
-            minute += 1440
         ordered.add((minute, side == 'punch_in'))
     spans = []
     arrival = None

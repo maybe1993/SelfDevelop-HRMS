@@ -214,9 +214,10 @@ def compute_attendance(
             if irregular_pairs is None:
                 events = [] if punch is None else [(v,k) for k,v in (
                     ('punch_in',punch.punch_in_minute),('punch_out',punch.punch_out_minute)) if v is not None]
-                irregular_pairs = pairs(shift, events)
+                irregular_pairs = pairs(events)
             spans, unpaired = irregular_pairs
-            paid = subtract(net_intervals(shift,spans),leave_intervals)
+            from app.services.public_attendance_intervals import intersect
+            paid = subtract(net_intervals(shift,spans),intersect(work_intervals(shift),leave_intervals))
             result.actual_minutes = sum(b-a for a,b in paid)
             result.missing_punch = unpaired and shift.work_minutes > leave_minutes
             if result.missing_punch:

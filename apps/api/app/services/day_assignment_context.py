@@ -39,7 +39,7 @@ async def load(db,ids,start,end,*,leave_map=None):
         from app.api.attendance_schedule import load_approved_leave_intervals
         leave_map = await load_approved_leave_intervals(db, a, b, ids)
 
-    from app.services.attendance_inputs import SHIFT_FIELDS
+    from app.services.attendance_inputs import shift_inputs
     result={}
     for emp in employees:
         day=start
@@ -53,7 +53,7 @@ async def load(db,ids,start,end,*,leave_map=None):
                 d=day+timedelta(days=delta);schedule=mapping.get((emp.id,d));shift=sm.get(schedule.shift_id) if schedule else None
                 punches[delta]=groups.get((emp.id,d),[])
                 neighbor.append([str(d),schedule.shift_id if schedule else None,
-                                 {f:getattr(shift,f) for f in SHIFT_FIELDS} if shift else None,
+                                 shift_inputs(shift) if shift else None,
                                  sorted(raw_cards.get((emp.id,d),[])) if 'punch' in chosen else []])
                 if 'punch' in chosen and (emp.id, d) in conflicts:
                     neighbor[-1].append(sorted([p.record_id, p.authenticated_device] for p in punches[delta]))

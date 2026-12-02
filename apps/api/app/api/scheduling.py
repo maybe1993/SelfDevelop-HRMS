@@ -557,7 +557,7 @@ async def recalculate(
                 shift_obj = replace(shift_obj, day_type=day_type)
             try:
                 from app.services.punch_selection import shift_for_cards
-                if shift_obj.flexible_minutes:
+                if shift_obj.flexible_minutes and shift_obj.punch_required:
                     shift_obj = shift_for_cards(day, shift_obj, rows, leave_map.get(emp.id, []))
                     if shift_obj.is_cross_day:
                         policies = (assignment_basis or {}).get('versions', [])

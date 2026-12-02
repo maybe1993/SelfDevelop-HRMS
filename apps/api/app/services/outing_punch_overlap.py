@@ -72,7 +72,7 @@ def checked_day(day, row, shift_row, cards, leaves, expected_outing):
     spans = [(start,end)]
     if shift.irregular:
         from app.services.irregular_attendance import pairs
-        spans, pending = pairs(shift, ((p.punch_minute,p.punch_type) for p in selected))
+        spans, pending = pairs(((p.punch_minute,p.punch_type) for p in selected))
         if pending:raise ValueError("有打卡尚未配对，请先核对后查看重叠时段")
     punch = intersect(spans, work)
     overlap = intersect(punch, outing)

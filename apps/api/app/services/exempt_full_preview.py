@@ -47,7 +47,7 @@ def candidate(day,shift,cards,leaves,policy):
         missing=bool(required) and (a is None or b is None)
         if shift.irregular:
             from app.services.irregular_attendance import pairs, net_intervals
-            spans,unpaired=pairs(shift,((r.punch_minute,r.punch_type) for r in selected))
+            spans,unpaired=pairs(((r.punch_minute,r.punch_type) for r in selected))
             punch=net_intervals(shift,spans)
             missing=bool(required) and unpaired
         elif a is not None and b is not None:
@@ -127,7 +127,7 @@ async def preview(db,version_id,expected_digest,day_version_id,expected_day_dige
                 value=candidate(day,shift,grouped.get((employee.id,day),[]),valid,version.attendance_policy)
             except (ValueError,TypeError,KeyError,AttributeError) as exc:issues.append(str(exc))
             rows.append(dict(employee_id=employee.id,date=str(day),issues=issues,leave_record_ids=source_ids,**(value if not issues else {'candidate_minutes':None,'full_attendance_candidate':None})))
-    from app.services.attendance_inputs import SHIFT_FIELDS
-    basis=dict(algorithm=ALGORITHM,version=version.digest,day=plan.digest,schedules=[[r.employee_id,str(r.work_date),r.shift_id] for r in schedules],shifts=[[getattr(r,f) for f in SHIFT_FIELDS] for r in sorted(shifts,key=lambda r:r.id)],leaves=[[r.id,r.employee_id,r.leave_type,r.status,str(r.start_date),str(r.end_date),r.start_minute,r.end_minute,str(r.leave_days),r.reason,r.approval_instance_id] for r in leaves],instances=[[r.id,r.form_snapshot,r.status,r.business_id,r.idempotency_key] for r in instances],effects=[[r.instance_id,r.leave_record_id,r.payload_hash,r.source_id] for r in sorted(effects,key=lambda r:r.instance_id)],cards=[[r.id,r.employee_id,str(r.work_date),r.punch_type,r.punch_minute,r.source_system,r.external_id,bool(device)] for r,device in cards],rows=rows)
+    from app.services.attendance_inputs import shift_inputs
+    basis=dict(algorithm=ALGORITHM,version=version.digest,day=plan.digest,schedules=[[r.employee_id,str(r.work_date),r.shift_id] for r in schedules],shifts=[list(shift_inputs(r).values()) for r in sorted(shifts,key=lambda r:r.id)],leaves=[[r.id,r.employee_id,r.leave_type,r.status,str(r.start_date),str(r.end_date),r.start_minute,r.end_minute,str(r.leave_days),r.reason,r.approval_instance_id] for r in leaves],instances=[[r.id,r.form_snapshot,r.status,r.business_id,r.idempotency_key] for r in instances],effects=[[r.instance_id,r.leave_record_id,r.payload_hash,r.source_id] for r in sorted(effects,key=lambda r:r.instance_id)],cards=[[r.id,r.employee_id,str(r.work_date),r.punch_type,r.punch_minute,r.source_system,r.external_id,bool(device)] for r,device in cards],rows=rows)
     complete=all(not r['issues'] for r in rows)
     return dict(algorithm=ALGORITHM,message=MESSAGE,version_id=version.id,version_digest=version.digest,day_version_id=plan.id,basis_digest=digest(basis),generated_at=datetime.now(timezone.utc).isoformat(),complete=complete,rows=rows,total_candidate_minutes=sum(r['candidate_minutes'] for r in rows) if complete else None)

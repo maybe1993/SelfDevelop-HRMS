@@ -47,7 +47,7 @@ def calculate(spans, rows, shift, day_type, selection=None):
     actual = [(a,b)]
     if shift.irregular:
         from app.services.irregular_attendance import pairs
-        actual, _ = pairs(shift, ((r.punch_minute,r.punch_type) for r in rows))
+        actual, _ = pairs(((r.punch_minute,r.punch_type) for r in rows))
     intersections=merge((max(x,start),min(y,end)) for x,y in spans for start,end in actual)
     # 工作日的工作与休息都不能改算为加班；休息/节假日按批准与打卡交集。
     masks=[(s.start_minute,s.end_minute) for s in shift.segments] if day_type=='work' else []

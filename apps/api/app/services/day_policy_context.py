@@ -53,8 +53,8 @@ async def load(db,ids,start,end,ot_states):
     d=day+timedelta(days=delta);shift=mapping.get((emp.id,d));cards=groups.get((emp.id,d),[]);used_punches[delta]=cards
     raw=None
     if shift:
-     from app.services.attendance_inputs import SHIFT_FIELDS
-     raw={f:getattr(shift,f) for f in SHIFT_FIELDS}
+     from app.services.attendance_inputs import shift_inputs
+     raw=shift_inputs(shift)
     neighbor.append([str(d),raw,holidays.get(d),sorted([[p.punch_type,p.punch_minute,p.external_id] for p in cards])])
     if conflicting_sides(cards):neighbor[-1].append(sorted([p.record_id,p.source_system,p.authenticated_device] for p in cards))
     try:
@@ -137,7 +137,7 @@ def _calculate(context,day,day_type):
  accepted=merge(intervals)
  if shifts[0].irregular:
   from app.services.irregular_attendance import pairs
-  actual,_=pairs(shifts[0],((r.punch_minute,r.punch_type) for r in punches[0]))
+  actual,_=pairs(((r.punch_minute,r.punch_type) for r in punches[0]))
   accepted=merge((max(x,s),min(y,e)) for x,y in accepted for s,e in actual)
  if day_type=='work':accepted=subtract(accepted,spans[0])
  if any(min(y,d)>max(x,c) for x,y in accepted for delta in (-1,1) for c,d in spans[delta]):raise ValueError('审批加班延伸到相邻班次，本次先暂停处理，请核对归属')

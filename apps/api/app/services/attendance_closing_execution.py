@@ -12,8 +12,11 @@ EXCLUDED = {'closing_result', 'closing_basis', 'created_at', 'updated_at'}
 
 
 def source_state(row):
-    return json.loads(json.dumps({c.name: getattr(row, c.name) for c in row.__table__.columns
-                                if c.name not in EXCLUDED}, default=str))
+    values = {c.name: getattr(row, c.name) for c in row.__table__.columns if c.name not in EXCLUDED}
+    # 升级前的已锁日报没有这个字段；只有实际采用新算法的记录才留存这份依据。
+    if values.get('normal_time_basis') is None:
+        values.pop('normal_time_basis', None)
+    return json.loads(json.dumps(values, default=str))
 
 
 def employee_context(person):

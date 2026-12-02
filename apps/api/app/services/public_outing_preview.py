@@ -15,7 +15,7 @@ from app.services.request_contract import RESERVED,normalize_detail,payload_hash
 from app.services.rule_versions import digest
 from app.services.actual_attendance_shifts import for_schedule
 from app.services.leave_work_minutes import work_intervals
-from app.services.attendance_inputs import SHIFT_FIELDS
+from app.services.attendance_inputs import shift_inputs
 from app.services.overtime_intervals import merge,subtract
 
 TRIP_MESSAGE='只读预览申报出差覆盖的工作段候选分钟，仅汇总本次选择的排班日期；未经取整或上下限处理，不是实际出勤或工资分钟，打卡要求、跨夜班及休息日计时未接入。'
@@ -182,7 +182,7 @@ async def evaluate(db,employees,start,end,version_id,expected_digest,source_id,*
     for eid,e in employees.items():
         detail=[rows[(eid,d)] for d in days];ready=all(v['status']=='ready' for v in detail)
         items.append(dict(employee_id=eid,employee_name=e.name,employee_no=e.employee_no,status='ready' if ready else 'needs_review',total_minutes=sum(v['candidate_minutes'] for v in detail) if ready else None,days=detail))
-    schedule_basis=[[r.employee_id,str(r.work_date),r.shift_id,{f:getattr(shifts[r.shift_id],f) for f in SHIFT_FIELDS} if r.shift_id in shifts else None] for r in schedules]
+    schedule_basis=[[r.employee_id,str(r.work_date),r.shift_id,shift_inputs(shifts[r.shift_id]) if r.shift_id in shifts else None] for r in schedules]
     token=digest(dict(plan=[plan.id,plan.version,plan.digest,str(plan.effective_from),str(plan.effective_to)],source=source_basis,employees=[[e.id,e.department_id,e.position_id,str(e.hire_date),e.status] for e in employees.values()],schedules=schedule_basis,holidays=sorted([[str(k),v] for k,v in holidays.items()]),calendars=[[r.id,r.digest,e.id,e.action,r.employee_ids,str(r.start_date),str(r.end_date)] for r,e in calendars],basis=basis,items=items))
     result=dict(preview_only=True,as_of=datetime.now(ZoneInfo('Asia/Shanghai')).isoformat(),input_digest=token,plan_name=plan.snapshot['name'],plan_version=plan.version,source_name=source.name,source_settings=source_basis,message=message,items=items)
     if coexist_keys:

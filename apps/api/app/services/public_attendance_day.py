@@ -86,7 +86,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
         if shift.irregular and punch_required[source.kind] and approved:
             from app.services.irregular_attendance import pairs, net_intervals
             picked, selection = select_cards(cards, (approved[0][0], approved[-1][1]))
-            spans, pending = pairs(shift, ((card.punch_minute,card.punch_type) for card in picked))
+            spans, pending = pairs(((card.punch_minute,card.punch_type) for card in picked))
             selected = [card.record_id for card in picked]
             accepted['intervals'] = intersect(approved, net_intervals(shift,spans))
             accepted['missing_punch'] = pending and bool(subtract(approved,accepted['intervals']))
@@ -110,7 +110,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
     if shift.irregular and shift.punch_required and not punch_exempt and work:
         from app.services.irregular_attendance import pairs, net_intervals
         chosen, selection = select_cards(cards, (work[0][0], work[-1][1]) if not required else (required[0][0],required[-1][1]))
-        spans, unpaired = pairs(shift, ((card.punch_minute,card.punch_type) for card in chosen))
+        spans, unpaired = pairs(((card.punch_minute,card.punch_type) for card in chosen))
         punch = net_intervals(shift, spans)
         outside = subtract(punch, work)
         selected = [card.record_id for card in chosen]
