@@ -139,8 +139,8 @@ async def apply_step_input(db, inst, node, principal, action, changes):
     step = frozen_step(version.definition if version else None, node.node_key)
     try:
         check_step_input(inst.business_type, step, principal, inst.form_snapshot or {}, changes)
+        if changes:
+            from app.services.approval_field_updates import apply_updates
+            await apply_updates(db, inst, node, principal, changes)
     except ValueError as exc:
         raise ApiError('APPROVAL_STEP_FIELDS', str(exc), status=422) from None
-    if changes:
-        from app.services.approval_field_updates import apply_updates
-        await apply_updates(db, inst, node, principal, changes)
