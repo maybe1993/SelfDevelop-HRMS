@@ -387,6 +387,15 @@ function DesignerDrawer({
           <Form.Item noStyle shouldUpdate={(p, c) => p.type !== c.type}>
             {({ getFieldValue }) => {
               const t = getFieldValue('type')
+              if (t === 'notify' && usesCanvas) {
+                return <Form.Item name="approver_user" label="通知收件人"
+                  rules={[{ required: true, message: '请选择通知收件人' }]}
+                  extra="流程走到这一步时，收件人会在员工中心收到提醒。">
+                  <Select mode="multiple" showSearch optionFilterProp="label" options={userOptions.map(u => ({
+                    value: u.id, label: u.display_name ? u.display_name + '（' + u.username + '）' : u.username,
+                  }))} />
+                </Form.Item>
+              }
               if (t === 'approval' || t === 'cc_or' || t === 'fill') {
                 return (
                   <>

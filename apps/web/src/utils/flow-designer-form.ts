@@ -62,6 +62,9 @@ export function editedNode(values: NodeFields, prior: FlowNode | null): FlowNode
     delete node.approver_rule; delete node.assignee_id; delete node.need_all_or; delete node.min_approvals
     delete node.reject_strategy; delete node.empty_action; delete node.condition; delete node.branches
   }
+  if (type === 'notify' && Array.isArray(values.approver_user)) {
+    node.approver_rule = { type: 'specified_user', user_ids: values.approver_user }
+  }
   if (['approval', 'cc_or', 'fill'].includes(type)) {
     const ruleType = values.approver_type ?? 'direct_manager'
     const rule = node.approver_rule?.type === ruleType ? { ...node.approver_rule } : { type: ruleType }

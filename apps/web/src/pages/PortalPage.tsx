@@ -1,4 +1,5 @@
 import { MyApprovalHistory } from '../components/MyApprovalHistory'
+import { FlowInbox } from '../components/FlowInbox'
 import { PayrollAttendanceReview } from '../components/PayrollAttendanceReview'
 import { LeaveRequestProof } from '../components/LeaveRequestProof'
 import { PersonalLeaveSelector } from '../components/PersonalLeaveSelector'
@@ -803,6 +804,7 @@ function PortalContent() {
               </Card>
             ),
           },
+          { key: 'flow-inbox', label: '通知和抄送', children: tab === 'flow-inbox' ? <FlowInbox /> : null },
           {
             key: 'requests',
             label: '我的申请',

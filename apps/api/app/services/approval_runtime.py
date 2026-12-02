@@ -45,6 +45,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from sqlalchemy import select, or_
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.approval import FlowActionLog, FlowCC, FlowNodeInstance
@@ -574,12 +575,18 @@ async def _do_cc(db: AsyncSession, inst, node: dict, action_count: int, *, canva
         uids = uids or [int(u) for u in (node.get("cc_user_ids") or [])]
     if canvas and uids:
         uids = list(await db.scalars(select(User.id).where(User.id.in_(uids), User.status == "active")))
-    for uid in set(uids):
-        if uid and (canvas or uid != inst.applicant_id):
-            db.add(FlowCC(
-                instance_id=inst.id, receiver_id=uid, created_at=datetime.now(timezone.utc),
-                node_key=node.get("id") or node.get("key"),
-            ))
+    recipients = sorted(uid for uid in set(uids) if uid and (canvas or uid != inst.applicant_id))
+    if not recipients:
+        return
+    form = None
+    if node.get("type") == CC and isinstance(inst.form_snapshot, dict):
+        # 只保留原申请，证明文件和下载信息不能借抄送开放。
+        form = {k: v for k, v in inst.form_snapshot.items() if k != "proof_id"}
+    sent_at = datetime.now(timezone.utc)
+    rows = [dict(instance_id=inst.id, receiver_id=uid, node_key=node.get("id") or node.get("key"),
+                 created_at=sent_at, dispatch_round=action_count, content_snapshot=form)
+            for uid in recipients]
+    await db.execute(insert(FlowCC).values(rows).on_conflict_do_nothing(constraint="uq_flow_cc_delivery"))
 
 
 def _index_of(nodes: list[dict], key: str) -> int | None:
