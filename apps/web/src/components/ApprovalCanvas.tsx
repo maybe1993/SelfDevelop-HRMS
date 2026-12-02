@@ -5,6 +5,7 @@ import { lanesOf, mainSteps, type CanvasPlace, type CanvasStep, type Lane } from
 import './approval-canvas.css'
 
 interface Props<T extends CanvasStep> {
+  legacy?: boolean
   nodes: T[]
   typeName: (step: T) => string
   describe: (step: T) => string[]
@@ -24,7 +25,7 @@ function conditionLabel(text: string) {
   return text.replace(/"[^"]*"|'[^']*'|[a-zA-Z_][a-zA-Z_0-9]*|>=|<=|==|!=|>|</g, part => words[part] ?? part)
 }
 
-export function ApprovalCanvas<T extends CanvasStep>({ nodes, typeName, describe, onEdit, onDelete, onMove, onInsert }: Props<T>) {
+export function ApprovalCanvas<T extends CanvasStep>({ legacy = false, nodes, typeName, describe, onEdit, onDelete, onMove, onInsert }: Props<T>) {
   const access = useRoleAccess()
   const [zoom, setZoom] = useState(100)
   const byId = new Map(nodes.map(step => [step.id, step]))
@@ -61,7 +62,9 @@ export function ApprovalCanvas<T extends CanvasStep>({ nodes, typeName, describe
               return <section key={col.lane.key} className="flow-lane" aria-label={step.name + ' · ' + title}>
                 <div className="flow-lane-head"><strong>{title}</strong>
                   {col.label !== title && <span>{conditionLabel(col.label)}</span>}</div>
-                {sequence(col.ids, col.lane, step.name + '的' + title)}
+                {legacy
+                  ? <p className="flow-link">{col.ids.length ? '跳到「' + (byId.get(col.ids[0])?.name ?? '未找到的步骤') + '」' : '结束办理'}</p>
+                  : sequence(col.ids, col.lane, step.name + '的' + title)}
               </section>
             })}
           </div>}
@@ -71,7 +74,7 @@ export function ApprovalCanvas<T extends CanvasStep>({ nodes, typeName, describe
     </div>
   }
 
-  const diagram = sequence(mainSteps(nodes), null, '主流程')
+  const diagram = sequence(legacy ? nodes.map(n => n.id) : mainSteps(nodes), null, '主流程')
   const detached = nodes.filter(step => !visited.has(step.id))
   return <section className="approval-canvas" aria-label="审批流程画布">
     <div className="flow-bar"><strong>审批流程</strong>

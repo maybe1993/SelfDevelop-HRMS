@@ -6,7 +6,7 @@ export interface CanvasStep {
   id: string
   type: string
   name: string
-  condition?: { expr: string }
+  condition?: { expr?: string }
   branches?: {
     cases?: { expr: string; targets: string[] }[]
     else?: string[]
@@ -71,8 +71,8 @@ function withChildren(steps: CanvasStep[], id: string) {
   return result
 }
 
-export function insertStep<T extends CanvasStep>(steps: T[], place: CanvasPlace, item: T): T[] {
-  const ids = laneSteps(steps, place.lane)
+export function insertStep<T extends CanvasStep>(steps: T[], place: CanvasPlace, item: T, legacy = false): T[] {
+  const ids = legacy && !place.lane ? steps.map(step => step.id) : laneSteps(steps, place.lane)
   if (!ids) return steps
   const offset = place.before === null ? ids.length : ids.indexOf(place.before)
   if (offset < 0) return steps
@@ -89,8 +89,8 @@ export function insertStep<T extends CanvasStep>(steps: T[], place: CanvasPlace,
   return place.lane ? updateLane(next, place.lane, [...ids.slice(0, offset), item.id, ...ids.slice(offset)]) : next
 }
 
-export function moveStep<T extends CanvasStep>(steps: T[], lane: Lane | null, id: string, delta: -1 | 1): T[] {
-  const ids = laneSteps(steps, lane)
+export function moveStep<T extends CanvasStep>(steps: T[], lane: Lane | null, id: string, delta: -1 | 1, legacy = false): T[] {
+  const ids = legacy && !lane ? steps.map(step => step.id) : laneSteps(steps, lane)
   if (!ids) return steps
   const pos = ids.indexOf(id)
   const neighbor = ids[pos + delta]
@@ -103,7 +103,7 @@ export function moveStep<T extends CanvasStep>(steps: T[], lane: Lane | null, id
   }
   const earlier = delta < 0 ? neighbor : id
   const later = delta < 0 ? id : neighbor
-  const group = withChildren(steps, later)
+  const group = legacy ? new Set([later]) : withChildren(steps, later)
   const moved = steps.filter(step => group.has(step.id))
   const rest = steps.filter(step => !group.has(step.id))
   const at = rest.findIndex(step => step.id === earlier)
