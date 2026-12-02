@@ -1,6 +1,6 @@
 import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import { RoleAccessProvider } from '../components/RoleAccess'
@@ -81,4 +81,58 @@ it.each([
   await screen.findByText(visible ? '年度发放与待扣款说明' : '年度金额和扣回说明已隐藏。')
   if (expected) await waitFor(() => expect(screen.getByText(expected)).toBeVisible())
   if (!visible || status === 'locked') expect(screen.queryByText(reason)).not.toBeInTheDocument()
+})
+
+const issuer = (visible = true) => ({ ...who(visible), permissions: ['payroll:read', 'payroll:issue_payslip'] })
+function mockTwoSlips() {
+  let issued = false
+  vi.mocked(api.get).mockImplementation(async () => ({
+    ...result(), total: 2, read_token: (issued ? 'b' : 'a').repeat(64),
+    items: [{ ...row(21), payslip_issued: issued }, { ...row(22), payslip_issued: false }],
+  }) as never)
+  return () => { issued = true }
+}
+
+it.each([false, true])('逐人发放显示姓名工号和工资月份，回读实际状态，另一人工资条仍可发放。此前已发 %s', async already => {
+  const markIssued = mockTwoSlips()
+  const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+    markIssued()
+    return { already_issued: already, message: already ? '这张工资条此前已经发放。' : '已向选定员工发放工资条。' } as never
+  })
+  render(page(issuer(), 'locked')); await open()
+  const first = () => within(screen.getByRole('row', { name: /合成人员21/ }))
+  const second = () => within(screen.getByRole('row', { name: /合成人员22/ }))
+  fireEvent.click(first().getByRole('button', { name: '发放此人工资条' }))
+  const confirmation = within(await screen.findByRole('dialog', { name: '确认发放此人工资条？' }))
+  expect(confirmation.getByText(/只向合成人员21（S21）发放 2026-12/)).toBeVisible()
+  expect(post).not.toHaveBeenCalled()
+  fireEvent.click(confirmation.getByRole('button', { name: '确认发放' }))
+  await screen.findByText(already ? '这张工资条此前已经发放。' : '已向选定员工发放工资条。')
+  await waitFor(() => expect(first().getByText('已发放')).toBeVisible())
+  expect(second().getByRole('button', { name: '发放此人工资条' })).toBeVisible()
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(post).toHaveBeenCalledWith('/v1/payroll/details/21/payslip')
+  expect(api.get).toHaveBeenCalledTimes(2)
+})
+
+it.each([
+  { user: who(), status: 'locked' }, { user: issuer(false), status: 'locked' }, { user: issuer(), status: 'calculated' },
+])('可见工资金额、发放权限和工资锁定三个条件同时满足才显示逐人发放', async ({user, status}) => {
+  mockTwoSlips(); render(page(user, status)); await open()
+  expect(screen.queryByRole('button', { name: '发放此人工资条' })).not.toBeInTheDocument()
+})
+
+it('取消逐人发放或在确认前收回权限时不会发出工资条', async () => {
+  mockTwoSlips()
+  const post = vi.spyOn(api, 'post')
+  const view = render(page(issuer(), 'locked')); await open()
+  const select = () => fireEvent.click(within(screen.getByRole('row', { name: /合成人员21/ })).getByRole('button', { name: '发放此人工资条' }))
+  select()
+  fireEvent.click(within(await screen.findByRole('dialog', {name:'确认发放此人工资条？'})).getByRole('button',{name:/取\s*消/}))
+  await waitFor(() => expect(screen.queryByRole('dialog', {name:'确认发放此人工资条？'})).not.toBeInTheDocument())
+  select()
+  await screen.findByRole('dialog', {name:'确认发放此人工资条？'})
+  view.rerender(page(who(), 'locked'))
+  await waitFor(() => expect(screen.queryByRole('dialog', {name:'确认发放此人工资条？'})).not.toBeInTheDocument())
+  expect(post).not.toHaveBeenCalled()
 })

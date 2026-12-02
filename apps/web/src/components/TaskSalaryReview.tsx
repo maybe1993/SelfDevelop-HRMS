@@ -2,12 +2,14 @@ import { SalaryAttendanceDates, type SalaryAttendancePeriod } from './SalaryAtte
 import { SalaryRateExplanation, type SalaryRateBasis } from './SalaryRateExplanation'
 import { useRef, useState } from 'react'
 import { Alert, Button, Modal, Space, Table } from 'antd'
+import { payrollApi } from '../api/payroll'
 import { api, ApiError } from '../api/client'
 import AnnualPayExplanation, { type AnnualExplanation } from './AnnualPayExplanation'
 import { ErrorState } from './States'
 import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
+  payslip_issued?: boolean
   attendance_period?: SalaryAttendancePeriod | null
   insurance_needs_refresh?: boolean; insurance_message?: string | null
   salary_rate_explanation?: SalaryRateBasis | null; annual_explanation?: AnnualExplanation | null; items: { name: string; amount: string; item_type: string }[] }
@@ -17,6 +19,11 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
   const access = useRoleAccess(), alive = useCurrentPage(), visible = access.canView('payroll:view_amount', 'payroll')
   const [open, setOpen] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState<unknown>(null)
   const [rows, setRows] = useState<Row[]>([]), [total, setTotal] = useState(0), [page, setPage] = useState(1)
+  const mayIssue = task.status === 'locked' && visible && access.can('payroll:issue_payslip')
+  const [recipient, setRecipient] = useState<Row | null>(null)
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState<{ type: 'success' | 'info' | 'error'; text: string } | null>(null)
+  const pending = useRef(false)
   const serial = useRef(0), token = useRef('')
   async function load(next: number, fresh = false) {
     const request = ++serial.current
@@ -35,17 +42,42 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
     } catch (e) { if (alive() && request === serial.current) { setRows([]); token.current = ''; setError(e) } }
     finally { if (alive() && request === serial.current) setLoading(false) }
   }
-  function close() { serial.current++; token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
+  async function issue() {
+    if (!alive() || !mayIssue || !recipient || recipient.payslip_issued !== false || pending.current) return
+    const request = serial.current
+    pending.current = true
+    setSending(true)
+    try {
+      const result = await payrollApi.issuePayslip(recipient.id)
+      if (!alive() || request !== serial.current) return
+      setNotice({ type: result.already_issued ? 'info' : 'success', text: result.message })
+    } catch (e) {
+      if (!alive() || request !== serial.current) return
+      setNotice({ type: 'error', text: e instanceof Error ? e.message : '工资条发放结果待核对，请查看最新发放情况。' })
+    } finally {
+      pending.current = false
+      if (alive()) setSending(false)
+    }
+    setRecipient(null)
+    await load(page, true)
+  }
+  function close() { serial.current++; setRecipient(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
   const amount = (v: string) => visible ? v : '***'
   return <>
     <Button type="link" size="small" onClick={() => void load(1, true)}>核对工资明细</Button>
     <Modal title={`${task.period}工资明细`} open={open} onCancel={close} footer={null} width={1100} destroyOnClose>
       <Alert type="info" message="以下是本次试算保留的明细。配置变化后请重新试算，锁定时会再次核对。" style={{ marginBottom: 12 }} />
+      {notice && <Alert type={notice.type} message={notice.text} showIcon style={{ marginBottom: 12 }} />}
       {error ? <ErrorState error={error} onRetry={() => void load(1, true)} /> : <Table rowKey="id" dataSource={rows} loading={loading}
         pagination={{ current: page, pageSize: 50, total, onChange: n => void load(n), showSizeChanger: false }}
         columns={[{ title: '工号', dataIndex: 'employee_no' }, { title: '员工', dataIndex: 'employee_name' },
           { title: '应发（元）', render: (_, r) => amount(r.gross_pay) }, { title: '个税（元）', render: (_, r) => amount(r.tax) },
-          { title: '实发含调整（元）', render: (_, r) => amount(r.final_net_pay) }]}
+          { title: '实发含调整（元）', render: (_, r) => amount(r.final_net_pay) },
+          ...(mayIssue ? [{ title: '工资条', render: (_: unknown, r: Row) => {
+            if (r.payslip_issued === true) return '已发放'
+            if (r.payslip_issued !== false) return '发放情况待核对'
+            return <Button size="small" disabled={loading || sending} onClick={() => setRecipient(r)}>发放此人工资条</Button>
+          } }] : [])]}
         expandable={{ expandedRowRender: row => <Space direction="vertical" style={{ width: '100%' }}>
           {task.status === 'calculated' && row.insurance_needs_refresh && <Alert type="warning" showIcon
             message={visible && row.insurance_message ? row.insurance_message : '工资依据有变化，请由可查看金额的薪资专员核对后重新试算。'} />}
@@ -57,6 +89,11 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
             { title: '项目性质', render: (_, r) => kinds[r.item_type] ?? '待核对' },
           ]} />
         </Space> }} />}
+    </Modal>
+    <Modal title="确认发放此人工资条？" open={open && mayIssue && !!recipient} onCancel={() => setRecipient(null)}
+      okText="确认发放" cancelText="取消" onOk={() => void issue()} confirmLoading={sending}
+      cancelButtonProps={{ disabled: sending }} closable={!sending} keyboard={!sending} maskClosable={!sending}>
+      {recipient && <p>本次只向{recipient.employee_name}（{recipient.employee_no}）发放 {task.period} 的工资条。发放后，这名员工可在“我的工资条”查看。</p>}
     </Modal>
   </>
 }
