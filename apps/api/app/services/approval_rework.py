@@ -42,10 +42,9 @@ def save_routes(inst, routes):
     inst.canvas_progress = {**inst.canvas_progress, "review_routes": routes}
 
 
-async def return_to_previous(db, inst, group, definition, actor_id):
+async def return_to_previous(db, inst, node, group, definition, actor_id):
     """第一次人工审批或明确退发起人时交还员工，其余直接退给上一步。"""
-    node = group[0]
-    step = next(step for step in definition["nodes"] if step.get("id", step.get("key")) == node.node_key)
+    step = next(step for step in definition["nodes"] if (step.get("id") or step.get("key")) == node.node_key)
     previous = []
     if step.get("reject_strategy", inst.reject_strategy) == "to_previous":
         previous = await canvas.previous_approval_groups(db, inst, node, definition)
