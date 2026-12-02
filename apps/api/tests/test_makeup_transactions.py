@@ -335,3 +335,60 @@ async def test_late_device_conflict_uses_shift_boundary_in_daily_report(stream, 
     detail = await s.makeup_admin.get(f'/api/v1/attendance/records/{rid}/detail')
     assert detail.status_code == 200, detail.text
     assert len(detail.json()['punches']) == 3
+
+
+@pytest.mark.asyncio
+async def test_employee_changes_two_missing_cards_to_one_after_device_supplies_other_side(makeup_transaction):
+    from tests.test_canvas_approval_rework import flow, step
+
+    s = makeup_transaction
+    worker, login = await s.login()
+    assert login.status_code == 200 and not (await worker.get('/api/v1/auth/me')).json()['is_super']
+    reviewer = s.makeup_admin
+    async with s.factory() as db:
+        template = await db.scalar(select(FlowTemplate).where(FlowTemplate.business_type == 'makeup'))
+        version = await db.get(FlowTemplateVersion, template.current_version_id)
+        version.definition = flow(step('主管初审',s.aid),step('考勤复核',s.aid))
+        await db.commit()
+    original = {'work_date':str(DAY),'date':str(DAY),'time':'22:00','punch_type':'punch_in',
+                'out_date':'2026-11-03','out_time':'06:00', 'note':'两侧缺卡'}
+    iid, nid = await s.submit_makeup(original)
+    assert (await approve(reviewer, nid)).json()['status'] == 'pending'
+    async def current(name):
+        rows = (await reviewer.get('/api/v1/my/todo')).json()
+        todo, = [r for r in rows if r['instance_id'] == iid]
+        assert todo['node_name'] == name and todo['can_reject_to_applicant']
+        return todo
+    second = await current('考勤复核')
+    returned = await reviewer.post(f"/api/v1/my/todo/{second['node_id']}/act", json={
+        'action':'reject_to_applicant','comment':'请先核对实际到岗打卡'})
+    assert returned.status_code == 200 and returned.json()['status'] == 'rejected', returned.text
+    update = {'punch_type':'punch_out','date':'2026-11-03','time':'06:05','work_date':str(DAY),
+              'out_date':None,'out_time':None,'correct_existing':False,'note':None}
+    path = f'/api/v1/my/requests/{iid}/resubmit'
+    denied = await worker.post(path, json={'detail':update})
+    assert denied.status_code == 409 and '两侧都缺卡' in denied.text
+    old = (await worker.get(f'/api/v1/my/requests/{iid}')).json()
+    assert old['status'] == 'rejected' and old['form']['out_time'] == original['out_time']
+    async with s.factory() as db:
+        card = PunchRecord(employee_id=s.eid,work_date=DAY,punch_type='punch_in',punch_minute=1320,
+             source_system='synthetic-device',external_id=s.makeup_name,content_hash='f'*64)
+        db.add(card)
+        await db.commit()
+        original_id = card.id
+    res = await worker.post(path, json={'detail':update})
+    assert res.status_code == 200 and res.json()['status'] == 'pending', res.text
+    for name, status in (('主管初审','pending'),('考勤复核','approved')):
+        task = await current(name)
+        assert task['node_id'] not in (nid,second['node_id'])
+        assert not any(k in task['form'] for k in ('out_date','out_time','correct_existing','note'))
+        assert task['form']['punch_type'] == 'punch_out' and task['form']['time'] == '06:05'
+        result = await approve(reviewer, task['node_id'])
+        assert result.status_code == 200 and result.json()['status'] == status, result.text
+    async with s.factory() as db:
+        inst = await db.get(FlowInstance,iid)
+        assert set(inst.form_snapshot['_makeup_result']) == {'punch_id'}
+        rows = list(await db.scalars(select(PunchRecord).where(PunchRecord.employee_id == s.eid,
+            PunchRecord.work_date == DAY).order_by(PunchRecord.id)))
+        assert [(r.id,r.punch_type,r.punch_minute) for r in rows] == [
+            (original_id,'punch_in',1320),(inst.form_snapshot['_makeup_result']['punch_id'],'punch_out',1805)]

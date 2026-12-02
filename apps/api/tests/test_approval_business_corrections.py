@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import delete, select
 
 from app.models.approval import FlowActionLog, FlowCC, FlowInstance, FlowNodeDef, FlowNodeInstance
-from app.models.approval import FlowTemplate, FlowTemplateVersion, OvertimeApprovalEffect
+from app.models.approval import FlowTemplate, FlowTemplateVersion, OvertimeApprovalEffect, PublicOutingApprovalEffect
 from app.models.attendance import AttendanceChange, AttendanceSpecial
 from tests.test_canvas_approval_rework import flow, step
 from tests.test_contract_request_business_flow import check_resubmit_views, contract_case, contracts, direct_contract, read_request
@@ -31,7 +31,7 @@ async def publish_steps(s, tid):
     assert published.status_code == 200, published.text
 
 
-async def correct_and_review(s, submitted, key, new_value):
+async def correct_and_review(s, submitted, key, new_value, *, extra=None, invalid_change=None):
     assert submitted.status_code == 201, submitted.text
     iid = submitted.json()['instance_id']
     for client in (s.tf_worker, s.tf_reviewer):
@@ -60,7 +60,11 @@ async def correct_and_review(s, submitted, key, new_value):
     assert returned.status_code == 200 and returned.json()['status'] == 'rejected', returned.text
     await check_resubmit_views(s, iid, allowed=True)
     assert (await read_request(s, iid))['form'][key] == original
-    retried = await s.tf_worker.post(f'/api/v1/my/requests/{iid}/resubmit', json={'detail':{key:new_value}})
+    if invalid_change:
+        denied = await s.tf_worker.post(f'/api/v1/my/requests/{iid}/resubmit', json={'detail':invalid_change})
+        assert denied.status_code == 422 and (await read_request(s, iid))['status'] == 'rejected'
+    changes = {key:new_value, **(extra or {})}
+    retried = await s.tf_worker.post(f'/api/v1/my/requests/{iid}/resubmit', json={'detail':changes})
     assert retried.status_code == 200 and retried.json()['status'] == 'pending', retried.text
     for previous, name, status in ((first, '主管初审', 'pending'), (second, '业务复核', 'approved')):
         task = await current(name)
@@ -98,29 +102,72 @@ async def test_applicant_changes_contract_terms_before_both_steps_run_again(cont
     assert effect['after_terms']['probation_months'] == (await contracts(s.tf_worker))[source]['probation_months'] == 3
 
 
-async def test_applicant_changes_overtime_date_before_both_steps_run_again(training_flow_case):
+@pytest.mark.parametrize('kind', ['overtime','outing','business_trip','legacy_trip'])
+async def test_applicant_corrects_attendance_request_before_both_steps_run_again(training_flow_case, kind):
+    from app.services.request_contract import payload_hash
+
     s = training_flow_case
-    res = await s.admin.post('/api/v1/flow/templates', json={'business_type':'overtime',
-        'name':'加班更正核对', 'definition':two_steps(s)})
+    business_type = 'business_trip' if kind == 'legacy_trip' else kind
+    res = await s.admin.post('/api/v1/flow/templates', json={'business_type':business_type,
+        'name':'考勤申请更正核对', 'definition':two_steps(s)})
     assert res.status_code == 201, res.text
     tid = res.json()['id']
+    date_key = {'overtime':'ot_date', 'outing':'date', 'business_trip':'start_date'}[business_type]
+    original = {date_key:'2026-11-02', 'start_time':'18:00','end_time':'20:00','note':'员工原说明'}
+    if business_type == 'overtime':
+        original.update(ot_kind='workday', hours='2')
+    else:
+        original['destination'] = '原定地点'
+        if business_type == 'business_trip':
+            original.update(time_mode='specified', end_date='2026-11-04')
     try:
         assert (await s.admin.post(f'/api/v1/flow/templates/{tid}/publish', json={})).status_code == 200
-        submitted = await s.tf_worker.post('/api/v1/my/requests', json={'request_type':'overtime',
-            'request_id':str(uuid4()), 'title':'申请工作日加班', 'detail':{'ot_date':'2026-11-02',
-            'start_time':'18:00', 'end_time':'20:00', 'ot_kind':'workday', 'hours':'2'}})
-        iid = await correct_and_review(s, submitted, 'ot_date', '2026-11-03')
+        submitted = await s.tf_worker.post('/api/v1/my/requests', json={'request_type':business_type,
+            'request_id':str(uuid4()), 'title':'本人考勤申请', 'detail':original})
+        assert submitted.status_code == 201, submitted.text
+        iid = submitted.json()['instance_id']
+        extra = {'note':None}
+        invalid = None
+        if kind == 'legacy_trip':
+            # 在测试库载入升级前只有日期的原申请，再由原员工实际改期。
+            async with s.factory() as db:
+                inst = await db.get(FlowInstance, iid)
+                removed = ('time_mode','start_time','end_time')
+                details = {k:v for k,v in original.items() if k not in removed}
+                raw = {k:v for k,v in inst.form_snapshot.items() if k not in removed}
+                raw['_request'] = {**raw['_request'],'payload_hash':payload_hash(kind='business_trip',
+                    title=raw['title'], detail=details, employee_id=s.people[0])}
+                inst.form_snapshot = raw
+                await db.commit()
+            invalid = {'time_mode':'specified','start_time':'09:00','end_time':'18:00'}
+        if kind in ('outing', 'business_trip'):
+            extra.update(start_time='09:15',end_time='18:30',destination='更正地点')
+            if kind == 'business_trip':
+                extra['time_mode'] = 'specified'
+        await correct_and_review(s, submitted, date_key, '2026-11-03', extra=extra, invalid_change=invalid)
         async with s.factory() as db:
             row, = list(await db.scalars(select(AttendanceSpecial).where(AttendanceSpecial.approval_instance_id == iid)))
-            assert str(row.start_date) == str(row.end_date) == '2026-11-03' and row.hours == 2
-            assert (await db.get(OvertimeApprovalEffect, iid)).special_record_id == row.id
+            assert str(row.start_date) == '2026-11-03' and row.reason is None
+            if kind == 'overtime':
+                assert str(row.end_date) == '2026-11-03' and row.hours == 2
+                assert (await db.get(OvertimeApprovalEffect, iid)).special_record_id == row.id
+            else:
+                effect = await db.get(PublicOutingApprovalEffect, iid)
+                assert effect.special_record_id == row.id and 'note' not in effect.detail
+                if kind == 'legacy_trip':
+                    assert all(key not in effect.detail for key in ('time_mode','start_time','end_time'))
+                    assert (row.start_minute,row.end_minute) == (0,1440)
+                else:
+                    assert (row.start_minute,row.end_minute,row.destination) == (555,1110,'更正地点')
+                assert str(row.end_date) == ('2026-11-03' if kind == 'outing' else '2026-11-04')
     finally:
         async with s.factory() as db:
             versions = select(FlowTemplateVersion.id).where(FlowTemplateVersion.template_id == tid)
             instances = select(FlowInstance.id).where(FlowInstance.template_version_id.in_(versions))
             special = select(AttendanceSpecial.id).where(AttendanceSpecial.approval_instance_id.in_(instances))
             await db.execute(delete(AttendanceChange).where(AttendanceChange.special_record_id.in_(special)))
-            await db.execute(delete(OvertimeApprovalEffect).where(OvertimeApprovalEffect.instance_id.in_(instances)))
+            for model in (OvertimeApprovalEffect, PublicOutingApprovalEffect):
+                await db.execute(delete(model).where(model.instance_id.in_(instances)))
             await db.execute(delete(AttendanceSpecial).where(AttendanceSpecial.id.in_(special)))
             for model in (FlowActionLog, FlowCC, FlowNodeInstance):
                 await db.execute(delete(model).where(model.instance_id.in_(instances)))
@@ -132,3 +179,17 @@ async def test_applicant_changes_overtime_date_before_both_steps_run_again(train
             await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.template_id == tid))
             await db.delete(template)
             await db.commit()
+
+
+async def test_applicant_switches_training_plan_after_two_step_return(training_flow_case):
+    from tests.test_training_approval_flow import assert_approved, create, reservations
+
+    s = training_flow_case
+    await publish_steps(s, s.tf_template)
+    submitted, _ = await create(s)
+    iid = await correct_and_review(s, submitted, 'training_plan_id', s.tf_plans[1], extra={'note':None})
+    result = await assert_approved(s, iid, s.tf_plans[1])
+    history = reservations(result, iid)
+    assert sorted((row['plan_id'],row['status']) for row in history) == [
+        (s.tf_plans[0], 'released'), (s.tf_plans[1], 'confirmed')]
+    assert 'note' not in (await read_request(s,iid))['form']
