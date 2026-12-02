@@ -230,7 +230,7 @@ def assert_normal_effect(s, operation, payload, response, before, after):
             expected['flow_template'][new_tid] = new_tpl
         else:
             new_tid = tid
-            expected['flow_template'][tid]['current_version_id'] = new_vid
+            assert expected['flow_template'][tid]['current_version_id'] == vid  # 已发布流程仍使用原版本
             expected['flow_template'][tid]['updated_at'] = after['flow_template'][tid]['updated_at']
         assert (new_ver['template_id'], new_ver['version'], new_ver['definition'], new_ver['variables'],
             new_ver['published'], new_ver['published_by'], new_ver['published_at']) == (
