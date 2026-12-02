@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, App, Button, Card, Descriptions, Drawer, Form, Input, List, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Checkbox, Descriptions, Drawer, Form, Input, List, Select, Space, Table, Tag, Typography } from 'antd'
 import { ApiError, type CurrentUser } from '../api/client'
 import {
   handlingActions, handlingApi, handlingPermission, needsAssignee, type HandlingAction,
@@ -153,6 +153,7 @@ function CaseDrawer({ id, close, refreshList }: { id: number; close: () => void;
 function HandlingContent() {
   const alive = useCurrentPage()
   const [filter, setFilter] = useState('pending')
+  const [unassignedOnly, setUnassignedOnly] = useState(false)
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<number>()
   const ticket = useRef(0)
@@ -162,16 +163,21 @@ function HandlingContent() {
     const current = ++ticket.current
     setError(undefined); setList(undefined)
     try {
-      const result = await handlingApi.list(page, filter)
+      const result = await handlingApi.list(page, filter, unassignedOnly)
       if (!alive() || ticket.current !== current) return
       if (!result.items.length && page > 1 && result.total <= (page - 1) * 20) setPage(Math.max(1, Math.ceil(result.total / 20)))
       else setList(result)
     } catch (e) { if (alive() && ticket.current === current) setError(e) }
-  }, [alive, page, filter])
+  }, [alive, page, filter, unassignedOnly])
   useEffect(() => { void load() }, [load])
   return <>
     <PageHeader title="管理员办理审批" description="查看管理范围内的申请，选择具体待办步骤进行处理。" />
-    <Card title="申请列表" extra={<Space wrap><Select aria-label="申请状态" value={filter}
+    <Card title="申请列表" extra={<Space wrap>
+      <Checkbox checked={unassignedOnly} onChange={event => {
+        setPage(1); setUnassignedOnly(event.target.checked)
+        if (event.target.checked) setFilter('pending')
+      }}>只看等待管理员处理的申请</Checkbox>
+      <Select aria-label="申请状态" disabled={unassignedOnly} value={filter}
       options={[{ value: '', label: '全部状态' }, ...Object.entries(states).map(([value, label]) => ({ value, label }))]}
       onChange={value => { setPage(1); setFilter(value) }} /><Button onClick={() => void load()}>刷新</Button></Space>}>
       {error ? <ErrorState error={error} onRetry={() => void load()} /> : <Table rowKey="id" size="small"
