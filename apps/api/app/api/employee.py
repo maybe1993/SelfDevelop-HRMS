@@ -724,7 +724,7 @@ async def my_todo(
             "node_name": n.name,
             "node_type": n.node_type,
             "reject_strategy": step.get("reject_strategy", i.reject_strategy),
-            "can_reject_to_applicant": allows_applicant_correction(i.business_type),
+            "can_reject_to_applicant": allows_applicant_correction(i),
             "applicant_id": i.applicant_id,
             "applicant_name": None,
             "group_pending": group_counts.get((i.id, n.node_key), 1),
@@ -738,8 +738,14 @@ async def my_todo(
     return result
 
 
-def allows_applicant_correction(kind):
-    return kind in SCHEMAS and kind != 'compensatory'
+def allows_applicant_correction(inst):
+    if inst.business_type == 'salary_adjust':
+        from app.services.salary_adjust_approval import verified_proof
+        return bool(verified_proof(inst.id, inst.form_snapshot))
+    if inst.business_type == 'contract':
+        from app.services.contract_approval import verified_proof
+        return bool(verified_proof(inst.id, inst.form_snapshot))
+    return inst.business_type in SCHEMAS and inst.business_type != 'compensatory'
 
 
 class ApproveAction(BaseModel):
@@ -781,7 +787,7 @@ async def act_on_todo(
     if payload.action == "approve" and self_restricted(inst, principal.user_id, principal.employee_id):
         raise NotFound("这份申请须由其他审批人批准。")
     direct_return = payload.action == 'reject_to_applicant'
-    if direct_return and not allows_applicant_correction(inst.business_type):
+    if direct_return and not allows_applicant_correction(inst):
         raise NotFound('这类旧申请不支持修改后重提，请联系审批管理员。')
     if direct_return and not (payload.comment or '').strip():
         raise ApiError('REJECTION_REASON_REQUIRED', '请填写驳回原因，方便提交人修改。', status=422)
