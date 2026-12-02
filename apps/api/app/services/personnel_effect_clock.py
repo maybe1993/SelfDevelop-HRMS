@@ -35,6 +35,11 @@ async def _run():
         except Exception as exc:
             # 不把员工档案、数据库参数或连接资料写进运行日志。
             logger.warning('本次到期人事变动暂未办完，将自动重试', extra={'error_type': type(exc).__name__})
+        try:
+            from app.services.contract_reminders import process_due_reminders
+            await process_due_reminders(get_sessionmaker())
+        except Exception as exc:
+            logger.warning('本次合同到期提醒暂未发完，将自动重试', extra={'error_type': type(exc).__name__})
         await asyncio.sleep(60)
 
 
