@@ -59,3 +59,25 @@ it.each([true, false])('合同当前及历史备注按HR角色显示 %s', async 
   await waitFor(() => expect(screen.getAllByText(visible ? privateNote : '已隐藏')).toHaveLength(3))
   if (!visible) expect(screen.queryByText(privateNote)).not.toBeInTheDocument()
 })
+
+it('翻到下一页会读取下一份合同，筛选已到期时从第一页开始', async () => {
+  vi.mocked(hrApi.listContracts).mockImplementation(async query => {
+    const params = new URLSearchParams(query)
+    if (params.get('status') === 'expired') {
+      return { total: 1, items: [{ ...contract, contract_no: '筛选后的合同', status: 'expired', days_left: -1 }] }
+    }
+    const second = params.get('page') === '2'
+    return { total: 101, items: [{ ...contract, contract_no: second ? '第二页合同' : '第一页合同' }] }
+  })
+  render(<ConfigProvider locale={zhCN}><App><ContractManagePage user={who} /></App></ConfigProvider>)
+  await screen.findByText('第一页合同')
+  fireEvent.click(screen.getByTitle('2'))
+  await screen.findByText('第二页合同')
+  expect(screen.queryByText('第一页合同')).not.toBeInTheDocument()
+  fireEvent.mouseDown(screen.getAllByRole('combobox')[0])
+  fireEvent.click(await screen.findByText('已到期', { selector: '.ant-select-item-option-content' }))
+  await screen.findByText('筛选后的合同')
+  const params = new URLSearchParams(vi.mocked(hrApi.listContracts).mock.lastCall?.[0])
+  expect([params.get('page'), params.get('status')]).toEqual(['1', 'expired'])
+  expect(screen.getByText('已到期', { selector: '.ant-tag' })).toBeInTheDocument()
+})

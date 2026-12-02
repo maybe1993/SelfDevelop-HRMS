@@ -29,6 +29,7 @@ from app.api.deps import (
     Forbidden,
     NotFound,
 )
+from app.services.employment_cutoffs import shanghai_today as contract_today
 from app.services.employee_access import employee_access
 from app.services.field_visibility import personnel_view, require_personnel_fields
 from app.models.hr import (
@@ -50,6 +51,7 @@ from app.services.hr_lifecycle import (
     STATUS_PROBATION,
     apply_event,
     InvalidTransition,
+    contract_status,
     expiring_contracts,
     status_label,
     tenure,
@@ -621,7 +623,7 @@ async def list_expiring_contracts(
     if not principal.has_permission("employee:read"):
         raise Forbidden("employee:read")
 
-    today = date.today()
+    today = contract_today()
     access = await employee_access(db, principal)
     rows = (
         await db.execute(
@@ -714,7 +716,7 @@ async def list_contracts(
     keyword: str | None = Query(default=None, max_length=64),
     category: str | None = Query(default=None, max_length=24),
     status: str | None = Query(
-        default=None, description="active生效/terminated已解除/expiring即将到期"
+        default=None, description="active生效/terminated已解除/expiring即将到期/expired已到期"
     ),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
@@ -739,14 +741,11 @@ async def list_contracts(
         stmt = stmt.where(Contract.contract_category == category)
 
     rows = (await db.execute(stmt)).all()
-    today = date.today()
+    today = contract_today()
 
     def _row_status(c: Contract) -> str:
-        if c.terminated:
-            return "terminated"
-        if c.end_date is not None and (c.end_date - today).days <= 30:
-            return "expiring"
-        return "active"
+        return contract_status(start_date=c.start_date, end_date=c.end_date, today=today,
+                               terminated=c.terminated)
 
     if status:
         rows = [r for r in rows if _row_status(r[0]) == status]
@@ -886,7 +885,7 @@ async def renew_contract(
         contract_no=new_no,
         contract_type="open_ended" if payload.end_date is None else "fixed_term",
         contract_category="labor_renewal",
-        signed_date=payload.signed_date or date.today(),
+        signed_date=payload.signed_date or contract_today(),
         probation_months=payload.probation_months,
         start_date=payload.start_date,
         end_date=payload.end_date,
@@ -926,7 +925,7 @@ async def terminate_contract(
         return {"id": c.id, "message": "该合同此前已解除，本次未重复处理。", "idempotent": True}
 
     c.terminated = True
-    c.terminated_date = date.today()
+    c.terminated_date = contract_today()
     remark = payload.get("remark")
     if remark:
         c.remark = remark

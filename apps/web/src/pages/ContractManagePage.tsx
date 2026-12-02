@@ -10,7 +10,7 @@ import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAcces
  * - 续签：基于原合同生成续签记录（编号 -R{n}），连续续签提示无固定期限合规
  * - 到期预警：30 天内到期高亮，与 /hr/contracts/expiring 同口径
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, App, DatePicker, Descriptions, Drawer, Form, Input, InputNumber,
   Select, Space, Table, Tag, Typography,
@@ -26,6 +26,7 @@ const { Text } = Typography
 
 const STATUS_META: Record<string, { color: string; text: string }> = {
   active: { color: 'green', text: '生效中' },
+  expired: { color: 'red', text: '已到期' },
   expiring: { color: 'orange', text: '即将到期' },
   terminated: { color: 'default', text: '已解除' },
 }
@@ -56,6 +57,8 @@ function ContractManageContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [page, setPage] = useState(1)
+  const lastQuery = useRef(0)
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState<string | undefined>()
   const [category, setCategory] = useState<string | undefined>()
@@ -70,6 +73,7 @@ function ContractManageContent() {
   const { message: toast } = App.useApp()
 
   const load = useCallback(async () => {
+    const query = ++lastQuery.current
     setLoading(true)
     setError(null)
     try {
@@ -77,19 +81,26 @@ function ContractManageContent() {
       if (keyword) qs.set('keyword', keyword)
       if (status) qs.set('status', status)
       if (category) qs.set('category', category)
+      qs.set('page', String(page))
       qs.set('page_size', '100')
       const res: { total: number; items: ContractRow[] } = await hrApi.listContracts(qs.toString())
+      if (query !== lastQuery.current) return
+      if (page > 1 && (page - 1) * 100 >= res.total) {
+        setPage(Math.max(1, Math.ceil(res.total / 100)))
+        return
+      }
       setRows(res.items)
       setTotal(res.total)
     } catch (e) {
-      setError(e)
+      if (query === lastQuery.current) setError(e)
     } finally {
-      setLoading(false)
+      if (query === lastQuery.current) setLoading(false)
     }
-  }, [keyword, status, category])
+  }, [page, keyword, status, category])
 
   useEffect(() => {
     void load()
+    return () => { lastQuery.current += 1 }
   }, [load])
 
   useEffect(() => {
@@ -238,21 +249,22 @@ function ContractManageContent() {
               placeholder="搜索姓名/合同编号"
               allowClear
               style={{ width: 220 }}
-              onSearch={(v) => setKeyword(v)}
+              onSearch={(v) => { setPage(1); setKeyword(v) }}
             />
             <Select
               placeholder="状态" allowClear style={{ width: 130 }}
               options={[
                 { value: 'active', label: '生效中' },
                 { value: 'expiring', label: '即将到期' },
+                { value: 'expired', label: '已到期' },
                 { value: 'terminated', label: '已解除' },
               ]}
-              onChange={(v) => setStatus(v)}
+              onChange={(v) => { setPage(1); setStatus(v) }}
             />
             <Select
               placeholder="合同性质" allowClear style={{ width: 170 }}
               options={CATEGORY_OPTIONS}
-              onChange={(v) => setCategory(v)}
+              onChange={(v) => { setPage(1); setCategory(v) }}
             />
             <RoleButton permission="employee:read" icon={<ReloadOutlined />} onClick={() => void load()} />
             <RoleButton type="primary" icon={<PlusOutlined />} onClick={() => setCreateModal(true)}>
@@ -265,8 +277,8 @@ function ContractManageContent() {
               size="small"
               columns={columns}
               dataSource={rows}
-              pagination={{ total, pageSize: 100, showTotal: (t) => `共 ${t} 份合同` }}
-              locale={{ emptyText: '暂无合同。点「新建合同」为员工签订第一份合同。' }}
+              pagination={{ total, current: page, onChange: setPage, showSizeChanger: false, pageSize: 100, showTotal: (t) => `共 ${t} 份合同` }}
+              locale={{ emptyText: '没有找到符合条件的合同。' }}
             />
           )}
         </>

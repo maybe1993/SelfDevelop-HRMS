@@ -176,3 +176,28 @@ async def test_department_and_personnel_function_permissions_are_independent(con
     for path in ('/hr/positions', '/hr/contracts', '/hr/contracts/expiring'):
         assert (await directory.get(ROOT + path)).status_code == 403
     assert await source_state(s) == before
+
+
+@pytest.mark.asyncio
+async def test_contract_directory_and_warning_list_use_same_business_day(contract_directory_reads, monkeypatch):
+    s = contract_directory_reads
+    reader = await directory_reader(s, 'company')
+    expiry = date.fromisoformat(s.cd_end)
+    for days_left, expected in [(31, 'active'), (30, 'expiring'), (0, 'expiring'), (-1, 'expired')]:
+        today = expiry - timedelta(days=days_left)
+        monkeypatch.setattr('app.api.hr.contract_today', lambda: today)
+        result = await reader.get(ROOT + '/hr/contracts',
+                                  params={'keyword': s.cd_prefix, 'status': expected,
+                                          'page_size': 1, 'page': 2})
+        assert result.status_code == 200
+        data = result.json()
+        assert data['total'] == 2 and len(data['items']) == 1
+        row = data['items'][0]
+        assert (row['id'], row['days_left'], row['status']) == (s.cd_contracts[0], days_left, expected)
+        warnings = await reader.get(ROOT + '/hr/contracts/expiring', params={'warn_days': 30})
+        assert warnings.status_code == 200
+        scoped = [w for w in warnings.json() if w['contract_no'] == row['contract_no']]
+        assert [w['status'] for w in scoped] == ([] if days_left > 30 else [expected])
+    still_upcoming = await reader.get(ROOT + '/hr/contracts',
+                                      params={'keyword': s.cd_prefix, 'status': 'expiring'})
+    assert still_upcoming.json() == {'total': 0, 'items': []}
