@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "APPROVAL_DESIGNER_SERVER_WEB",
+  "candidate": "demo-flow-fc812203-web-r1",
+  "completed_files": {
+    "src/test/role-system.test.tsx": 33,
+    "src/test/flow-designer-settings.test.tsx": 9,
+    "src/test/approval-canvas.test.tsx": 5
+  },
+  "total_tests": 47,
+  "builder_image": "sha256:46303bb9ad4a54d6161474dcd315a31b9ff823e0055079baf6e714f9546b1d1d",
+  "runtime_image": "sha256:39e3d9c08eae73d1016bc2ac8fe772dc9b97cb986b7ecaa9ed3968550d7a71cf",
+  "assets": {
+    "assets/antd-DKWT9bgr.js": "3a70277e5214ec37459d223fb6bc5b9f4024986d1810be804a4dd5a67d6af1c8",
+    "assets/index-CB4C1xyt.css": "a452298ddf5e41f5dcfcf998885f1694bf6fa29d8e97ef3f56acbd3855c4e724",
+    "assets/index-CdId3ZCj.js": "6ab92ac93a8975a7db9cd21dacfd78648ab73e542ab4ff45aec6ad7e00e319f7",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "4f3e2a2def13457b9e5e4318933c0b1facf455d43cb6072b270e36ef74624193"
+  },
+  "source_files": 882,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
