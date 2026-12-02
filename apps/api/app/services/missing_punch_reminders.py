@@ -2,10 +2,10 @@
 from datetime import timedelta
 from types import SimpleNamespace
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app.core.employment_dates import employment_day
-from app.models.attendance import AttendanceShift, ShiftSchedule
+from app.models.attendance import AttendanceShift, PunchRecord, ShiftSchedule
 from app.models.system import Employee
 from app.services import actual_attendance_shifts, day_policies, day_policy_rules
 from app.services.attendance_freshness import lock_sources
@@ -80,7 +80,13 @@ async def check_batch(db, today, after_id, limit=BATCH_SIZE):
             result = await day_result(db, employee, day)
             if not (result['normal_missing_punch'] or result['public_missing_punch']):
                 continue
-            due = reminder_date(day, shift, result['normal_punch_bounds'][1])
+            actual_end = result['normal_punch_bounds'][1]
+            if shift.irregular and result['normal_selected_card_ids']:
+                # 不定时班可能只剩一张下班卡，工时无法配对，实际下班日期仍可核对。
+                actual_end = await db.scalar(select(func.max(PunchRecord.punch_minute)).where(
+                    PunchRecord.id.in_(result['normal_selected_card_ids']), PunchRecord.employee_id == employee.id,
+                    PunchRecord.work_date == day, PunchRecord.punch_type == 'punch_out', PunchRecord.effective()))
+            due = reminder_date(day, shift, actual_end)
             if due != today:
                 continue
             if shift.is_cross_day or due > day + timedelta(days=1):

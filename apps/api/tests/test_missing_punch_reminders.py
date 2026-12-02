@@ -71,15 +71,19 @@ async def test_only_missing_employee_gets_one_reminder(contract_directory_reads,
 
 
 @pytest.mark.asyncio
-async def test_night_uses_actual_end_date_and_needs_explicit_ownership(contract_directory_reads):
+@pytest.mark.parametrize('actual_out_only', [False, True])
+async def test_night_uses_actual_end_date_and_needs_explicit_ownership(contract_directory_reads, actual_out_only):
     s = contract_directory_reads
     eid = s.cd_people[0]
     async with s.factory() as db:
-        night = await shift(db, start=1320, end=360)
+        night = await shift(db, kind='free') if actual_out_only else await shift(db, start=1320, end=360)
         rest = await shift(db, kind='rest')
         schedule(db, eid, DAY - ONE_DAY, rest); schedule(db, eid, DAY, night)
         schedule(db, eid, DAY + ONE_DAY, rest)
-        punch(db, eid, DAY, 1320, 'punch_in')
+        if actual_out_only:
+            punch(db, eid, DAY, 1740, 'punch_out')
+        else:
+            punch(db, eid, DAY, 1320, 'punch_in')
         await db.flush()
         assert (await check_batch(db, DAY + ONE_DAY, 0))[1:] == (0, 0)
         assert (await check_batch(db, DAY + 2*ONE_DAY, 0))[1:] == (0, 1)
@@ -95,7 +99,8 @@ async def test_night_uses_actual_end_date_and_needs_explicit_ownership(contract_
 
 
 @pytest.mark.asyncio
-async def test_worker_restart_and_employee_readback(contract_directory_reads):
+@pytest.mark.parametrize('start_with_app', [True, False])
+async def test_worker_restart_and_employee_readback(contract_directory_reads, monkeypatch, start_with_app):
     s = contract_directory_reads
     eid = s.cd_people[0]
     day = DAY + timedelta(days=8)
@@ -106,6 +111,18 @@ async def test_worker_restart_and_employee_readback(contract_directory_reads):
         punch(db, eid, day, 1080, 'punch_out')
     try:
         due = day + ONE_DAY
+        if start_with_app:
+            from app.main import app
+            from app.services import missing_punch_reminders, personnel_effect_clock
+            monkeypatch.setattr(missing_punch_reminders, 'shanghai_today', lambda: due)
+            monkeypatch.setattr(personnel_effect_clock, 'get_sessionmaker', lambda: s.factory)
+            async with app.router.lifespan_context(app):
+                async with asyncio.timeout(90):
+                    while True:
+                        async with s.factory() as db:
+                            if await receipts(db, eid):
+                                break
+                        await asyncio.sleep(0.1)
         await asyncio.gather(*(process_due_missing_punches(s.factory, today=due) for _ in range(2)))
         await process_due_missing_punches(s.factory, today=due)
         items = [r for r in await inbox(reader) if r['kind'] == 'missing_punch']

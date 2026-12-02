@@ -340,3 +340,20 @@ async def test_existing_single_statistic_keeps_its_rules_with_explicit_combined_
         day_version_id=tb['day_id'],expected_day_digest=tb['expected_day_digest'],day_event_id=tb['event_id'])),201)
     assert (await s.client.post(f"/api/v1/attendance/{other_kind}-execution/{other['id']}/actions",json=dict(
         checksum=other['digest'],expected_event_id=0,action='enabled',reason='不应同时开启旧单列'))).status_code==409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('end_time,needs_card', [('10:00', True), ('18:00', False)])
+async def test_missing_notice_rechecks_approved_outing_before_sending(public_calc, end_time, needs_card):
+    from app.models.employee_reminder import EmployeeReminder
+    from app.services.missing_punch_reminders import check_batch
+
+    s = public_calc
+    await s.approved(start_time='09:00', end_time=end_time)
+    await enabled(s)
+    await check_batch(s.db, date(2026,11,3), 0)
+    messages = (await s.db.scalars(select(EmployeeReminder).where(
+        EmployeeReminder.employee_id == s.eid, EmployeeReminder.kind == 'missing_punch',
+        EmployeeReminder.source_key == D.isoformat()))).all()
+    assert bool(messages) is needs_card
+    await s.db.rollback()
