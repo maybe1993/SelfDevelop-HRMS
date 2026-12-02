@@ -8,6 +8,7 @@ const PERMISSION_GROUPS: Record<string, string> = {
 
 export function permissionText(code?: string): string {
   if (!code) return '这项功能'
+  if (code === 'flow:manage_actions') return '管理审批办理权限'
   if (code === 'payroll:attendance_period_read') return '员工工资考勤周期的查看权限'
   if (code === 'payroll:attendance_period_write') return '员工工资考勤周期的设置权限'
   if (code === 'payroll:document_register') return '工资原件的登记权限'
