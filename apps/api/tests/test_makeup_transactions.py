@@ -376,13 +376,16 @@ async def test_employee_changes_two_missing_cards_to_one_after_device_supplies_o
         db.add(card)
         await db.commit()
         original_id = card.id
+    outside = await worker.post(path, json={'detail':update})
+    assert outside.status_code == 409 and '不在指定排班' in outside.text
+    update['time'] = '05:55'
     res = await worker.post(path, json={'detail':update})
     assert res.status_code == 200 and res.json()['status'] == 'pending', res.text
     for name, status in (('主管初审','pending'),('考勤复核','approved')):
         task = await current(name)
         assert task['node_id'] not in (nid,second['node_id'])
         assert not any(k in task['form'] for k in ('out_date','out_time','correct_existing','note'))
-        assert task['form']['punch_type'] == 'punch_out' and task['form']['time'] == '06:05'
+        assert task['form']['punch_type'] == 'punch_out' and task['form']['time'] == '05:55'
         result = await approve(reviewer, task['node_id'])
         assert result.status_code == 200 and result.json()['status'] == status, result.text
     async with s.factory() as db:
@@ -391,4 +394,4 @@ async def test_employee_changes_two_missing_cards_to_one_after_device_supplies_o
         rows = list(await db.scalars(select(PunchRecord).where(PunchRecord.employee_id == s.eid,
             PunchRecord.work_date == DAY).order_by(PunchRecord.id)))
         assert [(r.id,r.punch_type,r.punch_minute) for r in rows] == [
-            (original_id,'punch_in',1320),(inst.form_snapshot['_makeup_result']['punch_id'],'punch_out',1805)]
+            (original_id,'punch_in',1320),(inst.form_snapshot['_makeup_result']['punch_id'],'punch_out',1795)]
