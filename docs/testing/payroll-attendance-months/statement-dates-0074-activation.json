@@ -1,0 +1,16 @@
+{
+  "status": "ACTIVE",
+  "source_revision": "ce3c218b9ba43688750fba896d517fa762a93edb",
+  "image": "sha256:1ad147c2863001d1791d94edc7c564838188da2562ac1dd2ebf0a2e3eec419e9",
+  "tests_each_mode": [
+    35,
+    35
+  ],
+  "same_database_cache_web": true,
+  "original_api_retained": true,
+  "formal_unchanged": true,
+  "original_salary_tables_checked": 7,
+  "sample_november_locked": 2,
+  "sample_december_draft": 1,
+  "entry_port": 18091
+}
