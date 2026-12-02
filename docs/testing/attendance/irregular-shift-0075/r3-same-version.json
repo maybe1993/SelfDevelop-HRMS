@@ -1,0 +1,35 @@
+{
+  "status": "PASS",
+  "scope": "shift_irregular_and_planned_time_server",
+  "source_revision": "e10da1039c9a85268b42b1f4960c340b92e6dafe",
+  "image": "sha256:e031425d793d4bf6a454e143a47b811beb5204ccf16750b1f4e690849aef7bc3",
+  "archive_sha256": "1bce312440cd308de357ce388a727d63c3b08a0c0050cd786e97a2eb95c7e1b4",
+  "source_files": 608,
+  "source_verified_before_after": true,
+  "tests": [
+    "test_irregular_shift_workflows",
+    "test_attendance_closing_execution",
+    "test_attendance_cross_period_batch",
+    "test_attendance_closing_consumers",
+    "test_irregular_shift_attendance",
+    "test_shift_definition",
+    "test_flexible_shift_arrival",
+    "test_flexible_shift_workflows",
+    "test_flexible_shift_overtime_approval",
+    "test_public_attendance_day",
+    "test_attendance_closing_result",
+    "test_public_attendance_intervals"
+  ],
+  "modes": {
+    "development": 0,
+    "production": 0
+  },
+  "passed": [
+    170,
+    170
+  ],
+  "failed": [],
+  "log_sha256": "01e18f60cb5b76f2709c23ef75029812f4809fe2d23cf86f98d66f96da4309db",
+  "tested_at_utc": "2026-12-02T07:09:46.156541+00:00",
+  "probes_completed": true
+}
