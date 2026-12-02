@@ -156,3 +156,32 @@ async def test_app_clock_delivers_on_start_and_does_not_resend_on_restart(traini
         assert counts == [expected]
     only, = await inbox(s.worker)
     assert '今天' in only['message']
+
+
+@pytest.mark.asyncio
+async def test_two_app_processes_deliver_one_copy_per_employee(training_writer):
+    import sys
+
+    s = training_writer
+    day = await start_day(s, s.plan)
+    workers = []
+    try:
+        async with asyncio.timeout(90):
+            for _ in range(2):
+                workers.append(await asyncio.create_subprocess_exec(
+                    sys.executable, '-m', 'tests.diagnostics.training_reminder_worker', day.isoformat(),
+                    stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE))
+            assert workers[0].pid != workers[1].pid
+            assert await asyncio.gather(*(p.stdout.readline() for p in workers)) == [b'ready\n', b'ready\n']
+            outputs = await asyncio.gather(*(p.communicate(b'start\n') for p in workers))
+            assert all(p.returncode == 0 for p in workers)
+            assert sum(int(out) for out, _ in outputs) == 2
+    finally:
+        for proc in workers:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+    async with s.factory() as db:
+        recipients = (await db.scalars(select(EmployeeReminder.employee_id).where(
+            EmployeeReminder.employee_id.in_(s.people)))).all()
+    assert sorted(recipients) == sorted([s.people[0], s.people[2]])
