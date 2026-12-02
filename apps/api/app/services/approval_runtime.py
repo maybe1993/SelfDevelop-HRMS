@@ -42,6 +42,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -367,11 +368,16 @@ async def _advance_linear(
             # 所有并行支都直接走完 → 从该条件节点之后继续（汇聚）
             i += 1
             continue
+        if ntype == NOTIFY and cfg.get("routing_version") == 2:
+            if (node.get("approver_rule") or {}).get("type") == "specified_user":
+                await _do_cc(db, inst, node, action_count, canvas=True)
+            i += 1
+            continue
         if ntype in PASS_THROUGH:
             i += 1
             continue
         if ntype == CC:
-            await _do_cc(db, inst, node, action_count)
+            await _do_cc(db, inst, node, action_count, canvas=cfg.get("routing_version") == 2)
             i += 1
             continue
         if ntype in APPROVABLE:
@@ -539,15 +545,19 @@ async def _scan_segment(
     return False
 
 
-async def _do_cc(db: AsyncSession, inst, node: dict, action_count: int) -> None:
+async def _do_cc(db: AsyncSession, inst, node: dict, action_count: int, *, canvas=False) -> None:
     """抄送节点：解析抄送对象并写 flow_cc（不阻塞流程）。"""
     rule = node.get("approver_rule") or {}
-    uids = await resolve_assignees(db, rule, None)
-    uids = uids or [int(u) for u in (node.get("cc_user_ids") or [])]
+    owner = (inst.form_snapshot or {}).get("applicant_employee_id") if canvas else None
+    uids = await resolve_assignees(db, rule, owner)
+    if not canvas:
+        uids = uids or [int(u) for u in (node.get("cc_user_ids") or [])]
+    if canvas and uids:
+        uids = list(await db.scalars(select(User.id).where(User.id.in_(uids), User.status == "active")))
     for uid in set(uids):
-        if uid and uid != inst.applicant_id:
+        if uid and (canvas or uid != inst.applicant_id):
             db.add(FlowCC(
-                instance_id=inst.id, receiver_id=uid,
+                instance_id=inst.id, receiver_id=uid, created_at=datetime.now(timezone.utc),
                 node_key=node.get("id") or node.get("key"),
             ))
 
