@@ -17,13 +17,14 @@ interface Props<T extends CanvasStep> {
 }
 
 const words: Record<string, string> = {
-  days: '请假天数', leave_days: '请假天数', hours: '小时数', amount: '金额', note: '说明文字',
+  days: '请假天数', leave_days: '请假天数', hours: '小时数', amount: '金额', new_amount: '调整后金额', note: '说明文字',
   and: '且', or: '或', true: '成立', false: '不成立', '>=': '不少于', '<=': '不超过',
   '==': '等于', '!=': '不等于', '>': '大于', '<': '小于',
 }
 
 function kindIcon(kind: string) {
   switch (kind) {
+    case 'end': return <CheckCircleOutlined />
     case 'condition': return <ApartmentOutlined />
     case 'notify': return <BellOutlined />
     case 'cc_or': return <MailOutlined />
@@ -34,7 +35,7 @@ function kindIcon(kind: string) {
 }
 
 function conditionLabel(text: string) {
-  return text.replace(/"[^"]*"|'[^']*'|[a-zA-Z_][a-zA-Z_0-9]*|>=|<=|==|!=|>|</g, part => words[part] ?? part)
+  return text.replace(/\((days|hours|new_amount) \+ 0\)/g, '$1').replace(/"[^"]*"|'[^']*'|[a-zA-Z_][a-zA-Z_0-9]*|>=|<=|==|!=|>|</g, part => words[part] ?? part)
 }
 
 export function ApprovalCanvas<T extends CanvasStep>({ selectedId, legacy = false, nodes, typeName, describe, onEdit, onDelete, onMove, onInsert }: Props<T>) {
@@ -59,6 +60,7 @@ export function ApprovalCanvas<T extends CanvasStep>({ selectedId, legacy = fals
   }
 
   function sequence(ids: string[], lane: Lane | null, label: string) {
+    const endsHere = !lane && byId.get(ids[ids.length - 1])?.type === 'end'
     return <div className="flow-path">
       {ids.map((id, index) => {
         const step = byId.get(id)
@@ -98,11 +100,13 @@ export function ApprovalCanvas<T extends CanvasStep>({ selectedId, legacy = fals
           </div>}
         </Fragment>
       })}
-      {connector(lane, null, '在' + label + '末尾添加步骤')}
+      {!endsHere && connector(lane, null, '在' + label + '末尾添加步骤')}
     </div>
   }
 
-  const diagram = sequence(legacy ? nodes.map(n => n.id) : mainSteps(nodes), null, '主流程')
+  const main = legacy ? nodes.map(n => n.id) : mainSteps(nodes)
+  const hasEndStep = byId.get(main[main.length - 1])?.type === 'end'
+  const diagram = sequence(main, null, '主流程')
   const detached = nodes.filter(step => !visited.has(step.id))
   return <section className="approval-canvas" aria-label="审批流程画布">
     <div className="flow-bar"><strong><ApartmentOutlined /> 流程图</strong>
@@ -116,7 +120,7 @@ export function ApprovalCanvas<T extends CanvasStep>({ selectedId, legacy = fals
     </div>
     <div ref={scroll} className="flow-scroll" tabIndex={0} aria-label="流程图，可横向滚动">
       <div className="flow-paper" style={{ zoom: zoom / 100 }}>
-        <div ref={start} className="flow-terminal flow-start"><UserOutlined /> 发起申请</div>{diagram}<div className="flow-terminal"><CheckCircleOutlined /> 流程结束</div>
+        <div ref={start} className="flow-terminal flow-start"><UserOutlined /> 发起申请</div>{diagram}{!hasEndStep && <div className="flow-terminal"><CheckCircleOutlined /> 流程结束</div>}
         {detached.length > 0 && <aside className="flow-problem">以下步骤的连线需要核对：
           {detached.map(step => <div key={step.id}>{step.name} <RoleButton size="small" onClick={() => onEdit(step)}>编辑</RoleButton></div>)}
         </aside>}
