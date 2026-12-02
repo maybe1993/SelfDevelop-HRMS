@@ -18,7 +18,7 @@ import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAcces
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Alert, App, Card, Drawer, Form, Input, InputNumber,
+  Alert, App, Card, Checkbox, Drawer, Radio, Form, Input, InputNumber,
   Select, Space, Table, Tag, Typography,
 } from 'antd'
 import {
@@ -99,6 +99,7 @@ function DesignerDrawer({
   const [detail, setDetail] = useState<TemplateDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [approvalSettings, setApprovalSettings] = useState<Record<string, boolean>>({})
   const [newRoutes, setNewRoutes] = useState(false)
   const [checked, setChecked] = useState<string | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -129,6 +130,7 @@ function DesignerDrawer({
       const d = await flowApi.get(id)
       if (!alive() || currentId.current !== id || sequence.current !== ticket) return
       if (!d.definition || !Array.isArray(d.definition.nodes)) throw new Error('这份流程缺少步骤资料，请重新读取。')
+      setApprovalSettings({})
       setNewRoutes(false)
       setDetail(d)
       setNodes(editorNodes(d.definition))
@@ -206,6 +208,15 @@ function DesignerDrawer({
   /* W12 用户反馈⑦：结束节点隐含（后端自动视为流程终点），不再强制添加 end 节点 */
 
   const definition = detail ? saveDefinition(detail.definition, nodes) : null
+  if (definition && Object.keys(approvalSettings).length) definition.config = { ...definition.config, ...approvalSettings }
+  function setApprovalOption(key: string, value: boolean) {
+    setApprovalSettings(previous => {
+      const next = { ...previous }
+      if (value === (detail?.definition.config?.[key] ?? true)) delete next[key]
+      else next[key] = value
+      return next
+    })
+  }
   if (definition && newRoutes) definition.config = { ...definition.config, routing_version: 2 }
   const usesCanvas = definition?.config?.routing_version === 2
   const dirty = detail && (name !== detail.name || JSON.stringify(definition) !== JSON.stringify(detail.definition))
@@ -288,6 +299,14 @@ function DesignerDrawer({
           )}
           <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
             <Input aria-label="流程名称" disabled={busy} readOnly={!access.can()} value={name} onChange={(e) => setName(e.target.value)} addonBefore="模板名称" />
+          </Space>
+          <Space direction="vertical" size={4} style={{ marginBottom: 12 }}>
+            <Text strong>自动通过设置</Text>
+            <Checkbox disabled={!access.can()} checked={Boolean(definition?.config?.auto_pass_same_person ?? true)}
+              onChange={e => setApprovalOption('auto_pass_same_person', e.target.checked)}>发起人也是审批人时，自动通过该步骤</Checkbox>
+            {usesCanvas ? <Text type="secondary">同一个人在多个步骤负责审批时，每一步都要分别办理。</Text> :
+              <Checkbox disabled={!access.can()} checked={Boolean(definition?.config?.auto_pass_approved ?? true)}
+                onChange={e => setApprovalOption('auto_pass_approved', e.target.checked)}>同一人在这份申请中已经批准过，后续审批步骤自动通过</Checkbox>}
           </Space>
           {/* W12 用户反馈⑨：画布上直接新建/编辑/移动/删除，不再有下方列表 */}
           <ApprovalCanvas
@@ -443,11 +462,17 @@ function DesignerDrawer({
               if (t === 'condition') {
                 return (
                   <>
+                    <Form.Item name="branch_parallel" label="多个条件同时成立时" initialValue={false}>
+                      <Radio.Group options={[
+                        { value: false, label: '只走第一个符合的分支' },
+                        { value: true, label: '同时办理所有符合的分支' },
+                      ]} />
+                    </Form.Item>
                     <Form.List name="branch_cases" initialValue={[{ expr: '', targets: [] }]}>
                       {(fields, { add, remove }) => (
                         <div style={{ border: '1px solid #ffd591', borderRadius: 6, padding: 8, background: '#fffbe6' }}>
                           <Text type="secondary" style={{ fontSize: 12 }}>
-                            {editingNode?.branches?.parallel ? '符合条件的分支会同时办理，都不符合时走“其他情况”。' : '按从上到下的顺序检查，走第一个符合条件的分支。都不符合时走“其他情况”。'}
+                            都不符合时走“其他情况”。
                           </Text>
                           {fields.map((field) => (
                             <Space key={field.key} align="baseline" style={{ display: 'flex', marginTop: 6 }} wrap>
