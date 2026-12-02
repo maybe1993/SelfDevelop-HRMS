@@ -106,7 +106,7 @@ class TestApproverRuleErrors:
     def test_approval_without_rule(self):
         d = {"nodes": [{"id": "n1", "type": "approval", "name": "审批"}, end_node()]}
         errs = validate_definition(d)
-        assert any("approver_rule" in e for e in errs)
+        assert any("请选择审批人" in e for e in errs)
 
     def test_invalid_rule_type(self):
         d = {
@@ -128,7 +128,7 @@ class TestApproverRuleErrors:
             ]
         }
         errs = validate_definition(d)
-        assert any("user_ids" in e for e in errs)
+        assert any("人员名单" in e for e in errs)
 
     def test_role_without_role(self):
         d = {
@@ -139,7 +139,7 @@ class TestApproverRuleErrors:
             ]
         }
         errs = validate_definition(d)
-        assert any("role" in e for e in errs)
+        assert any("角色" in e for e in errs)
 
 
 class TestQuorumErrors:
@@ -165,7 +165,7 @@ class TestQuorumErrors:
             ]
         }
         errs = validate_definition(d)
-        assert any("min_approvals" in e for e in errs)
+        assert any("同意人数" in e for e in errs)
 
     def test_count_with_zero_min_approvals(self):
         d = {
@@ -176,7 +176,7 @@ class TestQuorumErrors:
                 end_node(),
             ]
         }
-        assert any("min_approvals" in e for e in validate_definition(d))
+        assert any("同意人数" in e for e in validate_definition(d))
 
 
 class TestConditionErrors:
@@ -188,7 +188,7 @@ class TestConditionErrors:
                 end_node(),
             ]
         }
-        assert any("condition.expr" in e for e in validate_definition(d))
+        assert any("判断条件" in e for e in validate_definition(d))
 
     def test_condition_syntax_error(self):
         d = {

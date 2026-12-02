@@ -126,7 +126,7 @@ async def create_template(
     errors = validate_definition(payload.definition)
     if errors and (payload.definition.get("nodes") or []):
         # 空定义允许存草稿；有节点但非法则拒绝——避免藏坏数据
-        raise NotFound("模板定义校验失败：" + "；".join(errors))
+        raise NotFound("流程设置还需修改。" + "；".join(errors))
 
     exists = (await db.execute(
         select(FlowTemplate).where(FlowTemplate.business_type == payload.business_type)
@@ -256,6 +256,25 @@ async def update_template(
     return {"id": tpl.id, "message": "模板已保存"}
 
 
+async def _publication_errors(db, definition, *, freeze=False):
+    from app.models.system import User
+    from app.services.approval_template import named_approvers
+
+    errors = validate_definition(definition)
+    if errors:
+        return errors
+    selected = named_approvers(definition)
+    if not selected:
+        return []
+    user_ids = set().union(*selected.values())
+    query = select(User.id).where(User.id.in_(user_ids), User.status == "active").order_by(User.id)
+    if freeze:
+        query = query.with_for_update(read=True)
+    active = set((await db.scalars(query)).all())
+    return [f"第 {step} 个步骤中有审批人账号已停用或不存在，请重新选择。"
+            for step, ids in selected.items() if ids - active]
+
+
 @router.post("/templates/{template_id}/validate")
 async def validate_template(
     template_id: int, db: DbSession, principal: CurrentPrincipal,
@@ -272,7 +291,7 @@ async def validate_template(
     )).scalars().first()
     if ver is None:
         return {"ok": False, "errors": ["模板还没有任何版本"]}
-    errors = validate_definition(ver.definition)
+    errors = await _publication_errors(db, ver.definition)
     return {"ok": not errors, "errors": errors}
 
 
@@ -299,9 +318,9 @@ async def publish_template(
     if ver is None:
         raise NotFound("模板还没有版本，无法发布")
 
-    errors = validate_definition(ver.definition)
+    errors = await _publication_errors(db, ver.definition, freeze=True)
     if errors:
-        raise NotFound("校验未通过，拒绝发布：" + "；".join(errors))
+        raise NotFound("流程尚未发布。" + "；".join(errors))
 
     # 同一业务类型下其他已发布模板停用（一个业务类型一条生效流程）
     others = (await db.execute(
