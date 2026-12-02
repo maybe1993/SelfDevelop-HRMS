@@ -41,6 +41,8 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "查看花名册与员工档案。"},
     {"code": "employee:write", "name": "维护员工", "group": "人事",
      "description": "入职/转正/调动/离职等人事操作。"},
+    {"code": "employee:roster_export", "name": "导出人事花名册", "group": "人事",
+     "description": "导出当前筛选范围内的员工，表内只显示本人有权查看的内容。同时需要查看员工权限。"},
     {"code": "employee:contract_alert_receive", "name": "接收合同到期提醒", "group": "人事",
      "description": "提醒本人负责的员工合同即将到期，同时需要查看员工权限。"},
     {"code": "employee:contract_alert_manage", "name": "设置合同到期提醒", "group": "人事",

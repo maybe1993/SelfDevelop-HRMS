@@ -247,7 +247,11 @@ async def roster(
     if not principal.has_permission("employee:read"):
         raise Forbidden("employee:read")
 
-    today = date.today()
+    return await _roster_data(db, principal, keyword, department_id, status, page, page_size)
+
+
+async def _roster_data(db, principal, keyword, department_id, status, page=None, page_size=None):
+    today = contract_today()
     access = await employee_access(db, principal)
     stmt = select(Employee)
     count_stmt = select(func.count(Employee.id))
@@ -269,14 +273,17 @@ async def roster(
         count_stmt = count_stmt.where(*conds)
 
     total = (await db.execute(count_stmt)).scalar_one()
-    rows = (
-        await db.execute(
-            stmt.order_by(Employee.employee_no)
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-    ).scalars().all()
+    stmt = stmt.order_by(Employee.employee_no, Employee.id)
+    if page is not None:
+        stmt = stmt.offset((page - 1) * page_size).limit(page_size)
+    rows = (await db.scalars(stmt)).all()
+    items = []
+    for offset in range(0, len(rows), 500):
+        items.extend(await _roster_items(db, rows[offset:offset + 500], today))
+    return personnel_view({"total": total, "items": items}, principal)
 
+
+async def _roster_items(db, rows, today):
     emp_ids = [e.id for e in rows]
 
     # 批量取岗位/部门/档案/合同，避免 N+1
@@ -364,7 +371,43 @@ async def roster(
             }
         )
 
-    return personnel_view({"total": total, "items": items}, principal)
+    return items
+
+
+@router.get("/hr/roster/export")
+async def export_roster(
+    request: Request, db: DbSession, principal: CurrentPrincipal,
+    keyword: str | None = Query(default=None, max_length=64),
+    department_id: int | None = Query(default=None),
+    status: str | None = Query(default=None, pattern="^(probation|active|left)$"),
+):
+    from fastapi.responses import Response
+    from starlette.concurrency import run_in_threadpool
+    from app.core.logging import get_logger
+    from app.services.roster_export import make_workbook
+
+    for permission in ("employee:read", "employee:roster_export"):
+        if not principal.has_permission(permission):
+            raise Forbidden(permission, "请联系管理员开通花名册查看和导出权限。")
+    data = await _roster_data(db, principal, keyword, department_id, status)
+    content = await run_in_threadpool(make_workbook, data["items"])
+    access = await _current_employee_access(request, db, principal)
+    ids = [e["id"] for e in data["items"]]
+    for offset in range(0, len(ids), 500):
+        batch = ids[offset:offset + 500]
+        visible = await db.scalars(select(Employee.id).where(
+            Employee.id.in_(batch), access.predicate()).with_for_update(read=True))
+        if set(visible) != set(batch):
+            raise Forbidden("employee:roster_export", "员工范围已变化，请刷新花名册再导出。")
+    get_logger("hrms.roster").info("导出人事花名册", extra={"user_id": principal.user_id,
+        "context": {"department_id": department_id, "employee_status": status,
+                    "keyword_filter_used": bool(keyword), "employee_count": len(ids),
+                    "included_departments": sorted({item["department_id"] for item in data["items"]
+                                                    if item["department_id"] is not None}),
+                    "scope_types": sorted(principal.scope_map())}})
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": "attachment; filename=roster.xlsx",
+                             "Cache-Control": "private, no-store"})
 
 
 # ---------- 生命周期 ----------
