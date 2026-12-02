@@ -130,3 +130,24 @@ async def test_current_scope_and_role_apply_even_to_read_copy(training_flow_case
         await s.tf_relogin()
         visible = await detail(s.tf_reviewer, row['id'])
         assert visible['fields'] == [] and visible['is_read'] is True
+
+
+@pytest.mark.asyncio
+async def test_history_copy_without_sent_content_never_uses_current_form(training_flow_case):
+    from datetime import datetime, timezone
+    from app.models.approval import FlowCC
+
+    s = training_flow_case
+    uid = s.tf_reviewer_id
+    # 旧记录仅有收件人和步骤，申请目前可能已经重填。保留收件记录，但不拼出抄送原文。
+    await publish_definition(s, canvas(review('review', uid), send('copy', 'cc_or', uid), end('end')))
+    made, _ = await create(s)
+    async with s.factory() as db:
+        item = FlowCC(instance_id=made.json()['instance_id'], receiver_id=uid, node_key='copy',
+                      created_at=datetime.now(timezone.utc))
+        db.add(item)
+        await db.commit()
+    old, = await inbox(s.tf_reviewer)
+    assert old['kind'] == 'copy'
+    assert (await detail(s.tf_reviewer, old['id']))['fields'] == []
+    assert (await s.tf_reviewer.post(f'{INBOX}/{old["id"]}/read')).status_code == 200
