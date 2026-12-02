@@ -1,4 +1,5 @@
 import { ContractReminders } from '../components/ContractReminders'
+import { ContractAttachments } from '../components/ContractAttachments'
 import { ContractHistory } from '../components/ContractHistory'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
@@ -46,13 +47,23 @@ const CATEGORY_OPTIONS = [
 interface ContractRow extends ContractRowItem {}
 
 export default function ContractManagePage({ user }: { user?: CurrentUser | null }) {
-  return <RoleAccessProvider user={user} permission="employee:write" read="employee:read"><ContractManageContent /></RoleAccessProvider>
+  return <RoleAccessProvider user={user} permission="employee:write" read="employee:read"><ContractManageContent user={user} /></RoleAccessProvider>
 }
 
-function ContractManageContent() {
+function ContractManageContent({ user }: { user?: CurrentUser | null }) {
   const isCurrentPage = useCurrentPage()
   const confirmations = useRoleConfirm()
-  const canViewRemark = useRoleAccess().canView('employee:view_other_sensitive', 'personnel')
+  const access = useRoleAccess()
+  const hasOriginalAccess = access.can('employee:contract_attachment_read')
+  const missingOriginalFields = [
+    [user?.field_visibility?.['employee:view_identity']?.personnel === 'visible', '身份证件'],
+    [access.canView('employee:view_contact', 'personnel'), '联系方式'],
+    [access.canView('employee:view_dates', 'personnel'), '个人日期'],
+    [access.canView('payroll:view_amount', 'payroll'), '工资金额'],
+  ].filter(([visible]) => !visible).map(([, label]) => label)
+  const canViewOriginal = hasOriginalAccess && missingOriginalFields.length === 0
+  const canUploadOriginal = access.can('employee:write') && access.can('employee:contract_attachment_upload')
+  const canViewRemark = access.canView('employee:view_other_sensitive', 'personnel')
   const [rows, setRows] = useState<ContractRow[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -416,6 +427,10 @@ function ContractManageContent() {
             <Descriptions.Item label="备注">{!canViewRemark || detailRow.remark === '***' ? '已隐藏' : detailRow.remark ?? '-'}</Descriptions.Item>
           </Descriptions>
         )}
+        {detailRow && hasOriginalAccess && <p>查看整份合同需要“查看合同原件”权限，并能完整查看身份证件、联系方式、个人日期和工资金额。
+          {missingOriginalFields.length > 0 && '你还缺少以下内容的完整查看权限：' + missingOriginalFields.join('、') + '。'}</p>}
+        {detailRow && canViewOriginal && <ContractAttachments key={'file-' + detailRow.id} contractId={detailRow.id}
+          contractNo={detailRow.contract_no} allowUpload={canUploadOriginal} />}
         {detailRow && <ContractHistory key={detailRow.id} contractId={detailRow.id} />}
       </Drawer>
     </div>

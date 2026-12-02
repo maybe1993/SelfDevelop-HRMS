@@ -10,6 +10,7 @@ import { SalaryAttendanceDates } from '../components/SalaryAttendanceDates'
 import { SalaryRateExplanation } from '../components/SalaryRateExplanation'
 import { SalaryAdjustmentFields, SalaryAdjustmentResult, salaryAdjustmentDetail } from '../components/SalaryAdjustmentRequest'
 import { ContractRequestFields, contractDetail } from '../components/ContractRequestFields'
+import { ContractAttachments } from '../components/ContractAttachments'
 import { ContractRequestResult } from '../components/ContractRequestResult'
 import { useCurrentPage } from '../utils/use-current-page'
 import { attendanceDisplay } from '../utils/attendance'
@@ -1000,6 +1001,7 @@ function PortalContent() {
                         <Descriptions.Item label="起止">
                           {c.start_date} ~ {c.end_date ?? (c.contract_type === 'open_ended' ? '无固定期限' : '到期日待核对')}
                         </Descriptions.Item>
+                        {c.id && <Descriptions.Item label="合同附件"><ContractAttachments contractId={c.id} contractNo={c.contract_no} self /></Descriptions.Item>}
                         <Descriptions.Item label="合同状态">
                           {c.terminated ? '已解除' : c.days_left == null ? (c.contract_type === 'open_ended' ? '无固定期限' : '到期日待核对') : c.days_left < 0 ? '已到期' : c.days_left <= 30
                             ? <Text type="danger">{c.days_left === 0 ? '今天到期' : `还剩 ${c.days_left} 天`}</Text>

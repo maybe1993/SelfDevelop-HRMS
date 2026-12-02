@@ -100,3 +100,4 @@ from .leave_proof import LeaveProof, LeaveProofDownload
 from app.models.payroll_attendance_period import PayrollAttendancePeriod
 from .contract_reminder import ContractReminder, ContractReminderEvent, ContractReminderSetting
 from .employee_reminder import EmployeeReminder
+from .contract_attachment import ContractAttachment, ContractAttachmentDownload
