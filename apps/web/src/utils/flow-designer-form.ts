@@ -13,7 +13,7 @@ export interface FlowDefinition { config?: Record<string, unknown>; nodes: FlowN
 export interface NodeFields {
   name: string; type: string; approver_type?: string; approver_user?: number[]
   approver_role?: string; approver_position?: number; need_all_or?: string; min_approvals?: number
-  reject_strategy?: string; empty_action?: string; branch_cases?: BranchCase[]; branch_else?: string[]
+  reject_strategy?: string; empty_action?: string; branch_parallel?: boolean; branch_cases?: BranchCase[]; branch_else?: string[]
 }
 
 export function editorNodes(definition: FlowDefinition) {
@@ -40,6 +40,7 @@ export function nodeFields(node: FlowNode): NodeFields {
     approver_user: node.approver_rule?.user_ids, approver_role: node.approver_rule?.role,
     approver_position: node.approver_rule?.position_id, empty_action: node.empty_action ?? 'terminate',
     reject_strategy: node.reject_strategy ?? 'to_previous',
+    branch_parallel: node.branches?.parallel ?? false,
     branch_cases: multi ? node.branches!.cases : [{ expr: node.condition?.expr ?? '', targets: node.branches?.true ?? [] }],
     branch_else: (multi ? node.branches?.else : node.branches?.false) ?? [],
   }
@@ -78,7 +79,10 @@ export function editedNode(values: NodeFields, prior: FlowNode | null): FlowNode
   if (type === 'condition') {
     const cases = (values.branch_cases ?? []).map(c => ({ ...c, expr: c.expr.trim(), targets: c.targets ?? [] }))
     const branches = { ...node.branches }
-    if (prior?.type === 'condition' && !prior.branches?.cases?.length && cases.length === 1) {
+    if (values.branch_parallel !== undefined && (values.branch_parallel || branches.parallel !== undefined)) {
+      branches.parallel = values.branch_parallel
+    }
+    if (prior?.type === 'condition' && !prior.branches?.cases?.length && cases.length === 1 && !branches.parallel) {
       node.condition = { ...node.condition, expr: cases[0].expr }
       branches.true = cases[0].targets; branches.false = values.branch_else ?? []
     } else {
