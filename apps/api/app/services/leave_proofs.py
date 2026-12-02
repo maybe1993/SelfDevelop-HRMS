@@ -147,6 +147,33 @@ async def visible_record_proofs(db, principal, rows):
     return result
 
 
+async def step_proofs(db, principal, instances):
+    """逐单核对文件归属，原件查看权单独计算。列表只读取文件信息。"""
+    leaves = {i.id: i.form_snapshot or {} for i in instances if i.business_type == 'leave' and isinstance(i.form_snapshot, dict)}
+    if not leaves:
+        return {}
+    documents = list(await db.scalars(select(LeaveProof).where(LeaveProof.instance_id.in_(leaves), LeaveProof.active)))
+    documents = [doc for doc in documents if leaves[doc.instance_id].get('applicant_employee_id') == doc.employee_id
+                 and leaves[doc.instance_id].get('proof_id') == str(doc.id)]
+    readers = await _access_reasons(db, principal, documents)
+    return {doc.instance_id: receipt(doc) if doc.id in readers else None for doc in documents}
+
+
+def step_proof_fields(row, principal, iid, proofs):
+    from app.services.approval_visibility import OTHER
+    from app.services.field_visibility import field_mode
+
+    policy = row.get('field_access')
+    if row['business_type'] != 'leave' or policy is not None and 'proof_id' not in policy:
+        return {}
+    if field_mode(principal, OTHER, 'approval') != 'visible' and not (policy is None and proofs.get(iid)):
+        return {}
+    fields = {'proof_submitted': iid in proofs}
+    if proofs.get(iid) is not None:
+        fields['proof'] = proofs[iid]
+    return fields
+
+
 async def visible_proof(db, principal, *, instance_id=None, leave_record_id=None):
     _target(instance_id, leave_record_id)
     if leave_record_id is not None:

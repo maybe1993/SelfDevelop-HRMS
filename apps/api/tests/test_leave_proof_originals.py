@@ -79,6 +79,7 @@ async def proof_roles(accounts):
         labels = {
             'worker': (['portal:access'], 'self', {}),
             'reviewer': (['portal:access'], 'self', {'flow:view_other_sensitive': {'approval':'visible'}}),
+            'manager': (['flow:manage_actions'], 'dept', {'flow:view_other_sensitive': {'approval':'visible'}}),
             'hr': ([READ, 'leave:write'], 'dept', {}),
             'other': (['portal:access', 'leave:write'], 'dept', {}),
         }
@@ -109,7 +110,7 @@ async def proof_roles(accounts):
             db.add(tmpl)
             await db.flush()
             template = tmpl.id
-            v = FlowTemplateVersion(template_id=template, version=1, definition={'nodes':[]})
+            v = FlowTemplateVersion(template_id=template, version=1, definition={'nodes':[{'id':'review','type':'approval'}]})
             db.add(v)
             await db.flush()
             version = v.id
@@ -313,3 +314,46 @@ async def test_hr_department_changes_take_effect_with_existing_login(proof_roles
     assert (await c.hr.get('/api/v1/auth/me')).status_code == 200
     assert (await download(c.hr,doc)).status_code == 404
     assert (await download(c.worker,doc)).content == png()
+
+@pytest.mark.parametrize('visibility', ['required', 'hidden', 'unknown'])
+async def test_step_proof_receipt_and_manager_submission_status_are_separate(proof_roles, visibility):
+    c = proof_roles
+    iid, missing = c.flows
+    uploaded = await upload(c.worker)
+    assert uploaded.status_code == 201
+    doc = uploaded.json()['id']
+    async with c.s.factory() as db:
+        current = await db.get(FlowInstance, iid)
+        pending = await db.get(FlowInstance, missing)
+        current.form_snapshot = {**current.form_snapshot, 'proof_id':doc}
+        # 另一单的编号不能作为本单已提交的凭据。
+        pending.form_snapshot = {**pending.form_snapshot, 'proof_id':doc}
+        version = await db.get(FlowTemplateVersion, current.template_version_id)
+        policy = {'proof_id':{'mode':'readonly', 'required':True}} if visibility == 'required' else {}
+        version.definition = {'nodes':[{'id':'review', 'type':'approval', 'field_access':policy}]
+                              if visibility != 'unknown' else []}
+        await bind_proof(db, doc, employee_id=c.people['worker'], instance_id=iid)
+        await db.commit()
+    path = '/api/v1/flow/handling'
+    manager_view = await c.manager.get(f'{path}/{iid}')
+    assert manager_view.status_code == 200
+    managed, = manager_view.json()['pending_nodes']
+    mine = (await c.reviewer.get('/api/v1/my/todo')).json()
+    assigned = next(r for r in mine if r['instance_id'] == iid)
+    assert 'proof_id' not in assigned['form'] and manager_view.json()['form'] == {}
+    assert doc not in manager_view.text and '证明.png' not in manager_view.text
+    assert (await download(c.manager, doc)).status_code == 404
+    if visibility != 'required':
+        assert 'proof_submitted' not in assigned and 'proof_submitted' not in managed
+        assert 'proof' not in assigned and 'proof' not in managed
+        assert (await download(c.reviewer, doc)).status_code == 404
+        return
+    assert managed['proof_submitted'] is True and 'proof' not in managed
+    assert assigned['proof_submitted'] is True and assigned['proof']['id'] == doc
+    assert (await download(c.reviewer, doc)).content == png()
+    bad = next(r for r in mine if r['instance_id'] == missing)
+    assert bad['proof_submitted'] is False and 'proof' not in bad
+    denied = await c.reviewer.post(f"/api/v1/my/todo/{bad['node_id']}/act", json={'action':'approve'})
+    assert denied.status_code == 422 and '证明' in denied.text
+    again = (await c.manager.get(f'{path}/{missing}')).json()['pending_nodes']
+    assert len(again) == 1 and again[0]['proof_submitted'] is False
