@@ -13,6 +13,8 @@ from app.models.payroll import PayrollDetail, PayrollDetailItem, SalaryItem
 from app.models.payroll_attendance_period import PayrollAttendancePeriod
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee
+from tests.rbac_client import patch_user
+from tests.test_insurance_piecework_visibility import role_login
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
 
@@ -163,6 +165,11 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
     assert tail['lines']['OT'] == Decimal('375')          # 11月26日150元，30日225元
     expected = Decimal('3867.44') if prorated_scheme else Decimal('3200')  # 23200×0.1667 或 800×1＋1200×2
     assert tail['lines']['BASE'] == expected and tail['gross'] == expected + Decimal('375')
+    review = await s.a.get(f'{ROOT}/payroll/tasks/{tail_task}/details')
+    assert review.status_code == 200
+    tail_row, = review.json()['items']
+    assert tail_row['attendance_period'] == {'start_date': '2026-11-26', 'end_date': '2026-12-25'}
+    assert tail_row['salary_rate_explanation']['workdays'] == 3
     assert tail['tax_basis']['period'] == tail['insurance']['period'] == DEC
     assert tail['tax_basis']['employment']['months'] == 2  # 10月、11月在职
     assert (await trial(s, DEC)).status_code == 200
@@ -220,3 +227,46 @@ async def test_six_explicit_rest_days_change_weight_to_fifteen_and_ten(period_ca
     result = await amounts(s, s.tids[0])
     assert [row['workdays'] for row in result['rates']['segments']] == [15, 10]
     assert result['lines']['BASE'] == Decimal('12180.00')
+
+@pytest.mark.asyncio
+async def test_published_period_and_rates_match_trial_for_hr_and_employee(period_case):
+    s, pid = period_case
+    dates = {'start_date': '2026-10-26', 'end_date': '2026-11-25'}
+    assert (await assign(s, pid, NOV, dates['start_date'], dates['end_date'])).status_code == 200
+    response = await trial(s, NOV)
+    assert response.status_code == 200
+    task_id = response.json()['task_id']
+    task_url = f'{ROOT}/payroll/tasks/{task_id}'
+    review = await s.a.get(task_url + '/details')
+    assert review.status_code == 200
+    row, = review.json()['items']
+    assert row['attendance_period'] == dates
+    explanation = row['salary_rate_explanation']
+    assert [part['workdays'] for part in explanation['segments']] == [21, 10]
+    detail_url = f"{ROOT}/payroll/details/{row['id']}"
+    detail = await s.a.get(detail_url)
+    assert detail.status_code == 200 and detail.json()['attendance_period'] == dates
+    assert detail.json()['salary_rate_explanation'] == explanation
+    assert (await lock(s, task_id)).status_code == 200
+    assert (await s.a.post(task_url + '/issue-payslips', json={})).status_code == 200
+
+    assert (await patch_user(s.a, s.uid, {'employee_id': s.eid})).status_code == 200
+    try:
+        employee = await role_login(s, ['portal:access'], {})
+        listing = await employee.get(f'{ROOT}/payroll/my/payslips')
+        assert listing.status_code == 200
+        slip, = listing.json()
+        assert slip['detail_id'] == row['id'] and slip['attendance_period'] == dates
+        own = await employee.get(f"{ROOT}/payroll/my/payslips/{row['id']}")
+        assert own.status_code == 200 and own.json()['attendance_period'] == dates
+        assert own.json()['salary_rate_explanation'] == explanation
+        assert (await employee.get(task_url + '/details')).status_code == 403
+
+        restricted = await role_login(s, ['payroll:read'], {})
+        review = await restricted.get(task_url + '/details')
+        assert review.status_code == 200
+        hidden, = review.json()['items']
+        assert hidden['attendance_period'] == dates and hidden['gross_pay'] == '***'
+        assert all(part['monthly'] == '***' for part in hidden['salary_rate_explanation']['segments'])
+    finally:
+        assert (await patch_user(s.a, s.uid, {'clear_employee': True})).status_code == 200

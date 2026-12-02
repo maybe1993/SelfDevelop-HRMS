@@ -1745,6 +1745,7 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
             insurance_needs_refresh=employee.id in messages,insurance_message=messages.get(employee.id),
             period=detail.period,status=detail.status,gross_pay=str(detail.gross_pay),tax=str(detail.tax),net_pay=str(detail.net_pay),
             final_net_pay=str(net_after_adjustments(detail.net_pay,adjustments)),annual_explanation=annual_explanation(detail),
+            attendance_period=statement_dates(detail),salary_rate_explanation=salary_rate_explanation(detail),
             items=[dict(name=r.item_name,amount=str(r.amount),item_type=r.item_type) for r in item_rows if r.detail_id==detail.id]))
     return payroll_management_view(dict(task_id=task_id,total=total,read_token=token,items=values),principal)
 
