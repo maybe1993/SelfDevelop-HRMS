@@ -12,6 +12,7 @@ from app.api.flow import _instance_scope
 from app.models.approval import FlowActionLog, FlowInstance, FlowNodeInstance, FlowTemplateVersion
 from app.models.system import User
 from app.services import approval_handling as handling
+from app.services.approval_field_updates import attach_notes, current_notes
 from app.services.approval_step_fields import apply_step_input, frozen_step, project_step_row
 from app.services.approval_template import BUSINESS_TYPE_LABELS
 from app.services.approval_visibility import approval_row_view, require_approval_contents
@@ -41,6 +42,7 @@ async def project_rows(db, principal, instances):
     users = dict((await db.execute(select(User.id, func.coalesce(func.nullif(User.display_name, ""), User.username))
         .where(User.id.in_({n.assignee_id for n in pending if n.assignee_id is not None})))).all())
     votes = await handling.voted_groups(db, principal.user_id, [inst.id for inst in instances])
+    notes = await current_notes(db, [inst.id for inst in instances])
     versions = {inst.template_version_id for inst in instances}
     definitions = dict((await db.execute(select(FlowTemplateVersion.id, FlowTemplateVersion.definition)
         .where(FlowTemplateVersion.id.in_(versions)))).all())
@@ -63,13 +65,14 @@ async def project_rows(db, principal, instances):
             if "approve" in actions and handling.group_key(n) in votes:
                 actions.remove("approve")
             step = frozen_step(definition, n.node_key)
-            step_view = project_step_row(view, step, principal)
+            step_view = attach_notes(project_step_row(view, step, principal), notes.get(inst.id, []), principal, step)
             pending_nodes.append({"node_type": n.node_type, "reject_strategy": step.get("reject_strategy", inst.reject_strategy),
-                "form": step_view["form"], "field_access": step_view.get("field_access"), "id": n.id, "node_key": n.node_key, "name": n.name,
+                "step_notes": step_view.get("step_notes", []), "form": step_view["form"], "field_access": step_view.get("field_access"), "id": n.id, "node_key": n.node_key, "name": n.name,
                 "assignee_id": n.assignee_id, "assignee_name": users.get(n.assignee_id, "等待管理员处理"),
                 "allowed_actions": actions})
         # 有步骤字段设置时，查看者按所选待办分别核对，列表只显示单据基本信息。
-        if not definition.get("nodes") or any("field_access" in n for n in definition["nodes"] if isinstance(n, dict)):
+        if (not definition.get("nodes") or any(item["field_access"] is not None for item in pending_nodes)
+                or any("field_access" in n for n in definition["nodes"] if isinstance(n, dict))):
             view["form"] = {}
             view["title"] = view["business_type_label"]
             view["step_fields_configured"] = True

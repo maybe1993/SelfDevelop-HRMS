@@ -707,12 +707,14 @@ async def my_todo(
             .group_by(FlowNodeInstance.instance_id, FlowNodeInstance.node_key)
         )).all()
         group_counts = {(r[0], r[1]): r[2] for r in g_rows}
+    from app.services.approval_field_updates import attach_notes, current_notes
     from app.services.approval_step_fields import frozen_step, project_step_row
     from app.services.leave_proofs import visible_proof
     versions = {i.template_version_id for _, i in rows}
     definitions = dict((await db.execute(select(FlowTemplateVersion.id, FlowTemplateVersion.definition)
         .where(FlowTemplateVersion.id.in_(versions)))).all()) if versions else {}
     result = []
+    notes = await current_notes(db, inst_ids)
     for n, i in rows:
         step = frozen_step(definitions.get(i.template_version_id), n.node_key)
         row = approval_row_view({
@@ -734,7 +736,7 @@ async def my_todo(
         if (i.business_type == 'leave' and (i.form_snapshot or {}).get('proof_id')
                 and (policy is None or 'proof_id' in policy)):
             row['proof'] = await visible_proof(db, principal, instance_id=i.id)
-        result.append(row)
+        result.append(attach_notes(row, notes.get(i.id, []), principal, step))
     return result
 
 

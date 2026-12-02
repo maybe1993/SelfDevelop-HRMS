@@ -237,3 +237,101 @@ async def test_malformed_original_has_no_manager_actions_even_with_all_display_p
         res = await s.a.post(f"{BASE}/{iid}/tasks/{nid}/act", json={"action":action,"reason":"核对原单"})
         assert res.status_code == 404 and "核对原单" in res.text
     assert await protected_workflow(s, iid) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("admin", [False, True])
+@pytest.mark.parametrize("canvas", [False, True])
+async def test_direct_rejection_restarts_leave_from_first_step_and_rechecks_quota(completion, admin, canvas):
+    from app.models.attendance import LeaveRecord
+
+    s = completion
+    balance = await quota(s, amount=1)
+    version = await s.db.scalar(select(FlowTemplateVersion).join(FlowTemplate,
+        FlowTemplate.id == FlowTemplateVersion.template_id).where(FlowTemplate.business_type == "leave"))
+    version.definition = flow(step("主管", s.actor), step("人事", s.actor), canvas=canvas)
+    await s.db.flush()
+    submitted = await s.client.post("/api/v1/my/requests", json=s.body())
+    assert submitted.status_code == 201, submitted.text
+    iid = submitted.json()["instance_id"]
+
+    async def todo():
+        rows = (await s.client.get("/api/v1/my/todo")).json()
+        return next(row for row in rows if row["instance_id"] == iid)
+
+    first = await todo()
+    assert first["node_name"] == "主管" and first["can_reject_to_applicant"]
+    approved = await s.client.post(f"/api/v1/my/todo/{first['node_id']}/act", json={"action":"approve"})
+    assert approved.json()["status"] == "pending"
+    second = await todo()
+    assert second["node_name"] == "人事"
+    url = (f"{BASE}/{iid}/tasks/{second['node_id']}/act" if admin
+           else f"/api/v1/my/todo/{second['node_id']}/act")
+    decision = {"action":"reject", "reason":"请核对假期"} if admin else {"action":"reject_to_applicant", "comment":"请核对假期"}
+    for action in ("approve", decision["action"], "return" if admin else "reject"):
+        changed = await s.client.post(url, json={**decision, "action":action, "field_updates":{"start_time":"10:00"}})
+        assert changed.status_code == 422, changed.text
+        assert (await todo())["node_id"] == second["node_id"]
+    rejected = await s.client.post(url, json=decision)
+    assert rejected.status_code == 200 and rejected.json()["status"] == "rejected", rejected.text
+    assert not [r for r in (await s.client.get("/api/v1/my/todo")).json() if r["instance_id"] == iid]
+    await s.db.refresh(balance)
+    assert (balance.used_days, balance.reserved_days) == (0, 0)
+
+    too_long = await s.client.post(f"/api/v1/my/requests/{iid}/resubmit", json={"detail":{"end_date":"2026-11-04"}})
+    assert too_long.status_code == 409, too_long.text
+    again = await s.client.post(f"/api/v1/my/requests/{iid}/resubmit",
+        json={"detail":{"start_date":"2026-11-03", "end_date":"2026-11-03"}})
+    assert again.status_code == 200 and again.json()["status"] == "pending", again.text
+    current = await todo()
+    assert current["node_name"] == "主管" and current["node_id"] != first["node_id"]
+    await s.db.refresh(balance)
+    assert (balance.used_days, balance.reserved_days) == (0, 1)
+    for expected in ("主管", "人事"):
+        current = await todo()
+        assert current["node_name"] == expected
+        approved = await s.client.post(f"/api/v1/my/todo/{current['node_id']}/act", json={"action":"approve"})
+        assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "approved"
+    leave = await s.db.scalar(select(LeaveRecord).where(LeaveRecord.approval_instance_id == iid))
+    assert str(leave.start_date) == str(leave.end_date) == "2026-11-03"
+    old = await s.db.get(FlowNodeInstance, second["node_id"])
+    assert old.status == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_two_reviewers_append_independent_notes_and_only_current_step_can_read(training_flow_case):
+    s = training_flow_case
+    everyone = step("共同审批", s.tf_reviewer_id, s.aid, mode="all")
+    everyone["field_access"] = {"note":{"mode":"editable", "required":True}}
+    hidden = step("核对报名", s.aid)
+    hidden["field_access"] = {}
+    iid = await apply(s, flow(everyone, hidden))
+    ids = await pending(s, iid)
+    reviewer_url = f"/api/v1/my/todo/{ids['共同审批',s.tf_reviewer_id]}/act"
+    assert (await s.tf_reviewer.post(reviewer_url, json={"action":"approve"})).status_code == 422
+    first = await s.tf_reviewer.post(reviewer_url, json={"action":"approve","field_updates":{"note":"主管已核对"}})
+    assert first.status_code == 200 and first.json()["status"] == "pending", first.text
+    history = (await s.admin.get(f"{BASE}/{iid}")).json()
+    assert history["form"] == {}
+    task, = history["pending_nodes"]
+    assert task["form"]["note"] == "参加已开放的培训"
+    assert [line["note"] for line in task["step_notes"]] == ["主管已核对"]
+    second = await s.admin.post(f"{BASE}/{iid}/tasks/{task['id']}/act",
+        json={"action":"approve", "reason":"核对结果", "field_updates":{"note":"人事已核对"}})
+    assert second.status_code == 200 and second.json()["status"] == "pending", second.text
+    entry = (await s.admin.get(f"{BASE}/{iid}")).json()
+    assert entry["pending_nodes"][0]["form"] == {} and not entry["pending_nodes"][0]["step_notes"]
+    assert "主管已核对" not in str(entry) and "人事已核对" not in str(entry)
+    nid = (await pending(s, iid))["核对报名",s.aid]
+    refused = await s.admin.post(f"/api/v1/my/todo/{nid}/act", json={"action":"reject_to_applicant","comment":"请补资料"})
+    assert refused.status_code == 200 and refused.json()["status"] == "rejected", refused.text
+    again = await s.tf_worker.post(f"/api/v1/my/requests/{iid}/resubmit", json={"detail":{"note":"员工补充报名原因"}})
+    assert again.status_code == 200 and again.json()["status"] == "pending", again.text
+    active = (await s.admin.get(f"{BASE}/{iid}")).json()["pending_nodes"]
+    assert len(active) == 2 and all(task["form"]["note"] == "员工补充报名原因" and not task["step_notes"] for task in active)
+    async with s.factory() as db:
+        from app.models.approval import FlowActionLog
+        rows = list(await db.scalars(select(FlowActionLog).where(
+            FlowActionLog.instance_id==iid, FlowActionLog.action=="step_note").order_by(FlowActionLog.id)))
+        assert [(r.actor_id,r.form_snapshot["note"]) for r in rows] == [(s.tf_reviewer_id,"主管已核对"),(s.aid,"人事已核对")]
