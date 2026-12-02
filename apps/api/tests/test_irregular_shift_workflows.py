@@ -113,3 +113,17 @@ def test_time_outside_the_planned_shift_with_only_leave_exempt_keeps_real_hours(
                     {'punch_exempt':False,'leave_type_keys':[]})
     assert value['candidate_minutes']==300 and not value['missing_punch']
     assert value['skip_punctuality']
+
+
+def test_device_and_approved_cards_in_different_complete_pairs_both_count():
+    from dataclasses import replace
+    from app.services.punch_selection import regular_selection
+    from app.services.overtime_intervals import calculate
+    shift=shift_from_row(row(shift_kind='free'))
+    original=cards(('in',540),('out',660),('in',840),('out',1020))
+    original=[replace(card, authenticated_device=i!=2,source_system='device' if i!=2 else 'makeup_approval')
+              for i,card in enumerate(original)]
+    selected,_,evidence=regular_selection(original,DAY,shift,[],0)
+    assert [r.record_id for r in selected]==[1,2,3,4] and evidence==[]
+    total,spans,_=calculate([(540,1020)],original,shift,'rest')
+    assert (total,spans)==(300,[[540,660],[840,1020]])

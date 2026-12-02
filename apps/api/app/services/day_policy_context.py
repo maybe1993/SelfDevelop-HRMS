@@ -93,7 +93,7 @@ def calculate(context, day, day_type, selection=None):
    if not 0 <= start < 1440 or not start < end <= start + 1440:
     raise ValueError('审批区间超过开始日后24小时或起止异常，请先核对')
    span = (start, end)
-   selected, evidence = select_cards(punches[0], overtime_boundaries(span, context['shifts'][0], day_type))
+   selected, evidence = select_cards(punches[0], overtime_boundaries(span, context['shifts'][0], day_type), irregular=context['shifts'][0].irregular)
    _, intervals, _ = _calculate(dict(context, punches=dict(punches) | {0: selected}, records=[record]), day, day_type)
    accepted.extend(intervals)
    if selection is not None:

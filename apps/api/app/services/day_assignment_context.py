@@ -78,7 +78,7 @@ async def load(db,ids,start,end,*,leave_map=None):
                             if conflicting_sides(cards):
                                 target = regular_boundaries(day + timedelta(days=delta), normalized[delta],
                                                             leave_map.get(emp.id, []))
-                                selected[delta] = select_cards(cards, target)[0] if target else []
+                                selected[delta] = select_cards(cards, target, irregular=normalized[delta].irregular)[0] if target else []
                             else:
                                 selected[delta] = cards
                         day_assignment.punch_frames(selected)

@@ -13,8 +13,8 @@ from app.services.punch_selection import select_cards
 ALGORITHM = 'public-attendance-day-v1'
 
 
-def _pair(cards, expected):
-    selected, evidence = select_cards(cards, expected)
+def _pair(cards, expected, *, irregular=False):
+    selected, evidence = select_cards(cards, expected, irregular=irregular)
     start, end = pair_punches(selected)
     if start is not None and end is not None and not 0 <= start < end <= min(2880, start+1440):
         raise ValueError('打卡起止或跨天归属无法核对，请先核对原卡和排班日期')
@@ -77,7 +77,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
         if punch_required[source.kind]:
             public_needs_cards.extend(approved)
             required_spans = normalized(approved + late_part)
-            start, end, selected, selection = _pair(cards, (required_spans[0][0], required_spans[-1][1]))
+            start, end, selected, selection = _pair(cards, (required_spans[0][0], required_spans[-1][1]), irregular=shift.irregular)
         if late_part:
             excused_late.extend(approved_coverage(late_part, punch_required=punch_required[source.kind],
                 punch_start=start, punch_end=end)['intervals'])
@@ -85,7 +85,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
                                      punch_start=start, punch_end=end)
         if shift.irregular and punch_required[source.kind] and approved:
             from app.services.irregular_attendance import pairs, net_intervals
-            picked, selection = select_cards(cards, (approved[0][0], approved[-1][1]))
+            picked, selection = select_cards(cards, (approved[0][0], approved[-1][1]), irregular=True)
             spans, pending = pairs(((card.punch_minute,card.punch_type) for card in picked))
             selected = [card.record_id for card in picked]
             accepted['intervals'] = intersect(approved, net_intervals(shift,spans))
@@ -109,7 +109,7 @@ def evaluate(*, employee_id, day, shift, cards, sources, punch_required,
     unpaired = False
     if shift.irregular and shift.punch_required and not punch_exempt and work:
         from app.services.irregular_attendance import pairs, net_intervals
-        chosen, selection = select_cards(cards, (work[0][0], work[-1][1]) if not required else (required[0][0],required[-1][1]))
+        chosen, selection = select_cards(cards, (work[0][0], work[-1][1]) if not required else (required[0][0],required[-1][1]), irregular=True)
         spans, unpaired = pairs(((card.punch_minute,card.punch_type) for card in chosen))
         punch = net_intervals(shift, spans)
         outside = subtract(punch, work)

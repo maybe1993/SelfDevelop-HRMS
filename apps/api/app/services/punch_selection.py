@@ -24,10 +24,20 @@ def regular_boundaries(day, shift, leaves):
     return (remaining[0][0], remaining[-1][1]) if remaining else None
 
 
-def select_cards(rows, boundaries):
+def select_cards(rows, boundaries, *, irregular=False):
     sides = conflicting_sides(rows)
     if not sides:
         return rows, []
+    if irregular:
+        from itertools import groupby
+        # 不定时班可在同一天有多对卡。不同出勤段分别保留，同一连续方向内才比较重复卡。
+        ordered = sorted(rows, key=lambda r: (r.punch_minute, r.punch_type == 'punch_in', r.record_id))
+        selected, evidence = [], []
+        for _, group in groupby(ordered, key=lambda r: r.punch_type):
+            kept, explanation = select_cards(list(group), boundaries)
+            selected.extend(kept)
+            evidence.extend(explanation)
+        return selected, evidence
     if boundaries is None:
         raise ValueError('设备卡和审批补卡存在冲突，缺少可核对的应打时刻，请联系 HR')
     chosen = list(rows)
@@ -75,7 +85,7 @@ def regular_selection(rows, day, shift, leaves, leave_minutes):
     expected = regular_boundaries(day, shift, leaves)
     if expected is None and leave_minutes >= shift.work_minutes:
         return [], expected, []
-    selected, evidence = select_cards(rows, expected)
+    selected, evidence = select_cards(rows, expected, irregular=bool(shift and shift.irregular))
     return selected, expected, evidence
 
 

@@ -158,7 +158,7 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
         from app.services.punch_selection import select_cards
         from app.services.leave_work_minutes import work_intervals
         planned = work_intervals(shift)
-        selected, selection = select_cards(rows, (planned[0][0],planned[-1][1]))
+        selected, selection = select_cards(rows, (planned[0][0],planned[-1][1]), irregular=shift.irregular)
         spans, _ = pairs(((r.punch_minute,r.punch_type) for r in selected))
         actual = sum(end-start for start,end in net_intervals(shift,spans))
         raw = max(0,actual - shift.work_minutes) if scene == 'workday' else actual

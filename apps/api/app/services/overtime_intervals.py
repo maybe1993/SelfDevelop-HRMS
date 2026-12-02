@@ -32,14 +32,18 @@ def calculate(spans, rows, shift, day_type, selection=None):
     if spans and conflicting_sides(rows):
         accepted = []
         for span in merge(spans):
-            selected, evidence = select_cards(rows, overtime_boundaries(span, shift, day_type))
-            _, intervals, _ = calculate([span], selected, shift, day_type)
+            selected, evidence = select_cards(rows, overtime_boundaries(span, shift, day_type), irregular=shift.irregular)
+            _, intervals, _ = _from_selected([span], selected, shift, day_type)
             accepted.extend(intervals)
             if selection is not None:
                 selection.append({'interval': span, 'cards': evidence})
         accepted = merge(accepted)
         return sum(y-x for x,y in accepted), accepted, '按各批准时段选择应打时刻最近的卡，再与审批时段求交'
 
+    return _from_selected(spans, rows, shift, day_type)
+
+
+def _from_selected(spans, rows, shift, day_type):
     a,b=pair_punches(rows)
     if shift.is_cross_day or any(not 0<=p.punch_minute<1440 for p in rows) or (a is not None and b is not None and b<a):
         raise ValueError('审批计时首批只支持当天班次与当天打卡，跨日请先核对')
