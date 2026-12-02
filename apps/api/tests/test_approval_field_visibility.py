@@ -1,5 +1,7 @@
+"""核对申请人、审批人和管理人员查看调薪申请时的显示权限。"""
+from datetime import date
+from decimal import Decimal
 from tests.rbac_client import patch_role, patch_user
-"""审批内容权限；只核对显示和审批状态，不代表薪资调整业务写回完成。"""
 from copy import deepcopy
 from uuid import uuid4
 import pytest
@@ -7,7 +9,8 @@ import pytest_asyncio
 from sqlalchemy import select, delete
 from app.models.approval import FlowInstance, FlowNodeInstance, FlowActionLog, FlowCC, FlowTemplate, FlowTemplateVersion, ApprovalBusinessEffect
 from app.models.system import User, Employee
-from app.models.hr import LifecycleEvent, PersonnelProfile
+from app.models.hr import LifecycleEvent, PersonnelProfile, SalaryProfile
+from app.models.salary_adjust_effect import SalaryAdjustApprovalEffect
 from app.services.approval_visibility import approval_row_view
 from app.services.field_visibility import legacy_policy, policy_pairs
 from app.services.permissions import Principal
@@ -86,6 +89,7 @@ def test_visible_business_content_can_be_reviewed_while_contact_information_stay
 async def approval_state(accounts):
     s = accounts;s.a, response = await s.login(is_admin=True);assert response.status_code == 200
     eids=[];templates=[]
+    s.visibility_templates = {}
     try:
         for uid in [s.aid,s.uid]:
             response = await s.a.post('/api/v1/hr/employees',json={'employee_no':'AF'+uuid4().hex[:12],
@@ -97,18 +101,35 @@ async def approval_state(accounts):
                 s.a, response = await s.login(is_admin=True);assert response.status_code == 200
         s.worker = await role_login(s,['portal:access','flow:read','flow:write'],{})
         definition={'nodes':[
-            {'id':'review','name':'经办审核','type':'approval','approver_rule':{'type':'specified_user','user_ids':[s.uid]}},
+            {'id':'review','name':'审批人审核','type':'approval','approver_rule':{'type':'specified_user','user_ids':[s.uid]}},
             {'id':'end','name':'结束','type':'end'}],'config':{'auto_pass_same_person':False,'auto_pass_approved':False}}
         for kind in ['salary_adjust','si_change','regular']:
             response=await s.a.post('/api/v1/flow/templates',json={'business_type':kind,
                 'name':'合成字段权限'+kind,'definition':definition})
             assert response.status_code == 201
             tid=response.json()['id'];templates.append(tid)
+            s.visibility_templates[kind] = tid
             assert (await s.a.post(f'/api/v1/flow/templates/{tid}/publish', json={})).status_code == 200
-        async def create(kind='salary_adjust',detail=None,client=None):
-            response=await (client or s.a).post('/api/v1/my/requests',json={'request_type':kind,
-                'title':'合成金额核对9600','detail':detail or {'new_salary':'9600','phone':'13812348000','note':'合成核对说明'},
-                'request_id':str(uuid4())})
+        async def create_salary(client=None):
+            applicant = client or s.a
+            person = await applicant.get('/api/v1/auth/me')
+            assert person.status_code == 200
+            eid = person.json()['employee_id']
+            assert eid in eids
+            history_path = f'/api/v1/hr/employees/{eid}/salary-profile'
+            history = await s.a.get(history_path + 's')
+            assert history.status_code == 200
+            saved = await s.a.put(history_path, json={
+                'expected_configuration_token': history.json()['configuration_token'],
+                'effective_from': '2026-01-01', 'monthly_salary': '9000'})
+            assert saved.status_code == 200
+            effective = date(max(date.today().year, 2026) + 1, 1, 1).isoformat()
+            basis = await applicant.get('/api/v1/my/salary-adjust-basis', params={'effective_date': effective})
+            assert basis.status_code == 200 and basis.json()['salary_kind'] == 'monthly'
+            response = await applicant.post('/api/v1/my/requests', json={
+                'request_type': 'salary_adjust', 'title': '合成金额核对9600',
+                'detail': {**basis.json(), 'new_amount': '9600', 'note': '合成核对说明'},
+                'request_id': str(uuid4())})
             assert response.status_code == 201 and response.json()['status'] == 'pending'
             iid=response.json()['instance_id']
             async with s.factory() as db:
@@ -116,13 +137,13 @@ async def approval_state(accounts):
                     FlowNodeInstance.assignee_id==s.uid,FlowNodeInstance.status=='pending'))
             assert nid is not None
             return iid,nid
-        s.create = create
+        s.create_salary = create_salary
         yield s
     finally:
         async with s.factory() as db:
             versions=select(FlowTemplateVersion.id).where(FlowTemplateVersion.template_id.in_(templates))
             instances=select(FlowInstance.id).where(FlowInstance.template_version_id.in_(versions))
-            for model in [FlowActionLog,FlowCC,ApprovalBusinessEffect,FlowNodeInstance]:
+            for model in [SalaryAdjustApprovalEffect,FlowActionLog,FlowCC,ApprovalBusinessEffect,FlowNodeInstance]:
                 await db.execute(delete(model).where(model.instance_id.in_(instances)))
             await db.execute(delete(FlowInstance).where(FlowInstance.template_version_id.in_(versions)))
             for row in (await db.scalars(select(FlowTemplate).where(FlowTemplate.id.in_(templates)))).all():
@@ -133,26 +154,27 @@ async def approval_state(accounts):
             for uid in [s.aid,s.uid]:
                 row=await db.get(User,uid);row.employee_id=None
             await db.flush()
+            await db.execute(delete(SalaryProfile).where(SalaryProfile.employee_id.in_(eids)))
             await db.execute(delete(PersonnelProfile).where(PersonnelProfile.employee_id.in_(eids)))
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id.in_(eids)))
             await db.execute(delete(Employee).where(Employee.id.in_(eids)));await db.commit()
 
 
-async def old_insurance_request(s):
-    """只建立旧版已经存在的申请，不通过现行员工入口再造新参保单。"""
+async def historical_request(s, kind, form, owner_id=None):
+    """直接载入旧单原有的填写内容，现行申请仍须按当前表单提交。"""
     async with s.factory() as db:
-        template = await db.scalar(select(FlowTemplate).where(FlowTemplate.business_type=='si_change'))
-        owner = await db.get(User, s.aid)
-        key = 'legacy-si-' + uuid4().hex
-        instance = FlowInstance(business_type='si_change', business_id=key,
+        template = await db.get(FlowTemplate, s.visibility_templates[kind])
+        owner = await db.get(User, owner_id or s.aid)
+        key = 'legacy-' + kind + '-' + uuid4().hex
+        snapshot = ({**form, 'applicant_employee_id': owner.employee_id}
+                    if isinstance(form, dict) else form)
+        instance = FlowInstance(business_type=kind, business_id=key,
             template_version_id=template.current_version_id, applicant_id=owner.id, status='pending',
-            current_node_key='review', idempotency_key=key,
-            form_snapshot={'applicant_employee_id':owner.employee_id, 'title':'历史参保核对',
-                           'declared_base':'5000', 'note':'合成参保核对'})
+            current_node_key='review', idempotency_key=key, form_snapshot=snapshot)
         db.add(instance)
         await db.flush()
         node = FlowNodeInstance(instance_id=instance.id, node_key='review',node_type='approval',
-            name='旧参保待办',assignee_id=s.uid,status='pending',dedup_key=key+':0')
+            name='历史申请待办',assignee_id=s.uid,status='pending',dedup_key=key+':0')
         db.add(node)
         await db.flush()
         ids = (instance.id,node.id)
@@ -172,12 +194,16 @@ async def protected_workflow(s,iid):
 
 @pytest.mark.asyncio
 async def test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_management_expansion(approval_state):
-    s=approval_state;iid,nid=await s.create();before=await protected_workflow(s,iid)
+    s = approval_state
+    iid, nid = await s.create_salary()
+    legacy_id, _ = await historical_request(s, 'salary_adjust', {
+        'title': '旧调薪申请', 'new_salary': '9600', 'phone': '13812348000'})
+    before = await protected_workflow(s, iid)
     todo=next(row for row in (await s.worker.get('/api/v1/my/todo')).json() if row['instance_id']==iid)
-    assert todo['form']['title'] == todo['form']['new_salary'] == '***' and not todo['can_act']
+    assert todo['form']['title'] == todo['form']['new_amount'] == '***' and not todo['can_act']
     management=(await s.worker.get('/api/v1/flow/instances')).json()
     row=next(row for row in management['items'] if row['id']==iid)
-    assert row['title'] == row['form']['new_salary'] == '***' and not row['can_terminate']
+    assert row['title'] == row['form']['new_amount'] == '***' and not row['can_terminate']
     for action in ['approve','reject']:
         response=await s.worker.post(f'/api/v1/my/todo/{nid}/act',json={'action':action})
         assert response.status_code == 403
@@ -188,7 +214,9 @@ async def test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_
     s.worker=await role_login(s,['portal:access','flow:read','flow:write'],{'payroll:view_amount':{'approval':'visible'}})
     assert (await old.get('/api/v1/my/todo')).status_code == 401
     todo=next(row for row in (await s.worker.get('/api/v1/my/todo')).json() if row['instance_id']==iid)
-    assert todo['can_act'] and todo['form']['new_salary']=='9600' and todo['form']['phone']=='***'
+    assert todo['can_act'] and Decimal(todo['form']['new_amount']) == Decimal('9600')
+    legacy = next(row for row in (await s.worker.get('/api/v1/my/todo')).json() if row['instance_id'] == legacy_id)
+    assert legacy['form']['new_salary'] == '9600' and legacy['form']['phone'] == '***'
     rows=(await s.worker.get('/api/v1/flow/instances')).json()['items']
     management=next(row for row in rows if row['id']==iid)
     assert not management['can_act'] and management['can_terminate']
@@ -209,13 +237,13 @@ async def test_normal_reviewer_hidden_title_form_and_actions_then_grant_without_
 async def test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_si_is_separate(approval_state):
     s=approval_state
     s.worker=await role_login(s,['portal:access','flow:read'],{'payroll:view_amount':{'approval':'visible'}})
-    iid,nid=await s.create(detail={'new_salary':'9600','custom_legacy':{'id_card':'310101199001011234'}})
+    iid,nid=await historical_request(s, 'salary_adjust', {'new_salary':'9600','custom_legacy':{'id_card':'310101199001011234'}})
     before=await protected_workflow(s,iid)
     todo=next(row for row in (await s.worker.get('/api/v1/my/todo')).json() if row['instance_id']==iid)
     assert 'custom_legacy' not in todo['form'] and todo['form']['hidden_field_1']=='***' and not todo['can_act']
     assert (await s.worker.post(f'/api/v1/my/todo/{nid}/act',json={'action':'reject'})).status_code==403
     assert await protected_workflow(s,iid)==before
-    siid,_=await old_insurance_request(s)
+    siid,_=await historical_request(s, 'si_change', {'title':'历史参保核对', 'declared_base':'5000','note':'合成参保核对'})
     todo=next(row for row in (await s.worker.get('/api/v1/my/todo')).json() if row['instance_id']==siid)
     assert todo['form']['declared_base']=='***' and not todo['can_act']
     s.worker=await role_login(s,['portal:access','flow:read'],legacy_policy(['portal:access']))
@@ -225,18 +253,21 @@ async def test_unknown_legacy_fields_wait_for_explicit_complete_visibility_and_s
 
 @pytest.mark.asyncio
 async def test_own_request_stays_readable_with_empty_display_settings(approval_state):
-    s=approval_state;iid,_=await s.create(client=s.worker)
+    s=approval_state;iid,_=await s.create_salary(client=s.worker)
     own=(await s.worker.get(f'/api/v1/my/requests/{iid}')).json()
-    assert own['form']['new_salary']=='9600' and own['form']['phone']=='13812348000'
+    assert Decimal(own['form']['new_amount']) == Decimal('9600')
+    legacy_id, _ = await historical_request(s, 'salary_adjust', {
+        'title': '本人历史申请', 'new_salary': '9600', 'phone': '13812348000'}, owner_id=s.uid)
+    legacy = (await s.worker.get(f'/api/v1/my/requests/{legacy_id}')).json()
+    assert legacy['form']['new_salary'] == '9600' and legacy['form']['phone'] == '13812348000'
     todo=next(row for row in (await s.worker.get('/api/v1/my/todo')).json() if row['instance_id']==iid)
-    assert todo['form']['new_salary']=='***' and not todo['can_act']
+    assert todo['form']['new_amount']=='***' and not todo['can_act']
 
 
 @pytest.mark.asyncio
 async def test_malformed_old_form_does_not_break_lists_or_tell_user_to_change_permissions(approval_state):
-    s=approval_state;iid,nid=await s.create()
-    async with s.factory() as db:
-        row=await db.get(FlowInstance,iid);row.form_snapshot='old malformed form';await db.commit()
+    s = approval_state
+    iid, nid = await historical_request(s, 'salary_adjust', 'old malformed form')
     s.worker=await role_login(s,['portal:access','flow:read','flow:write'],legacy_policy(['portal:access']))
     before=await protected_workflow(s,iid)
     response=await s.worker.get('/api/v1/my/todo');assert response.status_code==200
