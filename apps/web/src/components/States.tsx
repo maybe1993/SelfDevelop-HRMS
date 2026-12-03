@@ -2,6 +2,7 @@
  * 通用界面组件：落实易用性规范中的强制项。
  * 见 docs/design/frontend-page-design.md §2.2、§5、§7。
  */
+import { useState } from 'react'
 import { Alert, Button, Empty, Result, Skeleton, Space, Typography } from 'antd'
 import { ApiError } from '../api/client'
 import { permissionText } from '../utils/user-text'
@@ -102,11 +103,13 @@ export function ForbiddenState({ permission }: { permission?: string }) {
     ? `你好，我需要使用${permissionText(permission)}，请协助核对并开通。`
     : '你好，我需要开通额外的系统权限，请协助处理。'
 
+  const [copyResult, setCopyResult] = useState<{ text: string; copied: boolean }>()
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(applyText)
+      setCopyResult({ text: applyText, copied: true })
     } catch {
-      // 剪贴板不可用时静默失败，不打扰用户
+      setCopyResult({ text: applyText, copied: false })
     }
   }
 
@@ -127,6 +130,13 @@ export function ForbiddenState({ permission }: { permission?: string }) {
         </Button>,
       ]}
     >
+        {copyResult?.text === applyText && <div role="status">
+          {copyResult.copied ? '已复制，可粘贴给系统管理员。' : <>
+            <p>请选中下方文字，复制给系统管理员。</p>
+            <textarea aria-label="权限申请说明" readOnly rows={3} value={applyText}
+              onFocus={event => event.currentTarget.select()} style={{width:'100%', maxWidth:480}} />
+          </>}
+        </div>}
         {permission && (
           <Alert
             type="info"

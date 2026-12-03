@@ -3,7 +3,7 @@
  * 重点验证易用性规范中的强制项真的生效，而不只是"页面能渲染"。
  */
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import {
@@ -48,6 +48,13 @@ describe('无权限引导（不做裸 403）', () => {
     expect(screen.getByText(/联系系统管理员/)).toBeInTheDocument()
     expect(screen.getByText('需要开通：薪资管理的锁定权限')).toBeInTheDocument()
     expect(screen.queryByText(/payroll:lock/)).not.toBeInTheDocument()
+  })
+
+  it('无法自动复制时，显示能手动复制的中文申请说明', async () => {
+    wrap(<ForbiddenState permission="payroll:bank_export" />)
+    fireEvent.click(screen.getByRole('button', { name: /复制申请说明/ }))
+    const text = await screen.findByRole('textbox', { name:'权限申请说明' })
+    expect(text).toHaveValue('你好，我需要使用银行代发文件的导出权限，请协助核对并开通。')
   })
 
   it('提供复制申请说明按钮，降低求助成本', () => {

@@ -15,12 +15,20 @@ export function permissionText(code?: string): string {
   if (code === 'payroll:document_read') return '工资原件的查看权限'
   if (code === 'attendance:leave_proof_read') return '请假证明原件的查看权限'
   if (code === 'attendance:overtime_rule_manage') return '加班规则的管理权限'
-  const piecework: Record<string, string> = {
+  const labels: Record<string, string> = {
+    'payroll:bank_account_manage': '工资收款资料的维护权限',
+    'payroll:bank_export': '银行代发文件的导出权限',
+    'attendance:schedule_export': '员工排班的导出权限',
+    'employee:roster_export': '花名册的导出权限',
+    'employee:contract_attachment_read': '合同原件的查看权限',
+    'employee:contract_attachment_upload': '合同原件的上传权限',
+    'employee:personnel_attachment_read': '人事档案附件的查看权限',
+    'employee:personnel_attachment_upload': '人事档案附件的上传权限',
     'payroll:piecework_read': '计件资料的查看权限',
     'payroll:piecework_write': '计件资料的录入权限',
     'payroll:piecework_review': '计件资料的审核权限',
   }
-  if (piecework[code]) return piecework[code]
+  if (labels[code]) return labels[code]
   const [group, action] = code.split(':')
   const name = PERMISSION_GROUPS[group]
   if (!name) return '这项功能'
