@@ -1,3 +1,4 @@
+import { ComprehensiveHoursPreview } from '../components/ComprehensiveHoursPreview'
 import { useCurrentPage } from '../utils/use-current-page'
 import { PayrollAttendancePeriods, READ_PAY_PERIOD, WRITE_PAY_PERIOD } from '../components/PayrollAttendancePeriods'
 import { accessSignature, canAccess } from '../utils/role-access'
@@ -534,7 +535,7 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
       render: (_, r) => r.rest_kind === 'weekly'
         ? (r.rest_weekdays ?? '').split(',').filter(Boolean).map((d) => WEEKDAY_NAMES[Number(d)] ?? d).join('、') || '—'
         : r.rest_kind === 'monthly' ? `每月 ${r.rest_month_days ?? ''} 号` : '—' },
-    { title: '同步法定节假日', dataIndex: 'sync_legal_holiday', width: 130,
+    { title: '记录节假日安排', dataIndex: 'sync_legal_holiday', width: 140,
       render: (v: boolean) => (v ? <Tag color="green">是</Tag> : <Tag>否</Tag>) },
     { title: '默认', dataIndex: 'is_default', width: 80,
       render: (v: boolean) => (v ? <Tag color="blue">默认</Tag> : '') },
@@ -917,6 +918,7 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
                   <Space style={{ marginBottom: 12 }}>{addBtn('comprehensiveHours', '创建综合工时规则')}</Space>
                   <Table rowKey="id" size="small" columns={compHoursCols} dataSource={comprehensiveHours} pagination={false}
                     locale={{ emptyText: '还没有综合工时规则。请先保存适用人员、周期和工时设置；是否参与计算以本页说明为准。' }} />
+                  <ComprehensiveHoursPreview rules={comprehensiveHours} employees={employees} peopleReady={employeeCandidatesState === 'ready'} />
                 </>
               ),
             },
@@ -997,19 +999,19 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
                   </>
                 )}
               </Form.Item>
-              <Form.Item name="rest_shift_id" label="休班次"
-                extra="遇法定节假日/休息日自动排该班次（可选）">
+              <Form.Item name="rest_shift_id" label="供排班参考的休息班"
+                extra="可选。节假日和休息日的班次均由考勤管理员安排。">
                 <Select allowClear placeholder="不指定"
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
-              <Form.Item name="sync_legal_holiday" label="遇法定节假日自动排休" valuePropName="checked">
+              <Form.Item name="sync_legal_holiday" label="记录本日历的节假日安排" valuePropName="checked">
                 <Switch />
               </Form.Item>
               <Form.Item noStyle shouldUpdate={(p, c2) => p.sync_legal_holiday !== c2.sync_legal_holiday}>
                 {({ getFieldValue }) => (
                   getFieldValue('sync_legal_holiday') ? (
                     <Form.Item name="holiday_region" label="节假日地区"
-                      extra="用于记录是否按法定节假日安排；节假日和调休日期仍需先维护，系统不会自动获取。">
+                      extra="这里记录地区。请由考勤管理员维护公司确认的节假日和调休补班日期。">
                       <Select showSearch optionFilterProp="label" placeholder="中国大陆"
                         options={[{ value: '中国大陆', label: '中国大陆' }]} />
                     </Form.Item>
@@ -1090,8 +1092,8 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
                 <Select allowClear placeholder="不指定"
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
-              <Form.Item name="auto_default_shift_id" label="默认自动排班班次"
-                extra="自动排班尚未提供；这里只保存计划采用的班次，不会自动生成排班。">
+              <Form.Item name="auto_default_shift_id" label="分组排班参考班次"
+                extra="这里只记录常用班次。请由考勤管理员为员工安排实际班次。">
                 <Select allowClear placeholder="不指定"
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
@@ -1466,7 +1468,7 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
                 )}
               </Form.Item>
               <Form.Item name="effective_month" label="计划生效月"
-                extra="格式 YYYY-MM，如 2026-07；目前仅保存计划生效月，尚未参与结算">
+                extra="按年和月填写，例如 2026-07。综合工时从这个月开始划分核算周期。">
                 <Input placeholder="2026-07" />
               </Form.Item>
               <Form.Item noStyle shouldUpdate={(p, c2) => p.settle_mode !== c2.settle_mode}>
