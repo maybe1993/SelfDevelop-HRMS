@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "schema": "0084_schedule_change_approval",
+  "roles": {
+    "settings": "SC84-SET",
+    "planner": "SC84-PLAN",
+    "reviewer": "SC84-REVIEW",
+    "employee": "SC84-EMP"
+  },
+  "dates": {
+    "approve": "2026-12-07",
+    "reject": "2026-12-10",
+    "pending": "2026-12-13",
+    "locked": "2026-12-16",
+    "submit": "2026-12-19",
+    "new_settings": "2026-12-22"
+  },
+  "initial_shift": "SC84 演示白班",
+  "new_shift": "SC84 演示晚班",
+  "original_shift_days": 5,
+  "scope": "ISOLATED_DEMO_DATA_PREPARATION",
+  "pending_requests": 4,
+  "approver_can_act_on_all": true,
+  "employee_read_back_original_days": 5,
+  "only_settings_admin_has_dedicated_permission": true,
+  "credentials_published": false
+}
