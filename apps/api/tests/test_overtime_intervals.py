@@ -38,15 +38,20 @@ def test_missing_side_zero_and_night_refused():
  with pytest.raises(ValueError):calculate([(1080,1200)],cards(540,1500),SHIFT,'work')
  with pytest.raises(ValueError):calculate([],cards(),Shift('N','夜班',(ShiftSegment(1380,1800),)),'work')
 
-def test_only_intersection_with_required_approval_is_newly_supported():
- supported(version(judge_mode='approval_n_punch_intersection',need_approval=True))
- for patch in ({'judge_mode':'approval_n_punch_intersection'},{'need_approval':True},{'judge_mode':'approval_only','need_approval':True},{'judge_mode':'approval_n_punch_min','need_approval':True}):
+def test_approval_methods_require_approval_and_punch_only_does_not():
+ for mode in ('approval_n_punch_intersection','approval_only','approval_n_punch_min'):
+  supported(version(judge_mode=mode,need_approval=True))
+  with pytest.raises(ValueError):supported(version(judge_mode=mode))
+ for patch in ({'need_approval':True},):
   with pytest.raises(ValueError):supported(version(**patch))
 
 @pytest_asyncio.fixture
 async def approved(basis,request):
  s=basis
  anchor=getattr(request,'param',date(2026,10,20))
+ mode='approval_n_punch_intersection'
+ if isinstance(anchor, tuple):
+  anchor,mode=anchor
  for offset in (-1,0,1,2):
   target=anchor+timedelta(days=offset)
   exists=(await s.db.execute(select(ShiftSchedule).where(ShiftSchedule.employee_id==s.eid,ShiftSchedule.work_date==target))).scalar_one_or_none()
@@ -69,7 +74,7 @@ async def approved(basis,request):
   if r.punch_type=='punch_out':r.punch_minute=1157
  if not any(r.punch_type=='punch_in' for r in punches):s.db.add(PunchRecord(employee_id=s.eid,work_date=anchor,punch_type='punch_in',punch_minute=540,source_system='isolated',external_id=uuid4().hex,content_hash='a'*64))
  if not any(r.punch_type=='punch_out' for r in punches):s.db.add(PunchRecord(employee_id=s.eid,work_date=anchor,punch_type='punch_out',punch_minute=1157,source_system='isolated',external_id=uuid4().hex,content_hash='b'*64))
- val=values(scope_values=json.dumps([s.eid]),judge_mode='approval_n_punch_intersection',need_approval=True)
+ val=values(scope_values=json.dumps([s.eid]),judge_mode=mode,need_approval=True)
  row=OvertimeRule(code='interval-'+uuid4().hex[:16],name='审批交集规则',**{k:x for k,x in val.items() if k not in ('ratio','compensatory_ratio','min_apply_hours')},ratio=Decimal('1.5'),compensatory_ratio=Decimal(1),min_apply_hours=Decimal(0));s.db.add(row);await s.db.commit();await s.db.refresh(row)
  r=await s.client.post('/api/v1/attendance/rule-versions',json={'source_id':row.id,'expected_digest':digest(snapshot(row)),'effective_from':str(anchor),'effective_to':str(anchor+timedelta(days=1))});assert r.status_code==201,r.text
  s.version=r.json();r=await action(s,s.version,'enabled');assert r.status_code==200,r.text;s.version=r.json()

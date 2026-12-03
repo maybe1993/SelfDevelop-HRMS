@@ -7,7 +7,8 @@ from app.core.employment_dates import employment_day
 from app.models.attendance import AttendanceSpecial,PunchRecord
 from app.models.approval import FlowInstance
 from app.models.system import User
-from app.services import overtime_cap_rules as rules,overtime_execution,attendance_freshness
+from app.services import overtime_cap_rules as rules,overtime_execution,attendance_freshness,overtime_duration
+from app.services.overtime_intervals import subtract
 from app.services.schedule_overtime_rest import trusted,attributed_day
 from app.services.request_contract import RESERVED,normalize_detail,payload_hash
 from app.services.overtime_completion import interval
@@ -98,6 +99,45 @@ async def application_spans(db,employees,start,end,exclude_instance_ids=()):
     return result,issues,refs,neighbors
 
 
+def duration_basis_intervals(basis, snapshot, day, approved_refs=None):
+    """Check the daily duration and return only actual punch spans for the period union."""
+    mode = basis.get('judge_mode')
+    if overtime_duration.POLICIES.get(mode) != basis['policy'] or mode != snapshot['judge_mode']:
+        raise ValueError('日报的加班时长判定与已启用规则不一致，请先重算')
+    cross = bool(basis.get('ownership'))
+    approvals = rules.spans(basis.get('approval_intervals'), cross=cross)
+    approved_minutes = basis.get('approval_minutes')
+    if type(approved_minutes) is not int or approved_minutes != rules.minutes(approvals):
+        raise ValueError('日报的审批加班时段与分钟不一致，请先重算')
+    if approved_refs is not None:
+        verified = []
+        for record in basis['source_records']:
+            if record['status'] != 'approved' or record.get('tail'):
+                continue
+            reference = approved_refs.get(record['instance_id'])
+            original = rules.absolute(day, [overtime_duration.approval_span(record, day)])
+            if (not reference or reference['source_id'] != record['source_id'] or
+                reference['attribution_date'] != str(day) or original != reference['intervals']):
+                raise ValueError('日报所用的审批时段与本期有效申请不一致，请先核对')
+            verified.extend(reference['intervals'])
+        if subtract(rules.absolute(day, approvals), verified):
+            raise ValueError('日报部分审批时段缺少本期有效申请来源，请先核对')
+    actual = []
+    expected = approved_minutes
+    if mode == overtime_duration.SHORTER:
+        actual = rules.spans(basis.get('punch_intervals'), cross=cross)
+        punch_minutes = basis.get('punch_minutes')
+        if type(punch_minutes) is not int or punch_minutes != rules.minutes(actual):
+            raise ValueError('日报的实际打卡时段与分钟不一致，请先重算')
+        if basis.get('punch_incomplete') is not False:
+            raise ValueError('日报有打卡无法完整配对，周月上限须先核对实际时段')
+        expected = min(approved_minutes, punch_minutes)
+    raw = basis.get('raw_minutes')
+    if type(raw) is not int or raw != expected:
+        raise ValueError('日报的加班原始分钟与判定方式不一致，请先重算')
+    return actual
+
+
 async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candidate=None):
     instant=now();today=instant.date();ids=set(employees);days=[start+timedelta(days=i) for i in range((end-start).days+1)]
     rows=[];pending={};global_issue=None;states=[]
@@ -115,6 +155,7 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
     result=[]
     for eid,emp in employees.items():
         actual=[];requests=[];issues=app_issues[eid][:];detail=[];actual_refs=[];groups={}
+        approved_refs = {ref['instance_id']: ref for ref in refs[eid] if ref['status'] == 'approved'}
         if global_issue:issues.append(global_issue)
         for day,values in apps[eid]:requests.extend(values);groups.setdefault(day,[]).extend(values)
         for day in days:
@@ -133,18 +174,23 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
                         pairs=[(v,e) for v,e in states if v.id==basis.get('version_id') and e.id==basis.get('event_id') and e.action=='enabled' and overtime_execution.matches(v,eid,day)]
                         if len(pairs)!=1 or pairs[0][0].digest!=basis.get('digest') or row.rule_version!=overtime_execution.reference(basis):
                             raise ValueError('日报引用的加班规则版本无法核对，请先重算')
-                        if basis.get('policy') not in ('approved-crossday-v1','approved-interval-v1',overtime_execution.POLICY):raise ValueError('实际加班的计算方式无法核对')
-                        raw=basis.get('raw_minutes');value=basis.get('accepted_intervals')
-                        if value is None and raw==0 and type(raw) is int:value=[]
-                        normalized=rules.spans(value,cross=basis.get('policy')=='approved-crossday-v1')
-                        if type(raw) is not int or rules.minutes(normalized)!=raw:raise ValueError('实际加班原始分钟与时段不一致，请先重算')
+                        raw=basis.get('raw_minutes')
+                        if basis.get('policy') in overtime_duration.POLICIES.values():
+                            normalized = duration_basis_intervals(basis, pairs[0][0].snapshot, day, approved_refs)
+                        else:
+                            if basis.get('policy') not in ('approved-crossday-v1','approved-interval-v1',overtime_execution.POLICY):raise ValueError('实际加班的计算方式无法核对')
+                            value=basis.get('accepted_intervals')
+                            if value is None and raw==0 and type(raw) is int:value=[]
+                            normalized=rules.spans(value,cross=basis.get('policy')=='approved-crossday-v1')
+                            if type(raw) is not int or rules.minutes(normalized)!=raw:raise ValueError('实际加班原始分钟与时段不一致，请先重算')
                         effective=basis.get('effective_minutes')
                         if (type(effective) is not int or effective!=overtime_execution.effective_minutes(raw,pairs[0][0].snapshot) or
                             effective!=sum(getattr(row,k) for k in ('workday_ot_minutes','restday_ot_minutes','holiday_ot_minutes'))):
                             raise ValueError('日报加班结果与原始分钟规则不一致，请先重算')
-                        accepted=rules.absolute(day,normalized)
+                        actual_day=rules.absolute(day,normalized)
                         cutoff=today.toordinal()*1440+instant.hour*60+instant.minute
-                        if any(y>cutoff for _,y in accepted):raise ValueError('日报包含尚未发生的实际时段，请HR核对')
+                        if any(y>cutoff for _,y in actual_day):raise ValueError('日报包含尚未发生的实际时段，请HR核对')
+                        accepted=actual_day
                         actual_refs.append(dict(daily_id=row.id,date=str(day),basis_digest=digest(basis),input_signature=row.input_signature))
                 except (ValueError,TypeError,KeyError,AttributeError) as exc:day_issues.append(str(exc))
             actual.extend(accepted);groups.setdefault(day,[]).extend(accepted)
@@ -158,14 +204,24 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
             try:
                 basis=row.overtime_basis
                 if not isinstance(basis,dict):continue
-                values=rules.spans(basis.get('accepted_intervals'),cross=basis.get('policy')=='approved-crossday-v1')
+                if basis.get('policy') in overtime_duration.POLICIES.values():
+                    if not basis.get('ownership'):
+                        continue
+                    version = next((version for version, _ in states if version.id == basis.get('version_id')), None)
+                    if version is None:
+                        raise ValueError('相邻日报引用的加班版本无法核对')
+                    values = duration_basis_intervals(basis, version.snapshot, row.work_date)
+                else:
+                    values=rules.spans(basis.get('accepted_intervals'),cross=basis.get('policy')=='approved-crossday-v1')
                 values=rules.absolute(row.work_date,values)
                 overlaps=any(min(b,d)>max(a,c) for a,b in values for owner,spans in groups.items() if start<=owner<=end for c,d in spans)
                 if overlaps:
                     if (eid,row.work_date) in pending:raise ValueError('相邻日实际时段的日报已过期')
                     groups.setdefault(row.work_date,[]).extend(values)
             except (ValueError,TypeError,KeyError):
-                if isinstance(row.overtime_basis,dict) and row.overtime_basis.get('policy')=='approved-crossday-v1':issues.append('相邻日期跨夜实际时段无法核对')
+                if isinstance(row.overtime_basis,dict) and (row.overtime_basis.get('policy')=='approved-crossday-v1' or
+                    (row.overtime_basis.get('policy') in overtime_duration.POLICIES.values() and row.overtime_basis.get('ownership'))):
+                    issues.append('相邻日期跨夜实际时段无法核对')
         if rules.cross_owner_conflict(groups):issues.append('不同归属日认领了重叠的实际时段，请先核对跨天归属')
         item=rules.summary(actual,requests,limit,issues)
         item.update(employee_id=eid,employee_name=emp.name,employee_no=emp.employee_no,days=detail,

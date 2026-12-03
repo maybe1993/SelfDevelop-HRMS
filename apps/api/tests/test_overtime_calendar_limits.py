@@ -25,10 +25,11 @@ def test_calendar_boundaries_follow_monday_and_calendar_month():
     assert list(windows(date(2027, 1, 1), caps))[0][1:3] == (date(2026, 12, 28), date(2027, 1, 3))
 
 
-async def draft(s, week, month):
+async def draft(s, week, month, mode='approval_n_punch_intersection'):
     rule = await s.db.get(OvertimeRule, s.version['source_id'])
     rule.max_minutes_per_week = week
     rule.max_minutes_per_month = month
+    rule.judge_mode = mode
     for day in (1, 2, 8):
         s.db.add(ShiftSchedule(employee_id=s.eid, work_date=date(2030, 4, day), shift_id=s.shiftid))
     await s.db.commit()
@@ -50,9 +51,10 @@ async def submit(s, day, start, end):
 
 
 @pytest.mark.asyncio
-async def test_week_month_union_and_withdraw(approved):
+@pytest.mark.parametrize('mode', ['approval_n_punch_intersection', 'approval_only', 'approval_n_punch_min'])
+async def test_week_month_union_and_withdraw(approved, mode):
     s = approved
-    version = await draft(s, 120, 180)
+    version = await draft(s, 120, 180, mode)
     enable = await action(s, version, 'enabled')
     assert enable.status_code == 200, enable.text
     first = await submit(s, 1, 18, 20)
@@ -74,9 +76,10 @@ async def test_week_month_union_and_withdraw(approved):
 
 
 @pytest.mark.asyncio
-async def test_final_approval_rechecks_after_rule_enabled(approved):
+@pytest.mark.parametrize('mode', ['approval_n_punch_intersection', 'approval_only', 'approval_n_punch_min'])
+async def test_final_approval_rechecks_after_rule_enabled(approved, mode):
     s = approved
-    version = await draft(s, 60, 0)
+    version = await draft(s, 60, 0, mode)
     submitted = await submit(s, 1, 18, 20)
     assert submitted.status_code == 201, submitted.text
     iid = submitted.json()['instance_id']

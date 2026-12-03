@@ -1,7 +1,4 @@
-"""首批加班分钟消费者：在现有出勤候选时长上应用门槛/取整/单日上限。
-
-仅明确启用的指定人员快照进入；审批交集另用可信来源，跨日仍拒绝。
-"""
+"""按已启用的加班版本汇总日报，应用门槛、取整及单日上限。"""
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
@@ -9,6 +6,7 @@ from app.models.attendance import AttendanceSpecial, LeaveRecord
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
 from app.services.rule_versions import scope, validate_version, validate_references, digest
 from app.services.payroll_basis import OVERTIME_MULTIPLIERS
+from app.services import overtime_duration
 
 POLICY='attendance-ot-minutes-v1'
 # 不支持的字段不能被悄悄忽略。仅这些固定组合可启用。
@@ -22,11 +20,17 @@ FIXED={'scope_type':'employee','judge_mode':'punch_only','need_approval':False,
        'punch_window_start_min':0,'punch_window_end_min':0}
 
 
+def uses_approval(mode):
+    return mode == 'approval_n_punch_intersection' or mode in overtime_duration.POLICIES
+
+
 def supported(row):
     validate_version(row)
     value=row.snapshot
-    if any(value.get(k)!=v for k,v in FIXED.items() if k not in ('judge_mode','need_approval','pay_mode','max_minutes_per_week','max_minutes_per_month')) or (value.get('judge_mode'),value.get('need_approval')) not in (('punch_only',False),('approval_n_punch_intersection',True)):
-        raise ValueError('首批只支持指定人员、当天归属的实际出勤（不需审批）或审批与打卡交集（需审批）；其他组合请先保持仅核对')
+    mode, approval = value.get('judge_mode'), value.get('need_approval')
+    supported_mode = (mode == 'punch_only' and approval is False) or (uses_approval(mode) and approval is True)
+    if not supported_mode or any(value.get(k)!=v for k,v in FIXED.items() if k not in ('judge_mode','need_approval','pay_mode','max_minutes_per_week','max_minutes_per_month')):
+        raise ValueError('计时须选指定人员和按开始日归属。仅打卡须关闭审批；按审批、取较短或取交集须开启审批。其他设置组合请先保持仅核对。')
     for key in ('max_minutes_per_week', 'max_minutes_per_month'):
         limit = value.get(key)
         if type(limit) is not int or not 0 <= limit <= 10000:
@@ -111,7 +115,7 @@ async def tokens(db,ids,start,end):
     except (ValueError,TypeError,KeyError):current=[];bad='规则资料无法核对'
     blocked=await blockers(db,ids,start,end) if current else {}
     from app.services.overtime_approved_inputs import load
-    approval=await load(db,ids,start,end) if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in current) else {}
+    approval=await load(db,ids,start,end) if any(uses_approval(r.snapshot['judge_mode']) for r,e in current) else {}
     from app.services.day_policy_context import load as ownership_load
     try: ownership=await ownership_load(db,ids,start,end,current) if current else {};ownership_bad=False
     except (ValueError,TypeError,KeyError):ownership={};ownership_bad=True
@@ -121,9 +125,9 @@ async def tokens(db,ids,start,end):
             chosen=[(r,e) for r,e in current if matches(r,eid,day)]
             if chosen:
                 out[(eid,day)]=[POLICY,[[r.id,r.version,r.digest,str(r.effective_from),str(r.effective_to),e.id,e.action] for r,e in chosen],sorted(blocked.get((eid,day),[]))]
-            if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in chosen):out[(eid,day)].append(['approved-interval-v1',approval.get((eid,day))])
+            if any(uses_approval(r.snapshot['judge_mode']) for r,e in chosen):out[(eid,day)].append(['approved-interval-v1',approval.get((eid,day))])
             elif bad:out[(eid,day)]=[POLICY,bad]
-            if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in chosen):
+            if any(uses_approval(r.snapshot['judge_mode']) for r,e in chosen):
                 if (eid,day) in ownership:out[(eid,day)].append(['day-ownership-v1',ownership[(eid,day)]['token']])
                 elif ownership_bad:out[(eid,day)].append(['day-ownership-v1','归属方案无法核对'])
         day+=timedelta(days=1)
@@ -137,7 +141,23 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
     if len(chosen)!=1:raise ValueError('命中多个已启用加班版本，不能自动选择')
     row,event=chosen[0]
     if event.action=='stopped':raise ValueError('该日加班版本已暂停，请先核对处理；不能自动改用旧规则')
-    context=(ownership or {}).get((eid,day)) if row.snapshot['judge_mode']=='approval_n_punch_intersection' else None
+    mode = row.snapshot['judge_mode']
+    context = (ownership or {}).get((eid, day)) if uses_approval(mode) else None
+    if mode in overtime_duration.POLICIES:
+        source = context or (approved_inputs or {}).get((eid, day), {'records': [], 'errors': []})
+        if source['errors']:
+            raise ValueError(source['errors'][0])
+        trusted = {record['record_id'] for record in source['records'] if record['status'] == 'approved'}
+        if any(item[0] != 'attendance_special' or item[1] not in trusted for item in blocked.get((eid, day), [])):
+            raise ValueError('当天有已批准请假或其他专项，当前加班规则暂不能合并处理，请先核对')
+        basis = overtime_duration.calculate(mode, day, rows, shift, source, context)
+        final = effective_minutes(basis['raw_minutes'], row.snapshot)
+        field = {'workday': 'workday_ot_minutes', 'restday': 'restday_ot_minutes', 'holiday': 'holiday_ot_minutes'}[scene]
+        setattr(result, field, final)
+        return dict(basis, version_id=row.id, version=row.version, name=row.snapshot['name'], digest=row.digest,
+                    event_id=event.id, scene=scene, effective_minutes=final, min_minutes=row.snapshot['min_minutes'],
+                    step_minutes=row.snapshot['step_minutes'], max_minutes_per_day=row.snapshot['max_minutes_per_day'],
+                    ratio=row.snapshot['ratio'], **compensation_fields(row.snapshot))
     selection = []
     if context:
         from app.services.day_policy_context import calculate
