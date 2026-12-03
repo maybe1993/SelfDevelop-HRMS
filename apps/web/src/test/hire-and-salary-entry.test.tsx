@@ -43,8 +43,8 @@ it.each([undefined,'000018'])('从建档表单自动生成或保存手填工号 
   await screen.findByText('演示员工')
   let clicks = 0
   function click(element: HTMLElement) { clicks++; fireEvent.click(element) }
-  click(screen.getByRole('button',{name:'办理入职'}))
-  const dialog = within(await screen.findByRole('dialog',{name:'办理入职'}))
+  click(screen.getByRole('button',{name:/办理入职$/}))
+  const dialog = within(await screen.findByRole('dialog'))
   const number = dialog.getByLabelText('工号')
   expect(number).toHaveValue('')
   if (manual) { click(number); fireEvent.change(number,{target:{value:manual}}) }
@@ -73,7 +73,8 @@ it('从员工列表两次点击进入对应员工的薪资表单，并沿用保�
   fireEvent.click(screen.getByRole('button',{name:/详情/}))
   expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('/salary-profiles?'))).toBe(false)
   fireEvent.click(await screen.findByRole('button',{name:'调整薪资'}))
-  const dialog = within(await screen.findByRole('dialog',{name:/调整薪资 · 演示员工（0007）/}))
+  const heading = await screen.findByText('调整薪资 · 演示员工（0007）', { selector: '.ant-modal-title' })
+  const dialog = within(heading.closest<HTMLElement>('[role="dialog"]')!)
   const amount = await dialog.findByLabelText('月薪（元）')
   fireEvent.change(amount,{target:{value:'8123.00'}})
   fireEvent.blur(amount)
