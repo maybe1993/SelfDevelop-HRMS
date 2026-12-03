@@ -29,6 +29,7 @@ from app.models.attendance import (
     WorkCalendar,
 )
 from app.models.system import Employee
+from app.services.comprehensive_hours import MONTH as COMPREHENSIVE_PERIOD_MONTH
 from app.services.employee_access import employee_access
 from app.services.settings_access import MESSAGE, visible_settings, require_settings_access, validate_settings_people
 
@@ -1036,6 +1037,36 @@ async def list_comprehensive_hours(db: DbSession, principal: CurrentPrincipal) -
     )).scalars().all()
     rows = await visible_settings(db, principal, rows)
     return [_chr_out(r) for r in rows]
+
+
+class ComprehensiveHoursPeriodIn(BaseModel):
+    employee_id: StrictInt = Field(gt=0)
+    month: str = Field(pattern=COMPREHENSIVE_PERIOD_MONTH)
+
+
+@router.post("/comprehensive-hours/{rule_id}/period-preview")
+async def comprehensive_hours_period_preview(
+    rule_id: int, payload: ComprehensiveHoursPeriodIn, request: Request,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_read(principal)
+    from app.services.attendance_freshness import lock_sources
+    from app.services.comprehensive_hours import includes_employee, preview
+
+    access = await employee_access(db, principal)
+    await access.employee(db, payload.employee_id)
+    await lock_sources(db)
+    row = await db.scalar(select(ComprehensiveHoursRule).where(ComprehensiveHoursRule.id == rule_id)
+                          .with_for_update(read=True).execution_options(populate_existing=True))
+    await current_login(request, db)
+    if row is None:
+        raise NotFound(MESSAGE)
+    await require_settings_access(db, principal, row)
+    access = await employee_access(db, principal)
+    person = await access.employee(db, payload.employee_id)
+    if includes_employee(row, person) is False:
+        raise NotFound(MESSAGE)
+    return await preview(db, row, person, payload.month)
 
 
 @router.post("/comprehensive-hours", status_code=201)
