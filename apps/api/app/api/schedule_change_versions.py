@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select,func
 from app.api.auth import ApiError
-from app.api.deps import CurrentPrincipal,DbSession,NotFound
+from app.api.deps import CurrentPrincipal,DbSession,Forbidden,NotFound
 from app.api.rule_versions import require_manager, _recheck_manager_write
 from app.models.attendance import ScheduleCompliance
 from app.models.system import Employee
@@ -12,8 +12,15 @@ from app.models.schedule_change import ScheduleChangeVersion,ScheduleChangeEvent
 from app.services.attendance_freshness import lock_sources
 from app.services import schedule_changes as service
 from app.services.rule_versions import digest
+from app.services.permissions import SCHEDULE_APPROVAL_MANAGE
 
 router=APIRouter(prefix='/api/v1/attendance/settings/schedule-change-versions',tags=['schedule-change-versions'])
+
+
+async def require_plan_manager(db, principal):
+    if not principal.has_permission(SCHEDULE_APPROVAL_MANAGE):
+        raise Forbidden(SCHEDULE_APPROVAL_MANAGE)
+    await require_manager(db, principal)
 
 
 def source_value(row):
@@ -36,7 +43,7 @@ def out(row,events):
 
 @router.get('')
 async def listing(db:DbSession,principal:CurrentPrincipal):
-    await require_manager(db,principal)
+    await require_plan_manager(db,principal)
     rows=(await db.scalars(select(ScheduleChangeVersion).order_by(ScheduleChangeVersion.id.desc()))).all()
     events=(await db.scalars(select(ScheduleChangeEvent).order_by(ScheduleChangeEvent.id))).all()
     return [out(r,events) for r in rows]
@@ -44,7 +51,7 @@ async def listing(db:DbSession,principal:CurrentPrincipal):
 
 @router.get('/sources/{source_id}')
 async def source(source_id:int,db:DbSession,principal:CurrentPrincipal):
-    await require_manager(db,principal)
+    await require_plan_manager(db,principal)
     row=await db.get(ScheduleCompliance,source_id)
     if row is None:raise NotFound('合规规则不存在，请刷新')
     return dict(digest=digest(source_value(row)))
@@ -74,7 +81,7 @@ class CreateIn(BaseModel):
 
 @router.post('',status_code=201)
 async def create(payload:CreateIn,request:Request,db:DbSession,principal:CurrentPrincipal):
-    await require_manager(db,principal)
+    await require_plan_manager(db,principal)
     await lock_sources(db)
     source=await db.get(ScheduleCompliance,payload.source_id)
     if source is None or source.status!='active' or not source.approval_enabled:
@@ -95,7 +102,8 @@ async def create(payload:CreateIn,request:Request,db:DbSession,principal:Current
     row=ScheduleChangeVersion(source_id=source.id,version=version,start_date=payload.start_date,
         end_date=payload.end_date,employee_ids=ids,snapshot=value,digest=digest(value),created_by=principal.user_id)
     db.add(row)
-    await _recheck_manager_write(request,db,principal)
+    await _recheck_manager_write(request,db,principal,SCHEDULE_APPROVAL_MANAGE)
+    await require_manager(db,principal)
     await db.commit()
     return out(row,[])
 
@@ -108,7 +116,7 @@ class ActionIn(BaseModel):
 
 @router.post('/{version_id}/action')
 async def action(version_id:int,payload:ActionIn,request:Request,db:DbSession,principal:CurrentPrincipal):
-    await require_manager(db,principal)
+    await require_plan_manager(db,principal)
     if not payload.reason.strip():raise NotFound('请填写操作原因')
     await lock_sources(db)
     row=await db.get(ScheduleChangeVersion,version_id)
@@ -117,7 +125,8 @@ async def action(version_id:int,payload:ActionIn,request:Request,db:DbSession,pr
     events=(await db.scalars(select(ScheduleChangeEvent).where(
         ScheduleChangeEvent.version_id==row.id).order_by(ScheduleChangeEvent.id))).all()
     if events and events[-1].action==payload.action:
-        await _recheck_manager_write(request,db,principal)
+        await _recheck_manager_write(request,db,principal,SCHEDULE_APPROVAL_MANAGE)
+        await require_manager(db,principal)
         return out(row,events)
     if (events[-1].id if events else 0)!=payload.expected_event_id:
         raise ApiError('SCHEDULE_CHANGE_VERSION_CHANGED','排班审批版本已变化，请刷新后核对',409)
@@ -137,6 +146,7 @@ async def action(version_id:int,payload:ActionIn,request:Request,db:DbSession,pr
                 raise service.conflict('同一员工和日期已有启用的排班审批版本，请先核对原版本。')
     event=ScheduleChangeEvent(version_id=row.id,action=payload.action,actor_id=principal.user_id,reason=payload.reason.strip())
     db.add(event)
-    await _recheck_manager_write(request,db,principal)
+    await _recheck_manager_write(request,db,principal,SCHEDULE_APPROVAL_MANAGE)
+    await require_manager(db,principal)
     await db.commit()
     return out(row,events+[event])

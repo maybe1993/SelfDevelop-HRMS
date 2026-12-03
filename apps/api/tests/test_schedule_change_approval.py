@@ -31,7 +31,7 @@ async def change(contract_directory_reads):
     prefix = uuid4().hex[:10]
     s.day, s.eid, s.flow, s.source = day, s.cd_people[0], None, None
     s.shift_ids = []
-    s.writer = await role_login(s, ['attendance:read', 'attendance:write','portal:access'], {})
+    s.writer = await role_login(s, ['attendance:read', 'attendance:write','portal:access','attendance:schedule_approval_manage'], {})
     try:
         for code, name, start, end, offset in [('d','演示白班',540,1080,0),('n','演示夜班',1260,360,1)]:
             result = ok(await s.a.post('/api/v1/attendance/shifts', json={'code':prefix+code, 'name':name,
@@ -212,6 +212,9 @@ async def test_version_management_requires_company_scope_and_employee_cannot_cha
     action = {'action':'stopped','expected_event_id':version['event_id'],'reason':'核对权限'}
     for permissions, scope, can_submit in [
             (['attendance:read'], 'company', False),
+            (['attendance:schedule_approval_manage'], 'company', False),
+            (['attendance:read','attendance:write'], 'company', True),
+            (['attendance:write','attendance:schedule_approval_manage'], 'dept', True),
             (['portal:access'], 'self', False),
             (['attendance:read','attendance:write'], 'dept', True)]:
         ok(await patch_role(s.a,s.rid,{'permission_codes':permissions,'data_scope_type':scope}))
@@ -224,7 +227,8 @@ async def test_version_management_requires_company_scope_and_employee_cannot_cha
         submitted = await actor.post(BASE+'/change-requests',json=payload(s))
         if can_submit:
             assert ok(submitted,201)['status']=='pending'
-            assert (await actor.post(BASE+'/change-requests',json={**payload(s),'employee_id':s.cd_people[1]})).status_code==404
+            if scope == 'dept':
+                assert (await actor.post(BASE+'/change-requests',json={**payload(s),'employee_id':s.cd_people[1]})).status_code==404
         else:
             assert submitted.status_code==403
     assert ok(await s.a.get(VERSIONS))[0]['state']=='enabled'

@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 OVERTIME_RULE_MANAGE = 'attendance:overtime_rule_manage'
+SCHEDULE_APPROVAL_MANAGE = 'attendance:schedule_approval_manage'
 
 # 数据范围枚举
 SCOPE_SELF = "self"
