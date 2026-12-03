@@ -1,6 +1,6 @@
 import { renderAttendance as render } from './attendanceTestRender'
 import { App } from 'antd'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError } from '../api/client'
 import { SchedulePeriodWarnings } from '../components/SchedulePeriodWarnings'
@@ -32,4 +32,18 @@ it('版本管理无权限时不宣称预警已经生效', async () => {
   render(<App><SchedulePeriodVersionPanel employees={[]} sources={[]} periods={[]} /></App>)
   expect(await screen.findByText('无权查看周期预警版本')).toBeInTheDocument()
   expect(screen.queryByText('已启用')).not.toBeInTheDocument()
+})
+
+it('旧方案显示只提醒，新方案可选择禁止保存', async () => {
+  vi.mocked(api.get).mockResolvedValue([{ id: 1, name: '原方案', version: 1, employee_ids: [],
+    start_date: '2026-12-07', end_date: '2026-12-13', state: 'enabled', event_id: 1, history: [] }])
+  render(<App><SchedulePeriodVersionPanel employees={[]} sources={[]} periods={[]} /></App>)
+  expect(await screen.findByText('只提醒')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '保存周期预警版本' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('只提醒，允许保存')).toBeInTheDocument()
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: '超过上限时' }))
+  const choice = await screen.findByText('禁止保存', { selector: '.ant-select-item-option-content' })
+  fireEvent.click(choice)
+  expect(within(dialog).getByText('禁止保存', { selector: '.ant-select-selection-item' })).toBeInTheDocument()
 })
