@@ -295,3 +295,40 @@ async def test_plan_requires_only_reviewed_minutes_for_automatic_certificate(lea
     assert detail['certificate']['effective_minutes'] == 20
     assert detail['check_in'] is None and not detail['progress']['exam_passed']
     assert await review_due_training_certificates(s.factory) == 0
+
+
+@pytest.mark.asyncio
+async def test_course_file_lifecycle_and_employee_access(learning):
+    s = learning
+    catalog = f'/api/v1/training/courses/{s.course}/learning-resources'
+    data = {'title': '班前学习'}
+    original = b'First training handout\n'
+    file = {'file': ('Handout.txt', original, 'text/plain')}
+    assert (await s.learner.post(catalog+'/files', data=data, files=file)).status_code == 403
+    assert (await s.manager.post(catalog+'/files', data=data, files={'file': ('empty.txt', b'')})).status_code == 422
+    item = ok(await s.manager.post(catalog+'/files', data=data, files=file))
+    assert ok(await s.manager.post(catalog+'/files', data=data, files=file)) == item
+    assert item['filename'] == 'Handout.txt'
+    assert ok(await s.learner.get(s.own))['materials'] == [item]
+    url = item['url']
+    for user in (s.manager, s.learner):
+        download = await user.get(url)
+        assert download.status_code == 200 and download.content == original
+        assert 'attachment' in download.headers['content-disposition']
+        assert 'no-store' in download.headers['cache-control']
+    path = catalog + '/' + str(item['id'])
+    assert (await s.learner.patch(path, json={'title': '员工改名'})).status_code == 403
+    assert (await s.learner.delete(path)).status_code == 403
+    assert ok(await s.manager.patch(path, json={'title': '开工前阅读'}))['title'] == '开工前阅读'
+    async with s.factory() as db:
+        enrollment = await db.get(TrainingEnrollment, s.entry)
+        enrollment.status = 'cancelled'
+        await db.commit()
+    assert (await s.learner.get(url)).status_code == 404
+    assert (await s.manager.delete(path)).status_code == 204
+    assert (await s.manager.get(url)).status_code == 404
+    assert ok(await s.manager.get(catalog)) == []
+    async with s.factory() as db:
+        stored = (await db.execute(select(TrainingCourseResource.file_content, TrainingCourseResource.withdrawn_at)
+            .where(TrainingCourseResource.id == item['id']))).one()
+        assert stored.file_content == original and stored.withdrawn_at is not None

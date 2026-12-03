@@ -1,10 +1,12 @@
 """培训计划中已分配的学习任务，以及员工提交、管理员复核的学习记录。"""
-from datetime import date, datetime
-from urllib.parse import urlsplit
+from datetime import date, datetime, timezone
+from hashlib import sha256
+from unicodedata import category
+from urllib.parse import quote, urlsplit
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from typing_extensions import Annotated
 
 from app.api.auth import ApiError
@@ -132,7 +134,11 @@ def record_payload(record):
 
 
 def resource_payload(resource):
-    return {'id': resource.id, 'course_id': resource.course_id, 'title': resource.title, 'url': resource.url}
+    url = resource.url or f'/api/v1/training/courses/{resource.course_id}/learning-resources/{resource.id}/file'
+    result = {'id': resource.id, 'course_id': resource.course_id, 'title': resource.title, 'url': url}
+    if resource.filename is not None:
+        result['filename'] = resource.filename
+    return result
 
 
 def policy_payload(policy):
@@ -151,6 +157,7 @@ async def attendance_for(db, enrollment_id):
 async def listed_materials(db, plan):
     course_ids = select(TrainingPlanCourse.course_id).where(TrainingPlanCourse.plan_id == plan.id)
     resources = await db.scalars(select(TrainingCourseResource).where(
+        TrainingCourseResource.withdrawn_at.is_(None),
         (TrainingCourseResource.course_id == plan.course_id) | TrainingCourseResource.course_id.in_(course_ids)
     ).order_by(TrainingCourseResource.course_id, TrainingCourseResource.id))
     return [resource_payload(row) for row in resources]
@@ -421,7 +428,7 @@ async def course_resources(course_id: int, db: DbSession, principal: CurrentPrin
     if await db.get(TrainingCourse, course_id) is None:
         raise NotFound('培训课程不存在。')
     rows = await db.scalars(select(TrainingCourseResource).where(
-        TrainingCourseResource.course_id == course_id,
+        TrainingCourseResource.course_id == course_id, TrainingCourseResource.withdrawn_at.is_(None),
     ).order_by(TrainingCourseResource.id))
     return [resource_payload(row) for row in rows]
 
@@ -442,6 +449,7 @@ async def add_course_resource(course_id: int, payload: ResourceInput, request: R
     await current_login(request, db, lock=True)
     previous = await db.scalar(select(TrainingCourseResource).where(
         TrainingCourseResource.course_id == course_id, TrainingCourseResource.url == payload.url,
+        TrainingCourseResource.withdrawn_at.is_(None),
     ))
     if previous is not None:
         return resource_payload(previous)
@@ -452,3 +460,97 @@ async def add_course_resource(course_id: int, payload: ResourceInput, request: R
     await db.flush()
     await db.commit()
     return resource_payload(resource)
+
+
+MAX_COURSE_FILE = 16 * 1024 * 1024
+RESOURCE_MISSING = '这份课件已撤下，或当前账号不能查看。'
+
+
+@router.post('/training/courses/{course_id}/learning-resources/files')
+async def upload_course_file(course_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
+                             title: Annotated[str, Form(min_length=1, max_length=128)],
+                             file: Annotated[UploadFile, File()]):
+    require_permission(principal, WRITE)
+    title = title.strip()
+    filename = (file.filename or '').strip()
+    if (not title or not filename or filename in {'.', '..'} or len(filename) > 255
+            or '/' in filename or chr(92) in filename or any(category(c).startswith('C') for c in filename)):
+        raise ApiError('COURSE_FILE_NAME_INVALID', '请填写课件名称，并选择文件名完整的课件。', 422)
+    content = await file.read(MAX_COURSE_FILE + 1)
+    if not content or len(content) > MAX_COURSE_FILE:
+        raise ApiError('COURSE_FILE_SIZE_INVALID', '请选择有内容且不超过 16 MB 的课件。较大的资料可填写课件链接。', 422)
+    if await db.scalar(select(TrainingCourse.id).where(TrainingCourse.id == course_id).with_for_update()) is None:
+        raise NotFound('培训课程不存在。')
+    await current_login(request, db, lock=True)
+    digest = sha256(content).hexdigest()
+    row = await db.scalar(select(TrainingCourseResource).where(
+        TrainingCourseResource.course_id == course_id, TrainingCourseResource.file_sha256 == digest,
+        TrainingCourseResource.withdrawn_at.is_(None), TrainingCourseResource.title == title,
+        TrainingCourseResource.filename == filename,
+    ))
+    if row is None:
+        row = TrainingCourseResource(course_id=course_id, title=title, filename=filename,
+            file_sha256=digest, file_content=content, created_by=principal.user_id)
+        db.add(row)
+        await db.flush()
+    result = resource_payload(row)
+    await db.commit()
+    return result
+
+
+@router.get('/training/courses/{course_id}/learning-resources/{resource_id}/file')
+async def download_course_file(course_id: int, resource_id: int, db: DbSession, principal: CurrentPrincipal):
+    query = select(TrainingCourseResource.filename, TrainingCourseResource.file_content).where(
+        TrainingCourseResource.id == resource_id, TrainingCourseResource.course_id == course_id,
+        TrainingCourseResource.filename.is_not(None), TrainingCourseResource.withdrawn_at.is_(None),
+    )
+    if not principal.has_permission(READ):
+        if not principal.has_permission(PORTAL) or principal.employee_id is None:
+            raise NotFound(RESOURCE_MISSING)
+        matching_plans = select(TrainingPlanCourse.plan_id).where(TrainingPlanCourse.course_id == course_id)
+        enrollment = select(TrainingEnrollment.id).join(TrainingPlan, TrainingPlan.id == TrainingEnrollment.plan_id).where(
+            TrainingEnrollment.employee_id == principal.employee_id, TrainingPlan.status.in_(('published', 'closed', 'done')),
+            TrainingEnrollment.status.in_(('enrolled', 'attended', 'absent', 'completed')),
+            (TrainingPlan.course_id == course_id) | TrainingPlan.id.in_(matching_plans))
+        query = query.where(exists(enrollment))
+    row = (await db.execute(query)).one_or_none()
+    if row is None:
+        raise NotFound(RESOURCE_MISSING)
+    return Response(content=row.file_content, media_type='application/octet-stream', headers={
+        'Content-Disposition': "attachment; filename*=UTF-8''" + quote(row.filename, safe=''),
+        'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+    })
+
+
+class ResourceTitle(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+
+
+async def editable_resource(db, principal, request, course_id, resource_id):
+    require_permission(principal, WRITE)
+    resource = await db.scalar(select(TrainingCourseResource).where(
+        TrainingCourseResource.id == resource_id, TrainingCourseResource.course_id == course_id,
+        TrainingCourseResource.withdrawn_at.is_(None)).with_for_update())
+    if resource is None:
+        raise NotFound(RESOURCE_MISSING)
+    await current_login(request, db, lock=True)
+    return resource
+
+
+@router.patch('/training/courses/{course_id}/learning-resources/{resource_id}')
+async def rename_resource(course_id: int, resource_id: int, payload: ResourceTitle, request: Request,
+                          db: DbSession, principal: CurrentPrincipal):
+    row = await editable_resource(db, principal, request, course_id, resource_id)
+    row.title = payload.title
+    result = resource_payload(row)
+    await db.commit()
+    return result
+
+
+@router.delete('/training/courses/{course_id}/learning-resources/{resource_id}', status_code=204)
+async def withdraw_resource(course_id: int, resource_id: int, request: Request,
+                            db: DbSession, principal: CurrentPrincipal):
+    row = await editable_resource(db, principal, request, course_id, resource_id)
+    row.withdrawn_at = datetime.now(timezone.utc)
+    await db.commit()
+    return Response(status_code=204)

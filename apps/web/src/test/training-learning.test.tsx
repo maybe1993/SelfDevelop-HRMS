@@ -7,7 +7,7 @@ import type { CurrentUser } from '../api/client'
 import { trainingLearningApi, type LearningDetail, type LearningPlanPolicy } from '../api/training-learning'
 import { RoleAccessProvider } from '../components/RoleAccess'
 import {
-  TrainingLearningEnrollmentPanel, TrainingLearningPlanPolicyPanel, TrainingLearningPortalPanel,
+  TrainingLearningCourseResources, TrainingLearningEnrollmentPanel, TrainingLearningPlanPolicyPanel, TrainingLearningPortalPanel,
 } from '../components/TrainingLearningPanels'
 
 const noPolicy: LearningPlanPolicy = {
@@ -98,4 +98,33 @@ it('计划只勾选考试通过发证时，按所选条件提交且不捏造签�
   await waitFor(() => expect(trainingLearningApi.savePlanPolicy).toHaveBeenCalledWith(7, {
     ...noPolicy, certificate_enabled: true, certificate_requires_exam: true,
   }))
+})
+
+it('只读培训账号能下载已有课件，不能上传、改名或撤下', async () => {
+  vi.spyOn(trainingLearningApi, 'courseResources').mockResolvedValue([{
+    id: 1, course_id: 4, title: '课前阅读', filename: '说明.pdf', url: '/api/v1/training/courses/4/learning-resources/1/file',
+  }])
+  render(<RoleAccessProvider user={account(['training:read'])} permission="training:write">
+    <TrainingLearningCourseResources courseId={4} />
+  </RoleAccessProvider>)
+  expect(await screen.findByRole('link', { name: /课前阅读/ })).toHaveAttribute('download', '说明.pdf')
+  expect(screen.queryByText('上传文件')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '改名' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '撤下' })).not.toBeInTheDocument()
+})
+
+it('培训管理员选定课件并填写名称后才能上传', async () => {
+  vi.spyOn(trainingLearningApi, 'courseResources').mockResolvedValue([])
+  const upload = vi.spyOn(trainingLearningApi, 'uploadResource').mockResolvedValue({
+    id: 3, course_id: 4, title: '读前须知', filename: '课程.txt', url: '/api/v1/training/courses/4/learning-resources/3/file',
+  })
+  render(<RoleAccessProvider user={account(['training:read', 'training:write'])} permission="training:write">
+    <TrainingLearningCourseResources courseId={4} />
+  </RoleAccessProvider>)
+  fireEvent.click(await screen.findByRole('radio', { name: '上传文件' }))
+  fireEvent.change(screen.getByLabelText('课件名称'), { target: { value: '读前须知' } })
+  const file = new File(['学习资料'], '课程.txt', { type: 'text/plain' })
+  fireEvent.change(screen.getByLabelText('选择课件文件'), { target: { files: [file] } })
+  fireEvent.click(screen.getByRole('button', { name: '添加课件' }))
+  await waitFor(() => expect(upload).toHaveBeenCalledWith(4, '读前须知', file), { timeout: 15000 })
 })

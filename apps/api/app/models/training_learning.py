@@ -1,7 +1,7 @@
 """培训任务、经复核的学习记录、签到和已签发证书。"""
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, String, Text, func, text
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, LargeBinary, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -126,10 +126,19 @@ class TrainingCertificate(Base):
 
 class TrainingCourseResource(Base):
     __tablename__ = 'training_course_resource'
+    __table_args__ = (CheckConstraint(
+        '(url IS NOT NULL AND filename IS NULL AND file_sha256 IS NULL AND file_content IS NULL) OR '
+        '(url IS NULL AND filename IS NOT NULL AND file_sha256 IS NOT NULL AND file_content IS NOT NULL)',
+        name='training_resource_kind',
+    ),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(ForeignKey('training_course.id', ondelete='CASCADE'), index=True)
     title: Mapped[str] = mapped_column(String(128))
-    url: Mapped[str] = mapped_column(String(2048))
+    url: Mapped[str | None] = mapped_column(String(2048))
+    filename: Mapped[str | None] = mapped_column(String(255))
+    file_sha256: Mapped[str | None] = mapped_column(String(64))
+    file_content: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

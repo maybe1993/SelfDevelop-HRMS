@@ -24,6 +24,7 @@ export interface CourseResource {
   course_id: number
   title: string
   url: string
+  filename?: string
 }
 
 export interface LearningAssignment {
@@ -113,6 +114,16 @@ export const trainingLearningApi = {
   savePlanPolicy: (planId: number, policy: LearningPlanPolicy) =>
     api.put<LearningPlanPolicy & { can_configure: boolean }>(`/v1/training/plans/${planId}/learning-policy`, policy),
   courseResources: (courseId: number) => api.get<CourseResource[]>(resourcesPath(courseId)),
+  uploadResource: (courseId: number, title: string, file: File) => {
+    const data = new FormData()
+    data.append('title', title)
+    data.append('file', file)
+    return api.upload<CourseResource>(resourcesPath(courseId) + '/files', data)
+  },
+  renameResource: (courseId: number, id: number, title: string) =>
+    api.patch<CourseResource>(resourcesPath(courseId) + '/' + id, { title }),
+  withdrawResource: (courseId: number, id: number) =>
+    api.delete<void>(resourcesPath(courseId) + '/' + id),
   addResource: (courseId: number, payload: { title: string; url: string }) =>
     api.post<CourseResource>(resourcesPath(courseId), payload),
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Alert, Button, Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Select, Space, Spin } from 'antd'
+import { Alert, Button, Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Popconfirm, Radio, Select, Space, Spin } from 'antd'
 
 import type { CurrentUser } from '../api/client'
 import {
@@ -66,6 +66,7 @@ function Feedback({ error, retry }: { error: string; retry?: () => void }) {
 const recordStatus = { pending: '待复核', confirmed: '已确认', rejected: '已退回' }
 
 function materialLink(item: CourseResource) {
+  if (item.filename) return <a href={item.url} download={item.filename}>{item.title}（下载 {item.filename}）</a>
   return <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title}</a>
 }
 
@@ -303,7 +304,11 @@ function CourseResources({ courseId }: { courseId: number }) {
   const [result, setResult] = useState<{ items?: CourseResource[]; error?: string }>()
   const refresh = () => setRevision(value => value + 1)
   const { busy, submit, error } = useAction(refresh)
-  const [form] = Form.useForm<{ title: string; url: string }>()
+  const [form] = Form.useForm<{ title: string; url?: string }>()
+  const [kind, setKind] = useState<'link' | 'file'>('link')
+  const [file, setFile] = useState<File>()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [edit, setEdit] = useState<{ id: number; title: string }>()
   useEffect(() => {
     let active = true
     void trainingLearningApi.courseResources(courseId).then(
@@ -315,19 +320,51 @@ function CourseResources({ courseId }: { courseId: number }) {
   return <Space direction="vertical" style={{ width: '100%' }}>
     {result?.error ? <Feedback error={result.error} retry={refresh} />
       : result?.items ? <List size="small" dataSource={result.items} locale={{ emptyText: '暂无课件' }}
-          renderItem={item => <List.Item>{materialLink(item)}</List.Item>} />
+          renderItem={item => <List.Item><Space wrap>
+            {materialLink(item)}
+            {can() && (edit?.id === item.id ? <>
+              <Input aria-label="新的课件名称" value={edit.title} maxLength={128}
+                onChange={event => setEdit({ id: item.id, title: event.target.value })} />
+              <Button disabled={!edit.title.trim() || busy} onClick={() => void submit(async () => {
+                await trainingLearningApi.renameResource(courseId, item.id, edit.title.trim())
+                setEdit(undefined)
+              })}>保存名称</Button>
+              <Button disabled={busy} onClick={() => setEdit(undefined)}>取消改名</Button>
+            </> : <>
+              <Button type="link" disabled={busy} onClick={() => setEdit({ id: item.id, title: item.title })}>改名</Button>
+              <Popconfirm title="撤下这份课件？" description="撤下后员工将无法再打开这份课件。"
+                okText="撤下" cancelText="保留" onConfirm={() => submit(() => trainingLearningApi.withdrawResource(courseId, item.id))}>
+                <Button type="link" danger disabled={busy}>撤下</Button>
+              </Popconfirm>
+            </>)}
+          </Space></List.Item>} />
         : <Spin />}
     {error && <Feedback error={error} />}
     {can() && <Form layout="vertical" form={form} onFinish={value => void submit(async () => {
-      await trainingLearningApi.addResource(courseId, value)
+      if (kind === 'file') {
+        if (!file || file.size === 0 || file.size > 16 * 1024 * 1024) {
+          throw new Error('请选择有内容且不超过 16 MB 的课件。较大的资料可填写课件链接。')
+        }
+        await trainingLearningApi.uploadResource(courseId, value.title.trim(), file)
+        setFile(undefined)
+        if (fileInput.current) fileInput.current.value = ''
+      } else {
+        await trainingLearningApi.addResource(courseId, { title: value.title.trim(), url: value.url!.trim() })
+      }
       form.resetFields()
     })}>
       <Form.Item name="title" label="课件名称" rules={[{ required: true, whitespace: true }]}>
         <Input maxLength={128} />
       </Form.Item>
-      <Form.Item name="url" label="课件链接" rules={[{ required: true, type: 'url' }]}>
-        <Input maxLength={2048} />
+      <Form.Item label="课件形式">
+        <Radio.Group value={kind} onChange={event => { setKind(event.target.value); setFile(undefined) }}
+          options={[{ value: 'link', label: '填写链接' }, { value: 'file', label: '上传文件' }]} />
       </Form.Item>
+      {kind === 'link' ? <Form.Item name="url" label="课件链接" rules={[{ required: true, type: 'url' }]}>
+        <Input maxLength={2048} />
+      </Form.Item> : <Form.Item label="课件文件" required extra="每份文件最多 16 MB，较大文件可填写链接。">
+        <input aria-label="选择课件文件" ref={fileInput} type="file" onChange={event => setFile(event.target.files?.[0])} />
+      </Form.Item>}
       <Button htmlType="submit" loading={busy}>添加课件</Button>
     </Form>}
   </Space>
