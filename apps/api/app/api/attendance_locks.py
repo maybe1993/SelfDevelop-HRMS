@@ -10,7 +10,7 @@ from app.api.rule_versions import require_manager, _recheck_manager_write
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.system import Employee
 from app.services.attendance_freshness import lock_sources
-from app.services.attendance_locks import active
+from app.services.attendance_locks import active, stage_lock
 from app.services.employee_access import employee_access
 
 router = APIRouter(prefix='/api/v1/attendance/settings/period-locks', tags=['period-locks'])
@@ -99,12 +99,8 @@ async def create(payload: CreateIn, request: Request, db: DbSession, principal: 
                            else '考勤依据不完整，请重新核对；本次未锁定', 409) from None
     try:
         async with db.begin_nested():
-            row = AttendanceLock(name=payload.name.strip(), start_date=payload.start_date, end_date=payload.end_date,
-                                 employee_ids=ids, created_by=principal.user_id, reason=payload.reason.strip())
-            db.add(row)
-            await db.flush()
-            event = AttendanceLockEvent(lock_id=row.id, action='locked', actor_id=principal.user_id, reason=row.reason)
-            db.add(event)
+            row, event = await stage_lock(db, name=payload.name.strip(), start=payload.start_date,
+                end=payload.end_date, employee_ids=ids, reason=payload.reason.strip(), actor_id=principal.user_id)
             if review is not None:
                 await db.flush()
                 from app.services.attendance_closing_execution import confirm
