@@ -748,10 +748,11 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
     </AttendanceWriteButton>
   )
 
-  const scopeFields = (types: string[]) => (
+  const scopeFields = (types: string[], groupDefaults = false) => (
     <>
       <Form.Item name="scope_type" label="适用范围"
-        extra={companyScope ? undefined : '请明确选择可管理的部门、职位或员工；空名单不代表全公司。'}>
+        extra={groupDefaults ? '要用于分组补排，请明确选择部门、职位或员工。'
+          : companyScope ? undefined : '请明确选择可管理的部门、职位或员工；空名单不代表全公司。'}>
         <Select onChange={() => form.setFieldValue('scope_values', [])}
           options={types.map((t) => ({ value: t, label: SCOPE_LABEL[t] ?? t,
             disabled: !companyScope && (t === 'all' || t === 'employee_type') }))} />
@@ -763,7 +764,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
             return (
               <Form.Item name="scope_values" label="适用部门" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的部门' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
-                  placeholder={companyScope ? '留空 = 全体部门' : '请选择可管理的部门'}
+                  placeholder={companyScope && !groupDefaults ? '留空 = 全体部门' : '请选择可管理的部门'}
                   options={departments.map((d) => ({ value: d.id, label: d.name }))} />
               </Form.Item>
             )
@@ -772,7 +773,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
             return (
               <Form.Item name="scope_values" label="适用员工" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的员工' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
-                  placeholder={companyScope ? '留空 = 全体员工' : '请选择可管理的员工'}
+                  placeholder={companyScope && !groupDefaults ? '留空 = 全体员工' : '请选择可管理的员工'}
                   options={employees.map((e) => ({ value: e.id, label: e.name }))} />
               </Form.Item>
             )
@@ -781,7 +782,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
             return (
               <Form.Item name="scope_values" label="适用职位" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的职位' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
-                  placeholder={companyScope ? '留空 = 全部职位' : '请选择可管理的职位'}
+                  placeholder={companyScope && !groupDefaults ? '留空 = 全部职位' : '请选择可管理的职位'}
                   options={positions.map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
             )
@@ -1090,7 +1091,8 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
                 <Select mode="multiple" placeholder="留空为全部班次"
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
-              <Form.Item name="default_shift_id" label="默认班次">
+              <Form.Item name="default_shift_id" label="默认班次"
+                extra="考勤管理员可在排班计划用这个班次补排空白日期，确认后才保存。">
                 <Select allowClear placeholder="不指定"
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
@@ -1145,7 +1147,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
                 <Select allowClear showSearch optionFilterProp="label"
                   options={specialists.map((s) => ({ value: s.user_id, label: s.name }))} />
               </Form.Item>
-              {scopeFields(['department', 'employee'])}
+              {scopeFields(['department', 'employee', 'position'], true)}
             </>
           )}
           {modalType === 'makeup' && (

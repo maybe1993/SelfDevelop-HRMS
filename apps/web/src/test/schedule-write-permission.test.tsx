@@ -23,7 +23,7 @@ async function open(current:CurrentUser|undefined,tab='排班计划'){
  else await screen.findByRole('button',{name:/刷新/})
  return view
 }
-const entry=['批量排班','倒班循环排班','清空本月','录入节假日/调休','新增假期类型','编辑','删除']
+const entry=['批量排班','按分组补排','倒班循环排班','清空本月','录入节假日/调休','新增假期类型','编辑','删除']
 for(const [label,current] of [['只读',user(['attendance:read'])],['仅请假写入',user(['leave:write'])],['无账号',undefined]] as const){
  it.each(['排班计划','节假日调休','假期类型'])(`${label}账号在%s不显示写入口，仍能读取`,async tab=>{
   await open(current,tab)
@@ -39,7 +39,7 @@ it.each([['考勤写入',user(['attendance:write'])],['超级管理员',user([],
  fireEvent.click(screen.getByRole('button',{name:'删除'}));const confirm=await screen.findByRole('dialog');fireEvent.click(within(confirm).getByRole('button',{name:/取\s*消/}));expect(schedulingApi.deleteLeaveType).not.toHaveBeenCalled()
 })
 it.each([
- ['批量排班','排班计划','批量排班'],['循环排班','排班计划','倒班循环排班'],['清空确认','排班计划','清空本月'],
+ ['批量排班','排班计划','批量排班'],['按分组补排','排班计划','按分组补排'],['循环排班','排班计划','倒班循环排班'],['清空确认','排班计划','清空本月'],
  ['节假日表单','节假日调休','录入节假日/调休'],['假别表单','假期类型','编辑'],['假别删除确认','假期类型','删除'],
 ])('%s在撤去权限时关闭，恢复权限不自动重开',async(_,tab,button)=>{
  const view=await open(user(['attendance:write']),tab);fireEvent.click(await screen.findByRole('button',{name:new RegExp(button)}));await screen.findByRole('dialog')
