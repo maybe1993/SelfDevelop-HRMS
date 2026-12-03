@@ -164,6 +164,27 @@ async def test_runtime_job_skips_unconfigured_version_and_uses_current_task(trai
 
 
 @pytest.mark.asyncio
+async def test_application_lifespan_sends_due_notification_to_normal_account(training_flow_case):
+    from app.main import app
+
+    s = training_flow_case
+    iid = await apply(s, flow(approval('到期审批', s.tf_reviewer_id)))
+    task = (await pending(s, iid))['到期审批', s.tf_reviewer_id]
+    async with s.factory.begin() as db:
+        active = await db.get(FlowNodeInstance, task)
+        assert active.due_reminder_at is not None
+        active.due_reminder_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    async with app.router.lifespan_context(app):
+        async with asyncio.timeout(45):
+            while not (rows := await inbox(s.tf_reviewer)):
+                await asyncio.sleep(0.25)
+        assert len(rows) == 1 and rows[0]['kind'] == 'approval_due'
+        assert (await detail(s.tf_reviewer, rows[0]['id']))['pending'] is True
+    await check_held(s, iid)
+    assert (await pending(s, iid))['到期审批', s.tf_reviewer_id] == task
+
+
+@pytest.mark.asyncio
 async def test_due_queue_prioritizes_oldest_due_time_when_one_batch_is_full(training_flow_case):
     s = training_flow_case
     early = await apply(s, flow(approval('早提交', s.tf_reviewer_id)))
