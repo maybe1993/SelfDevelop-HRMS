@@ -1,0 +1,1784 @@
+{
+  "previous_revision": "f0372d23a9c350d2b5f4768e3859dd10f631d87a",
+  "previous_routes": 338,
+  "current_revision": "09917403fb3b34d606f299b87086556f508b2ed5",
+  "current_routes": 344,
+  "previous_still_present": 338,
+  "removed_routes": 0,
+  "new_routes": 6,
+  "source": "09917403 running API route index compared against the original 336 and the added employee inbox routes",
+  "rows": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/leave-types/{type_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/schedule",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/attendance/shifts/{shift_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/insurance/policies/{policy_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/courses/{course_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/plans/{plan_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/questions/{question_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/daily",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/exempt-execution",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/exempt-review-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/exempt-review-versions/sources/{source_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/holidays",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/import/batches",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/import/batches/{batch_no}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-quotas",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/overtime-credits",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leave-types",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leaves",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/leaves/options",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/monthly-report",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/outing-execution",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/overtime-records/{record_id}/source",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/overtime-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/payroll-month-review",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-attendance",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-outing-records/{record_id}/source",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-outing-rule-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/public-outing-rule-versions/sources/{source_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/recalculation-status",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/reconciliation/{work_date}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/records",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/records/{record_id}/detail",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/rule-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/rule-versions/sources/{source_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/schedule",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/schedule/period-warnings",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/schedule/weekly-warnings",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/alert-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/calendars",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/capabilities",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/compliances",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/comprehensive-hours",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/day-policies/catalog",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/edit-window-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/edit-window-versions/sources/{source_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/exempts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/groups",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/makeup-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/outing-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/overlap-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/overlap-versions/sources/{source_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-locks",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-warning-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-warning-versions/periods/{period_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-warning-versions/sources/{source_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/periods",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/punch-methods",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/selector-options",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/specialist-candidates",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions/sources/{source_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/shifts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/special-records",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/trip-execution",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/departments",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/employees",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/employees/{employee_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/business-types",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/designer-options",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/handling",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/handling/{instance_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/handling/{instance_id}/assignees",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/instances",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/templates",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contract-reminders",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contract-reminders/settings",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts/expiring",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts/{contract_id}/attachments",
+      "comparison": "ADDED_IN_09917403",
+      "title": "HR 查看负责员工的合同原件清单",
+      "normal_role_check": "按负责部门查看原件名和大小",
+      "access_check": "缺查看员工权限、查看原件权限，或四项敏感内容中任一项不能完整查看",
+      "server_status": "PASS",
+      "cases": [
+        "test_hr_upload_read_and_employee_delivery_keep_original_and_history",
+        "test_hr_missing_any_full_permission_cannot_see_filename_or_bytes",
+        "test_hr_has_all_other_file_permissions"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts/{contract_id}/attachments/{attachment_id}/download",
+      "comparison": "ADDED_IN_09917403",
+      "title": "HR 下载负责员工的合同原件",
+      "normal_role_check": "下载原件并留下 HR 查阅记录",
+      "access_check": "缺查看员工权限、查看原件权限，或四项敏感内容中任一项不能完整查看",
+      "server_status": "PASS",
+      "cases": [
+        "test_hr_upload_read_and_employee_delivery_keep_original_and_history",
+        "test_hr_missing_any_full_permission_cannot_see_filename_or_bytes",
+        "test_hr_has_all_other_file_permissions"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/contracts/{contract_id}/history",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-opening-sources/native",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/legacy-payroll-document-links",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles/{profile_id}/contract-basis",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles/{profile_id}/contract-basis/contracts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/personnel-effects",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/positions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/roster",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/roster/export",
+      "comparison": "ADDED_IN_09917403",
+      "title": "HR 导出负责员工的花名册",
+      "normal_role_check": "按员工范围、筛选条件和字段显示设置导出 Excel",
+      "access_check": "只授予查看员工或只授予导出权限时均不能导出",
+      "server_status": "PASS",
+      "cases": [
+        "test_export_needs_both_role_permissions",
+        "test_export_follows_role_scope_fields_and_filters",
+        "test_large_roster_pages_and_whole_filtered_workbook"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insurance/enrollments",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insurance/monthly-changes",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insurance/policies",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/leave-proofs/{proof_id}/download",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/payroll-month-review",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/summary",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/comp-leave-types",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/contracts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/contracts/{contract_id}/attachments",
+      "comparison": "ADDED_IN_09917403",
+      "title": "员工查看自己的合同原件清单",
+      "normal_role_check": "看本人清单",
+      "access_check": "查看本人的范围、缺员工中心权限",
+      "server_status": "PASS",
+      "cases": [
+        "test_employee_original_only_for_current_person_and_matching_contract",
+        "test_employee_needs_portal_to_view_own_originals_list"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/contracts/{contract_id}/attachments/{attachment_id}/download",
+      "comparison": "ADDED_IN_09917403",
+      "title": "员工下载自己的合同原件",
+      "normal_role_check": "下载本人原件并留下查阅记录",
+      "access_check": "缺员工中心权限、他人合同或原件",
+      "server_status": "PASS",
+      "cases": [
+        "test_employee_original_only_for_current_person_and_matching_contract",
+        "test_hr_can_upload_large_scan_and_employee_downloads_same_bytes"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/flow-inbox",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/flow-inbox/{receipt_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/insurance-coverage",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/leave-types",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/makeup-hints",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/personnel-options",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/reminders",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/page",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/{instance_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/requests/{instance_id}/public-outing-source",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/salary-adjust-basis",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/todo",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/catalog",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/catalog/{plan_id}/exam",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/annual-balances/{employee_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/attendance-periods",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/attendance-periods/options",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/details/{detail_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/my/payslips",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/my/payslips/{detail_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/my",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/sheets",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/sheets/{sheet_id}/versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/versions/{version_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/schemes",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents/{document_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents/{document_id}/download",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/source-documents/{document_id}/rows",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tasks",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tasks/{task_id}/details",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tax/employees/{employee_id}/basis",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tax/inputs",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tax/policies",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/variable-catalog",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/data-scopes",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/departments",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/employees",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/field-visibility-catalog",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/permissions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/roles",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/users",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/staff-options/{purpose}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/courses",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/papers",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/papers/{paper_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans/{plan_id}/enrollments",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans/{plan_id}/exam-paper",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/questions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/attendance/leaves/{leave_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/departments/{department_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/departments/{department_id}/leader",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/roles/{role_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/rbac/users/{user_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/calculate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-execution/{version_id}/actions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-review-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/exempt-review-versions/full-preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/holidays",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/precheck",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/punches",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/calculate-annual",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/grant",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-quotas/{quota_id}/review",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leave-types",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/leaves",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/monthly-report/generate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution/punch-overlap-preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/outing-execution/{version_id}/actions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-records/{record_id}/cancel",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}/enable",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-attendance/{version_id}/actions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-records/{record_id}/cancel",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/minute-trial",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/public-outing-rule-versions/trip-preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/punch-records/{record_id}/revoke-makeup",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/rule-versions/{version_id}/execution/{action}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/assign",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/cycle",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/alert-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendar-restriction-versions/{version_id}/action",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/calendars",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/compliances",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/enable",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/day-policies/{version_id}/{kind}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/edit-window-versions/{version_id}/action",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/exempts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/groups",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/makeup-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/outing-rules",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overlap-versions/{version_id}/action",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/action",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/overtime-cap-versions/{version_id}/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-locks/{lock_id}/unlock",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-warning-versions/{version_id}/action",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods/{period_id}/lock",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/periods/{period_id}/unlock",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/public-outing-preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/punch-methods",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/weekly-warning-versions/{version_id}/action",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/shifts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/shifts/{shift_id}/enable",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/trip-execution/{version_id}/actions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/change-password",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/external/v1/attendance/import/punches",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/handling/{instance_id}/tasks/{node_id}/act",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/instances/{instance_id}/terminate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates/{template_id}/publish",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/flow/templates/{template_id}/validate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contract-reminders/{contract_id}/read",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts/{contract_id}/attachments",
+      "comparison": "ADDED_IN_09917403",
+      "title": "HR 在负责员工的合同下上传原件",
+      "normal_role_check": "保存实际原件，重复提交同一文件时沿用原登记",
+      "access_check": "缺查看员工、维护员工、查看原件、上传原件中任一项，或四项敏感内容中任一项不能完整查看",
+      "server_status": "PASS",
+      "cases": [
+        "test_hr_upload_read_and_employee_delivery_keep_original_and_history",
+        "test_hr_missing_any_full_permission_cannot_see_filename_or_bytes",
+        "test_hr_has_all_other_file_permissions"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts/{contract_id}/renew",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/contracts/{contract_id}/terminate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/legacy-payroll-document-links",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/lifecycle",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profiles/{profile_id}/contract-basis",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/personnel-effects/{effect_id}/apply",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/personnel-effects/{effect_id}/cancel",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/positions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/enrollments",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/enrollments/{enrollment_id}/close",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/monthly-changes",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/policies",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/preview",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/leave-proofs",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/flow-inbox/{receipt_id}/read",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/reminders/{reminder_id}/read",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/resubmit",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/urge",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/requests/{instance_id}/withdraw",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/todo/{node_id}/act",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/exam/submit",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/catalog/{plan_id}/self-enroll",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-balances/{employee_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/attendance-periods",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/calculate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/details/{detail_id}/adjustments",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/details/{detail_id}/payslip",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/my/payslips/{detail_id}/acknowledge",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/batches",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/versions/{version_id}/review",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/publish",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/unpublish",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/validate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/source-documents",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tasks/{task_id}/issue-payslips",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tasks/{task_id}/lock",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/inputs",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tax/policies",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/roles/{role_id}/permissions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rbac/users/match-employees",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses/{course_id}/publish",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/record",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/papers/generate",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/papers/manual",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans/{plan_id}/enroll",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/plans/{plan_id}/publish",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/questions",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/leave-types/{type_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/overtime-rules/{rule_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/alert-rules/{rule_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/calendars/{cal_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/compliances/{rule_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/exempts/{exempt_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/groups/{group_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/makeup-rules/{rule_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/outing-rules/{rule_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/periods/{period_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/settings/punch-methods/{pm_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/shifts/{shift_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/flow/templates/{template_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/contract-reminders/settings",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/contracts/{contract_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/employees/{employee_id}/profile",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/hr/employees/{employee_id}/salary-profile",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/insurance/policies/{policy_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/payroll/schemes/{scheme_id}/items/{item_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/courses/{course_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/papers/{paper_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/plans/{plan_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/plans/{plan_id}/paper",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/questions/{question_id}",
+      "comparison": "PRESENT_IN_BOTH_VERSIONS"
+    }
+  ]
+}

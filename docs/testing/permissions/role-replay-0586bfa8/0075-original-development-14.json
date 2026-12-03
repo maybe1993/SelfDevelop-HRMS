@@ -1,0 +1,26 @@
+{
+  "index": 14,
+  "files": [
+    "tests/test_overtime_execution.py",
+    "tests/test_overtime_intervals.py",
+    "tests/test_overtime_rule_management_role.py",
+    "tests/test_overtime_rules_waiting_access.py",
+    "tests/test_overtime_transactions.py",
+    "tests/test_payroll_adjustment_waiting_access.py",
+    "tests/test_payroll_attendance_period_flow.py",
+    "tests/test_payroll_basis.py",
+    "tests/test_payroll_calc.py",
+    "tests/test_payroll_contract_amount_review.py"
+  ],
+  "expected": 148,
+  "passed": 145,
+  "exit": 1,
+  "status": "NEEDS_REVIEW",
+  "failed_cases": [
+    "tests/test_overtime_execution.py::test_three_scenes_remain_separate[work-workday-1.5-workday_ot_minutes]",
+    "tests/test_overtime_execution.py::test_three_scenes_remain_separate[rest-restday-2-restday_ot_minutes]",
+    "tests/test_overtime_execution.py::test_three_scenes_remain_separate[holiday-holiday-3-holiday_ot_minutes]"
+  ],
+  "log_sha256": "3a0d055043087580894e154faa9d519f90ff544355db0066a915d0a9f8c63c20",
+  "recorded_at_utc": "2026-12-02T14:03:37.710960+00:00"
+}
