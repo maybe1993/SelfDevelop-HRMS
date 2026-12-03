@@ -65,7 +65,7 @@ async def test_employee_feedback_correction_expiry_and_existing_lock(contract_di
 
     async def owned_locks():
         async with s.factory() as db:
-            return [row.id for row in (await db.scalars(select(AttendanceLock))).all() if employee in row.employee_ids]
+            return [row.id for row in (await db.scalars(select(AttendanceLock).order_by(AttendanceLock.id))).all() if employee in row.employee_ids]
 
     try:
         for hours in (8, 4):
