@@ -53,6 +53,30 @@ export interface LeaveItem {
 
 export interface EmployeeLite { id: number; employee_no: string; name: string }
 
+export interface GroupScheduleSelection { employee_ids: number[]; start_date: string; end_date: string }
+
+export interface GroupSchedulePreview {
+  count: number
+  can_confirm: boolean
+  digest: string
+  rows: {
+    employee_id: number
+    employee_name: string
+    group_name: string | null
+    shift_name: string | null
+    dates: string[]
+    statuses: {
+      date: string
+      scheduled: boolean
+      locked: boolean
+      pending_approval: boolean
+      approval_required: boolean
+      outside_employment: boolean
+    }[]
+    issue: string | null
+  }[]
+}
+
 export interface ScheduleChangeBody {
   employee_id: number; work_date: string; expected_shift_id: number
   new_shift_id: number; reason: string; request_id: string
@@ -70,6 +94,11 @@ export const scheduleApi = {
   },
   assign: (items: { employee_id: number; work_date: string; shift_id: number }[]) =>
     api.post<{ count: number; message: string }>('/v1/attendance/schedule/assign', { items }),
+  previewGroupDefaults: (selection: GroupScheduleSelection) =>
+    api.post<GroupSchedulePreview>('/v1/attendance/schedule/group-defaults/preview', selection),
+  confirmGroupDefaults: (selection: GroupScheduleSelection, expected_digest: string) =>
+    api.post<{ count: number; message: string }>('/v1/attendance/schedule/group-defaults/confirm',
+      { ...selection, expected_digest }),
   requestChange: (body: ScheduleChangeBody) => api.post<ScheduleChangeResult>('/v1/attendance/schedule/change-requests', body),
   ownSecondmentSchedule: (period: string) => api.get<{ rows: ScheduleItem[]; shifts: ShiftOption[] }>(
     `/v1/my/attendance/secondment-schedule?${new URLSearchParams({ period })}`),

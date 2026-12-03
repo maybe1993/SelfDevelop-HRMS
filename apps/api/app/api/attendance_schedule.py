@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 from fastapi import APIRouter, Query, Request
 from app.services.overtime_engine import validate_pay_mode
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictInt, field_validator
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -81,6 +81,23 @@ from app.services.schedule_assignments import AssignItem
 
 class AssignRequest(BaseModel):
     items: list[AssignItem] = Field(min_length=1, max_length=1000)
+
+
+class GroupDefaultsIn(BaseModel):
+    employee_ids: list[StrictInt] = Field(min_length=1, max_length=200)
+    start_date: date
+    end_date: date
+
+    @field_validator('employee_ids')
+    @classmethod
+    def unique_employees(cls, ids):
+        if any(employee_id <= 0 for employee_id in ids) or len(ids) != len(set(ids)):
+            raise ValueError('请选择有效且不重复的员工')
+        return ids
+
+
+class GroupDefaultsConfirmIn(GroupDefaultsIn):
+    expected_digest: str = Field(pattern=r'^[a-f0-9]{64}$')
 
 
 class CycleRequest(BaseModel):
@@ -161,6 +178,63 @@ async def assign_schedule(
     await _recheck_schedule_access(request, db, principal, spans=spans)
     await db.commit()
     return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班" + save_notice(warnings, period_warnings), "weekly_warnings":warnings, "period_warnings":period_warnings}
+
+
+async def _authorize_group_defaults(payload, db, principal):
+    from app.api.auth import ApiError
+
+    if payload.end_date < payload.start_date:
+        raise ApiError('SCHEDULE_GROUP_RANGE', '结束日期不能早于开始日期', 422)
+    if len(payload.employee_ids) * ((payload.end_date - payload.start_date).days + 1) > 1000:
+        raise ApiError('SCHEDULE_GROUP_RANGE', '一次最多核对 1000 个员工日期，请缩短区间或减少员工', 422)
+    spans = [(employee_id, payload.start_date, payload.end_date) for employee_id in payload.employee_ids]
+    await require_attendance_dates(db, await employee_access(db, principal), spans)
+    return spans
+
+
+async def _group_defaults_preview(payload, db, principal):
+    from app.api.auth import ApiError
+    from app.services.schedule_group_defaults import preview
+
+    try:
+        return await preview(db, principal, payload.employee_ids, payload.start_date, payload.end_date)
+    except ValueError as exc:
+        raise ApiError('SCHEDULE_GROUP_REVIEW', str(exc), 409) from None
+
+
+@router.post("/attendance/schedule/group-defaults/preview")
+async def preview_group_defaults(payload: GroupDefaultsIn, db: DbSession, principal: CurrentPrincipal) -> dict:
+    if not principal.has_permission('attendance:write'):
+        raise Forbidden('attendance:write')
+    await _authorize_group_defaults(payload, db, principal)
+    result, _ = await _group_defaults_preview(payload, db, principal)
+    return result
+
+
+@router.post("/attendance/schedule/group-defaults/confirm")
+async def confirm_group_defaults(payload: GroupDefaultsConfirmIn, request: Request,
+                                 db: DbSession, principal: CurrentPrincipal) -> dict:
+    from app.api.auth import ApiError
+    from app.services.attendance_freshness import lock_employees, lock_sources
+    from app.services.schedule_assignments import save_assignments
+    from app.services.schedule_hours_limit import save_notice
+
+    if not principal.has_permission('attendance:write'):
+        raise Forbidden('attendance:write')
+    spans = await _authorize_group_defaults(payload, db, principal)
+    await lock_sources(db)
+    await lock_employees(db, payload.employee_ids)
+    await require_attendance_dates(db, await employee_access(db, principal), spans)
+    result, items = await _group_defaults_preview(payload, db, principal)
+    if result['digest'] != payload.expected_digest:
+        raise ApiError('SCHEDULE_GROUP_CHANGED', '分组、班次或日期状态已变化，请重新核对后再保存', 409)
+    if not result['can_confirm']:
+        raise ApiError('SCHEDULE_GROUP_REVIEW', '请先处理预览中待核对的员工，并至少选择一个可补排的日期', 409)
+    warnings, period_warnings = await save_assignments(db, items)
+    await _recheck_schedule_access(request, db, principal, spans=spans)
+    await db.commit()
+    return {"count": len(items), "message": f"已补排 {len(items)} 条班次" + save_notice(warnings, period_warnings),
+            "weekly_warnings": warnings, "period_warnings": period_warnings}
 
 
 @router.post("/attendance/schedule/cycle")

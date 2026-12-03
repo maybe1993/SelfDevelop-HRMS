@@ -26,6 +26,7 @@ import {
 } from '../api/schedule'
 import { ScheduleWeeklyWarnings } from '../components/ScheduleWeeklyWarnings'
 import { ScheduleChangeRequest } from '../components/ScheduleChangeRequest'
+import { GroupDefaultSchedule } from '../components/GroupDefaultSchedule'
 import { schedulingApi, type LeaveTypeConfig } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
@@ -43,6 +44,7 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () =>
   const [employees, setEmployees] = useState<EmployeeLite[]>([])
   const [shifts, setShifts] = useState<ShiftOption[]>([])
   const [assignOpen, setAssignOpen] = useState(false)
+  const [groupOpen, setGroupOpen] = useState(false)
   const [cycleOpen, setCycleOpen] = useState(false)
   const [changeRow, setChangeRow] = useState<ScheduleItem | null>(null)
   const [assignForm] = Form.useForm()
@@ -57,7 +59,7 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () =>
   recalculateAllowed.current = canRecalculate
   useEffect(() => {
     if (!canWrite) {
-      setAssignOpen(false); setCycleOpen(false); setChangeRow(null)
+      setAssignOpen(false); setGroupOpen(false); setCycleOpen(false); setChangeRow(null)
       assignForm.resetFields(); cycleForm.resetFields(); clearConfirm.current?.destroy()
     }
   }, [canWrite, assignForm, cycleForm])
@@ -236,6 +238,7 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () =>
         {canWrite && <><Button type="primary" icon={<PlusOutlined />} onClick={() => { if (!canWrite) return; assignForm.resetFields(); setAssignOpen(true) }}>
           批量排班
         </Button>
+        <Button onClick={() => setGroupOpen(true)}>按分组补排</Button>
         <Button onClick={() => { if (!canWrite) return; cycleForm.resetFields(); setCycleOpen(true) }}>
           倒班循环排班
         </Button>
@@ -253,6 +256,8 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () =>
       {canWrite && changeRow && <ScheduleChangeRequest row={changeRow} shifts={shifts}
         employeeName={empName(changeRow.employee_id)} onClose={() => setChangeRow(null)}
         onSaved={() => { setChangeRow(null); void load() }} />}
+      {canWrite && groupOpen && <GroupDefaultSchedule employees={employees} onClose={() => setGroupOpen(false)}
+        onSaved={() => { setGroupOpen(false); onChanged(); void load() }} />}
       <Table
         size="small" rowKey={(r) => `${r.employee_id}-${r.work_date}`}
         columns={columns}

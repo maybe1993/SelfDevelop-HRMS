@@ -369,6 +369,8 @@ async def list_groups(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
 @router.post("/groups", status_code=201)
 async def create_group(payload: GroupIn, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     await validate_settings_people(db, principal, payload)
     row = AttendanceGroup(
         name=payload.name, calendar_id=payload.calendar_id,
@@ -400,6 +402,8 @@ async def update_group(
     group_id: int, payload: GroupIn, request: Request, db: DbSession, principal: CurrentPrincipal,
 ) -> dict:
     _require_write(principal)
+    from app.services.attendance_freshness import lock_sources
+    await lock_sources(db)
     row = await db.get(AttendanceGroup, group_id)
     if row is None:
         raise NotFound(MESSAGE)
