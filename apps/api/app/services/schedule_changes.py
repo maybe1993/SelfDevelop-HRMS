@@ -50,10 +50,11 @@ def matching_version(versions, employee_id, day):
 
 async def guard_direct_changes(db, changes):
     if not changes:
-        return
+        return set()
     dates = [day for _, day in changes]
     versions = await active_versions(db, min(dates), max(dates))
     applicable = [key for key in changes if matching_version(versions, *key)]
+    unchanged = set()
     # 大批循环排班以小批次核对，避免超出数据库单次传参限制。
     for start in range(0, len(applicable), 1000):
         batch = applicable[start:start + 1000]
@@ -62,6 +63,8 @@ async def guard_direct_changes(db, changes):
         for employee_id, day, old_shift in rows:
             if changes[employee_id, day] != old_shift:
                 raise conflict(f'{day} 的已有排班需要审批。请在排班表中选择员工并申请调班，整批改动尚未保存。')
+            unchanged.add((employee_id, day))
+    return unchanged
 
 
 async def checked_basis(db, employee_id, day, expected_shift_id, new_shift_id):
@@ -97,7 +100,7 @@ async def complete(db, inst):
     if not await db.scalar(select(FlowActionLog.id).where(FlowActionLog.instance_id == inst.id,
                                                           FlowActionLog.action == 'approve').limit(1)):
         raise conflict('调班需由审批人确认，请流程管理员设置人工审批步骤后再提交。')
-    version, shifts, basis = await checked_basis(db, change.employee_id, change.work_date,
+    version, _, basis = await checked_basis(db, change.employee_id, change.work_date,
                                                  change.old_shift_id, change.new_shift_id)
     if (version[0].id != change.version_id or version[1] != change.activation_id or basis != change.basis_digest):
         raise conflict('原排班、班次或审批设置已有变化。请驳回给提交人，重新核对后申请。')

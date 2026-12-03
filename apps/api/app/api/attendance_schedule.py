@@ -184,8 +184,10 @@ async def cycle_schedule(
             if shift_id is not None:
                 changes[(emp_id, payload.anchor_date + timedelta(days=offset))] = shift_id
     from app.services.schedule_changes import guard_direct_changes
-    await guard_direct_changes(db, changes)
+    unchanged = await guard_direct_changes(db, changes)
     for (emp_id, day), shift_id in changes.items():
+        if (emp_id, day) in unchanged:
+            continue
         stmt = pg_insert(ShiftSchedule).values(employee_id=emp_id, work_date=day,
                                               shift_id=shift_id, source="cycle")
         await db.execute(stmt.on_conflict_do_update(
