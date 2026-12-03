@@ -1,7 +1,6 @@
 """仅在服务器的独立测试库内用 pytest 运行。默认十万行，支持用环境选择二十万行。"""
 import csv
 import hashlib
-import io
 import json
 import os
 from datetime import date, timedelta
@@ -9,7 +8,7 @@ from time import monotonic
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import Integer, cast, delete, func, insert, select
 
 from app.models.attendance import AttendanceImportBatch, PunchRecord
 from app.models.punch_file import PunchFile
@@ -70,6 +69,8 @@ async def test_one_file(accounts, tmp_path):
         result = ok(await hr.post(url+'/confirm'))['report']
         assert ok(await hr.get(url))['report'] == result
         done = monotonic()
+        assert ok(await hr.post(url+'/confirm'))['report'] == result
+        replayed = monotonic()
         assert result['total_rows'] == result['success_rows'] == total
         assert result['duplicate_rows'] == result['failed_rows'] == 0
         async with s.factory() as db:
@@ -79,10 +80,24 @@ async def test_one_file(accounts, tmp_path):
                 func.count(func.distinct(PunchRecord.work_date)),func.count(func.distinct(PunchRecord.external_id))
             ).where(PunchRecord.import_batch_id == batch_id))).one()
             assert tuple(counts) == (total, 5000, total//10000, total)
+            number = cast(func.substr(PunchRecord.external_id, len(prefix)+2), Integer)
+            query = select(PunchRecord.external_id, Employee.employee_no, PunchRecord.work_date,
+                           PunchRecord.punch_minute, PunchRecord.punch_type).join(
+                Employee, Employee.id == PunchRecord.employee_id).where(
+                PunchRecord.import_batch_id == batch_id).order_by(number).execution_options(yield_per=1000)
+            index = 0
+            async for row in await db.stream(query):
+                assert tuple(row) == (f'{prefix}-{index}', employee_numbers[index//2 % 5000],
+                    date(2026,1,1) + timedelta(days=index//10000), 1080 if index%2 else 540,
+                    'punch_out' if index%2 else 'punch_in')
+                index += 1
+            assert index == total
         timing = dict(total_rows=total, real_employee_count=5000, receipts=1, source_bytes=path.stat().st_size,
                       source_sha256=file_hash, uploaded_seconds=round(uploaded-start_time,2),
                       preview_seconds=round(checked-uploaded,2), confirm_and_receipt_seconds=round(done-checked,2),
-                      elapsed_seconds=round(done-start_time,2), browser=False, signed_device=False)
+                      elapsed_seconds=round(done-start_time,2), repeated_confirmation_seconds=round(replayed-done,2),
+                      repeated_confirmation_same_receipt=True, each_record_matches_source=True,
+                      browser=False, signed_device=False)
         print('PUNCH_FILE_SCALE '+json.dumps(timing), flush=True)
         if total == 100000:
             assert done - start_time < 300
