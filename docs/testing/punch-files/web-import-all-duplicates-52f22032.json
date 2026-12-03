@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "exit": 0,
+  "revision": "52f22032b62f11878466408f54e09f5c6a2a9b42",
+  "separate_from_55_web_tests": true,
+  "sample_rows": 5001,
+  "new_rows": 0,
+  "duplicate_rows": 5001,
+  "existing_receipt": "TEST-5001",
+  "site_unchanged": true
+}

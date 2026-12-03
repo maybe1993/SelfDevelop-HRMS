@@ -1,0 +1,34 @@
+{
+  "status": "PASS",
+  "revision": "52f22032b62f11878466408f54e09f5c6a2a9b42",
+  "source_archive_sha256": "c2594c4eddc4318dde7100c59ea3a8c8c716643f2cb3ceb389361c57b87b4da9",
+  "dependency_image": "sha256:a1705d7a4e03572f0515cdf2787c3ca015f830605bccac101815d14c2603849c",
+  "unchanged_dependencies_verified": true,
+  "pinned_package_verified": {
+    "version": "0.11.1",
+    "resolved": "https://registry.npmjs.org/js-sha256/-/js-sha256-0.11.1.tgz",
+    "integrity": "sha512-o6WSo/LUvY2uC4j7mO50a2ms7E/EAdbP0swigLV+nzHKTTaYnaLIWJ02VdXrsJX0vGedDESQnLsOekr94ryfjg==",
+    "license": "MIT"
+  },
+  "new_dependency_usable": true,
+  "build_exit": 0,
+  "tests_exit": 0,
+  "sources_read_only": true,
+  "new_image_created": false,
+  "network": "none",
+  "ports_published": false,
+  "site_untouched": true,
+  "full_web_regression": false,
+  "dependency_exit": 0,
+  "completed_files": {
+    "src/test/shift-import-permission.test.tsx": 24,
+    "src/test/csv.test.ts": 29,
+    "src/test/attendance-large-file.test.ts": 2
+  },
+  "unhandled_errors": false,
+  "tests_selected": [
+    "src/test/attendance-large-file.test.ts",
+    "src/test/csv.test.ts",
+    "src/test/shift-import-permission.test.tsx"
+  ]
+}

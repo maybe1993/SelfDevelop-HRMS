@@ -1,0 +1,24 @@
+{
+  "revision": "1b242e6d6f4a3bf1c5755edaf8551e04cc190d1a",
+  "scope": "WEB_IMPORT_5001_ROWS_RECOVERY",
+  "status": "NEEDS-FIX",
+  "tests_passed": 54,
+  "tests_failed": 1,
+  "test_files": 3,
+  "build_exit": 0,
+  "verified_pinned_js_sha256": "0.11.1",
+  "unhandled_errors": false,
+  "failure": "run-precheck not present: input hashing failed before the import screen was ready",
+  "diagnostic": {
+    "sameBuffer": false,
+    "isView": true,
+    "bufferError": "Error: input is invalid type",
+    "acceptsView": true
+  },
+  "temporary_typed_view_rerun": {
+    "untouched_original_test": true,
+    "passed": 1,
+    "final_application_commit": false
+  },
+  "changed_server_entry": false
+}
