@@ -179,7 +179,8 @@ function AdminEnrollment({ enrollmentId }: { enrollmentId: number }) {
   const [reviewing, setReviewing] = useState<number>()
   if (error) return <Feedback error={error} retry={refresh} />
   if (!detail) return <Spin />
-  if (!hasAssignment(detail)) return can() ? <AssignmentForm enrollmentId={enrollmentId} refresh={refresh} />
+  if (!hasAssignment(detail)) return can() && detail.plan_status === 'published'
+    ? <AssignmentForm enrollmentId={enrollmentId} refresh={refresh} />
     : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未分配学习任务" />
   const writable = can() && detail.plan_status === 'published'
   const mayComplete = detail.progress.effective_minutes >= detail.progress.target_minutes

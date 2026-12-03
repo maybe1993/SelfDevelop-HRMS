@@ -126,7 +126,7 @@ async def listed_materials(db, plan):
 
 async def learning_detail(db, entry, plan, assignment):
     if assignment is None:
-        return {'assignment': None}
+        return {'assignment': None, 'plan_status': plan.status}
 
     records = await db.scalars(select(TrainingLearningRecord).where(
         TrainingLearningRecord.assignment_id == assignment.id
@@ -170,12 +170,14 @@ async def assign_learning(enrollment_id: int, payload: AssignmentInput, request:
         if any(getattr(assignment, field) != value for field, value in payload.model_dump().items()):
             raise ApiError('TRAINING_TASK_ALREADY_ASSIGNED', '此员工的学习任务已分配，请先查看原要求。', 409)
         return await learning_detail(db, entry, plan, assignment)
-    today = business_date()
+    now = datetime.now(SHANGHAI)
+    today = now.date()
     if payload.due_on < today:
         raise ApiError('TRAINING_DUE_INVALID', '截止日期不能早于分配日期。', 422)
     paper_id = await db.scalar(select(PlanExamPaper.paper_id).where(PlanExamPaper.plan_id == plan.id))
     assignment = TrainingLearningAssignment(
-        enrollment_id=entry.id, assigned_by=principal.user_id, assigned_on=today, exam_required=paper_id is not None,
+        enrollment_id=entry.id, assigned_by=principal.user_id, assigned_on=today, assigned_at=now,
+        exam_required=paper_id is not None,
         **payload.model_dump(),
     )
     db.add(assignment)

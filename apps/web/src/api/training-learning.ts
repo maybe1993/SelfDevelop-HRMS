@@ -52,7 +52,7 @@ export interface LearningProgress {
 }
 
 export type LearningDetail =
-  | { assignment: null }
+  | { assignment: null; plan_status: string }
   | {
       assignment: LearningAssignment
       plan_title: string
