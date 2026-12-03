@@ -1,0 +1,120 @@
+{
+  "status": "PASS",
+  "scope": "0083_TO_0084_ISOLATED_DEPLOYMENT_ONLY",
+  "candidate_revision": "94ed92bcacae14c4f0b8613eb7929ed7e45e152f",
+  "source_files": 964,
+  "source_manifest_sha256": "7557345d13d5fc29e20924effd30211c6d1ae20fa7492ba8165a7dafa1612383",
+  "backup_and_independent_restore": {
+    "status": "PASS",
+    "started_at_utc": "2026-12-03T09:22:17.144141+00:00",
+    "source_revision": "0083_contract_attachments",
+    "target_revision": "0084_schedule_change_approval",
+    "copy_upgrade_passed": true,
+    "original_tables": 139,
+    "original_rows": 1696,
+    "added_tables": [
+      "schedule_change_version",
+      "schedule_change_event",
+      "schedule_change_request"
+    ],
+    "new_schedule_permission_row": 1,
+    "existing_roles_assigned_new_permission": 0,
+    "independent_restore_on_source_revision_verified": true,
+    "source_rows_fields_and_running_containers_unchanged": true,
+    "temporary_resources_cleaned": true
+  },
+  "first_restore": {
+    "result": "NEEDS-FIX",
+    "mismatched_property": "constraints",
+    "source_preserved": true
+  },
+  "restored_constraint_review": {
+    "status": "PASS",
+    "table": "contract_attachment",
+    "name": "ck_contract_attachment_contract_attachment_size",
+    "before_restore": "CHECK ((((size_bytes >= 1) AND (size_bytes <= 16777216)) AND (size_bytes = octet_length(content))))",
+    "after_restore": "CHECK (((size_bytes >= 1) AND (size_bytes <= 16777216) AND (size_bytes = octet_length(content))))",
+    "same_three_checks": [
+      "(size_bytes >= 1)",
+      "(size_bytes <= 16777216)",
+      "(size_bytes = octet_length(content))"
+    ],
+    "three_valued_boolean_combinations": 27,
+    "differences": 0,
+    "general_comparison_kept": true
+  },
+  "initial_prepare": {
+    "status": "PREPARE_FAILED",
+    "reason": "Previous release source pin remained in deployment checker. No external traffic switched."
+  },
+  "final_active": {
+    "status": "PASS",
+    "database_and_cache_ready": true,
+    "candidate_database_revision": "0084_schedule_change_approval",
+    "entry_artifacts_compared": 5,
+    "all_entry_files_match_tested_image": true,
+    "old_database_api_web_cache_running": true,
+    "old_proxy_pair_retained": true,
+    "formal_8080_identity_and_start_unchanged": true
+  },
+  "preserved": {
+    "status": "PASS",
+    "contract_original_and_download_history_preserved": true,
+    "roster_51_preserved": true,
+    "contract_receipt_read_preserved": true,
+    "both_employee_read_times_preserved": true,
+    "locked_acknowledged_payslip_preserved": true,
+    "late_schedule_read_and_two_training_days_preserved": true
+  },
+  "web_checks": {
+    "status": "PASS",
+    "scope": "SCHEDULE_APPROVAL_SETTINGS_APPLICATION_PERSONAL_ROSTER",
+    "candidate": "schedule-change-94ed92bc-web-r1",
+    "completed_files": {
+      "src/test/schedule-write-permission.test.tsx": 27,
+      "src/test/schedule-change-versions.test.tsx": 7,
+      "src/test/approval-display.test.tsx": 11,
+      "src/test/portal-exempt-attendance.test.tsx": 6,
+      "src/test/training-request-name-display.test.tsx": 3
+    },
+    "total_tests": 54,
+    "builder_image": "sha256:a1705d7a4e03572f0515cdf2787c3ca015f830605bccac101815d14c2603849c",
+    "runtime_image": "sha256:72768fe9c0fdbec59ed133095435ad0b45c29adad32b7beda4a1121c1f577be7",
+    "assets": {
+      "assets/antd-UYcZp-nm.js": "24ed79b439bec0b5a633c0fb924f906ab851311f11032f1eefd9200fccbebbcf",
+      "assets/index-2QPJetRC.js": "5396552c0730f93d926ea1c293c4d5e007c9fc776475cf20faeedcdf2adad4a5",
+      "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+      "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+      "index.html": "6eb66bc2ae398493c27b6fa53eb6ec5da6a3a7592777f96f8a7fbbc8bc1df475"
+    },
+    "source_files": 964,
+    "source_fingerprints_checked_before_and_after": true,
+    "five_artifacts_equal": true,
+    "formal_unchanged": true,
+    "demo_unchanged": true,
+    "payroll_calculation_tested": false,
+    "not_full_regression": true
+  },
+  "api_tests_each_mode": [
+    100,
+    100
+  ],
+  "empty_schema_downgrade": {
+    "status": "PASS",
+    "initial_new_permission": 0,
+    "after_upgrade_new_permission": 1,
+    "implicit_role_grants": 0,
+    "downgrade_with_grant_blocked": true,
+    "grant_preserved": true,
+    "test_grant_removed_before_empty_downgrade": true,
+    "after_empty_downgrade_new_permission": 0,
+    "after_reupgrade_new_permission": 1
+  },
+  "prior_web_build": {
+    "revision": "62fc700b",
+    "result": "NEEDS-FIX",
+    "reason": "TS2345 in permission test fixture, type corrected in 94ed92bc"
+  },
+  "native_safari_0084_in_this_report": false,
+  "formal_release": false
+}

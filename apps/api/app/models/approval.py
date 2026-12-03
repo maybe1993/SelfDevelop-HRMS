@@ -56,6 +56,7 @@ BUSINESS_TYPES = (
     "salary_adjust",  # 薪资调整
     "si_change",    # 社保变更
     "training",     # 培训报名
+    "schedule_change",  # 已有排班的班次变更
 )
 
 

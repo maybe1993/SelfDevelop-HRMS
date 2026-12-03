@@ -18,6 +18,7 @@ import { PublicOutingRuleVersionsPanel } from '../components/PublicOutingRuleVer
 import { ScheduleCalendarVersionPanel } from '../components/ScheduleCalendarVersionPanel'
 import { SchedulePeriodVersionPanel } from '../components/SchedulePeriodVersionPanel'
 import { ScheduleWeekVersionPanel } from '../components/ScheduleWeekVersionPanel'
+import { ScheduleChangeVersionPanel } from '../components/ScheduleChangeVersionPanel'
 import { ScheduleEditWindowPanel } from '../components/ScheduleEditWindowPanel'
 import { ScheduleOverlapPanel, SCHEDULE_OVERLAP_HINT } from '../components/ScheduleOverlapPanel'
 import { AttendanceLocksPanel } from '../components/AttendanceLocksPanel'
@@ -899,6 +900,7 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
                   <Table rowKey="id" size="small" columns={compCols} dataSource={compliances} pagination={false}
                     locale={{ emptyText: '还没有排班合规规则；保存后请查看下方实际支持的检查' }} />
                   <ScheduleOverlapPanel employees={employees} sources={compliances} />
+                  <ScheduleChangeVersionPanel employees={employees} sources={compliances} candidatesReady={employeeCandidatesState === 'ready'} />
                   <ScheduleEditWindowPanel employees={employees} sources={compliances} />
                   <ScheduleWeekVersionPanel employees={employees} sources={compliances} />
                   <ScheduleCalendarVersionPanel employees={employees} sources={compliances} calendars={calendars} />
@@ -1424,7 +1426,8 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
                 extra="正常工作日加班不触发本项；只认未取消且来源可核对的已批准申请。请在下方逐日预览后另存版本并启用，旧版本不会自动增加这项限制。">
                 <Switch />
               </Form.Item>
-              <Form.Item name="approval_enabled" label="排班审批" valuePropName="checked">
+              <Form.Item name="approval_enabled" label="排班审批" valuePropName="checked"
+                extra="保存这项规则后，到下方“排班变更审批”选择员工和日期，再启用方案。">
                 <Switch />
               </Form.Item>
               <Form.Item name="notify_employee" label="排班变更通知员工本人" valuePropName="checked">

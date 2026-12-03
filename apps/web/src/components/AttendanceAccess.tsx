@@ -4,7 +4,7 @@ import type { CurrentUser } from '../api/client'
 
 import { accessSignature, canAccess } from '../utils/role-access'
 
-type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview' | 'companyWrite' | 'companyCalculate' | 'catalog' | 'overtimeManage' | 'companyOvertimeManage' | 'companyOvertimeCalculate'
+type Operation = 'write' | 'calculate' | 'import' | 'recalculate' | 'quota' | 'quotaReview' | 'companyWrite' | 'companyCalculate' | 'catalog' | 'overtimeManage' | 'companyOvertimeManage' | 'companyOvertimeCalculate' | 'companyScheduleApprovalManage'
 type Access = { can: (operation: Operation) => boolean }
 const Context = createContext<Access>({ can: () => false })
 
@@ -24,8 +24,9 @@ export function AttendanceAccessProvider({ user, children }: PropsWithChildren<{
     const quotaReview = quota && canAccess(user, 'leave:read')
     const companyWrite = write && (admin || company)
     const companyCalculate = calculate && (admin || company)
+    const companyScheduleApprovalManage = companyWrite && canAccess(user, 'attendance:schedule_approval_manage')
     const catalog = canAccess(user, 'attendance:read') || canAccess(user, 'portal:access')
-    return { can: (operation: Operation) => ({ write, calculate, import: importData, recalculate, quota, quotaReview, companyWrite, companyCalculate, catalog, overtimeManage, companyOvertimeManage, companyOvertimeCalculate })[operation] }
+    return { can: (operation: Operation) => ({ write, calculate, import: importData, recalculate, quota, quotaReview, companyWrite, companyCalculate, catalog, overtimeManage, companyOvertimeManage, companyOvertimeCalculate, companyScheduleApprovalManage })[operation] }
   }, [signature, user])
   // 账号或权限变化时重建页面内的表单，旧弹窗和选人结果不带入下一账号。
   return <Context.Provider key={signature} value={access}>{children}</Context.Provider>

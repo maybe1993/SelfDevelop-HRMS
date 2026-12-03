@@ -10,6 +10,19 @@ beforeEach(() => {
  vi.mocked(api.get).mockImplementation(async path => path.includes('/attendance/summary') ? { period: '2026-11', summary: { worked_days: 1, absent_days: 0, missing_punch_days: 0, late_minutes: 0, early_leave_minutes: 180, ot_hours: 0 }, days: [day] } : path.includes('/capabilities') ? { items: [] } : [])
 })
 afterEach(() => { cleanup(); vi.resetAllMocks() })
+it('还没有日报时也能查看本月已经生效的班次', async () => {
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path.includes('/attendance/summary')) {
+      const period = new URLSearchParams(path.split('?')[1]).get('period')
+      return { period, summary: { worked_days: 0, absent_days: 0, missing_punch_days: 0, late_minutes: 0, early_leave_minutes: 0, ot_hours: 0 },
+        days: [], schedule: [{ work_date: period + '-18', shift_id: 11, shift_name: '演示早班' }] }
+    }
+    return path.includes('/capabilities') ? { items: [] } : []
+  })
+  await openAttendance()
+  expect(await screen.findByText('演示早班')).toBeInTheDocument()
+  expect(screen.getByText('已生效班次')).toBeInTheDocument()
+})
 async function openAttendance() { render(<App><PortalPage user={{user_id:3,username:"合成员工",employee_id:3,roles:["custom-role"],permissions:["portal:access"]}} /></App>); fireEvent.click(await screen.findByRole('tab', { name: '我的考勤' })) }
 it('原始打卡0小时和缺卡保留，显示豁免后8小时与处理标记', async () => {
  day.actual_minutes=0;day.is_missing_punch=true;day.exceptions='missing_punch';day.early_leave_minutes=0;day.attendance_result={standard_minutes:480,actual_minutes:480,late_minutes:0,early_leave_minutes:0,is_absent:false,is_missing_punch:false,exceptions:null,leave_minutes:0,is_full_attendance:true}

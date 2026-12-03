@@ -8,6 +8,7 @@ import type { CoveragePart, CoverageLine } from './insurance'
 import { api } from './client'
 
 export interface MyAttendanceSummary {
+  schedule?: { work_date: string; shift_id: number; shift_name: string }[]
   locked_periods?: { start_date: string; end_date: string }[]
   pending_recalculation_days?: number
   period: string

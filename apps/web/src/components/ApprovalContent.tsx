@@ -24,6 +24,7 @@ const labels: Record<string,string> = {
   training_plan_name:'所选培训计划',
   date:'日期',ot_date:'加班日期',days:'请假天数',hours:'小时数',start_time:'开始时刻',end_time:'结束时刻',time:'实际打卡时刻',
   work_date:'排班日期',out_date:'实际下班日期',out_time:'下班时刻',punch_type:'打卡类型',
+  employee_name:'员工姓名',old_shift_name:'原班次',new_shift_name:'申请班次',
   leave_type:'假别',ot_kind:'加班类型',time_mode:'申报时间方式',destination:'目的地',correct_existing:'更正已有打卡',
   detail:'申请明细',details:'申请明细',data:'填写内容',form:'填写内容',parameters:'填写项目',payload:'填写内容',
   unit_price:'单价（元）',price:'价格（元）',piecework_pay:'计件金额（元）',gross_pay:'应发工资（元）',net_pay:'实发工资（元）',tax:'个税（元）',

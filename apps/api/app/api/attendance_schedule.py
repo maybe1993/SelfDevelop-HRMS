@@ -72,10 +72,7 @@ LEAVE_TYPES: dict[str, str] = {
 
 
 # ---------- 排班计划 ----------
-class AssignItem(BaseModel):
-    employee_id: int
-    work_date: date
-    shift_id: int
+from app.services.schedule_assignments import AssignItem
 
 
 class AssignRequest(BaseModel):
@@ -114,6 +111,8 @@ async def list_schedule(
     )).scalars().all()
     shift_rows = (await db.execute(select(AttendanceShift))).scalars().all()
     shift_map = {s.id: s for s in shift_rows}
+    from app.services.schedule_changes import active_versions, matching_version
+    versions = await active_versions(db, start_date, end_date) if rows else []
     return {
         "items": [{
             "employee_id": r.employee_id,
@@ -122,6 +121,7 @@ async def list_schedule(
             "shift_code": shift_map[r.shift_id].code if r.shift_id in shift_map else None,
             "shift_name": shift_map[r.shift_id].name if r.shift_id in shift_map else None,
             "source": r.source,
+            "schedule_change_approval_required": matching_version(versions, r.employee_id, r.work_date) is not None,
         } for r in rows],
     }
 
@@ -137,63 +137,8 @@ async def assign_schedule(
     access = await employee_access(db, principal)
     await access.require_ids(db, [i.employee_id for i in payload.items])
 
-    from app.services.attendance_freshness import lock_sources
-    await lock_sources(db)
-    from app.services.attendance_locks import protect
-    for item in payload.items:
-        await protect(db, [item.employee_id], item.work_date, item.work_date, neighbors=True)
-    shift_ids = {i.shift_id for i in payload.items}
-    shifts = (await db.execute(
-        select(AttendanceShift).where(AttendanceShift.id.in_(shift_ids))
-    )).scalars().all()
-    valid_shift_ids = {s.id for s in shifts}
-    bad = [i.shift_id for i in payload.items if i.shift_id not in valid_shift_ids]
-    if bad:
-        raise NotFound(f"存在无效的班次 id：{sorted(set(bad))}")
-
-    from app.services.shift_definition import require_assignable
-    try:
-        require_assignable(shifts)
-    except ValueError as exc:
-        raise NotFound(str(exc))
-
-    # 同请求内同员工同日期多个班次 = 冲突
-    seen: dict[tuple[int, date], int] = {}
-    for it in payload.items:
-        key = (it.employee_id, it.work_date)
-        if key in seen and seen[key] != it.shift_id:
-            raise NotFound(
-                f"员工 {it.employee_id} 在 {it.work_date} 被排了多个班次，请检查"
-            )
-        seen[key] = it.shift_id
-
-    from app.services.employment_cutoffs import require_schedule_dates
-    try:
-        await require_schedule_dates(db, seen)
-    except ValueError as exc:
-        from app.api.auth import ApiError
-        raise ApiError('SCHEDULE_EMPLOYMENT_DATES', str(exc), status=409) from None
-    from app.services.schedule_edit_window import check as check_edit_window
-    await check_edit_window(db, [(it.employee_id, it.work_date) for it in payload.items])
-    from app.services.schedule_overlap import check
-    await check(db, {(it.employee_id, it.work_date): it.shift_id for it in payload.items})
-    from app.services.schedule_calendar import check as check_calendar
-    await check_calendar(db, seen)
-
-    for it in payload.items:
-        stmt = pg_insert(ShiftSchedule).values(
-            employee_id=it.employee_id, work_date=it.work_date,
-            shift_id=it.shift_id, source="manual",
-        ).on_conflict_do_update(
-            index_elements=["employee_id", "work_date"],
-            set_={"shift_id": pg_insert(ShiftSchedule).excluded.shift_id,
-                  "source": "manual"},
-        )
-        await db.execute(stmt)
-    from app.services.schedule_week import saved_warnings
-    warnings=await saved_warnings(db,[(i.employee_id,i.work_date) for i in payload.items])
-    from app.services.schedule_period import saved_warnings as period_saved_warnings
-    period_warnings=await period_saved_warnings(db,[(i.employee_id,i.work_date) for i in payload.items])
+    from app.services.schedule_assignments import save_assignments
+    warnings, period_warnings = await save_assignments(db, payload.items)
     await _recheck_schedule_access(request, db, principal, [i.employee_id for i in payload.items])
     await db.commit()
     return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else '') + ('；有周期工时预警，请查看下方核对结果' if period_warnings else ''), "weekly_warnings":warnings, "period_warnings":period_warnings}
@@ -232,27 +177,23 @@ async def cycle_schedule(
         raise NotFound(str(exc))
 
     pattern_len = len(payload.pattern)
-    count = 0
     changes = {}
     for emp_id in payload.employee_ids:
-        day = payload.anchor_date
-        offset = 0
-        while day <= payload.end_date:
+        for offset in range((payload.end_date - payload.anchor_date).days + 1):
             shift_id = payload.pattern[offset % pattern_len]
             if shift_id is not None:
-                stmt = pg_insert(ShiftSchedule).values(
-                    employee_id=emp_id, work_date=day,
-                    shift_id=shift_id, source="cycle",
-                ).on_conflict_do_update(
-                    index_elements=["employee_id", "work_date"],
-                    set_={"shift_id": pg_insert(ShiftSchedule).excluded.shift_id,
-                          "source": "cycle"},
-                )
-                await db.execute(stmt)
-                count += 1
-                changes[(emp_id, day)] = shift_id
-            day = date.fromordinal(day.toordinal() + 1)
-            offset += 1
+                changes[(emp_id, payload.anchor_date + timedelta(days=offset))] = shift_id
+    from app.services.schedule_changes import guard_direct_changes
+    unchanged = await guard_direct_changes(db, changes)
+    for (emp_id, day), shift_id in changes.items():
+        if (emp_id, day) in unchanged:
+            continue
+        stmt = pg_insert(ShiftSchedule).values(employee_id=emp_id, work_date=day,
+                                              shift_id=shift_id, source="cycle")
+        await db.execute(stmt.on_conflict_do_update(
+            index_elements=["employee_id", "work_date"],
+            set_={"shift_id": stmt.excluded.shift_id, "source": "cycle", "updated_at": func.now()}))
+    count = len(changes)
     from app.services.employment_cutoffs import require_schedule_dates
     try:
         await require_schedule_dates(db, changes)
@@ -303,6 +244,8 @@ async def clear_schedule(
     await check_edit_window(db, [(r.employee_id, r.work_date) for r in target_rows])
     from app.services.schedule_calendar import check as check_calendar
     await check_calendar(db, {(r.employee_id,r.work_date):None for r in target_rows})
+    from app.services.schedule_changes import guard_direct_changes
+    await guard_direct_changes(db, {(r.employee_id, r.work_date): None for r in target_rows})
     result = await db.execute(delete(ShiftSchedule).where(*conds))
     from app.services.schedule_week import saved_warnings
     warnings=await saved_warnings(db,[(r.employee_id,r.work_date) for r in target_rows])

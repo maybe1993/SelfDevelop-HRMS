@@ -24,7 +24,7 @@ BUSINESS_TYPE_LABELS: dict[str, str] = {
     "business_trip": "出差", "outing": "外出", "compensatory": "调休",
     "regular": "转正", "transfer": "调动", "resign": "离职",
     "contract": "合同", "salary_adjust": "薪资调整",
-    "si_change": "社保变更", "training": "培训报名",
+    "schedule_change": "排班变更", "si_change": "社保变更", "training": "培训报名",
 }
 
 

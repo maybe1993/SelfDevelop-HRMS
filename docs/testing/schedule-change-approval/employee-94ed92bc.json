@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "revision": "94ed92bcacae14c4f0b8613eb7929ed7e45e152f",
+  "image": "sha256:e958fcff7d638395da18b9efe381eac5a6119d617b500349a9f235a73cf5c8e3",
+  "same_application_image": true,
+  "additional_readonly_test": "test_employee_only_schedule.py",
+  "additional_test_sha256": "c8e1b31b9ad335b955ccb8696da58a2e4db79585466f4e4d2e4496206773db35",
+  "source_manifest_sha256": "7557345d13d5fc29e20924effd30211c6d1ae20fa7492ba8165a7dafa1612383",
+  "log_sha256": "73792c47c977c06a9e851c92f5e30a9497b92d810f16e043d8b446fcf54b9caa",
+  "exit": 0
+}

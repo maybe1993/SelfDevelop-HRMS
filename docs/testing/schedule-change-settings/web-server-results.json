@@ -1,0 +1,55 @@
+[
+  {
+    "status": "NEEDS_REVIEW",
+    "exit": 1,
+    "build_passed": true,
+    "successful_files": {
+      "src/test/settings-write-permission.test.tsx": 30,
+      "src/test/company-attendance-scope.test.tsx": 80
+    },
+    "failed_lines": [
+      "FAIL  src/test/schedule-change-versions.test.tsx > 仅从启用审批的有效规则创建方案，核对员工和日期并保留为待启用"
+    ],
+    "revision": "e8b3e9a36f5292a5da36b0b7152a067e6aa9daf0",
+    "archive_sha256": "ad89d612cba4a0d0a3444ff0b9c8097cb634a0381272303881a5179ec07c1f9c",
+    "log_sha256": "25ce1235230a40f5b49f035a5495844880c0a4a46b4e43e8e108d8763e4eb843",
+    "passed": 115,
+    "failed": 1
+  },
+  {
+    "status": "PASS",
+    "exit": 0,
+    "build_passed": true,
+    "successful_files": {
+      "src/test/schedule-change-versions.test.tsx": 6
+    },
+    "failed_lines": [],
+    "revision": "4bf48c77c6c0486159ed6a2bc23b2e1646157624",
+    "archive_sha256": "fd9502fc41f0b454be7945aaa382174de7d39818c4b3afec17fcc617976d926e",
+    "log_sha256": "e6357fc2a2ae7e162da7a35aea280538295d70acc529b9ea6642f635510eed95"
+  },
+  {
+    "status": "NEEDS_REVIEW",
+    "exit": 1,
+    "build_passed": false,
+    "successful_files": {},
+    "failed_lines": [
+      "src/test/schedule-change-versions.test.tsx(37,8): error TS2345: Argument of type '{ user_id: number; username: string; employee_id: null; roles: never[]; data_scope_unrestricted: boolean; permissions: string[]; } | { readonly permissions: readonly [\"attendance:read\", \"attendance:schedule_approval_manage\"]; ... 4 more ...; readonly data_scope_unrestricted: boolean; } | { ...; }' is not assignable to parameter of type '{ permissions: string[]; user_id: number; username: string; employee_id: null; roles: never[]; data_scope_unrestricted: boolean; } | undefined'."
+    ],
+    "revision": "cf5f99846d99f25d031f34b780a43235b78367eb",
+    "archive_sha256": "d7946c4f310441aa465dc552109f90455cc867a96ca779dd7e18d45aac493cf5",
+    "log_sha256": "8e9244d11dd0c73565ad3386899be4c8693a25fd08d17e7ed500f283caa00dc6"
+  },
+  {
+    "status": "PASS",
+    "exit": 0,
+    "build_passed": true,
+    "successful_files": {
+      "src/test/schedule-change-versions.test.tsx": 7
+    },
+    "failed_lines": [],
+    "revision": "60da956b271d0a458531dff66af947dfd3d9df52",
+    "archive_sha256": "d37641c0467072c5cff154b7aa485c309b62ae5762822c59affb1df12a6a96c6",
+    "log_sha256": "1e4d0d7c8fa481e8ebe20fb15b0a717da0a7b6593c711589270d11bd009db7ab"
+  }
+]

@@ -67,6 +67,51 @@ it('人事可编辑各假别的余额单位、步长及透支规则，关闭透�
  await waitFor(()=>expect(save).toHaveBeenCalledWith(1,expect.objectContaining({balance_unit:'hour',balance_step:0.5,allow_overdraft:false,overdraft_limit:0})),{timeout:90000})
 },120000)
 
+const dayShift = { id: 11, name: '白班', code: 'DAY', standard_minutes: 480, crosses_midnight: false }
+const nightShift = { ...dayShift, id: 12, name: '夜班', code: 'NIGHT', crosses_midnight: true }
+function loadScheduleChange(required: boolean) {
+  vi.mocked(scheduleApi.listSchedule).mockResolvedValue({ items: [{
+    employee_id: 3, work_date: '2026-12-07', shift_id: dayShift.id, shift_name: dayShift.name,
+    shift_code: dayShift.code, source: 'manual', schedule_change_approval_required: required,
+  }] })
+  vi.mocked(scheduleApi.employees).mockResolvedValue({ total: 1, items: [{ id: 3, employee_no: 'T003', name: '调班演示员工' }] })
+  vi.mocked(scheduleApi.shifts).mockResolvedValue([dayShift, nightShift])
+}
+
+it.each([
+  { required: true, permissions: ['attendance:read'] },
+  { required: false, permissions: ['attendance:read', 'attendance:write'] },
+])('只读或未启用审批时仍能看原班，没有调班申请入口 $permissions $required', async ({ required, permissions }) => {
+  loadScheduleChange(required)
+  await open(user(permissions))
+  expect(await screen.findByText('白班')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '申请调班' })).not.toBeInTheDocument()
+})
+
+it('申请调班失败可重试，成功送审后排班表仍显示原班', async () => {
+  loadScheduleChange(true)
+  const send = vi.spyOn(scheduleApi, 'requestChange')
+    .mockRejectedValueOnce(new Error('暂时未收到申请结果，请重试'))
+    .mockResolvedValueOnce({ instance_id: 23, status: 'pending', message: '调班申请已提交' })
+  await open(user(['attendance:read', 'attendance:write']))
+  fireEvent.click(await screen.findByRole('button', { name: '申请调班' }))
+  const dialog = await screen.findByRole('dialog')
+  await selectChoice(dialog, '申请班次', '夜班（NIGHT）')
+  fireEvent.change(within(dialog).getByLabelText('调班原因'), { target: { value: '支援夜班' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: '提交审批' }))
+  await within(dialog).findByText('暂时未收到申请结果，请重试')
+  fireEvent.click(within(dialog).getByRole('button', { name: '提交审批' }))
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+  expect(send.mock.calls[0][0]).toEqual({
+    employee_id: 3, work_date: '2026-12-07', expected_shift_id: 11, new_shift_id: 12,
+    reason: '支援夜班', request_id: expect.any(String),
+  })
+  expect(send.mock.calls[1][0]).toEqual(send.mock.calls[0][0])
+  expect(scheduleApi.assign).not.toHaveBeenCalled()
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(await screen.findByText('白班')).toBeInTheDocument()
+})
+
 async function selectChoice(dialog: HTMLElement, label:string, value:string) {
  const el=within(dialog).getByLabelText(label)
  fireEvent.mouseDown(el.closest('.ant-select')!.querySelector('.ant-select-selector')!)

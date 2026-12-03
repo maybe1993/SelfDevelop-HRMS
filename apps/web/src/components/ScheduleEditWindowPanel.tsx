@@ -50,7 +50,7 @@ function ScheduleEditWindowPanelContent({ employees, sources }: {
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="排班修改期限"
-      description="按每次保存校验时的上海日期，支持本月、上月及以后，也可设置提前N天（0至92，今天加N天起允许）或每月截止日（1至31，截止当天仍可改上月、次日起仅可改本月，短月取月末，更早月份不可改）。所选区间是受保护的排班日期，不是启用操作期限。过期日期不能新增、覆盖、循环或清空排班，也不能改动其引用班次的考勤参数；仅改名称允许，已锁期间仍按原保护核对。已有排班保留，旧设置不自动启用，工时上限、审批和通知等未接入。" />
+      description="按每次保存校验时的上海日期，支持本月、上月及以后，也可设置提前N天（0至92，今天加N天起允许）或每月截止日（1至31，截止当天仍可改上月、次日起仅可改本月，短月取月末，更早月份不可改）。所选区间是受保护的排班日期，不是启用操作期限。过期日期不能新增、覆盖、循环或清空排班，也不能改动其引用班次的考勤参数；仅改名称允许，已锁期间仍按原保护核对。已有排班保留，旧设置不自动启用。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <AttendanceWriteButton onClick={() => setOpen(true)}>保存修改期限版本</AttendanceWriteButton>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
