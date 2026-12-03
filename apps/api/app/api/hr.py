@@ -19,7 +19,7 @@ import json
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import Integer, cast, func, or_, select, text
 
 from app.core.employment_dates import employment_day
 from app.core.login_access import current_login
@@ -78,7 +78,7 @@ class PositionCreate(BaseModel):
 
 
 class EmployeeCreate(BaseModel):
-    employee_no: str = Field(min_length=1, max_length=32)
+    employee_no: str | None = Field(default=None, min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=64)
     hire_date: date
     department_id: int | None = None
@@ -411,6 +411,22 @@ async def export_roster(
 
 
 # ---------- 生命周期 ----------
+async def _assign_employee_no(db, supplied):
+    # 自动号和手填号共用事务锁，直到本次建档提交或回滚。
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('hrms-employee-number'))"))
+    if supplied is not None:
+        if await db.scalar(select(Employee.id).where(Employee.employee_no == supplied)) is not None:
+            raise NotFound(f'工号「{supplied}」已存在，请更换')
+        return supplied
+    last = await db.scalar(select(func.max(cast(func.substr(Employee.employee_no, 2), Integer)))
+                           .where(Employee.employee_no.op('~')('^E[0-9]{4}$')))
+    number = (last or 0) + 1
+    if number > 9999:
+        from app.api.auth import ApiError
+        raise ApiError('EMPLOYEE_NUMBER_EXHAUSTED', '自动工号已用到 E9999，请填写一个未使用的工号。', 409)
+    return f'E{number:04d}'
+
+
 @router.post("/hr/employees", status_code=201)
 async def create_employee(
     payload: EmployeeCreate, request: Request, db: DbSession, principal: CurrentPrincipal
@@ -423,16 +439,9 @@ async def create_employee(
     access = await employee_access(db, principal)
     await access.require_department(db, payload.department_id)
 
-    exists = (
-        await db.execute(
-            select(Employee).where(Employee.employee_no == payload.employee_no)
-        )
-    ).scalar_one_or_none()
-    if exists is not None:
-        raise NotFound(f"工号「{payload.employee_no}」已存在，请更换")
-
+    employee_no = await _assign_employee_no(db, payload.employee_no)
     emp = Employee(
-        employee_no=payload.employee_no, name=payload.name,
+        employee_no=employee_no, name=payload.name,
         department_id=payload.department_id, position_id=payload.position_id,
         manager_id=payload.manager_id, status="",
     )

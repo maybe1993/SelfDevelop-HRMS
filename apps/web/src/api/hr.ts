@@ -150,7 +150,7 @@ export const hrApi = {
 
   /** 入职 */
   createEmployee: (body: {
-    employee_no: string
+    employee_no?: string
     name: string
     hire_date: string
     department_id?: number | null

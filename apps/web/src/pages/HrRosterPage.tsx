@@ -1,5 +1,6 @@
 import { PersonnelEffectsPanel } from '../components/PersonnelEffectsPanel'
 import { PersonnelAttachments } from '../components/PersonnelAttachments'
+import { SalaryProfileEditor } from '../components/SalaryProfileEditor'
 import { directResignationNote, resignationDateNote, resignationDateText } from '../components/ResignationDateFields'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
@@ -24,7 +25,7 @@ import {
   EyeOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import type { Dayjs } from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import {
   ACTION_META, STATUS_META, availableActions, contractUrgency, hrApi,
   type EmployeeDetail, type ExpiringContract, type LifecycleAction, type RosterItem,
@@ -41,6 +42,13 @@ const CONTRACT_TYPE_LABEL: Record<string, string> = {
   fixed_term: '固定期限', open_ended: '无固定期限',
 }
 
+function defaultHireDate() {
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  return dayjs(['year', 'month', 'day'].map(type => parts.find(part => part.type === type)?.value).join('-'))
+}
+
 /* ---------------- 员工详情抽屉 ---------------- */
 
 function EmployeeDetailDrawer({
@@ -53,11 +61,14 @@ function EmployeeDetailDrawer({
   const hasAttachmentPermission = access.can('employee:personnel_attachment_read')
   const canSeeAttachments = hasAttachmentPermission && canContact && canOther && canDates && identityVisible
   const canUploadAttachment = access.can('employee:write') && access.can('employee:personnel_attachment_upload')
+  const canAdjustSalary = access.can('payroll:read') && access.can('salary:write') &&
+    access.canView('payroll:view_amount', 'payroll')
   const alive = useRef(true), sequence = useRef(0)
   useEffect(() => { alive.current = true; return () => { alive.current = false; sequence.current++ } }, [])
   const [detail, setDetail] = useState<EmployeeDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [salaryEmployeeId, setSalaryEmployeeId] = useState<number | null>(null)
   const [form] = Form.useForm()
   const { message: toast } = App.useApp()
 
@@ -66,6 +77,7 @@ function EmployeeDetailDrawer({
     setLoading(true)
     setDetail(null)
     setEditing(false)
+    setSalaryEmployeeId(null)
     try {
       const d = await hrApi.employeeDetail(id)
       if (alive.current && key === sequence.current) setDetail(d)
@@ -78,7 +90,7 @@ function EmployeeDetailDrawer({
 
   useEffect(() => {
     if (employeeId != null) void load(employeeId)
-    else { setDetail(null); setEditing(false); form.resetFields() }
+    else { setDetail(null); setEditing(false); setSalaryEmployeeId(null); form.resetFields() }
     return () => { sequence.current++ }
   }, [employeeId, load, form])
 
@@ -135,7 +147,10 @@ function EmployeeDetailDrawer({
       destroyOnClose
       extra={
         detail && !editing ? (
-          <RoleButton type="primary" onClick={startEdit}>编辑档案</RoleButton>
+          <Space>
+            {canAdjustSalary && <RoleButton permission="salary:write" onClick={() => setSalaryEmployeeId(detail.id)}>调整薪资</RoleButton>}
+            <RoleButton type="primary" onClick={startEdit}>编辑档案</RoleButton>
+          </Space>
         ) : detail ? (
           <Space>
             <RoleButton onClick={() => setEditing(false)}>取消</RoleButton>
@@ -234,6 +249,9 @@ function EmployeeDetailDrawer({
           </Descriptions>
         </Space>
       )}
+      {canAdjustSalary && detail && detail.id === salaryEmployeeId &&
+        <SalaryProfileEditor key={detail.id} employeeId={detail.id} employeeLabel={detail.name + '（' + detail.employee_no + '）'}
+          onClose={() => setSalaryEmployeeId(null)} />}
     </Drawer>
   )
 }
@@ -273,6 +291,8 @@ function HrRosterContent({ identityVisible }: { identityVisible: boolean }) {
   >(null)
   const [lifecycleResult, setLifecycleResult] = useState<{ message: string; status: string }>()
   const [hireModal, setHireModal] = useState(false)
+  const [hireBusy, setHireBusy] = useState(false)
+  const hireSaving = useRef(false)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [lifeForm] = Form.useForm()
   const [hireForm] = Form.useForm()
@@ -389,30 +409,35 @@ function HrRosterContent({ identityVisible }: { identityVisible: boolean }) {
   }
 
   const submitHire = async (values: {
-    employee_no: string
+    employee_no?: string
     name: string
     hire_date: Dayjs
     department_id?: number
     position_id?: number
     phone?: string
   }) => {
-    if (!isCurrentPage()) return
-    if (!canDates) return
+    if (!isCurrentPage() || !canDates || hireSaving.current) return
+    hireSaving.current = true
+    setHireBusy(true)
     try {
-      await hrApi.createEmployee({
-        employee_no: values.employee_no,
+      const hired = await hrApi.createEmployee({
+        ...(values.employee_no ? { employee_no: values.employee_no } : {}),
         name: values.name,
         hire_date: values.hire_date.format('YYYY-MM-DD'),
         department_id: values.department_id ?? null,
         position_id: values.position_id ?? null,
         ...(canContact ? { phone: values.phone ?? null } : {}),
       })
-      message.success('员工已入职，状态为试用期')
+      if (!isCurrentPage()) return
+      message.success(`员工已入职，工号 ${hired.employee_no}，状态为试用期`)
       setHireModal(false)
       hireForm.resetFields()
       await load()
     } catch (e) {
-      message.error(e instanceof Error ? e.message : '入职失败')
+      if (isCurrentPage()) message.error(e instanceof Error ? e.message : '入职失败')
+    } finally {
+      hireSaving.current = false
+      if (isCurrentPage()) setHireBusy(false)
     }
   }
 
@@ -720,13 +745,17 @@ function HrRosterContent({ identityVisible }: { identityVisible: boolean }) {
       <RoleModal
         title="办理入职"
         open={hireModal && canDates}
-        onCancel={() => setHireModal(false)}
+        onCancel={() => { if (!hireSaving.current) setHireModal(false) }}
         onOk={() => hireForm.submit()}
+        confirmLoading={hireBusy}
+        cancelButtonProps={{ disabled: hireBusy }}
+        closable={!hireBusy}
+        maskClosable={!hireBusy}
         okText="确认入职"
         cancelText="取消"
         destroyOnHidden
       >
-        <Form form={hireForm} layout="vertical" onFinish={submitHire}>
+        <Form form={hireForm} layout="vertical" initialValues={{ hire_date: defaultHireDate() }} onFinish={submitHire}>
           <Alert
             type="info"
             showIcon
@@ -736,9 +765,9 @@ function HrRosterContent({ identityVisible }: { identityVisible: boolean }) {
           <Form.Item
             name="employee_no"
             label="工号"
-            rules={[{ required: true, message: '请输入工号' }]}
+            extra="留空时系统自动分配；已有工号可以按原样填写。"
           >
-            <Input maxLength={32} placeholder="入职后不可修改" />
+            <Input maxLength={32} placeholder="例如 0007 或 E0007" />
           </Form.Item>
           <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
             <Input maxLength={64} />
@@ -749,6 +778,7 @@ function HrRosterContent({ identityVisible }: { identityVisible: boolean }) {
           <Form.Item
             name="hire_date"
             label="入职日期"
+            extra="默认为今天，可按实际入职日期修改。"
             rules={[{ required: true, message: '请选择入职日期' }]}
           >
             <DatePicker style={{ width: '100%' }} />
