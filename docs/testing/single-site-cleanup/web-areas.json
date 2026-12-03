@@ -1,7 +1,38 @@
 {
   "status": "PASS",
   "scope": "SINGLE_SITE_WEB_FEATURE_AREAS",
+  "candidate": "single-site-28148672-web-r1",
+  "completed_files": {
+    "src/test/attendance-records-pagination.test.tsx": 30,
+    "src/test/comprehensive-hours-preview.test.tsx": 4,
+    "src/test/training-learning.test.tsx": 3,
+    "src/test/attendance-period-reviews.test.tsx": 2,
+    "src/test/schedule-period.test.tsx": 4,
+    "src/test/schedule-week.test.tsx": 4,
+    "src/test/overtime-cap-version.test.tsx": 3,
+    "src/test/performance-page.test.tsx": 3,
+    "src/test/attendance-large-file.test.ts": 2
+  },
   "total_tests": 55,
+  "builder_image": "sha256:000db00ac678d5328ac8f4fa881cc9ff96a697c7db446d177e587983a6130a24",
+  "runtime_image": "sha256:d8df4157ee0b4f9b590270a34ce69950053ac7fe4e3b763cf273a79ea0c37e38",
+  "assets": {
+    "assets/antd-hht5KeDt.js": "4803cf2b66471f60bd89b8c00f20b4237d9406b5d410ca6a6b10d46b17c379a2",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-nEBykoY6.js": "3629a4fa12a8d17bdbd6b918c58180a996e28ab341004f4850e36bc4d70b2d24",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "cfe8c178ac77fab0c3a0a9157273f57b19d3672040c2104e789d6189bf0744f0"
+  },
   "source_files": 1015,
-  "source_fingerprints_checked_before_and_after": true
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true,
+  "source_revision": "281486724738fcf35129c052b934b3d84d87b248",
+  "tested_web_source_revision": "4d751132bf6a3545328e446831b03ae600b5b980",
+  "tested_web_runtime_image": "sha256:c65d87357dcb7d525fb006e4b84c5c9263670d03be1c975f950473b7b16e4864",
+  "same_runtime_layers": true,
+  "matching_web_sources": 292
 }

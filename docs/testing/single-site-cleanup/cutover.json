@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "application_revision": "281486724738fcf35129c052b934b3d84d87b248",
+  "port": 8080,
+  "schema_revision": "0091_attendance_period_review",
+  "original_tables_verified": 106,
+  "original_rows_verified": 662,
+  "original_0050_compared_after_old_writer_stopped": true,
+  "fresh_snapshot_needed": false,
+  "old_sequence_state_checked": true,
+  "old_database_preserved": true,
+  "old_login_configuration_retained": true,
+  "nginx_production_proxy": true,
+  "matching_tested_web_assets": 5,
+  "protected_http_statuses": {
+    "/api/v1/auth/me": "401",
+    "/api/v1/my/contracts/1/attachments": "401",
+    "/api/v1/my/contracts/1/attachments/00000000-0000-4000-8000-000000000000/download": "401",
+    "/api/v1/hr/employees/1/legacy-payroll-document-links": "401",
+    "/api/docs": "404",
+    "/api/v1/test-control": "404"
+  },
+  "actual_old_api_mode_approved_to_change": "production",
+  "old_application_stopped_for_rollback": true
+}
