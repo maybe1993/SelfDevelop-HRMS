@@ -840,6 +840,11 @@ function PortalContent() {
               >
                 <Button style={{ marginBottom: 12 }} onClick={() => setReviewPayrollMonth(true)}>按工资月份查看考勤</Button>
                 {reviewPayrollMonth && tab === 'attendance' && <PayrollAttendanceReview own initialMonth={period} close={() => setReviewPayrollMonth(false)} />}
+                {att?.period === period && att.schedule && <Card title="我的排班" size="small" style={{ marginBottom: 12 }}>
+                  <Table rowKey="work_date" size="small" dataSource={att.schedule} pagination={false}
+                    columns={[{ title: '排班日期', dataIndex: 'work_date' }, { title: '已生效班次', dataIndex: 'shift_name' }]}
+                    locale={{ emptyText: '本月还没有已生效的排班' }} />
+                </Card>}
                 <Table rowKey="work_date" size="small" columns={attColumns}
                        dataSource={att?.days ?? []} pagination={false} />
               </Card>

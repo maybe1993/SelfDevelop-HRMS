@@ -177,7 +177,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
       title: '来源', dataIndex: 'source', width: 90,
       render: (v: string) => (
         <Tag color={v === 'cycle' ? 'blue' : v === 'import' ? 'purple' : 'default'}>
-          {{ manual: '手工', cycle: '循环', import: '导入' }[v] ?? v}
+          {{ manual: '手工', cycle: '循环', import: '导入', approval: '调班已批准' }[v] ?? v}
         </Tag>
       ),
     },
