@@ -223,6 +223,7 @@ def normal_changes(s, operation, response, before, after):
             paper_id=s.p4_paper, employee_id=s.p4_employee,
             answers=json.dumps({str(s.p4_question): 'true'}, ensure_ascii=False),
             score=100, total_questions=1, correct_count=1, duration_seconds=42,
+            passing_score=60, question_results=None,
             submitted_at=row['submitted_at'], created_at=row['created_at'], updated_at=row['updated_at'])
         assert row['submitted_at'] is not None
         assert after['training_enrollment'][(s.p4_own_entry,)]['score'] == 100
