@@ -63,6 +63,7 @@ it('大批工资保留每页和展开明细，并可用键盘在当前页滚动'
   fireEvent.click(within(region).getByRole('button', { name: /折叠行|收起行|关闭行|Collapse row/ }))
 
   const scroller = region.querySelector<HTMLElement>('.ant-table-tbody-virtual-holder')!
+  Object.defineProperty(scroller, 'clientHeight', { value: 435 })
   region.focus()
   expect(region).toHaveFocus()
   fireEvent.keyDown(region, { key: 'End' })

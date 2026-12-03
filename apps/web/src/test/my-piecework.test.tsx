@@ -29,6 +29,24 @@ it('工资采用的计件明细单独展示，不重新按出勤比例折减',()
   render(<PieceworkExplanationView value={{period:'2026-11',amount:'600.69',submitted_at:'2026-11-01',reviewed_at:'2026-11-02',message:'按已审核数量乘单价，未再次按出勤比例折减。',lines:[{project:'工资采用的原项目',quantity:'250.1250',unit:'件',unit_price:'2.3456',source:'审核来源',amount:'586.69'}]}}/>)
   expect(screen.getByText('已采用2026-11计件收入 600.69 元')).toBeInTheDocument();expect(screen.getByText('工资采用的原项目')).toBeInTheDocument()
 })
+it('200 条已采用的计件项目仅挂载可见行，仍可键盘滚到末行', async () => {
+  const lines = Array.from({ length: 200 }, (_, index) => ({
+    project: `计件项目 ${index + 1}`, quantity: '1', unit: '件', unit_price: '2', source: '合成审核', amount: '2.00',
+  }))
+  render(<PieceworkExplanationView value={{ period: '2026-11', amount: '400.00', submitted_at: '2026-11-01',
+    reviewed_at: '2026-11-02', message: '已保存本次审核的明细。', lines }} />)
+  const region = screen.getByRole('region', { name: '计件明细滚动区' })
+  expect(within(region).getByText('计件项目 1')).toBeInTheDocument()
+  expect(within(region).queryByText('计件项目 200')).not.toBeInTheDocument()
+  const scroller = region.querySelector<HTMLElement>('.ant-table-tbody-virtual-holder')!
+  Object.defineProperty(scroller, 'clientHeight', { value: 360 })
+  region.focus()
+  fireEvent.keyDown(region, { key: 'End' })
+  await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0))
+  fireEvent.scroll(scroller)
+  expect(await within(region).findByText('计件项目 200')).toBeInTheDocument()
+  expect(within(region).queryByText('计件项目 1')).not.toBeInTheDocument()
+}, 120000)
 it('工资条查看明细与收件分别操作，实际确认后只读回收件状态',async()=>{
   const slip={payslip_id:1,detail_id:41,period:'2026-12',status:'locked',issued_at:null,acknowledged:false,
     gross_pay:'22350.69',si_employee:'0',hf_employee:'0',tax:'520.52',net_pay:'21830.17',final_net_pay:'21830.17'}
