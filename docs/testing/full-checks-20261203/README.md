@@ -6,7 +6,9 @@
 
 ## 0083 自身后台完整检查
 
-第一种设置共通过 4,179 项，6 项未通过，原状态 `NEEDS_REVIEW`。第 10 批的一项是发布流程与账号维护互相等待。第 13 批的五项是测试原先指定申请人批准自己的补卡，系统按现行规则拒绝。第二种设置仍在原作业执行，已收集 4,185 项。[第一种设置结果](server/hrms-dec03-full-api-r1/development-summary.json) · [第 10 批原结果](server/hrms-dec03-full-api-r1/development-10.json) · [第 13 批原结果](server/hrms-dec03-full-api-r1/development-13.json) · [第二种设置收集回执](server/hrms-dec03-full-api-r1/production-plan.json)
+开发设置共通过 4,179 项，6 项未通过，原状态 `NEEDS_REVIEW`。第 10 批的一项是发布流程与账号维护互相等待。第 13 批的五项是测试原先指定申请人批准自己的补卡，系统按现行规则拒绝。[开发设置结果](server/hrms-dec03-full-api-r1/development-summary.json) · [第 10 批原结果](server/hrms-dec03-full-api-r1/development-10.json) · [第 13 批原结果](server/hrms-dec03-full-api-r1/development-13.json)
+
+原后台作业在 12 月 3 日 21:11（北京时间）记录终态 `NEEDS_REVIEW`，退出码 `143`，954 份来源复核完成。生产设置共收集 4,185 项，前 9 个完整批次共通过 1,510 项，第 10 批只有日志，应用探针未完成。[后台原始终态](server/hrms-dec03-full-api-r1/result.json) · [生产设置收集回执](server/hrms-dec03-full-api-r1/production-plan.json) · [首个已完成批次](server/hrms-dec03-full-api-r1/production-01.json) · [最后一个已完成批次](server/hrms-dec03-full-api-r1/production-09.json)
 
 工时候选起点 `bb4f1282` 已包含流程发布修正 `a0727fcb`，后台两种设置针对原失败各通过 1 项，相关用例各通过 31 项。补卡测试改用另一位审批人账号办理。在 0083 应用上，补卡文件两种设置各通过 13 项。该测试修正已补入独立整合分支。[流程发布复验](../flow-publish-order/README.md) · [补卡复验](../makeup-independent-reviewer/README.md)
 
@@ -37,4 +39,4 @@
 
 先核对当前合并版本完整测试中的失败，再检查本地 Safari 上的员工、授权 HR 和受限 HR 是否分别看到正确的花名册与合同原件。各版累计清点了 344 个业务入口。每个入口的实际角色、操作和对应版本均已单独登记。正式发布和公司业务验收另行记录。[角色和业务记录](https://github.com/maybe1993/SelfDevelop-HRMS/blob/d390abdc/docs/testing/permissions/normal-business-role-results.md)
 
-服务器两项任务在 `/opt/hrms-release-backups/hrms-dec03-full-api-r1` 和 `/opt/hrms-release-backups/hrms-dec03-full-web-r1` 留存结果。后台最终核对 `result.json` 的两种设置、各批失败详情与清理状态。网页核对 `web-full-remaining.exit`、完整报告或失败摘要。重复接手时可依据 `launch.json` 和 `started.json` 找到原作业。
+服务器两项任务在 `/opt/hrms-release-backups/hrms-dec03-full-api-r1` 和 `/opt/hrms-release-backups/hrms-dec03-full-web-r1` 留存结果。后台终态及已完成的生产批次回执已归档，原日志保留在服务器。启动资料仍见 `launch.json` 和 `started.json`。

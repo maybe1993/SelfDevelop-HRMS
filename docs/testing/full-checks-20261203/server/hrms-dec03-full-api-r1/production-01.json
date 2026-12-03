@@ -1,0 +1,24 @@
+{
+  "index": 1,
+  "files": [
+    "tests/test_absence_payroll.py",
+    "tests/test_absence_payroll_api.py",
+    "tests/test_annual_balance_continuity.py",
+    "tests/test_annual_balance_review.py",
+    "tests/test_annual_balances_api.py",
+    "tests/test_annual_deduction_components.py",
+    "tests/test_annual_opening_legacy_inconsistent_read.py",
+    "tests/test_annual_opening_native_api.py",
+    "tests/test_annual_opening_native_sources.py",
+    "tests/test_annual_opening_review_store.py",
+    "tests/test_annual_opening_reviews_api.py",
+    "tests/test_annual_opening_source_adapter.py"
+  ],
+  "expected": 164,
+  "passed": 164,
+  "exit": 0,
+  "status": "PASS",
+  "failed_cases": [],
+  "log_sha256": "f5be07f71f89ed24df75579f7c76c3975a487d405aeb308857dfceb21021f736",
+  "recorded_at_utc": "2026-12-03T10:48:45.393629+00:00"
+}

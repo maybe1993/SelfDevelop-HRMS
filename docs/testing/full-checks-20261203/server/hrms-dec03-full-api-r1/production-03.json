@@ -1,0 +1,18 @@
+{
+  "index": 3,
+  "files": [
+    "tests/test_annual_recovery_core.py",
+    "tests/test_annual_recovery_payroll.py",
+    "tests/test_annual_recovery_recheck.py",
+    "tests/test_annual_recovery_refund_plan.py",
+    "tests/test_annual_recovery_sources.py",
+    "tests/test_app_wiring.py"
+  ],
+  "expected": 164,
+  "passed": 164,
+  "exit": 0,
+  "status": "PASS",
+  "failed_cases": [],
+  "log_sha256": "1b9b643af254242d3e60ceaeabcf02389830b83fc866fc01726f5938d5095b81",
+  "recorded_at_utc": "2026-12-03T10:55:29.371550+00:00"
+}

@@ -1,0 +1,24 @@
+{
+  "index": 9,
+  "files": [
+    "tests/test_exempt_edit.py",
+    "tests/test_exempt_execution.py",
+    "tests/test_exempt_full_preview.py",
+    "tests/test_exempt_payroll.py",
+    "tests/test_exempt_versions.py",
+    "tests/test_expr.py",
+    "tests/test_financial_read_real_role_matrix.py",
+    "tests/test_flexible_shift_arrival.py",
+    "tests/test_flexible_shift_overtime_approval.py",
+    "tests/test_flexible_shift_workflows.py",
+    "tests/test_flow_designer_condition_fields.py",
+    "tests/test_flow_designer_draft_binding.py"
+  ],
+  "expected": 178,
+  "passed": 178,
+  "exit": 0,
+  "status": "PASS",
+  "failed_cases": [],
+  "log_sha256": "0a2caf8f0dfbc032266602934144604cb6d6ef02eb3a5f9758d6ca335ff524ac",
+  "recorded_at_utc": "2026-12-03T11:32:34.148336+00:00"
+}

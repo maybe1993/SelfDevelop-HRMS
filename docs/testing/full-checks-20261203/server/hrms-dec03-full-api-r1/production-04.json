@@ -1,0 +1,22 @@
+{
+  "index": 4,
+  "files": [
+    "tests/test_approval_admin_handling.py",
+    "tests/test_approval_business_corrections.py",
+    "tests/test_approval_canvas_runtime.py",
+    "tests/test_approval_completion.py",
+    "tests/test_approval_field_visibility.py",
+    "tests/test_approval_flow.py",
+    "tests/test_approval_multi_branch.py",
+    "tests/test_approval_publication_checks.py",
+    "tests/test_approval_routing.py",
+    "tests/test_approval_step_fields.py"
+  ],
+  "expected": 169,
+  "passed": 169,
+  "exit": 0,
+  "status": "PASS",
+  "failed_cases": [],
+  "log_sha256": "fefe03a2b5b824bf944eecd358b6b324de11380d2cad0ef46139f76e40e5527e",
+  "recorded_at_utc": "2026-12-03T11:00:21.318389+00:00"
+}

@@ -1,0 +1,29 @@
+{
+  "status": "NEEDS_REVIEW",
+  "exit": 143,
+  "revision": "5a0e40cb6678fc461285fd9e362919f6af0bde65",
+  "image": "sha256:e27de08e1175947b4e1ce512bbba8b3177b94e89a3031a32dc3e540d5fce52be",
+  "sources_rechecked": 954,
+  "extra_test_fixtures": [
+    "test_insurance_historical_requests.py",
+    "test_overtime_execution.py"
+  ],
+  "fixture_revision": "f9c9577d",
+  "modes": [
+    {
+      "mode": "development",
+      "status": "NEEDS_REVIEW",
+      "expected": 4185,
+      "files": 290,
+      "batches": 25,
+      "passed": 4179,
+      "failed_groups": [
+        10,
+        13
+      ],
+      "recorded_at_utc": "2026-12-03T10:41:17.623282+00:00"
+    }
+  ],
+  "probes_completed": false,
+  "recorded_at_utc": "2026-12-03T13:11:04.157180+00:00"
+}

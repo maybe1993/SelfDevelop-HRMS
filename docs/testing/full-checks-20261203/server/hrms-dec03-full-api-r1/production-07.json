@@ -1,0 +1,31 @@
+{
+  "index": 7,
+  "files": [
+    "tests/test_attendance_waiting_access.py",
+    "tests/test_auth_security.py",
+    "tests/test_balance_partial_history.py",
+    "tests/test_browser_punch_import_commit_boundary.py",
+    "tests/test_browser_punch_import_waiting_access.py",
+    "tests/test_business_trip_preview.py",
+    "tests/test_business_trip_times.py",
+    "tests/test_canvas_approval_rework.py",
+    "tests/test_comp_credit_flow.py",
+    "tests/test_comp_expiry_policy.py",
+    "tests/test_company_attendance_scope.py",
+    "tests/test_contract_attachments.py",
+    "tests/test_contract_directory_read_real_role.py",
+    "tests/test_contract_period_edit.py",
+    "tests/test_contract_reminder_role_actions.py",
+    "tests/test_contract_reminders.py",
+    "tests/test_contract_request_business_flow.py",
+    "tests/test_contract_staff_options.py",
+    "tests/test_contract_waiting_access.py"
+  ],
+  "expected": 170,
+  "passed": 170,
+  "exit": 0,
+  "status": "PASS",
+  "failed_cases": [],
+  "log_sha256": "87668a691284adfe412e01d70ab6b19daf0081d63618aedf0b2f84722b756f93",
+  "recorded_at_utc": "2026-12-03T11:17:10.294315+00:00"
+}
