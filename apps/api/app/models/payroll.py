@@ -153,6 +153,7 @@ class PayrollDetail(Base, TimestampMixin):
     attendance_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     absence_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     piecework_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    comprehensive_hours_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     annual_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     tax_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 

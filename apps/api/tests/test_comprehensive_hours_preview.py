@@ -1,17 +1,20 @@
 """综合工时只读预览，使用独立数据库、真实 Cookie 及正常业务入口。"""
 from datetime import date, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import delete, select
 
-from app.models.attendance import AttendanceShift, ComprehensiveHoursRule, DailyAttendance, ShiftSchedule
+from app.models.attendance import AttendanceShift, ComprehensiveHoursRule, DailyAttendance, LeaveQuota, LeaveType, PunchRecord, ShiftSchedule
+from app.models.comprehensive_hours import ComprehensiveHoursSettlement
+from app.models.payroll import SalaryItem
 from app.services.comprehensive_hours import period_window
 from app.services.employment_cutoffs import shanghai_today
 from tests.rbac_client import patch_role
 from tests.test_contract_directory_read_real_role import accounts, contract_directory_reads
 from tests.test_insurance_piecework_visibility import role_login
-from tests.test_monthly_salary_rate_segments_flow import rates_case, recalculate_attendance, lock, wage
+from tests.test_monthly_salary_rate_segments_flow import rates_case, recalculate_attendance, lock, statement, wage
 from tests.test_payroll_overtime_compensation import enable, overtime_case
 from tests.test_payroll_transactions import payroll_transactions
 
@@ -46,6 +49,7 @@ async def test_cross_month_preview_requires_real_read_and_both_scopes_and_preser
     source = {'name': uuid4().hex, 'scope_type': 'employee', 'scope_values': [eid],
               'cycle_months': 2, 'effective_month': period[0], 'standard_hours': 12}
     rule_ids, shift_ids = [], []
+    leave_key = None
 
     async def rule(**changes):
         item = ok(await case.a.post(BASE, json=source | changes), 201)
@@ -118,11 +122,52 @@ async def test_cross_month_preview_requires_real_read_and_both_scopes_and_preser
         stale = ok(await case.a.post(preview, json={'employee_id': eid, 'month': period[1]}))
         assert stale['status'] == 'needs_review' and stale['actual_minutes'] is None
         assert '重新计算' in stale['issues'][0] and await snapshot() == before
+
+        ok(await case.a.post('/api/v1/attendance/schedule/assign', json={'items': [assignment(end, work)]}))
+        ok(await case.a.post('/api/v1/attendance/calculate', json={
+            'employee_ids': [eid], 'start_date': start.isoformat(), 'end_date': end.isoformat(),
+        }))
+        leave_key = 'ch_' + uuid4().hex[:12]
+        async with case.factory() as db:
+            db.add(LeaveType(key=leave_key, name='综合工时隔离调休', special_kind='compensatory',
+                unit='hour', allow_overdraft=False, is_public_rest=False, expiry_months=0))
+            db.add(LeaveQuota(employee_id=eid, leave_type=leave_key, year=today.year, granted_days=Decimal('.375')))
+            await db.commit()
+        first_monthly = await rule(cycle_months=1, standard_hours=13, under_hours_mode='comp_offset')
+        first_body = {'employee_id': eid, 'month': period[0]}
+        plan = ok(await case.a.post(first_monthly, json=first_body))
+        assert plan['available_actions'] == ['carry', 'settle']
+        assert (plan['settlement_balance_minutes'], plan['expected_comp_debit_minutes'],
+                plan['expected_carry_out_minutes']) == (-300, 180, -120)
+        decision = {**first_body, 'action':'settle', 'source_digest':plan['source_digest'], 'reason':'合成月末确认'}
+        readonly = await role_login(case, ['attendance:read'], {})
+        confirm_url = first_monthly.replace('period-preview', 'period-confirm')
+        assert (await readonly.post(confirm_url, json=decision)).status_code == 403
+        saved = ok(await case.a.post(confirm_url, json=decision))
+        assert saved['comp_debit_minutes'] == 180 and saved['carry_out_minutes'] == -120
+        assert saved['actor_id'] == case.aid and saved['actor_name']
+        assert ok(await case.a.post(confirm_url, json=decision)) == saved
+        assert (await case.a.post(confirm_url, json={**decision, 'reason':'重复覆盖'})).status_code == 409
+        assert ok(await readonly.get(first_monthly.replace('period-preview', 'period-confirmation'), params=first_body)) == saved
+        second_monthly = await rule(cycle_months=1, standard_hours=3)
+        plan = ok(await case.a.post(second_monthly, json={'employee_id': eid, 'month': period[1]}))
+        assert (plan['difference_minutes'], plan['carry_in_minutes'], plan['settlement_balance_minutes']) == (300, -120, 180)
+        assert plan['prior_confirmation_id'] == saved['id']
+        async with case.factory() as db:
+            from app.services.comp_leave_usage import usable_at
+            kind = await db.scalar(select(LeaveType).where(LeaveType.key == leave_key))
+            assert await usable_at(db, eid, kind, today) == 0
+            quota = await db.scalar(select(LeaveQuota).where(LeaveQuota.employee_id == eid, LeaveQuota.leave_type == leave_key))
+            assert quota.granted_days == quota.used_days == Decimal('.375')
     finally:
         async with case.factory() as db:
             for model in (DailyAttendance, ShiftSchedule):
                 await db.execute(delete(model).where(model.employee_id == eid, model.shift_id.in_(shift_ids)))
             await db.execute(delete(AttendanceShift).where(AttendanceShift.id.in_(shift_ids)))
+            await db.execute(delete(ComprehensiveHoursSettlement).where(ComprehensiveHoursSettlement.rule_id.in_(rule_ids)))
+            if leave_key:
+                await db.execute(delete(LeaveQuota).where(LeaveQuota.employee_id == eid, LeaveQuota.leave_type == leave_key))
+                await db.execute(delete(LeaveType).where(LeaveType.key == leave_key))
             await db.execute(delete(ComprehensiveHoursRule).where(ComprehensiveHoursRule.id.in_(rule_ids)))
             await db.commit()
 
@@ -153,5 +198,54 @@ async def test_counts_effective_comp_minutes_and_locked_wage_without_subtracting
         assert locked['source_digest'] != trial['source_digest']
     finally:
         async with case.factory() as db:
+            await db.execute(delete(ComprehensiveHoursRule).where(ComprehensiveHoursRule.id == rule_id))
+            await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_salary_item_adopts_confirmed_minutes_only_once(rates_case):
+    case = rates_case
+    async with case.factory() as db:
+        from sqlalchemy import update
+        await db.execute(update(PunchRecord).where(PunchRecord.employee_id == case.eid,
+            PunchRecord.work_date.in_((date(2026, 11, 2), date(2026, 11, 16))),
+            PunchRecord.punch_type == 'punch_out').values(punch_minute=1080))
+        db.add(SalaryItem(scheme_id=case.schemes[0], code='CH_HOURS', name='已确认综合工时',
+            formula='comprehensive_overtime_minutes / 60 * hourly_rate', item_type='income'))
+        await db.commit()
+    await recalculate_attendance(case)
+    rule_id = ok(await case.a.post(BASE, json={
+        'name': uuid4().hex, 'scope_type': 'employee', 'scope_values': [case.eid],
+        'effective_month': '2026-11', 'standard_hours': 12, 'overtime_out_mode': 'to_salary',
+    }), 201)['id']
+    try:
+        url = f'{BASE}/{rule_id}'
+        body = {'employee_id':case.eid,'month':'2026-11'}
+        assert (await wage(case)).status_code == 200
+        trial = await statement(case)
+        assert trial['lines']['CH_HOURS']['amount'] == 0
+        initial = ok(await case.a.post(url+'/period-preview', json=body))
+        assert initial['status'] == 'ready' and initial['default_salary_month'] == '2026-11'
+        assert initial['expected_salary_minutes'] > 0
+        accepted = ok(await case.a.post(url+'/period-confirm', json={
+            **body, 'action':'settle', 'source_digest':initial['source_digest'], 'reason':'按月结清超出工时',
+        }))
+        assert accepted['salary_minutes'] == initial['expected_salary_minutes']
+        stale_lock = await lock(case)
+        assert stale_lock.status_code == 409 and stale_lock.json()['code'] == 'PAYROLL_COMPREHENSIVE_HOURS_CHANGED'
+        assert (await wage(case)).status_code == 200
+        ready = await statement(case)
+        assert ready['lines']['CH_HOURS']['amount'] > 0
+        assert ready['detail']['comprehensive_hours_basis']['salary_minutes'] == accepted['salary_minutes']
+        assert (await lock(case)).status_code == 200 and (await lock(case)).json()['idempotent']
+        locked = await statement(case)
+        lookup = ok(await case.a.get(url+'/period-confirmation', params=body))
+        assert lookup['id'] == accepted['id'] and lookup['salary_included']
+        async with case.factory() as db:
+            record = await db.get(ComprehensiveHoursSettlement, accepted['id'])
+            assert record.salary_detail_id == locked['detail']['id']
+    finally:
+        async with case.factory() as db:
+            await db.execute(delete(ComprehensiveHoursSettlement).where(ComprehensiveHoursSettlement.rule_id == rule_id))
             await db.execute(delete(ComprehensiveHoursRule).where(ComprehensiveHoursRule.id == rule_id))
             await db.commit()

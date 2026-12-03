@@ -72,6 +72,7 @@ FIELD_SPECS: dict[str, str] = {
     "holiday_ot_pay": "法定节假日加班费",
     "total_ot_pay": "加班费合计",
     "total_ot_minutes": "加班分钟合计",
+    "comprehensive_overtime_minutes": "综合工时结清转工资分钟",
     "early_leave_minutes": "早退分钟",
     "leave_minutes": "请假分钟",
     "missing_punch_days": "缺卡天数",
@@ -254,6 +255,28 @@ def piecework_item(items: list[SalaryItem]) -> SalaryItem | None:
     return item
 
 
+def comprehensive_hours_item(items: list[SalaryItem]) -> SalaryItem | None:
+    field = 'comprehensive_overtime_minutes'
+    if not any(field in item.formula for item in items):
+        return None
+    try:
+        references = {item.code: collect_references(item.formula) for item in items}
+    except ExpressionError:
+        raise PayrollRuleError('工资公式无法核对，请修正后重新试算。') from None
+    direct = [item for item in items if field in references[item.code]]
+    if not direct:
+        return None
+    if len(direct) != 1 or direct[0].item_type != 'income':
+        raise PayrollRuleError('请用一个收入薪资项目计算综合工时结清的加班费。')
+    item = direct[0]
+    affected = {item.code}
+    for _ in items:
+        affected.update(code for code, names in references.items() if names & affected)
+    if any(row.code in affected and row.code != item.code and row.item_type == 'income' for row in items):
+        raise PayrollRuleError('其他收入项目重复引用综合工时结清金额，请核对薪资公式。')
+    return item
+
+
 def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
     """校验依赖图并返回**拓扑序**。
 
@@ -268,6 +291,7 @@ def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
         validate_fields(i, codes)
 
     piecework_item(items)
+    comprehensive_hours_item(items)
 
     # Kahn 拓扑排序。依赖只包含**薪资项之间**的引用——
     # 字段是外部输入，不构成项间依赖。

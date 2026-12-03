@@ -92,10 +92,23 @@ async def quota_for_year(db, employee_id, kind, year):
     return row
 
 
+async def credit_total_minutes(db, quota_ids):
+    from collections import defaultdict
+    from sqlalchemy import func
+    from app.models.comprehensive_hours import ComprehensiveHoursSettlement as Settlement
+
+    totals = defaultdict(Decimal)
+    for model, field in ((Credit, Credit.change_minutes), (Settlement, Settlement.comp_credit_minutes)):
+        quota = model.quota_id if model is Credit else model.comp_quota_id
+        values = (await db.execute(select(quota, func.sum(field)).where(quota.in_(quota_ids)).group_by(quota))).all()
+        for quota_id, value in values:
+            totals[quota_id] += value
+    return totals
+
+
 async def sync_daily_credits(db, results, actor_id, *, actual_minutes=None):
     """重算已锁好员工及来源；由调用方将日报、额度和办理记录一起保存。"""
     from collections import defaultdict
-    from sqlalchemy import func
     from app.models.attendance import LeaveQuota
     if not results:
         return
@@ -152,8 +165,7 @@ async def sync_daily_credits(db, results, actor_id, *, actual_minutes=None):
                               overtime_basis=basis, actor_id=actor_id))
     if not records:
         return
-    previous = dict((await db.execute(select(Credit.quota_id, func.sum(Credit.change_minutes)).where(
-        Credit.quota_id.in_(affected)).group_by(Credit.quota_id))).all())
+    previous = await credit_total_minutes(db, list(affected))
     for key, quota in affected.items():
         prior_minutes = previous.get(key, Decimal(0))
         # 先合计全部精确分钟再换算，零头保留，避免每一天单独换算导致长期累积误差。

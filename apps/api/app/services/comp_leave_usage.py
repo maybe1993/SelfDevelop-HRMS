@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.models.attendance import LeaveQuota, LeaveUsage
 from app.models.comp_credit import OvertimeLeaveCredit as Credit
+from app.models.comprehensive_hours import ComprehensiveHoursSettlement
 from app.services.comp_credit import ledger_days, quota_for_year
 
 
@@ -45,10 +46,17 @@ async def lots(db, employee_id, kind, quotas):
         Credit.quota_id.in_([q.id for q in quotas.values()])).order_by(Credit.id))).all()
     usage_rows = (await db.scalars(select(LeaveUsage).where(LeaveUsage.employee_id == employee_id,
         LeaveUsage.leave_type == kind.key, LeaveUsage.state.in_(('reserved', 'used'))))).all()
-    return make_book(quotas, events, usage_rows)
+    adjustments = await settlement_adjustments(db, [employee_id])
+    return make_book(quotas, events, usage_rows, [row for row in adjustments if row.comp_type == kind.key])
 
 
-def make_book(quotas, events, usage_rows):
+async def settlement_adjustments(db, employee_ids):
+    return (await db.scalars(select(ComprehensiveHoursSettlement).where(
+        ComprehensiveHoursSettlement.employee_id.in_(employee_ids),
+        ComprehensiveHoursSettlement.comp_type.is_not(None)))).all()
+
+
+def make_book(quotas, events, usage_rows, adjustments=()):
     dates = {(row.quota_id, row.work_date): row for row in events}
     book = {}
     exact_in = defaultdict(Decimal)
@@ -58,15 +66,25 @@ def make_book(quotas, events, usage_rows):
         exact_in[year] += row.credited_minutes
         book[f'day:{qid}:{day}'] = Lot(year, day, row.expires_on, row.credited_minutes)
 
+    for adjustment in adjustments:
+        if adjustment.comp_credit_minutes > 0:
+            year = quota_years[adjustment.comp_quota_id]
+            exact_in[year] += adjustment.comp_credit_minutes
+            book[f'comprehensive:{adjustment.id}'] = Lot(year,
+                date.fromisoformat(adjustment.sources['comp_date']), adjustment.comp_expires_on,
+                Decimal(adjustment.comp_credit_minutes))
+
     managed_days = defaultdict(Decimal)
     held = defaultdict(Decimal)
-    for usage in usage_rows:
-        allocations = usage.calculation.get('comp_sources')
+    calculations = [usage.calculation for usage in usage_rows]
+    calculations.extend(row.comp_allocations for row in adjustments if row.comp_allocations)
+    for calculation in calculations:
+        allocations = calculation.get('comp_sources')
         if allocations is None:
             continue
         for key, amount in allocations.items():
             held[key] += Decimal(amount)
-        for year, days in usage.calculation['managed'].items():
+        for year, days in calculation['managed'].items():
             managed_days[int(year)] += Decimal(days)
     for year,q in quotas.items():
         historical_used = q.used_days + q.reserved_days - managed_days[year]
@@ -137,19 +155,22 @@ async def annual_views(db, rows, kinds, day):
     events = (await db.scalars(select(Credit).where(Credit.quota_id.in_(owners)).order_by(Credit.id))).all()
     uses = (await db.scalars(select(LeaveUsage).where(LeaveUsage.state.in_(('used','reserved')),
         tuple_(LeaveUsage.employee_id, LeaveUsage.leave_type).in_(pairs)))).all()
-    accounts, credit_rows, held = defaultdict(dict), defaultdict(list), defaultdict(list)
+    adjustments = await settlement_adjustments(db, {employee_id for employee_id, _ in pairs})
+    accounts, credit_rows, held, changes = defaultdict(dict), defaultdict(list), defaultdict(list), defaultdict(list)
     for q in quotas:
         accounts[owners[q.id]][q.year] = q
     for event in events:
         credit_rows[owners[event.quota_id]].append(event)
     for use in uses:
         held[use.employee_id,use.leave_type].append(use)
+    for change in adjustments:
+        changes[change.employee_id, change.comp_type].append(change)
     out = {}
     for pair in pairs:
         kind = kinds[pair[1]]
         factor = Decimal(60) if settings(kind)['balance_unit'] == 'hour' else Decimal(480)
         try:
-            book = settle_overdraft(make_book(accounts[pair], credit_rows[pair], held[pair]), day)
+            book = settle_overdraft(make_book(accounts[pair], credit_rows[pair], held[pair], changes[pair]), day)
         except LeaveUsageError:
             for row in accounts[pair].values():
                 out[row.id] = dict(on_date=day, remaining_amount=None, expired_unused_minutes=None,
@@ -168,15 +189,22 @@ async def annual_views(db, rows, kinds, day):
 
 
 async def assign(db, employee_id, kind, calc, quotas):
+    sources, managed = await allocate(db, employee_id, kind, daily_minutes(calc), quotas)
+    calc['comp_sources'] = sources
+    return managed
+
+
+async def allocate(db, employee_id, kind, by_day, quotas, *, allow_overdraft=True):
     from app.services.leave_reconciliation import require_review
     from app.services.leave_usage import LeaveUsageError
     book = await lots(db, employee_id, kind, quotas)
+    overdraft = overdraft_minutes(kind) if allow_overdraft else Decimal(0)
     charges = defaultdict(Decimal)
     sources = defaultdict(Decimal)
-    for day, requested in sorted(daily_minutes(calc).items()):
+    for day, requested in sorted(by_day.items()):
         choices = eligible(settle_overdraft(book, day), day)
         net = sum((lot.minutes for key,lot in choices), Decimal(0))
-        if requested > net + overdraft_minutes(kind):
+        if requested > net + overdraft:
             raise LeaveUsageError(f'{day} 可用调休不足，请核对已转入、已预占、到期和可透支的额度。')
         remaining = Decimal(requested)
         for key, lot in choices:
@@ -201,5 +229,5 @@ async def assign(db, employee_id, kind, calc, quotas):
             charges[year] += remaining
     for year in charges:
         await require_review(db, quotas[year])
-    calc['comp_sources'] = {key:str(value) for key,value in sources.items()}
-    return {str(year):str(ledger_days(value)) for year,value in charges.items()}
+    return ({key:str(value) for key,value in sources.items()},
+            {str(year):str(ledger_days(value)) for year,value in charges.items()})

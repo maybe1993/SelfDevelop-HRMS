@@ -44,6 +44,11 @@ async def preview(db, quota):
     managed = {'used': Decimal(0), 'reserved': Decimal(0)}
     for u in usages:
         managed[u.state] += Decimal(u.calculation.get('managed', {}).get(str(quota.year), '0'))
+    from app.services.comp_leave_usage import settlement_adjustments
+    adjustments = await settlement_adjustments(db, [quota.employee_id])
+    managed['used'] += sum((Decimal(row.comp_allocations['managed'].get(str(quota.year), '0'))
+                            for row in adjustments if row.comp_type == quota.leave_type and row.comp_allocations),
+                           Decimal(0))
     current = {'granted_days': str(quota.granted_days), 'used_days': str(quota.used_days),
                'reserved_days': str(quota.reserved_days)}
     token = digest([quota.id, current, fingerprint, str(managed['used']), str(managed['reserved']), latest.id if latest else None])

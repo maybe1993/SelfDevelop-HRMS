@@ -9,7 +9,7 @@ import json
 from datetime import date
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field, StrictInt, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -1044,17 +1044,19 @@ class ComprehensiveHoursPeriodIn(BaseModel):
     month: str = Field(pattern=COMPREHENSIVE_PERIOD_MONTH)
 
 
-@router.post("/comprehensive-hours/{rule_id}/period-preview")
-async def comprehensive_hours_period_preview(
-    rule_id: int, payload: ComprehensiveHoursPeriodIn, request: Request,
-    db: DbSession, principal: CurrentPrincipal,
-) -> dict:
-    _require_read(principal)
+class ComprehensiveHoursConfirmIn(ComprehensiveHoursPeriodIn):
+    source_digest: str = Field(pattern='^[0-9a-f]{64}$')
+    action: str = Field(pattern='^(carry|settle)$')
+    reason: str = Field(min_length=1, max_length=300)
+    salary_month: str | None = Field(default=None, pattern=COMPREHENSIVE_PERIOD_MONTH)
+
+
+async def _comprehensive_period_access(db, principal, request, rule_id, employee_id):
     from app.services.attendance_freshness import lock_sources
-    from app.services.comprehensive_hours import includes_employee, preview
+    from app.services.comprehensive_hours import includes_employee
 
     access = await employee_access(db, principal)
-    await access.employee(db, payload.employee_id)
+    await access.employee(db, employee_id)
     await lock_sources(db)
     row = await db.scalar(select(ComprehensiveHoursRule).where(ComprehensiveHoursRule.id == rule_id)
                           .with_for_update(read=True).execution_options(populate_existing=True))
@@ -1063,10 +1065,65 @@ async def comprehensive_hours_period_preview(
         raise NotFound(MESSAGE)
     await require_settings_access(db, principal, row)
     access = await employee_access(db, principal)
-    person = await access.employee(db, payload.employee_id)
+    person = await access.employee(db, employee_id)
     if includes_employee(row, person) is False:
         raise NotFound(MESSAGE)
-    return await preview(db, row, person, payload.month)
+    return row, person
+
+
+@router.post("/comprehensive-hours/{rule_id}/period-preview")
+async def comprehensive_hours_period_preview(
+    rule_id: int, payload: ComprehensiveHoursPeriodIn, request: Request,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_read(principal)
+    from app.services.comprehensive_hours_settlement import period_preview
+
+    row, person = await _comprehensive_period_access(db, principal, request, rule_id, payload.employee_id)
+    return await period_preview(db, row, person, payload.month)
+
+
+@router.get("/comprehensive-hours/{rule_id}/period-confirmation")
+async def comprehensive_hours_period_confirmation(
+    rule_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
+    employee_id: int = Query(gt=0), month: str = Query(pattern=COMPREHENSIVE_PERIOD_MONTH),
+) -> dict | None:
+    _require_read(principal)
+    from app.services.comprehensive_hours_settlement import conflict, existing, out
+
+    row, person = await _comprehensive_period_access(db, principal, request, rule_id, employee_id)
+    try:
+        confirmed = await existing(db, row.id, person.id, month)
+    except ValueError as exc:
+        raise conflict(str(exc)) from None
+    return await out(db, confirmed)
+
+
+@router.post("/comprehensive-hours/{rule_id}/period-confirm")
+async def comprehensive_hours_period_confirm(
+    rule_id: int, payload: ComprehensiveHoursConfirmIn, request: Request,
+    db: DbSession, principal: CurrentPrincipal,
+) -> dict:
+    _require_read(principal)
+    _require_write(principal)
+    from app.services.attendance_freshness import lock_employees
+    from app.services.comprehensive_hours_settlement import confirm, conflict, out
+
+    row, person = await _comprehensive_period_access(db, principal, request, rule_id, payload.employee_id)
+    [person] = await lock_employees(db, [person.id], no_key=True)
+    await current_login(request, db)
+    access = await employee_access(db, principal)
+    await access.employee(db, person.id)
+    try:
+        saved = await confirm(db, row, person, payload, principal.user_id,
+                              allow_salary_override=principal.has_permission('payroll:calculate'))
+    except ValueError as exc:
+        raise conflict(str(exc)) from None
+    await current_login(request, db, lock=True)
+    await access.employee(db, person.id)
+    result = await out(db, saved)
+    await db.commit()
+    return result
 
 
 @router.post("/comprehensive-hours", status_code=201)

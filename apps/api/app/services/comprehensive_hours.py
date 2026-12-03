@@ -194,7 +194,7 @@ async def _compensations(db, rows, result):
     return sources
 
 
-async def preview(db, rule, employee, month):
+async def preview(db, rule, employee, month, *, internal=False):
     result = _result()
     try:
         start, end = period_window(month, rule.effective_month, rule.cycle_months)
@@ -242,4 +242,6 @@ async def preview(db, rule, employee, month):
             result['standard_minutes'], result['actual_minutes'], result['paid_overtime_minutes'],
             result['comp_overtime_minutes'], sources])
         result['status'] = 'ready'
+        if internal:
+            result['_sources'] = sources
     return result
