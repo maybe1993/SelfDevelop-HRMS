@@ -1,4 +1,4 @@
-"""考勤经办发出周期摘要，员工本人回复，原锁定入口继续有效。"""
+"""考勤管理员发出周期摘要，员工本人回复，原锁定入口继续有效。"""
 from datetime import date
 from typing import Literal
 from uuid import UUID

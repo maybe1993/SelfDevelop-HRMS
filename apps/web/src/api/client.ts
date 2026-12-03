@@ -72,6 +72,7 @@ async function request<T>(
     if (token) headers['X-CSRF-Token'] = token
   }
 
+  const unconfirmedWrite = '暂时无法确认操作结果。请先刷新并查看记录，确认操作尚未完成后再试。'
   let response: Response
   try {
     response = await fetch(`${BASE}${path}`, {
@@ -83,7 +84,7 @@ async function request<T>(
     ...(options.formData || options.download ? { cache: 'no-store' as const } : {}),
     })
   } catch {
-    throw new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: '' })
+    throw new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: method === 'GET' ? '' : unconfirmedWrite })
   }
 
   if (response.status === 401 && path !== '/v1/auth/login') {
@@ -97,7 +98,8 @@ async function request<T>(
   if (!response.ok) {
     let payload: ApiErrorBody = { code: 'UNKNOWN', message: '请求失败，请稍后重试' }
     try {
-      payload = await response.json()
+      const parsed = await response.json()
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed
     } catch {
       // 非 JSON 响应（如网关 502 HTML）：给出可行动提示而非"系统异常"
       if (response.status === 502 || response.status === 503 || response.status === 504) {
@@ -118,9 +120,14 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T
-  if (options.download) return { blob: await response.blob(), contentType: response.headers.get('Content-Type') ?? '',
-    disposition: response.headers.get('Content-Disposition') ?? '' } as unknown as T
-  return (await response.json()) as T
+  try {
+    if (options.download) return { blob: await response.blob(), contentType: response.headers.get('Content-Type') ?? '',
+      disposition: response.headers.get('Content-Disposition') ?? '' } as unknown as T
+    return (await response.json()) as T
+  } catch {
+    const message = method === 'GET' ? '没有收到完整内容，请刷新后再试。' : unconfirmedWrite
+    throw new ApiError(response.status, { code: 'INCOMPLETE_RESPONSE', message })
+  }
 }
 
 export interface DownloadResponse { blob: Blob; contentType: string; disposition: string }

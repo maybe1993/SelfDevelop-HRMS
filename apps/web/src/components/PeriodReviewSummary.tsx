@@ -38,7 +38,7 @@ export function PeriodReviewSummary({ review }: { review: PeriodReview }) {
     </Typography.Text>}
     {review.response?.comment && <Typography.Paragraph>员工异议　{review.response.comment}</Typography.Paragraph>}
     {review.decision && <Typography.Paragraph>
-      {review.decision.actor_name && <>经办人 {review.decision.actor_name} · </>}
+      {review.decision.actor_name && <>操作人 {review.decision.actor_name} · </>}
       办理时间 {localDateTime.format(new Date(review.decision.at))}
       <br />办理原因　{review.decision.reason}
     </Typography.Paragraph>}

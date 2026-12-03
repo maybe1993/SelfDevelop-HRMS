@@ -36,7 +36,7 @@ it('员工查看摘要并填写异议，发送当前版本和原因', async () =
   expect(screen.queryByRole('button', { name: '确认考勤' })).not.toBeInTheDocument()
 })
 
-it('负责本部门的经办能查看到期名单并保存逐人决定', async () => {
+it('负责本部门的考勤管理员能查看到期名单并保存逐人决定', async () => {
   const row: PeriodReview = { ...published, state: 'overdue', can_respond: false, can_decide: true }
   const load = vi.spyOn(periodReviewApi, 'list').mockResolvedValue({ items: [row], total: 1 })
   const decide = vi.spyOn(periodReviewApi, 'decide').mockResolvedValue({

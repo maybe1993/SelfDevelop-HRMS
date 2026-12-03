@@ -1,4 +1,4 @@
-"""员工周期确认的摘要版本、本人回复及经办决定。"""
+"""员工周期确认的摘要版本、本人回复及办理决定。"""
 from datetime import date
 
 from sqlalchemy import CheckConstraint, Date, ForeignKey, Integer, JSON, String, UniqueConstraint

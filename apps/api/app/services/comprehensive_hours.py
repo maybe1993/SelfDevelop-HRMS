@@ -77,7 +77,7 @@ def _fixed_standard(rule, period_days, employment_days):
 
 async def _employment_window(db, rule, employee, start, end):
     if employee.hire_date is None or (employee.status == 'left' and employee.leave_date is None):
-        raise ValueError('入职日或最后工作日不完整，请联系人事经办核对。')
+        raise ValueError('员工档案缺少入职日期或最后工作日期，请联系 HR 补全后再核对工时。')
     events = (await db.scalars(select(LifecycleEvent).where(
         LifecycleEvent.employee_id == employee.id, LifecycleEvent.effective_date >= start,
         LifecycleEvent.action.in_(('transfer', 'rehire'))))).all()

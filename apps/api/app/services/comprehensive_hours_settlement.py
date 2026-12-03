@@ -166,7 +166,7 @@ async def _salary_target(db, employee_id, end, requested, *, apply):
             PayrollDetail.employee_id == employee_id, PayrollTask.period == target,
             PayrollTask.status == 'locked').limit(1))
     if locked is not None and apply:
-        raise conflict('所选工资月份已锁定，请由有权限的经办选择尚未锁定的以后月份。')
+        raise conflict('这个月的工资已锁定。请选择之后尚未锁定的工资月份，再确认结清。')
     return target, locked is not None
 
 

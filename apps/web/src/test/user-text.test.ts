@@ -45,3 +45,24 @@ it('返回英文校验结果时使用中文说明，成功业务资料不被改�
   await expect(api.post('/v1/example', {})).rejects.toMatchObject({ status: 422, message: '填写内容有误，请检查必填项、日期和数值后重试。' })
   expect(await api.get('/v1/example')).toEqual({ name: '快照公司', code: 'RAW_CODE', message: '自定义原内容' })
 })
+
+it('提交后连接中断或回执不完整时，提示先查记录再决定是否重试', async () => {
+  const fetcher = vi.fn().mockRejectedValueOnce(new TypeError('Load failed'))
+    .mockResolvedValueOnce(new Response('<html>', { status: 201 }))
+  vi.stubGlobal('fetch', fetcher)
+  for (const code of ['NETWORK_UNAVAILABLE', 'INCOMPLETE_RESPONSE']) {
+    await expect(api.post('/v1/example', {})).rejects.toMatchObject({
+      code, message: expect.stringContaining('请先刷新并查看记录'),
+    })
+  }
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+it('页面收到截断的资料或空错误回执时显示可读提示', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('{', { status: 200 }))
+    .mockResolvedValueOnce(new Response('null', { status: 429 })))
+  await expect(api.get('/v1/example')).rejects.toMatchObject({
+    status: 200, code: 'INCOMPLETE_RESPONSE', message: '没有收到完整内容，请刷新后再试。',
+  })
+  await expect(api.get('/v1/example')).rejects.toMatchObject({ status: 429, code: 'UNKNOWN' })
+})
