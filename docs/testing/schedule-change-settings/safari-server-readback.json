@@ -1,0 +1,79 @@
+{
+  "requests": [
+    {
+      "case": "approve",
+      "day": "2026-12-07",
+      "status": "approved",
+      "applied": true,
+      "reviewer_nodes": [
+        "approved"
+      ],
+      "reviewer_actions": [
+        "approve"
+      ]
+    },
+    {
+      "case": "reject",
+      "day": "2026-12-10",
+      "status": "rejected",
+      "applied": false,
+      "reviewer_nodes": [
+        "rejected"
+      ],
+      "reviewer_actions": [
+        "reject"
+      ]
+    },
+    {
+      "case": "pending",
+      "day": "2026-12-13",
+      "status": "pending",
+      "applied": false,
+      "reviewer_nodes": [
+        "pending"
+      ],
+      "reviewer_actions": []
+    },
+    {
+      "case": "locked",
+      "day": "2026-12-16",
+      "status": "pending",
+      "applied": false,
+      "reviewer_nodes": [
+        "pending"
+      ],
+      "reviewer_actions": []
+    }
+  ],
+  "schedules": [
+    {
+      "day": "2026-12-07",
+      "shift": "SC84-L",
+      "source": "approval"
+    },
+    {
+      "day": "2026-12-10",
+      "shift": "SC84-D",
+      "source": "manual"
+    },
+    {
+      "day": "2026-12-13",
+      "shift": "SC84-D",
+      "source": "manual"
+    },
+    {
+      "day": "2026-12-16",
+      "shift": "SC84-D",
+      "source": "manual"
+    },
+    {
+      "day": "2026-12-19",
+      "shift": "SC84-D",
+      "source": "manual"
+    }
+  ],
+  "lock_state": "locked",
+  "read_only_transaction": true,
+  "utc": "2026-12-03T09:48:26.663276+00:00",
+  "schema": "0084_schedule_change_approval"
+}
