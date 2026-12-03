@@ -17,9 +17,11 @@ from app.services import approval_runtime
 from app.services.attendance_freshness import lock_sources
 from app.services.employee_access import employee_access
 from app.services.payroll_inputs import period_bounds
-from app.services.schedule_changes import active_versions, checked_basis, conflict, matching_version
+from app.services.schedule_changes import (
+    active_versions, checked_basis, conflict, employee_choice_ids, employee_shift_options, matching_version,
+    require_employee_choice,
+)
 from app.services.secondment import active_in, attendance_assignment, require_attendance_dates
-from app.services.shift_definition import require_assignable
 
 
 router = APIRouter(prefix='/api/v1/attendance/schedule', tags=['attendance-schedule'])
@@ -60,19 +62,25 @@ async def own_secondment_schedule(db: DbSession, principal: CurrentPrincipal,
     schedules = (await db.execute(select(ShiftSchedule, AttendanceShift).join(AttendanceShift, AttendanceShift.id == ShiftSchedule.shift_id)
         .where(ShiftSchedule.employee_id == employee_id, ShiftSchedule.work_date.between(start, end))
         .order_by(ShiftSchedule.work_date))).all()
+    active = []
+    selected = set()
+    for row, shift in schedules:
+        if not any(loan.start_date <= row.work_date <= loan.end_date for loan in loans):
+            continue
+        version = matching_version(versions, employee_id, row.work_date)
+        if version is not None:
+            choices = employee_choice_ids(version[0]) - {shift.id}
+            if choices:
+                active.append((row, shift, choices))
+                selected.update(choices)
+    shifts = [{'id': shift.id, 'name': shift.name, 'code': shift.code,
+               'standard_minutes': shift.standard_minutes, 'crosses_midnight': shift.crosses_midnight}
+              for shift in await employee_shift_options(db, selected)]
+    available = {item['id'] for item in shifts}
     rows = [{'employee_id': employee_id, 'work_date': row.work_date, 'shift_id': shift.id,
-             'shift_name': shift.name, 'shift_code': shift.code, 'source': row.source}
-            for row, shift in schedules if any(loan.start_date <= row.work_date <= loan.end_date for loan in loans)
-            and matching_version(versions, employee_id, row.work_date) is not None]
-    shifts = []
-    if rows:
-        for shift in await db.scalars(select(AttendanceShift).where(AttendanceShift.status == 'active').order_by(AttendanceShift.code)):
-            try:
-                require_assignable([shift])
-            except ValueError:
-                continue
-            shifts.append({'id': shift.id, 'name': shift.name, 'code': shift.code,
-                           'standard_minutes': shift.standard_minutes, 'crosses_midnight': shift.crosses_midnight})
+             'shift_name': shift.name, 'shift_code': shift.code, 'source': row.source,
+             'employee_choice_shift_ids': sorted(choices & available)}
+            for row, shift, choices in active if choices & available]
     return {'rows': rows, 'shifts': shifts}
 
 
@@ -106,6 +114,11 @@ async def submit_change(payload, request, db, principal, *, own=False):
     if own:
         if loan is None:
             raise NotFound('只能为本人借调日期内的排班发起此申请。')
+        version = matching_version(await active_versions(db, payload.work_date, payload.work_date),
+                                   payload.employee_id, payload.work_date)
+        if version is None:
+            raise conflict('该日期尚未开放员工选择备选班次，请联系考勤管理员。')
+        require_employee_choice(version[0], payload.new_shift_id)
     else:
         await require_attendance_dates(db, await employee_access(db, principal), spans)
     key = f'schedule-change:{principal.user_id}:{payload.request_id}'

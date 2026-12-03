@@ -241,7 +241,7 @@ def test_overtime_only_uses_dated_paid_minutes_and_original_amount():
 @pytest.mark.asyncio
 async def test_borrowed_day_attendance_and_employee_change_use_normal_entries(change):
     s = change
-    await enable(s)
+    old_version_id = await enable(s)
     previous = (date.fromisoformat(s.day) - timedelta(days=1)).isoformat()
     loan = ok(await s.a.post(HR, json={'employee_id': s.eid, 'host_department_id': s.cd_departments[1],
         'start_date': s.day, 'end_date': s.day, 'reason': '单日借调审批演示'}), 201)
@@ -289,13 +289,35 @@ async def test_borrowed_day_attendance_and_employee_change_use_normal_entries(ch
         ok(await s.a.post(f'/api/v1/flow/templates/{s.flow}/publish', json={}))
         employee = await role_login(s, ['portal:access'], {})
         own_url = '/api/v1/my/attendance/secondment-schedule'
-        options = ok(await employee.get(own_url, params={'period': s.day[:7]}))
-        assert [row['work_date'] for row in options['rows']] == [s.day]
-        assert s.new in {row['id'] for row in options['shifts']}
         body = {key: val for key, val in manager_payload.items() if key != 'employee_id'}
         body['request_id'] = str(uuid4())
         assert (await employee.post(f'{own_url}/change-requests', json={**body, 'employee_id': s.cd_people[1]})).status_code == 422
         assert (await employee.post(f'{own_url}/change-requests', json={**body, 'work_date': previous})).status_code == 404
+        assert ok(await employee.get(own_url, params={'period': s.day[:7]})) == {'rows': [], 'shifts': []}
+        assert (await employee.post(f'{own_url}/change-requests', json=body)).status_code == 409
+
+        config_url = '/api/v1/attendance/settings/schedule-change-versions'
+        assert (await employee.get(f'{config_url}/employee-shift-options')).status_code == 403
+        assert s.new in {row['id'] for row in ok(await s.a.get(f'{config_url}/employee-shift-options'))}
+        old_version = next(row for row in ok(await s.a.get(config_url)) if row['id'] == old_version_id)
+        ok(await s.a.post(f'{config_url}/{old_version_id}/action', json={'action': 'stopped',
+            'expected_event_id': old_version['event_id'], 'reason': '明确员工备选班次'}))
+        source = ok(await s.a.get(f'{config_url}/sources/{s.source}'))['digest']
+        settings = {'source_id': s.source, 'expected_digest': source, 'employee_ids': [s.eid],
+                    'start_date': s.day, 'end_date': s.day}
+        assert (await s.a.post(config_url, json={**settings, 'employee_choice_shift_ids': [-1]})).status_code == 409
+        third = ok(await s.a.post('/api/v1/attendance/shifts', json={'code': uuid4().hex[:12], 'name': '未列入备选的班次',
+            'start_minute': 540, 'end_minute': 1080}), 201)['id']
+        s.shift_ids.append(third)
+        choice = ok(await s.a.post(config_url, json={**settings, 'employee_choice_shift_ids': [s.new]}), 201)
+        assert choice['employee_choice_shift_ids'] == [s.new]
+        active_choice = ok(await s.a.post(f"{config_url}/{choice['id']}/action", json={'action': 'enabled',
+            'expected_event_id': 0, 'reason': '启用已核对的员工备选班次'}))
+        options = ok(await employee.get(own_url, params={'period': s.day[:7]}))
+        assert [row['work_date'] for row in options['rows']] == [s.day]
+        assert options['rows'][0]['employee_choice_shift_ids'] == [s.new]
+        assert {row['id'] for row in options['shifts']} == {s.new}
+        assert (await employee.post(f'{own_url}/change-requests', json={**body, 'new_shift_id': third})).status_code == 409
         created = ok(await employee.post(f'{own_url}/change-requests', json=body), 201)
         instance_id = created['instance_id']
         assert created['status'] == 'pending'
@@ -303,6 +325,22 @@ async def test_borrowed_day_attendance_and_employee_change_use_normal_entries(ch
         assert ok(await s.a.get(schedule_url, params=params))['items'][0]['shift_id'] == s.old
         work = await pending(s, instance_id)
         assert (await employee.post(f'/api/v1/my/todo/{work}/act', json={'action': 'approve'})).status_code == 404
+        stopped = ok(await s.a.post(f"{config_url}/{choice['id']}/action", json={'action': 'stopped',
+            'expected_event_id': active_choice['event_id'], 'reason': '暂停后重新核对'}))
+        assert (await s.a.post(f'/api/v1/my/todo/{work}/act', json={'action': 'approve'})).status_code == 409
+        revised = ok(await s.a.post(config_url, json={**settings, 'employee_choice_shift_ids': [third]}), 201)
+        active_revised = ok(await s.a.post(f"{config_url}/{revised['id']}/action", json={'action': 'enabled',
+            'expected_event_id': 0, 'reason': '取消原备选班次'}))
+        rejected = await s.a.post(f'/api/v1/my/todo/{work}/act', json={'action': 'approve'})
+        assert rejected.status_code == 409 and '备选班次' in rejected.text
+        assert ok(await s.a.get(schedule_url, params=params))['items'][0]['shift_id'] == s.old
+        assert ok(await employee.get(f'/api/v1/my/requests/{instance_id}'))['status'] == 'pending'
+        ok(await s.a.post(f"{config_url}/{revised['id']}/action", json={'action': 'stopped',
+            'expected_event_id': active_revised['event_id'], 'reason': '完成变更反例检查'}))
+        ok(await s.a.post(f"{config_url}/{choice['id']}/action", json={'action': 'enabled',
+            'expected_event_id': stopped['event_id'], 'reason': '按同一清单重新启用'}))
+        second = ok(await employee.post(f'{own_url}/change-requests', json={**body, 'request_id': str(uuid4())}), 201)
+        work = await pending(s, second['instance_id'])
         assert ok(await s.a.post(f'/api/v1/my/todo/{work}/act', json={'action': 'approve'}))['status'] == 'approved'
         assert ok(await s.a.get(schedule_url, params=params))['items'][0]['shift_id'] == s.new
     finally:

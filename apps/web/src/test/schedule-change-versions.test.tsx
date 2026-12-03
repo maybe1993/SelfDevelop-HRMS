@@ -2,8 +2,10 @@ import { App } from 'antd'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
+import { scheduleApi } from '../api/schedule'
 import { AttendanceAccessProvider } from '../components/AttendanceAccess'
 import { ScheduleChangeVersionPanel } from '../components/ScheduleChangeVersionPanel'
+import { SecondmentShiftRequests } from '../components/SecondmentShiftRequests'
 import { attendanceTestWriter } from './attendanceTestRender'
 
 vi.mock('../api/client', async (original) => {
@@ -17,6 +19,10 @@ const sources = [
   { id: 5, name: '旧排班审批规则', approval_enabled: true, status: 'inactive' },
 ]
 const employees = [{ id: 7, name: '员工甲' }, { id: 8, name: '员工乙' }]
+const availableShifts = [
+  { id: 10, code: 'D', name: '白班', standard_minutes: 480, crosses_midnight: false },
+  { id: 11, code: 'N', name: '夜班', standard_minutes: 480, crosses_midnight: true },
+]
 const row = { id: 11, name: sources[0].name, version: 1, employee_ids: [7], start_date: '2027-01-04',
   end_date: '2027-01-10', state: 'preview_only', event_id: 0, history: [] }
 const approvalManager = { ...attendanceTestWriter, permissions: [...attendanceTestWriter.permissions, 'attendance:schedule_approval_manage'] }
@@ -27,7 +33,7 @@ const select = async (label: string, name: string) => {
   fireEvent.mouseDown(screen.getByLabelText(label))
   fireEvent.click(await screen.findByText(name, { selector: '.ant-select-item-option-content' }))
 }
-beforeEach(() => { vi.resetAllMocks() })
+beforeEach(() => { vi.restoreAllMocks(); vi.resetAllMocks() })
 
 it.each([
   { label: '只读账号', user: { ...approvalManager, permissions: ['attendance:read', 'attendance:schedule_approval_manage'] } },
@@ -42,7 +48,11 @@ it.each([
 it('仅从启用审批的有效规则创建方案，核对员工和日期并保留为待启用', async () => {
   const digest = 'a'.repeat(64)
   let created = false
-  vi.mocked(api.get).mockImplementation(async path => path === base ? (created ? [row] : []) : { digest })
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path === base) return created ? [{ ...row, employee_choice_shift_ids: [11] }] : []
+    if (path.endsWith('/employee-shift-options')) return availableShifts
+    return { digest }
+  })
   vi.mocked(api.post).mockImplementation(async () => { created = true })
   open()
   fireEvent.click(await screen.findByRole('button', { name: '新增排班审批方案' }))
@@ -60,17 +70,26 @@ it('仅从启用审批的有效规则创建方案，核对员工和日期并保�
   expect(await screen.findByText('结束日期不能早于开始日期', {}, { timeout: 15000 })).toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
   await select('适用员工', '员工甲')
+  await select('员工可选班次', '夜班（N）')
   fireEvent.change(screen.getByLabelText('结束日期'), { target: { value: row.end_date } })
   fireEvent.click(within(dialog).getByRole('button', { name: '保存方案' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith(base, {
-    source_id: 3, employee_ids: [7], start_date: row.start_date, end_date: row.end_date, expected_digest: digest,
+    source_id: 3, employee_ids: [7], start_date: row.start_date, end_date: row.end_date,
+    employee_choice_shift_ids: [11], expected_digest: digest,
   }))
   expect(await screen.findByText('待启用')).toBeInTheDocument()
+  expect(screen.getByText('已指定 1 个')).toBeInTheDocument()
   expect(api.post).toHaveBeenCalledTimes(1)
 })
 
 it('规则暂时读取失败，须重新核对才能提交', async () => {
-  vi.mocked(api.get).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('这条排班规则已变化')).mockResolvedValueOnce({ digest: 'b'.repeat(64) })
+  let sourceReads = 0
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path === base) return []
+    if (path.endsWith('/employee-shift-options')) return availableShifts
+    if (++sourceReads === 1) throw new Error('这条排班规则已变化')
+    return { digest: 'b'.repeat(64) }
+  })
   open()
   fireEvent.click(await screen.findByRole('button', { name: '新增排班审批方案' }))
   await select('排班规则', sources[0].name)
@@ -114,4 +133,18 @@ it('状态已被别人修改时显示原因并读取当前方案', async () => {
   fireEvent.click(screen.getByRole('button', { name: '确认操作' }))
   expect(await screen.findByText('另一位管理员刚启用了这份方案，请重新核对。')).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: '停止审批方案' })).toBeInTheDocument()
+})
+
+it('借调员工的调班弹窗只显示当天可以选择的班次', async () => {
+  vi.spyOn(scheduleApi, 'ownSecondmentSchedule').mockResolvedValue({ shifts: availableShifts, rows: [
+    { employee_id: 7, work_date: '2027-01-04', shift_id: 8, shift_code: 'O', shift_name: '原班次', source: 'manual', employee_choice_shift_ids: [10] },
+    { employee_id: 7, work_date: '2027-01-05', shift_id: 8, shift_code: 'O', shift_name: '原班次', source: 'manual', employee_choice_shift_ids: [11] },
+  ] })
+  render(<App><SecondmentShiftRequests period="2027-01" onSaved={vi.fn()} /></App>)
+  const day = await screen.findByRole('row', { name: /2027-01-04/ })
+  fireEvent.click(within(day).getByRole('button', { name: '申请调班' }))
+  await screen.findByRole('dialog')
+  fireEvent.mouseDown(screen.getByLabelText('申请班次'))
+  expect(await screen.findByText('白班（D）', { selector: '.ant-select-item-option-content' })).toBeInTheDocument()
+  expect(screen.queryByText('夜班（N）')).not.toBeInTheDocument()
 })

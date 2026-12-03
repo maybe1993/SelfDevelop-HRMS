@@ -37,6 +37,7 @@ def out(row,events):
     return dict(id=row.id,source_id=row.source_id,version=row.version,name=name if isinstance(name,str) else '待核对的排班审批版本',
         data_issue=issue,
         start_date=str(row.start_date),end_date=str(row.end_date),employee_ids=row.employee_ids if not issue else [],
+        employee_choice_shift_ids=sorted(service.employee_choice_ids(row)) if not issue else [],
         state=own[-1].action if own else 'preview_only',event_id=own[-1].id if own else 0,
         history=[dict(action=e.action,at=e.created_at.isoformat(),actor_id=e.actor_id,reason=e.reason) for e in own])
 
@@ -55,6 +56,13 @@ async def source(source_id:int,db:DbSession,principal:CurrentPrincipal):
     row=await db.get(ScheduleCompliance,source_id)
     if row is None:raise NotFound('合规规则不存在，请刷新')
     return dict(digest=digest(source_value(row)))
+
+
+@router.get('/employee-shift-options')
+async def employee_shift_options(db:DbSession,principal:CurrentPrincipal):
+    await require_plan_manager(db, principal)
+    return [{'id': shift.id, 'code': shift.code, 'name': shift.name}
+            for shift in await service.employee_shift_options(db)]
 
 
 def require_source_scope(source, people):
@@ -77,6 +85,7 @@ class CreateIn(BaseModel):
     start_date:date
     end_date:date
     employee_ids:list[StrictInt]=Field(min_length=1,max_length=2000)
+    employee_choice_shift_ids:list[StrictInt]=Field(default_factory=list)
 
 
 @router.post('',status_code=201)
@@ -95,10 +104,16 @@ async def create(payload:CreateIn,request:Request,db:DbSession,principal:Current
     if len(people) != len(ids):
         raise NotFound('员工不存在或已停用，请刷新后选择')
     require_source_scope(source, people)
+    choices = sorted(set(payload.employee_choice_shift_ids))
+    options = await service.employee_shift_options(db, choices)
+    if {shift.id for shift in options} != set(choices):
+        raise service.conflict('备选班次已停用或无法使用，请重新选择。')
     version=1+(await db.scalar(select(func.max(ScheduleChangeVersion.version)).where(
         ScheduleChangeVersion.source_id==source.id)) or 0)
     value.update(employee_ids=ids,start_date=str(payload.start_date),end_date=str(payload.end_date),
                  method='approved_replacement')
+    if choices:
+        value['employee_choice_shift_ids'] = choices
     row=ScheduleChangeVersion(source_id=source.id,version=version,start_date=payload.start_date,
         end_date=payload.end_date,employee_ids=ids,snapshot=value,digest=digest(value),created_by=principal.user_id)
     db.add(row)
@@ -141,6 +156,9 @@ async def action(version_id:int,payload:ActionIn,request:Request,db:DbSession,pr
         if len(people) != len(row.employee_ids):
             raise service.conflict('员工已停用，请重新核对适用范围。')
         require_source_scope(source, people)
+        choices = service.employee_choice_ids(row)
+        if {shift.id for shift in await service.employee_shift_options(db, choices)} != choices:
+            raise service.conflict('备选班次已停用或无法使用，请重新保存排班审批版本。')
         for other, _, members in await service.active_versions(db, row.start_date, row.end_date):
             if other.id != row.id and members.intersection(row.employee_ids):
                 raise service.conflict('同一员工和日期已有启用的排班审批版本，请先核对原版本。')
