@@ -544,8 +544,14 @@ def _instance_scope(access):
     if access.unrestricted:
         return true()
     # 只信创建申请时由服务器写入的员工快照；历史缺失身份时不猜测。
-    return FlowInstance.form_snapshot['applicant_employee_id'].as_string().in_(
+    from app.models.schedule_change import ScheduleChangeRequest
+    from sqlalchemy import and_, or_
+    own_employee = FlowInstance.form_snapshot['applicant_employee_id'].as_string().in_(
         select(cast(Employee.id, String)).where(access.predicate()))
+    affected_employee = FlowInstance.id.in_(select(ScheduleChangeRequest.instance_id)
+        .where(ScheduleChangeRequest.employee_id.in_(access.employee_ids())))
+    return or_(and_(FlowInstance.business_type == 'schedule_change', affected_employee),
+               and_(FlowInstance.business_type != 'schedule_change', own_employee))
 
 
 @router.get("/designer-options")

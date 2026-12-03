@@ -294,6 +294,10 @@ app.include_router(attendance_locks_router)
 
 from app.api.schedule_overlap import router as schedule_overlap_router
 app.include_router(schedule_overlap_router)
+from app.api.schedule_change_versions import router as schedule_change_versions_router
+from app.api.schedule_change_requests import router as schedule_change_requests_router
+app.include_router(schedule_change_versions_router)
+app.include_router(schedule_change_requests_router)
 
 from app.api.schedule_edit import router as schedule_edit_router
 app.include_router(schedule_edit_router)
