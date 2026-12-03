@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "demo_family_marked_no_restart": 111,
+  "historical_18091_bindings_disabled": 36,
+  "preexisting_disabled": 14,
+  "changed_restart_policies": 97,
+  "all_targets_were_already_stopped": true,
+  "no_historical_containers_deleted": true,
+  "active_8080_health": 200
+}

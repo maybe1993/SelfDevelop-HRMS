@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "TRAINING_COURSE_FILES",
+  "candidate": "training-files-dd2ff657-api-r1",
+  "image": "sha256:ca973a0d98073047771c22139b00becb48823e8c6ada8be468fc00f3143e7c43",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    15,
+    15
+  ],
+  "files": [
+    "test_training_learning.py",
+    "test_training_personal_exam_retry.py",
+    "test_comprehensive_hours_preview.py",
+    "test_attendance_period_review.py"
+  ],
+  "empty_database_upgrade_0091_to_0092_and_back_then_head": true,
+  "source_files": 1024,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "dd2ff657b4dfb219065d7e0d16be565de940aa86",
+  "log_sha256": "1b9dcade2d2c7cf721606e9e3861f698c156244e5229336f492ea43e9a6ce680"
+}

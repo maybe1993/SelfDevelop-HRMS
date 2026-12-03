@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "only_new_hrms_api_backend_production": true,
+  "all_5_new_services_restart_unless_stopped": true,
+  "new_api_database_redis_and_proxy_share_one_private_container_network": true,
+  "postgres_persistent_volume": "hrms-company-0091-pgdata",
+  "reachable_hrms_public_port": 8080,
+  "old_0050_services_stopped_and_autostart_disabled": true,
+  "host_reboot_performed": false
+}

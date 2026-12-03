@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "revision": "c4f58ea7ebe362ad46a1e04126b1dbf22aadd3e0",
+  "source_tree": "313f8095929e531f6c50a4ba97703e237fd8a187",
+  "source_archive_sha256": "5c16c8a0c5a2d260ac30acbe7b0ad1fcbc7820b5da261bd48fc5d554a893e166",
+  "before_and_after_files": 292,
+  "builder_image": "sha256:34fe19a715ab28f6f0cfe2530732235d6b64da2a0c3065ea96931a721866d836",
+  "dependency_lock_sha256": "967522956bb859eeb07a1f4e58910dd0d30a25fd8b8f449633fca2103bf8afd4",
+  "build_passed": true,
+  "tests": [
+    "src/test/training-learning.test.tsx",
+    "src/test/training-approval.test.tsx",
+    "src/test/user-text.test.ts",
+    "src/test/attendance-period-reviews.test.tsx"
+  ],
+  "passed": {
+    "src/test/training-approval.test.tsx": 9,
+    "src/test/training-learning.test.tsx": 5,
+    "src/test/attendance-period-reviews.test.tsx": 2,
+    "src/test/user-text.test.ts": 7
+  },
+  "exit": 0,
+  "log_sha256": "666b8d9650f962d959b1bb1c0a622b25e622d27df9d89e34bbc82b36e62928d8",
+  "failures": []
+}

@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "old_0050_database_volume_available_and_separate": true,
+  "old_0050_runtime_identity_unchanged": true,
+  "original_signing_cookie_and_rollback_configuration_retained": true,
+  "original_auth_data_verified_by_cutover": true,
+  "formal_0050_backup_sha256": "7a9fd4fabc14eb0d1d4ac9f5ee2285756b6ebbeda9c0c41f84143df1466a05b9",
+  "demo_0085_backup_sha256": "ec527b3310485267166b7e139a10a061697e7fc7483f4c1b78775fa3ec5bd540",
+  "both_backup_files_restricted_to_owner": true,
+  "local_8080_health": 200,
+  "local_18091_connection_refused": true,
+  "rollback_script_present": true,
+  "rollback_switch_executed": false
+}

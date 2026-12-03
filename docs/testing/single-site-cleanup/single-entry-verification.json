@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "single_hrms_port": 8080,
+  "secondary_18091_active_entries_closed": 2,
+  "demo_autostart_disabled": 14,
+  "protected_0085_backup_sha256": "ec527b3310485267166b7e139a10a061697e7fc7483f4c1b78775fa3ec5bd540",
+  "retained_0050_rollback": true
+}
