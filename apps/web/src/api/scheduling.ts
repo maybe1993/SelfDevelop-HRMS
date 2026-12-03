@@ -10,7 +10,7 @@ export interface ShiftWarningCheck {
   scope: string; total: number; exceeded: number; needs_review: number; truncated: boolean; reason?: string
   items: { kind: string; employee_id: number; employee_name: string; employee_no: string
     start_date: string; end_date: string; status: string; known_hours: string | null
-    threshold_hours: string | null; issues: string[]; rule_name: string; rule_version: number | null }[]
+    threshold_hours: string | null; issues: string[]; message?: string; rule_name: string; rule_version: number | null }[]
 }
 
 export interface Shift {

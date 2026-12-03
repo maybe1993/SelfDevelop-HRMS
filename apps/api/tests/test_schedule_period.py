@@ -133,5 +133,7 @@ async def test_cross_month_blocking_limit_counts_both_months(period_case):
     assert (await o.assign([0])).status_code == 200
     over = await o.assign([29])
     assert over.status_code == 409 and over.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+    # 旧夹具跨请求共用会话，按默认请求会话的异常处理回滚。
+    await o.s.db.rollback()
     row = (await o.read())[0]
     assert row['known_minutes'] == 480 and row['missing_days'] == 29

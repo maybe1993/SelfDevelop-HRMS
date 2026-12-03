@@ -75,6 +75,20 @@ async def change(contract_directory_reads):
             await db.commit()
 
 
+@pytest_asyncio.fixture
+async def schedule_request_db(change):
+    """使用正常请求会话，并在当前异步测试循环释放连接池。"""
+    from app.core import db
+    from app.main import app
+
+    previous = app.dependency_overrides.pop(db.get_session)
+    try:
+        yield change
+    finally:
+        app.dependency_overrides[db.get_session] = previous
+        await db.dispose_engine()
+
+
 async def read(s):
     result = ok(await s.writer.get(BASE, params={'employee_id':s.eid,'start_date':s.day,'end_date':s.day}))
     [row] = result['items']
@@ -291,15 +305,22 @@ async def test_submitter_history_follows_current_job_after_department_or_role_ch
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mode", ["block", "warn"])
-async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote(change, mode):
+@pytest.mark.parametrize("mode", ["block", "warn", "reduce"])
+async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote(schedule_request_db, mode):
     from app.models.schedule_week import ScheduleWeekEvent, ScheduleWeekVersion
     from app.services.schedule_week_rules import monday
 
-    s = change
+    s = schedule_request_db
+    reader, login = await s.login(is_admin=True)
+    assert login.status_code == 200
+    assert reader.cookies.get('session_id') != s.a.cookies.get('session_id')
+    confirm = ok(await s.a.post(f'/api/v1/hr/employees/{s.eid}/lifecycle', json={
+        'action': 'confirm', 'effective_date': (date.today() - timedelta(days=1)).isoformat(),
+    }))
+    assert confirm['status_after'] == 'active'
     await enable(s)
     shifts = []
-    for hours in (10, 3, 13):
+    for hours in ((8, 5, 13) if mode == "reduce" else (10, 3, 13)):
         shift = ok(await s.a.post('/api/v1/attendance/shifts', json={
             'code': uuid4().hex[:12], 'name': f'演示{hours}小时班',
             'start_minute': 480, 'end_minute': 480 + hours * 60}), 201)
@@ -315,22 +336,35 @@ async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task
             source = await db.get(ScheduleCompliance, s.source)
             source.weekly_warn_hours = 12
             await db.commit()
+        if mode == 'reduce':
+            ok(await s.writer.post(BASE+'/assign', json={'items':[{
+                'employee_id':s.eid, 'work_date':str(adjacent), 'shift_id':shifts[1]}]}))
         proof = ok(await s.a.get(f'{weekly}/sources/{s.source}'))
         version = ok(await s.a.post(weekly, json={
             'source_id':s.source, 'expected_digest':proof['digest'], 'employee_ids':[s.eid],
-            'start_date':str(start), 'end_date':str(start + timedelta(days=6)), 'limit_action':mode}), 201)
+            'start_date':str(start), 'end_date':str(start + timedelta(days=6)), 'limit_action':'warn' if mode == 'warn' else 'block'}), 201)
         weekly_id = version['id']
         ok(await s.a.post(f'{weekly}/{weekly_id}/action', json={
             'action':'enabled', 'expected_event_id':0, 'reason':'启用工时上限'}))
-        too_long = await s.writer.post(BASE+'/change-requests', json={**payload(s), 'new_shift_id':shifts[2]})
-        if mode == 'block':
+        too_long_body = {**payload(s), 'new_shift_id':shifts[2]}
+        too_long = await s.writer.post(BASE+'/change-requests', json=too_long_body)
+        if mode != 'warn':
             assert too_long.status_code == 409 and too_long.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+            async with s.factory() as db:
+                key = f"schedule-change:{s.uid}:{too_long_body['request_id']}"
+                assert await db.scalar(select(FlowInstance.id).where(FlowInstance.idempotency_key == key)) is None
         else:
             assert '超过 12.00 小时' in ok(too_long,201)['message']
         created = ok(await s.writer.post(BASE+'/change-requests', json={**payload(s), 'new_shift_id':shifts[0]}),201)
         iid = created['instance_id']
         nid = await pending(s,iid)
         assert (await read(s))['shift_id'] == s.old
+        if mode == 'reduce':
+            assert '仍超出 1 小时' in created['message']
+            approved = ok(await s.a.post(f'/api/v1/my/todo/{nid}/act', json={'action':'approve'}))
+            assert approved['status'] == 'approved' and '仍超出 1 小时' in approved['message']
+            assert (await read(s))['shift_id'] == shifts[0]
+            return
         ok(await s.writer.post(BASE+'/assign', json={'items':[{
             'employee_id':s.eid, 'work_date':str(adjacent), 'shift_id':shifts[1]}]}))
         blocked = await s.a.post(f'/api/v1/my/todo/{nid}/act', json={'action':'approve'})
@@ -340,6 +374,15 @@ async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task
             return
         assert blocked.status_code == 409 and blocked.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
         assert await pending(s,iid) == nid and (await read(s))['shift_id'] == s.old
+        separate_read = ok(await reader.get(BASE, params={
+            'employee_id': s.eid, 'start_date': s.day, 'end_date': s.day,
+        }))
+        assert separate_read['items'][0]['shift_id'] == s.old
+        async with s.factory() as db:
+            assert (await db.get(FlowInstance, iid)).status == 'pending'
+            assert (await db.get(ScheduleChangeRequest, iid)).applied is False
+            assert await db.scalar(select(FlowActionLog.id).where(
+                FlowActionLog.instance_id == iid, FlowActionLog.action == 'approve')) is None
         ok(await s.writer.delete(BASE,params={'employee_id':s.eid,'start_date':str(adjacent),'end_date':str(adjacent)}))
         assert ok(await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'approve'}))['status']=='approved'
         assert (await read(s))['shift_id'] == shifts[0]

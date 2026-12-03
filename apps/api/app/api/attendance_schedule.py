@@ -138,10 +138,11 @@ async def assign_schedule(
     await access.require_ids(db, [i.employee_id for i in payload.items])
 
     from app.services.schedule_assignments import save_assignments
+    from app.services.schedule_hours_limit import save_notice
     warnings, period_warnings = await save_assignments(db, payload.items)
     await _recheck_schedule_access(request, db, principal, [i.employee_id for i in payload.items])
     await db.commit()
-    return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else '') + ('；有周期工时预警，请查看下方核对结果' if period_warnings else ''), "weekly_warnings":warnings, "period_warnings":period_warnings}
+    return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班" + save_notice(warnings, period_warnings), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
 
 @router.post("/attendance/schedule/cycle")
@@ -185,14 +186,6 @@ async def cycle_schedule(
                 changes[(emp_id, payload.anchor_date + timedelta(days=offset))] = shift_id
     from app.services.schedule_changes import guard_direct_changes
     unchanged = await guard_direct_changes(db, changes)
-    for (emp_id, day), shift_id in changes.items():
-        if (emp_id, day) in unchanged:
-            continue
-        stmt = pg_insert(ShiftSchedule).values(employee_id=emp_id, work_date=day,
-                                              shift_id=shift_id, source="cycle")
-        await db.execute(stmt.on_conflict_do_update(
-            index_elements=["employee_id", "work_date"],
-            set_={"shift_id": stmt.excluded.shift_id, "source": "cycle", "updated_at": func.now()}))
     count = len(changes)
     from app.services.employment_cutoffs import require_schedule_dates
     try:
@@ -206,13 +199,19 @@ async def cycle_schedule(
     await check(db, changes)
     from app.services.schedule_calendar import check as check_calendar
     await check_calendar(db, changes)
-    from app.services.schedule_week import saved_warnings
-    warnings=await saved_warnings(db,changes)
-    from app.services.schedule_period import saved_warnings as period_saved_warnings
-    period_warnings=await period_saved_warnings(db,changes)
+    from app.services.schedule_hours_limit import check_proposed, save_notice
+    warnings, period_warnings = await check_proposed(db, changes)
+    for (emp_id, day), shift_id in changes.items():
+        if (emp_id, day) in unchanged:
+            continue
+        stmt = pg_insert(ShiftSchedule).values(employee_id=emp_id, work_date=day,
+                                              shift_id=shift_id, source="cycle")
+        await db.execute(stmt.on_conflict_do_update(
+            index_elements=["employee_id", "work_date"],
+            set_={"shift_id": stmt.excluded.shift_id, "source": "cycle", "updated_at": func.now()}))
     await _recheck_schedule_access(request, db, principal, payload.employee_ids)
     await db.commit()
-    return {"count": count, "message": f"循环排班完成，共生成 {count} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else '') + ('；有周期工时预警，请查看下方核对结果' if period_warnings else ''), "weekly_warnings":warnings, "period_warnings":period_warnings}
+    return {"count": count, "message": f"循环排班完成，共生成 {count} 条排班" + save_notice(warnings, period_warnings), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
 
 @router.delete("/attendance/schedule")
@@ -243,18 +242,17 @@ async def clear_schedule(
     from app.services.schedule_edit_window import check as check_edit_window
     await check_edit_window(db, [(r.employee_id, r.work_date) for r in target_rows])
     from app.services.schedule_calendar import check as check_calendar
-    await check_calendar(db, {(r.employee_id,r.work_date):None for r in target_rows})
+    changes = {(r.employee_id, r.work_date): None for r in target_rows}
+    await check_calendar(db, changes)
     from app.services.schedule_changes import guard_direct_changes
-    await guard_direct_changes(db, {(r.employee_id, r.work_date): None for r in target_rows})
+    await guard_direct_changes(db, changes)
+    from app.services.schedule_hours_limit import check_proposed, save_notice
+    warnings, period_warnings = await check_proposed(db, changes)
     result = await db.execute(delete(ShiftSchedule).where(*conds))
-    from app.services.schedule_week import saved_warnings
-    warnings=await saved_warnings(db,[(r.employee_id,r.work_date) for r in target_rows])
-    from app.services.schedule_period import saved_warnings as period_saved_warnings
-    period_warnings=await period_saved_warnings(db,[(r.employee_id,r.work_date) for r in target_rows])
     await _recheck_schedule_access(request, db, principal,
                                    [employee_id] if employee_id is not None else targets)
     await db.commit()
-    return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班" + ('；有每周工时预警，请查看下方核对结果' if warnings else '') + ('；有周期工时预警，请查看下方核对结果' if period_warnings else ''), "weekly_warnings":warnings, "period_warnings":period_warnings}
+    return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班" + save_notice(warnings, period_warnings), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
 
 # ---------- 节假日 ----------

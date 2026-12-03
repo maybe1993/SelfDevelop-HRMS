@@ -1,6 +1,6 @@
 """仅明确启用范围的周期预警。资料未知不等同于未超标，按启用版本的方式处理。"""
 from datetime import timedelta
-from app.services.schedule_hours_limit import limit_action, enforce
+from app.services.schedule_hours_limit import excess_text, limit_action
 from sqlalchemy import select
 from app.models.schedule_period import SchedulePeriodVersion,SchedulePeriodEvent
 from app.models.attendance import ShiftSchedule,AttendanceShift
@@ -80,7 +80,7 @@ async def evaluate(db,targets,*,proposed=None):
     mapping={(r.employee_id,r.work_date):r.shift_id for r in schedules}
     if proposed:
         mapping.update(proposed)
-    shifts={r.id:r for r in (await db.scalars(select(AttendanceShift).where(AttendanceShift.id.in_(set(mapping.values()))).execution_options(populate_existing=True))).all()}
+    shifts={r.id:r for r in (await db.scalars(select(AttendanceShift).where(AttendanceShift.id.in_({sid for sid in mapping.values() if sid is not None})).execution_options(populate_existing=True))).all()}
     ownership=None;ownership_error=None;result=[]
     from app.models.attendance import AttendancePeriod
     periods=(await db.scalars(select(AttendancePeriod).where(AttendancePeriod.status=='active'))).all()
@@ -126,12 +126,7 @@ async def evaluate(db,targets,*,proposed=None):
                     employee_id=eid,employee_name=emp.name if emp else '选定员工',employee_no=emp.employee_no if emp else '',
                     start_date=str(start),end_date=str(end),issues=list(dict.fromkeys(issues)),ownership_refs=refs,
                     rule_name=row.snapshot['name'] if row else '待核对的周期预警版本',rule_version=row.version if row else None,version_id=row.id if row else None,event_id=event.id if event else None)
-        item['message']=('已核对的排班净工时已超过周期预警值，请核对安排' if item['status']=='exceeded' else
+        item['message']=(f'已核对的排班净工时{excess_text(item)}，请核对安排' if item['status']=='exceeded' else
                          '本周期排班已齐，净工时未超过周期预警值' if item['status']=='ok' else '本周期排班资料尚未齐全或无法核对，暂不能确认是否超时')
         result.append(item)
     return result
-
-async def saved_warnings(db,targets,*,proposed=None):
-    rows = await evaluate(db, targets, proposed=proposed)
-    enforce(rows)
-    return [row for row in rows if row['status'] != 'ok']

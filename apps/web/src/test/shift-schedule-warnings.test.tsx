@@ -26,6 +26,11 @@ it('停用和缺资料显示待核对而非零工时已通过',()=>{
  expect(screen.getByText('班次已停用')).toBeInTheDocument()
  expect(screen.queryByText('未超标')).not.toBeInTheDocument()
 })
+it('缩短共享班次后显示仍然超出的工时', () => {
+ const warning = {...item, status:'exceeded', known_hours:'241.50', message:'已核对的排班净工时仍超出 1 小时 30 分钟，请核对安排'}
+ render(<ShiftScheduleWarnings result={{operation:'班次已保存',check:{...check,exceeded:1,items:[warning]}}} />)
+ expect(screen.getByText(/仍超出 1 小时 30 分钟/)).toBeVisible()
+})
 it('截断结果明确提示按月核对其他结果',()=>{
  render(<ShiftScheduleWarnings result={{operation:'班次已保存',check:{...check,total:101,truncated:true}}} />)
  expect(screen.getByText(/这里只展示前100项/)).toBeInTheDocument()

@@ -50,7 +50,7 @@ function ScheduleWeekVersionPanelContent({ employees, sources }: {
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="每周排班工时预警"
-      description="按周一至周日核对排班净工时，扣休息、休息班计0。超过上限时按方案提醒或禁止保存。等于上限可以保存。调班提交和最终批准时都会核对。资料不齐或跨夜归属无法核对时显示暂不能确认。版本须选择完整周、选择员工并另行启用，旧设置不自动启用。" />
+      description="按周一至周日核对排班净工时，扣休息、休息班计0。超过上限时按方案提醒或禁止保存。已有排班超限时，可分次减少能核对的工时。等于上限可以保存。调班提交和最终批准时都会核对。资料不齐或跨夜归属无法核对时显示暂不能确认。版本须选择完整周、选择员工并另行启用，旧设置不自动启用。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <AttendanceWriteButton onClick={() => setOpen(true)}>保存每周预警版本</AttendanceWriteButton>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[

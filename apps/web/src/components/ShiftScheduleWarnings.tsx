@@ -22,7 +22,7 @@ export function ShiftScheduleWarnings({ result }: { result: { operation: string;
         { title: '核对范围', render: (_, r) => `${r.kind === 'weekly' ? '完整周' : '完整周期'}：${r.start_date} 至 ${r.end_date}` },
         { title: '已核对净工时', render: (_, r) => r.known_hours == null ? '暂不能确认' : `${r.known_hours} 小时` },
         { title: '预警值', render: (_, r) => r.threshold_hours == null ? '待核对' : `${r.threshold_hours} 小时` },
-        { title: '结果', render: (_, r) => <Space direction="vertical"><Tag color={r.status === 'ok' ? 'green' : 'orange'}>{r.status === 'ok' ? '未超标' : r.status === 'exceeded' ? '超过预警值' : '暂不能确认'}</Tag>{r.issues.map((issue, i) => <span key={i}>{issue}</span>)}</Space> },
+        { title: '结果', render: (_, r) => <Space direction="vertical"><Tag color={r.status === 'ok' ? 'green' : 'orange'}>{r.status === 'ok' ? '未超标' : r.status === 'exceeded' ? '超过预警值' : '暂不能确认'}</Tag>{r.status === 'exceeded' && r.message}{r.issues.map((issue, i) => <span key={i}>{issue}</span>)}</Space> },
         { title: '规则版本', render: (_, r) => `${r.rule_name}${r.rule_version ? ` · 第${r.rule_version}版` : ''}` },
       ]} />}
   </Space>

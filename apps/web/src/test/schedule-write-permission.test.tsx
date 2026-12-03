@@ -88,11 +88,12 @@ it.each([
   expect(screen.queryByRole('button', { name: '申请调班' })).not.toBeInTheDocument()
 })
 
-it('申请调班失败可重试，成功送审后排班表仍显示原班', async () => {
+it('申请调班失败可重试，送审显示工时提醒并保留原班', async () => {
   loadScheduleChange(true)
+  const notice = '调班申请已提交。工时提醒：本周已排 13.00 小时，超过 12.00 小时的上限。'
   const send = vi.spyOn(scheduleApi, 'requestChange')
     .mockRejectedValueOnce(new Error('暂时未收到申请结果，请重试'))
-    .mockResolvedValueOnce({ instance_id: 23, status: 'pending', message: '调班申请已提交' })
+    .mockResolvedValueOnce({ instance_id: 23, status: 'pending', message: notice })
   await open(user(['attendance:read', 'attendance:write']))
   fireEvent.click(await screen.findByRole('button', { name: '申请调班' }))
   const dialog = await screen.findByRole('dialog')
@@ -110,6 +111,7 @@ it('申请调班失败可重试，成功送审后排班表仍显示原班', asyn
   expect(scheduleApi.assign).not.toHaveBeenCalled()
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(await screen.findByText('白班')).toBeInTheDocument()
+  expect(await screen.findByText(notice)).toBeVisible()
 })
 
 async function selectChoice(dialog: HTMLElement, label:string, value:string) {
