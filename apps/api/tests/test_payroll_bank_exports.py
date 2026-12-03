@@ -144,3 +144,54 @@ async def test_draft_and_invalid_accounts_do_not_generate_a_file(bank):
     result = await client.put(path(s.cd_people[0]), json=form('bad-test-value'))
     assert result.status_code == 422 and 'bad-test-value' not in result.text
     assert (await client.get(path(s.cd_people[0]))).json() == {'account': None}
+
+
+@pytest.mark.asyncio
+async def test_concurrent_replacements_and_export_match_committed_version(bank):
+    import asyncio
+
+    s = bank
+    client = await role_login(s, [READ, MANAGE, EXPORT], FULL)
+    employee, other = s.cd_people
+    original = '000000011111111'
+    init = await client.put(path(employee), json=form(original))
+    v1 = init.json()['account']['version_id']
+    assert (await client.put(path(other), json=form('000000055555555'))).status_code == 200
+    proposed = ['000000022222222', '000000033333333']
+    left, right, exported = await asyncio.gather(
+        client.put(path(employee), json=form(proposed[0], v1)),
+        client.put(path(employee), json=form(proposed[1], v1)), client.post(history(s)))
+    assert sorted([left.status_code, right.status_code]) == [200, 409]
+    winning_index = 0 if left.status_code == 200 else 1
+    accepted = (left, right)[winning_index].json()['account']
+    numbers = {v1: original, accepted['version_id']: proposed[winning_index]}
+    file_number = workbook(exported)[0][1]
+    records = (await client.get(history(s))).json()['items']
+    assert len(records) == 1
+    lines = (await client.get(history(s) + f"/{records[0]['id']}/lines")).json()['items']
+    assert numbers[lines[0]['version_id']] == file_number
+    assert file_number[-4:] == lines[0]['last_four']
+    current = (await client.get(path(employee))).json()['account']
+    assert current['version_id'] == accepted['version_id'] and current['last_four'] == proposed[winning_index][-4:]
+    async with s.factory() as db:
+        assert await db.scalar(select(func.count()).select_from(PayrollBankAccount)
+                               .where(PayrollBankAccount.employee_id == employee)) == 2
+
+
+@pytest.mark.asyncio
+async def test_missing_key_keeps_accounts_and_export_history_unchanged(bank, monkeypatch):
+    s = bank
+    client = await role_login(s, [READ, MANAGE, EXPORT], FULL)
+    employee, other = s.cd_people
+    saved = (await client.put(path(employee), json=form('000000011111111'))).json()['account']
+    assert (await client.put(path(other), json=form('000000022222222'))).status_code == 200
+    settings = get_settings()
+    original_key = settings.PAYROLL_BANK_KEY
+    monkeypatch.setattr(settings, 'PAYROLL_BANK_KEY', None)
+    assert (await client.post(history(s))).status_code == 503
+    attempt = await client.put(path(employee), json=form('000000033333333', saved['version_id']))
+    assert attempt.status_code == 503
+    assert (await client.get(history(s))).json()['items'] == []
+    monkeypatch.setattr(settings, 'PAYROLL_BANK_KEY', original_key)
+    assert (await client.get(path(employee))).json()['account']['version_id'] == saved['version_id']
+    assert workbook(await client.post(history(s)))[0][1] == '000000011111111'
