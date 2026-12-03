@@ -19,6 +19,7 @@ import SalaryProfilesPage from './pages/SalaryProfilesPage'
 import PayrollSourceDocumentsPage from './pages/PayrollSourceDocumentsPage'
 import InsurancePage from './pages/InsurancePage'
 import TrainingPage from './pages/TrainingPage'
+import PerformancePage from './pages/PerformancePage'
 import PortalPage from './pages/PortalPage'
 import RbacPage from './pages/RbacPage'
 import ApprovalHandlingPage from './pages/ApprovalHandlingPage'
@@ -130,6 +131,7 @@ export default function App() {
               <Route path="/payroll/source-documents" element={<PayrollSourceDocumentsPage user={user} />} />
               <Route path="/insurance" element={<InsurancePage user={user} />} />
               <Route path="/training" element={<TrainingPage user={user} />} />
+              <Route path="/performance" element={<PerformancePage user={user} />} />
               <Route path="/portal" element={<PortalPage user={user} />} />
               <Route path="/rbac" element={<RbacPage user={user} />} />
               <Route path="/flow/handling" element={<ApprovalHandlingPage user={user} />} />
