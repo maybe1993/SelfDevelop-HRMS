@@ -320,7 +320,9 @@ def build_precheck_report(
             continue
 
         emp_no = str(record.get(mapping.mapping.get("employee_no", ""), "")).strip()
-        if emp_no and emp_no not in known_employee_nos:
+        if not emp_no:
+            result.add_error(ImportError(idx, external_id, "employee_no", ERR_REQUIRED_FIELD_MISSING, "请填写员工工号"))
+        elif emp_no not in known_employee_nos:
             result.add_error(
                 ImportError(
                     idx, external_id, "employee_no",

@@ -143,3 +143,20 @@ async def test_size_limit_and_changed_source(workplace):
     assert (await s.hr.post(ROOT, json=meta(s, 100000))).status_code == 409
     assert (await s.hr.put(s.url+'/chunks/201', json={'rows':[record(s,0)]})).status_code == 409
     assert await stored(s) == (0, 0)
+
+
+@pytest.mark.asyncio
+async def test_small_import_counts_blank_employee_as_failed(workplace):
+    s = workplace
+    invalid = record(s, 0)['record']
+    invalid['employee_no'] = '   '
+    good = record(s, 1)['record']
+    records = [invalid, good]
+    base = '/api/v1/attendance/import'
+    preview = ok(await s.hr.post(base+'/precheck', json={'records': records}))
+    saved = ok(await s.hr.post(base+'/punches', json=dict(
+        client_batch_no='file-'+s.file_id, source_system='browser_csv', mapping_version='v1', records=records)))
+    for report in (preview, saved):
+        assert report['failed_rows'] == report['success_rows'] == 1
+        assert report['errors'][0]['field'] == 'employee_no' and report['errors'][0]['row_number'] == 1
+    assert await stored(s) == (1, 1)
