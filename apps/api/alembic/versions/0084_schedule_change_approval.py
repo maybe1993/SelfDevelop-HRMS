@@ -47,6 +47,12 @@ def downgrade():
     for table in ('schedule_change_request', 'schedule_change_event', 'schedule_change_version'):
         if connection.scalar(sa.text(f'SELECT EXISTS (SELECT 1 FROM {table})')):
             raise RuntimeError('已有排班变更资料，请保留记录并先核对回退方案。')
+    assigned = connection.scalar(sa.text(
+        "SELECT EXISTS (SELECT 1 FROM role_permission rp JOIN permission p ON p.id=rp.permission_id "
+        "WHERE p.code='attendance:schedule_approval_manage')"))
+    if assigned:
+        raise RuntimeError('已有角色获准管理排班审批方案，请先核对授权并从升级前备份恢复。')
+    connection.execute(sa.text("DELETE FROM permission WHERE code='attendance:schedule_approval_manage'"))
     op.drop_table('schedule_change_request')
     op.drop_table('schedule_change_event')
     op.drop_table('schedule_change_version')
