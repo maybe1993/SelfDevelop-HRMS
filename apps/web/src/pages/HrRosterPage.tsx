@@ -1,4 +1,5 @@
 import { PersonnelEffectsPanel } from '../components/PersonnelEffectsPanel'
+import { PersonnelAttachments } from '../components/PersonnelAttachments'
 import { directResignationNote, resignationDateNote, resignationDateText } from '../components/ResignationDateFields'
 import { useCurrentPage } from '../utils/use-current-page'
 import type { CurrentUser } from '../api/client'
@@ -43,12 +44,15 @@ const CONTRACT_TYPE_LABEL: Record<string, string> = {
 /* ---------------- 员工详情抽屉 ---------------- */
 
 function EmployeeDetailDrawer({
-  employeeId, onClose, onSaved,
-}: { employeeId: number | null; onClose: () => void; onSaved: () => void }) {
+  employeeId, identityVisible, onClose, onSaved,
+}: { employeeId: number | null; identityVisible: boolean; onClose: () => void; onSaved: () => void }) {
   const access = useRoleAccess()
   const canContact = access.canView('employee:view_contact', 'personnel')
   const canOther = access.canView('employee:view_other_sensitive', 'personnel')
   const canDates = access.canView('employee:view_dates', 'personnel')
+  const hasAttachmentPermission = access.can('employee:personnel_attachment_read')
+  const canSeeAttachments = hasAttachmentPermission && canContact && canOther && canDates && identityVisible
+  const canUploadAttachment = access.can('employee:write') && access.can('employee:personnel_attachment_upload')
   const alive = useRef(true), sequence = useRef(0)
   useEffect(() => { alive.current = true; return () => { alive.current = false; sequence.current++ } }, [])
   const [detail, setDetail] = useState<EmployeeDetail | null>(null)
@@ -184,6 +188,11 @@ function EmployeeDetailDrawer({
             </Descriptions.Item>
           </Descriptions>
 
+          {canSeeAttachments && <PersonnelAttachments key={detail.id} employeeId={detail.id}
+            allowUpload={canUploadAttachment} />}
+          {hasAttachmentPermission && !canSeeAttachments &&
+            <Text type="secondary">查看人事档案附件需能完整查看员工的证件、联系方式、个人日期及其他敏感资料。</Text>}
+
           <Descriptions title="合同" column={1} size="small" bordered>
             {detail.contracts.length === 0 && (
               <Descriptions.Item label="暂无合同">—</Descriptions.Item>
@@ -233,10 +242,12 @@ function EmployeeDetailDrawer({
 
 export default function HrRosterPage({ user }: { user?: CurrentUser | null }) {
   return <RoleAccessProvider user={user} permission="employee:write" read="employee:read"
-    writeField={{ code: 'payroll:view_amount', context: 'payroll', permissions: ['salary:write'] }}><HrRosterContent /></RoleAccessProvider>
+    writeField={{ code: 'payroll:view_amount', context: 'payroll', permissions: ['salary:write'] }}>
+    <HrRosterContent identityVisible={user?.field_visibility?.['employee:view_identity']?.personnel === 'visible'} />
+  </RoleAccessProvider>
 }
 
-function HrRosterContent() {
+function HrRosterContent({ identityVisible }: { identityVisible: boolean }) {
   const isCurrentPage = useCurrentPage()
   const access = useRoleAccess()
   const canDates = access.canView('employee:view_dates', 'personnel')
@@ -629,6 +640,7 @@ function HrRosterContent() {
       {/* 员工详情抽屉 */}
       <EmployeeDetailDrawer
         employeeId={detailId}
+        identityVisible={identityVisible}
         onClose={() => setDetailId(null)}
         onSaved={load}
       />

@@ -11,6 +11,7 @@ import { SalaryRateExplanation } from '../components/SalaryRateExplanation'
 import { SalaryAdjustmentFields, SalaryAdjustmentResult, salaryAdjustmentDetail } from '../components/SalaryAdjustmentRequest'
 import { ContractRequestFields, contractDetail } from '../components/ContractRequestFields'
 import { ContractAttachments } from '../components/ContractAttachments'
+import { PersonnelAttachments } from '../components/PersonnelAttachments'
 import { ContractRequestResult } from '../components/ContractRequestResult'
 import { useCurrentPage } from '../utils/use-current-page'
 import { SecondmentShiftRequests } from '../components/SecondmentShiftRequests'
@@ -1002,6 +1003,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
             children: (
               <Space direction="vertical" size={16} style={{ width: '100%' }}>
                 <MyPieceworkPanel />
+                {tab === 'more' && <PersonnelAttachments />}
                 <Card title="我的合同" size="small">
                   {contracts.length === 0 ? (
                     <Text type="secondary">暂无合同记录</Text>
