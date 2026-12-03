@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "revision": "fae3725c33ee696b1fe7d006ac799896afc3fbfe",
+  "builder": "sha256:29027ac7806a061e34cde5b14c9f57c2cf08909931590bfc5e223bb6b10b1d52",
+  "component_sha256": "890f4ae1d572ca356821d835e622e6acddbeb8321b6ce41b298325206c10795b",
+  "source_scope": "full tracked apps/web/src, dependency lock verified",
+  "check": "npm run typecheck",
+  "exit": 0,
+  "private_log_sha256": "b3292ca403e5fceaa71fd20945ec52b348240a8d32e4b9cd17ed50979005ebf2",
+  "checked_at_utc": "2026-12-03T12:46:53.247308+00:00"
+}

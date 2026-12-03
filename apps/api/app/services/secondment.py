@@ -8,7 +8,7 @@ from app.api.auth import ApiError
 from app.api.deps import NotFound
 from app.core.employment_dates import employment_day
 from app.models.hr import LifecycleEvent
-from app.models.payroll import PayrollDetail
+from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.secondment import EmployeeSecondment
 from app.services.payroll_attendance_periods import saved_window
 
@@ -31,8 +31,9 @@ def active_in(employee_id, first, last):
 
 
 async def ensure_payroll_open(db, employee_id, first, last):
-    details = await db.scalars(select(PayrollDetail).where(
-        PayrollDetail.employee_id == employee_id, PayrollDetail.status == 'locked'))
+    details = await db.scalars(select(PayrollDetail).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id).where(
+        PayrollDetail.employee_id == employee_id,
+        or_(PayrollDetail.status.in_(('locked', 'adjusted')), PayrollTask.status == 'locked')))
     for detail in details:
         try:
             window = saved_window(detail.period, detail.attendance_period_basis)
@@ -52,15 +53,19 @@ async def has_split_payroll(db, detail):
     return await db.scalar(active_in(detail.employee_id, window.start, window.end).limit(1)) is not None
 
 
-async def has_split_windows(db, windows):
+async def split_payroll_employees(db, windows):
     if not windows:
-        return False
+        return set()
     first = min(window.start for window in windows.values())
     last = max(window.end for window in windows.values())
     candidates = await db.scalars(select(EmployeeSecondment).where(EmployeeSecondment.employee_id.in_(windows),
         EmployeeSecondment.cancelled_at.is_(None), EmployeeSecondment.start_date <= last, EmployeeSecondment.end_date >= first))
-    return any(loan.start_date <= windows[loan.employee_id].end and loan.end_date >= windows[loan.employee_id].start
-               for loan in candidates)
+    return {loan.employee_id for loan in candidates
+            if loan.start_date <= windows[loan.employee_id].end and loan.end_date >= windows[loan.employee_id].start}
+
+
+async def has_split_windows(db, windows):
+    return bool(await split_payroll_employees(db, windows))
 
 
 def split_payroll_predicate():
