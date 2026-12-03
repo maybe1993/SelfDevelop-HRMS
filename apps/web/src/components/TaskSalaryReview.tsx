@@ -8,6 +8,7 @@ import AnnualPayExplanation, { type AnnualExplanation } from './AnnualPayExplana
 import { ErrorState } from './States'
 import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
+import { VirtualizedTable } from './VirtualizedTable'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
   payslip_issued?: boolean
   attendance_period?: SalaryAttendancePeriod | null
@@ -68,7 +69,8 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
     <Modal title={`${task.period}工资明细`} open={open} onCancel={close} footer={null} width={1100} destroyOnClose>
       <Alert type="info" message="以下是本次试算保留的明细。配置变化后请重新试算，锁定时会再次核对。" style={{ marginBottom: 12 }} />
       {notice && <Alert type={notice.type} message={notice.text} showIcon style={{ marginBottom: 12 }} />}
-      {error ? <ErrorState error={error} onRetry={() => void load(1, true)} /> : <Table rowKey="id" dataSource={rows} loading={loading}
+      {error ? <ErrorState error={error} onRetry={() => void load(1, true)} /> : <VirtualizedTable rowKey="id" dataSource={rows} loading={loading}
+        scrollLabel="工资明细滚动区" viewport={{ x: 950, y: 435 }}
         pagination={{ current: page, pageSize: 50, total, onChange: n => void load(n), showSizeChanger: false }}
         columns={[{ title: '工号', dataIndex: 'employee_no' }, { title: '员工', dataIndex: 'employee_name' },
           { title: '应发（元）', render: (_, r) => amount(r.gross_pay) }, { title: '个税（元）', render: (_, r) => amount(r.tax) },

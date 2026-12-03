@@ -7,11 +7,17 @@ import { schedulingApi, type RecordDetail, type RecordRow } from '../api/schedul
 // 页面测试核对请求、数据绑定和详情说明；AntD真实翻页另用Safari实操。
 vi.mock('antd', async () => {
  const actual = await vi.importActual<typeof import('antd')>('antd')
- return { ...actual, Table: (p: { dataSource: { id: number }[]; pagination: false | { current?: number; onChange?: (p: number) => void }; columns?: { key?: string; render?: (value: unknown, row: RecordRow) => ReactNode }[] }) => <div>
-  {p.dataSource[0] && p.columns?.find(c => c.key === 'act')?.render?.(null, p.dataSource[0] as RecordRow)}
-  <div data-testid="page-data">{p.dataSource.map(r => r.id).join(',')}</div>
-  {p.pagination && <><span>当前页{p.pagination.current ?? 1}</span><button onClick={() => p.pagination && p.pagination.onChange?.((p.pagination.current ?? 1) + 1)}>下一页</button></>}
- </div> }
+ const { forwardRef, useImperativeHandle } = await import('react')
+ type TableProps = { dataSource: { id: number }[]; pagination: false | { current?: number; onChange?: (p: number) => void }; columns?: { key?: string; render?: (value: unknown, row: RecordRow) => ReactNode }[]; virtual?: boolean }
+ const Table = forwardRef<{ scrollTo: () => void }, TableProps>((p, ref) => {
+  useImperativeHandle(ref, () => ({ scrollTo: () => {} }), [])
+  return <div data-virtualized={String(!!p.virtual)}>
+   {p.dataSource[0] && p.columns?.find(c => c.key === 'act')?.render?.(null, p.dataSource[0] as RecordRow)}
+   <div data-testid="page-data">{p.dataSource.map(r => r.id).join(',')}</div>
+   {p.pagination && <><span>当前页{p.pagination.current ?? 1}</span><button onClick={() => p.pagination && p.pagination.onChange?.((p.pagination.current ?? 1) + 1)}>下一页</button></>}
+  </div>
+ })
+ return { ...actual, Table }
 })
 const daily = (page: number, total = 201) => ({ total, items: Array.from({ length: Math.max(0, Math.min(200, total - (page - 1) * 200)) }, (_, i) => ({ id: (page - 1) * 200 + i + 1 } as RecordRow)) })
 const leave = (page: number) => ({ total: 101, items: Array.from({ length: page === 1 ? 100 : 1 }, (_, i) => ({ id: (page - 1) * 100 + i + 1 })) })
@@ -25,8 +31,12 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 it('日报第二页请求page=2并显示第201条，不再显示前200条', async () => {
- open(); await screen.findByTestId('page-data'); fireEvent.click(screen.getByText('下一页'))
+ open(); await screen.findByTestId('page-data')
+ expect(screen.getByRole('region', { name: '考勤日报滚动区' })).toHaveAttribute('tabindex', '0')
+ expect(screen.getByRole('button', { name: '详情' })).toBeInTheDocument()
+ fireEvent.click(screen.getByText('下一页'))
  await waitFor(() => expect(data()).toBe('201'))
+ expect(screen.queryByRole('region', { name: '考勤日报滚动区' })).not.toBeInTheDocument()
  expect(new URLSearchParams(vi.mocked(schedulingApi.records).mock.calls.at(-1)![0]).get('page')).toBe('2')
  expect(screen.queryByText(/当前显示前 200 条/)).not.toBeInTheDocument()
 })

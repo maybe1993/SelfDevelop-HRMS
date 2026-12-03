@@ -23,6 +23,7 @@ import {
   type SpecialRecordRow,
 } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
+import { VirtualizedTable } from '../components/VirtualizedTable'
 import { formatDuration, attendanceExceptionText } from '../utils/attendance'
 
 function selectionClock(minute: number) {
@@ -261,7 +262,7 @@ export default function AttendanceRecordsPage() {
     {
       title: '操作', key: 'act', width: 80,
       render: (_, r) => (
-        <a onClick={() => void openDetail(r.id)}>详情</a>
+        <Button type="link" size="small" onClick={() => void openDetail(r.id)}>详情</Button>
       ),
     },
   ]
@@ -353,9 +354,11 @@ export default function AttendanceRecordsPage() {
             description={<Space direction="vertical"><span>请到考勤工作台选择相应员工和日期重新计算；休息日也要排休息班。</span>{pending.items.slice(0, 5).map((p, i) => <span key={i}>{p.employee_name} · {p.work_date}：{p.message}</span>)}</Space>} />}
           {loading || loadedKey !== queryKey ? <LoadingSkeleton /> : (
             tab === 'daily' ? (
-              <Table
+              <VirtualizedTable
                 rowKey="id"
                 size="small"
+                scrollLabel="考勤日报滚动区"
+                viewport={{ x: 1320, y: 480 }}
                 columns={dailyColumns}
                 dataSource={rows}
                 pagination={{ current: page, total, pageSize: 200, showSizeChanger: false, onChange: setPage, showTotal: (t) => `共 ${t} 条` }}

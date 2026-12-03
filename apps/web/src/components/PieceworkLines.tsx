@@ -1,9 +1,12 @@
-import { Alert, Space, Table, Typography } from 'antd'
+import { Alert, Space, Typography } from 'antd'
+import { useMemo } from 'react'
 import type { PieceworkExplanation, PieceworkLine } from '../api/piecework'
+import { VirtualizedTable } from './VirtualizedTable'
 
 export function PieceworkLines({ lines }: { lines: PieceworkLine[] }) {
-  return <Table size="small" pagination={false} scroll={{ x: 760 }} rowKey="key"
-    dataSource={lines.map((line, key) => ({ ...line, key }))} columns={[
+  const rows = useMemo(() => lines.map((line, key) => ({ ...line, key })), [lines])
+  return <VirtualizedTable size="small" pagination={false} scroll={{ x: 760 }} rowKey="key"
+    scrollLabel="计件明细滚动区" viewport={{ x: 760, y: 360 }} dataSource={rows} columns={[
       { title: '计件项目', dataIndex: 'project' }, { title: '数量', dataIndex: 'quantity' },
       { title: '单位', dataIndex: 'unit' }, { title: '单价（元）', dataIndex: 'unit_price' },
       { title: '金额（元）', dataIndex: 'amount', render: v => v ?? '保存后计算' },
