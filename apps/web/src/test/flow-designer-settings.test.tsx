@@ -37,7 +37,8 @@ it('管理员从画布设置审批节点超时提醒，草稿只保存三项提�
   vi.spyOn(api, 'get').mockImplementation(async url => {
     if (url === path) return record as never
     if (url === '/v1/flow/templates') return [record] as never
-    return { users: [], roles: [], positions: [] } as never
+    if (url === '/v1/flow/designer-options') return { users: [], roles: [], positions: [] } as never
+    return [] as never
   })
   const save = vi.spyOn(api, 'put').mockResolvedValue({} as never)
   render(<FlowConfigPage user={{ user_id: 1, username: '配置', roles: ['custom'], permissions: ['flow:read', 'flow:write'] } as CurrentUser} />)
