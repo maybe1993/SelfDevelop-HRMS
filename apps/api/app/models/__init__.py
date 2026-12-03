@@ -54,7 +54,7 @@ from app.models.training import (  # noqa: F401
 )
 from app.models.training_learning import (  # noqa: F401
     TrainingCertificate, TrainingCheckIn, TrainingCourseResource,
-    TrainingLearningAssignment, TrainingLearningRecord,
+    TrainingLearningAssignment, TrainingLearningPlanPolicy, TrainingLearningRecord,
 )
 
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent  # noqa: F401

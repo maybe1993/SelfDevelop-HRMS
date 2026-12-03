@@ -46,6 +46,11 @@ async def _run():
         except Exception as exc:
             logger.warning('本次培训开课提醒暂未发完，将自动重试', extra={'error_type': type(exc).__name__})
         try:
+            from app.services.training_learning import review_due_training_certificates
+            await review_due_training_certificates(get_sessionmaker())
+        except Exception as exc:
+            logger.warning('本次培训证书暂未发完，将自动重试', extra={'error_type': type(exc).__name__})
+        try:
             from app.services.missing_punch_reminders import process_due_missing_punches
             await process_due_missing_punches(get_sessionmaker())
         except Exception as exc:

@@ -10,6 +10,27 @@ depends_on = None
 
 def upgrade():
     op.create_table(
+        'training_learning_plan_policy',
+        sa.Column('plan_id', sa.Integer(), sa.ForeignKey('training_plan.id', ondelete='CASCADE'), primary_key=True),
+        sa.Column('check_in_starts_at', sa.DateTime(timezone=True), nullable=True),
+        sa.Column('check_in_ends_at', sa.DateTime(timezone=True), nullable=True),
+        sa.Column('certificate_enabled', sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column('certificate_requires_minutes', sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column('certificate_requires_check_in', sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column('certificate_requires_exam', sa.Boolean(), nullable=False, server_default=sa.false()),
+        sa.Column('changed_by', sa.Integer(), sa.ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False),
+        sa.Column('changed_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.CheckConstraint(
+            '(check_in_starts_at IS NULL AND check_in_ends_at IS NULL) OR '
+            '(check_in_starts_at IS NOT NULL AND check_in_ends_at IS NOT NULL AND check_in_starts_at < check_in_ends_at)',
+            name='training_learning_check_in_window',
+        ),
+        sa.CheckConstraint(
+            'NOT certificate_enabled OR certificate_requires_minutes OR certificate_requires_check_in OR certificate_requires_exam',
+            name='training_learning_certificate_has_condition',
+        ),
+    )
+    op.create_table(
         'training_learning_assignment',
         sa.Column('id', sa.Integer(), primary_key=True),
         sa.Column('enrollment_id', sa.Integer(), sa.ForeignKey('training_enrollment.id', ondelete='RESTRICT'),
@@ -63,7 +84,7 @@ def upgrade():
     op.create_table(
         'training_check_in',
         sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('assignment_id', sa.Integer(), sa.ForeignKey('training_learning_assignment.id', ondelete='RESTRICT'),
+        sa.Column('enrollment_id', sa.Integer(), sa.ForeignKey('training_enrollment.id', ondelete='RESTRICT'),
                   nullable=False, unique=True),
         sa.Column('source', sa.String(16), nullable=False),
         sa.Column('attendance_on', sa.Date(), nullable=False),
@@ -75,13 +96,15 @@ def upgrade():
     op.create_table(
         'training_certificate',
         sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('assignment_id', sa.Integer(), sa.ForeignKey('training_learning_assignment.id', ondelete='RESTRICT'),
+        sa.Column('enrollment_id', sa.Integer(), sa.ForeignKey('training_enrollment.id', ondelete='RESTRICT'),
                   nullable=False, unique=True),
         sa.Column('certificate_no', sa.String(40), nullable=False, unique=True),
         sa.Column('training_title', sa.String(128), nullable=False),
         sa.Column('employee_name', sa.String(128), nullable=False),
         sa.Column('effective_minutes', sa.Integer(), nullable=False),
-        sa.Column('issued_by', sa.Integer(), sa.ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False),
+        sa.Column('triggering_user_id', sa.Integer(), sa.ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=True),
+        sa.Column('issued_from', sa.String(32), nullable=False),
+        sa.Column('issue_conditions', sa.JSON(), nullable=False),
         sa.Column('issued_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
     )
     op.create_table(
@@ -102,3 +125,4 @@ def downgrade():
     op.drop_table('training_check_in')
     op.drop_table('training_learning_record')
     op.drop_table('training_learning_assignment')
+    op.drop_table('training_learning_plan_policy')
