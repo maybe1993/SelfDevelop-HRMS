@@ -50,6 +50,37 @@ it('后续页结果变化时清空旧金额并要求重新核对', async () => {
   expect(screen.queryByText('合成人员21')).not.toBeInTheDocument()
 })
 
+it('大批工资保留每页和展开明细，并可用键盘在当前页滚动', async () => {
+  vi.mocked(api.get).mockImplementation(async path => path.includes('page=1&')
+    ? { ...result(), total: 51, items: Array.from({ length: 50 }, (_, i) => row(i + 21)) } as never
+    : { ...result(), total: 51, items: [row(71)] } as never)
+  render(page())
+  await open()
+  const region = screen.getByRole('region', { name: '工资明细滚动区' })
+  expect(screen.queryByText('合成人员70')).not.toBeInTheDocument()
+  fireEvent.click(within(region).getAllByRole('button', { name: /展开行|Expand row/ })[0])
+  expect(await screen.findByText('十一月公司垫付个人社保')).toBeInTheDocument()
+  fireEvent.click(within(region).getByRole('button', { name: /折叠行|收起行|关闭行|Collapse row/ }))
+
+  const scroller = region.querySelector<HTMLElement>('.ant-table-tbody-virtual-holder')!
+  region.focus()
+  expect(region).toHaveFocus()
+  fireEvent.keyDown(region, { key: 'End' })
+  await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0))
+  fireEvent.scroll(scroller)
+  expect(await screen.findByText('合成人员70')).toBeInTheDocument()
+  expect(screen.queryByText('合成人员21')).not.toBeInTheDocument()
+  fireEvent.keyDown(region, { key: 'Home' })
+  await waitFor(() => expect(scroller.scrollTop).toBe(0))
+  fireEvent.scroll(scroller)
+  expect(await screen.findByText('合成人员21')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByTitle('2'))
+  expect(await screen.findByText('合成人员71')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: '工资明细滚动区' })).not.toBeInTheDocument()
+  expect(api.get).toHaveBeenLastCalledWith('/v1/payroll/tasks/10/details?page=2&page_size=50')
+}, 120000)
+
 it.each([true, false])('经办只在工资金额可见时查看月内分段说明 %s', async visible => {
   vi.mocked(api.get).mockResolvedValue({ ...result(), items: [{ ...row(), attendance_period: {start_date: '2026-11-21', end_date: '2026-12-20'}, salary_rate_explanation: {
     segments: [{ start: '2026-12-01', end: '2026-12-15', monthly: '6400.00', workdays: 10 },
