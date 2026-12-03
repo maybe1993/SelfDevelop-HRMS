@@ -42,7 +42,7 @@ it('欠五小时且调休可扣三小时，管理员看到余下两小时结转�
     confirmed_at: '2026-12-03T00:00:00Z', carry_out_minutes: -120, comp_debit_minutes: 180, comp_credit_minutes: 0, salary_minutes: 0 }
   const post = vi.spyOn(api, 'post').mockResolvedValueOnce(result).mockResolvedValueOnce(saved)
   await selectPeriod(true)
-  fireEvent.mouseDown(await screen.findByLabelText('本期工时怎样处理'))
+  fireEvent.mouseDown(await screen.findByRole('combobox', { name: '本期工时怎样处理' }))
   fireEvent.click(await screen.findByText('按员工方案结清', { selector: '.ant-select-item-option-content' }))
   expect(screen.getByText(/本次扣除调休 3 小时/)).toHaveTextContent('欠 2 小时')
   const button = screen.getByRole('button', { name: '确认本期处理结果' })
