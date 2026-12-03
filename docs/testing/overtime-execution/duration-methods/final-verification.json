@@ -1,0 +1,54 @@
+{
+  "api": [
+    {
+      "application_probes": true,
+      "candidate": "overtime-methods-2ea7a104-api-r1",
+      "empty_database_upgrade_0090_to_0091_and_back_then_head": true,
+      "executed": {
+        "development": 139,
+        "production": 139
+      },
+      "exit_status": 0,
+      "source_files": 717,
+      "source_fingerprints_checked_before_and_after": true,
+      "source_manifest_sha256": "fbf6ced332f70fbec3b77a451880df3cedac5d2204ce3508d1a27fa06a6e1e87",
+      "status": "PASS",
+      "temporary_resources_cleaned": true,
+      "test_log_sha256": "fa7e4b18ceb0674bb973ddf2314467d564aee7e29bdcdf342f1c61a54c5f1a19"
+    },
+    {
+      "application_probes": true,
+      "candidate": "overtime-methods-fe95c5bb-api-r2",
+      "empty_database_upgrade_0090_to_0091_and_back_then_head": true,
+      "executed": {
+        "development": 141,
+        "production": 141
+      },
+      "exit_status": 0,
+      "source_files": 717,
+      "source_fingerprints_checked_before_and_after": true,
+      "source_manifest_sha256": "bcc73b80eda4ce437f7b72608994b3aeefd94e195556af03016ef4ae51f82344",
+      "status": "PASS",
+      "temporary_resources_cleaned": true,
+      "test_log_sha256": "62bb43c558aa10a33f16871bd2aa30e27fbdf57beefa1a273bd91672e659031e"
+    }
+  ],
+  "status_format": "OT-01 targeted verification",
+  "web": {
+    "candidate": "overtime-methods-2ea7a104-web-r1",
+    "completed_files": {
+      "src/test/attendance-records-pagination.test.tsx": 30,
+      "src/test/overtime-cap-version.test.tsx": 3,
+      "src/test/overtime-cap.test.tsx": 3,
+      "src/test/overtime-rule-management.test.tsx": 13,
+      "src/test/overtime-source.test.tsx": 2
+    },
+    "exit_status": 0,
+    "five_artifacts_equal": true,
+    "source_files": 292,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "5f0f5adfa194ce864a666031e1a8d513ee7ddaff04939819bc52a899596b860f",
+    "status": "PASS",
+    "total_tests": 51
+  }
+}

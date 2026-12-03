@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "source_revision": "0050_piecework_sources",
+  "target_revision": "0091_attendance_period_review",
+  "original_tables_preserved": 106,
+  "original_rows_checked": 662,
+  "old_fields_and_business_rows_match": true,
+  "new_empty_business_tables": 54,
+  "old_indexes_and_constraints_preserved": true,
+  "legacy_role_viewing_policies_verified": true,
+  "old_account_logins_invalidated_count": 3,
+  "original_0050_backup_independently_restored": true
+}

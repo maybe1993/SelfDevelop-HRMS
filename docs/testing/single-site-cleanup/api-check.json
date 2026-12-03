@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_revision": "281486724738fcf35129c052b934b3d84d87b248",
+  "image": "sha256:2972e64311687befebf87282c5fd2a2f10d41be51983fc3c6e213c886a43624f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    43,
+    43
+  ],
+  "files": [
+    "test_overtime_duration.py",
+    "test_overtime_calendar_limits.py",
+    "test_secondments.py",
+    "test_training_learning.py",
+    "test_punch_files.py",
+    "test_performance_period_scores.py",
+    "test_attendance_period_review.py",
+    "test_comprehensive_hours_preview.py"
+  ],
+  "source_files": 1015,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true
+}
