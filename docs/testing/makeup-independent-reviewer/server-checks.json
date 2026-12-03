@@ -1,0 +1,33 @@
+{
+  "original": {
+    "index": 13,
+    "expected": 149,
+    "passed": 144,
+    "exit": 1,
+    "failed_cases": [
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[None]",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[paused]",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[existing_card]",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[locked]",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[period_replaced]"
+    ],
+    "log_sha256": "8c5f0dd3aa99f9f9c22390d7eaeae3e43bd1971d8b842e9430686c89b06d81fa"
+  },
+  "original_rejection": "这份申请须由其他审批人批准。",
+  "recheck": {
+    "revision": "f31f260d",
+    "image": "sha256:e27de08e1175947b4e1ce512bbba8b3177b94e89a3031a32dc3e540d5fce52be",
+    "application_revision": "5a0e40cb6678fc461285fd9e362919f6af0bde65",
+    "base_files_checked": 954,
+    "test": "test_makeup_completion.py",
+    "test_sha256": "4a549a9b78cb2a6c91cec0c2330ad91fb7f03b67ce6d27be6a574b9327cf0350",
+    "passed": [
+      13,
+      13
+    ],
+    "exit": 0,
+    "status": "PASS",
+    "failed_cases": [],
+    "log_sha256": "08ecd8c8e2286fcf7120782d74c3cbb1c779f84dab0d9a414ac8ccbb7b7ab1b6"
+  }
+}
