@@ -1,0 +1,10 @@
+{
+  "status": "PREPARATION_ERROR",
+  "candidate": "schedule-hours-13202f2a-api-r3",
+  "image": "sha256:586682dd038073abe98bb5706f2f095510dad5ad9bfec6a62b552eeca59b21be",
+  "source_revision": "13202f2a7527dcc1f6ad94ef6f2130a2969fc573",
+  "reason": "Two test files joined into one selector before pytest",
+  "tests_executed": 0,
+  "runner_exit": 1,
+  "log_sha256": "42d37186ee68a8812fab64dd12e38f6f1c4d4d342c4be387c020d3eb1a245858"
+}

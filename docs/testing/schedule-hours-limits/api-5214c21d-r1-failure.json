@@ -1,0 +1,30 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "SCHEDULE_WEEK_AND_PERIOD_HOURS",
+  "candidate": "schedule-hours-5214c21d-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_schedule_week.py::test_week_limit_rejects_whole_batch_cycle_and_longer_shared_shift"
+    ],
+    [
+      "FAILED",
+      "tests/test_schedule_period.py::test_cross_month_blocking_limit_counts_both_months"
+    ],
+    [
+      "FAILED",
+      "tests/test_schedule_change_approval.py::test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "3",
+      "failed"
+    ],
+    [
+      "57",
+      "passed"
+    ]
+  ],
+  "log_sha256": "bcd060a749f1833cab50378f48afef2983444cfea36b46fb7beff6e7339e8596"
+}

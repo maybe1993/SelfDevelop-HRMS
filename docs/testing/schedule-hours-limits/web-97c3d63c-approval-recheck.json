@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "candidate": "schedule-hours-97c3d63c-web-recheck",
+  "source_revision": "48f774a6ac3b9076ebcd4736f2970059ffeeb757",
+  "supplemental_test_revision": "97c3d63c3bc0c58b28cb9fb2cef083efc7c95cff",
+  "builder_image": "sha256:41557912fe66d8eea61ba8e72e8a8d3efc039452e141b57e4d156bf7b0257358",
+  "runtime_image": "sha256:80136d664050aaa30049e2a63ee7972c748034a0c44c7f1e3dca902616b1ef7a",
+  "source_manifest_sha256": "4f14b0c88312cb6b89c565db6cc4a6ac0d5efe2a0339bf3703cfa065849c4b6c",
+  "source_files": 973,
+  "source_fingerprints_checked_after": true,
+  "supplemental_test_file": "apps/web/src/test/approval-task-fields.test.tsx",
+  "supplemental_test_sha256": "cb009b802dc4024bbd0fdf8ddc2dafc7a6fedfb8307142ac354bd80504530d03",
+  "mounted_readonly": true,
+  "modified_application_files": 0,
+  "passed": 7,
+  "unhandled_errors": 0,
+  "runner_exit": 0,
+  "log_sha256": "b165f93048a30bd125a388374da7d3ec70b46160dd51fe64297100845af3efd0"
+}
