@@ -33,7 +33,7 @@ const { Text } = Typography
 
 /* ---------------- Tab 1：排班计划 ---------------- */
 
-function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite: boolean }) {
+function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () => void; canWrite: boolean; canRecalculate: boolean }) {
   const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<ScheduleItem[]>([])
   const [warningRefresh, setWarningRefresh] = useState(0)
@@ -52,13 +52,17 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
   const writable = useRef(canWrite)
   writable.current = canWrite
   const clearConfirm = useRef<ReturnType<typeof Modal.confirm> | null>(null)
+  const recalculateConfirm = useRef<ReturnType<typeof Modal.confirm> | null>(null)
+  const recalculateAllowed = useRef(canRecalculate)
+  recalculateAllowed.current = canRecalculate
   useEffect(() => {
     if (!canWrite) {
       setAssignOpen(false); setCycleOpen(false); setChangeRow(null)
       assignForm.resetFields(); cycleForm.resetFields(); clearConfirm.current?.destroy()
     }
   }, [canWrite, assignForm, cycleForm])
-  useEffect(() => () => { clearConfirm.current?.destroy() }, [])
+  useEffect(() => { if (!canRecalculate) recalculateConfirm.current?.destroy() }, [canRecalculate])
+  useEffect(() => () => { clearConfirm.current?.destroy(); recalculateConfirm.current?.destroy() }, [])
 
   const load = useCallback(async () => {
     const sequence = ++loadSequence.current
@@ -162,6 +166,28 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
   const empName = (id: number) =>
     employees.find((e) => e.id === id)?.name ?? `#${id}`
 
+  const recalculateDay = (row: ScheduleItem) => {
+    if (!recalculateAllowed.current) return
+    recalculateConfirm.current?.destroy()
+    recalculateConfirm.current = Modal.confirm({
+      title: '重算当天考勤？',
+      content: `${row.employee_name ?? empName(row.employee_id)} · ${row.work_date}`,
+      okText: '开始重算', cancelText: '取消',
+      onOk: async () => {
+        if (!isCurrentPage() || !recalculateAllowed.current) return
+        try {
+          const result = await schedulingApi.recalculate({ employee_ids: [row.employee_id],
+            start_date: row.work_date, end_date: row.work_date })
+          if (!isCurrentPage()) return
+          toast.success(result.message)
+          await load()
+        } catch (e) {
+          if (isCurrentPage()) toast.error(e instanceof Error ? e.message : '暂时无法重算当天考勤。')
+        }
+      },
+    })
+  }
+
   const columns: ColumnsType<ScheduleItem> = [
     { title: '日期', dataIndex: 'work_date', width: 110 },
     {
@@ -190,6 +216,10 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
         ? <Button size="small" onClick={() => setChangeRow(row)}>申请调班</Button>
         : null,
     })
+  }
+  if (canRecalculate) {
+    columns.push({ title: '考勤', key: 'attendance', width: 100,
+      render: (_, row) => <Button size="small" onClick={() => recalculateDay(row)}>重算当天</Button> })
   }
 
   if (loading && rows.length === 0) return <LoadingSkeleton />
@@ -1107,6 +1137,7 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
 export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
   const canCreateLeave = canAccess(user, 'leave:write')
   const canManageAttendance = canAccess(user, 'attendance:write')
+  const canRecalculate = canAccess(user, 'attendance:calculate')
   const [reloadKey, setReloadKey] = useState(0)
   const bump = () => setReloadKey((k) => k + 1)
 
@@ -1120,7 +1151,8 @@ export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
         <Tabs
           defaultActiveKey="schedule"
           items={[
-            { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} canWrite={canManageAttendance} /> },
+            { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} canWrite={canManageAttendance}
+              canRecalculate={canRecalculate} /> },
             { key: 'holidays', label: '节假日调休', children: <HolidayTab canWrite={canManageAttendance} /> },
             { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canCreate={canCreateLeave} canReadProof={canAccess(user, 'attendance:leave_proof_read')} /> },
             { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} canWrite={canManageAttendance} /> },
