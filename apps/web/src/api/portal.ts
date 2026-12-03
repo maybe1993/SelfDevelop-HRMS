@@ -7,6 +7,20 @@ import type { CoveragePart, CoverageLine } from './insurance'
 
 import { api } from './client'
 
+export interface CalendarInterval {
+  start_date: string
+  end_date: string
+  start_minute: number
+  end_minute: number
+}
+
+export interface MyCalendarRecords {
+  period: string
+  punches: { work_date: string; punch_minute: number; punch_type: string }[]
+  leave: CalendarInterval[]
+  overtime: CalendarInterval[]
+}
+
 export interface MyAttendanceSummary {
   schedule?: { work_date: string; shift_id: number; shift_name: string }[]
   locked_periods?: { start_date: string; end_date: string }[]
@@ -199,6 +213,8 @@ export const portalApi = {
     '/v1/my/personnel-options' + (department ? `?department_id=${department}` : ''),
   ),
   makeupHints: () => api.get<MakeupHints>('/v1/my/makeup-hints'),
+  attendanceCalendar: (period: string) =>
+    api.get<MyCalendarRecords>(`/v1/my/attendance/calendar?period=${period}`),
   attendanceSummary: (period: string) =>
     api.get<MyAttendanceSummary>(`/v1/my/attendance/summary?period=${period}`),
 

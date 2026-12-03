@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+from calendar import monthrange
 import json
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4, uuid5, NAMESPACE_URL
@@ -158,19 +159,43 @@ async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Emplo
 
 # ---------- 我的考勤 ----------
 
+def _attendance_month(period: str) -> tuple[date, date]:
+    try:
+        year, month = map(int, period.split('-'))
+        return date(year, month, 1), date(year, month, monthrange(year, month)[1])
+    except ValueError:
+        raise ApiError('INVALID_PERIOD', '请选择有效的考勤月份。', status=422) from None
+
+
+@router.get('/attendance/calendar')
+async def my_attendance_calendar(db: DbSession, principal: CurrentPrincipal,
+                                 period: str = Query(pattern=r'^\d{4}-\d{2}$')) -> dict:
+    from app.models.attendance import AttendanceSpecial, LeaveRecord
+
+    employee = await _require_employee(db, principal)
+    start, end = _attendance_month(period)
+    punches = await db.execute(select(PunchRecord.work_date, PunchRecord.punch_type, PunchRecord.punch_minute)
+        .where(PunchRecord.employee_id == employee.id, PunchRecord.work_date.between(start, end),
+               PunchRecord.effective()).order_by(PunchRecord.work_date, PunchRecord.punch_minute, PunchRecord.id))
+
+    async def approved_intervals(model, *extra):
+        rows = await db.execute(select(model.start_date, model.end_date, model.start_minute, model.end_minute)
+            .where(model.employee_id == employee.id, model.status == 'approved', model.start_date <= end,
+                   model.end_date >= start, *extra).order_by(model.start_date, model.start_minute, model.id))
+        return [dict(row) for row in rows.mappings()]
+
+    return {'period': period, 'punches': [dict(row) for row in punches.mappings()],
+            'leave': await approved_intervals(LeaveRecord),
+            'overtime': await approved_intervals(AttendanceSpecial, AttendanceSpecial.special_type == 'overtime')}
+
+
 @router.get("/attendance/summary", response_model=dict)
 async def my_attendance_summary(
     db: DbSession, principal: CurrentPrincipal,
     period: str = Query(pattern=r"^\d{4}-\d{2}$"),
 ) -> dict:
     emp = await _require_employee(db, principal)
-    year, month = int(period[:4]), int(period[5:7])
-    if month == 12:
-        nxt = date(year + 1, 1, 1)
-    else:
-        nxt = date(year, month + 1, 1)
-    start = date(year, month, 1)
-    end = date.fromordinal(nxt.toordinal() - 1)
+    start, end = _attendance_month(period)
 
     rows = (await db.execute(
         select(DailyAttendance).where(

@@ -28,6 +28,7 @@ import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
  * - 申请表单极简：类型+标题+说明，提交后状态一目了然
  * - 审批待办出现在首页顶部，员工同时可能是审批人
  */
+import { MyAttendanceCalendar } from '../components/MyAttendanceCalendar'
 import { MyAttendanceLockNotice } from '../components/MyAttendanceLockNotice'
 import MyPieceworkPanel from '../components/MyPieceworkPanel'
 import { PieceworkExplanationView } from '../components/PieceworkLines'
@@ -305,7 +306,9 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
     }))
   }, [])
 
+  const loadSequence = useRef(0)
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current
     setLoading(true)
     setError(null)
     try {
@@ -317,6 +320,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
         portalApi.training(),
         portalApi.trainingCatalog(),
       ])
+      if (sequence !== loadSequence.current) return
       setAtt({ ...a, days: a.days.map(attendanceDisplay) })
       setTodos(td)
       setPayslips(ps)
@@ -324,14 +328,15 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
       setTraining(tr)
       setCatalog(cat as TrainingCatalogItem[])
     } catch (e) {
-      setError(e)
+      if (sequence === loadSequence.current) setError(e)
     } finally {
-      setLoading(false)
+      if (sequence === loadSequence.current) setLoading(false)
     }
   }, [period])
 
   useEffect(() => {
     void load()
+    return () => { loadSequence.current++ }
   }, [load])
 
   // W14 反馈⑩：加载已报名计划的考试状态（次数用完/无试卷 → 按钮置灰）
@@ -781,7 +786,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                   extra={
                     <DatePicker
                       picker="month"
-                      defaultValue={dayjs()}
+                      value={dayjs(period + '-01')}
                       allowClear={false}
                       onChange={(d) => d && setPeriod(d.format('YYYY-MM'))}
                     />
@@ -835,7 +840,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                 extra={
                   <DatePicker
                     picker="month"
-                    defaultValue={dayjs()}
+                    value={dayjs(period + '-01')}
                     allowClear={false}
                     onChange={(d) => d && setPeriod(d.format('YYYY-MM'))}
                   />
@@ -844,11 +849,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                 {tab === 'attendance' && <MyAttendancePeriodReviews />}
                 <Button style={{ marginBottom: 12 }} onClick={() => setReviewPayrollMonth(true)}>按工资月份查看考勤</Button>
                 {reviewPayrollMonth && tab === 'attendance' && <PayrollAttendanceReview own initialMonth={period} close={() => setReviewPayrollMonth(false)} />}
-                {att?.period === period && att.schedule && <Card title="我的排班" size="small" style={{ marginBottom: 12 }}>
-                  <Table rowKey="work_date" size="small" dataSource={att.schedule} pagination={false}
-                    columns={[{ title: '排班日期', dataIndex: 'work_date' }, { title: '已生效班次', dataIndex: 'shift_name' }]}
-                    locale={{ emptyText: '本月还没有已生效的排班' }} />
-                </Card>}
+                {tab === 'attendance' && att?.period === period && <MyAttendanceCalendar key={period} attendance={att} />}
                 {tab === 'attendance' && att?.period === period && <SecondmentShiftRequests period={period}
                   onSaved={() => { void reloadRequests() }} />}
                 <Table rowKey="work_date" size="small" columns={attColumns}

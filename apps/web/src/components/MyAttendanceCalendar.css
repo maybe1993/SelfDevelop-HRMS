@@ -1,0 +1,5 @@
+.my-attendance-calendar { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.my-attendance-calendar th, .my-attendance-calendar td { border: 1px solid #d9d9d9; padding: 6px; text-align: left; vertical-align: top; }
+.my-attendance-calendar th { background: #f5f7fa; }
+.my-attendance-calendar td { height: 4.5rem; overflow-wrap: anywhere; }
+.my-attendance-calendar time { display: block; font-weight: 600; }
