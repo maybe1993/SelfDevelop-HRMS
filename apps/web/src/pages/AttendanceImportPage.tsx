@@ -118,7 +118,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
       toast.error('一份文件最多可导入 20 万条打卡记录，请拆成几份文件。')
       return
     }
-    const hash = result.rows.length > 5000 ? sha256(await file.arrayBuffer()) : ''
+    const hash = result.rows.length > 5000 ? sha256(new Uint8Array(await file.arrayBuffer())) : ''
     if (!active.current || sequence !== opening.current) return
     setFileHash(hash)
     setLargeId('')
