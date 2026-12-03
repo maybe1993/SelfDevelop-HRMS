@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "revision": "d1a12de1f0ea9928d438896e62e725508e4c2f8c",
+  "builder": "sha256:29027ac7806a061e34cde5b14c9f57c2cf08909931590bfc5e223bb6b10b1d52",
+  "source_files_verified": 277,
+  "dependency_lock_verified": true,
+  "typecheck_completed": true,
+  "passing_test_files": {
+    "src/test/schedule-write-permission.test.tsx": 27,
+    "src/test/schedule-change-versions.test.tsx": 8
+  },
+  "tests_passed": 35,
+  "tests_failed": 0,
+  "cases_not_completed": [],
+  "runner_limits": {
+    "container_cpus": 1.5,
+    "container_memory_mib": 1536,
+    "vitest_workers": 1,
+    "test_timeout_ms": 120000,
+    "hook_timeout_ms": 120000,
+    "dom_wait_timeout_ms": 60000
+  },
+  "runner_overrides_sha256": {
+    "review.vitest.config.ts": "861099a0e37f3f8e070646e1bf09ee155ecd518aea76ecb68044cb5617432cdf",
+    "review.testing.setup.ts": "f95704b6f1f530ce747270019c47dea31f300dc9f5a134711594800bc9f1e393"
+  },
+  "exit": 0,
+  "private_log_sha256": "eb52c1caa19d1ba884ffcd0fa3a3377acb289341cc8d2d21c5e5da031fee840a",
+  "checked_at_utc": "2026-12-03T13:50:44.830385+00:00"
+}
