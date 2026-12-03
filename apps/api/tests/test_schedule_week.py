@@ -33,10 +33,10 @@ async def week(expanded):
   r=await s.client.post('/api/v1/attendance/shifts',json=dict(code=s.prefix+code,name='隔离周班',shift_kind=kind,start_minute=start,end_minute=end,break_start_minute=720 if kind=='fixed' else None,break_end_minute=780 if kind=='fixed' else None));assert r.status_code in (200,201),r.text
   return r.json()['id']
  sid=await shift();rest=await shift('rest','rest',0,0)
- async def save(hours=48):
+ async def save(hours=48, **options):
   r=await s.client.post('/api/v1/attendance/settings/compliances',json=dict(name='隔离每周预警',weekly_warn_hours=hours,scope_type='employee',scope_values=[eid]));assert r.status_code==201,r.text
   src=r.json()['id'];d=(await s.client.get(f'{BASE}/sources/{src}')).json()['digest']
-  r=await s.client.post(BASE,json=dict(source_id=src,expected_digest=d,start_date='2026-11-09',end_date='2026-11-15',employee_ids=[eid]));assert r.status_code==201,r.text
+  r=await s.client.post(BASE,json=dict(source_id=src,expected_digest=d,start_date='2026-11-09',end_date='2026-11-15',employee_ids=[eid],**options));assert r.status_code==201,r.text
   return r.json(),src
  async def act(v,action='enabled'):
   return await s.client.post(f"{BASE}/{v['id']}/action",json=dict(action=action,expected_event_id=v['event_id'],reason='隔离明确启停周预警'))
@@ -103,3 +103,20 @@ async def test_crossnight_requires_enabled_ownership_and_counts_schedule_day(wee
  plan=await day_policies.save(o.s.db,plan_id=None,value=p,start=date(2026,11,9),end=date(2026,11,15),actor=1)
  await day_policies.action(o.s.db,version_id=plan.id,kind='enabled',checksum=plan.digest,expected=0,actor=1);await o.s.db.commit()
  row=(await o.read())[0];assert row['status']=='ok' and row['known_minutes']==480 and row['ownership_refs'][0]['date']=='2026-11-15'
+
+@pytest.mark.asyncio
+async def test_week_limit_rejects_whole_batch_cycle_and_longer_shared_shift(week):
+    o = week
+    version, _ = await o.save(8, limit_action='block')
+    assert (await o.act(version)).json()['limit_action'] == 'block'
+    assert (await o.assign([(9,o.sid)])).status_code == 200
+    rejected = await o.assign([(10,o.sid),(11,o.rest)])
+    assert rejected.status_code == 409 and rejected.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+    assert (await o.read())[0]['known_minutes'] == 480
+    result = await o.s.client.post('/api/v1/attendance/schedule/cycle', json={
+        'employee_ids':[o.eid], 'anchor_date':'2026-11-10','end_date':'2026-11-12','pattern':[o.sid]})
+    assert result.status_code == 409
+    longer = await o.s.client.put(f'/api/v1/attendance/shifts/{o.sid}', json={
+        'code':o.s.prefix+'day', 'name':'延长班次', 'start_minute':540,'end_minute':1080})
+    assert longer.status_code == 409
+    assert (await o.read())[0]['known_minutes'] == 480

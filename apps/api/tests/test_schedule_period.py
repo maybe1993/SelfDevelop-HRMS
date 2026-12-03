@@ -123,3 +123,15 @@ async def test_crossnight_end_of_period_requires_explicit_schedule_day_plan(peri
  plan=await day_policies.save(o.s.db,plan_id=None,value=dict(day_policy_rules.DEFAULTS,scenario='schedule',method='schedule_day',scope_type='employee',scope_values=[o.eid],name='隔离周期排班归属'),start=START,end=END,actor=1)
  await day_policies.action(o.s.db,version_id=plan.id,kind='enabled',checksum=plan.digest,expected=0,actor=1);await o.s.db.commit()
  row=(await o.read())[0];assert row['status']=='ok' and row['known_minutes']==14400 and row['ownership_refs'][0]['date']==str(END)
+
+@pytest.mark.asyncio
+async def test_cross_month_blocking_limit_counts_both_months(period_case):
+    o = period_case
+    r, _ = await o.save(8, patch={'limit_action':'block'})
+    version = (await o.act(r.json())).json()
+    assert version['limit_action'] == 'block'
+    assert (await o.assign([0])).status_code == 200
+    over = await o.assign([29])
+    assert over.status_code == 409 and over.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+    row = (await o.read())[0]
+    assert row['known_minutes'] == 480 and row['missing_days'] == 29

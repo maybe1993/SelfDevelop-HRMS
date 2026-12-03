@@ -1,5 +1,6 @@
 """排班合规中另行保存并启用修改周期预警版本。"""
 from datetime import date
+from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select,func
@@ -32,6 +33,7 @@ def out(row,events):
     name=row.snapshot.get('name') if isinstance(row.snapshot,dict) else None
     return dict(id=row.id,source_id=row.source_id,version=row.version,name=name if isinstance(name,str) else '待核对的周期预警版本',
         period_name=row.snapshot.get('period_name') if isinstance(row.snapshot,dict) else None,
+        limit_action=row.snapshot.get("limit_action", "warn") if isinstance(row.snapshot,dict) else None,
         data_issue=issue,period_warn_hours=row.snapshot.get('period_warn_hours') if isinstance(row.snapshot,dict) else None,
         start_date=str(row.start_date),end_date=str(row.end_date),employee_ids=row.employee_ids if not issue else [],
         state=own[-1].action if own else 'preview_only',event_id=own[-1].id if own else 0,
@@ -65,6 +67,7 @@ async def period_source(period_id:int,db:DbSession,principal:CurrentPrincipal):
     return dict(digest=digest(basis))
 
 class CreateIn(BaseModel):
+    limit_action: Literal["warn", "block"] = "warn"
     source_id:StrictInt=Field(gt=0)
     period_id:StrictInt=Field(gt=0)
     expected_period_digest:str=Field(pattern='^[a-f0-9]{64}$')
@@ -103,7 +106,7 @@ async def create(payload:CreateIn,request:Request,db:DbSession,principal:Current
         except (ValueError,TypeError,KeyError) as exc:raise NotFound(f'{employee.name}：{exc}')
     version=1+(await db.scalar(select(func.max(SchedulePeriodVersion.version)).where(
         SchedulePeriodVersion.source_id==source.id)) or 0)
-    value.update(employee_ids=ids,start_date=str(payload.start_date),end_date=str(payload.end_date),
+    value.update(limit_action=payload.limit_action,employee_ids=ids,start_date=str(payload.start_date),end_date=str(payload.end_date),
                  method='schedule_day')
     row=SchedulePeriodVersion(source_id=source.id,version=version,start_date=payload.start_date,
         end_date=payload.end_date,employee_ids=ids,snapshot=value,digest=digest(value),created_by=principal.user_id)

@@ -1,5 +1,6 @@
 """排班合规中另行保存并启用修改每周预警版本。"""
 from datetime import date
+from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, StrictInt
 from sqlalchemy import select,func
@@ -30,6 +31,7 @@ def out(row,events):
         issue='排班每周预警的启停记录无法核对，请联系管理员'
     name=row.snapshot.get('name') if isinstance(row.snapshot,dict) else None
     return dict(id=row.id,source_id=row.source_id,version=row.version,name=name if isinstance(name,str) else '待核对的每周预警版本',
+        limit_action=row.snapshot.get("limit_action", "warn") if isinstance(row.snapshot,dict) else None,
         data_issue=issue,weekly_warn_hours=row.snapshot.get('weekly_warn_hours') if isinstance(row.snapshot,dict) else None,
         start_date=str(row.start_date),end_date=str(row.end_date),employee_ids=row.employee_ids if not issue else [],
         state=own[-1].action if own else 'preview_only',event_id=own[-1].id if own else 0,
@@ -53,6 +55,7 @@ async def source(source_id:int,db:DbSession,principal:CurrentPrincipal):
 
 
 class CreateIn(BaseModel):
+    limit_action: Literal["warn", "block"] = "warn"
     source_id:StrictInt=Field(gt=0)
     expected_digest:str=Field(pattern='^[a-f0-9]{64}$')
     start_date:date
@@ -80,7 +83,7 @@ async def create(payload:CreateIn,request:Request,db:DbSession,principal:Current
     if found!=set(ids):raise NotFound('员工不存在或已停用，请刷新后选择')
     version=1+(await db.scalar(select(func.max(ScheduleWeekVersion.version)).where(
         ScheduleWeekVersion.source_id==source.id)) or 0)
-    value.update(employee_ids=ids,start_date=str(payload.start_date),end_date=str(payload.end_date),
+    value.update(limit_action=payload.limit_action,employee_ids=ids,start_date=str(payload.start_date),end_date=str(payload.end_date),
                  method='schedule_day',week_start='monday')
     row=ScheduleWeekVersion(source_id=source.id,version=version,start_date=payload.start_date,
         end_date=payload.end_date,employee_ids=ids,snapshot=value,digest=digest(value),created_by=principal.user_id)

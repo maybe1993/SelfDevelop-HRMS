@@ -7,6 +7,7 @@ import { ErrorState } from './States'
 
 type Row = {
   period_name?: string
+  limit_action?: 'warn' | 'block'
   data_issue?: string | null
   period_warn_hours: string | null
   id: number; name: string; version: number; employee_ids: number[]; start_date: string; end_date: string
@@ -52,20 +53,24 @@ function SchedulePeriodVersionPanelContent({ employees, sources, periods }: {
   }
   return <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
     <Alert type="info" showIcon message="周期排班工时预警"
-      description="按一个完整考勤周期核对排班净工时，扣休息、休息班计0。超过预警值只提醒，仍可保存；等于预警值不提醒。资料不齐或跨夜归属无法核对时显示暂不能确认。版本须选择完整考勤周期、选择员工并另行启用，跨月也读取整个周期；周期或适用范围变化后提示待核对，须另存版本。旧设置不自动启用。" />
+      description="按一个完整考勤周期核对排班净工时，扣休息、休息班计0。超过上限时按方案提醒或禁止保存。等于上限可以保存。调班提交和最终批准时都会核对。资料不齐或跨夜归属无法核对时显示暂不能确认。版本须选择完整考勤周期、选择员工并另行启用，跨月也读取整个周期；周期或适用范围变化后提示待核对，须另存版本。旧设置不自动启用。" />
     {error ? <ErrorState error={error} onRetry={() => void load()} /> : null}
     <AttendanceWriteButton onClick={() => setOpen(true)}>保存周期预警版本</AttendanceWriteButton>
     <Table<Row> rowKey="id" dataSource={rows} size="small" columns={[
       { title: '规则与版本', render: (_, r) => `${r.name} · 第${r.version}版` },
       { title: '考勤周期', dataIndex: 'period_name' },
       { title: '周期预警值', render: (_, r) => r.period_warn_hours != null ? `${r.period_warn_hours} 小时` : '待核对' },
+      { title: '超过上限时', render: (_, r) => r.limit_action === 'block' ? '禁止保存' : '只提醒' },
       { title: '排班日期', render: (_, r) => `${r.start_date} 至 ${r.end_date}` },
       { title: '员工', render: (_, r) => r.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '状态', render: (_, r) => <Space direction="vertical"><Tag>{r.data_issue ? '资料待核对' : r.state === 'enabled' ? '已启用' : r.state === 'stopped' ? '已停止' : '尚未启用'}</Tag>{r.data_issue && <span>{r.data_issue}</span>}</Space> },
       { title: '操作', render: (_, r) => <AttendanceWriteButton disabled={!!r.data_issue} onClick={() => { setReason(''); setTarget({ row: r, action: r.state === 'enabled' ? 'stopped' : 'enabled' }) }}>{r.state === 'enabled' ? '停止预警' : '启用预警'}</AttendanceWriteButton> },
     ]} expandable={{ expandedRowRender: r => <Space direction="vertical">{r.history.map((e, i) => <span key={i}>{e.action === 'enabled' ? '启用' : '停止'} · {e.at} · 操作账号 #{e.actor_id} · {e.reason}</span>)}</Space> }} />
     <AttendanceWriteModal title="保存周期排班工时预警版本" open={open} onCancel={() => setOpen(false)} onOk={() => void save()} confirmLoading={busy} okText="保存版本" cancelText="返回">
-      <Form form={form} layout="vertical">
+      <Form form={form} layout="vertical" initialValues={{ limit_action: 'warn' }}>
+        <Form.Item name="limit_action" label="超过上限时" rules={[{ required: true }]}>
+          <Select options={[{ value: 'warn', label: '只提醒，允许保存' }, { value: 'block', label: '禁止保存' }]} />
+        </Form.Item>
         <Form.Item name="source_id" label="合规规则" rules={[{ required: true }]}><Select options={sources.filter(s => s.period_warn_hours != null && s.period_warn_hours > 0).map(s => ({ value: s.id, label: s.name }))} /></Form.Item>
         <Form.Item name="period_id" label="考勤周期" rules={[{ required: true }]}><Select options={periods.filter(p => p.status === 'active').map(p => ({ value: p.id, label: p.name }))} /></Form.Item>
         <Form.Item name="employee_ids" label="员工" rules={[{ required: true }]}><Select mode="multiple" optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} /></Form.Item>

@@ -288,3 +288,56 @@ async def test_submitter_history_follows_current_job_after_department_or_role_ch
     assert (await employee.get(f'{path}/{iid}')).status_code==404
     async with s.factory() as db:
         assert (await db.get(FlowInstance,iid)).status=='pending'
+
+
+@pytest.mark.asyncio
+async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote(change):
+    from app.models.schedule_week import ScheduleWeekEvent, ScheduleWeekVersion
+    from app.services.schedule_week_rules import monday
+
+    s = change
+    await enable(s)
+    shifts = []
+    for hours in (10, 3, 13):
+        shift = ok(await s.a.post('/api/v1/attendance/shifts', json={
+            'code': uuid4().hex[:12], 'name': f'演示{hours}小时班',
+            'start_minute': 480, 'end_minute': 480 + hours * 60}), 201)
+        shifts.append(shift['id'])
+    s.shift_ids.extend(shifts)
+    day = date.fromisoformat(s.day)
+    start = monday(day)
+    adjacent = start if start != day else start + timedelta(days=1)
+    weekly = '/api/v1/attendance/settings/weekly-warning-versions'
+    weekly_id = None
+    try:
+        async with s.factory() as db:
+            source = await db.get(ScheduleCompliance, s.source)
+            source.weekly_warn_hours = 12
+            await db.commit()
+        proof = ok(await s.a.get(f'{weekly}/sources/{s.source}'))
+        version = ok(await s.a.post(weekly, json={
+            'source_id':s.source, 'expected_digest':proof['digest'], 'employee_ids':[s.eid],
+            'start_date':str(start), 'end_date':str(start + timedelta(days=6)), 'limit_action':'block'}), 201)
+        weekly_id = version['id']
+        ok(await s.a.post(f'{weekly}/{weekly_id}/action', json={
+            'action':'enabled', 'expected_event_id':0, 'reason':'启用工时上限'}))
+        too_long = await s.writer.post(BASE+'/change-requests', json={**payload(s), 'new_shift_id':shifts[2]})
+        assert too_long.status_code == 409 and too_long.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+        created = ok(await s.writer.post(BASE+'/change-requests', json={**payload(s), 'new_shift_id':shifts[0]}),201)
+        iid = created['instance_id']
+        nid = await pending(s,iid)
+        assert (await read(s))['shift_id'] == s.old
+        ok(await s.writer.post(BASE+'/assign', json={'items':[{
+            'employee_id':s.eid, 'work_date':str(adjacent), 'shift_id':shifts[1]}]}))
+        blocked = await s.a.post(f'/api/v1/my/todo/{nid}/act', json={'action':'approve'})
+        assert blocked.status_code == 409 and blocked.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+        assert await pending(s,iid) == nid and (await read(s))['shift_id'] == s.old
+        ok(await s.writer.delete(BASE,params={'employee_id':s.eid,'start_date':str(adjacent),'end_date':str(adjacent)}))
+        assert ok(await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'approve'}))['status']=='approved'
+        assert (await read(s))['shift_id'] == shifts[0]
+    finally:
+        if weekly_id:
+            async with s.factory() as db:
+                await db.execute(delete(ScheduleWeekEvent).where(ScheduleWeekEvent.version_id == weekly_id))
+                await db.execute(delete(ScheduleWeekVersion).where(ScheduleWeekVersion.id == weekly_id))
+                await db.commit()

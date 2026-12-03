@@ -226,7 +226,8 @@ async def _create_or_replace_shift(
         from app.services.attendance_locks import protect_shift
         await protect_shift(db, replace_id)
         from app.services.schedule_edit_window import affects_attendance, check_shift as check_edit_window
-        if affects_attendance(row, payload):
+        check_hours = affects_attendance(row, payload)
+        if check_hours:
             await check_edit_window(db, replace_id)
     row.name = payload.name
     row.start_minute = payload.start_minute
@@ -252,6 +253,9 @@ async def _create_or_replace_shift(
         await check_shift(db, replace_id)
         from app.services.schedule_calendar import check_shift as check_calendar
         await check_calendar(db, replace_id)
+        if check_hours:
+            from app.services.shift_schedule_warnings import enforce_shift_limits
+            await enforce_shift_limits(db, replace_id)
     await _recheck_shift_write(request, db, principal)
     warning_check = None
     if replace_id is not None:
@@ -313,9 +317,13 @@ async def delete_shift(
     if row.status != "disabled":
         from app.services.schedule_edit_window import check_shift as check_edit_window
         await check_edit_window(db, shift_id)
+    changed = row.status != "disabled"
     row.status = "disabled"
     from app.services.schedule_calendar import check_shift as check_calendar
     await check_calendar(db, shift_id)
+    if changed:
+        from app.services.shift_schedule_warnings import enforce_shift_limits
+        await enforce_shift_limits(db, shift_id)
     await _recheck_shift_write(request, db, principal)
     from app.services.shift_schedule_warnings import check
     warning_check = await check(db, principal, shift_id)
@@ -353,6 +361,8 @@ async def enable_shift(
     from app.services.schedule_edit_window import check_shift as check_edit_window
     await check_edit_window(db, shift_id)
     row.status = "active"
+    from app.services.shift_schedule_warnings import enforce_shift_limits
+    await enforce_shift_limits(db, shift_id)
     from app.services.schedule_calendar import check_shift as check_calendar
     await check_calendar(db, shift_id)
     await _recheck_shift_write(request, db, principal)

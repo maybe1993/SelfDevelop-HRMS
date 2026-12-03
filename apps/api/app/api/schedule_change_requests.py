@@ -52,6 +52,10 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
                                                  payload.expected_shift_id, payload.new_shift_id)
     from app.services.attendance_locks import protect
     await protect(db, [payload.employee_id], payload.work_date, payload.work_date, neighbors=True)
+    proposed = {(payload.employee_id, payload.work_date): payload.new_shift_id}
+    from app.services import schedule_week, schedule_period
+    warnings = await schedule_week.saved_warnings(db, proposed, proposed=proposed)
+    warnings += await schedule_period.saved_warnings(db, proposed, proposed=proposed)
     template = await db.scalar(select(FlowTemplateVersion).join(FlowTemplate,
         FlowTemplate.current_version_id == FlowTemplateVersion.id).where(FlowTemplate.business_type == 'schedule_change',
         FlowTemplate.status == 'published', FlowTemplateVersion.published.is_(True)))
@@ -82,4 +86,7 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
             comment=log.get('comment'), form_snapshot={}, created_at=datetime.now(timezone.utc)))
     await _recheck_schedule_access(request, db, principal, [target.id])
     await db.commit()
-    return {'instance_id':inst.id, 'status':inst.status, 'message':'已提交调班申请。批准前，员工仍按原班次出勤。'}
+    message = '已提交调班申请。批准前，员工仍按原班次出勤。'
+    if warnings:
+        message += '工时提醒：' + '；'.join(row['message'] for row in warnings)
+    return {'instance_id':inst.id, 'status':inst.status, 'message':message}

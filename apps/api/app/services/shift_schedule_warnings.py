@@ -31,3 +31,19 @@ async def check(db, principal, shift_id):
     for kind,service in [('weekly',schedule_week),('period',schedule_period)]:
         items.extend(dict(row,kind=kind) for row in await service.evaluate(db,targets))
     return pack(items)
+
+
+async def enforce_shift_limits(db, shift_id):
+    """共享班次可能影响其他部门。核对全部受影响排班，只返回通用提示。"""
+    from app.services.schedule_hours_limit import enforce
+    await db.flush()
+    for service in (schedule_week, schedule_period):
+        versions = [row for row, _ in await service.candidates(db)
+                    if not isinstance(row.snapshot, dict) or row.snapshot.get('limit_action', 'warn') != 'warn']
+        if not versions:
+            continue
+        targets = (await db.execute(select(ShiftSchedule.employee_id, ShiftSchedule.work_date).where(
+            ShiftSchedule.shift_id == shift_id,
+            ShiftSchedule.work_date.between(min(v.start_date for v in versions), max(v.end_date for v in versions)),
+        ))).all()
+        enforce(await service.evaluate(db, targets), shared_shift=True)
