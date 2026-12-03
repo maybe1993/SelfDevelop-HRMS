@@ -136,7 +136,7 @@ async def test_counts_effective_comp_minutes_and_locked_wage_without_subtracting
     assert (await wage(case)).status_code == 200
     rule_id = ok(await case.a.post(BASE, json={
         'name': uuid4().hex, 'scope_type': 'employee', 'scope_values': [case.eid],
-        'effective_month': '2026-11', 'cycle_months': 1, 'standard_hours': 100,
+        'effective_month': '2026-11', 'cycle_months': 1, 'standard_hours': 12,
     }), 201)['id']
     try:
         url = f'{BASE}/{rule_id}/period-preview'
