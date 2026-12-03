@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "COMPREHENSIVE_HOURS_PREVIEW",
+  "candidate": "comprehensive-hours-f5acb615-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_comprehensive_hours_preview.py::test_counts_effective_comp_minutes_and_locked_wage_without_subtracting_draft"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "34",
+      "passed"
+    ]
+  ],
+  "log_sha256": "a4d3472ac1d7810a8fdc060f5b389e3ca3d2d88192e91d068e1455267754145c"
+}
