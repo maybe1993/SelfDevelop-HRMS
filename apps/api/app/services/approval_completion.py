@@ -103,6 +103,7 @@ async def finish_advance(db, inst, result, *, salary_approver_id=None):
     if not result.finished:
         return
     await db.flush()
+    notice = None
     if result.finished_status == 'approved':
         pending = (await db.execute(select(FlowNodeInstance.id).where(FlowNodeInstance.instance_id == inst.id, FlowNodeInstance.status == 'pending'))).first()
         if pending:
@@ -129,7 +130,7 @@ async def finish_advance(db, inst, result, *, salary_approver_id=None):
             await complete(db, inst)
         elif inst.business_type == 'schedule_change':
             from app.services.schedule_changes import complete
-            await complete(db, inst)
+            notice = await complete(db, inst)
         elif inst.business_type == 'training':
             from app.services.training_reservations import confirm
             await confirm(db, inst)
@@ -144,3 +145,4 @@ async def finish_advance(db, inst, result, *, salary_approver_id=None):
         if inst.business_type == 'training':
             from app.services.training_reservations import release
             await release(db, inst)
+    return notice

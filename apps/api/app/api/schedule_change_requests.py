@@ -87,6 +87,6 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
     await _recheck_schedule_access(request, db, principal, [target.id])
     await db.commit()
     message = '已提交调班申请。批准前，员工仍按原班次出勤。'
-    if warnings:
-        message += '工时提醒：' + '；'.join(row['message'] for row in warnings)
+    from app.services.schedule_hours_limit import warning_text
+    message += warning_text(warnings)
     return {'instance_id':inst.id, 'status':inst.status, 'message':message}

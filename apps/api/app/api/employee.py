@@ -75,9 +75,9 @@ async def _finish_advance(db, inst, result, *, salary_approver_id=None):
     from app.services.approval_completion import finish_advance, CompletionError
     try:
         if inst.business_type == 'salary_adjust':
-            await finish_advance(db, inst, result, salary_approver_id=salary_approver_id)
+            return await finish_advance(db, inst, result, salary_approver_id=salary_approver_id)
         else:
-            await finish_advance(db, inst, result)
+            return await finish_advance(db, inst, result)
     except (CompletionError, LeaveUsageError) as exc:
         await db.rollback()
         raise ApiError("APPROVAL_NOT_APPLIED", str(exc), status=409)
@@ -924,8 +924,9 @@ async def process_approval_vote(db, inst, node, actor_id, action, comment, *, ad
         ))
     if inst.business_type == 'salary_adjust':
         await _finish_advance(db, inst, result, salary_approver_id=actor_id)
+        notice = None
     else:
-        await _finish_advance(db, inst, result)
+        notice = await _finish_advance(db, inst, result)
     msg = "已通过。"
     if result.empty_action_used == "auto_skip":
         msg = "已通过（部分节点审批人为空已自动跳过）。"
@@ -937,6 +938,8 @@ async def process_approval_vote(db, inst, node, actor_id, action, comment, *, ad
         msg = "已通过并补入打卡；考勤需重新计算。"
     elif inst.status == "approved" and inst.business_type == "salary_adjust":
         msg = "调薪已批准，工资按填写的生效日期采用新金额。"
+    elif inst.status == "approved" and inst.business_type == "schedule_change":
+        msg = "调班已批准，员工可以查看新班次。" + (notice or "")
     elif inst.status == "approved" and inst.business_type == "contract":
         msg = "合同申请已通过，已登记合同办理结果。"
     elif inst.status == "approved" and inst.business_type == "training":

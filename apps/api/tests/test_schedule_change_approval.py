@@ -291,7 +291,8 @@ async def test_submitter_history_follows_current_job_after_department_or_role_ch
 
 
 @pytest.mark.asyncio
-async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote(change):
+@pytest.mark.parametrize("mode", ["block", "warn"])
+async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote(change, mode):
     from app.models.schedule_week import ScheduleWeekEvent, ScheduleWeekVersion
     from app.services.schedule_week_rules import monday
 
@@ -317,12 +318,15 @@ async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task
         proof = ok(await s.a.get(f'{weekly}/sources/{s.source}'))
         version = ok(await s.a.post(weekly, json={
             'source_id':s.source, 'expected_digest':proof['digest'], 'employee_ids':[s.eid],
-            'start_date':str(start), 'end_date':str(start + timedelta(days=6)), 'limit_action':'block'}), 201)
+            'start_date':str(start), 'end_date':str(start + timedelta(days=6)), 'limit_action':mode}), 201)
         weekly_id = version['id']
         ok(await s.a.post(f'{weekly}/{weekly_id}/action', json={
             'action':'enabled', 'expected_event_id':0, 'reason':'启用工时上限'}))
         too_long = await s.writer.post(BASE+'/change-requests', json={**payload(s), 'new_shift_id':shifts[2]})
-        assert too_long.status_code == 409 and too_long.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+        if mode == 'block':
+            assert too_long.status_code == 409 and too_long.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+        else:
+            assert '超过 12.00 小时' in ok(too_long,201)['message']
         created = ok(await s.writer.post(BASE+'/change-requests', json={**payload(s), 'new_shift_id':shifts[0]}),201)
         iid = created['instance_id']
         nid = await pending(s,iid)
@@ -330,6 +334,10 @@ async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task
         ok(await s.writer.post(BASE+'/assign', json={'items':[{
             'employee_id':s.eid, 'work_date':str(adjacent), 'shift_id':shifts[1]}]}))
         blocked = await s.a.post(f'/api/v1/my/todo/{nid}/act', json={'action':'approve'})
+        if mode == 'warn':
+            assert '超过 12.00 小时' in ok(blocked)['message']
+            assert (await read(s))['shift_id'] == shifts[0]
+            return
         assert blocked.status_code == 409 and blocked.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
         assert await pending(s,iid) == nid and (await read(s))['shift_id'] == s.old
         ok(await s.writer.delete(BASE,params={'employee_id':s.eid,'start_date':str(adjacent),'end_date':str(adjacent)}))

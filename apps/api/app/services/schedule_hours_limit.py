@@ -23,3 +23,16 @@ def enforce(rows, *, shared_shift=False):
         if shared_shift:
             detail = '这个班次已有员工使用，修改后无法符合已启用的工时上限。'
         raise ApiError('SCHEDULE_HOURS_LIMIT', detail + '本次修改未保存，请联系考勤管理员核对排班。', 409)
+
+
+def warning_text(rows):
+    if not rows:
+        return ''
+    descriptions = []
+    for row in rows:
+        if row['status'] == 'exceeded':
+            descriptions.append(f"{row['start_date']} 至 {row['end_date']} 已排 {row['known_hours']} 小时，"
+                                f"超过 {row['threshold_hours']} 小时的上限")
+        else:
+            descriptions.append(f"{row['start_date']} 至 {row['end_date']} 的排班工时还需核对")
+    return '工时提醒：' + '；'.join(descriptions) + '。'

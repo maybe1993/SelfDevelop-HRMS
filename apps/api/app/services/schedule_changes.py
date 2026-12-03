@@ -105,6 +105,8 @@ async def complete(db, inst):
     if (version[0].id != change.version_id or version[1] != change.activation_id or basis != change.basis_digest):
         raise conflict('原排班、班次或审批设置已有变化。请驳回给提交人，重新核对后申请。')
     from app.services.schedule_assignments import AssignItem, save_assignments
-    await save_assignments(db, [AssignItem(employee_id=change.employee_id, work_date=change.work_date,
+    week, period = await save_assignments(db, [AssignItem(employee_id=change.employee_id, work_date=change.work_date,
                                             shift_id=change.new_shift_id)], approval_instance=inst.id)
     change.applied = True
+    from app.services.schedule_hours_limit import warning_text
+    return warning_text(week + period)
