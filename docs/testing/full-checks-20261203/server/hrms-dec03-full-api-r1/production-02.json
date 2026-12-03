@@ -1,0 +1,23 @@
+{
+  "index": 2,
+  "files": [
+    "tests/test_annual_opening_source_review.py",
+    "tests/test_annual_opening_year_boundary.py",
+    "tests/test_annual_payment_ledger.py",
+    "tests/test_annual_payment_math_standalone.py",
+    "tests/test_annual_payment_plans.py",
+    "tests/test_annual_payment_projection.py",
+    "tests/test_annual_payroll_api.py",
+    "tests/test_annual_payroll_graph.py",
+    "tests/test_annual_recheck_followup.py",
+    "tests/test_annual_recheck_payroll.py",
+    "tests/test_annual_recoveries_api.py"
+  ],
+  "expected": 161,
+  "passed": 161,
+  "exit": 0,
+  "status": "PASS",
+  "failed_cases": [],
+  "log_sha256": "07bb4fa19a250d047d077ab4e363e9c866ee3b91b4fb291b486422919dc3f78e",
+  "recorded_at_utc": "2026-12-03T10:53:53.456307+00:00"
+}

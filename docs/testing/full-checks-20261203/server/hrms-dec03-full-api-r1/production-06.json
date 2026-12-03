@@ -1,0 +1,20 @@
+{
+  "index": 6,
+  "files": [
+    "tests/test_attendance_import.py",
+    "tests/test_attendance_inputs.py",
+    "tests/test_attendance_locks.py",
+    "tests/test_attendance_named_read_roles.py",
+    "tests/test_attendance_rules.py",
+    "tests/test_attendance_selector_options.py",
+    "tests/test_attendance_setting_read_roles.py",
+    "tests/test_attendance_settings_shift_waiting_access.py"
+  ],
+  "expected": 163,
+  "passed": 163,
+  "exit": 0,
+  "status": "PASS",
+  "failed_cases": [],
+  "log_sha256": "abf43fc11194c7bef3fe8b92d0632b7dc976e2fc858e65fd26eda3f6c516bd78",
+  "recorded_at_utc": "2026-12-03T11:09:15.217326+00:00"
+}
