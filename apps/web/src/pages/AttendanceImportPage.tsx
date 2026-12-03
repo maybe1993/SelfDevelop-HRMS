@@ -38,21 +38,20 @@ const SYSTEM_FIELDS: { key: string; label: string; required: boolean }[] = [
 
 type Mapping = Record<string, string>
 
-/** 按列名相似度自动匹配，降低手工映射成本。 */
-function autoMatch(systemField: string, headers: string[]): string | undefined {
-  const field = systemField.toLowerCase()
-  const hints: Record<string, string[]> = {
-    external_id: ['id', 'rec', 'record', '编号', '标识'],
-    employee_no: ['emp', 'no', '工号', '员工号', '员工编号'],
-    work_date: ['date', 'day', '日期'],
-    punch_minute: ['time', 'punch', '时间', '打卡'],
-    punch_type: ['type', 'kind', '类型', '方向'],
-  }
-  const candidates = hints[field] ?? [field]
-  return headers.find((h) => {
-    const low = h.toLowerCase()
-    return candidates.some((c) => low.includes(c.toLowerCase()))
-  })
+/** 先认系统列名，再认含义明确的常见列名。遇到多个可能的列，请管理员手动选择。 */
+const columnNames: Record<string, string[]> = {
+  external_id: ['id', 'rec_id', 'record_id', '记录编号', '记录标识', '打卡记录编号', '流水号'],
+  employee_no: ['emp_no', '工号', '员工工号', '员工号', '员工编号'],
+  work_date: ['date', '日期', '考勤日期', '排班日期'],
+  punch_minute: ['time', 'punch_time', '时间', '打卡时间', '打卡时刻'],
+  punch_type: ['type', 'direction', '打卡类型', '类型', '打卡方向', '方向'],
+}
+
+function autoMatch(key: string, headers: string[]): string | undefined {
+  const exact = headers.find(header => header.toLowerCase() === key)
+  if (exact) return exact
+  const matches = headers.filter(header => columnNames[key].includes(header.toLowerCase()))
+  return matches.length === 1 ? matches[0] : undefined
 }
 
 export default function AttendanceImportPage({ user }: { user?: CurrentUser | null }) {
@@ -112,6 +111,10 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
     const result = parseCsv(text)
     if (result.error) {
       toast.error(result.error)
+      return
+    }
+    if (new Set(result.headers).size !== result.headers.length || result.headers.some(header => !header)) {
+      toast.error('文件里有空白或同名的列。请给每一列填写不同的名称，再重新选择文件。')
       return
     }
     if (result.rows.length > 200000) {
@@ -264,7 +267,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
     <Card>
       <PageHeader
         title="考勤数据导入"
-        description="考勤数据由外部系统提供。导入前先检查文件内容，确认无误后再写入。"
+        description="请从公司的打卡系统导出已核对的记录。公司网络由打卡系统在打卡时核验，这里按工号和日期导入。"
       />
 
       <Steps
@@ -359,7 +362,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
                 style={{ marginTop: 12 }}
                 type="error"
                 showIcon
-                message={`还有 ${missingRequired.length} 个必填字段未映射：${missingRequired.map((f) => f.label).join('、')}`}
+                message={`请为以下项目选择文件中的列：${missingRequired.map((f) => f.label).join('、')}`}
                 description="请完成表格列对应后再进行导入前检查。"
               />
             )}

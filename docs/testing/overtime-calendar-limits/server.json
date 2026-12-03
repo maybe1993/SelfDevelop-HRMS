@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "OVERTIME_CALENDAR_LIMITS",
+  "candidate": "overtime-calendar-51a42dcf-api-r1",
+  "image": "sha256:a0d3ceaafb67977523fb1326f1170bbd3ff57d3c572f0a70ba8d56614ee8cc7c",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    81,
+    81
+  ],
+  "files": [
+    "test_overtime_calendar_limits.py",
+    "test_overtime_cap.py",
+    "test_overtime_execution.py",
+    "test_attendance_capabilities.py"
+  ],
+  "empty_database_upgrade_0084_to_0085_and_back_then_head": true,
+  "source_files": 974,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "51a42dcf262f614278dce353911f1d84611252ff",
+  "log_sha256": "4d959ccc876f8dab91904e9459b3c0b8fba3440b672822f9ab1ce16ad538300b"
+}

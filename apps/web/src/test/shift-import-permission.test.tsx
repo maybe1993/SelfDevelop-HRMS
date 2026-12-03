@@ -52,6 +52,21 @@ it.each([
 })
 function file(text?:Promise<string>){const f=new File([''], '合成打卡.csv',{type:'text/csv'});Object.defineProperty(f,'text',{value:()=>text??Promise.resolve('external_id,employee_no,work_date,punch_minute,punch_type\ndemo,A001,2026-11-03,09:00,punch_in')});return f}
 function upload(f=file()){fireEvent.change(document.querySelector('input[type="file"]')!,{target:{files:[f]}})}
+it('从公司的打卡文件中辨认编号、类型和时间，保留工号开头的零', async () => {
+  render(view('import', importer))
+  upload(file(Promise.resolve('员工编号,打卡类型,考勤日期,打卡时间,记录编号\n001,punch_in,2026-11-03,09:00,R1')))
+  fireEvent.click(await screen.findByTestId('run-precheck'))
+  await waitFor(() => expect(attendanceImportApi.precheck).toHaveBeenCalledWith([
+    { employee_no: '001', punch_type: 'punch_in', work_date: '2026-11-03', punch_minute: '09:00', external_id: 'R1' },
+  ]))
+})
+
+it('遇到两个可能的工号列时先请管理员选择', async () => {
+  render(view('import', importer))
+  upload(file(Promise.resolve('员工编号,工号,打卡时间,记录编号,考勤日期\n1,02,09:00,R1,2026-11-03')))
+  expect(await screen.findByTestId('run-precheck')).toBeDisabled()
+  expect(attendanceImportApi.precheck).not.toHaveBeenCalled()
+})
 it('大文件重新选择后可继续，确认返回中断时会找回同一张已完成回执', async () => {
   const size = 5001
   const text = ['external_id,employee_no,work_date,punch_minute,punch_type',

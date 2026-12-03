@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "revision": "51a42dcf262f614278dce353911f1d84611252ff",
+  "source_tree": "f4acb6f80df83e1a35c297e115b71d7730f96249",
+  "source_archive_sha256": "af59dfe1b16d3a8ee2a6f47779517c1685fdee0df93f1cfef82df4c6db05f79f",
+  "before_and_after_files": 278,
+  "builder_image": "sha256:34fe19a715ab28f6f0cfe2530732235d6b64da2a0c3065ea96931a721866d836",
+  "dependency_lock_sha256": "967522956bb859eeb07a1f4e58910dd0d30a25fd8b8f449633fca2103bf8afd4",
+  "build_passed": true,
+  "tests": [
+    "src/test/rule-versions.test.tsx",
+    "src/test/overtime-rule-management.test.tsx",
+    "src/test/attendance-capabilities.test.tsx",
+    "src/test/overtime-cap-version.test.tsx"
+  ],
+  "passed": {
+    "src/test/overtime-rule-management.test.tsx": 13,
+    "src/test/rule-versions.test.tsx": 4,
+    "src/test/overtime-cap-version.test.tsx": 3,
+    "src/test/attendance-capabilities.test.tsx": 5
+  },
+  "exit": 0,
+  "log_sha256": "80245cc051081e365d54257c3614ec167aec4de47efafba009bd7cf1012a8d5e",
+  "failures": []
+}
