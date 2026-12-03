@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async path => {
     if (path === '/v1/payroll/schemes') return [{id:1,code:'DISPLAY',name:'显示权限核对',version:'v1',status:'published',effective_from:'2026-01-01'}] as never
     if (path === '/v1/payroll/schemes/1/items') return [{id:2,code:'BASE',name:'基本工资',formula:amountsHidden?'***':'9600',item_type:'income',calc_order:1,taxable:true}] as never
-    if (path === '/v1/payroll/tasks') return [{id:3,period:'2026-11',status:'locked',employee_count:1,total_net:amountsHidden?'***':'9600',total_tax:amountsHidden?'***':'0'}] as never
+    if (path === '/v1/payroll/tasks') return [{id:3,whole_task_visible:true,period:'2026-11',status:'locked',employee_count:1,total_net:amountsHidden?'***':'9600',total_tax:amountsHidden?'***':'0'}] as never
     if (path.includes('staff-options') || path.includes('/payroll/tax/')) return {total:0,items:[]} as never
     return [] as never
   })

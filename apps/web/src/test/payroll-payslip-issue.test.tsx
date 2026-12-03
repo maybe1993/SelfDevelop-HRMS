@@ -8,10 +8,10 @@ import PayrollPage from '../pages/PayrollPage'
 const user=(permissions:string[]):CurrentUser=>({user_id:7,username:'合成自定义薪资账号',employee_id:3,roles:['custom'],permissions,field_visibility:{'payroll:view_amount':{payroll:'visible'}}})
 const read=['payroll:read'], issue=[...read,'payroll:issue_payslip']
 let status:string
-let lockEvidence: { whole_locked_task_visible?: boolean; locked_by_login?: string | null; locked_at?: string }
+let lockEvidence: { whole_task_visible?: boolean; locked_by_login?: string | null; locked_at?: string }
 beforeEach(()=>{
  status='locked'
- lockEvidence = {}
+ lockEvidence = {whole_task_visible:true}
  vi.spyOn(api,'get').mockImplementation(async path=>{
   if(path==='/v1/payroll/schemes')return [{id:1,code:'ISSUE',name:'工资条发放核对',version:'v1',status:'published',effective_from:'2026-01-01'}] as never
   if(path==='/v1/payroll/tasks')return [{...lockEvidence,id:22,period:'2026-10',status,employee_count:2,total_net:'19200.0000',total_tax:'0.0000'}] as never
@@ -65,18 +65,24 @@ it('锁定确认也使用该条记录的月份，不使用当前试算月份',as
 })
 
 it('整批工资可见时显示锁定账号，旧记录明确标记，部分可见时隐藏', async () => {
- lockEvidence = {whole_locked_task_visible:true, locked_by_login:'薪资演示账号', locked_at:'2026-11-10T12:00:00Z'}
+ lockEvidence = {whole_task_visible:true, locked_by_login:'薪资演示账号', locked_at:'2026-11-10T12:00:00Z'}
  const first = page(read)
  await screen.findByText('锁定账号：薪资演示账号')
  expect(screen.getByText(/锁定时间/)).toBeInTheDocument()
  first.unmount()
- lockEvidence = {whole_locked_task_visible:true, locked_by_login:null}
+ lockEvidence = {whole_task_visible:true, locked_by_login:null}
  const second = page(read)
  await screen.findByText('历史记录未登记锁定账号')
  second.unmount()
- lockEvidence = {whole_locked_task_visible:false, locked_by_login:null}
- page(read)
+ lockEvidence = {whole_task_visible:false, locked_by_login:null}
+ const partial = page(issue)
  await screen.findAllByText('已锁定')
  expect(screen.queryByText('历史记录未登记锁定账号')).not.toBeInTheDocument()
  expect(screen.queryByRole('button',{name:'银行代发'})).not.toBeInTheDocument()
+ expect(screen.queryByRole('button',{name:'发放工资条'})).not.toBeInTheDocument()
+ partial.unmount()
+ status='calculated'
+ page([...read,'payroll:lock'])
+ await screen.findByText('2026-10')
+ expect(screen.queryByRole('button',{name:/^锁\s*定$/})).not.toBeInTheDocument()
 })

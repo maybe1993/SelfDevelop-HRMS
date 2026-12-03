@@ -346,6 +346,7 @@ function PayrollContent() {
   }
 
   const doIssuePayslips = (task: PayrollTask) => {
+    if (!task.whole_task_visible) return
     confirmations.confirm({
       title: `发放 ${task.period} 的工资条？`,
       content: <Space direction="vertical" size={4}>
@@ -368,6 +369,7 @@ function PayrollContent() {
   }
 
   const doLock = (task: PayrollTask) => {
+    if (!task.whole_task_visible) return
     confirmations.confirm({
       title: `锁定 ${task.period} 的工资？`,
       content: (
@@ -455,21 +457,21 @@ function PayrollContent() {
     {
       title: '操作', width: 170,
       render: (_, t) =>
-        <Space direction="vertical" size={0}><TaskSalaryReview task={t} />{t.status === 'calculated' ? (
+        <Space direction="vertical" size={0}><TaskSalaryReview task={t} />{t.status === 'calculated' && t.whole_task_visible ? (
           <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t)}>
             锁定
           </RoleButton>
         ) : t.status === 'locked' ? (
           <Space direction="vertical" size={4}>
             <Text type="secondary">已锁定</Text>
-            {t.whole_locked_task_visible && <>
+            {t.whole_task_visible && <>
               <Text type="secondary">{t.locked_by_login ? '锁定账号：' + t.locked_by_login : '历史记录未登记锁定账号'}</Text>
               {t.locked_at && <Text type="secondary">锁定时间：{dayjs(t.locked_at).format('YYYY-MM-DD HH:mm')}</Text>}
               <BankExportButton key={t.id} task={t} />
+              <RoleButton permission="payroll:issue_payslip" size="small" disabled={busy} onClick={() => doIssuePayslips(t)}>
+                发放工资条
+              </RoleButton>
             </>}
-            <RoleButton permission="payroll:issue_payslip" size="small" disabled={busy} onClick={() => doIssuePayslips(t)}>
-              发放工资条
-            </RoleButton>
           </Space>
         ) : null}</Space>,
     },

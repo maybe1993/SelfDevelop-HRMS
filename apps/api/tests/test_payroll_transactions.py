@@ -153,7 +153,7 @@ async def test_same_task_parallel_lock_accumulates_once(payroll_transactions, mo
     assert repeated.json()['idempotent'] and (await read_state(s))['tasks'][0] == original
     listed = (await s.b.get('/api/v1/payroll/tasks', params={'period':'2026-11'})).json()
     row = next(item for item in listed if item['id'] == s.tids[0])
-    assert row['whole_locked_task_visible'] and row['locked_by_login'] == original['lock_login']
+    assert row['whole_task_visible'] and row['locked_by_login'] == original['lock_login']
     assert 'locked_by_user_id' not in row
     assert after['tasks'][0]['status']=='locked' and after['tasks'][1]==before['tasks'][1]
     assert {k:v for k,v in after['details'][0].items() if k!='status'}=={k:v for k,v in d.items() if k!='status'}

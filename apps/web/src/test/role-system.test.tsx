@@ -69,7 +69,7 @@ it('仅角色管理员可以读取独立人员和部门选项，无须额外人�
 it.each([['payroll:write',false,false],['payroll:calculate',true,false],['payroll:lock',false,true]] as const)('薪资方案、试算和锁定分别授权：%s',async(permission,calculate,lock)=>{
  vi.mocked(api.get).mockImplementation(async path=>{
   if(path==='/v1/payroll/schemes')return [{id:1,code:'demo',name:'隔离方案',version:'v1',status:'published',effective_from:'2026-01-01'}] as never
-  if(path.startsWith('/v1/payroll/tasks'))return [{id:8,period:'2026-11',status:'calculated',employee_count:1,total_net:'100',total_tax:'0'}] as never
+  if(path.startsWith('/v1/payroll/tasks'))return [{id:8,whole_task_visible:true,period:'2026-11',status:'calculated',employee_count:1,total_net:'100',total_tax:'0'}] as never
   if(path.startsWith('/v1/staff-options/payroll'))return {total:1,items:[{id:9,employee_no:'E9',name:'可见员工'}]} as never
   return [] as never
  })
