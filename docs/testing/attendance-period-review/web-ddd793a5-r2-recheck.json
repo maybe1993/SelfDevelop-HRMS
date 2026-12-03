@@ -1,0 +1,35 @@
+{
+  "status": "PASS_WITH_RECHECK",
+  "scope": "ATTENDANCE_PERIOD_CONFIRMATION_UI",
+  "candidate": "employee-period-review-ddd793a5-web-r2",
+  "source_revision": "ddd793a52d391501639dfe20b50c1a2a0970962e",
+  "source_files": 292,
+  "source_manifest_sha256": "d59ba0c5038dced266145625cfea8f2cd20c575b3738d75a79a3976f0386ec2a",
+  "first_run": {
+    "passed": 10,
+    "failed": 1,
+    "unaffected_files_passed": 2,
+    "unaffected_tests_passed": 9,
+    "reason": "Two nodes exposed the same accessibility label; recheck targets the actual combobox",
+    "log_sha256": "ee8c34d7e7801fee7f2337841a4dcf8b5db9294585da631f93aefa9cfe3d9db8"
+  },
+  "recheck": {
+    "candidate": "employee-period-review-c23d38b0-web-recheck",
+    "test_revision": "c23d38b0b235dfde20f29565658995aaa3a46f78",
+    "passed": 2,
+    "file_sha256": "21239a6ce46c3fbee4df0d12325398918adf910aa4f729cac1104cec649b0655",
+    "readonly_single_test_mount": true,
+    "log_sha256": "37912d4cefec2f001e4b800e3d1443a04b6b3d0dae2e4e661da55e4e61f390ad"
+  },
+  "runtime_image": "sha256:a5d0774d33ef976f95c5b1c3d5644cacadd9863fadc990939074317c07ea1256",
+  "builder_image": "sha256:f5a9c13840eb8867bee240b85bff04553108eb0767f87422b6bb9875c73dc570",
+  "source_fingerprints_checked_after": true,
+  "five_artifacts_equal": true,
+  "assets": {
+    "index.html": "049eeb8a01281a1ac9f5538bb924948b0ec68fb2f5f95d078d301d4234fd9d62",
+    "assets/antd-hht5KeDt.js": "4803cf2b66471f60bd89b8c00f20b4237d9406b5d410ca6a6b10d46b17c379a2",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-h4Mb7cjo.js": "cc63a37ec0357aa1acf5d4705f95f6011fb1b6ae9453902bdd5834a84958f091",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e"
+  }
+}

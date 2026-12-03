@@ -31,6 +31,7 @@ export function AttendancePeriodReviewPanel({ employees }: { employees: Employee
   useEffect(() => {
     let current = true
     setError('')
+    setResult({ total: 0, items: [] })
     void periodReviewApi.list(dueOnly, page).then(data => { if (current) setResult(data) })
       .catch((cause: Error) => { if (current) setError(cause.message) })
     return () => { current = false }

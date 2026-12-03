@@ -1,0 +1,24 @@
+{
+  "status": "NEEDS_REVIEW",
+  "candidate": "employee-period-review-13b0118f-web-r1",
+  "image": "sha256:e36575519e761dd0e81cfd729d6a666d3da0ad71862349e1b5395984cedb337e",
+  "source_revision": "13b0118f7f44111aa785706f25598e3659a45bab",
+  "completed_files": {
+    "src/test/attendance-lock-confirm.test.tsx": {
+      "collected": 7,
+      "failed": 0
+    },
+    "src/test/attendance-period-reviews.test.tsx": {
+      "collected": 2,
+      "failed": 1
+    },
+    "src/test/my-attendance-lock-notice.test.tsx": {
+      "collected": 2,
+      "failed": 0
+    }
+  },
+  "passed": 10,
+  "failed": 1,
+  "reason": "Visibility assertion ran before the decision dialog transition completed",
+  "log_sha256": "0d66b9e94963153951a6ca03042e569f32f04b2fa6cfc2db9253149344bfac9f"
+}

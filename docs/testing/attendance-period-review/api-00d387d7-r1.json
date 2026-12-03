@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "scope": "ATTENDANCE_PERIOD_EMPLOYEE_REVIEW",
+  "source_revision": "00d387d7901ac02f628baf766cd20a83ef0de70a",
+  "candidate": "employee-period-review-00d387d7-api-r1",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    55,
+    55
+  ],
+  "source_files": 715,
+  "image": "sha256:f2332aa032f5fe3a8620683e7366a1df9be647e1c5b26a6d089082d903ec5efe",
+  "empty_database_upgrade_0090_to_0091_and_back_then_head": true,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "log_sha256": "ee3b31dd6830af5cf157af79ebf3885d2e9ec25e4d4c457b303d629da91fe245",
+  "original_report_sha256": "1f5f0f4be7cf69e021bfef9330edc36276bc34d20ab548551d77384374d04fcb"
+}
