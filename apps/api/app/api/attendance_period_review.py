@@ -90,6 +90,7 @@ async def manager_publish(payload: PublishIn, db: DbSession, principal: CurrentP
     await lock_sources(db)
     await current_login(request, db)
     person = await (await employee_access(db, principal)).employee(db, payload.employee_id)
+    await db.refresh(person)
     row, revision = await service.publish(db, person, payload, principal.user_id)
     await current_login(request, db, lock=True)
     await (await employee_access(db, principal)).employee(db, person.id)
@@ -106,6 +107,7 @@ async def manager_decision(review_id: int, payload: DecisionIn, db: DbSession, p
     await lock_sources(db)
     await current_login(request, db)
     row, person = await managed_review(db, principal, review_id)
+    await db.refresh(person)
     revision = await service.decide(db, person, row, payload, principal.user_id)
     await current_login(request, db, lock=True)
     await managed_review(db, principal, review_id)
@@ -142,6 +144,7 @@ async def own_respond(review_id: int, payload: RespondIn, db: DbSession, princip
     _, user = await current_login(request, db)
     if user.employee_id != person.id:
         raise NotFound('该考勤确认记录不存在或无权回复。')
+    await db.refresh(person)
     row = await own_review(db, person, review_id)
     revision = await service.respond(db, person, row, payload, principal.user_id)
     _, user = await current_login(request, db, lock=True)

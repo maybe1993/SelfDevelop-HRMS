@@ -114,23 +114,27 @@ async def listing(db, employee_filter, *, page, page_size, managed=False, due_on
 
 
 async def history(db, review, *, employee_name=None):
-    revisions = (await db.scalars(select(Revision).where(Revision.review_id == review.id)
-                                  .order_by(Revision.id.desc()))).all()
-    output = []
+    records = (await db.execute(select(Revision, Response, Decision)
+        .outerjoin(Response, Response.revision_id == Revision.id)
+        .outerjoin(Decision, Decision.revision_id == Revision.id)
+        .where(Revision.review_id == review.id).order_by(Revision.id.desc()))).all()
+    locks = ()
+    if any(decision and decision.lock_id for _,_,decision in records):
+        locks = {row.id for row, _ in await attendance_locks.active(db)}
     actor_names = {}
     if employee_name is not None:
-        ids = [revision.id for revision in revisions]
-        decisions = (await db.scalars(select(Decision).where(Decision.revision_id.in_(ids)))).all()
-        actor_ids = {revision.actor_id for revision in revisions} | {decision.actor_id for decision in decisions}
+        actor_ids = {revision.actor_id for revision,_,_ in records}
+        actor_ids.update(decision.actor_id for _,_,decision in records if decision)
         users = (await db.scalars(select(User).where(User.id.in_(actor_ids)))).all()
         actor_names = {user.id: user.display_name or user.username for user in users}
-    for index, revision in enumerate(revisions):
-        item = await one(db, review, revision, employee_name=employee_name)
+    output = []
+    for index, (revision, response, decision) in enumerate(records):
+        item = view(review, revision, response, decision, employee_name=employee_name, locked_ids=locks)
         item['superseded'] = index > 0
         if employee_name is not None:
-            item['published_by_name'] = actor_names.get(item['published_by'])
-            if item['decision']:
-                item['decision']['actor_name'] = actor_names.get(item['decision']['actor_id'])
+            item['published_by_name'] = actor_names.get(revision.actor_id)
+            if decision:
+                item['decision']['actor_name'] = actor_names.get(decision.actor_id)
         if item['superseded']:
             item['can_respond'] = False
             item['can_decide'] = False
