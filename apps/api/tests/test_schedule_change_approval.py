@@ -30,7 +30,7 @@ async def change(contract_directory_reads):
     prefix = uuid4().hex[:10]
     s.day, s.eid, s.flow, s.source = day, s.cd_people[0], None, None
     s.shift_ids = []
-    s.writer = await role_login(s, ['attendance:read', 'attendance:write'], {})
+    s.writer = await role_login(s, ['attendance:read', 'attendance:write','portal:access'], {})
     try:
         for code, name, start, end, offset in [('d','演示白班',540,1080,0),('n','演示夜班',1260,360,1)]:
             result = ok(await s.a.post('/api/v1/attendance/shifts', json={'code':prefix+code, 'name':name,
@@ -80,6 +80,14 @@ async def read(s):
     return row
 
 
+async def employee_shift(s):
+    response = await s.writer.get('/api/v1/my/attendance/summary',
+                                  params={'period':s.day[:7],'employee_id':s.cd_people[1]})
+    [row] = ok(response)['schedule']
+    assert row['work_date'] == s.day
+    return row
+
+
 async def enable(s):
     proof = ok(await s.a.get(f'{VERSIONS}/sources/{s.source}'))
     params = {'source_id':s.source,'expected_digest':proof['digest'],'employee_ids':[s.eid],
@@ -111,6 +119,7 @@ async def test_change_requires_active_version_and_preserves_current_shift_on_rej
     request=payload(s)
     created=ok(await s.writer.post(BASE+'/change-requests',json=request),201)
     assert created['status']=='pending' and (await read(s))['shift_id']==s.old
+    assert (await employee_shift(s))['shift_name']=='演示白班'
     assert ok(await s.writer.post(BASE+'/change-requests',json=request),201)['instance_id']==created['instance_id']
     nid=await pending(s,created['instance_id'])
     assert ok(await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'reject','comment':'保留白班'}))['status']=='rejected'
@@ -140,6 +149,8 @@ async def test_locked_final_vote_preserves_original_and_same_task_can_retry_afte
     assert ok(await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'approve'}))['status']=='approved'
     row=await read(s)
     assert row['shift_id']==s.new and row['source']=='approval'
+    current=await employee_shift(s)
+    assert current['shift_name']=='演示夜班' and current['end_day_offset']==1
     async with s.factory() as db:
         assert (await db.get(ScheduleChangeRequest,iid)).applied
 
