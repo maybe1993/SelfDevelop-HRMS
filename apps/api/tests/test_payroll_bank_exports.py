@@ -102,6 +102,10 @@ async def test_export_uses_present_account_and_preserves_each_record(bank):
     assert new[0][1:] == (changed, 513.75)
     records = (await client.get(history(s))).json()['items']
     assert len(records) == 2 and all(r['people'] == 2 and Decimal(str(r['total_amount'])) == Decimal('1027.00') for r in records)
+    old_lines = (await client.get(history(s) + f"/{records[1]['id']}/lines")).json()
+    assert old_lines['items'][0]['version_id'] == version and old_lines['items'][0]['last_four'] == original[-4:]
+    assert original not in str(old_lines)
+    assert (await client.get(history(s) + '/999999999/lines')).status_code == 404
     async with s.factory() as db:
         lines = (await db.scalars(select(PayrollBankExportLine).join(PayrollBankAccount,
                 PayrollBankExportLine.account_version_id == PayrollBankAccount.id)

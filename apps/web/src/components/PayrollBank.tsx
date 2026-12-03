@@ -55,6 +55,29 @@ export function BankAccountEditor({ employee }: { employee: number }) {
     </Modal></>
 }
 
+type ExportLine = { detail_id: number; employee_no: string; holder: string; last_four: string; net_pay: string; version_id: number }
+function ExportLines({ path }: { path: string }) {
+  const [after, setAfter] = useState<number | null>(0), [rows,setRows] = useState<ExportLine[]>([])
+  const [busy,setBusy] = useState(false), [error,setError] = useState('')
+  const token = useRef(0)
+  useEffect(() => () => { token.current++ }, [])
+  async function load() {
+    if (busy || after === null) return
+    const turn = ++token.current
+    setBusy(true); setError('')
+    try {
+      const data = await api.get<{items: ExportLine[]; next_after: number | null}>(path + '?after=' + after)
+      if (turn === token.current) { setRows(prev => [...prev, ...data.items]); setAfter(data.next_after) }
+    } catch (e) { if (turn === token.current) setError(problem(e)) }
+    finally { if (turn === token.current) setBusy(false) }
+  }
+  return <><Table size="small" rowKey="detail_id" dataSource={rows} pagination={false} locale={{emptyText:'点击下方按钮查看明细'}} columns={[
+    {title:'工号',dataIndex:'employee_no'}, {title:'户名',dataIndex:'holder'}, {title:'账号尾号',dataIndex:'last_four'},
+    {title:'收款资料版本',dataIndex:'version_id'}, {title:'当次实发（元）',dataIndex:'net_pay'},
+  ]} />{error && <Alert type="error" message={error} />}
+  {after !== null && <Button onClick={load} loading={busy}>{rows.length ? '查看后续明细' : '查看当次收款明细'}</Button>}</>
+}
+
 export function BankExportButton({ task }: { task: { id: number; period: string } }) {
   const access = useRoleAccess()
   const [open, setOpen] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -95,7 +118,9 @@ export function BankExportButton({ task }: { task: { id: number; period: string 
       <p>按当前有效的收款账号导出整批工资。每次导出都会留记录，实际付款请在银行办理。</p>
       <Space><Button type="primary" disabled={busy} onClick={download}>导出代发 Excel</Button><Button disabled={busy} onClick={() => history()}>刷新导出记录</Button></Space>
       {error && <Alert type="error" message={error} showIcon />}
-      <Table rowKey="id" size="small" dataSource={rows} loading={busy} pagination={false} locale={{ emptyText: '暂无导出记录' }} columns={[
+      <Table rowKey="id" size="small" dataSource={rows} loading={busy} pagination={false} expandable={{
+        expandedRowRender: row => <ExportLines key={row.id} path={path + '/' + row.id + '/lines'} />,
+      }} locale={{ emptyText: '暂无导出记录' }} columns={[
         { title: '导出时间', render: (_, row) => dayjs(row.created_at).format('YYYY-MM-DD HH:mm') },
         { title: '操作人', dataIndex: 'operator_name' }, { title: '人数', dataIndex: 'people' },
         { title: '实发合计（元）', dataIndex: 'total_amount' },

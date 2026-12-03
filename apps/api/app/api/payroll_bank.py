@@ -204,3 +204,22 @@ async def export_history(task_id: int, db: DbSession, principal: CurrentPrincipa
         query = query.where(E.id < before)
     rows = (await db.execute(query)).mappings().all()
     return {'items': [dict(row) for row in rows[:20]], 'next_before': rows[19]['id'] if len(rows) > 20 else None}
+
+
+@router.get('/tasks/{task_id}/bank-exports/{export_id}/lines')
+async def export_lines(task_id: int, export_id: int, db: DbSession, principal: CurrentPrincipal,
+                       after: int = Query(0, ge=0)):
+    from app.api.deps import NotFound
+
+    authorize(principal, EXPORT)
+    await locked_task(db, principal, task_id)
+    record = await db.scalar(select(PayrollBankExport.id).where(PayrollBankExport.task_id == task_id,
+                                                                 PayrollBankExport.id == export_id))
+    if record is None:
+        raise NotFound('没有找到这次导出记录。')
+    L, A = PayrollBankExportLine, PayrollBankAccount
+    query = (select(L.detail_id, L.employee_no, L.net_pay, A.id.label('version_id'), A.holder, A.last_four)
+             .join(A, A.id == L.account_version_id).where(L.export_id == record, L.detail_id > after)
+             .order_by(L.detail_id).limit(51))
+    rows = (await db.execute(query)).mappings().all()
+    return {'items': [dict(row) for row in rows[:50]], 'next_after': rows[49]['detail_id'] if len(rows) > 50 else None}
