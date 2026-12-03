@@ -1,4 +1,4 @@
-import { TrainingLearningCourseResources, TrainingLearningEnrollmentPanel } from '../components/TrainingLearningPanels'
+import { TrainingLearningCourseResources, TrainingLearningEnrollmentPanel, TrainingLearningPlanPolicyPanel } from '../components/TrainingLearningPanels'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
@@ -846,6 +846,7 @@ function TrainingContent() {
               rowKey="id"
               size="small"
               columns={planColumns}
+              expandable={{ expandedRowRender: plan => <TrainingLearningPlanPolicyPanel planId={plan.id} /> }}
               dataSource={plans}
               pagination={false}
               locale={{ emptyText: '暂无培训计划' }}

@@ -82,6 +82,7 @@ function PeriodResults({ period }: { period: Period }) {
   const [person, setPerson] = useState<Result>(), [mark, setMark] = useState<number | null>(null)
   const [batch, setBatch] = useState<Entry[]>([]), [savedCount, setSavedCount] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
+  const selectedFile = useRef(0)
   useEffect(() => { let live = true
     setLoading(true); setError('')
     api.get<typeof data>(`${base}/${period.id}/results?page=${page}&q=${encodeURIComponent(search)}`)
@@ -98,10 +99,11 @@ function PeriodResults({ period }: { period: Period }) {
     finally { if (current()) setBusy(false) }
   }
   async function choose(file?: File) {
+    const selection = ++selectedFile.current
     setBatch([]); setError(''); setSavedCount(0)
     if (!file) return
-    try { const rows = parseScores(await file.text()); if (current()) setBatch(rows) }
-    catch (e) { if (current()) setError(explain(e)) }
+    try { const rows = parseScores(await file.text()); if (current() && selection === selectedFile.current) setBatch(rows) }
+    catch (e) { if (current() && selection === selectedFile.current) setError(explain(e)) }
   }
   return <>
     <p>培训占总绩效 {period.training}%。其中，完成率占 {period.completion}%，考试通过率占 {period.exams}%，学习时长达成率占 {period.hours}%。</p>

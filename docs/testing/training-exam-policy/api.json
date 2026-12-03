@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "TRAINING_EXAM_POLICY",
+  "candidate": "training-exam-bc868c30-api-r2",
+  "image": "sha256:d35aa2cd2dd74685fb611d985d522ff0ca6fe8c8cb476256abf6e7b39c047248",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    53,
+    53
+  ],
+  "files": [
+    "test_training_personal_exam_retry.py",
+    "test_employee_training_flow_real_get_matrix.py",
+    "test_hs01_training.py",
+    "test_portal_remaining_waiting_sessions.py"
+  ],
+  "empty_database_upgrade_0085_to_0086_and_back_then_head": true,
+  "source_files": 983,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "bc868c30388eeabe39488d390568c5c96a56196a",
+  "log_sha256": "07932f882179d4ac5ba049f96de96bb7925d88f7b2e4439fde117f6e7c493e6e"
+}

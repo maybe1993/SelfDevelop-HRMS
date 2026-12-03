@@ -1,3 +1,4 @@
+import SecondmentPayrollPanel from '../components/SecondmentPayrollPanel'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
@@ -492,6 +493,7 @@ function PayrollContent() {
         description="配置薪资方案 → 校验发布 → 按月试算 → 确认锁定。锁定后金额不可改，修正走调整单。"
       />
       <PayrollTaxPanel />
+      {amountsVisible && access.can('payroll:read') && <SecondmentPayrollPanel period={period} canEdit={access.can('payroll:write')} />}
       {!amountsVisible && <Alert type="info" showIcon style={{ marginBottom: 16 }}
         message="当前账号可查看工资处理情况，金额、公式和个人计算依据以“***”显示。如需试算、锁定或发放，请联系管理员调整角色设置。" />}
 

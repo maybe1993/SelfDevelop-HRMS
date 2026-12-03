@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "TRAINING_EXAM_POLICY",
+  "candidate": "training-exam-4c2ee2ff-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_portal_remaining_waiting_sessions.py::test_portal_remaining_rechecks_session_after_real_save_wait[exam-submit-none]"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "52",
+      "passed"
+    ]
+  ],
+  "log_sha256": "80d80c79bf80600e6ff92b7dd879331ee99ed839ae82be0d523521a2559e1ea0"
+}

@@ -1,0 +1,20 @@
+{
+  "status": "NEEDS_REVIEW",
+  "revision": "7c33f9b7e04a93c0f6512fe4cc6c94341239295d",
+  "source_tree": "5d206e861fb89595c0ebe8294afe0ded5890574c",
+  "source_archive_sha256": "58ed31495e71336b41041815a34a68c079a0000618e2129d71d2e6cc0a50e3a3",
+  "before_and_after_files": 280,
+  "builder_image": "sha256:34fe19a715ab28f6f0cfe2530732235d6b64da2a0c3065ea96931a721866d836",
+  "dependency_lock_sha256": "967522956bb859eeb07a1f4e58910dd0d30a25fd8b8f449633fca2103bf8afd4",
+  "build_passed": true,
+  "tests": [
+    "src/test/comprehensive-hours-preview.test.tsx"
+  ],
+  "passed": {},
+  "exit": 1,
+  "log_sha256": "f99c094526060656c3ff623a13a50b7ea9f9e75b7adbe4319cce9b3796471c58",
+  "failures": [
+    "   × 欠五小时且调休可扣三小时，管理员看到余下两小时结转并能回看确认结果 6819ms",
+    " FAIL  src/test/comprehensive-hours-preview.test.tsx > 欠五小时且调休可扣三小时，管理员看到余下两小时结转并能回看确认结果"
+  ]
+}

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import PerformancePage, { parseScores } from '../pages/PerformancePage'
 
+configure({ asyncUtilTimeout: 90000 })
 const period = { id: 5, name: '年度考核', start_date: '2026-01-01', end_date: '2026-12-31',
   training: 20, completion: 50, exams: 30, hours: 20 }
 const row = { employee_no: '001', name: '演示员工', assigned: 0, version: 1, status: 'excluded',

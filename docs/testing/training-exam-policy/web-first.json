@@ -1,0 +1,19 @@
+{
+  "status": "NEEDS_REVIEW",
+  "revision": "4c2ee2ff2fc08e15e162ecd190ce48c1252f174a",
+  "source_tree": "1ae737dd6d18df0ea7e3d99d20a77fca7186676f",
+  "source_archive_sha256": "77ad695e40f3e5c410a82fd690c74cef94312723c0cc91a59cf9b5153b76879c",
+  "before_and_after_files": 280,
+  "builder_image": "sha256:34fe19a715ab28f6f0cfe2530732235d6b64da2a0c3065ea96931a721866d836",
+  "dependency_lock_sha256": "967522956bb859eeb07a1f4e58910dd0d30a25fd8b8f449633fca2103bf8afd4",
+  "build_passed": false,
+  "tests": [
+    "src/test/training-approval.test.tsx",
+    "src/test/training-request-name-display.test.tsx",
+    "src/test/portal-request-pages.test.tsx"
+  ],
+  "passed": {},
+  "exit": 1,
+  "log_sha256": "b3f5d2200b57b651c12d65010f20140accd51aa25f63bfade3992dc3c4ee24b1",
+  "failures": []
+}

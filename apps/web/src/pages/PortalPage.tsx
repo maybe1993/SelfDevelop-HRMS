@@ -840,7 +840,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                   />
                 }
               >
-                <MyAttendancePeriodReviews />
+                {tab === 'attendance' && <MyAttendancePeriodReviews />}
                 <Button style={{ marginBottom: 12 }} onClick={() => setReviewPayrollMonth(true)}>按工资月份查看考勤</Button>
                 {reviewPayrollMonth && tab === 'attendance' && <PayrollAttendanceReview own initialMonth={period} close={() => setReviewPayrollMonth(false)} />}
                 {att?.period === period && att.schedule && <Card title="我的排班" size="small" style={{ marginBottom: 12 }}>
