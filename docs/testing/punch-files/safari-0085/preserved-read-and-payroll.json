@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "five_schedule_requests_and_employee_schedules_preserved": true,
+  "contract_original_and_download_history_preserved": true,
+  "roster_51_preserved": true,
+  "contract_receipt_read_preserved": true,
+  "both_employee_read_times_preserved": true,
+  "locked_acknowledged_payslip_preserved": true,
+  "late_schedule_read_and_two_training_days_preserved": true
+}

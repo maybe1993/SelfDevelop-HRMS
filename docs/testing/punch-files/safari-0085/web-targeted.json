@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "BULK_PUNCH_FILES_IMPORT_AND_LOCKED_ATTENDANCE_NOTICE",
+  "candidate": "punch-files-0ae7132d-web-r1",
+  "completed_files": {
+    "src/test/shift-import-permission.test.tsx": 24,
+    "src/test/csv.test.ts": 29,
+    "src/test/attendance-large-file.test.ts": 2,
+    "src/test/my-attendance-lock-notice.test.tsx": 2
+  },
+  "total_tests": 57,
+  "builder_image": "sha256:34fe19a715ab28f6f0cfe2530732235d6b64da2a0c3065ea96931a721866d836",
+  "runtime_image": "sha256:3d1b734ebd9d22ab48504a99ef0a2fbe797ded05d53726f0b19c0a73070648d4",
+  "assets": {
+    "assets/antd-slDz0NYb.js": "c905008f6209d1264f57fb5778f3e99c0dee3736bf104766fcacee606165742a",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-D8bbIF2U.js": "f5b141a4b48e00b85c80d288899570e4c51c5054a2c5abd7116c00d57a14ba46",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "4345d84d9bf50e8c59b6b712f775cb2723b7f0d99154ecaf24354491980e31f8"
+  },
+  "source_files": 971,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

@@ -1,0 +1,25 @@
+{
+  "in_range_5001": {
+    "records": {
+      "punch_rows": 0,
+      "employee_count": 0,
+      "import_batch_count": 0
+    },
+    "files": []
+  },
+  "out_of_scope_5001": {
+    "records": {
+      "punch_rows": 0,
+      "employee_count": 0,
+      "import_batch_count": 0
+    },
+    "files": []
+  },
+  "out_of_scope_2": {
+    "records": {
+      "punch_rows": 0,
+      "employee_count": 0,
+      "import_batch_count": 0
+    }
+  }
+}
