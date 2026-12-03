@@ -1,0 +1,12 @@
+[
+  "test_annual_balances_api.py::test_hidden_readonly_scope_and_locked_month_protect_balances",
+  "test_annual_payment_plans.py::test_function_amount_and_self_scope_are_separate",
+  "test_annual_recoveries_api.py::test_readonly_hidden_no_function_and_self_scope_use_configured_roles",
+  "test_attendance_catalog_warning_read_roles.py::test_portal_can_read_common_attendance_guidance_without_manager_access",
+  "test_contract_reminders.py::test_daily_delivery_is_atomic_scoped_and_once",
+  "test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders",
+  "test_employee_training_flow_real_get_matrix.py::test_portal_gets_use_real_bound_person_and_role",
+  "test_insurance_piecework_visibility.py::test_piecework_all_history_hidden_writes_refused_personal_access_preserved",
+  "test_rbac_read_real_role_matrix.py::test_management_gets_require_explicit_role_and_me_is_own_identity",
+  "test_salary_profile_history.py::test_history_masks_all_amounts_and_does_not_merge_approval_permission"
+]

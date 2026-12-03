@@ -1,0 +1,27 @@
+{
+  "source_revision": "f0372d23a9c350d2b5f4768e3859dd10f631d87a",
+  "image": "sha256:2a5e623aac02167b62cad13b00b406b0e1ce2f594dcb8c802b2fb18f23f6d5d9",
+  "targeted_status": "RUNNING",
+  "tested_case": "tests/test_employee_reminders.py::test_enrolled_person_gets_two_reminders_and_only_reads_own",
+  "modes": {
+    "development": {
+      "named_case_passed": true
+    },
+    "production": {
+      "named_case_passed": true
+    }
+  },
+  "full_scope_files": [],
+  "tests_each_mode": null,
+  "source_files": 942,
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/my/reminders"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/reminders/{reminder_id}/read"
+    }
+  ]
+}

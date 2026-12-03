@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "CONTRACT_SIGNED_ORIGINALS",
+  "candidate": "demo-contract-originals-09917403-api-r1",
+  "image": "sha256:a844f3b2015aa9612e7f453d78ce3d7e26cb248772b5eea816236ee9d1994db0",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    15,
+    15
+  ],
+  "files": [
+    "test_contract_attachments.py",
+    "test_contract_staff_options.py",
+    "test_roster_export.py"
+  ],
+  "empty_database_upgrade_0082_to_0083_and_back_then_head": true,
+  "source_files": 672,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "09917403fb3b34d606f299b87086556f508b2ed5",
+  "log_sha256": "eec56040a0978c02884dec48ccde9d55ccf201572768cfa31dacc08ee8e64f02"
+}

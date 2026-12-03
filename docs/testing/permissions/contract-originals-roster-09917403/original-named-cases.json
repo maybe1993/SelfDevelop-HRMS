@@ -1,0 +1,41 @@
+{
+  "source_revision": "09917403fb3b34d606f299b87086556f508b2ed5",
+  "image": "sha256:a844f3b2015aa9612e7f453d78ce3d7e26cb248772b5eea816236ee9d1994db0",
+  "target": "09917403",
+  "original_log_sha256": "eec56040a0978c02884dec48ccde9d55ccf201572768cfa31dacc08ee8e64f02",
+  "qualified_source_test_count": 14,
+  "server_modes": {
+    "development": [
+      "tests/test_contract_attachments.py::test_employee_original_only_for_current_person_and_matching_contract",
+      "tests/test_contract_attachments.py::test_hr_can_upload_large_scan_and_employee_downloads_same_bytes",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:contract_attachment_read]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:view_contact]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:view_dates]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:view_identity]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[payroll:view_amount]",
+      "tests/test_contract_attachments.py::test_hr_upload_read_and_employee_delivery_keep_original_and_history",
+      "tests/test_roster_export.py::test_export_follows_role_scope_fields_and_filters[hidden]",
+      "tests/test_roster_export.py::test_export_follows_role_scope_fields_and_filters[masked]",
+      "tests/test_roster_export.py::test_export_follows_role_scope_fields_and_filters[visible]",
+      "tests/test_roster_export.py::test_export_needs_both_role_permissions[perms0]",
+      "tests/test_roster_export.py::test_export_needs_both_role_permissions[perms1]",
+      "tests/test_roster_export.py::test_large_roster_pages_and_whole_filtered_workbook"
+    ],
+    "production": [
+      "tests/test_contract_attachments.py::test_employee_original_only_for_current_person_and_matching_contract",
+      "tests/test_contract_attachments.py::test_hr_can_upload_large_scan_and_employee_downloads_same_bytes",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:contract_attachment_read]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:view_contact]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:view_dates]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[employee:view_identity]",
+      "tests/test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes[payroll:view_amount]",
+      "tests/test_contract_attachments.py::test_hr_upload_read_and_employee_delivery_keep_original_and_history",
+      "tests/test_roster_export.py::test_export_follows_role_scope_fields_and_filters[hidden]",
+      "tests/test_roster_export.py::test_export_follows_role_scope_fields_and_filters[masked]",
+      "tests/test_roster_export.py::test_export_follows_role_scope_fields_and_filters[visible]",
+      "tests/test_roster_export.py::test_export_needs_both_role_permissions[perms0]",
+      "tests/test_roster_export.py::test_export_needs_both_role_permissions[perms1]",
+      "tests/test_roster_export.py::test_large_roster_pages_and_whole_filtered_workbook"
+    ]
+  }
+}
