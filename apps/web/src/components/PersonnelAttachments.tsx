@@ -117,7 +117,7 @@ function AttachmentFiles({ endpoint, self, allowUpload }: { endpoint: string; se
 export function PersonnelAttachments({ employeeId, allowUpload = false }: { employeeId?: number; allowUpload?: boolean }) {
   const [open, setOpen] = useState(false)
   const self = employeeId == null
-  const endpoint = self ? '/v1/my/personnel-attachments' : \`/v1/hr/employees/\${employeeId}/attachments\`
+  const endpoint = self ? '/v1/my/personnel-attachments' : '/v1/hr/employees/' + employeeId + '/attachments'
   const title = self ? '我的档案附件' : '人事档案附件'
   return <>
     <Button size="small" onClick={() => setOpen(true)}>{title}</Button>
