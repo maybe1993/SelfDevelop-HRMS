@@ -1,4 +1,4 @@
-"""每周预警：仅独立PostgreSQL，超过提醒但不拒绝保存。"""
+"""每周排班工时：独立 PostgreSQL 中核对提醒和禁止保存。"""
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -112,11 +112,16 @@ async def test_week_limit_rejects_whole_batch_cycle_and_longer_shared_shift(week
     assert (await o.assign([(9,o.sid)])).status_code == 200
     rejected = await o.assign([(10,o.sid),(11,o.rest)])
     assert rejected.status_code == 409 and rejected.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+    # 旧夹具跨请求共用会话，按默认请求会话的异常处理回滚。
+    await o.s.db.rollback()
     assert (await o.read())[0]['known_minutes'] == 480
     result = await o.s.client.post('/api/v1/attendance/schedule/cycle', json={
         'employee_ids':[o.eid], 'anchor_date':'2026-11-10','end_date':'2026-11-12','pattern':[o.sid]})
-    assert result.status_code == 409
+    assert result.status_code == 409 and result.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+    await o.s.db.rollback()
+    assert (await o.read())[0]['known_minutes'] == 480
     longer = await o.s.client.put(f'/api/v1/attendance/shifts/{o.sid}', json={
         'code':o.s.prefix+'day', 'name':'延长班次', 'start_minute':540,'end_minute':1080})
-    assert longer.status_code == 409
+    assert longer.status_code == 409 and longer.json()['code'] == 'SCHEDULE_HOURS_LIMIT'
+    await o.s.db.rollback()
     assert (await o.read())[0]['known_minutes'] == 480
