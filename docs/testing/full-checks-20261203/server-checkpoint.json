@@ -1,0 +1,145 @@
+{
+  "checked_utc": "2026-12-03T07:58:45.076382+00:00",
+  "reports": {
+    "api-0075": {
+      "status": "NEEDS_REVIEW",
+      "exit": 0,
+      "revision": "05346ca8b436746e3fac563ce418a6552459c7ab",
+      "image": "sha256:5456dc95a773c2775b0cd27339e6e709bf4178a63269193abdd70dabc790806f",
+      "sources_rechecked": 866,
+      "extra_fixture": "test_insurance_historical_requests.py",
+      "fixture_revision": "624a6998",
+      "modes": [
+        {
+          "mode": "development",
+          "status": "NEEDS_REVIEW",
+          "expected": 3898,
+          "files": 265,
+          "batches": 24,
+          "passed": 3894,
+          "failed_groups": [
+            14,
+            20
+          ],
+          "recorded_at_utc": "2026-12-02T15:14:38.353368+00:00"
+        },
+        {
+          "mode": "production",
+          "status": "NEEDS_REVIEW",
+          "expected": 3898,
+          "files": 265,
+          "batches": 24,
+          "passed": 3894,
+          "failed_groups": [
+            14,
+            20
+          ],
+          "recorded_at_utc": "2026-12-02T17:26:28.904988+00:00"
+        }
+      ],
+      "probes_completed": true,
+      "recorded_at_utc": "2026-12-02T17:26:36.265961+00:00",
+      "failed_nodes_by_mode": {
+        "development": [
+          "tests/test_overtime_execution.py::test_three_scenes_remain_separate[work-workday-1.5-workday_ot_minutes]",
+          "tests/test_overtime_execution.py::test_three_scenes_remain_separate[rest-restday-2-restday_ot_minutes]",
+          "tests/test_overtime_execution.py::test_three_scenes_remain_separate[holiday-holiday-3-holiday_ot_minutes]",
+          "tests/test_role_field_visibility.py::test_display_update_requires_original_policy_and_rejects_stale_form_without_other_changes"
+        ],
+        "production": [
+          "tests/test_overtime_execution.py::test_three_scenes_remain_separate[work-workday-1.5-workday_ot_minutes]",
+          "tests/test_overtime_execution.py::test_three_scenes_remain_separate[rest-restday-2-restday_ot_minutes]",
+          "tests/test_overtime_execution.py::test_three_scenes_remain_separate[holiday-holiday-3-holiday_ot_minutes]",
+          "tests/test_role_field_visibility.py::test_display_update_requires_original_policy_and_rejects_stale_form_without_other_changes"
+        ]
+      }
+    },
+    "api-b1140e4f": {
+      "status": "NEEDS_REVIEW",
+      "exit": 1,
+      "revision": "b1140e4fcdb9df3d3296622eb3646f6848146c1e",
+      "image": "sha256:d2c064b23f77fa2fc597bcee480540f984e6b4eaea9dffc65262484ee221d78b",
+      "sources_rechecked": 915,
+      "modes": [],
+      "probes_completed": false,
+      "recorded_at_utc": "2026-12-02T17:27:09.465742+00:00",
+      "collection_error_symbol": "old_insurance_request",
+      "collection_log_sha256": "d8e35b3a15d3f4d9d859e1832fb8509a58261305312420448e54edf574c4ef26"
+    },
+    "api-509fb45d": {
+      "status": "NEEDS_REVIEW",
+      "exit": 1,
+      "revision": "509fb45d1f4c485bf4a6cf0d244142f803eb2c6b",
+      "image": "sha256:f85d30e8fd39cdd204fe7af5b4edf761484fd485e731903556d3b6ca5eec2a1d",
+      "sources_rechecked": 666,
+      "modes": [],
+      "probes_completed": false,
+      "recorded_at_utc": "2026-12-02T17:27:42.788575+00:00",
+      "collection_error_symbol": "old_insurance_request",
+      "collection_log_sha256": "cd57ce0373f6c5da93bfad238d8416805be35a185da2365867546c918efe8b71"
+    },
+    "web-b1140e4f": {
+      "remaining_files": 112,
+      "remaining_passed_tests": 984,
+      "remaining_failed_tests": 2,
+      "exit": 1,
+      "failed_files": [
+        "src/test/hr-leave-employee-options.test.tsx",
+        "src/test/schedule-employee-candidates.test.tsx"
+      ],
+      "log_sha256": "efa94f823dc3a529071716ac2451b80197cad3b02f500d402ec385cec5959a04"
+    },
+    "web-509fb45d": {
+      "prior_tests": 17,
+      "prior_files": 5,
+      "remaining_files": 112,
+      "remaining_tests": 994,
+      "unique_files": 117,
+      "unhandled_errors": false,
+      "source_files_rechecked": 945,
+      "builder": "sha256:0205d7952a83d9c6283321434c182a0b94ed5f23652eb36c54ae3ba9522fdaa1",
+      "stdout_sha256": "8c06d4f679ce0250d65039c503f167819c947ab4bbeee57003e91a74a2988c8a",
+      "original_exit": null,
+      "original_report": null,
+      "wrapper_error": "TypeError",
+      "verified_from_stdout": true
+    },
+    "5a0e40cb-api": {
+      "started": {
+        "revision": "5a0e40cb6678fc461285fd9e362919f6af0bde65",
+        "image": "sha256:e27de08e1175947b4e1ce512bbba8b3177b94e89a3031a32dc3e540d5fce52be",
+        "source_files": 954,
+        "targeted_report_sha256": "5a70bebc67410fb950591b7293de148ebe1408179081245fbb520b7682452049",
+        "recorded_at_utc": "2026-12-03T07:57:20.963791+00:00"
+      },
+      "launcher": {
+        "pid": 2149136,
+        "script_sha256": "a6968b11c6f8c13ce49a66c1f2f294db45999d1cd4f348196928a2e0b75b7118"
+      },
+      "directory": "hrms-dec03-full-api-r1",
+      "development_plan": {
+        "mode": "development",
+        "collected": 4185,
+        "files": 290,
+        "node_list_sha256": "c5abc69ed00d4898a2c87d1f7d25546095110d1ae47c7c184e37998fcfad9e91",
+        "recorded_at_utc": "2026-12-03T07:57:51.813060+00:00"
+      }
+    },
+    "5a0e40cb-web": {
+      "started": {
+        "pid": 2149140,
+        "revision": "5a0e40cb6678fc461285fd9e362919f6af0bde65",
+        "remaining_files": 116,
+        "one_worker": true,
+        "cpus": 1.5,
+        "memory": "3g",
+        "checked_utc": "2026-12-03T07:57:20.632867+00:00"
+      },
+      "launcher": {
+        "pid": 2149140,
+        "script_sha256": "40679fba60905e45eb3e09ba62c87ff5840a5717a3cab8368ec4a47b6583599a"
+      },
+      "directory": "hrms-dec03-full-web-r1"
+    }
+  }
+}
