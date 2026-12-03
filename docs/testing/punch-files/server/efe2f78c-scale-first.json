@@ -1,0 +1,25 @@
+{
+  "status": "NEEDS_REVIEW",
+  "source_revision": "efe2f78cb5fc6f2124f25846d493eb74f87da610",
+  "image": "sha256:4abf310e3e3ef84f4ad74f7c564b806b991b81a243c3d2c7553e72ef070bfc00",
+  "scope": "one-file authenticated server requests",
+  "scale": [
+    {
+      "total_rows": 100000,
+      "real_employee_count": 5000,
+      "receipts": 1,
+      "source_bytes": 6238952,
+      "source_sha256": "e6f04a0e85f3245c2df93e5c6393279f8090899701119fa7958b587648b15969",
+      "uploaded_seconds": 11.67,
+      "preview_seconds": 7.71,
+      "confirm_and_receipt_seconds": 25.15,
+      "elapsed_seconds": 44.53,
+      "browser": false,
+      "signed_device": false
+    }
+  ],
+  "fixture_sha256": "72e0348d40da6c61963e8d27afc6181d804f6c9130a56b41a5524acf13988fee",
+  "test_counts": [],
+  "exit": 1,
+  "log_sha256": "2af61087bb3cc225e2847d0ecbaef04e21b40624245e9bf1e721efe03506a228"
+}

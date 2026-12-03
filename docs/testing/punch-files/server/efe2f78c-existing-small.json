@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "revision": "efe2f78cb5fc6f2124f25846d493eb74f87da610",
+  "image": "sha256:4abf310e3e3ef84f4ad74f7c564b806b991b81a243c3d2c7553e72ef070bfc00",
+  "tests_each_mode": [
+    17,
+    17
+  ],
+  "tests": [
+    "test_attendance_api.py::TestDefaultMapping",
+    "test_attendance_api.py::TestPrecheckSemantics",
+    "test_attendance_api.py::TestResultStatusReporting",
+    "test_hs03_external.py::test_signed_without_browser_cookie_really_persists",
+    "test_hs03_external.py::test_batch_retry_and_changed_body_conflict",
+    "test_hs03_external.py::test_bad_rows_count_once_and_conflicts_do_not_partially_write",
+    "test_hs03_external.py::test_manual_records_are_never_overwritten",
+    "test_hs03_external.py::test_partial_retry_keeps_errors_and_legacy_batch_is_not_guessed"
+  ],
+  "exit": 0,
+  "log_sha256": "0b044290c55474e55653caa61efdf561871a2e7762279289e975abf572c93f40"
+}

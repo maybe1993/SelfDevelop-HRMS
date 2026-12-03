@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "PUNCH_FILE_FUNCTIONAL",
+  "candidate": "punch-files-efe2f78c-api-r3",
+  "image": "sha256:4abf310e3e3ef84f4ad74f7c564b806b991b81a243c3d2c7553e72ef070bfc00",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    5,
+    5
+  ],
+  "files": [
+    "test_punch_files.py"
+  ],
+  "empty_database_upgrade_0084_to_0085_and_back_then_head": true,
+  "source_files": 971,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "efe2f78cb5fc6f2124f25846d493eb74f87da610",
+  "log_sha256": "8601903d65eb1d71096fc0b602000bbb6fbe679b9ddd3a462e78e90b02af9b46"
+}
