@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "TRAINING_LEARNING_CHECK_IN_AND_CERTIFICATES",
+  "candidate": "training-learning-8d5f8b8c-web-r2",
+  "completed_files": {
+    "src/test/training-approval.test.tsx": 9,
+    "src/test/training-learning.test.tsx": 3,
+    "src/test/training-request-name-display.test.tsx": 3
+  },
+  "total_tests": 15,
+  "builder_image": "sha256:564b472a68f2acd58e82a5fdd198f0844b04d8fd82f5569d79c22c5cce4e085d",
+  "runtime_image": "sha256:93dfd26da74265844dbcce9b7b680a7d316989f92d5bd149424364cbf4df0f5e",
+  "assets": {
+    "assets/antd-slDz0NYb.js": "c905008f6209d1264f57fb5778f3e99c0dee3736bf104766fcacee606165742a",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-DtIpcJlt.js": "89bc49c41f083003f0b6af789978afe65e9e93795f4d3a473fd3184e5fc27849",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "a683a3c92abc6f93111eb78ad3345747f05692e0ba4d6f616941418ffc76a2a5"
+  },
+  "source_files": 983,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

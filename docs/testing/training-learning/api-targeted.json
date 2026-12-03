@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "TRAINING_LEARNING_CHECK_IN_AND_CERTIFICATES",
+  "candidate": "training-learning-5c386b4c-api-r1",
+  "image": "sha256:2274d5f837b033aa38d43aec933636c5108c4fc4bb644438edf4e23a8c3c2880",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    15,
+    15
+  ],
+  "files": [
+    "test_training_learning.py",
+    "test_training_personal_exam_retry.py",
+    "test_training_request_names.py"
+  ],
+  "empty_database_upgrade_0087_to_0088_and_back_then_head": true,
+  "source_files": 981,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "5c386b4c2a99a0330c65f03447cc3b18fcd62545",
+  "log_sha256": "faf8bb6fe998346e85f22915d6fc963df7a49608fa33c81c79106911001fee85"
+}
