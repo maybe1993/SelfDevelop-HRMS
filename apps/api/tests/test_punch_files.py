@@ -9,7 +9,8 @@ from sqlalchemy import delete, func, select
 from app.models.attendance import AttendanceImportBatch, PunchRecord
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.punch_file import PunchFile
-from app.models.system import Employee
+from app.models.system import Department, Employee
+from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts
 from tests.test_insurance_piecework_visibility import role_login
 
@@ -160,3 +161,94 @@ async def test_small_import_counts_blank_employee_as_failed(workplace):
         assert report['failed_rows'] == report['success_rows'] == 1
         assert report['errors'][0]['field'] == 'employee_no' and report['errors'][0]['row_number'] == 1
     assert await stored(s) == (1, 1)
+
+
+@pytest_asyncio.fixture
+async def department_import(workplace):
+    s = workplace
+    async with s.factory() as db:
+        own = Department(code=s.number+'A', name='打卡导入测试一组')
+        other = Department(code=s.number+'B', name='打卡导入测试二组')
+        db.add_all([own, other])
+        await db.flush()
+        (await db.get(Employee, s.employee_id)).department_id = own.id
+        outside = Employee(employee_no=s.number+'B', name='范围外演示员工', status='active', department_id=other.id)
+        db.add(outside)
+        await db.commit()
+        s.outside_number, s.outside_id = outside.employee_no, outside.id
+        department_ids = [own.id, other.id]
+    try:
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+        ok(await patch_user(s.a, s.uid, {'employee_id': s.employee_id}))
+        s.hr, response = await s.login()
+        assert response.status_code == 200
+        me = ok(await s.hr.get('/api/v1/auth/me'))
+        assert me['permissions'] == ['attendance:import'] and not me['data_scope_unrestricted']
+        yield s
+    finally:
+        async with s.factory() as db:
+            (await db.get(Employee, s.employee_id)).department_id = None
+            await db.execute(delete(PunchRecord).where(PunchRecord.employee_id == s.outside_id))
+            await db.execute(delete(Employee).where(Employee.id == s.outside_id))
+            await db.execute(delete(Department).where(Department.id.in_(department_ids)))
+            await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_small_import_department_preview_blocks_whole_file_without_employee_details(department_import):
+    s = department_import
+    root = '/api/v1/attendance/import'
+    allowed = record(s, 0)['record']
+    for employee_no in (s.outside_number, s.number+'UNKNOWN'):
+        second = {**record(s, 1)['record'], 'employee_no': employee_no}
+        records = [allowed, second]
+        preview = await s.hr.post(root+'/precheck', json={'records': records})
+        saved = await s.hr.post(root+'/punches', json={
+            'client_batch_no': 'file-'+s.file_id, 'source_system': 'browser_csv', 'records': records,
+        })
+        assert preview.status_code == saved.status_code == 404
+        assert preview.json() == saved.json() == {
+            'code': 'NOT_FOUND', 'message': '员工不存在或无权导入本次资料',
+        }
+        assert await stored(s) == (0, 0)
+
+
+@pytest.mark.asyncio
+async def test_small_import_department_format_errors_allow_partial_save(department_import):
+    s = department_import
+    root = '/api/v1/attendance/import'
+    good = record(s, 0)['record']
+    missing = {**record(s, 1)['record'], 'employee_no': '  '}
+    bad_time = {**record(s, 2)['record'], 'punch_minute': '需要核对'}
+    records = [good, missing, bad_time]
+    preview = ok(await s.hr.post(root+'/precheck', json={'records': records}))
+    assert await stored(s) == (0, 0)
+    saved = ok(await s.hr.post(root+'/punches', json={
+        'client_batch_no': 'file-'+s.file_id, 'source_system': 'browser_csv', 'records': records,
+    }))
+    assert preview['success_rows'] == saved['success_rows'] == 1
+    assert preview['failed_rows'] == saved['failed_rows'] == 2
+    assert preview['errors'] == saved['errors']
+    assert saved['status'] == 'partial'
+    assert await stored(s) == (1, 1)
+
+
+@pytest.mark.asyncio
+async def test_small_import_department_preview_checks_existing_record_owner(department_import):
+    s = department_import
+    root = '/api/v1/attendance/import'
+    row = record(s, 0)['record']
+    async with s.factory() as db:
+        db.add(PunchRecord(employee_id=s.outside_id, work_date=date(2026, 1, 15), punch_minute=540,
+                           punch_type='punch_in', source_system='browser_csv',
+                           external_id=row['external_id'], content_hash='a'*64))
+        await db.commit()
+    preview = await s.hr.post(root+'/precheck', json={'records': [row]})
+    saved = await s.hr.post(root+'/punches', json={
+        'client_batch_no': 'file-'+s.file_id, 'source_system': 'browser_csv', 'records': [row],
+    })
+    assert preview.status_code == saved.status_code == 404
+    assert preview.json() == saved.json() == {
+        'code': 'NOT_FOUND', 'message': '记录不存在或无权导入本次资料',
+    }
+    assert await stored(s) == (0, 0)
