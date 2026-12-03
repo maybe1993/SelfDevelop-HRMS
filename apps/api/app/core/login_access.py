@@ -6,7 +6,7 @@ from app.core.cache import get_redis
 from app.core.config import get_settings
 from app.core.session import load_session, is_session_expired, invalidate_sessions_for_users
 from app.core.logging import get_logger
-from app.models.system import User
+from app.models.system import Employee, User
 
 logger=get_logger('hrms.login_access')
 
@@ -24,8 +24,13 @@ async def current_login(request: Request,db,*,allow_password_change=False,lock=F
             or is_session_expired(sess['issued_at'],get_settings().SESSION_ABSOLUTE_TTL)):
         raise LoginAccessError()
     query=select(User).where(User.id==sess['user_id']).execution_options(populate_existing=True)
-    if lock:query=query.with_for_update()
-    user=(await db.execute(query)).scalar_one_or_none()
+    pay_date=None
+    if lock:
+        user=(await db.execute(query.with_for_update())).scalar_one_or_none()
+    else:
+        row=(await db.execute(query.add_columns(Employee.last_pay_date)
+                              .outerjoin(Employee, Employee.id == User.employee_id))).one_or_none()
+        user,pay_date=row if row is not None else (None,None)
     if lock:
         # 等账号行锁期间可能已经退出或过期，不能继续采用等待前读到的登录。
         latest=await load_session(get_redis(),sid)
@@ -33,8 +38,9 @@ async def current_login(request: Request,db,*,allow_password_change=False,lock=F
             raise LoginAccessError()
     if user is None or user.status!='active' or sess.get('session_version')!=user.session_version:
         raise LoginAccessError()
-    from app.services.employment_cutoffs import login_account_expired
-    if await login_account_expired(db, user):
+    from app.services.employment_cutoffs import account_expired_after_pay_date, login_account_expired
+    expired = await login_account_expired(db,user) if lock else account_expired_after_pay_date(pay_date)
+    if expired:
         raise LoginAccessError(message='原账号使用期已结束，请联系HR核对')
     if user.must_change_password and not allow_password_change:
         raise LoginAccessError('PASSWORD_CHANGE_REQUIRED','请先修改初始密码，再使用其他功能',403)

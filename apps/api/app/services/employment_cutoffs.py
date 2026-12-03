@@ -37,7 +37,10 @@ def workday_allowed(employee, day):
 
 
 def account_expired(employee, *, today=None):
-    pay = getattr(employee, 'last_pay_date', None)
+    return account_expired_after_pay_date(getattr(employee, 'last_pay_date', None), today=today)
+
+
+def account_expired_after_pay_date(pay, *, today=None):
     return pay is not None and (today or shanghai_today()) > employment_day(pay)
 
 
@@ -46,7 +49,7 @@ async def login_account_expired(db, user):
         return False
     # 只查截止字段，不刷新/覆盖业务事务中正在合法修改的Employee对象。
     pay = await db.scalar(select(Employee.last_pay_date).where(Employee.id == user.employee_id))
-    return pay is not None and shanghai_today() > employment_day(pay)
+    return account_expired_after_pay_date(pay)
 
 
 async def filter_work_rows(db, rows):

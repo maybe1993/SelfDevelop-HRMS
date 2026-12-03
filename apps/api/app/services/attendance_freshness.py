@@ -127,8 +127,14 @@ async def status(db, ids, start, end):
         DailyAttendance.employee_id.in_(ids), DailyAttendance.work_date >= start,
         DailyAttendance.work_date <= end).execution_options(populate_existing=True))).scalars().all()
     changes = await events(db, ids, start, end)
-    from app.services.attendance_inputs import signatures
-    inputs,active,assignments,outings,trips,exempts,public=await signatures(db,ids,start,end,with_assignments=True,with_outing=True,with_trip=True,with_exempt=True,with_public=True)
+    from app.services.attendance_inputs import active_keys, signatures
+    if any(r.basis_event_id is not None and r.input_signature is not None for r in rows):
+        inputs,active,assignments,outings,trips,exempts,public=await signatures(
+            db,ids,start,end,with_assignments=True,with_outing=True,with_trip=True,with_exempt=True,with_public=True)
+    else:
+        # 这些日报已缺原有依据，无须重新生成摘要才能判为待重算。保留无日报日期的核对。
+        active = await active_keys(db,ids,start,end)
+        inputs=assignments=outings=trips=exempts=public=None
     pending = {}
     for r in rows:
         reason=row_status(r,changes,inputs,assignments,outings,trips,exempts,public)
