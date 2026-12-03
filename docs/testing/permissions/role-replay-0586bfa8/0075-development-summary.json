@@ -1,0 +1,13 @@
+{
+  "mode": "development",
+  "status": "NEEDS_REVIEW",
+  "expected": 3898,
+  "files": 265,
+  "batches": 24,
+  "passed": 3894,
+  "failed_groups": [
+    14,
+    20
+  ],
+  "recorded_at_utc": "2026-12-02T15:14:38.353368+00:00"
+}

@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "original_revision": "05346ca8b436746e3fac563ce418a6552459c7ab",
+  "source_files": 866,
+  "original_test_sha256": "9bf17158dc2521754a20a92fc0904d52ebb310df3a1de359f5f44aae2d6818e2",
+  "revised_test_sha256": "320d429b7456e48ebd96fd6420c7aea308f39ebc30d963796013d8a6f992b64f",
+  "test_revision": "eaad2a7af01151a8bae2d85357065f89beeae928",
+  "same_api_image": "sha256:5456dc95a773c2775b0cd27339e6e709bf4178a63269193abdd70dabc790806f",
+  "sources_before_and_after_match": true,
+  "original_batch_14_status": "NEEDS_REVIEW",
+  "full_suite": false,
+  "modes": {
+    "development": {
+      "passed": 3,
+      "failed": []
+    },
+    "production": {
+      "passed": 3,
+      "failed": []
+    }
+  },
+  "exit": 0,
+  "private_log_sha256": "3879c17f1d32c092c3cbaf51503c4ee758d21ba355b3b13b29ce3fb997b8b853"
+}

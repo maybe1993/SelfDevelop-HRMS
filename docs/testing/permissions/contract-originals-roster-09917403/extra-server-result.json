@@ -1,0 +1,299 @@
+{
+  "status": "PASS",
+  "source_revision": "09917403fb3b34d606f299b87086556f508b2ed5",
+  "image": "sha256:a844f3b2015aa9612e7f453d78ce3d7e26cb248772b5eea816236ee9d1994db0",
+  "source_files": 672,
+  "sources_before_and_after_match": true,
+  "selected_cases": [
+    "test_contract_original_roles.py"
+  ],
+  "extra_test_sha256": "3e4bc33482739b40b3f85788364316c2252d6bd93b3094a964b11210ffd75181",
+  "test_revision": "9e99d8dd55dc0c1e164478ffd0b5e65e9d030ca7",
+  "modes": {
+    "development": {
+      "passed": 4,
+      "failed_cases": [],
+      "operations": [
+        {
+          "test": "tests/test_contract_original_roles.py::test_hr_has_all_other_file_permissions[employee:read]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_contract_original_roles.py::test_hr_has_all_other_file_permissions[employee:write]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments/{attachment_id}/download",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_contract_original_roles.py::test_hr_has_all_other_file_permissions[employee:contract_attachment_upload]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments/{attachment_id}/download",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_contract_original_roles.py::test_employee_needs_portal_to_view_own_originals_list",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ]
+          ]
+        }
+      ]
+    },
+    "production": {
+      "passed": 4,
+      "failed_cases": [],
+      "operations": [
+        {
+          "test": "tests/test_contract_original_roles.py::test_hr_has_all_other_file_permissions[employee:read]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_contract_original_roles.py::test_hr_has_all_other_file_permissions[employee:write]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments/{attachment_id}/download",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_contract_original_roles.py::test_hr_has_all_other_file_permissions[employee:contract_attachment_upload]",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contracts/{contract_id}/attachments/{attachment_id}/download",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contracts/{contract_id}/attachments",
+              "role"
+            ]
+          ]
+        },
+        {
+          "test": "tests/test_contract_original_roles.py::test_employee_needs_portal_to_view_own_originals_list",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "unconfirmed"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "e532e96107e3c3076ff7ce54854ca7eb2adb91e236c71970609a7166577182c5"
+}

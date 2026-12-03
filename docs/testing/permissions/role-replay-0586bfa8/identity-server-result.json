@@ -1,0 +1,119 @@
+{
+  "status": "PASS",
+  "source_revision": "0586bfa8956851953735c4e076beac9da8ad11fc",
+  "image": "sha256:9fb410cf7c104f24a7643f6604a80aeef273388a9844aad50df5bbebb0ecafa7",
+  "source_files": 921,
+  "sources_before_and_after_match": true,
+  "selected_cases": [
+    "test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders"
+  ],
+  "extra_test_sha256": "366c18ce4de368a41032e453b9e81dc378a0e1c658e4d3790b60f00d75a53e8d",
+  "test_revision": "085da40f0214c9dbd62354be3efe10211a2259b1",
+  "modes": {
+    "development": {
+      "passed": 1,
+      "failed_cases": [],
+      "operations": [
+        {
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contract-reminders",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contract-reminders/settings",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contract-reminders/{contract_id}/read",
+              "role"
+            ],
+            [
+              "PUT",
+              "/api/v1/hr/contract-reminders/settings",
+              "role"
+            ]
+          ]
+        }
+      ]
+    },
+    "production": {
+      "passed": 1,
+      "failed_cases": [],
+      "operations": [
+        {
+          "test": "tests/test_contract_reminders_configured_roles.py::test_authorized_hr_sets_days_and_receives_company_reminders",
+          "requests": [
+            [
+              "GET",
+              "/api/v1/auth/me",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contract-reminders",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/hr/contract-reminders/settings",
+              "role"
+            ],
+            [
+              "GET",
+              "/api/v1/rbac/roles",
+              "super"
+            ],
+            [
+              "PATCH",
+              "/api/v1/rbac/roles/{role_id}",
+              "super"
+            ],
+            [
+              "POST",
+              "/api/v1/auth/login",
+              "unconfirmed"
+            ],
+            [
+              "POST",
+              "/api/v1/hr/contract-reminders/{contract_id}/read",
+              "role"
+            ],
+            [
+              "PUT",
+              "/api/v1/hr/contract-reminders/settings",
+              "role"
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "exit": 0,
+  "full_suite": false,
+  "private_log_sha256": "18232695fbc859ea1488d0d0fe42bd274cae9311da789472954b131d13351886"
+}

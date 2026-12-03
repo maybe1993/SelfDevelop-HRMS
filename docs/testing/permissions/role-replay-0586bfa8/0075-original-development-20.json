@@ -1,0 +1,27 @@
+{
+  "index": 20,
+  "files": [
+    "tests/test_request_contract.py",
+    "tests/test_resignation_two_dates.py",
+    "tests/test_role_configuration_race.py",
+    "tests/test_role_field_visibility.py",
+    "tests/test_role_system.py",
+    "tests/test_rule_versions.py",
+    "tests/test_salary_actor_department_waiting_access.py",
+    "tests/test_salary_adjust_business_flow.py",
+    "tests/test_salary_contract_basis.py",
+    "tests/test_salary_profile_history.py",
+    "tests/test_salary_profile_waiting_access.py",
+    "tests/test_salary_profile_zero_ratio.py",
+    "tests/test_schedule_calendar.py"
+  ],
+  "expected": 180,
+  "passed": 179,
+  "exit": 1,
+  "status": "NEEDS_REVIEW",
+  "failed_cases": [
+    "tests/test_role_field_visibility.py::test_display_update_requires_original_policy_and_rejects_stale_form_without_other_changes"
+  ],
+  "log_sha256": "95e55f69aaf061462fddad29cc666a6c7caa8fc887cf7ba07f8187cdf366e320",
+  "recorded_at_utc": "2026-12-02T14:44:06.691697+00:00"
+}

@@ -1,0 +1,66 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_AND_CONTRACT_REMINDERS",
+  "candidate": "review-f0372d23-api",
+  "image": "sha256:2a5e623aac02167b62cad13b00b406b0e1ce2f594dcb8c802b2fb18f23f6d5d9",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    115,
+    115
+  ],
+  "files": [
+    "test_employee_reminders.py",
+    "test_missing_punch_reminders.py",
+    "test_contract_reminders.py",
+    "test_contract_directory_read_real_role.py",
+    "test_public_attendance_day.py",
+    "test_public_attendance_execution.py",
+    "test_training_approval_flow.py"
+  ],
+  "migration_proofs": [
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_BEFORE",
+      "original_tables": 109
+    },
+    {
+      "proof": "ANNUAL_RECOVERY_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 109,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_events_empty": true
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_BEFORE",
+      "original_tables": 111
+    },
+    {
+      "proof": "LEGACY_PAYROLL_MIGRATION_AFTER",
+      "status": "PASS",
+      "original_tables": 111,
+      "old_fields_and_rows_preserved_except_marker": true,
+      "new_tables": 4,
+      "new_tables_empty": true,
+      "probe_cleaned": true
+    },
+    {
+      "formal_and_safari_not_targeted": true,
+      "new_review_table_empty": true,
+      "new_revision": "0058_annual_opening_reviews",
+      "old_revision": "0057_legacy_payroll_sources",
+      "original_all_fields_and_rows_preserved": true,
+      "original_rows": 9,
+      "original_tables": 114,
+      "required_constraints_present": true,
+      "status": "PASS"
+    }
+  ],
+  "source_files": 942,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "f0372d23a9c350d2b5f4768e3859dd10f631d87a",
+  "log_sha256": "80c69cad0a0b90d69584091a8db80a42c0469244057c83275d08e6e019f85747"
+}
