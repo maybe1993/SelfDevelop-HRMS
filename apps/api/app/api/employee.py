@@ -1472,20 +1472,8 @@ async def get_my_exam(
         .limit(1)
     )).scalar_one_or_none()
 
-    # W14 反馈⑩：考试允许次数（0=不限）
-    max_attempts = int(getattr(p, "max_exam_attempts", 1) or 0)
-    my_count = 0
-    if max_attempts > 0:
-        from sqlalchemy import func as _func
-
-        my_count = (await db.execute(
-            select(_func.count(TrainingExamAttempt.id)).where(
-                TrainingExamAttempt.plan_id == plan_id,
-                TrainingExamAttempt.employee_id == emp.id,
-                TrainingExamAttempt.submitted_at.isnot(None),
-            )
-        )).scalar_one()
-    attempts_left = max(0, max_attempts - my_count) if max_attempts > 0 else None
+    from app.services.training_exams import attempt_result, exam_progress
+    progress = await exam_progress(db, p, emp.id)
 
     return {
         "plan_id": plan_id,
@@ -1494,14 +1482,9 @@ async def get_my_exam(
         "paper_title": paper.title,
         "question_count": len(questions),
         "questions": questions,
-        "max_exam_attempts": max_attempts,
-        "attempts_used": my_count if max_attempts > 0 else None,
-        "attempts_left": attempts_left,
-        "last_attempt": ({
-            "score": my_latest.score,
-            "correct_count": my_latest.correct_count,
-            "submitted_at": my_latest.submitted_at.isoformat() if my_latest.submitted_at else None,
-        } if my_latest else None),
+        **progress,
+        "passing_score": p.passing_score,
+        "last_attempt": attempt_result(my_latest, p.show_question_results) if my_latest else None,
     }
 
 
@@ -1528,23 +1511,12 @@ async def submit_my_exam(
     if paper is None:
         raise NotFound("该培训还没有配置考试试卷。")
 
-    # W14 反馈⑩：允许考试次数硬校验（0=不限）
-    max_attempts = int(getattr(p, "max_exam_attempts", 1) or 0)
-    if max_attempts > 0:
-        from sqlalchemy import func as _func
-
-        used = (await db.execute(
-            select(_func.count(TrainingExamAttempt.id)).where(
-                TrainingExamAttempt.plan_id == plan_id,
-                TrainingExamAttempt.employee_id == emp.id,
-                TrainingExamAttempt.submitted_at.isnot(None),
-            )
-        )).scalar_one()
-        if used >= max_attempts:
-            raise NotFound(
-                f"考试次数已用完：该考试最多允许考 {max_attempts} 次，你已考 {used} 次。"
-                "如需重考请联系 HR 调整考试次数。"
-            )
+    from app.services.training_exams import attempt_result, exam_progress
+    progress = await exam_progress(db, p, emp.id)
+    if progress['exam_passed']:
+        raise NotFound('这项考试已经通过，可查看上次的成绩。')
+    if progress['attempts_left'] == 0:
+        raise NotFound('考试次数已用完。如需补考，请联系培训管理员。')
 
     import json as _json
     from datetime import datetime as _dt, timezone as _tz
@@ -1576,17 +1548,15 @@ async def submit_my_exam(
             return "".join(sorted(set(up)))
         return up
 
-    correct = 0
-    answered = 0
-    for qid_str, ans in payload.answers.items():
-        try:
-            qid = int(qid_str)
-        except ValueError:
-            continue
-        if qid in answer_map:
-            answered += 1
-            if _norm_answer(qid, ans) == answer_map[qid]:
-                correct += 1
+    if not ids or len(set(ids)) != len(ids) or set(ids) != set(answer_map):
+        raise NotFound('试卷中的题目不完整，请联系培训管理员核对后再交卷。')
+    results = []
+    for question_id in ids:
+        answer = payload.answers.get(str(question_id), '')
+        correct_answer = _norm_answer(question_id, answer_map[question_id])
+        is_correct = bool(answer.strip()) and _norm_answer(question_id, answer) == correct_answer
+        results.append({'question_id': question_id, 'correct': is_correct})
+    correct = sum(item['correct'] for item in results)
     total = len(ids)
     score = round(correct / total * 100) if total else 0
 
@@ -1594,6 +1564,7 @@ async def submit_my_exam(
         plan_id=plan_id, paper_id=paper.id, employee_id=emp.id,
         answers=_json.dumps(payload.answers, ensure_ascii=False),
         score=score, total_questions=total, correct_count=correct,
+        passing_score=p.passing_score, question_results=results if p.show_question_results else None,
         duration_seconds=payload.duration_seconds,
         submitted_at=_dt.now(_tz.utc),
     )
@@ -1611,8 +1582,7 @@ async def submit_my_exam(
 
     await _commit_request_write(request, db, principal)
     return {
-        "attempt_id": attempt.id, "score": score,
-        "correct_count": correct, "total_questions": total,
+        **attempt_result(attempt, p.show_question_results),
         "message": f"交卷成功：{correct}/{total} 题，得分 {score}。",
     }
 

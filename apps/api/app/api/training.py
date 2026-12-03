@@ -26,6 +26,7 @@ from app.models.training import (
     TrainingEnrollment,
     TrainingReservation,
     TrainingExamAttempt,
+    TrainingExamRetry,
     TrainingPlan,
     TrainingPlanCourse,
 )
@@ -174,6 +175,8 @@ async def list_plans(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
         "enrolled": counts.get(p.id, 0), "approval_required": p.approval_required,
         "reserved_count": reserved.get(p.id, 0),
         "status": p.status,
+        "passing_score": p.passing_score,
+        "show_question_results": p.show_question_results,
         "max_exam_attempts": getattr(p, "max_exam_attempts", 1),
         "exam_paper": paper_map.get(p.id),
     } for p, c in rows]
@@ -238,6 +241,8 @@ class PlanUpdate(BaseModel):
     location: str | None = Field(default=None, max_length=128)
     capacity: int | None = Field(default=None, ge=1, le=1000)
     # W14 反馈⑩：考试允许次数（0=不限）
+    passing_score: int | None = Field(default=None, ge=0, le=100)
+    show_question_results: bool | None = None
     max_exam_attempts: int | None = Field(default=None, ge=0, le=100)
 
 
@@ -330,6 +335,10 @@ async def update_plan(
         p.location = payload.location
     if payload.capacity is not None:
         p.capacity = payload.capacity
+    if payload.passing_score is not None:
+        p.passing_score = payload.passing_score
+    if payload.show_question_results is not None:
+        p.show_question_results = payload.show_question_results
     if payload.max_exam_attempts is not None:
         p.max_exam_attempts = payload.max_exam_attempts
     await db.commit()
@@ -439,6 +448,8 @@ class PlanCreate(BaseModel):
     location: str | None = Field(default=None, max_length=128)
     capacity: int = Field(default=50, ge=1, le=1000)
     # W14 反馈⑩：考试允许次数（0=不限）
+    passing_score: int = Field(default=60, ge=0, le=100)
+    show_question_results: bool = False
     max_exam_attempts: int = Field(default=1, ge=0, le=100,
                                    description="允许考试次数，0=不限次数")
 
@@ -489,6 +500,7 @@ async def create_plan(
         course_id=course_ids[0], title=payload.title,
         training_date=_date.fromisoformat(payload.training_date),
         location=payload.location, capacity=payload.capacity, approval_required=payload.approval_required,
+        passing_score=payload.passing_score, show_question_results=payload.show_question_results,
         max_exam_attempts=payload.max_exam_attempts,
     )
     db.add(p)
@@ -579,6 +591,60 @@ async def list_enrollments(
         "employee_no": emp.employee_no, "employee_name": emp.name,
         "status": e.status, "score": e.score,
     } for e, emp in rows]
+
+
+async def _exam_history(db, plan, employee_id):
+    from app.services.training_exams import attempt_result, exam_progress
+    attempts = (await db.scalars(select(TrainingExamAttempt).where(
+        TrainingExamAttempt.plan_id == plan.id,
+        TrainingExamAttempt.employee_id == employee_id,
+        TrainingExamAttempt.submitted_at.is_not(None),
+    ).order_by(TrainingExamAttempt.id.desc()))).all()
+    return {**await exam_progress(db, plan, employee_id),
+            "attempts": [attempt_result(item, plan.show_question_results) for item in attempts]}
+
+
+@router.get("/training/enrollments/{enrollment_id}/exam-history")
+async def enrollment_exam(enrollment_id: int, db: DbSession, principal: CurrentPrincipal):
+    if not principal.has_permission("training:read"):
+        raise Forbidden("training:read")
+    access = await employee_access(db, principal)
+    entry = await access.record(db, TrainingEnrollment, enrollment_id, "报名记录不存在或无权查看")
+    return await _exam_history(db, await db.get(TrainingPlan, entry.plan_id), entry.employee_id)
+
+
+class ExtraExamAttempt(BaseModel):
+    attempt_id: int = Field(gt=0)
+    reason: str = Field(min_length=1, max_length=300)
+
+
+@router.post("/training/enrollments/{enrollment_id}/exam-retry")
+async def allow_exam_retry(enrollment_id: int, payload: ExtraExamAttempt, request: Request,
+                           db: DbSession, principal: CurrentPrincipal):
+    from app.api.auth import ApiError
+    if not principal.has_permission("training:write"):
+        raise Forbidden("training:write")
+    reason = payload.reason.strip()
+    if not reason:
+        raise ApiError("RETRY_REASON_REQUIRED", "请填写增加补考机会的原因。", 422)
+    access = await employee_access(db, principal)
+    entry = await access.record(db, TrainingEnrollment, enrollment_id, "报名记录不存在或无权处理")
+    await lock_employees(db, [entry.employee_id], no_key=True)
+    plan = await seats.locked_plan(db, entry.plan_id)
+    await current_login(request, db, lock=True)
+    access = await employee_access(db, principal)
+    entry = await access.record(db, TrainingEnrollment, enrollment_id, "报名记录不存在或无权处理")
+    history = await _exam_history(db, plan, entry.employee_id)
+    latest = next(iter(history["attempts"]), None)
+    if not latest or latest["attempt_id"] != payload.attempt_id:
+        raise ApiError("EXAM_ATTEMPT_CHANGED", "考试记录已更新，请重新查看成绩。", 409)
+    if await db.scalar(select(TrainingExamRetry.id).where(TrainingExamRetry.attempt_id == payload.attempt_id)):
+        return {"message": "这次补考机会已经登记。"}
+    if latest["passed"] is not False or history["exam_passed"] or history["attempts_left"] != 0:
+        raise ApiError("EXAM_RETRY_UNAVAILABLE", "仅在员工未通过考试且已用完次数时，可以增加一次补考。", 409)
+    db.add(TrainingExamRetry(attempt_id=payload.attempt_id, actor_id=principal.user_id, reason=reason))
+    await _commit_training_write(request, db)
+    return {"message": "已为这名员工增加一次补考机会。"}
 
 
 @router.post("/training/enrollments/{enrollment_id}/record", response_model=dict)
