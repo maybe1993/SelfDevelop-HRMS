@@ -1,7 +1,7 @@
 """只为当前审批待办发送站内提醒。"""
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from app.models.approval import NODE_APPROVAL, FlowCC, FlowInstance, FlowNodeInstance
@@ -42,10 +42,11 @@ async def check_due_flow_reminders(db, *, now=None, limit=100):
     now = now or datetime.now(timezone.utc)
     due = _due_tasks(now)
     # 审批、转交和退回先锁申请。沿用同一顺序，且让正在办理的申请等下一轮。
-    due_in_instance = due.where(FlowNodeInstance.instance_id == FlowInstance.id).correlate(FlowInstance).exists()
+    first_due = (due.with_only_columns(func.min(FlowNodeInstance.due_reminder_at), maintain_column_froms=True)
+                 .where(FlowNodeInstance.instance_id == FlowInstance.id).correlate(FlowInstance).scalar_subquery())
     instance_ids = (await db.scalars(select(FlowInstance.id)
-        .where(FlowInstance.status == 'pending', due_in_instance)
-        .order_by(FlowInstance.id).limit(limit).with_for_update(skip_locked=True))).all()
+        .where(FlowInstance.status == 'pending', first_due.is_not(None))
+        .order_by(first_due, FlowInstance.id).limit(limit).with_for_update(skip_locked=True))).all()
     if not instance_ids:
         return 0
     tasks = (await db.scalars(due.where(FlowNodeInstance.instance_id.in_(instance_ids))

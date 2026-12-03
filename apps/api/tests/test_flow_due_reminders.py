@@ -6,6 +6,7 @@ import pytest
 
 from app.models.approval import FlowInstance, FlowNodeInstance
 from app.services.approval_due_reminders import check_due_flow_reminders, process_due_flow_reminders
+from tests.rbac_client import patch_role
 from tests.test_approval_admin_handling import admin_action
 from tests.test_canvas_approval_rework import apply, check_held, flow, pending, step, vote
 from tests.test_flow_inbox import INBOX, detail, inbox
@@ -62,6 +63,14 @@ async def test_due_time_interval_limit_idempotency_and_frozen_version(training_f
     assert (await s.tf_reviewer.post(f'{INBOX}/{first["id"]}/read')).json() == {'is_read': True}
     repeated = due + timedelta(minutes=3)
     assert await scan(s, repeated-timedelta(seconds=1)) == 0
+    changed = await patch_role(s.admin, s.tf_reviewer_role, {'permission_codes': ['flow:read', 'flow:write']})
+    assert changed.status_code == 200, changed.text
+    await s.tf_relogin()
+    assert await scan(s, repeated) == 0
+    assert (await s.tf_reviewer.get(INBOX)).status_code == 403
+    changed = await patch_role(s.admin, s.tf_reviewer_role, {'permission_codes': ['portal:access', 'flow:read', 'flow:write']})
+    assert changed.status_code == 200, changed.text
+    await s.tf_relogin()
     assert await scan(s, repeated) == 1
     assert await scan(s, repeated+timedelta(days=7)) == 0
     records = await assert_rows(s.tf_reviewer, 2)
@@ -152,6 +161,24 @@ async def test_runtime_job_skips_unconfigured_version_and_uses_current_task(trai
     await assert_rows(s.tf_reviewer, 1)
     await check_held(s, original)
     await check_held(s, current)
+
+
+@pytest.mark.asyncio
+async def test_due_queue_prioritizes_oldest_due_time_when_one_batch_is_full(training_flow_case):
+    s = training_flow_case
+    early = await apply(s, flow(approval('早提交', s.tf_reviewer_id)))
+    later = await apply(s, flow(approval('晚提交', s.tf_reviewer_id)), plan=s.tf_plans[1])
+    early_id = (await pending(s, early))['早提交', s.tf_reviewer_id]
+    later_id = (await pending(s, later))['晚提交', s.tf_reviewer_id]
+    now = datetime.now(timezone.utc)
+    async with s.factory.begin() as db:
+        (await db.get(FlowNodeInstance, early_id)).due_reminder_at = now-timedelta(minutes=1)
+        (await db.get(FlowNodeInstance, later_id)).due_reminder_at = now-timedelta(minutes=2)
+    async with s.factory.begin() as db:
+        assert await check_due_flow_reminders(db, now=now, limit=1) == 1
+    async with s.factory() as db:
+        assert (await db.get(FlowNodeInstance, early_id)).due_reminders_sent == 0
+        assert (await db.get(FlowNodeInstance, later_id)).due_reminders_sent == 1
 
 
 @pytest.mark.asyncio
