@@ -87,7 +87,7 @@ it.each([true, false])('商业保险使用当前员工范围，登记入口随�
     start_date: '2027-02-01', end_date: '2028-01-31' }
   vi.spyOn(supplementalCoverageApi, 'list').mockResolvedValue({ items: [first], total: 1 })
   const save = vi.spyOn(supplementalCoverageApi, 'save').mockResolvedValue(first)
-  const user: CurrentUser = { user_id: 7, username: '合成角色', roles: ['configured'],
+  const user: CurrentUser = { user_id: 7, username: '合成角色', employee_id: 3, roles: ['configured'],
     permissions: write ? ['insurance:read', 'insurance:write'] : ['insurance:read'] }
   render(<ConfigProvider locale={zhCN}><App><InsurancePage user={user}/></App></ConfigProvider>)
   fireEvent.click(await screen.findByText('商业保险'))
