@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager, suppress
 
 from sqlalchemy import text
 
-from app.core.db import get_sessionmaker
+from app.core.db import get_sessionmaker, service_database_pool
 from app.core.logging import get_logger
 
 logger = get_logger('hrms.personnel_effects')
@@ -60,10 +60,11 @@ async def _run():
 
 @asynccontextmanager
 async def personnel_lifespan(app):
-    worker = asyncio.create_task(_run(), name='due-personnel-changes')
-    try:
-        yield
-    finally:
-        worker.cancel()
-        with suppress(asyncio.CancelledError):
-            await worker
+    async with service_database_pool():
+        worker = asyncio.create_task(_run(), name='due-personnel-changes')
+        try:
+            yield
+        finally:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
