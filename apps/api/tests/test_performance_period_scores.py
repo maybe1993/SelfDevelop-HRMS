@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import delete, select
 
 from app.models.system import Employee
+from app.models.training import PlanExamPaper
 from app.models.training_performance import PerformanceOtherScore, PerformancePeriod
 from tests.rbac_client import patch_role
 from tests.test_training_learning import accounts, learning, ok
@@ -39,7 +40,11 @@ async def test_results_follow_assignments_scope_and_atomic_score_batch(learning)
         skipped = ok(await scorer.get(path + '/results'))['items'][0]
         assert skipped['status'] == 'excluded' and Decimal(str(skipped['overall_score'])) == 85
         assert (await scorer.post(path + '/scores', json={'rows': [score]})).status_code == 409
-        ok(await s.manager.put(s.managed, json={'target_minutes': 20, 'due_on': s.today.isoformat(), 'exam_required': False}))
+        # 这门演示课程只考核学习。分配任务时系统根据计划是否有试卷确定考试要求。
+        async with s.factory() as db:
+            await db.execute(delete(PlanExamPaper).where(PlanExamPaper.plan_id == s.plan))
+            await db.commit()
+        ok(await s.manager.put(s.managed, json={'target_minutes': 20, 'due_on': s.today.isoformat()}))
         assessed = ok(await scorer.get(path + '/results'))['items'][0]
         assert assessed['assigned'] == 1 and assessed['rates']['exams'] is None
         assert Decimal(str(assessed['overall_score'])) == 68
