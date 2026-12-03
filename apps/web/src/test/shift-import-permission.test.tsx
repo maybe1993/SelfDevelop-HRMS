@@ -5,6 +5,7 @@ import ShiftSettingsPage from '../pages/ShiftSettingsPage'
 import AttendanceImportPage from '../pages/AttendanceImportPage'
 import { schedulingApi, type Shift } from '../api/scheduling'
 import { attendanceImportApi, type PrecheckResult } from '../api/attendance'
+import { largeFileApi, type ImportFile } from '../api/attendance-files'
 import type { CurrentUser } from '../api/client'
 vi.mock('../components/AttendanceCapabilityNotice',()=>({AttendanceCapabilityNotice:()=>null}))
 const user=(permissions:string[],roles:string[]=[]):CurrentUser=>({is_super: roles.length > 0, user_id:1,username:'合成账号',employee_id:null,permissions,roles})
@@ -51,6 +52,30 @@ it.each([
 })
 function file(text?:Promise<string>){const f=new File([''], '合成打卡.csv',{type:'text/csv'});Object.defineProperty(f,'text',{value:()=>text??Promise.resolve('external_id,employee_no,work_date,punch_minute,punch_type\ndemo,A001,2026-11-03,09:00,punch_in')});return f}
 function upload(f=file()){fireEvent.change(document.querySelector('input[type="file"]')!,{target:{files:[f]}})}
+it('大文件重新选择后可继续，确认返回中断时会找回同一张已完成回执', async () => {
+  const size = 5001
+  const text = ['external_id,employee_no,work_date,punch_minute,punch_type',
+    ...Array.from({ length: size }, (_, i) => `r${i},A001,2026-11-03,09:00,punch_in`)].join('\n')
+  const chosen = file(Promise.resolve(text))
+  Object.defineProperty(chosen, 'arrayBuffer', { value: async () => new TextEncoder().encode(text).buffer })
+  let id = ''
+  const ready: ImportFile = { client_file_id: '', state: 'ready', total_rows: size, received_chunks: [1,2,3,4,5,6], chunk_size: 1000,
+    report: { ...report, total_rows: size, success_rows: size } }
+  vi.spyOn(largeFileApi, 'open').mockImplementation(async body => {
+    id = body.client_file_id
+    return { ...ready, client_file_id: id }
+  })
+  const send = vi.spyOn(largeFileApi, 'confirm').mockRejectedValueOnce(new Error('暂时没有收到回应'))
+  const read = vi.spyOn(largeFileApi, 'read').mockImplementation(async () => ({ ...ready, client_file_id: id,
+    state: 'completed', report: { ...report, total_rows: size, success_rows: size, batch_no: 'TEST-5001' } }))
+  render(view('import', importer)); upload(chosen)
+  fireEvent.click(await screen.findByTestId('run-precheck'))
+  fireEvent.click(await screen.findByTestId('confirm-import'))
+  expect(await screen.findByText('导入单号 TEST-5001')).toBeInTheDocument()
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(read).toHaveBeenCalledWith(id)
+  expect(attendanceImportApi.commit).not.toHaveBeenCalled()
+})
 it('独立导入权限可上传、导入前检查并只确认一次写入',async()=>{
  render(view('import',importer));upload();fireEvent.click(await screen.findByTestId('run-precheck'));await screen.findByTestId('confirm-import');expect(attendanceImportApi.commit).not.toHaveBeenCalled()
  fireEvent.click(screen.getByTestId('confirm-import'));await screen.findByText('导入完成');expect(attendanceImportApi.commit).toHaveBeenCalledTimes(1)

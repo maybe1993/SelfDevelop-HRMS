@@ -397,7 +397,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
               </Text>
             </Descriptions.Item>
             <Descriptions.Item label="重复行">
-              <Text type="secondary">导入时自动跳过</Text>
+              <Text type="secondary">{largeId ? `${precheck.duplicate_rows} 行` : '导入时自动跳过'}</Text>
             </Descriptions.Item>
           </Descriptions>
 
@@ -406,7 +406,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
               type="success"
               showIcon
               message="全部数据校验通过，可以导入"
-              description={`共 ${precheck.total_rows} 行，均可正常导入。`}
+              description={largeId ? `共 ${precheck.total_rows} 行，可导入 ${precheck.success_rows} 行，重复 ${precheck.duplicate_rows} 行。` : `共 ${precheck.total_rows} 行，均可正常导入。`}
             />
           ) : (
             <Alert
@@ -457,10 +457,10 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
               loading={importing}
               icon={<CheckCircleOutlined />}
               onClick={() => void runImport()}
-              disabled={precheck.success_rows === 0}
+              disabled={precheck.success_rows === 0 && (!largeId || precheck.duplicate_rows === 0)}
               data-testid="confirm-import"
             >
-              确认导入 {precheck.success_rows} 行
+              {largeId && precheck.success_rows === 0 && precheck.duplicate_rows > 0 ? '确认重复记录并生成回执' : `确认导入 ${precheck.success_rows} 行`}
             </Button>
           </Space>
         </Space>
