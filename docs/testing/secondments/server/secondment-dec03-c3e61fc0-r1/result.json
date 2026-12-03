@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "revision": "c3e61fc0868655f2c15c4ef0985ccdb803745729",
+  "image": "sha256:625dcb3036ae1d45c7207dfc70aba5355221cfbd8344ee8b03f9d27aa72370af",
+  "base_image": "sha256:d76dfee015ecb47b857a01cd1d32e3977f54e4a746f6a90a94913804d1e35531",
+  "tests": [
+    "test_secondments.py",
+    "test_payroll_transactions.py",
+    "test_payroll_field_visibility.py",
+    "test_payroll_overtime_compensation.py"
+  ],
+  "passed_by_mode": [
+    23,
+    23
+  ],
+  "failed_cases": [],
+  "source_files_verified": 700,
+  "image_files_verified": 377,
+  "exit": 0,
+  "temporary_resources_cleaned": true,
+  "application_probes": true,
+  "migration_0089_rollback_and_upgrade": true,
+  "private_log_sha256": "1f18523181fd6aea28b8a0de311188cbc3dc28d8cfc21399540ee1ced6527ab2",
+  "checked_at_utc": "2026-12-03T12:37:30.057905+00:00"
+}

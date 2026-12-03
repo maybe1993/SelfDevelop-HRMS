@@ -38,6 +38,7 @@ from app.services.field_visibility import payroll_management_view, require_visib
 from app.services.exempt_attendance_result import payroll_explanation
 from app.services.payroll_rate_segments import explanation as salary_rate_explanation
 from app.services.piecework import explanation as piecework_explanation
+from app.services.secondment import has_split_windows, require_whole_payroll, split_payroll_predicate
 from app.models.attendance import DailyAttendance
 from app.models.hr import SalaryProfile
 from app.models.payroll import (
@@ -781,6 +782,8 @@ async def calculate(
     await access.require_ids(db,[e.id for e in employees])
     try:
         windows = await attendance_windows(db, [e.id for e in employees], payload.period)
+        if not access.unrestricted and await has_split_windows(db, windows):
+            raise NotFound('借调月份的整单由负责全公司的薪资专员办理，请从借调分段查看本部门。')
         for employee in employees:
             window = windows[employee.id]
             if employment_context(employee, window.start, window.end)['employed_days'] == 0:
@@ -1276,6 +1279,7 @@ async def create_adjustment(
         await current_login(request, db, lock=True)
     access = await employee_access(db, principal)
     await access.require_ids(db, [detail.employee_id], "工资单不存在或无权访问")
+    await require_whole_payroll(db, access, detail)
 
     try:
         validate_adjustment(
@@ -1346,6 +1350,7 @@ async def get_detail(
 
     access = await employee_access(db, principal)
     detail = await access.record(db, PayrollDetail, detail_id, "工资单不存在或无权访问")
+    await require_whole_payroll(db, access, detail)
 
     emp = await db.get(Employee, detail.employee_id)
     items = (
@@ -1419,11 +1424,13 @@ async def list_tasks(
 
     access = await employee_access(db, principal)
     summaries = {}
+    visible_details = PayrollDetail.employee_id.in_(access.employee_ids())
     stmt = select(PayrollTask).order_by(PayrollTask.period.desc(), PayrollTask.id.desc())
     if not access.unrestricted:
+        visible_details = visible_details & ~split_payroll_predicate()
         grouped = (select(PayrollDetail.task_id.label("task_id"), func.count(PayrollDetail.id).label("employee_count"),
                           func.sum(PayrollDetail.net_pay).label("net"), func.sum(PayrollDetail.tax).label("tax"))
-                   .where(PayrollDetail.employee_id.in_(access.employee_ids()))
+                   .where(visible_details)
                    .group_by(PayrollDetail.task_id).subquery())
         stmt = stmt.join(grouped, grouped.c.task_id == PayrollTask.id)
         summary_rows = (await db.execute(select(grouped))).all()
@@ -1436,9 +1443,9 @@ async def list_tasks(
     for task in rows:
         if task.status != TASK_CALCULATED:
             continue
-        visible_details = (await db.execute(select(PayrollDetail).where(
-            PayrollDetail.task_id==task.id, PayrollDetail.employee_id.in_(access.employee_ids())))).scalars().all()
-        message = await _draft_refresh_message(db, task, visible_details)
+        task_details = (await db.execute(select(PayrollDetail).where(
+            PayrollDetail.task_id == task.id, visible_details))).scalars().all()
+        message = await _draft_refresh_message(db, task, task_details)
         if message:
             freshness[task.id] = message
     labels = {
@@ -1480,6 +1487,7 @@ async def issue_payslip(
         PayrollDetail.employee_id.in_(access.employee_ids())).with_for_update(key_share=True))
     if detail is None:
         raise NotFound("工资单不存在或无权访问")
+    await require_whole_payroll(db, access, detail)
     employee_ids = [detail.employee_id]
 
     try:
@@ -1791,4 +1799,7 @@ async def _accessible_task(db, principal, access, task_id):
     if not ids and not access.unrestricted and (principal.employee_id is None or task.created_by != principal.employee_id):
         raise NotFound(message)
     await access.require_ids(db, ids, message)
+    if not access.unrestricted and await db.scalar(select(PayrollDetail.id).where(
+            PayrollDetail.task_id == task.id, split_payroll_predicate()).limit(1)) is not None:
+        raise NotFound(message)
     return task

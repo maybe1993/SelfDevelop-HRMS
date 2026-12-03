@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 
 from app.api.auth import ApiError
 from app.api.deps import NotFound
@@ -46,10 +46,46 @@ async def has_split_payroll(db, detail):
     """给整单旧入口使用：有借调归属时，部门角色走分段入口。"""
     try:
         window = saved_window(detail.period, detail.attendance_period_basis)
-    except ValueError:
+    except (ValueError, OverflowError):
         return bool(await db.scalar(select(EmployeeSecondment.id).where(
             EmployeeSecondment.employee_id == detail.employee_id, EmployeeSecondment.cancelled_at.is_(None)).limit(1)))
     return await db.scalar(active_in(detail.employee_id, window.start, window.end).limit(1)) is not None
+
+
+async def has_split_windows(db, windows):
+    if not windows:
+        return False
+    first = min(window.start for window in windows.values())
+    last = max(window.end for window in windows.values())
+    candidates = await db.scalars(select(EmployeeSecondment).where(EmployeeSecondment.employee_id.in_(windows),
+        EmployeeSecondment.cancelled_at.is_(None), EmployeeSecondment.start_date <= last, EmployeeSecondment.end_date >= first))
+    return any(loan.start_date <= windows[loan.employee_id].end and loan.end_date >= windows[loan.employee_id].start
+               for loan in candidates)
+
+
+def split_payroll_predicate():
+    """让任务汇总和批量整单在汇总前就排除借调月份。"""
+    basis = PayrollDetail.attendance_period_basis
+    first = basis['start_date'].as_string()
+    last = basis['end_date'].as_string()
+    date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+    structured = func.coalesce(and_(first.op('~')(date_pattern), last.op('~')(date_pattern), first <= last,
+        basis['pay_month'].as_string() == PayrollDetail.period, basis['assignment_id'].as_string().op('~')(r'^[1-9]\d*$')), False)
+    # 自然月的上界用于 ISO 文本比较，即使月份实际少于 31 日也能覆盖整月。
+    overlap = or_(
+        and_(basis.is_(None), or_(~PayrollDetail.period.op('~')(r'^\d{4}-(0[1-9]|1[0-2])$'),
+             and_(func.to_char(EmployeeSecondment.start_date, 'YYYY-MM-DD') <= func.concat(PayrollDetail.period, '-31'),
+                  func.to_char(EmployeeSecondment.end_date, 'YYYY-MM-DD') >= func.concat(PayrollDetail.period, '-01')))),
+        and_(basis.is_not(None), or_(~structured, and_(func.to_char(EmployeeSecondment.start_date, 'YYYY-MM-DD') <= last,
+             func.to_char(EmployeeSecondment.end_date, 'YYYY-MM-DD') >= first))),
+    )
+    return select(EmployeeSecondment.id).where(EmployeeSecondment.employee_id == PayrollDetail.employee_id,
+        EmployeeSecondment.cancelled_at.is_(None), overlap).exists()
+
+
+async def require_whole_payroll(db, access, detail, *, message='工资单不存在或无权访问'):
+    if not access.unrestricted and await has_split_payroll(db, detail):
+        raise NotFound(message)
 
 
 @dataclass(frozen=True)
@@ -69,7 +105,7 @@ def date_segments(first, last, loans, movements=()):
         return []
     home = movements[0].department_before if movements else loans[0].home_department_id
     if home is None:
-        raise needs_review('本期原部门资料不完整，请由人事经办核对。')
+        raise needs_review('本期原部门资料不完整，请由人事专员核对。')
 
     # 开始日期包含当天；结束日后一天开始重新归属。
     boundaries = {first.toordinal(), last.toordinal() + 1}
@@ -89,7 +125,7 @@ def date_segments(first, last, loans, movements=()):
                 home = move.department_after
         matches = [loan for loan in loans if loan.start_date <= start <= loan.end_date]
         if len(matches) > 1 or (matches and matches[0].home_department_id != home):
-            raise needs_review('借调与原部门记录存在冲突，请由人事经办核对。')
+            raise needs_review('借调与原部门记录存在冲突，请由人事专员核对。')
         department_id = matches[0].host_department_id if matches else home
         end = date.fromordinal(next_start - 1)
         if result and result[-1].department_id == department_id:

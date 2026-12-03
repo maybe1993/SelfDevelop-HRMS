@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "image": "sha256:625dcb3036ae1d45c7207dfc70aba5355221cfbd8344ee8b03f9d27aa72370af",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "migration": "head",
+  "application_probes": true,
+  "payroll_basis": true,
+  "temporary_resources_cleaned": true,
+  "checked_at_utc": "2026-12-03T12:37:29.873751+00:00"
+}

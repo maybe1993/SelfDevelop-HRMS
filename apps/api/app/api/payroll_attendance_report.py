@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Request
 from sqlalchemy import select, text
 
 from app.api.auth import ApiError
-from app.api.deps import CurrentPrincipal, DbSession, Forbidden
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.login_access import current_login
 from app.models.attendance import DailyAttendance
 from app.models.payroll import PayrollDetail, PayrollTask
@@ -18,6 +18,7 @@ from app.services.payroll_attendance_periods import attendance_windows, saved_wi
 from app.services.payroll_inputs import aggregate_attendance, period_bounds
 from app.services.payroll_insurance import PayrollBasisError
 from app.services.payroll_overtime_compensation import check_records
+from app.services.secondment import has_split_windows
 
 router = APIRouter(prefix='/api/v1', tags=['attendance'])
 
@@ -92,7 +93,15 @@ async def payroll_month_review(request: Request, db: DbSession, principal: Curre
     if not principal.has_permission('attendance:read'):
         raise Forbidden('attendance:read')
     await _start(request, db, pay_month)
-    employee = await (await employee_access(db, principal)).employee(db, employee_id)
+    access = await employee_access(db, principal)
+    employee = await access.employee(db, employee_id)
+    if not access.unrestricted:
+        try:
+            window = await _period(db, employee.id, pay_month)
+        except (ValueError, PayrollBasisError):
+            window = saved_window(pay_month, None)
+        if await has_split_windows(db, {employee.id: window}):
+            raise NotFound('借调月份请从借调分段查看本部门考勤。')
     return await _review(db, employee, pay_month)
 
 

@@ -10,7 +10,7 @@ from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.employment_dates import employment_day
 from app.core.login_access import current_login
 from app.models.attendance import DailyAttendance
-from app.models.payroll import PayrollDetail, PayrollTask
+from app.models.payroll import PayrollDetail, PayrollTask, SalaryScheme
 from app.models.secondment import EmployeeSecondment, SecondmentPayrollAllocation
 from app.models.system import Department, Employee
 from app.services import secondment, secondment_payroll
@@ -30,6 +30,11 @@ AMOUNT_PERMISSION = 'payroll:view_amount'
 def require_permission(principal, code):
     if not principal.has_permission(code):
         raise Forbidden(code)
+
+
+def require_secondment_list(principal):
+    if not any(principal.has_permission(code) for code in (secondment.MANAGE, 'attendance:read', 'payroll:read')):
+        raise Forbidden(secondment.MANAGE)
 
 
 def month_window(period, basis=None):
@@ -133,8 +138,7 @@ async def cancel(secondment_id: int, payload: Reason, request: Request, db: DbSe
 @router.get('/hr/secondments')
 async def list_secondments(db: DbSession, principal: CurrentPrincipal,
                            department_id: int = Query(gt=0), period: str = Query(pattern=MONTH)):
-    if not any(principal.has_permission(code) for code in (secondment.MANAGE, 'attendance:read', 'payroll:read')):
-        raise Forbidden(secondment.MANAGE)
+    require_secondment_list(principal)
     access = await employee_access(db, principal)
     await access.require_department(db, department_id)
     window = month_window(period)
@@ -145,6 +149,16 @@ async def list_secondments(db: DbSession, principal: CurrentPrincipal,
     return {'department_id': department_id, 'period': period, 'items': [
         {'id': loan.id, 'employee_id': employee.id, 'employee_no': employee.employee_no, 'employee_name': employee.name}
         for loan, employee in rows]}
+
+
+@router.get('/hr/secondments/departments')
+async def department_options(db: DbSession, principal: CurrentPrincipal):
+    require_secondment_list(principal)
+    access = await employee_access(db, principal)
+    query = select(Department.id, Department.name, Department.status).order_by(Department.sort_no, Department.id)
+    if not access.unrestricted:
+        query = query.where(Department.id.in_(access.departments))
+    return {'items': [dict(row) for row in (await db.execute(query)).mappings()]}
 
 
 async def scoped_loan(db, principal, secondment_id, department_id):
@@ -208,10 +222,34 @@ async def department_payroll(secondment_id: int, request: Request, db: DbSession
     segments = await secondment.employee_segments(db, employee, window.start, window.end)
     secondment.department_segments(segments, department_id)
     value = await secondment_payroll.review(db, detail, window, segments)
-    await (await recheck_current_actor(request, db, principal)).require_department(db, department_id)
-    return {'period': period, 'employee_id': employee.id, 'department_id': department_id,
-            'status': detail.status, 'review_pending': bool(value.pending),
-            'segments': secondment_payroll.segment_view(value, department_id)}
+    access = await recheck_current_actor(request, db, principal)
+    await access.require_department(db, department_id)
+    result = {'period': period, 'employee_id': employee.id, 'department_id': department_id,
+              'status': detail.status, 'review_pending': bool(value.pending),
+              'segments': secondment_payroll.segment_view(value, department_id)}
+    if access.unrestricted:
+        result['review_detail_id'] = detail.id
+    return result
+
+
+@router.get('/payroll/secondments/{secondment_id}/tasks')
+async def department_tasks(secondment_id: int, db: DbSession, principal: CurrentPrincipal,
+                           department_id: int = Query(gt=0), period: str = Query(pattern=MONTH)):
+    require_permission(principal, 'payroll:read')
+    require_visible(principal, AMOUNT_PERMISSION, 'payroll')
+    loan, employee = await scoped_loan(db, principal, secondment_id, department_id)
+    rows = (await db.execute(select(PayrollDetail, PayrollTask.id, SalaryScheme.name).join(
+        PayrollTask, PayrollTask.id == PayrollDetail.task_id).join(SalaryScheme, SalaryScheme.id == PayrollTask.scheme_id)
+        .where(PayrollDetail.employee_id == employee.id, PayrollDetail.period == period,
+               PayrollTask.status.in_(('calculated', 'locked'))).order_by(PayrollTask.id.desc()))).all()
+    items = []
+    for detail, task_id, scheme_name in rows:
+        window = month_window(period, detail.attendance_period_basis)
+        if (loan.start_date <= window.end and loan.end_date >= window.start and any(
+                item.department_id == department_id for item in await secondment.employee_segments(
+                    db, employee, window.start, window.end))):
+            items.append({'id': task_id, 'scheme_name': scheme_name})
+    return {'items': items}
 
 
 async def payroll_reviewer(db, principal, permission):
