@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, App, Button, Form, Input, Select, Space, Table, Tag } from 'antd'
 import { api } from '../api/client'
-import { AttendanceWriteButton, AttendanceWriteModal } from './AttendanceAccess'
-import { withCompanyAttendanceScope } from './CompanyAttendanceScope'
+import { AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess } from './AttendanceAccess'
 import { ErrorState } from './States'
 
 const base = '/v1/attendance/settings/schedule-change-versions'
@@ -88,13 +87,13 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
       description="选择需要审批的员工和排班日期。方案启用后，修改这些排班要先提交申请，批准后才更新排班。" />
     {!!listError && <ErrorState error={listError} onRetry={() => void load()} />}
     {eligible.length === 0 && <span>请先在上方的合规规则中勾选“排班审批”并保存。</span>}
-    <AttendanceWriteButton operation="companyWrite" disabled={!canCreate || !!listError} onClick={() => setOpen(true)}>新增排班审批方案</AttendanceWriteButton>
+    <AttendanceWriteButton operation="companyScheduleApprovalManage" disabled={!canCreate || !!listError} onClick={() => setOpen(true)}>新增排班审批方案</AttendanceWriteButton>
     <Table<Version> size="small" rowKey="id" dataSource={rows} locale={{ emptyText: '还没有排班审批方案' }} columns={[
       { title: '方案', render: (_, row) => `${row.name} · 第${row.version}版` },
       { title: '适用员工', render: (_, row) => row.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '排班日期', render: (_, row) => `${row.start_date} 至 ${row.end_date}` },
       { title: '状态', render: (_, row) => <Space direction="vertical"><Tag>{row.data_issue ? '待核对' : row.state === 'enabled' ? '已启用' : row.state === 'stopped' ? '已停止' : '待启用'}</Tag>{row.data_issue}</Space> },
-      { title: '操作', render: (_, row) => <AttendanceWriteButton operation="companyWrite" disabled={!!row.data_issue} onClick={() => {
+      { title: '操作', render: (_, row) => <AttendanceWriteButton operation="companyScheduleApprovalManage" disabled={!!row.data_issue} onClick={() => {
         setReason(''); setTarget({ row, action: row.state === 'enabled' ? 'stopped' : 'enabled' })
       }}>{row.state === 'enabled' ? '停止审批方案' : '启用审批方案'}</AttendanceWriteButton> },
     ]} expandable={{
@@ -102,7 +101,7 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
       expandedRowRender: row => <Space direction="vertical">{row.history.map(event =>
         <span key={event.at}>{event.action === 'enabled' ? '启用' : '停止'} · {event.at} · 操作人编号 {event.actor_id} · {event.reason}</span>)}</Space>,
     }} />
-    <AttendanceWriteModal operation="companyWrite" title="新增排班审批方案" open={open}
+    <AttendanceWriteModal operation="companyScheduleApprovalManage" title="新增排班审批方案" open={open}
       onCancel={() => { setOpen(false); form.resetFields() }} onOk={() => form.submit()} okText="保存方案" cancelText="取消"
       okButtonProps={{ disabled: !checked || checked.id !== sourceId || !canCreate }} confirmLoading={busy}>
       <Form form={form} layout="vertical" onFinish={save}>
@@ -122,7 +121,7 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
         ]}><Input type="date" /></Form.Item>
       </Form>
     </AttendanceWriteModal>
-    <AttendanceWriteModal operation="companyWrite" title={target?.action === 'enabled' ? '启用排班审批方案' : '停止排班审批方案'}
+    <AttendanceWriteModal operation="companyScheduleApprovalManage" title={target?.action === 'enabled' ? '启用排班审批方案' : '停止排班审批方案'}
       open={!!target} onCancel={() => setTarget(null)} onOk={() => void changeState()} confirmLoading={busy}
       okButtonProps={{ disabled: !reason.trim() }} okText="确认操作" cancelText="取消">
       <p>{target?.row.name} · {target?.row.start_date} 至 {target?.row.end_date}</p>
@@ -131,4 +130,7 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
   </Space>
 }
 
-export const ScheduleChangeVersionPanel = withCompanyAttendanceScope(ScheduleChangeVersionPanelContent)
+export function ScheduleChangeVersionPanel(props: Props) {
+  const access = useAttendanceAccess()
+  return access.can('companyScheduleApprovalManage') ? <ScheduleChangeVersionPanelContent {...props} /> : null
+}

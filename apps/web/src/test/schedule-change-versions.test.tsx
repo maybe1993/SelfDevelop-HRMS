@@ -19,7 +19,8 @@ const sources = [
 const employees = [{ id: 7, name: '员工甲' }, { id: 8, name: '员工乙' }]
 const row = { id: 11, name: sources[0].name, version: 1, employee_ids: [7], start_date: '2027-01-04',
   end_date: '2027-01-10', state: 'preview_only', event_id: 0, history: [] }
-const open = (user = attendanceTestWriter) => render(<App><AttendanceAccessProvider user={user}>
+const approvalManager = { ...attendanceTestWriter, permissions: [...attendanceTestWriter.permissions, 'attendance:schedule_approval_manage'] }
+const open = (user = approvalManager) => render(<App><AttendanceAccessProvider user={user}>
   <ScheduleChangeVersionPanel sources={sources} employees={employees} candidatesReady />
 </AttendanceAccessProvider></App>)
 const select = async (label: string, name: string) => {
@@ -29,9 +30,10 @@ const select = async (label: string, name: string) => {
 beforeEach(() => { vi.resetAllMocks() })
 
 it.each([
-  { ...attendanceTestWriter, permissions: ['attendance:read'] },
-  { ...attendanceTestWriter, data_scope_unrestricted: false },
-])('只读或仅管理部门的账号不会加载全公司审批方案', user => {
+  ['只读账号', { ...approvalManager, permissions: ['attendance:read', 'attendance:schedule_approval_manage'] }],
+  ['只管本部门的管理员', { ...approvalManager, data_scope_unrestricted: false }],
+  ['没有审批方案专权的全公司排班员', attendanceTestWriter],
+] as const)('%s不会加载审批方案或显示配置入口', (_label, user) => {
   open(user)
   expect(api.get).not.toHaveBeenCalled()
   expect(screen.queryByRole('button', { name: '新增排班审批方案' })).not.toBeInTheDocument()
