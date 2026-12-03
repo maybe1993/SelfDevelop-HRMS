@@ -1,0 +1,94 @@
+{
+  "requests": [
+    {
+      "day": "2026-12-07",
+      "instance_id": 11,
+      "status": "approved",
+      "applied": true,
+      "reviewer_pending": false,
+      "reviewer_actions": [
+        "approve"
+      ]
+    },
+    {
+      "day": "2026-12-10",
+      "instance_id": 12,
+      "status": "rejected",
+      "applied": false,
+      "reviewer_pending": false,
+      "reviewer_actions": [
+        "reject"
+      ]
+    },
+    {
+      "day": "2026-12-13",
+      "instance_id": 13,
+      "status": "pending",
+      "applied": false,
+      "reviewer_pending": true,
+      "reviewer_actions": []
+    },
+    {
+      "day": "2026-12-16",
+      "instance_id": 14,
+      "status": "approved",
+      "applied": true,
+      "reviewer_pending": false,
+      "reviewer_actions": [
+        "approve"
+      ]
+    },
+    {
+      "day": "2026-12-19",
+      "instance_id": 15,
+      "status": "pending",
+      "applied": false,
+      "reviewer_pending": true,
+      "reviewer_actions": []
+    }
+  ],
+  "schedules": [
+    {
+      "day": "2026-12-07",
+      "shift": "SC84-L",
+      "source": "approval"
+    },
+    {
+      "day": "2026-12-10",
+      "shift": "SC84-D",
+      "source": "manual"
+    },
+    {
+      "day": "2026-12-13",
+      "shift": "SC84-D",
+      "source": "manual"
+    },
+    {
+      "day": "2026-12-16",
+      "shift": "SC84-L",
+      "source": "approval"
+    },
+    {
+      "day": "2026-12-19",
+      "shift": "SC84-D",
+      "source": "manual"
+    }
+  ],
+  "lock_history": [
+    {
+      "action": "locked",
+      "reason_entered": true,
+      "settings_admin": true
+    },
+    {
+      "action": "unlocked",
+      "reason_entered": true,
+      "settings_admin": true
+    }
+  ],
+  "read_only_transaction": true,
+  "original_request_reused_after_unlock": true,
+  "utc": "2026-12-03T09:57:18.622186+00:00",
+  "schema": "0084_schedule_change_approval",
+  "first_evidence_sha256": "f6d02e91f9fb74833eab19f80f68c21e3310afc16680d85258ab60dcb9531b83"
+}
