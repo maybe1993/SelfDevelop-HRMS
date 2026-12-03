@@ -201,13 +201,14 @@ export default function AttendanceSettingsPage({ user }: { user?: CurrentUser | 
   if (payrollPeriods && !canAccess(user, 'attendance:read')) {
     return <div style={{ padding: 24 }}><PageHeader title="考勤设置" />{payrollPeriods}</div>
   }
-  return <AttendanceAccessProvider user={user}><AttendanceSettingsPageContent payrollPeriods={payrollPeriods} /></AttendanceAccessProvider>
+  return <AttendanceAccessProvider user={user}><AttendanceSettingsPageContent payrollPeriods={payrollPeriods} canChooseSalaryMonth={canAccess(user, 'payroll:calculate')} /></AttendanceAccessProvider>
 }
 
-function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: React.ReactNode }) {
+function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }: { payrollPeriods: React.ReactNode; canChooseSalaryMonth: boolean }) {
   const isCurrentPage = useCurrentPage()
   const { message: toast } = App.useApp()
-  const companyScope = useAttendanceAccess().can('companyWrite')
+  const attendanceAccess = useAttendanceAccess()
+  const companyScope = attendanceAccess.can('companyWrite')
   const [activeCapability, setActiveCapability] = useState('calendar')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -918,7 +919,7 @@ function AttendanceSettingsPageContent({ payrollPeriods }: { payrollPeriods: Rea
                   <Space style={{ marginBottom: 12 }}>{addBtn('comprehensiveHours', '创建综合工时规则')}</Space>
                   <Table rowKey="id" size="small" columns={compHoursCols} dataSource={comprehensiveHours} pagination={false}
                     locale={{ emptyText: '还没有综合工时规则。请先保存适用人员、周期和工时设置；是否参与计算以本页说明为准。' }} />
-                  <ComprehensiveHoursPreview rules={comprehensiveHours} employees={employees} peopleReady={employeeCandidatesState === 'ready'} />
+                  <ComprehensiveHoursPreview canConfirm={attendanceAccess.can('write')} canChooseSalaryMonth={canChooseSalaryMonth} rules={comprehensiveHours} employees={employees} peopleReady={employeeCandidatesState === 'ready'} />
                 </>
               ),
             },
