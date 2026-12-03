@@ -123,3 +123,20 @@ export const insuranceApi = {
   previewMonth: (period: string) =>
     api.post<InsurancePreviewRow[]>(`/v1/insurance/preview?period=${period}`),
 }
+
+export interface SupplementalCoverage {
+  id: number
+  employee_id: number
+  kind: string
+  insurer: string
+  start_date: string
+  end_date: string
+}
+
+const coveragePath = '/v1/insurance/supplemental-coverage'
+export const supplementalCoverageApi = {
+  list: (employeeId: number, page: number) =>
+    api.get<{ items: SupplementalCoverage[]; total: number }>(coveragePath + '?employee_id=' + employeeId + '&page=' + page),
+  save: (values: Omit<SupplementalCoverage, 'id'> & { request_id: string }) =>
+    api.post<SupplementalCoverage>(coveragePath, values),
+}

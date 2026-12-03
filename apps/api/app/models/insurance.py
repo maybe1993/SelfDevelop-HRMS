@@ -10,11 +10,11 @@
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    Date, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
+    CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -91,3 +91,20 @@ class EmployeeInsurance(Base, TimestampMixin):
         String(16), nullable=False, default="active", server_default="active"
     )
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class SupplementalCoverage(Base):
+    __tablename__ = 'supplemental_coverage'
+    __table_args__ = (
+        UniqueConstraint('employee_id', 'request_id', name='uq_supplemental_coverage_request'),
+        CheckConstraint('end_date >= start_date', name='supplemental_coverage_dates'),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey('employee.id', ondelete='RESTRICT'))
+    kind: Mapped[str] = mapped_column(String(100))
+    insurer: Mapped[str] = mapped_column(String(150))
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    request_id: Mapped[str] = mapped_column(String(36))
+    recorded_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

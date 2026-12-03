@@ -3,7 +3,7 @@ import zhCN from 'antd/locale/zh_CN'
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
-import { insuranceApi, type InsuranceChanges } from '../api/insurance'
+import { insuranceApi, supplementalCoverageApi, type InsuranceChanges } from '../api/insurance'
 import InsurancePage from '../pages/InsurancePage'
 
 configure({ asyncUtilTimeout: 90000 })
@@ -79,4 +79,37 @@ it('人事补办旧月份时，能看到缺项提示，政策列表只含当月�
   await choose('公积金办理方式', '参缴或变更基数')
   await choose('公积金政策', '当月生效政策（2024-04-30 起）')
   expect(screen.queryByText(/下月政策/)).not.toBeInTheDocument()
+})
+
+
+it.each([true, false])('商业保险使用当前员工范围，登记入口随角色设置变化（可登记 %s）', async write => {
+  const first = { id: 2, employee_id: 4, kind: '团体意外险', insurer: '合成保险公司',
+    start_date: '2027-02-01', end_date: '2028-01-31' }
+  vi.spyOn(supplementalCoverageApi, 'list').mockResolvedValue({ items: [first], total: 1 })
+  const save = vi.spyOn(supplementalCoverageApi, 'save').mockResolvedValue(first)
+  const user: CurrentUser = { user_id: 7, username: '合成角色', roles: ['configured'],
+    permissions: write ? ['insurance:read', 'insurance:write'] : ['insurance:read'] }
+  render(<ConfigProvider locale={zhCN}><App><InsurancePage user={user}/></App></ConfigProvider>)
+  fireEvent.click(await screen.findByText('商业保险'))
+  await choose('选择保障员工', '所管员工（SYN4）')
+  expect(await screen.findByText('团体意外险')).toBeVisible()
+  if (!write) {
+    expect(screen.queryByRole('button', { name: '登记保障' })).not.toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+    return
+  }
+  fireEvent.click(screen.getByRole('button', { name: '登记保障' }))
+  fireEvent.change(screen.getByLabelText('险种'), { target: { value: '团体意外险' } })
+  fireEvent.change(screen.getByLabelText('保险公司'), { target: { value: '合成保险公司' } })
+  fireEvent.change(screen.getByLabelText('保障开始日期'), { target: { value: '2027-02-01' } })
+  fireEvent.change(screen.getByLabelText('保障结束日期'), { target: { value: '2027-01-31' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存保障记录' }))
+  expect(await screen.findByText('结束日期不能早于开始日期。')).toBeVisible()
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('保障结束日期'), { target: { value: '2028-01-31' } })
+  fireEvent.click(screen.getByRole('button', { name: '保存保障记录' }))
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ employee_id: 4,
+    kind: first.kind, insurer: first.insurer, start_date: first.start_date, end_date: first.end_date,
+    request_id: expect.any(String) }))
+  expect(await screen.findByText('保障已登记。')).toBeVisible()
 })

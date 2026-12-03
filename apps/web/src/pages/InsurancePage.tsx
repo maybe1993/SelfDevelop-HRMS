@@ -1,3 +1,4 @@
+import { SupplementalCoveragePanel } from '../components/SupplementalCoveragePanel'
 import { MonthlyInsuranceChanges } from '../components/MonthlyInsuranceChanges'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
@@ -384,6 +385,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
             { value: 'preview', label: '月度预览' },
             { value: 'enrollments', label: '员工参保' },
             { value: 'monthly_changes', label: '按月变更' },
+            { value: 'commercial', label: '商业保险' },
             { value: 'policies', label: '参保地政策' },
           ]}
         />
@@ -396,6 +398,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
         <RoleButton permission="insurance:read" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
+      {tab === 'commercial' && <SupplementalCoveragePanel />}
       {tab === 'monthly_changes' && <MonthlyInsuranceChanges policies={policies} visible={amountsVisible} />}
       {tab === 'preview' && (
         <Card
