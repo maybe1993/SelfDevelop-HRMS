@@ -615,13 +615,13 @@ function OvertimeRulePageContent() {
                     <Row gutter={12}>
                       <Col span={6}>
                         <Form.Item name="max_minutes_per_month" label="每月加班上限(分)" initialValue={2160}
-                          tooltip="已生效+未生效+审批中的加班时长合并计算；劳动法建议每月不超过 36 小时（=2160 分钟）"
+                          tooltip="按自然月合并已确认加班和有效申请，重叠时段只算一次。需要审批的规则启用后，提交和最终批准时都检查。"
                           extra="0 = 不限制">
                           <InputNumber min={0} max={10000} step={30} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item name="max_minutes_per_week" label="每周加班上限(分)"
+                        <Form.Item name="max_minutes_per_week" label="每周加班上限(分)" tooltip="从周一算到周日，达到上限可以提交，超过上限须缩短时段。"
                           extra="0 = 不限">
                           <InputNumber min={0} max={10000} step={30} style={{ width: '100%' }} />
                         </Form.Item>

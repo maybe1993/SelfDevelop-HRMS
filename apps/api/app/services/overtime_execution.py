@@ -25,8 +25,14 @@ FIXED={'scope_type':'employee','judge_mode':'punch_only','need_approval':False,
 def supported(row):
     validate_version(row)
     value=row.snapshot
-    if any(value.get(k)!=v for k,v in FIXED.items() if k not in ('judge_mode','need_approval','pay_mode')) or (value.get('judge_mode'),value.get('need_approval')) not in (('punch_only',False),('approval_n_punch_intersection',True)):
+    if any(value.get(k)!=v for k,v in FIXED.items() if k not in ('judge_mode','need_approval','pay_mode','max_minutes_per_week','max_minutes_per_month')) or (value.get('judge_mode'),value.get('need_approval')) not in (('punch_only',False),('approval_n_punch_intersection',True)):
         raise ValueError('首批只支持指定人员、当天归属的实际出勤（不需审批）或审批与打卡交集（需审批）；其他组合请先保持仅核对')
+    for key in ('max_minutes_per_week', 'max_minutes_per_month'):
+        limit = value.get(key)
+        if type(limit) is not int or not 0 <= limit <= 10000:
+            raise ValueError('每周和每月上限须填 0 到 10000 之间的整数分钟。')
+        if limit and not value['need_approval']:
+            raise ValueError('要检查加班申请上限，请选择需要审批的加班规则。')
     if Decimal(str(value.get('min_apply_hours',0)))!=0 or value.get('rest_fixed_segments') not in (None,'[]',[]):
         raise ValueError('申请限制或额外休息设置尚未接入，不能启用此版本')
     from app.services.overtime_engine import validate_pay_mode

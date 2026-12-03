@@ -66,6 +66,15 @@ async def check(db,employee,detail,*,exclude_instance_id=None,allow_reduction=Fa
  from app.services.attendance_freshness import lock_sources
  await lock_sources(db)
  await db.refresh(employee)
+ from app.services.overtime_calendar_limits import check as calendar_check
+ calendar_limits=await calendar_check(db,employee,detail,exclude_instance_id)
+ proof=await check_period_limit(db,employee,detail,exclude_instance_id,allow_reduction)
+ if calendar_limits:
+  return {**(proof or dict(policy=POLICY,decision='within_limit')), 'calendar_limits':calendar_limits}
+ return proof
+
+
+async def check_period_limit(db,employee,detail,exclude_instance_id,allow_reduction):
  if allow_reduction:return dict(policy=POLICY,decision='shortened_resubmission')
  start,end,a,b=interval(detail)
  relevant=[]
