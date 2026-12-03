@@ -30,10 +30,10 @@ const select = async (label: string, name: string) => {
 beforeEach(() => { vi.resetAllMocks() })
 
 it.each([
-  ['只读账号', { ...approvalManager, permissions: ['attendance:read', 'attendance:schedule_approval_manage'] }],
-  ['只管本部门的管理员', { ...approvalManager, data_scope_unrestricted: false }],
-  ['没有审批方案专权的全公司排班员', attendanceTestWriter],
-] as const)('%s不会加载审批方案或显示配置入口', (_label, user) => {
+  { label: '只读账号', user: { ...approvalManager, permissions: ['attendance:read', 'attendance:schedule_approval_manage'] } },
+  { label: '只管本部门的管理员', user: { ...approvalManager, data_scope_unrestricted: false } },
+  { label: '没有审批方案专权的全公司排班员', user: attendanceTestWriter },
+])('$label不会加载审批方案或显示配置入口', ({ user }) => {
   open(user)
   expect(api.get).not.toHaveBeenCalled()
   expect(screen.queryByRole('button', { name: '新增排班审批方案' })).not.toBeInTheDocument()
