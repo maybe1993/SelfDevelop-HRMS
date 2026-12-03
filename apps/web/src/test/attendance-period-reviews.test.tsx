@@ -54,9 +54,10 @@ it('负责本部门的经办能查看到期名单并保存逐人决定', async (
   fireEvent.click(await screen.findByRole('button', { name: /办\s*理/ }))
   const dialog = within(await screen.findByRole('dialog'))
   await waitFor(() => expect(dialog.getByText('保留现状')).toBeVisible(), { timeout: 15000 })
-  fireEvent.mouseDown(dialog.getByLabelText('办理决定').closest('.ant-select')!.querySelector('.ant-select-selector')!)
+  fireEvent.mouseDown(dialog.getByRole('combobox').closest('.ant-select')!.querySelector('.ant-select-selector')!)
   await waitFor(() => expect(screen.getByText('保留现状', { selector: '.ant-select-item-option-content' })).toBeVisible(), { timeout: 15000 })
   expect(screen.queryByText('锁定本期考勤')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByText('保留现状', { selector: '.ant-select-item-option-content' }))
   fireEvent.change(dialog.getByRole('textbox', { name: '办理原因' }), { target: { value: '待核对原资料' } })
   fireEvent.click(dialog.getByRole('button', { name: '保存决定' }))
   await waitFor(() => expect(decide).toHaveBeenCalledWith(5, {
