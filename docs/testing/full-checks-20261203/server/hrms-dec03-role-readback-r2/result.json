@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "runner_exit": 0,
+  "application_revision": "13202f2a7527dcc1f6ad94ef6f2130a2969fc573",
+  "test_revision": "8ef6a28e017fac72dffebc5a11ace421c7540e11",
+  "image": "sha256:586682dd038073abe98bb5706f2f095510dad5ad9bfec6a62b552eeca59b21be",
+  "app_files_rechecked": 363,
+  "test_files_rechecked": 317,
+  "test_overlays": {
+    "test_attendance_role_readback.py": "75bf7af031e57cba9dc4e51f0dbe2f77a831dd09b9d6a1388be373601289405c",
+    "test_makeup_completion.py": "4a549a9b78cb2a6c91cec0c2330ad91fb7f03b67ce6d27be6a574b9327cf0350"
+  },
+  "mode_order": [
+    "development",
+    "production"
+  ],
+  "test_passed": [
+    15,
+    15
+  ],
+  "failed_cases": [],
+  "private_log_sha256": "d4c3063e0466d89ebe39c618acac580380ea54776a8cd666bd74077e4d94d9f1",
+  "probes_completed": true,
+  "temporary_resources_cleaned": true,
+  "checked_at_utc": "2026-12-03T11:26:45.569062+00:00"
+}
