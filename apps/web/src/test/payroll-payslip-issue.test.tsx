@@ -8,11 +8,13 @@ import PayrollPage from '../pages/PayrollPage'
 const user=(permissions:string[]):CurrentUser=>({user_id:7,username:'合成自定义薪资账号',employee_id:3,roles:['custom'],permissions,field_visibility:{'payroll:view_amount':{payroll:'visible'}}})
 const read=['payroll:read'], issue=[...read,'payroll:issue_payslip']
 let status:string
+let lockEvidence: { whole_locked_task_visible?: boolean; locked_by_login?: string | null; locked_at?: string }
 beforeEach(()=>{
  status='locked'
+ lockEvidence = {}
  vi.spyOn(api,'get').mockImplementation(async path=>{
   if(path==='/v1/payroll/schemes')return [{id:1,code:'ISSUE',name:'工资条发放核对',version:'v1',status:'published',effective_from:'2026-01-01'}] as never
-  if(path==='/v1/payroll/tasks')return [{id:22,period:'2026-10',status,employee_count:2,total_net:'19200.0000',total_tax:'0.0000'}] as never
+  if(path==='/v1/payroll/tasks')return [{...lockEvidence,id:22,period:'2026-10',status,employee_count:2,total_net:'19200.0000',total_tax:'0.0000'}] as never
   return [] as never
  })
  vi.spyOn(api,'post').mockResolvedValue({issued:2,skipped:0,message:'本期工资条：新发放 2 人，此前已发 0 人。'} as never)
@@ -60,4 +62,21 @@ it('发放失败保留工资记录，明确再次发放后显示此前已发人�
 it('锁定确认也使用该条记录的月份，不使用当前试算月份',async()=>{
  status='calculated';page([...read,'payroll:lock']);fireEvent.click(await screen.findByRole('button',{name:/^锁\s*定$/}))
  expect(await screen.findByRole('dialog')).toHaveAccessibleName('锁定 2026-10 的工资？')
+})
+
+it('整批工资可见时显示锁定账号，旧记录明确标记，部分可见时隐藏', async () => {
+ lockEvidence = {whole_locked_task_visible:true, locked_by_login:'薪资演示账号', locked_at:'2026-11-10T12:00:00Z'}
+ const first = page(read)
+ await screen.findByText('锁定账号：薪资演示账号')
+ expect(screen.getByText(/锁定时间/)).toBeInTheDocument()
+ first.unmount()
+ lockEvidence = {whole_locked_task_visible:true, locked_by_login:null}
+ const second = page(read)
+ await screen.findByText('历史记录未登记锁定账号')
+ second.unmount()
+ lockEvidence = {whole_locked_task_visible:false, locked_by_login:null}
+ page(read)
+ await screen.findAllByText('已锁定')
+ expect(screen.queryByText('历史记录未登记锁定账号')).not.toBeInTheDocument()
+ expect(screen.queryByRole('button',{name:'银行代发'})).not.toBeInTheDocument()
 })
