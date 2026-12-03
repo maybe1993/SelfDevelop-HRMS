@@ -168,10 +168,20 @@ async def csrf_origin_guard(request: Request, call_next):
 
 from app.core.login_access import LoginAccessError
 from redis.exceptions import RedisError
+from sqlalchemy.exc import TimeoutError as DatabasePoolTimeout
 
 @app.exception_handler(LoginAccessError)
 async def login_access_error(request: Request, exc: LoginAccessError):
     return JSONResponse({'code':exc.code,'message':exc.message},status_code=exc.status)
+
+@app.exception_handler(DatabasePoolTimeout)
+async def database_connection_busy(request: Request, exc: DatabasePoolTimeout):
+    return JSONResponse(
+        {'code': 'DATABASE_BUSY', 'message': '系统当前请求较多，请稍后重试。'},
+        status_code=503,
+        headers={'Retry-After': '2'},
+    )
+
 
 @app.exception_handler(RedisError)
 async def login_cache_unavailable(request: Request, exc: RedisError):
