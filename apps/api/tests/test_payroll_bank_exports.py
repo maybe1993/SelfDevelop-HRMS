@@ -192,6 +192,10 @@ async def test_missing_key_keeps_accounts_and_export_history_unchanged(bank, mon
     attempt = await client.put(path(employee), json=form('000000033333333', saved['version_id']))
     assert attempt.status_code == 503
     assert (await client.get(history(s))).json()['items'] == []
+    monkeypatch.setattr(settings, 'PAYROLL_BANK_KEY', SecretStr(token_urlsafe(48)))
+    rejected = await client.put(path(employee), json=form('000000033333333', saved['version_id']))
+    assert rejected.status_code == 503 and '000000033333333' not in rejected.text
+    assert (await client.post(history(s))).status_code == 503
     monkeypatch.setattr(settings, 'PAYROLL_BANK_KEY', original_key)
     assert (await client.get(path(employee))).json()['account']['version_id'] == saved['version_id']
     assert workbook(await client.post(history(s)))[0][1] == '000000011111111'

@@ -73,6 +73,17 @@ def bank_key():
     return key.get_secret_value()
 
 
+async def check_storage_key(db, key):
+    # 验证已有账号可以用本次密钥读取，避免配置误改后把新账号以另一把密钥写入。
+    A = PayrollBankAccount
+    probe = (select(func.length(func.pgp_sym_decrypt(A.encrypted_number, key)))
+             .order_by(A.id).limit(1))
+    if await db.scalar(probe) is None:
+        # 首次登记不同员工也须使用同一把密钥。等先登记的事务结束后再看一次。
+        await db.execute(select(func.pg_advisory_xact_lock(func.hashtext('hrms:initial-payroll-bank-key'))))
+        await db.scalar(probe)
+
+
 def authorize(principal, permission):
     for code in ('payroll:read', permission):
         if not principal.has_permission(code):
@@ -118,6 +129,7 @@ async def save_account(employee_id: int, payload: AccountInput, request: Request
     previous = await latest_account(db, employee_id)
     number = payload.account.get_secret_value()
     key = bank_key()
+    await check_storage_key(db, key)
     if previous and previous.holder == payload.holder and previous.last_four == number[-4:]:
         identical = await db.scalar(select(func.pgp_sym_decrypt(PayrollBankAccount.encrypted_number, key) == number)
                                     .where(PayrollBankAccount.id == previous.id))
