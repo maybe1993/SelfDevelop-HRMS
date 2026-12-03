@@ -1,0 +1,121 @@
+"""借调只改变有效日期内的部门核对归属。"""
+from dataclasses import dataclass
+from datetime import date
+
+from sqlalchemy import select
+
+from app.api.auth import ApiError
+from app.api.deps import NotFound
+from app.core.employment_dates import employment_day
+from app.models.hr import LifecycleEvent
+from app.models.payroll import PayrollDetail
+from app.models.secondment import EmployeeSecondment
+from app.services.payroll_attendance_periods import saved_window
+
+
+MANAGE = 'employee:secondment_manage'
+MISSING = '没有找到负责范围内的借调资料。'
+
+
+def needs_review(message):
+    return ApiError('SECONDMENT_REVIEW_REQUIRED', message, 409)
+
+
+def active_in(employee_id, first, last):
+    return select(EmployeeSecondment).where(
+        EmployeeSecondment.employee_id == employee_id,
+        EmployeeSecondment.cancelled_at.is_(None),
+        EmployeeSecondment.start_date <= last,
+        EmployeeSecondment.end_date >= first,
+    ).order_by(EmployeeSecondment.start_date, EmployeeSecondment.id)
+
+
+async def ensure_payroll_open(db, employee_id, first, last):
+    details = await db.scalars(select(PayrollDetail).where(
+        PayrollDetail.employee_id == employee_id, PayrollDetail.status == 'locked'))
+    for detail in details:
+        try:
+            window = saved_window(detail.period, detail.attendance_period_basis)
+        except ValueError:
+            raise needs_review('原工资的考勤期间无法核对，请由薪资专员确认已锁定资料。') from None
+        if window.start <= last and window.end >= first:
+            raise needs_review('借调日期涉及已锁定工资，请由薪资专员核对原记录。')
+
+
+async def has_split_payroll(db, detail):
+    """给整单旧入口使用：有借调归属时，部门角色走分段入口。"""
+    try:
+        window = saved_window(detail.period, detail.attendance_period_basis)
+    except ValueError:
+        return bool(await db.scalar(select(EmployeeSecondment.id).where(
+            EmployeeSecondment.employee_id == detail.employee_id, EmployeeSecondment.cancelled_at.is_(None)).limit(1)))
+    return await db.scalar(active_in(detail.employee_id, window.start, window.end).limit(1)) is not None
+
+
+@dataclass(frozen=True)
+class Segment:
+    department_id: int
+    start_date: date
+    end_date: date
+
+    def as_dict(self):
+        return {'department_id': self.department_id,
+                'start_date': self.start_date.isoformat(), 'end_date': self.end_date.isoformat()}
+
+
+def date_segments(first, last, loans, movements=()):
+    """在重叠日期内借入部门优先，其他日期沿用有依据的原部门。"""
+    if not loans:
+        return []
+    home = movements[0].department_before if movements else loans[0].home_department_id
+    if home is None:
+        raise needs_review('本期原部门资料不完整，请由人事经办核对。')
+
+    # 开始日期包含当天；结束日后一天开始重新归属。
+    boundaries = {first.toordinal(), last.toordinal() + 1}
+    for loan in loans:
+        boundaries.add(max(first, loan.start_date).toordinal())
+        boundaries.add(min(last, loan.end_date).toordinal() + 1)
+    for movement in movements:
+        boundaries.add(movement.effective_date.toordinal())
+    dates = sorted(boundaries)
+    result = []
+    for first_day, next_start in zip(dates, dates[1:]):
+        start = date.fromordinal(first_day)
+        for move in movements:
+            if move.effective_date == start:
+                if move.department_before != home or move.department_after is None:
+                    raise needs_review('本期部门调动记录需要核对。')
+                home = move.department_after
+        matches = [loan for loan in loans if loan.start_date <= start <= loan.end_date]
+        if len(matches) > 1 or (matches and matches[0].home_department_id != home):
+            raise needs_review('借调与原部门记录存在冲突，请由人事经办核对。')
+        department_id = matches[0].host_department_id if matches else home
+        end = date.fromordinal(next_start - 1)
+        if result and result[-1].department_id == department_id:
+            start = result.pop().start_date
+        result.append(Segment(department_id, start, end))
+    return result
+
+
+async def employee_segments(db, employee, first, last):
+    first = max(first, employment_day(employee.hire_date)) if employee.hire_date else first
+    last = min(last, employment_day(employee.leave_date)) if employee.leave_date else last
+    if first > last:
+        return []
+    loans = (await db.scalars(active_in(employee.id, first, last))).all()
+    if not loans:
+        return []
+    movements = (await db.scalars(select(LifecycleEvent).where(
+        LifecycleEvent.employee_id == employee.id, LifecycleEvent.action == 'transfer',
+        LifecycleEvent.department_before.is_distinct_from(LifecycleEvent.department_after),
+        LifecycleEvent.effective_date >= first, LifecycleEvent.effective_date <= last,
+    ).order_by(LifecycleEvent.effective_date, LifecycleEvent.id))).all()
+    return date_segments(first, last, loans, movements)
+
+
+def department_segments(segments, department_id):
+    selected = [segment for segment in segments if segment.department_id == department_id]
+    if not selected:
+        raise NotFound(MISSING)
+    return selected
