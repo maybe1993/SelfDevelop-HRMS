@@ -45,7 +45,9 @@ export function SalaryProfileEditor({ employeeId, copyId, employeeLabel, onLoade
       if (!current) return
       const original = copyId === undefined ? undefined : result.items.find(row => row.id === copyId)
       if (copyId !== undefined && !original) throw salaryProfileError('原档案已变化，请关闭后重新核对。')
-      if (result.items.some(row => [row.monthly_salary, row.annual_salary, row.monthly_payout_ratio, row.annual_payout_mode].includes('***')) {
+      const masked = result.items.some(row =>
+        [row.monthly_salary, row.annual_salary, row.monthly_payout_ratio, row.annual_payout_mode].includes('***'))
+      if (masked) {
         throw salaryProfileError('当前不能完整查看工资内容，请联系管理员核对显示权限。')
       }
       onLoaded?.(result.items)
