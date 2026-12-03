@@ -1,0 +1,15 @@
+{
+  "scope": "PUBLIC_REPORT_AND_RUNNER_ARCHIVE_ONLY",
+  "source_files_copied_without_changes": {
+    "api-13202f2a-r3-prepare.json": "8285683bea99fd2457083beeec72df247ec346737f7314e35581423964293adf",
+    "api-13202f2a-r4.json": "00abc4e71459c4c2daf990cc7a99c8c3b024b9686da8144b3f17381dac5e6ec6",
+    "api-48f774a6-r1.json": "bb51c110b0a1f4e2d82689f513b30743b88e27b5fe32c7ff2cd5540df05f11c3",
+    "api-5214c21d-r1-failure.json": "74869a393ce0ac3e06999685d97ec5a37849bec9ecc24e45c7801cb9c8a923c6",
+    "api-9026b409-r2-failure.json": "454647b6aaa8f8df23d8b6675faff27eb8c9a085d4ebe4cb0219b8d4750cd58c",
+    "api-9026b409-real-r1.json": "3c5a55180aedbdb95e0d74f5501bf46948913c894a74c5ce5523d76f1efbd005",
+    "source-match-48f774a6.json": "bb1124f9d9db372e9e7eae61f55390ab1bdf764510d78b25085bc62eb11dc069",
+    "web-13202f2a-r1-failure.json": "533e065d89614c6d595e4c5d60004fb3151c68c402799a064a064a9694335311",
+    "web-48f774a6-r1-failure.json": "acb0bc4854ba0d472f528d428101dca5a1b0b68c13172884f58b158ce9e10515",
+    "web-97c3d63c-approval-recheck.json": "2195d1e687477eed81f21f1bc933eecf06f6fd47b46d57eb1d9757a023f3d9ad"
+  }
+}

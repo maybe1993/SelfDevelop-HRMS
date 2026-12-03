@@ -1,0 +1,36 @@
+{
+  "status": "NEEDS_REVIEW",
+  "candidate": "schedule-hours-13202f2a-web-r1",
+  "source_revision": "13202f2a7527dcc1f6ad94ef6f2130a2969fc573",
+  "completed_files": {
+    "src/test/schedule-write-permission.test.tsx": {
+      "collected": 27,
+      "failed": 0
+    },
+    "src/test/approval-task-fields.test.tsx": {
+      "collected": 7,
+      "failed": 1
+    },
+    "src/test/schedule-change-versions.test.tsx": {
+      "collected": 7,
+      "failed": 0
+    },
+    "src/test/shift-schedule-warnings.test.tsx": {
+      "collected": 5,
+      "failed": 0
+    },
+    "src/test/schedule-period.test.tsx": {
+      "collected": 4,
+      "failed": 0
+    },
+    "src/test/schedule-week.test.tsx": {
+      "collected": 4,
+      "failed": 0
+    }
+  },
+  "passed": 53,
+  "failed": 1,
+  "reason": "Schedule-change web test inherited a required note from the leave fixture",
+  "affected_file": "src/test/approval-task-fields.test.tsx",
+  "log_sha256": "0b7db807dda6a49ae26db1672f20071ef7f5f0b77b81cb892496e805535adba0"
+}

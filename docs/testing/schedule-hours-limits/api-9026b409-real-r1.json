@@ -1,0 +1,20 @@
+{
+  "status": "NEEDS_REVIEW",
+  "candidate": "schedule-hours-9026b409-api-r2-real-rollback",
+  "original_application": true,
+  "image": "sha256:35c0bcae5629d35ef8cfefea9f8acf3c210b3fd03df1c42df5bf2cf0a83d5cf0",
+  "mode": "development",
+  "weekly": {
+    "status": "PASS",
+    "refused_operations": 3,
+    "identical_database_rows": true,
+    "independent_readback_minutes": 480
+  },
+  "period": {
+    "status": "PREPARATION_ERROR",
+    "detail": "Database connection pool reused across pytest event loops"
+  },
+  "other_mode_executed": false,
+  "runner_exit": 1,
+  "log_sha256": "063ae4a95c3171b7b0b4ccf34ad23be97fcbfda09a358dabe8e2953055a5bff0"
+}

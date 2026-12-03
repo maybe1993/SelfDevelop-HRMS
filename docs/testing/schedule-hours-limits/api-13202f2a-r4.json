@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "SCHEDULE_WEEK_AND_PERIOD_HOURS",
+  "candidate": "schedule-hours-13202f2a-api-r4",
+  "image": "sha256:586682dd038073abe98bb5706f2f095510dad5ad9bfec6a62b552eeca59b21be",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    63,
+    63
+  ],
+  "files": [
+    "test_schedule_week.py",
+    "test_schedule_period.py",
+    "test_schedule_change_approval.py",
+    "test_shift_schedule_warnings.py",
+    "test_schedule_hours_real_role.py"
+  ],
+  "empty_database_upgrade_0084_to_0085_and_back_then_head": true,
+  "source_files": 973,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "13202f2a7527dcc1f6ad94ef6f2130a2969fc573",
+  "log_sha256": "88f340c69061d6b7d48d9115b0993481c214d0e3f69842303f2d0f5e074e194f"
+}

@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "source_revision": "48f774a6ac3b9076ebcd4736f2970059ffeeb757",
+  "source_files": 973,
+  "source_manifest_sha256": "4f14b0c88312cb6b89c565db6cc4a6ac0d5efe2a0339bf3703cfa065849c4b6c",
+  "identical_source_manifest": true,
+  "source_files_checked_before_and_after": true,
+  "api_image": "sha256:9ca5a06fefd0872e6317f7a88e8e8458ddbd32e8edab56573bcbce7fcd5f6669",
+  "builder_image": "sha256:41557912fe66d8eea61ba8e72e8a8d3efc039452e141b57e4d156bf7b0257358",
+  "web_image": "sha256:80136d664050aaa30049e2a63ee7972c748034a0c44c7f1e3dca902616b1ef7a",
+  "assets": {
+    "index.html": "a924bfab22d4cb92df109352f57b19c0a43fc0651fb413d67dd0bf8bf9a0033c",
+    "assets/antd-slDz0NYb.js": "c905008f6209d1264f57fb5778f3e99c0dee3736bf104766fcacee606165742a",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-Bz3MrRq9.js": "516f1d813c6d3540545a94e8779c65ca244e62e231376569db001f8085b35d1a",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e"
+  },
+  "five_artifacts_equal": true
+}
