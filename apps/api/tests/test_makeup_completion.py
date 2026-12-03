@@ -69,6 +69,11 @@ def test_current_period_prefers_unique_match_and_respects_exclusions():
 @pytest.mark.asyncio
 @pytest.mark.parametrize('change', [None, 'paused', 'existing_card', 'legacy', 'locked', 'period_replaced'])
 async def test_approval_uses_explicit_target_and_preserves_existing_cards(completion, change, monkeypatch):
+    from app.api.deps import get_current_principal
+    from app.main import app
+    from app.models.system import User
+    from app.services.permissions import Principal
+
     capture = makeup_completion.capture_target
 
     async def capture_with_fixed_submission(db, inst):
@@ -79,11 +84,15 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
     s = completion
     employee = s.people[0].id
     day = date(2026, 11, 2)
+    reviewer = User(username=s.prefix + '-reviewer', password_hash='unused', status='active')
+    s.db.add(reviewer)
+    await s.db.flush()
+    reviewer_id = reviewer.id
     template = (await s.db.execute(select(FlowTemplateVersion).join(
         FlowTemplate, FlowTemplateVersion.template_id == FlowTemplate.id).where(
         FlowTemplate.business_type == 'makeup'))).scalar_one()
     template.definition = {'nodes': [
-        {'id': 'review', 'type': 'approval', 'approver_rule': {'type': 'specified_user', 'user_ids': [s.actor]}},
+        {'id': 'review', 'type': 'approval', 'approver_rule': {'type': 'specified_user', 'user_ids': [reviewer_id]}},
         {'id': 'end', 'type': 'end'}], 'config': {'auto_pass_same_person': False}}
     shift = (await s.db.execute(select(AttendanceShift).join(ShiftSchedule).where(
         ShiftSchedule.employee_id == employee, ShiftSchedule.work_date == day))).scalar_one()
@@ -131,7 +140,13 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
         s.db.add(AttendancePeriod(name='同日期新考勤周期', scope_type='all'))
         await s.db.commit()
     assert not (await s.db.execute(select(PunchRecord).where(PunchRecord.source_system == SOURCE))).scalars().all()
-    result = await act(s, iid)
+    with monkeypatch.context() as approval:
+        approval.setitem(app.dependency_overrides, get_current_principal, lambda: Principal(
+            reviewer_id, 'isolated-reviewer', None, frozenset({'portal:access'}),
+            is_super=True, scopes=(('company', frozenset()),)))
+        await login_existing_portal_user(s, reviewer, actor_id=reviewer_id, employee_id=None)
+        result = await act(s, iid)
+    await login_existing_portal_user(s, s.user, actor_id=s.actor, employee_id=employee)
     inst = await s.db.get(FlowInstance, iid, populate_existing=True)
     cards = (await s.db.execute(select(PunchRecord).order_by(PunchRecord.id))).scalars().all()
     if change:
