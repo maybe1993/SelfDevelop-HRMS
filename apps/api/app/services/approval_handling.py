@@ -26,6 +26,9 @@ def self_restricted(inst, uid, employee_id):
     detail = inst.form_snapshot or {}
     protected = inst.business_type == "salary_adjust" or (
         inst.business_type == "makeup" and isinstance(detail.get("_makeup_target"), dict)
+    ) or (
+        inst.business_type == 'schedule_change' and isinstance(detail.get('_secondment_schedule'), dict)
+        and detail['_secondment_schedule'].get('own_request') is True
     )
     return protected and (uid == inst.applicant_id or
                           employee_id is not None and employee_id == detail.get("applicant_employee_id"))

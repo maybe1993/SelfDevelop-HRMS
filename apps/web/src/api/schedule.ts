@@ -8,6 +8,7 @@ import { loadRosterEmployees } from './employeeCandidates'
 
 export interface ScheduleItem {
   employee_id: number
+  employee_name?: string | null
   work_date: string
   shift_id: number
   shift_code: string | null
@@ -52,20 +53,31 @@ export interface LeaveItem {
 
 export interface EmployeeLite { id: number; employee_no: string; name: string }
 
+export interface ScheduleChangeBody {
+  employee_id: number; work_date: string; expected_shift_id: number
+  new_shift_id: number; reason: string; request_id: string
+}
+
+type ScheduleChangeResult = { instance_id: number; status: string; message: string }
+
 export const scheduleApi = {
   listSchedule: (params: { start_date: string; end_date: string; employee_id?: number }) => {
     const qs = new URLSearchParams()
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined && v !== null && v !== '') qs.set(k, String(v))
     }
-    return api.get<{ items: ScheduleItem[] }>(`/v1/attendance/schedule?${qs}`)
+    return api.get<{ items: ScheduleItem[]; borrowed_employees?: EmployeeLite[] }>(`/v1/attendance/schedule?${qs}`)
   },
   assign: (items: { employee_id: number; work_date: string; shift_id: number }[]) =>
     api.post<{ count: number; message: string }>('/v1/attendance/schedule/assign', { items }),
-  requestChange: (body: {
-    employee_id: number; work_date: string; expected_shift_id: number
-    new_shift_id: number; reason: string; request_id: string
-  }) => api.post<{ instance_id: number; status: string; message: string }>('/v1/attendance/schedule/change-requests', body),
+  requestChange: (body: ScheduleChangeBody) => api.post<ScheduleChangeResult>('/v1/attendance/schedule/change-requests', body),
+  ownSecondmentSchedule: (period: string) => api.get<{ rows: ScheduleItem[]; shifts: ShiftOption[] }>(
+    `/v1/my/attendance/secondment-schedule?${new URLSearchParams({ period })}`),
+  requestOwnSecondmentChange: (body: ScheduleChangeBody) => {
+    const { work_date, expected_shift_id, new_shift_id, reason, request_id } = body
+    return api.post<ScheduleChangeResult>('/v1/my/attendance/secondment-schedule/change-requests',
+      { work_date, expected_shift_id, new_shift_id, reason, request_id })
+  },
   cycle: (body: {
     employee_ids: number[]
     anchor_date: string

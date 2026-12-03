@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, true
 
 from app.api.auth import ApiError
 from app.api.deps import NotFound
@@ -160,3 +160,61 @@ def department_segments(segments, department_id):
     if not selected:
         raise NotFound(MISSING)
     return selected
+
+
+def attendance_date_scope(access, employee_id, work_date):
+    if access.unrestricted:
+        return true()
+    loans = select(EmployeeSecondment.id).where(EmployeeSecondment.employee_id == employee_id,
+        EmployeeSecondment.cancelled_at.is_(None), EmployeeSecondment.start_date <= work_date,
+        EmployeeSecondment.end_date >= work_date)
+    foreign = loans.where(EmployeeSecondment.host_department_id.not_in(access.departments))
+    return or_(and_(~loans.exists(), employee_id.in_(access.employee_ids())),
+               and_(loans.exists(), ~foreign.exists()))
+
+
+def attendance_department(employee_id, work_date, home_department_id):
+    borrowed = select(EmployeeSecondment.host_department_id).where(EmployeeSecondment.employee_id == employee_id,
+        EmployeeSecondment.cancelled_at.is_(None), EmployeeSecondment.start_date <= work_date,
+        EmployeeSecondment.end_date >= work_date).order_by(EmployeeSecondment.start_date.desc(),
+        EmployeeSecondment.id.desc()).limit(1).scalar_subquery()
+    return func.coalesce(borrowed, home_department_id)
+
+
+async def require_attendance_dates(db, access, spans):
+    """整批核对受影响日期，借入权限仅覆盖借调日。"""
+    if not spans:
+        return
+    ids = {employee_id for employee_id, _, _ in spans}
+    if access.unrestricted:
+        await access.require_ids(db, ids)
+        return
+    first = min(start for _, start, _ in spans)
+    last = max(end for _, _, end in spans)
+    active = await db.scalars(select(EmployeeSecondment).where(EmployeeSecondment.employee_id.in_(ids),
+        EmployeeSecondment.cancelled_at.is_(None), EmployeeSecondment.start_date <= last,
+        EmployeeSecondment.end_date >= first).order_by(EmployeeSecondment.start_date, EmployeeSecondment.id))
+    by_employee = {}
+    for loan in active:
+        by_employee.setdefault(loan.employee_id, []).append(loan)
+    home = set()
+    for employee_id, start, end in spans:
+        cursor = start.toordinal()
+        for loan in by_employee.get(employee_id, ()):
+            if loan.start_date > end or loan.end_date < start:
+                continue
+            if loan.host_department_id not in access.departments:
+                raise NotFound('所选日期含其他部门负责的考勤，请按本部门日期分开办理。')
+            if loan.start_date.toordinal() > cursor:
+                home.add(employee_id)
+            cursor = max(cursor, loan.end_date.toordinal() + 1)
+        if cursor <= end.toordinal():
+            home.add(employee_id)
+    await access.require_ids(db, home)
+
+
+async def attendance_assignment(db, employee_id, work_date):
+    active = (await db.scalars(active_in(employee_id, work_date, work_date).limit(2))).all()
+    if len(active) > 1:
+        raise needs_review('同一日期有多份借调，请由人事专员核对后重试。')
+    return active[0] if active else None

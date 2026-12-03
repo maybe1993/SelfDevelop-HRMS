@@ -19,7 +19,7 @@ from uuid import uuid4, uuid5, NAMESPACE_URL
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -534,11 +534,15 @@ async def _own_requests(db, principal, employee_id):
     # 从排班页替他人提交的申请涉及其他员工，只在提交人仍有维护权限并负责该员工时开放。
     from app.models.schedule_change import ScheduleChangeRequest
     from app.services.employee_access import employee_access
-    schedule_visible = FlowInstance.business_type != 'schedule_change'
+    from app.services.secondment import attendance_date_scope
+    self_schedule = select(ScheduleChangeRequest.instance_id).where(ScheduleChangeRequest.employee_id == employee_id)
+    schedule_visible = or_(FlowInstance.business_type != 'schedule_change', and_(FlowInstance.id.in_(self_schedule),
+        FlowInstance.form_snapshot['_secondment_schedule']['own_request'].as_boolean().is_(True)))
     if principal.has_permission('attendance:write'):
         access = await employee_access(db, principal)
         schedule_visible = or_(schedule_visible, FlowInstance.id.in_(
-            select(ScheduleChangeRequest.instance_id).where(ScheduleChangeRequest.employee_id.in_(access.employee_ids()))))
+            select(ScheduleChangeRequest.instance_id).where(attendance_date_scope(
+                access, ScheduleChangeRequest.employee_id, ScheduleChangeRequest.work_date))))
     owner = FlowInstance.form_snapshot['applicant_employee_id'].as_string()
     return (FlowInstance.applicant_id == principal.user_id) & schedule_visible & or_(
         FlowInstance.business_type.not_in(('regular', 'transfer', 'resign', 'si_change')),

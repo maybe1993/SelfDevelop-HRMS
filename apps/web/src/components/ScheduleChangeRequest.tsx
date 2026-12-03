@@ -8,11 +8,12 @@ type Props = {
   row: ScheduleItem
   employeeName: string
   shifts: ShiftOption[]
+  request?: typeof scheduleApi.requestChange
   onClose: () => void
   onSaved: () => void
 }
 
-export function ScheduleChangeRequest({ row, employeeName, shifts, onClose, onSaved }: Props) {
+export function ScheduleChangeRequest({ row, employeeName, shifts, request = scheduleApi.requestChange, onClose, onSaved }: Props) {
   const [form] = Form.useForm<{ new_shift_id: number; reason: string }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -35,7 +36,7 @@ export function ScheduleChangeRequest({ row, employeeName, shifts, onClose, onSa
       }
       const signature = JSON.stringify(body)
       if (attempt.current?.body !== signature) attempt.current = { body: signature, id: newRequestId() }
-      const result = await scheduleApi.requestChange({ ...body, request_id: attempt.current.id })
+      const result = await request({ ...body, request_id: attempt.current.id })
       if (active()) { message.success(result.message); onSaved() }
     } catch (cause) {
       if (active() && !(cause && typeof cause === 'object' && 'errorFields' in cause)) {

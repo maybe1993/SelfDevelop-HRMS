@@ -9,6 +9,8 @@
 | `POST /api/v1/hr/secondments/{id}/cancel` | 人事专员填写取消原因，须同时负责两个部门 |
 | `GET /api/v1/hr/secondments/departments` | 查看当前负责的部门，用于选择借调核对范围 |
 | `GET /api/v1/attendance/secondments/{id}/days` | 选部门和年月，仅回读部门所属日期段内的日报 |
+| `GET /api/v1/my/attendance/secondment-schedule` | 员工从正常考勤页读取本人借调期间已启用调班审批的排班及可选班次 |
+| `POST /api/v1/my/attendance/secondment-schedule/change-requests` | 员工为本人借调日期选择班次并提交审批。审批完成前沿用原班 |
 | `GET /api/v1/payroll/secondments/{id}/details` | 选部门和年月，查看草稿或锁定工资的本部门分段。有多份方案时指定 `task_id` |
 | `GET /api/v1/payroll/secondments/{id}/tasks` | 查看所选部门在这个借调月份可核对的工资方案 |
 | `GET` 和 `PUT /api/v1/payroll/secondment-review/{detail_id}` | 全公司薪资专员核对原工资与全部分段。登记尚无归属的薪资项时，按返回的时间段顺序填写金额和原因，合计必须与原月度项目一致 |
@@ -19,8 +21,12 @@
 
 部门查看权限按当前负责范围和单独查看工资金额的设置检查。旧整单、薪资任务汇总、批量办理和任务明细导出使用借调范围保护。员工本人继续使用既有工资条入口。薪资页的借调分段组件按部门和工资月份打开草稿。全公司薪资专员还可以从该组件打开整单核对。
 
+考勤管理员在正常排班、调班和日报入口按办理日期分工。借调日由借入部门查阅和办理，原部门继续办理其余日期。跨部门的排班、清理或重算请求须拆开。员工本人可以在考勤页提交借调日期的调班申请，配置为部门负责人时送借入部门负责人。确认批准前仍按原班出勤。借调登记变化后，原申请须重新核对。
+
 ## 服务器专项
 
 `c3e61fc0` 的第一次服务器检查两种设置各通过 23 项。普通部门账号实际核对跨月借调、分段草稿及金额。薪资专员登记的奖金归属与原金额平账，随后员工收到同一份工资单对应的唯一工资条。迁移 `0089` 退到 `0088` 并重新升级成功。700 份来源、377 份镜像应用文件和临时资源清理已核对。该次回执对应初版独立入口。[第一版原回执](server/secondment-dec03-c3e61fc0-r1/result.json)
 
 `fae3725c` 两种服务器设置各通过 23 项。部门普通账号能看所属分段，旧整单、月工资考勤、工资任务汇总、批量明细及整单试算同时核对了可见范围。该提交的薪资页组件随全份网页源目录在同锁定依赖镜像完成 `npm run typecheck`，退出 `0`。最终合并版统一安排 Safari 实操。[旧入口保护复验](server/secondment-dec03-fae3725c-r2/result.json) · [网页类型检查](server/secondment-web-fae3725c-r1/result.json)
+
+`8fd39bbe` 两种服务器设置各通过 23 项，新增核对工资已锁定并登记调整单后，仍拒绝更改该月借调归属。[已锁工资调整记录保护](server/secondment-dec03-8fd39bbe-r3/result.json)

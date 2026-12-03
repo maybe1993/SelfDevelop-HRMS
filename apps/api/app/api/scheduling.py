@@ -39,11 +39,12 @@ from app.services.attendance_calc import (
 )
 from app.services.attendance_rules import PunchRule, Shift, ShiftSegment, minutes_of
 from app.services.scheduling import detect_shift_conflicts
+from app.services.secondment import attendance_date_scope, attendance_department, require_attendance_dates
 
 router = APIRouter(prefix="/api/v1", tags=["attendance"])
 
 
-async def _recheck_recalculation_access(request, db, principal, employee_ids):
+async def _recheck_recalculation_access(request, db, principal, spans):
     # 覆盖输入闸门、员工行锁和最终批量写入的全部等待。
     await db.flush()
     await current_login(request, db, lock=True)
@@ -52,7 +53,7 @@ async def _recheck_recalculation_access(request, db, principal, employee_ids):
         await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
                         .execution_options(populate_existing=True))
     access = await employee_access(db, principal)
-    await access.require_ids(db, employee_ids)
+    await require_attendance_dates(db, access, spans)
 
 
 async def _recheck_shift_write(request, db, principal):
@@ -405,11 +406,13 @@ async def recalculate(
     if payload.employee_ids is not None:
         if not payload.employee_ids:
             raise NotFound("请选择需要重算的员工")
-        await access.require_ids(db, payload.employee_ids)
+        await require_attendance_dates(db, access, [(employee_id, payload.start_date, payload.end_date)
+                                                    for employee_id in payload.employee_ids])
         emp_stmt = emp_stmt.where(Employee.id.in_(payload.employee_ids))
     employees = (await db.execute(emp_stmt)).scalars().all()
     requested_ids = [e.id for e in employees]
-    await access.require_ids(db, requested_ids)
+    spans = [(employee_id, payload.start_date, payload.end_date) for employee_id in requested_ids]
+    await require_attendance_dates(db, access, spans)
     if not payload.use_schedule:
         raise NotFound("重算必须使用排班，请先为所有目标日期安排班次；休息日安排休息班。")
     from app.services.attendance_locks import recalculation_exclusions
@@ -418,7 +421,7 @@ async def recalculate(
                     locked_periods=exclusions[e.id]) for e in employees if e.id in exclusions]
     employees = [e for e in employees if e.id not in exclusions]
     if not employees:
-        await _recheck_recalculation_access(request, db, principal, requested_ids)
+        await _recheck_recalculation_access(request, db, principal, spans)
         await db.commit()
         return dict(computed_days=0, start_date=str(payload.start_date), end_date=str(payload.end_date),
                     scheduled_employees_days=0, skipped_locked_employees=skipped,
@@ -437,7 +440,7 @@ async def recalculate(
     required_keys = {(eid, day) for eid, dates in employee_dates.items() for day in dates}
     employees = [employee for employee in employees if employee_dates[employee.id]]
     if not employees:
-        await _recheck_recalculation_access(request, db, principal, requested_ids)
+        await _recheck_recalculation_access(request, db, principal, spans)
         await db.commit()
         return dict(computed_days=0, start_date=str(payload.start_date), end_date=str(payload.end_date),
                     scheduled_employees_days=0, skipped_locked_employees=skipped,
@@ -686,7 +689,7 @@ async def recalculate(
         await db.execute(stmt)
         computed += 1
 
-    await _recheck_recalculation_access(request, db, principal, requested_ids)
+    await _recheck_recalculation_access(request, db, principal, spans)
     await db.commit()
     return {
         "computed_days": computed,
@@ -715,7 +718,7 @@ async def list_daily(
 
     access = await employee_access(db, principal)
     cond = (
-        DailyAttendance.employee_id.in_(access.employee_ids()),
+        attendance_date_scope(access, DailyAttendance.employee_id, DailyAttendance.work_date),
         DailyAttendance.work_date >= start_date,
         DailyAttendance.work_date <= end_date,
     )
@@ -789,7 +792,7 @@ async def list_all_records(
 
     access = await employee_access(db, principal)
     cond = [
-        DailyAttendance.employee_id.in_(access.employee_ids()),
+        attendance_date_scope(access, DailyAttendance.employee_id, DailyAttendance.work_date),
         DailyAttendance.work_date >= start_date,
         DailyAttendance.work_date <= end_date,
     ]
@@ -814,7 +817,8 @@ async def list_all_records(
     stmt = (
         select(DailyAttendance, Employee, Department)
         .join(Employee, Employee.id == DailyAttendance.employee_id)
-        .outerjoin(Department, Department.id == Employee.department_id)
+        .outerjoin(Department, Department.id == attendance_department(
+            DailyAttendance.employee_id, DailyAttendance.work_date, Employee.department_id))
         .where(*cond)
         .order_by(DailyAttendance.work_date.desc(), Employee.employee_no)
         .offset((page - 1) * page_size)

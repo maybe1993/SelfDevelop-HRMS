@@ -76,7 +76,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
       if (sequence !== loadSequence.current) return
       setRows(sched.items)
       setWarningRefresh(x => x + 1)
-      setEmployees(emp.items)
+      setEmployees([...new Map([...emp.items, ...(sched.borrowed_employees ?? [])].map(person => [person.id, person])).values()])
       setShifts(sh)
     } catch (e) {
       if (sequence === loadSequence.current) setError(e)
@@ -166,7 +166,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
     { title: '日期', dataIndex: 'work_date', width: 110 },
     {
       title: '员工', dataIndex: 'employee_id', width: 140,
-      render: (v: number) => empName(v),
+      render: (v: number, row) => row.employee_name ?? empName(v),
     },
     { title: '班次', dataIndex: 'shift_name', width: 130 },
     {

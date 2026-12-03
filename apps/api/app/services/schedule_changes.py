@@ -102,6 +102,12 @@ async def complete(db, inst):
         raise conflict('调班需由审批人确认，请流程管理员设置人工审批步骤后再提交。')
     version, _, basis = await checked_basis(db, change.employee_id, change.work_date,
                                                  change.old_shift_id, change.new_shift_id)
+    from app.services.secondment import attendance_assignment
+    linked = (inst.form_snapshot or {}).get('_secondment_schedule')
+    assignment = await attendance_assignment(db, change.employee_id, change.work_date)
+    registered = linked.get('secondment_id') if isinstance(linked, dict) else None
+    if registered != (assignment.id if assignment is not None else None):
+        raise conflict('借调登记已变化。请保留原班次，由考勤管理员重新核对后办理。')
     if (version[0].id != change.version_id or version[1] != change.activation_id or basis != change.basis_digest):
         raise conflict('原排班、班次或审批设置已有变化。请驳回给提交人，重新核对后申请。')
     from app.services.schedule_assignments import AssignItem, save_assignments

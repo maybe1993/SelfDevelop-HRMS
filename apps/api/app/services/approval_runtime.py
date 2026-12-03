@@ -113,6 +113,8 @@ async def resolve_assignees(
     db: AsyncSession,
     rule: dict | None,
     applicant_employee_id: int | None,
+    *,
+    department_id: int | None = None,
 ) -> list[int]:
     """解析审批人规则 → 去重后的 user_id 列表（可能为空 = 审批人为空）。"""
     if not isinstance(rule, dict):
@@ -127,9 +129,9 @@ async def resolve_assignees(
         uid = await employee_user_id(db, emp.manager_id)
         return [uid] if uid else []
     if rtype == "department_manager":
-        if applicant_employee_id is None:
+        if applicant_employee_id is None and department_id is None:
             return []
-        applicant_department = select(Employee.department_id).where(
+        applicant_department = department_id if department_id is not None else select(Employee.department_id).where(
             Employee.id == applicant_employee_id
         ).scalar_subquery()
         leader = select(Department.leader_employee_id).where(
@@ -144,6 +146,20 @@ async def resolve_assignees(
         code = rule.get("role")
         return await _role_user_ids(db, str(code)) if code else []
     return []  # expression 等：按空处理
+
+
+async def resolve_step_assignees(db, inst, rule, applicant_employee_id):
+    if inst.business_type != 'schedule_change' or not isinstance(rule, dict) or rule.get('type') != 'department_manager':
+        return await resolve_assignees(db, rule, applicant_employee_id)
+    borrowing = (inst.form_snapshot or {}).get('_secondment_schedule')
+    if not isinstance(borrowing, dict):
+        return await resolve_assignees(db, rule, applicant_employee_id)
+    from app.models.secondment import EmployeeSecondment
+    loan_id = borrowing.get('secondment_id')
+    loan = await db.get(EmployeeSecondment, loan_id) if type(loan_id) is int else None
+    if loan is None or loan.cancelled_at is not None or loan.host_department_id != borrowing.get('host_department_id'):
+        return []
+    return await resolve_assignees(db, rule, applicant_employee_id, department_id=loan.host_department_id)
 
 
 # ---------------------------------------------------------------- 会签组判定
@@ -397,7 +413,7 @@ async def _advance_linear(
             continue
         if ntype in APPROVABLE:
             rule = node.get("approver_rule") or {}
-            assignees = await resolve_assignees(db, rule, variables.get("applicant_employee_id"))
+            assignees = await resolve_step_assignees(db, inst, rule, variables.get("applicant_employee_id"))
             assignees = [a for a in assignees if a]
             if not assignees and rule.get("type") == "department_manager":
                 queue_department_review(db, inst, node, action_count, result)
@@ -512,7 +528,7 @@ async def _scan_segment(
             continue
         if ntype in APPROVABLE:
             rule = node.get("approver_rule") or {}
-            assignees = await resolve_assignees(db, rule, variables.get("applicant_employee_id"))
+            assignees = await resolve_step_assignees(db, inst, rule, variables.get("applicant_employee_id"))
             assignees = [a for a in assignees if a]
             if not assignees and rule.get("type") == "department_manager":
                 queue_department_review(db, inst, node, action_count, result)
@@ -570,7 +586,7 @@ async def _do_cc(db: AsyncSession, inst, node: dict, action_count: int, *, canva
     """抄送节点：解析抄送对象并写 flow_cc（不阻塞流程）。"""
     rule = node.get("approver_rule") or {}
     owner = (inst.form_snapshot or {}).get("applicant_employee_id") if canvas else None
-    uids = await resolve_assignees(db, rule, owner)
+    uids = await resolve_step_assignees(db, inst, rule, owner)
     if not canvas:
         uids = uids or [int(u) for u in (node.get("cc_user_ids") or [])]
     if canvas and uids:

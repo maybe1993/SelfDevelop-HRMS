@@ -64,9 +64,10 @@ async def receipt_detail(receipt_id: int, db: DbSession, principal: CurrentPrinc
     access = await employee_access(db, principal)
     if instance.business_type == 'schedule_change':
         from app.models.schedule_change import ScheduleChangeRequest
+        from app.services.secondment import attendance_date_scope
         subject = await db.scalar(select(ScheduleChangeRequest.employee_id).where(
             ScheduleChangeRequest.instance_id == instance.id,
-            ScheduleChangeRequest.employee_id.in_(access.employee_ids())))
+            attendance_date_scope(access, ScheduleChangeRequest.employee_id, ScheduleChangeRequest.work_date)))
     else:
         request = form.get('_request')
         owner = form.get('applicant_employee_id')
