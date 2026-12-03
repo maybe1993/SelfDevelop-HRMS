@@ -63,7 +63,7 @@ export function AppShell({ user, onLogout, children }: Props) {
           ],
         }]
       : []),
-    ...(can('payroll:read') || can('insurance:read') || can('training:read') || can('payroll:piecework_read') || can('payroll:piecework_write') || can('payroll:piecework_review') || can('payroll:document_register') || can('payroll:document_read')
+    ...(can('payroll:read') || can('insurance:read') || can('training:read') || can('performance:read') || can('payroll:piecework_read') || can('payroll:piecework_write') || can('payroll:piecework_review') || can('payroll:document_register') || can('payroll:document_read')
       ? [{
           key: '/payroll',
           icon: <PayCircleOutlined />,
@@ -79,6 +79,7 @@ export function AppShell({ user, onLogout, children }: Props) {
               ? [{ key: '/payroll/piecework', label: <Link to="/payroll/piecework">计件工资资料</Link> }] : []),
             ...(can('insurance:read')
               ? [{ key: '/insurance', label: <Link to="/insurance">社保福利</Link> }] : []),
+            ...(can('performance:read') ? [{ key: '/performance', label: <Link to="/performance">绩效考核</Link> }] : []),
             ...(can('training:read')
               ? [{ key: '/training', label: <Link to="/training">培训管理</Link> }] : []),
           ],
