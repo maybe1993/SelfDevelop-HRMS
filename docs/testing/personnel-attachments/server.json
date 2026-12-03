@@ -1,0 +1,48 @@
+{
+  "api": {
+    "empty_database_upgrade_0093_to_0094_and_back_then_head": true,
+    "executed": {
+      "development": 27,
+      "production": 27
+    },
+    "exit_status": 0,
+    "source_files": 726,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "49b2ef38e2084024a899412fe8d9cdea17b7783324d0358142c6164361a1b28d",
+    "status": "PASS",
+    "temporary_resources_cleaned": true,
+    "test_log_sha256": "a2249578bdd6d9e4308848b331a7a102cb041eeac3f76b55a4fbdbc751ec6e9a"
+  },
+  "backend_revision": "bb72ab57",
+  "delivery_revision": "6b4da8c7",
+  "web_first": {
+    "build_log_sha256": "bd650495e7a7ab1fee6c19d2919a33a1582e1caa266ef45384b8601013a1ca87",
+    "exit_status": 1,
+    "file": "src/components/PersonnelAttachments.tsx",
+    "source_files": 299,
+    "source_manifest_sha256": "b3694d4709c41c08f42ed3e8bd12b5f98508c793ad7d1a9d3e838935c98480b3",
+    "status": "BUILD_FAILED",
+    "typecheck_errors": [
+      "error TS1127",
+      "error TS1134",
+      "error TS1005",
+      "error TS1160"
+    ],
+    "web_tests_started": false
+  },
+  "web_retry": {
+    "exit_status": 0,
+    "files": {
+      "src/test/contract-attachments.test.tsx": 1,
+      "src/test/contract-history.test.tsx": 8,
+      "src/test/personnel-attachments.test.tsx": 2,
+      "src/test/personnel-display.test.tsx": 4
+    },
+    "five_artifacts_equal": true,
+    "source_files": 299,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "7c0d312755a35a40d511c86ef2512a303d462ec6f566a65bfae4bce2e037c727",
+    "status": "PASS",
+    "tests": 15
+  }
+}

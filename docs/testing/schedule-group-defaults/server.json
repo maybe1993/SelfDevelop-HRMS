@@ -1,0 +1,52 @@
+{
+  "api": {
+    "empty_database_upgrade_0090_to_0091_and_back_then_head": true,
+    "executed": {
+      "development": 87,
+      "production": 87
+    },
+    "exit_status": 0,
+    "source_files": 719,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "ac236038c99068622fecdd52b5ac8c4980c360fbbbcb7dabfd0f4732df8c05c1",
+    "status": "PASS",
+    "temporary_resources_cleaned": true,
+    "test_log_sha256": "2393035009132094af45b8f3d1d486cc98d1ef862aa02cee8f88454ea60c2cd6"
+  },
+  "candidate": "80209826",
+  "same_build_web_focus": {
+    "exit_status": 0,
+    "file": "src/test/schedule-group-defaults.test.tsx",
+    "log_sha256": "da346356b6842a2470072110d9f032aa3bf41c7d843d2c5e27143c8a693da8f7",
+    "status": "PASS",
+    "tests": 2
+  },
+  "web_first": {
+    "build_log_sha256": "f5f38e42e59e9bec2b1c6c3403fc810ee0cba57064e07192cd1404158efaa22e",
+    "exit_status": 1,
+    "source_files": 294,
+    "source_manifest_sha256": "7330b85e1ebaf127d59954f3d07844ff0f61d5ee7ca56f8bc76591a7aa883e12",
+    "status": "BUILD_FAILED",
+    "typecheck_errors": {
+      "SecondmentPayrollPanel": "TS2307",
+      "SecondmentShiftRequests": "TS2307"
+    },
+    "web_tests_started": false
+  },
+  "web_retry": {
+    "exit_status": 0,
+    "files": {
+      "src/test/attendance-capabilities.test.tsx": 5,
+      "src/test/schedule-employee-candidates.test.tsx": 7,
+      "src/test/schedule-group-defaults.test.tsx": 2,
+      "src/test/schedule-write-permission.test.tsx": 28,
+      "src/test/settings-write-permission.test.tsx": 30
+    },
+    "five_artifacts_equal": true,
+    "source_files": 298,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "c2fdfb344b0f6c00f6cf6ec0a3de528788a44427a493fb625f8363cc45c963a5",
+    "status": "PASS",
+    "tests": 72
+  }
+}

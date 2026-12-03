@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_ATTENDANCE_CALENDAR",
+  "candidate": "employee-calendar-cfdb4d3a-api-r1",
+  "image": "sha256:d64c24ec62d71541ab96b5cd6db8bfe41e4181fb1ea373f5e15e4748f5f641c2",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    23,
+    23
+  ],
+  "files": [
+    "test_employee_attendance_calendar.py",
+    "test_public_exempt_real_login.py",
+    "test_attendance_locks.py"
+  ],
+  "empty_database_upgrade_0092_to_0093_and_back_then_head": true,
+  "source_files": 1036,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "cfdb4d3a0db9dc7adbfbfd9afd6b17923704e764",
+  "log_sha256": "0b21adba541ff386b893167fad33fd7b044ea4d64d07a82a7e9fcaf7d13185ef"
+}
