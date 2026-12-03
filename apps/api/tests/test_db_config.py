@@ -99,3 +99,20 @@ async def test_production_script_engine_works_in_separate_event_loops(monkeypatc
         await asyncio.to_thread(lambda: asyncio.run(use_script_engine()))
     finally:
         await db.dispose_engine()
+
+
+@pytest.mark.asyncio
+async def test_pool_timeout_has_retryable_response_without_database_access(monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+    from sqlalchemy.exc import TimeoutError
+    from app.main import app
+
+    async def unavailable_connection():
+        raise TimeoutError("synthetic pool wait")
+
+    monkeypatch.setitem(app.dependency_overrides, db.get_session, unavailable_connection)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://isolated") as client:
+        response = await client.get("/api/v1/my/requests/page")
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "2"
+    assert response.json() == {"code": "DATABASE_BUSY", "message": "系统当前请求较多，请稍后重试。"}
