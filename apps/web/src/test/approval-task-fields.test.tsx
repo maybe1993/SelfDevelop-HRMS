@@ -70,7 +70,10 @@ it('调班被工时上限拦截时保留办理窗口，再试成功时显示工�
     .mockRejectedValueOnce(new Error(rejected))
     .mockResolvedValueOnce({ message: notice } as never)
   const saved = vi.fn()
-  render(<App><ApprovalTaskActions item={{ ...item, node_type: 'approval', business_type: 'schedule_change' }} saved={saved} /></App>)
+  const row: TodoItem = { ...item, node_type: 'approval', business_type: 'schedule_change',
+    form: { work_date: '2026-12-07', old_shift_name: '白班', new_shift_name: '短班' },
+    field_access: { work_date: { mode: 'readonly', required: true } } }
+  render(<App><ApprovalTaskActions item={row} saved={saved} /></App>)
   fireEvent.click(screen.getByRole('button', { name: /通\s*过/ }))
   const dialog = await visibleDialog()
   fireEvent.click(dialog.getByRole('button', { name: /通\s*过/ }))
