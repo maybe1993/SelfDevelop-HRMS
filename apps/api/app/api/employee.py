@@ -1579,6 +1579,8 @@ async def submit_my_exam(
     )).scalar_one_or_none()
     if enr is not None:
         enr.score = score
+        from app.services.training_learning import issue_eligible_certificates
+        await issue_eligible_certificates(db, source='exam_submit', actor_id=principal.user_id, enrollment_id=enr.id)
 
     await _commit_request_write(request, db, principal)
     return {

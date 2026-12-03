@@ -3,21 +3,22 @@ from datetime import date, datetime
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from typing_extensions import Annotated
 
 from app.api.auth import ApiError
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.login_access import current_login
-from app.models.system import Employee
+from app.models.system import User
 from app.models.training import PlanExamPaper, TrainingCourse, TrainingEnrollment, TrainingPlan, TrainingPlanCourse
 from app.models.training_learning import (
-    TrainingCertificate, TrainingCheckIn, TrainingCourseResource, TrainingLearningAssignment, TrainingLearningRecord,
+    TrainingCertificate, TrainingCheckIn, TrainingCourseResource, TrainingLearningAssignment, TrainingLearningPlanPolicy,
+    TrainingLearningRecord,
 )
 from app.services.attendance_freshness import lock_employees
 from app.services.employee_access import employee_access
-from app.services.training_learning import SHANGHAI, assignment_progress, business_date
+from app.services.training_learning import SHANGHAI, assignment_progress, business_date, issue_eligible_certificates
 from app.services.training_reservations import locked_plan
 
 router = APIRouter(prefix='/api/v1', tags=['training'])
@@ -48,6 +49,20 @@ class ReviewInput(BaseModel):
 class ResourceInput(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
     url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)]
+
+
+class PlanPolicyInput(BaseModel):
+    check_in_starts_at: AwareDatetime | None = None
+    check_in_ends_at: AwareDatetime | None = None
+    certificate_enabled: bool = False
+    certificate_requires_minutes: bool = False
+    certificate_requires_check_in: bool = False
+    certificate_requires_exam: bool = False
+
+
+class CheckInCorrection(BaseModel):
+    attendance_on: date
+    note: ShortText
 
 
 def require_permission(principal, permission):
@@ -104,16 +119,33 @@ async def required_assignment(db, enrollment_id):
     return assignment
 
 
+def shanghai_timestamp(value):
+    return value.astimezone(SHANGHAI) if value is not None else None
+
+
 def record_payload(record):
     return {
         'id': record.id, 'study_on': record.study_on, 'reported_minutes': record.reported_minutes,
         'detail': record.detail, 'status': record.status, 'effective_minutes': record.effective_minutes,
-        'review_note': record.review_note, 'reviewed_at': record.reviewed_at,
+        'review_note': record.review_note, 'reviewed_at': shanghai_timestamp(record.reviewed_at),
     }
 
 
 def resource_payload(resource):
     return {'id': resource.id, 'course_id': resource.course_id, 'title': resource.title, 'url': resource.url}
+
+
+def policy_payload(policy):
+    if policy is None:
+        return PlanPolicyInput().model_dump()
+    result = {field: getattr(policy, field) for field in PlanPolicyInput.model_fields}
+    for field in ('check_in_starts_at', 'check_in_ends_at'):
+        result[field] = shanghai_timestamp(result[field])
+    return result
+
+
+async def attendance_for(db, enrollment_id):
+    return await db.scalar(select(TrainingCheckIn).where(TrainingCheckIn.enrollment_id == enrollment_id))
 
 
 async def listed_materials(db, plan):
@@ -124,31 +156,40 @@ async def listed_materials(db, plan):
     return [resource_payload(row) for row in resources]
 
 
-async def learning_detail(db, entry, plan, assignment):
-    if assignment is None:
-        return {'assignment': None, 'plan_status': plan.status}
-
-    records = await db.scalars(select(TrainingLearningRecord).where(
-        TrainingLearningRecord.assignment_id == assignment.id
-    ).order_by(TrainingLearningRecord.study_on.desc(), TrainingLearningRecord.id.desc()))
-    check_in = await db.scalar(select(TrainingCheckIn).where(TrainingCheckIn.assignment_id == assignment.id))
-    certificate = await db.scalar(select(TrainingCertificate).where(TrainingCertificate.assignment_id == assignment.id))
-    progress = await assignment_progress(db, assignment, entry)
+async def learning_detail(db, entry, plan, assignment, *, managed=False):
+    records = []
+    progress = None
+    if assignment is not None:
+        records = await db.scalars(select(TrainingLearningRecord).where(
+            TrainingLearningRecord.assignment_id == assignment.id
+        ).order_by(TrainingLearningRecord.study_on.desc(), TrainingLearningRecord.id.desc()))
+        progress = await assignment_progress(db, assignment, entry)
+    policy = await db.get(TrainingLearningPlanPolicy, plan.id)
+    check_in = await attendance_for(db, entry.id)
+    certificate = await db.scalar(select(TrainingCertificate).where(TrainingCertificate.enrollment_id == entry.id))
+    signed = None
+    if check_in is not None:
+        signed = {'attendance_on': check_in.attendance_on, 'source': check_in.source,
+                  'recorded_at': shanghai_timestamp(check_in.recorded_at)}
+        if managed:
+            operator = await db.get(User, check_in.recorded_by)
+            signed.update(note=check_in.note, recorded_by=operator.display_name or operator.username)
 
     return {
         'assignment': {
             'id': assignment.id, 'assigned_on': assignment.assigned_on, 'due_on': assignment.due_on,
-            'requires_attendance': assignment.requires_attendance, 'completed_at': assignment.completed_at,
-        },
+            'requires_attendance': assignment.requires_attendance, 'completed_at': shanghai_timestamp(assignment.completed_at),
+        } if assignment is not None else None,
         'plan_title': plan.title, 'training_date': plan.training_date, 'plan_status': plan.status,
+        'policy': policy_payload(policy),
         'progress': progress,
         'records': [record_payload(record) for record in records],
         'materials': await listed_materials(db, plan),
-        'check_in': {'attendance_on': check_in.attendance_on, 'source': check_in.source} if check_in else None,
+        'check_in': signed,
         'certificate': {
             'number': certificate.certificate_no, 'training_title': certificate.training_title,
             'employee_name': certificate.employee_name, 'effective_minutes': certificate.effective_minutes,
-            'issued_at': certificate.issued_at,
+            'issued_at': shanghai_timestamp(certificate.issued_at), 'issued_on': business_date(certificate.issued_at),
         } if certificate else None,
     }
 
@@ -158,7 +199,7 @@ async def admin_learning(enrollment_id: int, db: DbSession, principal: CurrentPr
     require_permission(principal, READ)
     entry = await enrollment_context(db, principal, enrollment_id, own=False)
     plan = await db.get(TrainingPlan, entry.plan_id)
-    return await learning_detail(db, entry, plan, await assignment_for(db, entry.id))
+    return await learning_detail(db, entry, plan, await assignment_for(db, entry.id), managed=True)
 
 
 @router.put('/training/enrollments/{enrollment_id}/learning')
@@ -169,7 +210,7 @@ async def assign_learning(enrollment_id: int, payload: AssignmentInput, request:
     if assignment is not None:
         if any(getattr(assignment, field) != value for field, value in payload.model_dump().items()):
             raise ApiError('TRAINING_TASK_ALREADY_ASSIGNED', '此员工的学习任务已分配，请先查看原要求。', 409)
-        return await learning_detail(db, entry, plan, assignment)
+        return await learning_detail(db, entry, plan, assignment, managed=True)
     now = datetime.now(SHANGHAI)
     today = now.date()
     if payload.due_on < today:
@@ -182,8 +223,9 @@ async def assign_learning(enrollment_id: int, payload: AssignmentInput, request:
     )
     db.add(assignment)
     await db.flush()
+    await issue_eligible_certificates(db, source='assignment', actor_id=principal.user_id, enrollment_id=entry.id)
     await db.commit()
-    return await learning_detail(db, entry, plan, assignment)
+    return await learning_detail(db, entry, plan, assignment, managed=True)
 
 
 @router.get('/my/training/learning')
@@ -195,10 +237,10 @@ async def my_learning_tasks(db: DbSession, principal: CurrentPrincipal):
         TrainingEnrollment.id.label('enrollment_id'), TrainingPlan.title.label('plan_title'),
         TrainingLearningAssignment.assigned_on, TrainingLearningAssignment.due_on,
         TrainingLearningAssignment.completed_at, TrainingPlan.status.label('plan_status'),
-    ).join(TrainingPlan, TrainingPlan.id == TrainingEnrollment.plan_id).join(
+    ).join(TrainingPlan, TrainingPlan.id == TrainingEnrollment.plan_id).outerjoin(
         TrainingLearningAssignment, TrainingLearningAssignment.enrollment_id == TrainingEnrollment.id
     ).where(TrainingEnrollment.employee_id == principal.employee_id).order_by(
-        TrainingLearningAssignment.due_on, TrainingLearningAssignment.id
+        TrainingLearningAssignment.due_on.nulls_last(), TrainingPlan.training_date.desc(), TrainingEnrollment.id.desc()
     ))).mappings().all()
     return [dict(row) for row in rows]
 
@@ -207,7 +249,7 @@ async def my_learning_tasks(db: DbSession, principal: CurrentPrincipal):
 async def my_learning(enrollment_id: int, db: DbSession, principal: CurrentPrincipal):
     entry = await enrollment_context(db, principal, enrollment_id, own=True)
     plan = await db.get(TrainingPlan, entry.plan_id)
-    return await learning_detail(db, entry, plan, await required_assignment(db, entry.id))
+    return await learning_detail(db, entry, plan, await assignment_for(db, entry.id))
 
 
 @router.post('/my/training/learning/{enrollment_id}/records')
@@ -261,6 +303,7 @@ async def review_learning(enrollment_id: int, record_id: int, payload: ReviewInp
     record.reviewed_at = datetime.now(SHANGHAI)
     record.reviewed_by = principal.user_id
     record.review_note = payload.note
+    await issue_eligible_certificates(db, source='record_review', actor_id=principal.user_id, enrollment_id=entry.id)
     await db.commit()
     return record_payload(record)
 
@@ -270,18 +313,106 @@ async def complete_training_learning(enrollment_id: int, request: Request, db: D
     entry, plan = await lock_context(db, principal, request, enrollment_id, own=False)
     assignment = await required_assignment(db, entry.id)
     if assignment.completed_at is not None:
-        return await learning_detail(db, entry, plan, assignment)
+        return await learning_detail(db, entry, plan, assignment, managed=True)
     progress = await assignment_progress(db, assignment, entry)
     if progress['effective_minutes'] < assignment.target_minutes:
         raise ApiError('TRAINING_LEARNING_NOT_COMPLETE', '经复核的学习分钟还未达到任务目标。', 409)
     if assignment.requires_attendance and not await db.scalar(select(TrainingCheckIn.id).where(
-        TrainingCheckIn.assignment_id == assignment.id,
+        TrainingCheckIn.enrollment_id == entry.id,
     )):
         raise ApiError('TRAINING_CHECK_IN_REQUIRED', '此任务还缺少签到记录。', 409)
     assignment.completed_at = datetime.now(SHANGHAI)
     assignment.completed_by = principal.user_id
+    await issue_eligible_certificates(db, source='completion', actor_id=principal.user_id, enrollment_id=entry.id)
+    await db.commit()
+    return await learning_detail(db, entry, plan, assignment, managed=True)
+
+
+@router.get('/training/plans/{plan_id}/learning-policy')
+async def training_learning_policy(plan_id: int, db: DbSession, principal: CurrentPrincipal):
+    require_permission(principal, READ)
+    if await db.get(TrainingPlan, plan_id) is None:
+        raise NotFound('培训计划不存在。')
+    can_configure = principal.has_permission(WRITE) and (await employee_access(db, principal)).unrestricted
+    return {**policy_payload(await db.get(TrainingLearningPlanPolicy, plan_id)), 'can_configure': can_configure}
+
+
+@router.put('/training/plans/{plan_id}/learning-policy')
+async def save_training_learning_policy(plan_id: int, payload: PlanPolicyInput, request: Request,
+                                        db: DbSession, principal: CurrentPrincipal):
+    require_permission(principal, WRITE)
+    plan = await locked_plan(db, plan_id)
+    await current_login(request, db, lock=True)
+    if not (await employee_access(db, principal)).unrestricted:
+        raise Forbidden(WRITE, '修改培训计划的签到和发证要求，需要全公司人员范围。')
+    if plan is None:
+        raise NotFound('培训计划不存在。')
+    starts, ends = payload.check_in_starts_at, payload.check_in_ends_at
+    if (starts is None) != (ends is None) or (starts is not None and starts >= ends):
+        raise ApiError('TRAINING_CHECK_IN_WINDOW_INVALID', '请同时填写签到开始和结束时间，且结束须晚于开始。', 422)
+    conditions = (payload.certificate_requires_minutes, payload.certificate_requires_check_in, payload.certificate_requires_exam)
+    if payload.certificate_enabled and not any(conditions):
+        raise ApiError('TRAINING_CERTIFICATE_CONDITION_REQUIRED', '请至少勾选一项证书发放条件。', 422)
+    if payload.certificate_enabled and payload.certificate_requires_check_in and starts is None:
+        raise ApiError('TRAINING_CHECK_IN_WINDOW_REQUIRED', '证书要求签到，请先填写可签到的开始和结束时间。', 422)
+    if payload.certificate_enabled and payload.certificate_requires_exam and not await db.scalar(select(
+        PlanExamPaper.paper_id,
+    ).where(PlanExamPaper.plan_id == plan.id)):
+        raise ApiError('TRAINING_CERTIFICATE_EXAM_REQUIRED', '证书要求通过考试，请先为计划关联试卷。', 422)
+
+    policy = await db.get(TrainingLearningPlanPolicy, plan.id)
+    if policy is None:
+        policy = TrainingLearningPlanPolicy(plan_id=plan.id)
+        db.add(policy)
+    for field, value in payload.model_dump().items():
+        setattr(policy, field, value)
+    policy.changed_by = principal.user_id
+    policy.changed_at = datetime.now(SHANGHAI)
+    await issue_eligible_certificates(db, source='plan_policy', actor_id=principal.user_id, plan_id=plan.id)
+    await db.commit()
+    return {**policy_payload(policy), 'can_configure': True}
+
+
+@router.post('/my/training/learning/{enrollment_id}/check-in')
+async def my_training_check_in(enrollment_id: int, request: Request, db: DbSession, principal: CurrentPrincipal):
+    entry, plan = await lock_context(db, principal, request, enrollment_id, own=True)
+    assignment = await assignment_for(db, entry.id)
+    if await attendance_for(db, entry.id):
+        return await learning_detail(db, entry, plan, assignment)
+    policy = await db.get(TrainingLearningPlanPolicy, plan.id)
+    now = datetime.now(SHANGHAI)
+    if policy is None or policy.check_in_starts_at is None or not policy.check_in_starts_at <= now < policy.check_in_ends_at:
+        raise ApiError('TRAINING_CHECK_IN_CLOSED', '当前不在可签到时段。错过签到请联系培训管理员。', 409)
+    db.add(TrainingCheckIn(enrollment_id=entry.id, source='employee', attendance_on=now.date(),
+                           recorded_at=now, recorded_by=principal.user_id))
+    await issue_eligible_certificates(db, source='check_in', actor_id=principal.user_id, enrollment_id=entry.id)
     await db.commit()
     return await learning_detail(db, entry, plan, assignment)
+
+
+@router.post('/training/enrollments/{enrollment_id}/learning/check-in-correction')
+async def correct_training_check_in(enrollment_id: int, payload: CheckInCorrection, request: Request,
+                                    db: DbSession, principal: CurrentPrincipal):
+    entry, plan = await lock_context(db, principal, request, enrollment_id, own=False)
+    assignment = await assignment_for(db, entry.id)
+    prior = await attendance_for(db, entry.id)
+    if prior is not None:
+        if prior.source == 'administrator' and prior.attendance_on == payload.attendance_on and prior.note == payload.note:
+            return await learning_detail(db, entry, plan, assignment, managed=True)
+        raise ApiError('TRAINING_CHECK_IN_ALREADY_RECORDED', '已有签到记录，请查看原办理结果。', 409)
+    policy = await db.get(TrainingLearningPlanPolicy, plan.id)
+    now = datetime.now(SHANGHAI)
+    if policy is None or policy.check_in_ends_at is None or now < policy.check_in_ends_at:
+        raise ApiError('TRAINING_CHECK_IN_CORRECTION_NOT_OPEN', '已设置的签到时段结束后才可补登。', 409)
+    start_day = business_date(policy.check_in_starts_at)
+    end_day = business_date(policy.check_in_ends_at)
+    if not start_day <= payload.attendance_on <= end_day:
+        raise ApiError('TRAINING_CHECK_IN_DATE_INVALID', '补登日期须在已设置的签到时段覆盖日期内。', 422)
+    db.add(TrainingCheckIn(enrollment_id=entry.id, source='administrator', attendance_on=payload.attendance_on,
+                           recorded_at=now, recorded_by=principal.user_id, note=payload.note))
+    await issue_eligible_certificates(db, source='check_in_correction', actor_id=principal.user_id, enrollment_id=entry.id)
+    await db.commit()
+    return await learning_detail(db, entry, plan, assignment, managed=True)
 
 
 @router.get('/training/courses/{course_id}/learning-resources')

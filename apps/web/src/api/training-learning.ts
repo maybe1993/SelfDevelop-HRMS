@@ -3,8 +3,8 @@ import { api } from './client'
 export interface LearningTask {
   enrollment_id: number
   plan_title: string
-  assigned_on: string
-  due_on: string
+  assigned_on: string | null
+  due_on: string | null
   completed_at: string | null
   plan_status: string
 }
@@ -40,6 +40,7 @@ export interface LearningCertificate {
   employee_name: string
   effective_minutes: number
   issued_at: string
+  issued_on: string
 }
 
 export interface LearningProgress {
@@ -51,19 +52,33 @@ export interface LearningProgress {
   effective_minutes: number
 }
 
-export type LearningDetail =
-  | { assignment: null; plan_status: string }
-  | {
-      assignment: LearningAssignment
-      plan_title: string
-      training_date: string
-      plan_status: string
-      progress: LearningProgress
-      records: LearningRecord[]
-      materials: CourseResource[]
-      check_in: { attendance_on: string; source: 'employee' | 'administrator' } | null
-      certificate: LearningCertificate | null
-    }
+export interface LearningPlanPolicy {
+  check_in_starts_at: string | null
+  check_in_ends_at: string | null
+  certificate_enabled: boolean
+  certificate_requires_minutes: boolean
+  certificate_requires_check_in: boolean
+  certificate_requires_exam: boolean
+}
+
+export interface LearningDetail {
+  assignment: LearningAssignment | null
+  plan_title: string
+  training_date: string
+  plan_status: string
+  policy: LearningPlanPolicy
+  progress: LearningProgress | null
+  records: LearningRecord[]
+  materials: CourseResource[]
+  check_in: {
+    attendance_on: string
+    source: 'employee' | 'administrator'
+    recorded_at: string
+    note?: string
+    recorded_by?: string
+  } | null
+  certificate: LearningCertificate | null
+}
 
 function adminPath(enrollmentId: number) {
   return `/v1/training/enrollments/${enrollmentId}/learning`
@@ -89,6 +104,14 @@ export const trainingLearningApi = {
     api.post<LearningRecord>(`${adminPath(enrollmentId)}/records/${recordId}/review`, payload),
   complete: (enrollmentId: number) =>
     api.post<LearningDetail>(`${adminPath(enrollmentId)}/complete`),
+  checkIn: (enrollmentId: number) =>
+    api.post<LearningDetail>(`${ownPath(enrollmentId)}/check-in`),
+  correctCheckIn: (enrollmentId: number, values: { attendance_on: string; note: string }) =>
+    api.post<LearningDetail>(`${adminPath(enrollmentId)}/check-in-correction`, values),
+  planPolicy: (planId: number) =>
+    api.get<LearningPlanPolicy & { can_configure: boolean }>(`/v1/training/plans/${planId}/learning-policy`),
+  savePlanPolicy: (planId: number, policy: LearningPlanPolicy) =>
+    api.put<LearningPlanPolicy & { can_configure: boolean }>(`/v1/training/plans/${planId}/learning-policy`, policy),
   courseResources: (courseId: number) => api.get<CourseResource[]>(resourcesPath(courseId)),
   addResource: (courseId: number, payload: { title: string; url: string }) =>
     api.post<CourseResource>(resourcesPath(courseId), payload),

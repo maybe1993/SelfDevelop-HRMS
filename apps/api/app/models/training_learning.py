@@ -1,10 +1,35 @@
 """培训任务、经复核的学习记录、签到和已签发证书。"""
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, func, text
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+
+
+class TrainingLearningPlanPolicy(Base):
+    __tablename__ = 'training_learning_plan_policy'
+    __table_args__ = (
+        CheckConstraint(
+            '(check_in_starts_at IS NULL AND check_in_ends_at IS NULL) OR '
+            '(check_in_starts_at IS NOT NULL AND check_in_ends_at IS NOT NULL AND check_in_starts_at < check_in_ends_at)',
+            name='training_learning_check_in_window',
+        ),
+        CheckConstraint(
+            'NOT certificate_enabled OR certificate_requires_minutes OR certificate_requires_check_in OR certificate_requires_exam',
+            name='training_learning_certificate_has_condition',
+        ),
+    )
+
+    plan_id: Mapped[int] = mapped_column(ForeignKey('training_plan.id', ondelete='CASCADE'), primary_key=True)
+    check_in_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    check_in_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    certificate_enabled: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))
+    certificate_requires_minutes: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))
+    certificate_requires_check_in: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))
+    certificate_requires_exam: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))
+    changed_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class TrainingLearningAssignment(Base):
@@ -72,8 +97,8 @@ class TrainingCheckIn(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    assignment_id: Mapped[int] = mapped_column(
-        ForeignKey('training_learning_assignment.id', ondelete='RESTRICT'), unique=True,
+    enrollment_id: Mapped[int] = mapped_column(
+        ForeignKey('training_enrollment.id', ondelete='RESTRICT'), unique=True,
     )
     source: Mapped[str] = mapped_column(String(16))
     attendance_on: Mapped[date] = mapped_column(Date)
@@ -86,14 +111,16 @@ class TrainingCertificate(Base):
     __tablename__ = 'training_certificate'
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    assignment_id: Mapped[int] = mapped_column(
-        ForeignKey('training_learning_assignment.id', ondelete='RESTRICT'), unique=True,
+    enrollment_id: Mapped[int] = mapped_column(
+        ForeignKey('training_enrollment.id', ondelete='RESTRICT'), unique=True,
     )
     certificate_no: Mapped[str] = mapped_column(String(40), unique=True)
     training_title: Mapped[str] = mapped_column(String(128))
     employee_name: Mapped[str] = mapped_column(String(128))
     effective_minutes: Mapped[int] = mapped_column(Integer)
-    issued_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
+    triggering_user_id: Mapped[int | None] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
+    issued_from: Mapped[str] = mapped_column(String(32))
+    issue_conditions: Mapped[dict] = mapped_column(JSON)
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

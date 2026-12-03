@@ -1,5 +1,5 @@
 """在隔离服务器使用真实登录核对培训任务、课时和独立绩效事实。"""
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -7,11 +7,13 @@ import pytest_asyncio
 from sqlalchemy import delete, select
 
 from app.models.system import Employee
-from app.models.training import ExamPaper, PlanExamPaper, TrainingCourse, TrainingEnrollment, TrainingExamAttempt, TrainingPlan
+from app.models.training import (
+    ExamPaper, ExamQuestion, PlanExamPaper, TrainingCourse, TrainingEnrollment, TrainingExamAttempt, TrainingPlan,
+)
 from app.models.training_learning import (
     TrainingCertificate, TrainingCheckIn, TrainingCourseResource, TrainingLearningAssignment, TrainingLearningRecord,
 )
-from app.services.training_learning import business_date, training_learning_facts
+from app.services.training_learning import SHANGHAI, business_date, review_due_training_certificates, training_learning_facts
 from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 
@@ -57,8 +59,9 @@ async def learning(accounts):
         async with s.factory() as db:
             entries = [s.entry, s.peer_entry]
             assignments = select(TrainingLearningAssignment.id).where(TrainingLearningAssignment.enrollment_id.in_(entries))
-            for table in (TrainingCertificate, TrainingCheckIn, TrainingLearningRecord):
-                await db.execute(delete(table).where(table.assignment_id.in_(assignments)))
+            for table in (TrainingCertificate, TrainingCheckIn):
+                await db.execute(delete(table).where(table.enrollment_id.in_(entries)))
+            await db.execute(delete(TrainingLearningRecord).where(TrainingLearningRecord.assignment_id.in_(assignments)))
             await db.execute(delete(TrainingLearningAssignment).where(TrainingLearningAssignment.enrollment_id.in_(entries)))
             await db.execute(delete(TrainingCourseResource).where(TrainingCourseResource.course_id == s.course))
             await db.execute(delete(TrainingExamAttempt).where(TrainingExamAttempt.plan_id == s.plan))
@@ -66,6 +69,7 @@ async def learning(accounts):
             await db.execute(delete(PlanExamPaper).where(PlanExamPaper.plan_id == s.plan))
             await db.execute(delete(TrainingPlan).where(TrainingPlan.id == s.plan))
             await db.execute(delete(ExamPaper).where(ExamPaper.id == s.paper))
+            await db.execute(delete(ExamQuestion).where(ExamQuestion.course_id == s.course))
             await db.execute(delete(TrainingCourse).where(TrainingCourse.id == s.course))
             await db.execute(delete(Employee).where(Employee.id.in_([s.employee, s.peer])))
             await db.commit()
@@ -85,7 +89,8 @@ def study(s, minutes=30):
 @pytest.mark.asyncio
 async def test_account_only_sees_explicitly_assigned_own_learning_and_links(learning):
     s = learning
-    assert ok(await s.learner.get('/api/v1/my/training/learning')) == []
+    [enrollment] = ok(await s.learner.get('/api/v1/my/training/learning'))
+    assert enrollment['enrollment_id'] == s.entry and enrollment['assigned_on'] is None
     own = await assign(s)
     assert own['assignment']['id'] == (await assign(s))['assignment']['id']
     assert (await s.manager.put(s.managed, json={'target_minutes': 21, 'due_on': s.today.isoformat()})).status_code == 409
@@ -181,3 +186,112 @@ async def test_explicit_assignment_without_exam_returns_no_exam_expectation(lear
         [fact] = await training_learning_facts(db, [s.employee,s.peer], s.today, s.today)
         assert not fact['exam_required']
         assert fact['exam_attempted'] is None and fact['exam_passed'] is None
+
+
+def plan_policy(s):
+    return f'/api/v1/training/plans/{s.plan}/learning-policy'
+
+
+def hours_window(start, end):
+    return {'check_in_starts_at': start.isoformat(), 'check_in_ends_at': end.isoformat()}
+
+
+@pytest.mark.asyncio
+async def test_enrolled_employee_can_sign_only_in_plan_window_and_receive_one_certificate(learning):
+    s = learning
+    now = datetime.now(SHANGHAI)
+    body = {**hours_window(now-timedelta(minutes=1), now+timedelta(minutes=15)),
+            'certificate_enabled': True, 'certificate_requires_check_in': True}
+    assert (await s.learner.put(plan_policy(s), json=body)).status_code == 403
+    ok(await s.manager.put(plan_policy(s), json=body))
+    assert (await s.learner.post(f'/api/v1/my/training/learning/{s.peer_entry}/check-in')).status_code == 404
+    early_makeup = await s.manager.post(s.managed+'/check-in-correction', json={
+        'attendance_on': s.today.isoformat(), 'note': '错误地提前补登',
+    })
+    assert early_makeup.status_code == 409
+    result = ok(await s.learner.post(s.own+'/check-in'))
+    assert result['assignment'] is None
+    assert result['check_in']['source'] == 'employee'
+    assert result['certificate']['number'].startswith('TRN-')
+    assert ok(await s.learner.post(s.own+'/check-in'))['certificate'] == result['certificate']
+    assert await review_due_training_certificates(s.factory) == 0
+    async with s.factory() as db:
+        certificates = (await db.scalars(select(TrainingCertificate).where(
+            TrainingCertificate.enrollment_id == s.entry,
+        ))).all()
+        assert len(certificates) == 1
+        assert certificates[0].issued_from == 'check_in'
+        assert await training_learning_facts(db, [s.employee], s.today, s.today) == []
+
+
+@pytest.mark.asyncio
+async def test_makeup_preserves_operator_reason_and_exam_is_final_certificate_trigger(learning):
+    s = learning
+    now = datetime.now(SHANGHAI)
+    await assign(s)
+    all_conditions = {'certificate_enabled': True, 'certificate_requires_check_in': True,
+                      'certificate_requires_minutes': True, 'certificate_requires_exam': True}
+    ok(await s.manager.put(plan_policy(s), json={
+        **hours_window(now-timedelta(hours=2), now-timedelta(hours=1)), **all_conditions,
+    }))
+    assert (await s.learner.post(s.own+'/check-in')).status_code == 409
+    correction = {'attendance_on': (now-timedelta(hours=2)).date().isoformat(), 'note': '核对签到表后补登'}
+    assert (await s.manager.post(s.managed+'/check-in-correction', json={**correction, 'note': '  '})).status_code == 422
+    signed = ok(await s.manager.post(s.managed+'/check-in-correction', json=correction))
+    assert signed['check_in']['note'] == correction['note'] and signed['check_in']['recorded_by']
+    assert signed['certificate'] is None
+    await s.manager.post(s.managed+'/check-in-correction', json=correction)
+    reported = ok(await s.learner.post(s.own+'/records', json=study(s)))
+    ok(await s.manager.post(f"{s.managed}/records/{reported['id']}/review", json={
+        'effective_minutes': 20, 'note': '已核对学习分钟',
+    }))
+    assert ok(await s.learner.get(s.own))['certificate'] is None
+    async with s.factory() as db:
+        question = ExamQuestion(course_id=s.course, question_type='single', stem='培训考试？', answer='A')
+        db.add(question)
+        await db.flush()
+        paper = await db.get(ExamPaper, s.paper)
+        paper.question_ids = f'[{question.id}]'
+        await db.commit()
+        question_id = question.id
+    exam = f'/api/v1/my/training/catalog/{s.plan}/exam/submit'
+    assert ok(await s.learner.post(exam, json={'answers': {str(question_id): 'A'}}))['passed']
+    issued = ok(await s.learner.get(s.own))['certificate']
+    assert issued['effective_minutes'] == 20
+    assert ok(await s.manager.get(s.managed))['certificate']['number'] == issued['number']
+    assert await review_due_training_certificates(s.factory) == 0
+
+
+@pytest.mark.asyncio
+async def test_periodic_certificate_review_catches_qualified_enrollment_without_duplicate(learning):
+    s = learning
+    assert (await s.manager.put(plan_policy(s), json={'certificate_enabled': True})).status_code == 422
+    ok(await s.manager.put(plan_policy(s), json={'certificate_enabled': True, 'certificate_requires_exam': True}))
+    async with s.factory() as db:
+        db.add(TrainingExamAttempt(plan_id=s.plan, paper_id=s.paper, employee_id=s.employee, score=75,
+                                   passing_score=60, submitted_at=datetime.now(SHANGHAI)))
+        await db.commit()
+    assert await review_due_training_certificates(s.factory) == 1
+    assert await review_due_training_certificates(s.factory) == 0
+    locked = ok(await s.manager.get(s.managed))['certificate']
+    assert locked['effective_minutes'] == 0
+    async with s.factory() as db:
+        issued = await db.scalar(select(TrainingCertificate).where(TrainingCertificate.enrollment_id == s.entry))
+        assert issued.issued_from == 'scheduled'
+        assert issued.triggering_user_id is None and issued.issue_conditions['requires_exam']
+
+
+@pytest.mark.asyncio
+async def test_plan_requires_only_reviewed_minutes_for_automatic_certificate(learning):
+    s = learning
+    await assign(s)
+    ok(await s.manager.put(plan_policy(s), json={'certificate_enabled': True, 'certificate_requires_minutes': True}))
+    record = ok(await s.learner.post(s.own+'/records', json=study(s)))
+    path = f"{s.managed}/records/{record['id']}/review"
+    body = {'effective_minutes': 20, 'note': '按做完的练习确认'}
+    reviewed = ok(await s.manager.post(path, json=body))
+    assert ok(await s.manager.post(path, json=body)) == reviewed
+    detail = ok(await s.learner.get(s.own))
+    assert detail['certificate']['effective_minutes'] == 20
+    assert detail['check_in'] is None and not detail['progress']['exam_passed']
+    assert await review_due_training_certificates(s.factory) == 0
