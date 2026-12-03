@@ -18,6 +18,7 @@ from app.models.approval import (
     NODE_TRANSFER,
 )
 from app.services.expr import ExpressionError, parse as parse_expr
+from app.services.approval_due_reminders import valid_due_reminder
 
 BUSINESS_TYPE_LABELS: dict[str, str] = {
     "leave": "请假", "overtime": "加班", "makeup": "补卡",
@@ -151,6 +152,11 @@ def validate_definition(definition: object) -> list[str]:
             continue
         if node.get("_name_missing") or not isinstance(node.get("name"), str) or not node["name"].strip():
             errors.append(f"{label}请填写步骤名称。")
+        if "due_reminder" in node:
+            if ntype != NODE_APPROVAL:
+                errors.append(f"{label}只有审批节点可以设置超时提醒。")
+            elif not valid_due_reminder(node["due_reminder"]):
+                errors.append(f"{label}的超时提醒需要填写正整数的时限、间隔和提醒次数。时限和间隔按分钟填写。")
         if ntype == NODE_CONDITION:
             _check_condition(node, label, idx, positions, errors, canvas=canvas)
         if canvas and ntype == NODE_NOTIFY:

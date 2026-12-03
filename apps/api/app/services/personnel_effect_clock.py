@@ -55,6 +55,11 @@ async def _run():
             await process_due_missing_punches(get_sessionmaker())
         except Exception as exc:
             logger.warning('本次缺卡提醒暂未发完，将自动重试', extra={'error_type': type(exc).__name__})
+        try:
+            from app.services.approval_due_reminders import process_due_flow_reminders
+            await process_due_flow_reminders(get_sessionmaker())
+        except Exception as exc:
+            logger.warning('本次审批超时提醒暂未发完，将自动重试', extra={'error_type': type(exc).__name__})
         await asyncio.sleep(60)
 
 

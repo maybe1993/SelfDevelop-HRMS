@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.models.approval import FlowActionLog, FlowNodeInstance
 from app.services import approval_canvas_runtime as canvas
 from app.services.approval_handling import RETIRED, plan_for
+from app.services.approval_due_reminders import due_reminder_schedule
 
 
 async def approval_group(db, inst, node):
@@ -40,6 +41,7 @@ async def reopen_group(db, inst, original):
             assignee_id=plan["people"][0], need_all_or=row.need_all_or, min_approvals=row.min_approvals,
             status="pending", handling_plan=plan,
             dedup_key=f"{inst.id}:{row.node_key}:re:{row.id}:{inst.action_count}",
+            **due_reminder_schedule(row.node_type, row.due_reminder, plan['people'][0]),
         ))
     db.add_all(reopened)
     await db.flush()

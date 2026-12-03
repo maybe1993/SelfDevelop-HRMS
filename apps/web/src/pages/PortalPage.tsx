@@ -741,6 +741,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
               </Space>
             </div>
           </Card>
+          {user && !user.employee_id && (user.is_super || user.permissions?.includes('portal:access')) && <FlowInbox />}
         </div>
       )
     }

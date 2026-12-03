@@ -38,6 +38,7 @@ from app.models.hr import Contract
 from app.models.system import Employee, User
 from app.services import training_reservations as seats
 from app.services.approval_template import BUSINESS_TYPE_LABELS
+from app.services.approval_due_reminders import due_reminder_schedule
 from app.models.training import (
     ExamPaper,
     ExamQuestion,
@@ -1251,6 +1252,7 @@ async def resubmit_request(
                     need_all_or=cur.get("need_all_or", "any"),
                     min_approvals=cur.get("min_approvals", 1),
                     dedup_key=f"{inst.id}:{inst.current_node_key}:{a}:re:{inst.action_count}",
+                    **due_reminder_schedule(cur.get('type'), cur.get('due_reminder'), a),
                 ))
             start_key = "RESUMED"  # 标记：不再从头推进
     if start_key is None:

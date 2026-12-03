@@ -455,6 +455,22 @@ function DesignerDrawer({
                         ) : null
                       }
                     </Form.Item>
+                    <Form.Item name="due_reminder_enabled" valuePropName="checked">
+                      <Checkbox>超时后提醒当前审批人</Checkbox>
+                    </Form.Item>
+                    <Form.Item noStyle shouldUpdate={(p, c) => p.due_reminder_enabled !== c.due_reminder_enabled}>
+                      {({ getFieldValue: gf }) => gf('due_reminder_enabled') && <>
+                        <Text type="secondary">提醒通过员工中心的「通知和抄送」送达，审批结果由审批人决定。</Text>
+                        {([
+                          ['after_minutes', '办理时限（分钟）'],
+                          ['interval_minutes', '提醒间隔（分钟）'],
+                          ['max_count', '最多提醒次数'],
+                        ] as const).map(([field, label]) => <Form.Item key={field} name={['due_reminder', field]} label={label}
+                          rules={[{ required: true, type: 'integer', min: 1, max: 2_147_483_647, message: '请输入大于零的有效整数。' }]}>
+                          <InputNumber min={1} max={2_147_483_647} precision={0} style={{ width: '100%' }} />
+                        </Form.Item>)}
+                      </>}
+                    </Form.Item>
                     </>}
                     {t !== 'cc_or' && <Form.Item name="reject_strategy" label="驳回后交给谁"
                       extra="驳回后：上一节点重审，或退回发起人重新提交">

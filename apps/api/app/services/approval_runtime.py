@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.approval import FlowActionLog, FlowCC, FlowNodeInstance
 from app.models.system import Department, Employee, Role, User, UserRole
+from app.services.approval_due_reminders import due_reminder_schedule
 from app.services.department_leader import available_leader_accounts
 from app.services.expr import evaluate_condition
 
@@ -300,6 +301,7 @@ def queue_department_review(db, inst, node, action_count, result):
         instance_id=inst.id, node_key=key, node_type=node["type"], name=node.get("name") or "部门审批",
         assignee_id=None, need_all_or="any", min_approvals=1,
         dedup_key=f"{inst.id}:{key}:admin:{action_count}",
+        **due_reminder_schedule(node['type'], node.get('due_reminder'), None),
     ))
     inst.current_node_key = key
     result.produced_todo = True
@@ -449,6 +451,7 @@ async def _advance_linear(
                     min_approvals=node.get("min_approvals", 1),
                     status="approved", approved_count=1,
                     dedup_key=f"{inst.id}:{nkey}:{a}:auto:{action_count}",
+                    **due_reminder_schedule(ntype, node.get('due_reminder'), None),
                 ))
                 result.logs.append({
                     "action": "auto_approve", "node_key": nkey,
@@ -469,6 +472,7 @@ async def _advance_linear(
                         min_approvals=node.get("min_approvals", 1),
                         dedup_key=f"{inst.id}:{nkey}:{a}:{action_count}",
                         status="skipped" if skip_remaining else "pending",
+                        **due_reminder_schedule(ntype, node.get('due_reminder'), None if skip_remaining else a),
                     ))
                 if skip_remaining:
                     i += 1
@@ -561,6 +565,7 @@ async def _scan_segment(
                     min_approvals=node.get("min_approvals", 1),
                     status="approved", approved_count=1,
                     dedup_key=f"{inst.id}:{nkey}:{a}:auto:{action_count}",
+                    **due_reminder_schedule(ntype, node.get('due_reminder'), None),
                 ))
                 result.logs.append({"action": "auto_approve", "node_key": nkey,
                                     "actor_id": a, "comment": why})
@@ -572,6 +577,7 @@ async def _scan_segment(
                         need_all_or=node.get("need_all_or", "any"),
                         min_approvals=node.get("min_approvals", 1),
                         dedup_key=f"{inst.id}:{nkey}:{a}:{action_count}",
+                        **due_reminder_schedule(ntype, node.get('due_reminder'), a),
                     ))
                 inst.current_node_key = nkey
                 return True

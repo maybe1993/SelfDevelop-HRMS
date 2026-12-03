@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app.api.deps import Forbidden, NotFound
 from app.models.approval import FlowActionLog, FlowNodeInstance
 from app.models.system import Permission, Role, RolePermission, User, UserRole
+from app.services.approval_due_reminders import due_reminder_schedule
 from app.services.approval_visibility import require_approval_contents
 from app.services.employee_access import employee_access
 from app.services.field_visibility import policies_for_roles, policy_pairs
@@ -95,7 +96,8 @@ def replace_task(db, node, plan, previous_status):
     turn = node.dedup_key.rsplit(":", 1)[-1]
     updated = FlowNodeInstance(instance_id=node.instance_id, node_key=node.node_key, node_type=node.node_type,
         name=node.name, assignee_id=next_user, need_all_or=node.need_all_or, min_approvals=node.min_approvals,
-        status="pending", handling_plan=plan, dedup_key=f"{node.instance_id}:{node.node_key}:change:{node.id}:{turn}")
+        status="pending", handling_plan=plan, dedup_key=f"{node.instance_id}:{node.node_key}:change:{node.id}:{turn}",
+        **due_reminder_schedule(node.node_type, node.due_reminder, next_user))
     db.add(updated)
     return updated
 

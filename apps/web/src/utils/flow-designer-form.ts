@@ -2,9 +2,11 @@ import type { StepFieldAccess } from './approval-step-fields'
 import { newRequestId } from './request-id'
 
 export interface BranchCase { expr: string; targets: string[] }
+export interface DueReminder { after_minutes: number; interval_minutes: number; max_count: number }
 export interface FlowNode {
   id: string; type: string; name: string
   field_access?: StepFieldAccess
+  due_reminder?: DueReminder
   key?: string; assignee_id?: number
   approver_rule?: { type: string; user_ids?: number[]; role?: string; position_id?: number }
   need_all_or?: string; min_approvals?: number; reject_strategy?: string; empty_action?: string
@@ -14,6 +16,7 @@ export interface FlowNode {
 export interface FlowDefinition { config?: Record<string, unknown>; nodes: FlowNode[]; [key: string]: unknown }
 export interface NodeFields {
   field_access?: StepFieldAccess
+  due_reminder_enabled?: boolean; due_reminder?: DueReminder
   name: string; type: string; approver_type?: string; approver_user?: number[]
   approver_role?: string; approver_position?: number; need_all_or?: string; min_approvals?: number
   reject_strategy?: string; empty_action?: string; branch_parallel?: boolean; branch_cases?: BranchCase[]; branch_else?: string[]
@@ -40,6 +43,7 @@ export function nodeFields(node: FlowNode): NodeFields {
   const multi = !!node.branches?.cases?.length
   return {
     field_access: node.field_access, name: node.name, type: node.type, need_all_or: node.need_all_or ?? 'any',
+    due_reminder_enabled: !!node.due_reminder, due_reminder: node.due_reminder,
     min_approvals: node.min_approvals ?? 1, approver_type: node.approver_rule?.type ?? 'direct_manager',
     approver_user: node.approver_rule?.user_ids, approver_role: node.approver_rule?.role,
     approver_position: node.approver_rule?.position_id, empty_action: node.empty_action ?? 'terminate',
@@ -53,6 +57,8 @@ export function nodeFields(node: FlowNode): NodeFields {
 export function editedNode(values: NodeFields, prior: FlowNode | null): FlowNode {
   const { type } = values
   const node: FlowNode = { ...prior, id: prior?.id ?? newRequestId(), type, name: values.name.trim() }
+  if (type === 'approval' && values.due_reminder_enabled && values.due_reminder) node.due_reminder = values.due_reminder
+  else if (type !== 'approval' || values.due_reminder_enabled === false) delete node.due_reminder
   if (prior && type === prior.type) {
     const original = nodeFields(prior)
     const fields = Object.keys(values) as Array<keyof NodeFields>

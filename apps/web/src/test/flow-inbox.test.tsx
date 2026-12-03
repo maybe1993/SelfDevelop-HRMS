@@ -31,3 +31,16 @@ it('通知步骤保存选中的收件人', () => {
   const step = editedNode({ type: 'notify', name: '通知人事', approver_user: [11, 12] }, null)
   expect(step.approver_rule).toEqual({ type: 'specified_user', user_ids: [11, 12] })
 })
+
+it.each([true, false])('超时通知只引导审批人处理自己的有效待办 %s', async pending => {
+  const due = { ...reminder, kind: 'approval_due' }
+  vi.spyOn(api, 'get').mockImplementation(async path => path.endsWith('/12')
+    ? { ...due, pending, fields: [] } : { rows: [due], next_before_id: null })
+  const read = vi.spyOn(api, 'post').mockResolvedValue({ is_read: true })
+  render(<FlowInbox />)
+  expect(await screen.findByText('审批超时提醒')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^查\s*看$/ }))
+  expect(await screen.findByText(pending ? /这项审批已超过办理时限/ : /这项待办已结束/, {}, { timeout: 30000 })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /批准|拒绝/ })).not.toBeInTheDocument()
+  await waitFor(() => expect(read).toHaveBeenCalledWith('/v1/my/flow-inbox/12/read'))
+}, 120000)

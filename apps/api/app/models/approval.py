@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -22,6 +23,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -175,6 +177,9 @@ class FlowNodeInstance(Base, TimestampMixin):
     __table_args__ = (
         Index("ix_flow_node_instance_assignee_status", "assignee_id", "status"),
         Index("ix_flow_node_instance_instance_id", "instance_id"),
+        CheckConstraint('due_reminders_sent >= 0', name='flow_due_reminders_sent_nonnegative'),
+        Index('ix_flow_due_pending', 'due_reminder_at', 'instance_id',
+              postgresql_where=text("status = 'pending' AND due_reminder_at IS NOT NULL")),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -186,6 +191,9 @@ class FlowNodeInstance(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     assignee_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     handling_plan: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    due_reminder: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    due_reminder_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    due_reminders_sent: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
     # all / any / count
     need_all_or: Mapped[str] = mapped_column(String(8), nullable=False, default="all", server_default="all")
     min_approvals: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -235,6 +243,9 @@ class FlowCC(Base):
     __table_args__ = (
         Index("ix_flow_cc_receiver_id", "receiver_id"),
         UniqueConstraint("instance_id", "node_key", "receiver_id", "dispatch_round", name="uq_flow_cc_delivery"),
+        UniqueConstraint('reminder_task_id', 'dispatch_round', name='uq_flow_cc_reminder_task_round'),
+        CheckConstraint('reminder_task_id IS NULL OR dispatch_round > 0 AND dispatch_round IS NOT NULL',
+                        name='flow_due_receipt_round'),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -245,6 +256,8 @@ class FlowCC(Base):
     node_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     dispatch_round: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reminder_task_id: Mapped[int | None] = mapped_column(
+        ForeignKey('flow_node_instance.id', name='fk_flow_cc_reminder_task', ondelete='CASCADE'), nullable=True)
     content_snapshot: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 

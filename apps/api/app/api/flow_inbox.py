@@ -4,7 +4,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.login_access import current_login
-from app.models.approval import FlowCC, FlowInstance, FlowTemplateVersion
+from app.models.approval import FlowCC, FlowInstance, FlowNodeInstance, FlowTemplateVersion
 from app.models.system import Employee, User
 from app.services.approval_step_fields import frozen_step, project_step_row, step_field_catalog
 from app.services.approval_visibility import approval_row_view
@@ -24,7 +24,8 @@ def receipts(principal):
 
 def describe(receipt, instance, definition):
     step = frozen_step(definition, receipt.node_key)
-    kind = {'notify': 'notice', 'cc_or': 'copy'}.get(step.get('type'), 'unknown')
+    kind = ('approval_due' if receipt.reminder_task_id is not None else
+            {'notify': 'notice', 'cc_or': 'copy'}.get(step.get('type'), 'unknown'))
     return {'id': receipt.id, 'kind': kind, 'is_read': receipt.is_read, 'received_at': receipt.created_at,
             'business_type': instance.business_type}, step
 
@@ -56,6 +57,12 @@ async def receipt_detail(receipt_id: int, db: DbSession, principal: CurrentPrinc
     receipt, instance, definition = await get_receipt(db, principal, receipt_id)
     summary, step = describe(receipt, instance, definition)
     result = {**summary, 'fields': []}
+    if summary['kind'] == 'approval_due':
+        result['pending'] = instance.status == 'pending' and (await db.scalar(
+            select(FlowNodeInstance.id).where(FlowNodeInstance.id == receipt.reminder_task_id,
+                FlowNodeInstance.instance_id == instance.id, FlowNodeInstance.assignee_id == principal.user_id,
+                FlowNodeInstance.status == 'pending'))) is not None
+        return result
     if summary['kind'] != 'copy':
         return result
     form = receipt.content_snapshot

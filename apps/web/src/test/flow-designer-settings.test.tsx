@@ -19,6 +19,45 @@ it.each(['fill', 'approval', 'cc_or'])('保存%s步骤时保留编号、职位�
   const updated = editedNode({ ...nodeFields(prior), name: '新名', approver_position: 7 }, prior)
   expect(updated).toMatchObject({ ...prior, name: '新名', approver_rule: { type: 'position', position_id: 7 } })
 })
+
+it('节点改为通知或关闭提醒时移除原审批超时设置', () => {
+  const prior = { id: 'review', type: 'approval', name: '审批', due_reminder: {
+    after_minutes: 60, interval_minutes: 30, max_count: 2,
+  } }
+  expect(editedNode({ ...nodeFields(prior), type: 'notify' }, prior)).not.toHaveProperty('due_reminder')
+  expect(editedNode({ ...nodeFields(prior), due_reminder_enabled: false }, prior)).not.toHaveProperty('due_reminder')
+})
+
+it('管理员从画布设置审批节点超时提醒，草稿只保存三项提醒设置', async () => {
+  const path = '/v1/flow/templates/4'
+  const definition = { config: { routing_version: 2 }, nodes: [{ id: 'review', type: 'approval',
+    name: '部门审批', approver_rule: { type: 'direct_manager' } }] }
+  const record = { id: 4, name: '演示审批', status: 'draft', business_type_label: '请假', definition,
+    draft_token: 'a'.repeat(64), condition_fields: [], versions: [{ published: false }] }
+  vi.spyOn(api, 'get').mockImplementation(async url => {
+    if (url === path) return record as never
+    if (url === '/v1/flow/templates') return [record] as never
+    return { users: [], roles: [], positions: [] } as never
+  })
+  const save = vi.spyOn(api, 'put').mockResolvedValue({} as never)
+  render(<FlowConfigPage user={{ user_id: 1, username: '配置', roles: ['custom'], permissions: ['flow:read', 'flow:write'] } as CurrentUser} />)
+  fireEvent.click(await screen.findByRole('button', { name: /设\s*计/ }))
+  const card = await screen.findByLabelText('部门审批')
+  fireEvent.click(within(card).getByLabelText('编辑部门审批'))
+  const settings = within(await screen.findByLabelText('步骤设置'))
+  fireEvent.click(settings.getByRole('checkbox', { name: '超时后提醒当前审批人' }))
+  for (const [label, value] of [['办理时限（分钟）', '60'], ['提醒间隔（分钟）', '30'], ['最多提醒次数', '2']]) {
+    fireEvent.change(settings.getByLabelText(label), { target: { value } })
+  }
+  expect(settings.getByText(/审批结果由审批人决定/)).toBeInTheDocument()
+  fireEvent.click(settings.getByRole('button', { name: /确\s*定/ }))
+  const saveDraft = screen.getByRole('button', { name: '保存草稿' })
+  await waitFor(() => expect(saveDraft).toBeEnabled(), { timeout: 30000 })
+  fireEvent.click(saveDraft)
+  await waitFor(() => expect(save).toHaveBeenCalledWith(path, expect.objectContaining({ definition: {
+    ...definition, nodes: [expect.objectContaining({ due_reminder: { after_minutes: 60, interval_minutes: 30, max_count: 2 } })],
+  } })), { timeout: 30000 })
+}, 120000)
 it('编辑旧二选一分支时保留不成立去向和原条件资料', () => {
   const prior = { id: 'if', type: 'condition', name: '判断', condition: { expr: 'days > 2', label: '原标准' },
     branches: { true: ['a'], false: ['b'], parallel: false } }
