@@ -161,6 +161,51 @@ async def list_schedule(
     }
 
 
+@router.get('/attendance/schedule/export')
+async def export_schedule(request: Request, db: DbSession, principal: CurrentPrincipal,
+                          month: str = Query(pattern=r'^\d{4}-\d{2}$')):
+    from calendar import monthrange
+    from fastapi.responses import Response
+    from starlette.concurrency import run_in_threadpool
+    from app.api.auth import ApiError
+    from app.core.logging import get_logger
+    from app.models.system import Employee
+    from app.services.text_workbook import make_text_workbook
+
+    for permission in ('attendance:read', 'attendance:schedule_export'):
+        if not principal.has_permission(permission):
+            raise Forbidden(permission, '请联系管理员开通查看考勤和导出员工排班权限。')
+    try:
+        start = date.fromisoformat(month + '-01')
+        finish = start.replace(day=monthrange(start.year, start.month)[1])
+    except ValueError:
+        raise ApiError('INVALID_PERIOD', '请选择有效的排班月份。', 422) from None
+
+    async def visible_rows():
+        access = await employee_access(db, principal)
+        query = (select(Employee.employee_no, Employee.name, ShiftSchedule.work_date, AttendanceShift.name)
+                 .select_from(ShiftSchedule).join(Employee, Employee.id == ShiftSchedule.employee_id)
+                 .join(AttendanceShift, AttendanceShift.id == ShiftSchedule.shift_id)
+                 .where(ShiftSchedule.work_date.between(start, finish),
+                        attendance_date_scope(access, ShiftSchedule.employee_id, ShiftSchedule.work_date))
+                 .order_by(ShiftSchedule.work_date, Employee.employee_no, ShiftSchedule.id))
+        return (await db.execute(query)).all()
+
+    rows = await visible_rows()
+    content = await run_in_threadpool(make_text_workbook, '员工排班', ['工号', '姓名', '排班日期', '已生效班次'], rows)
+    await current_login(request, db, lock=True)
+    if principal.employee_id is not None:
+        await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
+                        .execution_options(populate_existing=True))
+    if rows != await visible_rows():
+        raise ApiError('SCHEDULE_EXPORT_CHANGED', '排班或负责的员工范围已经变化，请刷新后再导出。', 409)
+    get_logger('hrms.schedule').info('导出员工排班', extra={'user_id': principal.user_id,
+        'context': {'month': month, 'row_count': len(rows)}})
+    return Response(content, media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition': f'attachment; filename="schedule-{start:%Y-%m}.xlsx"',
+                             'Cache-Control': 'private, no-store'})
+
+
 @router.post("/attendance/schedule/assign")
 async def assign_schedule(
     payload: AssignRequest, request: Request, db: DbSession, principal: CurrentPrincipal,

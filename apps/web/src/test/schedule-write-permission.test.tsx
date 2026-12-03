@@ -150,3 +150,12 @@ it.each([
    comp_expiry_anchor_year:['period_end','designated_month'].includes(config.mode)?2027:null,
  })),{timeout:90000})
 },120000)
+
+it.each([
+  { codes: ['attendance:read'], visible: false },
+  { codes: ['attendance:read', 'attendance:schedule_export'], visible: true },
+])('排班导出按单独权限显示 $visible', async ({codes, visible}) => {
+  await open(user(codes), '排班计划')
+  await screen.findByRole('button', { name: /刷新/ })
+  expect(!!screen.queryByRole('button', { name: '导出本月排班' })).toBe(visible)
+})
