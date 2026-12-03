@@ -1,0 +1,29 @@
+{
+  "status": "READY",
+  "revision": "388440e7efb099008fdf22ea22f5e880fc4f4b7d",
+  "schema": "0092_training_course_files",
+  "server_binding": "127.0.0.1:18192",
+  "original_port_closed": true,
+  "seeded": {
+    "status": "PASS",
+    "accounts_verified": 4,
+    "training_date": "2026-12-03",
+    "training_course_id": 1,
+    "training_plan_id": 1,
+    "enrollment_id": 1,
+    "performance_period_id": 1,
+    "employee_choice_date": "2026-12-04",
+    "manager_only_date": "2026-12-05",
+    "course_material_readback": true
+  },
+  "readiness": {
+    "database": "ok",
+    "redis": "ok"
+  },
+  "index_sha256": "be6f8b40f0be0ac80494559e07c4149320160e22e5e7195e89609bf3a3812d4f",
+  "verified_utc": "2026-12-03T13:56:54.160016+00:00",
+  "images": {
+    "api": "sha256:71188f8ae0e4c1d0dc111a62096e90689dfb4321d82b9121845b4820faaff9ed",
+    "web": "sha256:b5d050919845989566056b4c9a49df5c1d079718c38c280fa739ddcd4c9f095a"
+  }
+}
