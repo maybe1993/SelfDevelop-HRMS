@@ -104,13 +104,13 @@ it('只读培训账号能下载已有课件，不能上传、改名或撤下', a
   vi.spyOn(trainingLearningApi, 'courseResources').mockResolvedValue([{
     id: 1, course_id: 4, title: '课前阅读', filename: '说明.pdf', url: '/api/v1/training/courses/4/learning-resources/1/file',
   }])
-  render(<RoleAccessProvider user={account(['training:read'])} permission="training:write">
+  render(<RoleAccessProvider user={account(['training:read'])} permission="training:write" read="training:read">
     <TrainingLearningCourseResources courseId={4} />
   </RoleAccessProvider>)
   expect(await screen.findByRole('link', { name: /课前阅读/ })).toHaveAttribute('download', '说明.pdf')
   expect(screen.queryByText('上传文件')).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: '改名' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: '撤下' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /改\s*名/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /撤\s*下/ })).not.toBeInTheDocument()
 })
 
 it('培训管理员选定课件并填写名称后才能上传', async () => {
@@ -118,7 +118,7 @@ it('培训管理员选定课件并填写名称后才能上传', async () => {
   const upload = vi.spyOn(trainingLearningApi, 'uploadResource').mockResolvedValue({
     id: 3, course_id: 4, title: '读前须知', filename: '课程.txt', url: '/api/v1/training/courses/4/learning-resources/3/file',
   })
-  render(<RoleAccessProvider user={account(['training:read', 'training:write'])} permission="training:write">
+  render(<RoleAccessProvider user={account(['training:read', 'training:write'])} permission="training:write" read="training:read">
     <TrainingLearningCourseResources courseId={4} />
   </RoleAccessProvider>)
   fireEvent.click(await screen.findByRole('radio', { name: '上传文件' }))
