@@ -1,5 +1,6 @@
 import SecondmentPayrollPanel from '../components/SecondmentPayrollPanel'
 import { useCurrentPage } from '../utils/use-current-page'
+import { BankExportButton } from '../components/PayrollBank'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
@@ -461,6 +462,7 @@ function PayrollContent() {
         ) : t.status === 'locked' ? (
           <Space direction="vertical" size={4}>
             <Text type="secondary">已锁定</Text>
+            <BankExportButton key={t.id} task={t} />
             <RoleButton permission="payroll:issue_payslip" size="small" disabled={busy} onClick={() => doIssuePayslips(t)}>
               发放工资条
             </RoleButton>
