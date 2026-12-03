@@ -87,7 +87,6 @@ DEFAULT_MAPPING = FieldMapping(
 # ---------- Schemas ----------
 class PrecheckRequest(BaseModel):
     records: list[dict] = Field(min_length=1, max_length=5000)
-    source_system: str = Field(default="browser_csv", max_length=32)
 
 
 class ImportRequest(BaseModel):
@@ -149,7 +148,7 @@ async def precheck_import(
         raise Forbidden("attendance:import")
 
     access = await employee_access(db, principal)
-    employees, _ = await check_import_scope(db, payload.records, payload.source_system, access)
+    employees, _ = await check_import_scope(db, payload.records, "browser_csv", access)
     report = build_precheck_report(
         payload.records, DEFAULT_MAPPING, set(employees.keys())
     )
