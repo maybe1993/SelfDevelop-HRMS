@@ -28,6 +28,7 @@ from app.core.login_access import current_login
 from app.services.settings_access import require_settings_access, validate_settings_people, visible_settings
 from app.services.permissions import OVERTIME_RULE_MANAGE
 from app.services.employee_access import employee_access
+from app.services.secondment import attendance_date_scope, require_attendance_dates
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.api.scheduling import _split_by_break, _to_shift, ShiftCreate
 from app.models.attendance import (
@@ -53,7 +54,7 @@ from app.services.attendance_rules import PunchRule, Shift, DAY_TYPE_HOLIDAY, DA
 router = APIRouter(prefix="/api/v1", tags=["attendance-schedule"])
 
 
-async def _recheck_schedule_access(request, db, principal, employee_ids):
+async def _recheck_schedule_access(request, db, principal, employee_ids=(), *, spans=None):
     # 所有业务 SQL 等待结束后再锁登录；失效时同一请求的修改整体撤回。
     await db.flush()
     await current_login(request, db, lock=True)
@@ -62,7 +63,10 @@ async def _recheck_schedule_access(request, db, principal, employee_ids):
         await db.scalar(select(Employee).where(Employee.id == principal.employee_id)
                         .execution_options(populate_existing=True))
     access = await employee_access(db, principal)
-    await access.require_ids(db, employee_ids)
+    if spans is None:
+        await access.require_ids(db, employee_ids)
+    else:
+        await require_attendance_dates(db, access, spans)
 
 LEAVE_TYPES: dict[str, str] = {
     "sick": "病假", "personal": "事假", "annual": "年假",
@@ -103,7 +107,8 @@ async def list_schedule(
     if end_date < start_date:
         raise NotFound("结束日期不能早于开始日期")
     access = await employee_access(db, principal)
-    conds = [ShiftSchedule.employee_id.in_(access.employee_ids()), ShiftSchedule.work_date >= start_date, ShiftSchedule.work_date <= end_date]
+    conds = [attendance_date_scope(access, ShiftSchedule.employee_id, ShiftSchedule.work_date),
+             ShiftSchedule.work_date >= start_date, ShiftSchedule.work_date <= end_date]
     if employee_id is not None:
         conds.append(ShiftSchedule.employee_id == employee_id)
     rows = (await db.execute(
@@ -111,11 +116,24 @@ async def list_schedule(
     )).scalars().all()
     shift_rows = (await db.execute(select(AttendanceShift))).scalars().all()
     shift_map = {s.id: s for s in shift_rows}
+    from app.models.system import Employee
+    people = dict((await db.execute(select(Employee.id, Employee.name)
+                  .where(Employee.id.in_({row.employee_id for row in rows})))).all()) if rows else {}
+    borrowed = []
+    if not access.unrestricted and access.departments:
+        from app.models.secondment import EmployeeSecondment
+        borrowed = [dict(person) for person in (await db.execute(select(Employee.id, Employee.employee_no, Employee.name)
+            .where(Employee.id.in_(select(EmployeeSecondment.employee_id).where(
+                EmployeeSecondment.host_department_id.in_(access.departments), EmployeeSecondment.cancelled_at.is_(None),
+                EmployeeSecondment.start_date <= end_date, EmployeeSecondment.end_date >= start_date)))
+            .order_by(Employee.employee_no))).mappings()]
     from app.services.schedule_changes import active_versions, matching_version
     versions = await active_versions(db, start_date, end_date) if rows else []
     return {
+        "borrowed_employees": borrowed,
         "items": [{
             "employee_id": r.employee_id,
+            "employee_name": people.get(r.employee_id),
             "work_date": r.work_date.isoformat(),
             "shift_id": r.shift_id,
             "shift_code": shift_map[r.shift_id].code if r.shift_id in shift_map else None,
@@ -134,13 +152,13 @@ async def assign_schedule(
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
 
-    access = await employee_access(db, principal)
-    await access.require_ids(db, [i.employee_id for i in payload.items])
+    spans = [(item.employee_id, item.work_date, item.work_date) for item in payload.items]
+    await require_attendance_dates(db, await employee_access(db, principal), spans)
 
     from app.services.schedule_assignments import save_assignments
     from app.services.schedule_hours_limit import save_notice
     warnings, period_warnings = await save_assignments(db, payload.items)
-    await _recheck_schedule_access(request, db, principal, [i.employee_id for i in payload.items])
+    await _recheck_schedule_access(request, db, principal, spans=spans)
     await db.commit()
     return {"count": len(payload.items), "message": f"已保存 {len(payload.items)} 条排班" + save_notice(warnings, period_warnings), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
@@ -153,8 +171,6 @@ async def cycle_schedule(
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
 
-    access = await employee_access(db, principal)
-    await access.require_ids(db, payload.employee_ids)
     if payload.end_date < payload.anchor_date:
         raise NotFound("结束日期不能早于起始日")
     if (payload.end_date - payload.anchor_date).days > 370:
@@ -162,6 +178,8 @@ async def cycle_schedule(
 
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
+    spans = [(employee_id, payload.anchor_date, payload.end_date) for employee_id in payload.employee_ids]
+    await require_attendance_dates(db, await employee_access(db, principal), spans)
     from app.services.attendance_locks import protect
     await protect(db, payload.employee_ids, payload.anchor_date, payload.end_date, neighbors=True)
     shift_ids = {s for s in payload.pattern if s is not None}
@@ -209,7 +227,7 @@ async def cycle_schedule(
         await db.execute(stmt.on_conflict_do_update(
             index_elements=["employee_id", "work_date"],
             set_={"shift_id": stmt.excluded.shift_id, "source": "cycle", "updated_at": func.now()}))
-    await _recheck_schedule_access(request, db, principal, payload.employee_ids)
+    await _recheck_schedule_access(request, db, principal, spans=spans)
     await db.commit()
     return {"count": count, "message": f"循环排班完成，共生成 {count} 条排班" + save_notice(warnings, period_warnings), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
@@ -226,17 +244,19 @@ async def clear_schedule(
     """清空区间排班（重排前清理）。"""
     if not principal.has_permission("attendance:write"):
         raise Forbidden("attendance:write")
+    if end_date < start_date:
+        raise NotFound('结束日期不能早于开始日期。')
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     conds = [ShiftSchedule.work_date >= start_date, ShiftSchedule.work_date <= end_date]
     if employee_id is not None:
         conds.append(ShiftSchedule.employee_id == employee_id)
     access = await employee_access(db, principal)
-    if employee_id is not None:
-        await access.require_ids(db, [employee_id])
     target_rows = (await db.scalars(select(ShiftSchedule).where(*conds))).all()
     targets = [r.employee_id for r in target_rows]
-    await access.require_ids(db, targets)
+    spans = ([(employee_id, start_date, end_date)] if employee_id is not None else
+             [(row.employee_id, row.work_date, row.work_date) for row in target_rows])
+    await require_attendance_dates(db, access, spans)
     from app.services.attendance_locks import protect
     await protect(db, targets, start_date, end_date, neighbors=True)
     from app.services.schedule_edit_window import check as check_edit_window
@@ -249,8 +269,7 @@ async def clear_schedule(
     from app.services.schedule_hours_limit import check_proposed, save_notice
     warnings, period_warnings = await check_proposed(db, changes)
     result = await db.execute(delete(ShiftSchedule).where(*conds))
-    await _recheck_schedule_access(request, db, principal,
-                                   [employee_id] if employee_id is not None else targets)
+    await _recheck_schedule_access(request, db, principal, spans=spans)
     await db.commit()
     return {"deleted": result.rowcount or 0, "message": f"已清除 {result.rowcount or 0} 条排班" + save_notice(warnings, period_warnings), "weekly_warnings":warnings, "period_warnings":period_warnings}
 
@@ -985,9 +1004,17 @@ async def monthly_report(
         raise Forbidden("attendance:read")
 
     from app.models.system import Department, Employee
+    from app.services.leave_quota import period_bounds
 
     access = await employee_access(db, principal)
-    conds = [AttendanceMonthSummary.employee_id.in_(access.employee_ids()), AttendanceMonthSummary.period == period]
+    start, end = period_bounds(period)
+    scope = select(Employee.id).where(access.predicate())
+    if not access.unrestricted:
+        from app.models.secondment import EmployeeSecondment
+        borrowed = select(EmployeeSecondment.employee_id).where(EmployeeSecondment.cancelled_at.is_(None),
+            EmployeeSecondment.start_date <= end, EmployeeSecondment.end_date >= start)
+        scope = scope.where(Employee.id.not_in(borrowed))
+    conds = [AttendanceMonthSummary.employee_id.in_(scope), AttendanceMonthSummary.period == period]
     if keyword:
         like = f"%{keyword}%"
         conds.append(or_(Employee.name.ilike(like), Employee.employee_no.ilike(like)))
@@ -1000,12 +1027,10 @@ async def monthly_report(
     )).all()
     from app.services.exempt_attendance_result import month_payload as month_exempt_payload
     from app.services.attendance_inputs import month_status
-    from app.services.leave_quota import period_bounds
-    start,end=period_bounds(period)
     from app.services.attendance_closing_month import current as closing_month
     from app.services.attendance_freshness import AttendanceInputError
     closed_ids=set((await db.scalars(select(DailyAttendance.employee_id).where(
-        DailyAttendance.employee_id.in_(access.employee_ids()),DailyAttendance.work_date.between(start,end),
+        DailyAttendance.employee_id.in_(scope),DailyAttendance.work_date.between(start,end),
         or_(DailyAttendance.closing_result.is_not(None),DailyAttendance.closing_basis.is_not(None))).distinct())).all())
     # 未保存过月报也能读到核定后的汇总，不为了展示而改写锁定期间资料。
     present={s.employee_id for s,_,_ in rows}
@@ -1099,7 +1124,8 @@ async def generate_monthly_report(
         PunchRecord.effective()))).scalars())
     target_ids = input_ids | {r.employee_id for r in day_rows} | {r.employee_id for r in leave_rows}
     access = await employee_access(db, principal)
-    await access.require_ids(db, target_ids)
+    spans = [(employee_id, start, end) for employee_id in target_ids]
+    await require_attendance_dates(db, access, spans)
     from app.services.attendance_locks import protect
     await protect(db, target_ids, start, end)
 
@@ -1211,7 +1237,7 @@ async def generate_monthly_report(
         )
         await db.execute(stmt)
         count += 1
-    await _recheck_schedule_access(request, db, principal, target_ids)
+    await _recheck_schedule_access(request, db, principal, spans=spans)
     await db.commit()
     return {"count": count, "period": period,
             "message": f"月报已生成/刷新：{period}，{count} 名员工（重复执行结果一致）"}

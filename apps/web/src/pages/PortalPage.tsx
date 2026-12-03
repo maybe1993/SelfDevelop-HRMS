@@ -13,6 +13,7 @@ import { ContractRequestFields, contractDetail } from '../components/ContractReq
 import { ContractAttachments } from '../components/ContractAttachments'
 import { ContractRequestResult } from '../components/ContractRequestResult'
 import { useCurrentPage } from '../utils/use-current-page'
+import { SecondmentShiftRequests } from '../components/SecondmentShiftRequests'
 import { attendanceDisplay } from '../utils/attendance'
 import { correctionForm, correctionDetail, type RequestDetail } from '../utils/request-correction'
 import { requestTitle, requestTypeLabel } from '../utils/request-labels'
@@ -848,6 +849,8 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                     columns={[{ title: '排班日期', dataIndex: 'work_date' }, { title: '已生效班次', dataIndex: 'shift_name' }]}
                     locale={{ emptyText: '本月还没有已生效的排班' }} />
                 </Card>}
+                {tab === 'attendance' && att?.period === period && <SecondmentShiftRequests period={period}
+                  onSaved={() => { void reloadRequests() }} />}
                 <Table rowKey="work_date" size="small" columns={attColumns}
                        dataSource={att?.days ?? []} pagination={false} />
               </Card>

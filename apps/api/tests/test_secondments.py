@@ -1,6 +1,7 @@
 """用真实角色、月度工资和已提交部门归属核对借调。"""
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 import pytest_asyncio
@@ -12,13 +13,14 @@ from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
 from app.models.payroll import PayrollAdjustment, PayrollDetail, PayrollDetailItem, PayrollTask, PayslipIssue, SalaryItem, SalaryScheme, TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput, PayrollTaxPolicy
 from app.models.secondment import EmployeeSecondment, SecondmentPayrollAllocation
-from app.models.system import Employee
+from app.models.system import Department, Employee
 from app.services.secondment import Segment, has_split_payroll
 from app.services.secondment_payroll import _overtime_pay, apportion
 from tests.payroll_tax_fixtures import seed_tax_configuration
 from tests.rbac_client import patch_role, patch_user
 from tests.test_contract_directory_read_real_role import accounts, contract_directory_reads  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
+from tests.test_schedule_change_approval import change, enable, pending  # noqa: F401
 
 
 HR = '/api/v1/hr/secondments'
@@ -234,3 +236,88 @@ def test_overtime_only_uses_dated_paid_minutes_and_original_amount():
     assert _overtime_pay(Decimal('22.5'), basis, [home, host], ['workday']) == [Decimal('7.50'), Decimal('15.00')]
     assert _overtime_pay(Decimal('30'), basis, [home, host], ['workday']) is None
     assert sum(apportion(Decimal('0.01'), [1, 1, 1, 1])) == Decimal('0.01')
+
+
+@pytest.mark.asyncio
+async def test_borrowed_day_attendance_and_employee_change_use_normal_entries(change):
+    s = change
+    await enable(s)
+    previous = (date.fromisoformat(s.day) - timedelta(days=1)).isoformat()
+    loan = ok(await s.a.post(HR, json={'employee_id': s.eid, 'host_department_id': s.cd_departments[1],
+        'start_date': s.day, 'end_date': s.day, 'reason': '单日借调审批演示'}), 201)
+    params = {'employee_id': s.eid, 'start_date': s.day, 'end_date': s.day}
+    try:
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+        permissions = ['attendance:read', 'attendance:write', 'attendance:calculate']
+        home = await role_login(s, permissions, {})
+        schedule_url = '/api/v1/attendance/schedule'
+        assert ok(await home.get(schedule_url, params=params))['items'] == []
+        recalc = '/api/v1/attendance/calculate'
+        request = {'employee_ids': [s.eid], 'start_date': s.day, 'end_date': s.day}
+        assert (await home.post(recalc, json=request)).status_code == 404
+
+        ok(await patch_user(s.a, s.uid, {'employee_id': s.cd_people[1]}))
+        host = await role_login(s, permissions, {})
+        scheduled = ok(await host.get(schedule_url, params=params))
+        assert [row['shift_id'] for row in scheduled['items']] == [s.old]
+        assert [employee['id'] for employee in scheduled['borrowed_employees']] == [s.eid]
+        assert (await host.post(recalc, json={**request, 'start_date': previous})).status_code == 404
+        assert ok(await host.post(recalc, json=request))['computed_days'] == 1
+        row, = ok(await host.get('/api/v1/attendance/records', params=params))['items']
+        assert row['department_name'] == '目录合同隔离部门1'
+        manager_payload = {'employee_id': s.eid, 'work_date': s.day, 'expected_shift_id': s.old,
+                           'new_shift_id': s.new, 'reason': '借入部门核对', 'request_id': str(uuid4())}
+        bad = await host.post(f'{schedule_url}/change-requests', json={**manager_payload, 'work_date': previous})
+        assert bad.status_code == 404
+        managed = ok(await host.post(f'{schedule_url}/change-requests', json=manager_payload), 201)
+        assert managed['status'] == 'pending'
+
+        ok(await patch_user(s.a, s.uid, {'employee_id': s.eid}))
+        ok(await patch_user(s.a, s.aid, {'employee_id': s.cd_people[1]}))
+        s.a, response = await s.login(is_admin=True)
+        ok(response)
+        async with s.factory() as db:
+            department = await db.get(Department, s.cd_departments[1])
+            department.leader_employee_id = s.cd_people[1]
+            await db.commit()
+        definition = {'nodes': [
+            {'id': 'review', 'name': '借入部门负责人核对', 'type': 'approval',
+             'approver_rule': {'type': 'department_manager'}},
+            {'id': 'end', 'name': '结束', 'type': 'end'},
+        ], 'config': {'auto_pass_same_person': False}}
+        ok(await s.a.put(f'/api/v1/flow/templates/{s.flow}', json={'definition': definition}))
+        ok(await s.a.post(f'/api/v1/flow/templates/{s.flow}/publish', json={}))
+        employee = await role_login(s, ['portal:access'], {})
+        own_url = '/api/v1/my/attendance/secondment-schedule'
+        options = ok(await employee.get(own_url, params={'period': s.day[:7]}))
+        assert [row['work_date'] for row in options['rows']] == [s.day]
+        assert s.new in {row['id'] for row in options['shifts']}
+        body = {key: val for key, val in manager_payload.items() if key != 'employee_id'}
+        body['request_id'] = str(uuid4())
+        assert (await employee.post(f'{own_url}/change-requests', json={**body, 'employee_id': s.cd_people[1]})).status_code == 422
+        assert (await employee.post(f'{own_url}/change-requests', json={**body, 'work_date': previous})).status_code == 404
+        created = ok(await employee.post(f'{own_url}/change-requests', json=body), 201)
+        instance_id = created['instance_id']
+        assert created['status'] == 'pending'
+        assert ok(await employee.get(f'/api/v1/my/requests/{instance_id}'))['status'] == 'pending'
+        assert ok(await s.a.get(schedule_url, params=params))['items'][0]['shift_id'] == s.old
+        work = await pending(s, instance_id)
+        assert (await employee.post(f'/api/v1/my/todo/{work}/act', json={'action': 'approve'})).status_code == 404
+        assert ok(await s.a.post(f'/api/v1/my/todo/{work}/act', json={'action': 'approve'}))['status'] == 'approved'
+        assert ok(await s.a.get(schedule_url, params=params))['items'][0]['shift_id'] == s.new
+    finally:
+        async with s.factory() as db:
+            department = await db.get(Department, s.cd_departments[1])
+            department.leader_employee_id = None
+            await db.execute(delete(DailyAttendance).where(DailyAttendance.employee_id == s.eid))
+            await db.execute(delete(EmployeeSecondment).where(EmployeeSecondment.id == loan['id']))
+            await db.commit()
+        admin = await s.a.get('/api/v1/auth/me')
+        if admin.status_code != 200:
+            s.a, response = await s.login(is_admin=True)
+            ok(response)
+            admin = await s.a.get('/api/v1/auth/me')
+        if ok(admin).get('employee_id') is not None:
+            ok(await patch_user(s.a, s.aid, {'clear_employee': True}))
+            s.a, response = await s.login(is_admin=True)
+            ok(response)

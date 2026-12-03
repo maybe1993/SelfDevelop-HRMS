@@ -2,27 +2,32 @@
 from datetime import date, datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy import select
 
 from app.api.attendance_schedule import _recheck_schedule_access
-from app.api.deps import CurrentPrincipal, DbSession, Forbidden
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
+from app.core.login_access import current_login
 from app.models.approval import FlowActionLog, FlowInstance, FlowTemplate, FlowTemplateVersion
+from app.models.attendance import AttendanceShift, ShiftSchedule
 from app.models.schedule_change import ScheduleChangeRequest
 from app.models.system import Employee
 from app.services import approval_runtime
 from app.services.attendance_freshness import lock_sources
 from app.services.employee_access import employee_access
-from app.services.schedule_changes import checked_basis, conflict
+from app.services.payroll_inputs import period_bounds
+from app.services.schedule_changes import active_versions, checked_basis, conflict, matching_version
+from app.services.secondment import active_in, attendance_assignment, require_attendance_dates
+from app.services.shift_definition import require_assignable
 
 
 router = APIRouter(prefix='/api/v1/attendance/schedule', tags=['attendance-schedule'])
+self_router = APIRouter(prefix='/api/v1/my/attendance', tags=['employee-portal'])
 
 
-class ScheduleChangeIn(BaseModel):
+class SelfScheduleChangeIn(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
-    employee_id: StrictInt = Field(gt=0)
     work_date: date
     expected_shift_id: StrictInt = Field(gt=0)
     new_shift_id: StrictInt = Field(gt=0)
@@ -30,13 +35,79 @@ class ScheduleChangeIn(BaseModel):
     request_id: UUID
 
 
+class ScheduleChangeIn(SelfScheduleChangeIn):
+    employee_id: StrictInt = Field(gt=0)
+
+
+def own_employee(principal):
+    if not principal.has_permission('portal:access') or principal.employee_id is None:
+        raise Forbidden('portal:access', '请使用关联本人档案的员工账号。')
+    return principal.employee_id
+
+
+@self_router.get('/secondment-schedule')
+async def own_secondment_schedule(db: DbSession, principal: CurrentPrincipal,
+                                  period: str = Query(pattern=r'^\d{4}-(0[1-9]|1[0-2])$')):
+    employee_id = own_employee(principal)
+    try:
+        start, end = period_bounds(period)
+    except (OverflowError, ValueError):
+        raise NotFound('请选择有效的考勤月份。') from None
+    loans = (await db.scalars(active_in(employee_id, start, end))).all()
+    if not loans:
+        return {'rows': [], 'shifts': []}
+    versions = await active_versions(db, start, end)
+    schedules = (await db.execute(select(ShiftSchedule, AttendanceShift).join(AttendanceShift, AttendanceShift.id == ShiftSchedule.shift_id)
+        .where(ShiftSchedule.employee_id == employee_id, ShiftSchedule.work_date.between(start, end))
+        .order_by(ShiftSchedule.work_date))).all()
+    rows = [{'employee_id': employee_id, 'work_date': row.work_date, 'shift_id': shift.id,
+             'shift_name': shift.name, 'shift_code': shift.code, 'source': row.source}
+            for row, shift in schedules if any(loan.start_date <= row.work_date <= loan.end_date for loan in loans)
+            and matching_version(versions, employee_id, row.work_date) is not None]
+    shifts = []
+    if rows:
+        for shift in await db.scalars(select(AttendanceShift).where(AttendanceShift.status == 'active').order_by(AttendanceShift.code)):
+            try:
+                require_assignable([shift])
+            except ValueError:
+                continue
+            shifts.append({'id': shift.id, 'name': shift.name, 'code': shift.code,
+                           'standard_minutes': shift.standard_minutes, 'crosses_midnight': shift.crosses_midnight})
+    return {'rows': rows, 'shifts': shifts}
+
+
+@self_router.post('/secondment-schedule/change-requests', status_code=201)
+async def submit_own(payload: SelfScheduleChangeIn, request: Request, db: DbSession, principal: CurrentPrincipal):
+    employee_id = own_employee(principal)
+    return await submit_change(ScheduleChangeIn(employee_id=employee_id, **payload.model_dump()), request, db, principal, own=True)
+
+
 @router.post('/change-requests', status_code=201)
 async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, principal: CurrentPrincipal):
     if not principal.has_permission('attendance:write'):
         raise Forbidden('attendance:write')
-    access = await employee_access(db, principal)
-    await access.require_ids(db, [payload.employee_id])
+    return await submit_change(payload, request, db, principal)
+
+
+async def _confirm_scope(request, db, principal, spans, own):
+    if own:
+        await db.flush()
+        _, user = await current_login(request, db, lock=True)
+        if user.employee_id != spans[0][0]:
+            raise NotFound('当前账号的员工资料已变化，请重新登录。')
+    else:
+        await _recheck_schedule_access(request, db, principal, spans=spans)
+
+
+async def submit_change(payload, request, db, principal, *, own=False):
     await lock_sources(db)
+    spans = [(payload.employee_id, payload.work_date, payload.work_date)]
+    loan = await attendance_assignment(db, payload.employee_id, payload.work_date)
+    if own:
+        if loan is None:
+            raise NotFound('只能为本人借调日期内的排班发起此申请。')
+    else:
+        await require_attendance_dates(db, await employee_access(db, principal), spans)
     key = f'schedule-change:{principal.user_id}:{payload.request_id}'
     old = await db.scalar(select(FlowInstance).where(FlowInstance.idempotency_key == key))
     if old:
@@ -45,7 +116,7 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
                 or change.old_shift_id != payload.expected_shift_id or change.new_shift_id != payload.new_shift_id
                 or old.form_snapshot.get('reason') != payload.reason):
             raise conflict('上次提交使用了同一申请编号，内容有变化。请重新打开申请。')
-        await _recheck_schedule_access(request, db, principal, [payload.employee_id])
+        await _confirm_scope(request, db, principal, spans, own)
         await db.commit()
         return {'instance_id': old.id, 'status': old.status, 'message': '这份调班申请已提交。'}
     version, shifts, basis = await checked_basis(db, payload.employee_id, payload.work_date,
@@ -67,6 +138,9 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
             'reason': payload.reason, 'applicant_name': actor.name if actor else principal.username,
             'applicant_employee_id': principal.employee_id,
             'title': f'{target.name}的排班变更申请', 'request_type': 'schedule_change'}
+    if loan is not None:
+        form['_secondment_schedule'] = {'secondment_id': loan.id, 'host_department_id': loan.host_department_id,
+                                        'own_request': own}
     inst = FlowInstance(business_type='schedule_change', business_id=key, idempotency_key=key,
         template_version_id=template.id, applicant_id=principal.user_id, status='pending',
         current_node_key='start', form_snapshot=form)
@@ -83,7 +157,7 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
         db.add(FlowActionLog(instance_id=inst.id, node_instance_id=None, node_key=log.get('node_key'),
             action=log['action'], actor_id=log.get('actor_id',principal.user_id),
             comment=log.get('comment'), form_snapshot={}, created_at=datetime.now(timezone.utc)))
-    await _recheck_schedule_access(request, db, principal, [target.id])
+    await _confirm_scope(request, db, principal, spans, own)
     await db.commit()
     message = '已提交调班申请。批准前，员工仍按原班次出勤。'
     message += warning_text(weekly_warnings + period_warnings)
