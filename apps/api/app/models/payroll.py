@@ -16,7 +16,7 @@ from typing import Optional
 from decimal import Decimal
 
 from sqlalchemy import (
-    Boolean, Date, DateTime, JSON, ForeignKey, Index, Integer, Numeric, String, Text,
+    Boolean, CheckConstraint, Date, DateTime, JSON, ForeignKey, Index, Integer, Numeric, String, Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -92,6 +92,8 @@ class PayrollTask(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("idempotency_key", name="uq_payroll_task_idempotency"),
         Index("ix_payroll_task_period", "period"),
+        CheckConstraint('(locked_by_user_id IS NULL) = (locked_by_login IS NULL) '
+                        'AND (locked_by_user_id IS NULL OR locked_at IS NOT NULL)', name='payroll_lock_operator_pair'),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
