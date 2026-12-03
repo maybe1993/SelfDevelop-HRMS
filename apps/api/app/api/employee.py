@@ -199,8 +199,15 @@ async def my_attendance_summary(
 
     from app.services.attendance_locks import employee_periods
     locked_periods = await employee_periods(db, emp.id, start, end)
+    from app.models.attendance import AttendanceShift, ShiftSchedule
+    schedule = (await db.execute(select(ShiftSchedule.work_date, AttendanceShift.id.label('shift_id'),
+        AttendanceShift.name.label('shift_name'), AttendanceShift.start_minute, AttendanceShift.end_minute,
+        AttendanceShift.end_day_offset, AttendanceShift.shift_kind).join(AttendanceShift,
+        AttendanceShift.id == ShiftSchedule.shift_id).where(ShiftSchedule.employee_id == emp.id,
+        ShiftSchedule.work_date.between(start, end)).order_by(ShiftSchedule.work_date))).mappings().all()
 
     return {
+        "schedule": [dict(item) for item in schedule],
         "locked_periods": locked_periods,
         "pending_recalculation_days": len(pending),
         "period": period,
