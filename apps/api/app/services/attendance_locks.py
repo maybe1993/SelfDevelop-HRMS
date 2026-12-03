@@ -14,6 +14,20 @@ async def active(db):
             if row.id in latest and latest[row.id].action == 'locked']
 
 
+async def stage_lock(db, *, name, start, end, employee_ids, reason, actor_id):
+    """在调用方事务中登记原有锁定与操作记录。"""
+    for row, _ in await active(db):
+        if set(employee_ids).intersection(row.employee_ids) and start <= row.end_date and end >= row.start_date:
+            raise ApiError('ATTENDANCE_LOCK_OVERLAP', '选定员工的日期已有锁定，请核对现有记录；本次未保存', 409)
+    row = AttendanceLock(name=name, start_date=start, end_date=end, employee_ids=employee_ids,
+                         created_by=actor_id, reason=reason)
+    db.add(row)
+    await db.flush()
+    event = AttendanceLockEvent(lock_id=row.id, action='locked', actor_id=actor_id, reason=reason)
+    db.add(event)
+    return row, event
+
+
 async def _reject(db, row, detail=''):
     message = f'考勤期间「{row.name}」（{row.start_date} 至 {row.end_date}）已锁定，本次修改未保存。请联系考勤管理员核对。确需修改时，由考勤管理员填写原因并解锁，再重新办理。'
     if detail:
