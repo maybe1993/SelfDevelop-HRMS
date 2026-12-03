@@ -9,6 +9,7 @@ import { loadRosterEmployees } from './employeeCandidates'
 export interface ScheduleItem {
   employee_id: number
   employee_name?: string | null
+  employee_choice_shift_ids?: number[]
   work_date: string
   shift_id: number
   shift_code: string | null

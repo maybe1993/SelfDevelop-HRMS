@@ -28,9 +28,10 @@ export function SecondmentShiftRequests({ period, onSaved }: { period: string; o
       { title: '排班日期', dataIndex: 'work_date' },
       { title: '已生效班次', dataIndex: 'shift_name' },
       { title: '调班', key: 'change', render: (_, row) => <Button onClick={() => setOpen(row)}
-        disabled={!result.shifts.some(shift => shift.id !== row.shift_id)}>申请调班</Button> },
+        disabled={!row.employee_choice_shift_ids?.length}>申请调班</Button> },
     ]} />
-    {open && <ScheduleChangeRequest row={open} employeeName="本人" shifts={result.shifts}
+    {open && <ScheduleChangeRequest row={open} employeeName="本人"
+      shifts={result.shifts.filter(shift => open.employee_choice_shift_ids?.includes(shift.id))}
       request={scheduleApi.requestOwnSecondmentChange} onClose={() => setOpen(undefined)}
       onSaved={() => { setOpen(undefined); onSaved() }} />}
   </Card>

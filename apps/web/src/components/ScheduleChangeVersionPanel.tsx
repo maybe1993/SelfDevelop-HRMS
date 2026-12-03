@@ -9,9 +9,10 @@ type Action = 'enabled' | 'stopped'
 type Event = { action: Action; reason: string; at: string; actor_id: number }
 type Version = {
   id: number; name: string; version: number; start_date: string; end_date: string
-  employee_ids: number[]; state: string; event_id: number; history: Event[]; data_issue?: string | null
+  employee_ids: number[]; employee_choice_shift_ids?: number[]; state: string; event_id: number; history: Event[]; data_issue?: string | null
 }
-type FormValues = { source_id: number; employee_ids: number[]; start_date: string; end_date: string }
+type FormValues = { source_id: number; employee_ids: number[]; start_date: string; end_date: string; employee_choice_shift_ids?: number[] }
+type ShiftChoice = { id: number; code: string; name: string }
 type Props = {
   employees: { id: number; name: string }[]
   sources: { id: number; name: string; approval_enabled: boolean; status: string }[]
@@ -27,6 +28,9 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
   const [form] = Form.useForm<FormValues>()
   const sourceId = Form.useWatch('source_id', form)
   const [revision, setRevision] = useState(0)
+  const [shifts, setShifts] = useState<ShiftChoice[]>([])
+  const [shiftError, setShiftError] = useState('')
+  const [shiftAttempt, retryShifts] = useState(0)
   const [checked, setChecked] = useState<{ id: number; digest: string } | null>(null)
   const [sourceError, setSourceError] = useState<string>()
   const [target, setTarget] = useState<{ row: Version; action: Action } | null>(null)
@@ -38,6 +42,18 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
     catch (error) { setRows([]); setListError(error) }
   }
   useEffect(() => { void load() }, [])
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    setShiftError('')
+    setShifts([])
+    void api.get<ShiftChoice[]>(`${base}/employee-shift-options`).then(options => {
+      if (active) setShifts(options)
+    }).catch(error => {
+      if (active) setShiftError(error instanceof Error ? error.message : '暂时无法读取备选班次。')
+    })
+    return () => { active = false }
+  }, [open, shiftAttempt])
   useEffect(() => {
     let active = true
     setChecked(null)
@@ -92,6 +108,8 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
       { title: '方案', render: (_, row) => `${row.name} · 第${row.version}版` },
       { title: '适用员工', render: (_, row) => row.employee_ids.map(id => employees.find(e => e.id === id)?.name ?? `员工编号${id}`).join('、') },
       { title: '排班日期', render: (_, row) => `${row.start_date} 至 ${row.end_date}` },
+      { title: '员工可选班次', render: (_, row) => row.employee_choice_shift_ids?.length
+        ? `已指定 ${row.employee_choice_shift_ids.length} 个` : '未开放' },
       { title: '状态', render: (_, row) => <Space direction="vertical"><Tag>{row.data_issue ? '待核对' : row.state === 'enabled' ? '已启用' : row.state === 'stopped' ? '已停止' : '待启用'}</Tag>{row.data_issue}</Space> },
       { title: '操作', render: (_, row) => <AttendanceWriteButton operation="companyScheduleApprovalManage" disabled={!!row.data_issue} onClick={() => {
         setReason(''); setTarget({ row, action: row.state === 'enabled' ? 'stopped' : 'enabled' })
@@ -113,6 +131,13 @@ function ScheduleChangeVersionPanelContent({ sources, employees, candidatesReady
         <Form.Item name="employee_ids" label="适用员工" rules={[{ required: true, message: '请至少选择一名员工' }]}>
           <Select mode="multiple" optionFilterProp="label" options={employees.map(e => ({ value: e.id, label: e.name }))} />
         </Form.Item>
+        <Form.Item name="employee_choice_shift_ids" label="员工可选班次"
+          extra="填写后，借调员工可从这些班次中选一个提出调班申请。留空时由考勤管理员提交调班。">
+          <Select mode="multiple" optionFilterProp="label" placeholder="选择允许员工申请的备选班次"
+            options={shifts.map(shift => ({ value: shift.id, label: `${shift.name}（${shift.code}）` }))} />
+        </Form.Item>
+        {shiftError && <Alert type="warning" showIcon message={shiftError}
+          action={<Button onClick={() => retryShifts(value => value + 1)}>重新读取班次</Button>} />}
         <Form.Item name="start_date" label="开始日期" rules={[{ required: true, message: '请选择开始日期' }]}><Input type="date" /></Form.Item>
         <Form.Item name="end_date" label="结束日期" dependencies={['start_date']} rules={[
           { required: true, message: '请选择结束日期' },

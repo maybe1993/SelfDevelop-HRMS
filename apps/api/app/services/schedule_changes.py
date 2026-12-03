@@ -25,6 +25,37 @@ def validate_version(row):
             or any(type(eid) is not int or eid < 1 for eid in row.employee_ids)
             or row.end_date < row.start_date or digest(expected) != row.digest):
         raise conflict('排班审批设置无法核对，请联系考勤管理员。')
+    employee_choice_ids(row)
+
+
+def employee_choice_ids(version):
+    selected = version.snapshot.get('employee_choice_shift_ids', [])
+    if not isinstance(selected, list) or any(type(shift_id) is not int or shift_id < 1 for shift_id in selected):
+        raise conflict('员工备选班次需要核对，请联系考勤管理员。')
+    if len(set(selected)) != len(selected):
+        raise conflict('员工备选班次存在重复，请联系考勤管理员。')
+    return frozenset(selected)
+
+
+def require_employee_choice(version, shift_id):
+    if shift_id not in employee_choice_ids(version):
+        raise conflict('请从考勤管理员在此日期指定的备选班次中选择。')
+
+
+async def employee_shift_options(db, shift_ids=None):
+    query = select(AttendanceShift).where(AttendanceShift.status == 'active').order_by(AttendanceShift.code)
+    if shift_ids is not None:
+        if not shift_ids:
+            return []
+        query = query.where(AttendanceShift.id.in_(shift_ids))
+    options = []
+    for shift in await db.scalars(query):
+        try:
+            require_assignable([shift])
+        except ValueError:
+            continue
+        options.append(shift)
+    return options
 
 
 async def active_versions(db, start, end):
@@ -108,6 +139,8 @@ async def complete(db, inst):
     registered = linked.get('secondment_id') if isinstance(linked, dict) else None
     if registered != (assignment.id if assignment is not None else None):
         raise conflict('借调登记已变化。请保留原班次，由考勤管理员重新核对后办理。')
+    if isinstance(linked, dict) and linked.get('own_request') is True:
+        require_employee_choice(version[0], change.new_shift_id)
     if (version[0].id != change.version_id or version[1] != change.activation_id or basis != change.basis_digest):
         raise conflict('原排班、班次或审批设置已有变化。请驳回给提交人，重新核对后申请。')
     from app.services.schedule_assignments import AssignItem, save_assignments
