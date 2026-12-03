@@ -117,6 +117,9 @@ class PayrollTask(Base, TimestampMixin):
     total_tax: Mapped[Optional[MONEY]] = mapped_column(MONEY, nullable=True)
 
     created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 锁定时的账号独立留存，以后改名或停用账号仍可核对。
+    locked_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    locked_by_login: Mapped[str | None] = mapped_column(String(64), nullable=True)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 

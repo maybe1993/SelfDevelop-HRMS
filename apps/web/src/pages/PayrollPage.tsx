@@ -462,7 +462,11 @@ function PayrollContent() {
         ) : t.status === 'locked' ? (
           <Space direction="vertical" size={4}>
             <Text type="secondary">已锁定</Text>
-            <BankExportButton key={t.id} task={t} />
+            {t.whole_locked_task_visible && <>
+              <Text type="secondary">{t.locked_by_login ? '锁定账号：' + t.locked_by_login : '历史记录未登记锁定账号'}</Text>
+              {t.locked_at && <Text type="secondary">锁定时间：{dayjs(t.locked_at).format('YYYY-MM-DD HH:mm')}</Text>}
+              <BankExportButton key={t.id} task={t} />
+            </>}
             <RoleButton permission="payroll:issue_payslip" size="small" disabled={busy} onClick={() => doIssuePayslips(t)}>
               发放工资条
             </RoleButton>

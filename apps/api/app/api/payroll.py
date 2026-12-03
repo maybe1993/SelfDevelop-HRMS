@@ -1228,6 +1228,8 @@ async def lock_task(
 
     task.status = TASK_LOCKED
     task.locked_at = datetime.now(timezone.utc)
+    task.locked_by_user_id = principal.user_id
+    task.locked_by_login = principal.username
 
     from app.services.annual_payment_ledger import record as record_annual
     try:
@@ -1442,6 +1444,11 @@ async def list_tasks(
         stmt = stmt.where(PayrollTask.period == period)
     rows = (await db.execute(stmt.limit(limit))).scalars().all()
 
+    locked_ids = [t.id for t in rows if t.status == TASK_LOCKED]
+    partial = set()
+    if locked_ids and not access.unrestricted:
+        partial = set(await db.scalars(select(PayrollDetail.task_id).distinct().where(
+            PayrollDetail.task_id.in_(locked_ids), ~visible_details)))
     freshness = {}
     for task in rows:
         if task.status != TASK_CALCULATED:
@@ -1465,6 +1472,8 @@ async def list_tasks(
             "total_net": str(summaries[t.id].net) if t.id in summaries else (str(t.total_net) if t.total_net is not None else None),
             "total_tax": str(summaries[t.id].tax) if t.id in summaries else (str(t.total_tax) if t.total_tax is not None else None),
             "locked_at": t.locked_at.isoformat() if t.locked_at else None,
+            "whole_locked_task_visible": t.status == TASK_LOCKED and t.id not in partial,
+            "locked_by_login": t.locked_by_login if t.status == TASK_LOCKED and t.id not in partial else None,
         }
         for t in rows
     ], principal)
