@@ -57,6 +57,8 @@ import {
 } from '../api/payroll'
 import { MyInsurancePanel } from '../components/MyInsurancePanel'
 import { ErrorState, PageHeader } from '../components/States'
+import { MyAttendancePeriodReviews } from '../components/MyAttendancePeriodReviews'
+import { TrainingLearningPortalPanel } from '../components/TrainingLearningPanels'
 import { RoleAccessProvider, useRoleConfirm } from '../components/RoleAccess'
 import { PersonnelRequestResult, type PersonnelRequestSelection } from '../components/PersonnelRequestResult'
 import { PersonnelRequestFields } from '../components/PersonnelRequestFields'
@@ -165,10 +167,10 @@ function fmtMoney(v: string | undefined): string {
 }
 
 export default function PortalPage({ user }: { user?: CurrentUser | null }) {
-  return <RoleAccessProvider user={user} read="portal:access" permission="portal:access"><PortalContent /></RoleAccessProvider>
+  return <RoleAccessProvider user={user} read="portal:access" permission="portal:access"><PortalContent user={user} /></RoleAccessProvider>
 }
 
-function PortalContent() {
+function PortalContent({ user }: { user?: CurrentUser | null }) {
   const isCurrentPage = useCurrentPage()
   const [publicSourceRequest, setPublicSourceRequest] = useState<number | null>(null)
   const [salaryRequest, setSalaryRequest] = useState<{ id: number; edit: boolean } | null>(null)
@@ -838,6 +840,7 @@ function PortalContent() {
                   />
                 }
               >
+                <MyAttendancePeriodReviews />
                 <Button style={{ marginBottom: 12 }} onClick={() => setReviewPayrollMonth(true)}>按工资月份查看考勤</Button>
                 {reviewPayrollMonth && tab === 'attendance' && <PayrollAttendanceReview own initialMonth={period} close={() => setReviewPayrollMonth(false)} />}
                 {att?.period === period && att.schedule && <Card title="我的排班" size="small" style={{ marginBottom: 12 }}>
@@ -891,6 +894,7 @@ function PortalContent() {
             label: '培训工作台',
             children: (
               <Space direction="vertical" size={16} style={{ width: '100%' }}>
+                <TrainingLearningPortalPanel user={user} />
                 <Card
                   title="可报名课程"
                   size="small"

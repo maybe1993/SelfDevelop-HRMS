@@ -1,3 +1,4 @@
+import { AttendancePeriodReviewPanel } from '../components/AttendancePeriodReviewPanel'
 import { ComprehensiveHoursPreview } from '../components/ComprehensiveHoursPreview'
 import { useCurrentPage } from '../utils/use-current-page'
 import { PayrollAttendancePeriods, READ_PAY_PERIOD, WRITE_PAY_PERIOD } from '../components/PayrollAttendancePeriods'
@@ -831,7 +832,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
       <Card>
         <Tabs activeKey={activeCapability} onChange={setActiveCapability}
           items={[
-            { key: 'periodLocks', label: '期间锁定', children: <AttendanceLocksPanel employees={employees} /> },
+            { key: 'periodLocks', label: '期间锁定', children: <><AttendancePeriodReviewPanel employees={employees} /><AttendanceLocksPanel employees={employees} /></> },
             { key: 'dayOwnership', label: '跨天归属', children: <DayOwnershipPanel employees={employees} positions={positions} departments={departments} /> },
             {
               key: 'calendar', label: '工作日历',

@@ -1,3 +1,4 @@
+import { TrainingLearningCourseResources, TrainingLearningEnrollmentPanel } from '../components/TrainingLearningPanels'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import type { CurrentUser } from '../api/client'
@@ -834,6 +835,7 @@ function TrainingContent() {
               rowKey="id"
               size="small"
               columns={courseColumns}
+              expandable={{ expandedRowRender: course => <TrainingLearningCourseResources courseId={course.id} /> }}
               dataSource={courses}
               pagination={false}
               locale={{ emptyText: '暂无课程' }}
@@ -1313,6 +1315,7 @@ function TrainingContent() {
           rowKey="enrollment_id"
           size="small"
           columns={enrollColumns}
+          expandable={{ expandedRowRender: record => <TrainingLearningEnrollmentPanel enrollmentId={record.enrollment_id} /> }}
           dataSource={enrollments}
           pagination={false}
           locale={{ emptyText: '还没有人报名' }}
