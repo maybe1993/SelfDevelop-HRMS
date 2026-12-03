@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "COMPREHENSIVE_HOURS_PREVIEW_AND_SETTLEMENT",
+  "candidate": "comprehensive-hours-986897cb-api-r2",
+  "image": "sha256:d76dfee015ecb47b857a01cd1d32e3977f54e4a746f6a90a94913804d1e35531",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    73,
+    73
+  ],
+  "files": [
+    "test_comprehensive_hours_preview.py",
+    "test_settings_reference_scope.py",
+    "test_payroll_overtime_compensation.py",
+    "test_attendance_capabilities.py",
+    "test_leave_usage.py",
+    "test_comp_credit_flow.py",
+    "test_payroll_transactions.py"
+  ],
+  "empty_database_upgrade_0086_to_0087_and_back_then_head": true,
+  "source_files": 985,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "986897cb4b4e447b454f136b43fee6ab9ff61d8f",
+  "log_sha256": "578487baa7ae15e5165f6eef38c7b3a657c307002218019a033766df1a32c1c8"
+}

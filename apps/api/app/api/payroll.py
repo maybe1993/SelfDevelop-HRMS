@@ -910,6 +910,15 @@ async def calculate(
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_ANNUAL_REVIEW_REQUIRED',str(exc),409) from None
 
+    from app.services.payroll_calc import comprehensive_hours_item
+    from app.services.comprehensive_hours_payroll import basis as hours_basis, pending as pending_hours, verify_amount
+    hours_item = comprehensive_hours_item(calc_items)
+    try:
+        hours_proofs = {employee.id: hours_basis(await pending_hours(db, employee.id, payload.period), hours_item)
+                        for employee in employees}
+    except PayrollRuleError as exc:
+        raise NotFound(str(exc)) from exc
+
     # 试算结果用 UPSERT 覆盖草稿（幂等）
     total_net = Decimal("0")
     total_tax = Decimal("0")
@@ -921,6 +930,8 @@ async def calculate(
 
         window = windows[emp.id]
         fields = period_fields(prof, agg, payload.period, emp, window)
+        comprehensive_hours_basis = hours_proofs[emp.id]
+        fields['comprehensive_overtime_minutes'] = Decimal(comprehensive_hours_basis['salary_minutes']) if comprehensive_hours_basis else Decimal(0)
         piecework_basis = piecework_bases.get(emp.id)
         fields['piecework_pay'] = Decimal(piecework_basis['amount']) if piecework_basis else Decimal(0)
 
@@ -948,6 +959,7 @@ async def calculate(
             restored_fields = period_fields(prof, restored_attendance, payload.period, emp, window)
             restored_fields.update(contribution_fields)
             restored_fields['piecework_pay'] = fields['piecework_pay']
+            restored_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
             restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis, explicit_period=window.basis is not None)
             annual_basis=None
             if annual_ctx is not None:
@@ -957,6 +969,7 @@ async def calculate(
                 normal_fields = period_fields(prof, normal_attendance, payload.period, emp, window)
                 normal_fields.update(contribution_fields)
                 normal_fields['piecework_pay']=fields['piecework_pay']
+                normal_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
                 summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
                     apply_segments(fields_for(normal_fields,annual_ctx),rate_basis,explicit_period=window.basis is not None),attendance_snapshots[emp.id],annual_ctx)
             else:
@@ -966,6 +979,7 @@ async def calculate(
                 month_tax, tax_snapshot = await calculate_tax(db, emp, payload.period, summary,absence_basis=absence_basis)
                 summary = run_payroll(calc_items, fields, tax=month_tax)
                 summary = apply_taxable(summary,absence_basis)
+            verify_amount(summary, comprehensive_hours_basis)
         except (PayrollRuleError, TaxSettlementError, AnnualPaymentError) as e:
             error_message=f"员工「{emp.name}」算薪失败：{e}"
             await db.rollback()
@@ -979,7 +993,7 @@ async def calculate(
             insurance_basis=contribution_snapshot(payload.period, contribution),
             attendance_period_basis=window.basis, salary_rate_basis=rate_basis, attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
-            piecework_payroll_basis=piecework_basis,
+            piecework_payroll_basis=piecework_basis, comprehensive_hours_basis=comprehensive_hours_basis,
             annual_payroll_basis=annual_basis,
             gross_pay=summary.gross_pay, si_employee=summary.si_employee,
             hf_employee=summary.hf_employee, taxable_income=summary.taxable_income,
@@ -994,6 +1008,7 @@ async def calculate(
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
                 "piecework_payroll_basis": stmt_detail.excluded.piecework_payroll_basis,
+                "comprehensive_hours_basis": stmt_detail.excluded.comprehensive_hours_basis,
                 "annual_payroll_basis": stmt_detail.excluded.annual_payroll_basis,
                 "tax_snapshot": stmt_detail.excluded.tax_snapshot,
                 "gross_pay": stmt_detail.excluded.gross_pay,
@@ -1188,6 +1203,15 @@ async def lock_task(
         await db.rollback()
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_TAX_CHANGED', str(exc), status=409)
+
+    from app.services.comprehensive_hours_payroll import consume as consume_comprehensive_hours
+    try:
+        for detail in details:
+            await consume_comprehensive_hours(db, detail, piecework_items)
+    except PayrollRuleError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_COMPREHENSIVE_HOURS_CHANGED', str(exc), status=409) from None
 
     # 个税台账只在锁定时累加（P3/P4）——试算绝不写入。
     # 否则反复试算会让累计收入虚高，次月个税被多扣。

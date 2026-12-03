@@ -199,6 +199,7 @@ def build_payroll_fields(
         "restday_ot_minutes": Decimal(attendance.restday_ot_minutes),
         "holiday_ot_minutes": Decimal(attendance.holiday_ot_minutes),
         "total_ot_minutes": Decimal(attendance.total_ot_minutes),
+        "comprehensive_overtime_minutes": Decimal(0),
         "late_minutes": Decimal(attendance.late_minutes),
         "early_leave_minutes": Decimal(attendance.early_leave_minutes),
         "leave_minutes": Decimal(attendance.leave_minutes),
