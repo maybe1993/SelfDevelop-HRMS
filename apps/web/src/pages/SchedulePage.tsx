@@ -25,6 +25,7 @@ import {
   type ShiftOption,
 } from '../api/schedule'
 import { ScheduleWeeklyWarnings } from '../components/ScheduleWeeklyWarnings'
+import { ScheduleChangeRequest } from '../components/ScheduleChangeRequest'
 import { schedulingApi, type LeaveTypeConfig } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
@@ -43,6 +44,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
   const [shifts, setShifts] = useState<ShiftOption[]>([])
   const [assignOpen, setAssignOpen] = useState(false)
   const [cycleOpen, setCycleOpen] = useState(false)
+  const [changeRow, setChangeRow] = useState<ScheduleItem | null>(null)
   const [assignForm] = Form.useForm()
   const [cycleForm] = Form.useForm()
   const { message: toast } = App.useApp()
@@ -52,7 +54,7 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
   const clearConfirm = useRef<ReturnType<typeof Modal.confirm> | null>(null)
   useEffect(() => {
     if (!canWrite) {
-      setAssignOpen(false); setCycleOpen(false)
+      setAssignOpen(false); setCycleOpen(false); setChangeRow(null)
       assignForm.resetFields(); cycleForm.resetFields(); clearConfirm.current?.destroy()
     }
   }, [canWrite, assignForm, cycleForm])
@@ -181,6 +183,15 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
     },
   ]
 
+  if (canWrite && rows.some(row => row.schedule_change_approval_required)) {
+    columns.push({
+      title: '调班', key: 'schedule_change', width: 100,
+      render: (_, row) => row.schedule_change_approval_required
+        ? <Button size="small" onClick={() => setChangeRow(row)}>申请调班</Button>
+        : null,
+    })
+  }
+
   if (loading && rows.length === 0) return <LoadingSkeleton />
   if (error) return <ErrorState error={error} onRetry={load} />
 
@@ -209,6 +220,9 @@ function ScheduleTab({ onChanged, canWrite }: { onChanged: () => void; canWrite:
       />
       <SchedulePeriodWarnings start={month.startOf('month').format('YYYY-MM-DD')} end={month.endOf('month').format('YYYY-MM-DD')} refresh={warningRefresh} />
       <ScheduleWeeklyWarnings start={month.startOf('month').format('YYYY-MM-DD')} end={month.endOf('month').format('YYYY-MM-DD')} refresh={warningRefresh} />
+      {canWrite && changeRow && <ScheduleChangeRequest row={changeRow} shifts={shifts}
+        employeeName={empName(changeRow.employee_id)} onClose={() => setChangeRow(null)}
+        onSaved={() => { setChangeRow(null); void load() }} />}
       <Table
         size="small" rowKey={(r) => `${r.employee_id}-${r.work_date}`}
         columns={columns}
