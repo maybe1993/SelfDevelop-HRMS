@@ -19,6 +19,9 @@ import {
 import { InboxOutlined, DownloadOutlined, CheckCircleOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { attendanceImportApi, describeError, type ImportErrorItem, type PrecheckResult } from '../api/attendance'
+import { getFileIdentity, largeFileApi, stageFile, type ImportFile } from '../api/attendance-files'
+import { sha256 } from 'js-sha256'
+import { newRequestId } from '../utils/request-id'
 import { normalizeDate, parseCsv, toCsv, type ParsedCsv } from '../utils/csv'
 import { PageHeader } from '../components/States'
 
@@ -53,10 +56,10 @@ function autoMatch(systemField: string, headers: string[]): string | undefined {
 }
 
 export default function AttendanceImportPage({ user }: { user?: CurrentUser | null }) {
-  return <AttendanceAccessProvider user={user}><AttendanceImportPageContent /></AttendanceAccessProvider>
+  return <AttendanceAccessProvider user={user}><AttendanceImportPageContent userId={user?.user_id} /></AttendanceAccessProvider>
 }
 
-function AttendanceImportPageContent() {
+function AttendanceImportPageContent({ userId }: { userId?: number }) {
   const access = useAttendanceAccess()
   const active = useRef(true)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
@@ -67,25 +70,31 @@ function AttendanceImportPageContent() {
   const [precheck, setPrecheck] = useState<PrecheckResult | null>(null)
   const [checking, setChecking] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [fileHash, setFileHash] = useState('')
+  const [largeId, setLargeId] = useState('')
+  const [progress, setProgress] = useState('')
+  const opening = useRef(0)
+  const submitting = useRef(false)
+  const smallBatch = useRef('')
   const [result, setResult] = useState<{
     status: string
     success_rows: number
     duplicate_rows: number
     failed_rows: number
+    batch_no?: string
+    errors?: ImportErrorItem[]
   } | null>(null)
   const { message: toast } = App.useApp()
 
   const buildRecords = useMemo(() => {
     if (!parsed) return []
+    const columns = SYSTEM_FIELDS.map(f => ({ key: f.key, index: parsed.headers.indexOf(mapping[f.key]) }))
+      .filter(column => column.index >= 0)
     return parsed.rows.map((cells) => {
       const rec: Record<string, unknown> = {}
-      for (const f of SYSTEM_FIELDS) {
-        const src = mapping[f.key]
-        if (!src) continue
-        const idx = parsed.headers.indexOf(src)
-        if (idx < 0) continue
-        const raw = cells[idx]?.trim() ?? ''
-        rec[f.key] = f.key === 'work_date' ? normalizeDate(raw) : raw
+      for (const { key, index } of columns) {
+        const raw = cells[index]?.trim() ?? ''
+        rec[key] = key === 'work_date' ? normalizeDate(raw) : raw
       }
       return rec
     })
@@ -97,13 +106,24 @@ function AttendanceImportPageContent() {
 
   const handleFile = async (file: File) => {
     if (!access.can('import')) return
+    const sequence = ++opening.current
     const text = await file.text()
-    if (!active.current) return
+    if (!active.current || sequence !== opening.current) return
     const result = parseCsv(text)
     if (result.error) {
       toast.error(result.error)
       return
     }
+    if (result.rows.length > 200000) {
+      toast.error('一份文件最多可导入 20 万条打卡记录，请拆成几份文件。')
+      return
+    }
+    const hash = result.rows.length > 5000 ? sha256(await file.arrayBuffer()) : ''
+    if (!active.current || sequence !== opening.current) return
+    setFileHash(hash)
+    setLargeId('')
+    setProgress('')
+    smallBatch.current = newRequestId()
     setParsed(result)
     setFileName(file.name)
     // 自动匹配，省去手工映射
@@ -124,26 +144,59 @@ function AttendanceImportPageContent() {
   }
 
   const runPrecheck = async () => {
-    if (!active.current || !access.can('import')) return
+    if (!active.current || !access.can('import') || checking || !parsed) return
     setChecking(true)
     try {
-      const rep = await attendanceImportApi.precheck(buildRecords)
+      let rep: PrecheckResult
+      if (fileHash) {
+        if (!userId) throw new Error('请重新登录，再核对这份文件。')
+        const identity = getFileIdentity(userId, fileHash, mapping)
+        const job = await stageFile(identity, buildRecords, parsed.sourceLines, () => active.current,
+          (done, total) => setProgress(`已收到 ${done}/${total} 段。全部收到后将核对整份文件。`))
+        if (!active.current) return
+        setLargeId(job.client_file_id)
+        if (job.state === 'completed') { showReceipt(job); return }
+        if (job.state !== 'ready' || !job.report) throw new Error('整份文件还没有核对完，请重试。')
+        rep = job.report
+      } else {
+        rep = await attendanceImportApi.precheck(buildRecords)
+      }
       if (!active.current) return
       setPrecheck(rep)
       setStep(2)
     } catch (e) {
       if (active.current) toast.error(e instanceof Error ? e.message : '导入前检查失败，请稍后重试')
     } finally {
-      if (active.current) setChecking(false)
+      if (active.current) { setChecking(false); setProgress('') }
     }
   }
 
+  const showReceipt = (job: ImportFile) => {
+    if (job.state !== 'completed' || !job.report?.status || !job.report.batch_no)
+      throw new Error('尚未收到完整导入结果。请重新核对这份文件后再试。')
+    setResult({ ...job.report, status: job.report.status })
+    setStep(4)
+  }
+
   const runImport = async () => {
-    if (!active.current || !access.can('import')) return
+    if (!active.current || !access.can('import') || submitting.current) return
+    submitting.current = true
     setImporting(true)
     try {
+      if (largeId) {
+        let job: ImportFile
+        try { job = await largeFileApi.confirm(largeId) }
+        catch (error) {
+          if (!active.current) return
+          const existing = await largeFileApi.read(largeId)
+          if (existing.state !== 'completed') throw error
+          job = existing
+        }
+        if (active.current) showReceipt(job)
+        return
+      }
       const res = await attendanceImportApi.commit({
-        client_batch_no: `${fileName}-${Date.now()}`,
+        client_batch_no: smallBatch.current,
         mapping_version: 'v1',
         source_system: 'browser_csv',
         records: buildRecords,
@@ -154,23 +207,26 @@ function AttendanceImportPageContent() {
     } catch (e) {
       if (active.current) toast.error(e instanceof Error ? e.message : '导入失败，请稍后重试')
     } finally {
+      submitting.current = false
       if (active.current) setImporting(false)
     }
   }
 
   const downloadErrors = () => {
-    if (!precheck) return
-    const rows = precheck.errors.map((e) => [
-      e.row_number, e.external_id ?? '', e.field ?? '', e.code, e.message,
+    const errors = step === 4 ? result?.errors : precheck?.errors
+    if (!errors) return
+    const rows = errors.map((e) => [
+      e.row_number, e.external_id ?? '', e.field ? fieldText(e.field) : '', describeError(e.code).label, e.message,
     ])
-    const csv = toCsv(['行号', '记录标识', '字段', '错误码', '说明'], rows)
+    const csv = toCsv(['行号', '记录编号', '需要修改的内容', '问题', '说明'], rows.map(row =>
+      row.map(value => typeof value === 'string' && /^[\s]*[=+@-]/.test(value) ? "'" + value : value)))
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
     a.download = `考勤导入错误明细_${fileName || 'batch'}.csv`
     a.click()
-    URL.revokeObjectURL(url)
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const errorColumns: ColumnsType<ImportErrorItem> = [
@@ -289,7 +345,8 @@ function AttendanceImportPageContent() {
                       value={mapping[r.key]}
                       allowClear
                       status={r.required && !mapping[r.key] ? 'error' : undefined}
-                      onChange={(v) => setMapping((m) => ({ ...m, [r.key]: v ?? '' }))}
+                      disabled={checking}
+                      onChange={(v) => { smallBatch.current = newRequestId(); setMapping((m) => ({ ...m, [r.key]: v ?? '' })) }}
                       options={parsed.headers.map((h) => ({ value: h, label: h }))}
                       data-testid={`mapping-${r.key}`}
                     />
@@ -309,7 +366,7 @@ function AttendanceImportPageContent() {
           </Card>
 
           <Space>
-            <Button onClick={() => setStep(0)}>重新选择文件</Button>
+            <Button disabled={checking} onClick={() => setStep(0)}>重新选择文件</Button>
             <Button
               type="primary"
               loading={checking}
@@ -319,6 +376,7 @@ function AttendanceImportPageContent() {
             >
               下一步：导入前检查
             </Button>
+            {progress && <Text role="status">{progress}</Text>}
           </Space>
         </Space>
       )}
@@ -393,7 +451,7 @@ function AttendanceImportPageContent() {
           )}
 
           <Space>
-            <Button onClick={() => setStep(1)}>返回修改表格列对应关系</Button>
+            <Button disabled={importing} onClick={() => setStep(1)}>返回修改表格列对应关系</Button>
             <Button
               type="primary"
               loading={importing}
@@ -424,6 +482,7 @@ function AttendanceImportPageContent() {
           subTitle={
             <Space direction="vertical" size={2}>
               <span>成功导入 {result.success_rows} 行</span>
+              {result.batch_no && <span>导入单号 {result.batch_no}</span>}
               {result.duplicate_rows > 0 && (
                 <Text type="secondary">
                   跳过重复 {result.duplicate_rows} 行（已有相同数据，不影响已有记录）
@@ -435,6 +494,7 @@ function AttendanceImportPageContent() {
             </Space>
           }
           extra={[
+            result.errors?.length ? <Button key="errors" onClick={downloadErrors}>下载本次未导入的行</Button> : null,
             <Button key="again" onClick={() => { setStep(0); setParsed(null); setPrecheck(null); setResult(null); }}>
               再导入一批
             </Button>,

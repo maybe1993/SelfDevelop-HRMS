@@ -22,6 +22,11 @@ describe('BOM 处理', () => {
 })
 
 describe('基础解析', () => {
+  it('错误可以定位到原文件的实际行，包括空行和带换行的字段', () => {
+    const parsed = parseCsv('\r\n工号,说明\r\n\r\n01,"第一行\r\n第二行"\r\n02,打卡')
+    expect(parsed.sourceLines).toEqual([4, 6])
+    expect(parsed.rows).toEqual([['01', '第一行\n第二行'], ['02', '打卡']])
+  })
   it('解析表头与数据行', () => {
     const r = parseCsv('a,b,c\n1,2,3')
     expect(r.headers).toEqual(['a', 'b', 'c'])

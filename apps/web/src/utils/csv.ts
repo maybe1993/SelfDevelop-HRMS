@@ -11,6 +11,8 @@
 export interface ParsedCsv {
   headers: string[]
   rows: string[][]
+  /** 每条数据在原 CSV 中开始的行号，表头和空行也占行。 */
+  sourceLines: number[]
   /** 有列数异常的行（0 基索引） */
   malformed: number[]
   empty: boolean
@@ -26,21 +28,41 @@ export function parseCsv(input: string): ParsedCsv {
   // 空内容必须给出**可读原因**，否则前端只能弹"未知错误"
   if (!input || !input.trim()) {
     return {
-      headers: [], rows: [], malformed: [], empty: true,
+      headers: [], rows: [], sourceLines: [], malformed: [], empty: true,
       error: '文件为空或只有空行，请确认上传的是正确的 CSV 文件',
     }
   }
 
   const text = stripBom(input).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-  const table: string[][] = []
+  const result: ParsedCsv = { headers: [], rows: [], sourceLines: [], malformed: [], empty: true }
   let row: string[] = []
   let field = ''
   let inQuotes = false
+  let line = 1
+  let recordStart = 1
+
+  function finishRow() {
+    row.push(field)
+    if (row.some(cell => cell.trim() !== '')) {
+      if (result.headers.length === 0) {
+        result.headers = row.map(cell => cell.trim())
+      } else {
+        if (row.length !== result.headers.length) result.malformed.push(result.rows.length)
+        while (row.length < result.headers.length) row.push('')
+        row.length = result.headers.length
+        result.rows.push(row)
+        result.sourceLines.push(recordStart)
+      }
+    }
+    field = ''
+    row = []
+  }
 
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i]
 
     if (inQuotes) {
+      if (ch === '\n') line++
       if (ch === '"') {
         if (text[i + 1] === '"') {
           field += '"' // 转义的双引号
@@ -60,52 +82,20 @@ export function parseCsv(input: string): ParsedCsv {
       row.push(field)
       field = ''
     } else if (ch === '\n') {
-      row.push(field)
-      table.push(row)
-      row = []
-      field = ''
+      finishRow()
+      recordStart = ++line
     } else {
       field += ch
     }
   }
   // 末尾没有换行时的最后一行
   if (field !== '' || row.length > 0) {
-    row.push(field)
-    table.push(row)
+    finishRow()
   }
 
-  const cleaned = table.filter(
-    (r) => !(r.length === 1 && r[0].trim() === '') && r.some((c) => c.trim() !== ''),
-  )
-  if (cleaned.length === 0) {
-    return {
-      headers: [], rows: [], malformed: [], empty: true,
-      error: '文件中没有有效数据行（可能只有空行），请确认后重新上传',
-    }
-  }
-
-  const headers = cleaned[0].map((h) => h.trim())
-  if (headers.length === 0 || headers.every((h) => h === '')) {
-    return {
-      headers: [], rows: [], malformed: [], empty: true,
-      error: '未能识别表头，请确认第一行是列名',
-    }
-  }
-
-  const rows: string[][] = []
-  const malformed: number[] = []
-  for (let i = 1; i < cleaned.length; i += 1) {
-    if (cleaned[i].length !== headers.length) {
-      // 列数不符：记录下来，让用户在预校验阶段看到，而不是静默丢数据
-      malformed.push(i - 1)
-    }
-    // 补齐或截断，保证每行列数一致
-    const normalized = [...cleaned[i]]
-    while (normalized.length < headers.length) normalized.push('')
-    rows.push(normalized.slice(0, headers.length))
-  }
-
-  return { headers, rows, malformed, empty: rows.length === 0 }
+  if (result.headers.length === 0) result.error = '文件中没有有效数据行（可能只有空行），请确认后重新上传'
+  result.empty = result.rows.length === 0
+  return result
 }
 
 /** 解析日期字符串，返回 YYYY-MM-DD。无法识别时返回原值（交给后端报错，错误更准确）。 */
