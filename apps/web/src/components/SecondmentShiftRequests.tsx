@@ -11,6 +11,9 @@ export function SecondmentShiftRequests({ period, onSaved }: { period: string; o
     setOpen(undefined)
     let active = true
     void scheduleApi.ownSecondmentSchedule(period).then(value => {
+      if (!Array.isArray(value?.rows) || !Array.isArray(value?.shifts)) {
+        throw new Error('借调排班资料读取不完整，请重新读取。')
+      }
       if (active) setResult({ period, ...value })
     }).catch(error => {
       if (active) setResult({ period, rows: [], shifts: [],

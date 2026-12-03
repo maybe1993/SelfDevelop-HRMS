@@ -23,6 +23,9 @@ export function MyAttendanceCalendar({ attendance }: { attendance: MyAttendanceS
     setFailed(false)
     setRecords(undefined)
     portalApi.attendanceCalendar(period).then(data => {
+      if (data?.period !== period || !Array.isArray(data.punches) || !Array.isArray(data.leave) || !Array.isArray(data.overtime)) {
+        throw new Error('月历资料读取不完整')
+      }
       if (current) setRecords(data)
     }).catch(() => { if (current) setFailed(true) })
     return () => { current = false }

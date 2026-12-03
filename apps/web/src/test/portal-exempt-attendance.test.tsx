@@ -17,11 +17,13 @@ it('还没有日报时也能查看本月已经生效的班次', async () => {
       return { period, summary: { worked_days: 0, absent_days: 0, missing_punch_days: 0, late_minutes: 0, early_leave_minutes: 0, ot_hours: 0 },
         days: [], schedule: [{ work_date: period + '-18', shift_id: 11, shift_name: '演示早班' }] }
     }
+    if (path.includes('/attendance/secondment-schedule')) return { rows: [], shifts: [] }
+    if (path.includes('/attendance/calendar')) return { period: new URLSearchParams(path.split('?')[1]).get('period'), punches: [], leave: [], overtime: [] }
     return path.includes('/capabilities') ? { items: [] } : []
   })
   await openAttendance()
   expect(await screen.findByText('演示早班')).toBeInTheDocument()
-  expect(screen.getByText('已生效班次')).toBeInTheDocument()
+  expect(screen.getByRole('table', { name: /考勤月历/ })).toContainElement(screen.getByText('演示早班'))
 })
 async function openAttendance() { render(<App><PortalPage user={{user_id:3,username:"合成员工",employee_id:3,roles:["custom-role"],permissions:["portal:access"]}} /></App>); fireEvent.click(await screen.findByRole('tab', { name: '我的考勤' })) }
 it('原始打卡0小时和缺卡保留，显示豁免后8小时与处理标记', async () => {
