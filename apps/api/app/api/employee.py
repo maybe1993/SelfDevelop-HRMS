@@ -22,6 +22,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import load_only
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.login_access import current_login
@@ -575,13 +576,20 @@ async def _own_requests(db, principal, employee_id):
     )
 
 
+def _request_list_query(*columns):
+    return select(FlowInstance, *columns).options(load_only(
+        FlowInstance.id, FlowInstance.business_type, FlowInstance.status,
+        FlowInstance.form_snapshot, FlowInstance.created_at,
+    ))
+
+
 @router.get("/requests", response_model=list[dict])
 async def my_requests(
     db: DbSession, principal: CurrentPrincipal
 ) -> list[dict]:
     emp = await _require_employee(db, principal)
     rows = (await db.execute(
-        select(FlowInstance).where(await _own_requests(db, principal, emp.id))
+        _request_list_query().where(await _own_requests(db, principal, emp.id))
         .order_by(FlowInstance.id.desc()).limit(50)
     )).scalars().all()
     return await _request_items(db, emp, rows)
@@ -595,11 +603,17 @@ async def my_requests_page(
 ) -> dict:
     emp = await _require_employee(db, principal)
     own = await _own_requests(db, principal, emp.id)
-    total = await db.scalar(select(func.count()).select_from(FlowInstance).where(own))
-    rows = (await db.scalars(select(FlowInstance).where(own)
+    records = (await db.execute(_request_list_query(func.count().over()).where(own)
         .order_by(FlowInstance.id.desc()).offset((page-1)*page_size).limit(page_size))).all()
+    if records:
+        total = records[0][1]
+    elif page == 1:
+        total = 0
+    else:
+        # 页码超过有记录的最后一页，窗口结果为空但仍需保留总数。
+        total = await db.scalar(select(func.count()).select_from(FlowInstance).where(own))
     return dict(total=total, page=page, page_size=page_size,
-                items=await _request_items(db, emp, rows))
+                items=await _request_items(db, emp, [instance for instance, _ in records]))
 
 
 async def _request_items(db, emp, rows):
