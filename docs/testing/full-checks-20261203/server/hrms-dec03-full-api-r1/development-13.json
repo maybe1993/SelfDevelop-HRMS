@@ -1,0 +1,29 @@
+{
+  "index": 13,
+  "files": [
+    "tests/test_legacy_payroll_document_links_api.py",
+    "tests/test_legacy_payroll_sources.py",
+    "tests/test_logging_redaction.py",
+    "tests/test_login_user_waiting_logout.py",
+    "tests/test_makeup_completion.py",
+    "tests/test_makeup_transactions.py",
+    "tests/test_missing_punch_late_schedule.py",
+    "tests/test_missing_punch_reminders.py",
+    "tests/test_monthly_salary_rate_segments_flow.py",
+    "tests/test_nonpayroll_summary_access.py",
+    "tests/test_normal_role_attendance_actions.py"
+  ],
+  "expected": 149,
+  "passed": 144,
+  "exit": 1,
+  "status": "NEEDS_REVIEW",
+  "failed_cases": [
+    "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[None]",
+    "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[paused]",
+    "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[existing_card]",
+    "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[locked]",
+    "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[period_replaced]"
+  ],
+  "log_sha256": "8c5f0dd3aa99f9f9c22390d7eaeae3e43bd1971d8b842e9430686c89b06d81fa",
+  "recorded_at_utc": "2026-12-03T09:38:38.894208+00:00"
+}

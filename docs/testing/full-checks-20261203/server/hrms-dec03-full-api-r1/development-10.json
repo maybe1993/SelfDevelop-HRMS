@@ -1,0 +1,21 @@
+{
+  "index": 10,
+  "files": [
+    "tests/test_flow_inbox.py",
+    "tests/test_flow_management_waiting_access.py",
+    "tests/test_flow_template_history_protection.py",
+    "tests/test_hr_lifecycle.py",
+    "tests/test_hs01_extension.py",
+    "tests/test_hs01_scope.py",
+    "tests/test_hs01_training.py"
+  ],
+  "expected": 174,
+  "passed": 173,
+  "exit": 1,
+  "status": "NEEDS_REVIEW",
+  "failed_cases": [
+    "tests/test_flow_management_waiting_access.py::test_flow_management_writes_recheck_after_actual_wait[template_publish-permission]"
+  ],
+  "log_sha256": "1a6c8e5e276d456395e7fccbe1e30e9aecb77041fc6be4d3e1e24f765a5c0475",
+  "recorded_at_utc": "2026-12-03T09:18:14.034627+00:00"
+}
