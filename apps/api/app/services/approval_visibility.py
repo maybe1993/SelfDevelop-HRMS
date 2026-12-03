@@ -55,6 +55,9 @@ def _project(kind, form, principal, *, instance_id=None):
     modes = {code:field_mode(principal, code, 'approval') for code in APPROVAL_CODES}
     all_visible = all(mode == 'visible' for mode in modes.values())
     known = set(SCHEMAS[kind].model_fields) if kind in SCHEMAS else set()
+    if kind == 'schedule_change':
+        from app.services.approval_step_fields import SCHEDULE_FIELDS
+        known.update(SCHEDULE_FIELDS)
     if kind == 'contract':
         from app.services.contract_approval import verified_proof
         if not verified_proof(instance_id, form):

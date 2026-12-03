@@ -61,15 +61,21 @@ async def receipt_detail(receipt_id: int, db: DbSession, principal: CurrentPrinc
     form = receipt.content_snapshot
     if not isinstance(form, dict):
         return result
-    request = form.get('_request')
-    owner = form.get('applicant_employee_id')
-    if (not isinstance(request, dict) or request.get('version') != 1 or type(owner) is not int
-            or type(request.get('owner_employee_id')) is not int or request['owner_employee_id'] != owner
-            or instance.business_id != 'myreq-' + str(request.get('source_id'))):
-        return result
     access = await employee_access(db, principal)
-    subject = await db.scalar(select(Employee.id).join(User, User.employee_id == Employee.id).where(
-        User.id == instance.applicant_id, Employee.id == owner, access.predicate()))
+    if instance.business_type == 'schedule_change':
+        from app.models.schedule_change import ScheduleChangeRequest
+        subject = await db.scalar(select(ScheduleChangeRequest.employee_id).where(
+            ScheduleChangeRequest.instance_id == instance.id,
+            ScheduleChangeRequest.employee_id.in_(access.employee_ids())))
+    else:
+        request = form.get('_request')
+        owner = form.get('applicant_employee_id')
+        if (not isinstance(request, dict) or request.get('version') != 1 or type(owner) is not int
+                or type(request.get('owner_employee_id')) is not int or request['owner_employee_id'] != owner
+                or instance.business_id != 'myreq-' + str(request.get('source_id'))):
+            return result
+        subject = await db.scalar(select(Employee.id).join(User, User.employee_id == Employee.id).where(
+            User.id == instance.applicant_id, Employee.id == owner, access.predicate()))
     if subject is None:
         return result
     projected = approval_row_view({'instance_id': instance.id, 'business_type': instance.business_type,

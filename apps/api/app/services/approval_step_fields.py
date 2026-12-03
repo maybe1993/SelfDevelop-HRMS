@@ -11,7 +11,13 @@ LEAVE_PERIOD = {'start_date', 'start_time', 'end_date', 'end_time'}
 SYSTEM_FIELDS = {'expected_salary_version', 'expected_contract_version', 'time_mode'}
 
 
+SCHEDULE_FIELDS = {'employee_name':'调班员工', 'work_date':'排班日期', 'old_shift_name':'原班次',
+                   'new_shift_name':'新班次', 'reason':'调班原因', 'note':'补充说明'}
+
+
 def step_field_catalog(kind):
+    if kind == 'schedule_change':
+        return [{'value':key, 'label':label, 'editable':key == 'note'} for key,label in SCHEDULE_FIELDS.items()]
     schema = TimedTripDetail if kind == 'business_trip' else SCHEMAS.get(kind)
     if schema is None:
         return []

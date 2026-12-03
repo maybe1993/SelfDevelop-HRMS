@@ -127,6 +127,9 @@ async def finish_advance(db, inst, result, *, salary_approver_id=None):
         elif inst.business_type == 'contract':
             from app.services.contract_approval import complete
             await complete(db, inst)
+        elif inst.business_type == 'schedule_change':
+            from app.services.schedule_changes import complete
+            await complete(db, inst)
         elif inst.business_type == 'training':
             from app.services.training_reservations import confirm
             await confirm(db, inst)
