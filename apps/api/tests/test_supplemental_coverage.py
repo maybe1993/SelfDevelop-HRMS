@@ -9,6 +9,7 @@ from app.models.insurance import SupplementalCoverage
 from tests.test_enrollment_period_registration import register, registration  # noqa: F401
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_personnel_field_visibility import personnel_state  # noqa: F401
+from tests.rbac_client import patch_role
 from tests.test_insurance_piecework_visibility import role_login
 
 PATH = '/api/v1/insurance/supplemental-coverage'
@@ -37,6 +38,12 @@ async def test_record_query_and_retry_preserve_employee_scope_and_contributions(
         assert both[0].json() == both[1].json()
         assert (await read(s.clerk, s.eid)).json() == {'items':[both[0].json()], 'total':1}
         assert (await s.clerk.post(PATH, json={**payload, 'kind': '其他险种'})).status_code == 409
+        assert (await read(s.clerk, s.other_eid)).status_code == 200
+        narrowed = await patch_role(s.a, s.rid, {'data_scope_type': 'self'})
+        assert narrowed.status_code == 200
+        s.clerk, login = await s.login()
+        assert login.status_code == 200
+        assert (await read(s.clerk, s.eid)).json()['total'] == 1
         assert (await read(s.clerk, s.other_eid)).status_code == 404
         assert (await s.clerk.post(PATH, json={**payload, 'employee_id':s.other_eid})).status_code == 404
         reader = await role_login(s, ['insurance:read'], {})
