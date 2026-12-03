@@ -149,3 +149,7 @@ REQ-01、BIZ-01 中，培训报名已核对预留及释放名额；转正和调�
 | FR-SI-04、US-SI-07 | 已接入商业保险登记。社保管理员按员工登记保障日期，员工自付保费由薪资专员另按工资方案处理。[操作和检查](../testing/commercial-coverage/README.md) |
 | FR-TRN-01 | 课程可添加网页链接或上传文件。管理员与员工的课件查看、已撤下课件的处理、文件权限和 Mac Safari 实操均有分项记录。[课件检查](../testing/training-course-files/README.md) |
 | FR-HR-02、US-HR-10 | 普通档案附件按份管理。HR 上传时默认仅授权 HR 可看；勾选给本人查看后，该员工才可在自己的档案中查阅。实现与服务器角色检查继续跟进。已签合同原件沿用[合同原件权限](../testing/contract-originals-and-roster/README.md)。 |
+
+### 排班文件与大批工资明细
+
+US-ATT-18 已在服务器用考勤角色核对排班导出和借调期间可见范围。[检查结果](../testing/schedule-export/README.md)。U10 的工资和计件大表已完成网页专项，电脑 Safari 对整合版本的操作体验仍待统一核对。
