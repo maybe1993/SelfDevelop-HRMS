@@ -12,6 +12,31 @@ from app.services.attendance_import import build_precheck_report,parse_date,pars
 def canonical_hash(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 
+
+async def check_import_scope(db, records, source_system, access):
+    """用同一个员工范围核对预查和保存，空工号交给逐行格式检查。"""
+    requested = {
+        str(row['employee_no']).strip() for row in records
+        if row.get('employee_no') is not None
+    } - {''}
+    stmt = select(Employee).where(Employee.status != 'left', Employee.employee_no.in_(requested))
+    if access is not None:
+        stmt = stmt.where(access.predicate())
+    employees = {employee.employee_no: employee for employee in (await db.scalars(stmt))}
+    if access is not None and not access.unrestricted and not requested.issubset(employees):
+        raise NotFound('员工不存在或无权导入本次资料')
+
+    external_ids = {str(row.get('external_id', '')).strip() for row in records}
+    stmt = select(PunchRecord).where(
+        PunchRecord.source_system == source_system, PunchRecord.external_id.in_(external_ids),
+    )
+    existing = {record.external_id: record for record in (await db.scalars(stmt))}
+    if access is not None:
+        await access.require_ids(db, [record.employee_id for record in existing.values()],
+                                 '记录不存在或无权导入本次资料')
+    return employees, existing
+
+
 async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,authenticated_device=False,before_commit=None):
     if payload.source_system.strip().casefold()=='makeup_approval':
         raise ApiError('IMPORT_SOURCE_RESERVED','补卡审批来源由系统生成，请使用实际导入来源',422)
@@ -23,18 +48,9 @@ async def persist_import(db,payload,mapping,*,access=None,submitted_by=None,auth
     await lock_sources(db)
     lock=int.from_bytes(hashlib.sha256(('hrms-punch-import:'+payload.source_system).encode()).digest()[:8], 'big',signed=True)
     await db.execute(text('SELECT pg_advisory_xact_lock(:key)'),{'key':lock})
-    stmt=select(Employee).where(Employee.status!='left')
-    if access is not None:stmt=stmt.where(access.predicate())
-    employees={e.employee_no:e for e in (await db.execute(stmt)).scalars()}
-    requested={str(row.get('employee_no','')).strip() for row in payload.records}
-    if access is not None and not access.unrestricted and not requested.issubset(employees):
-        raise NotFound('员工不存在或无权导入本次资料')
-    ids=[str(row.get('external_id','')).strip() for row in payload.records]
-    existing={r.external_id:r for r in (await db.execute(select(PunchRecord).where(
-        PunchRecord.source_system==payload.source_system,PunchRecord.external_id.in_(ids)))).scalars()}
-    if access is not None:await access.require_ids(db,[r.employee_id for r in existing.values()], '记录不存在或无权导入本次资料')
+    employees, existing = await check_import_scope(db, payload.records, payload.source_system, access)
     # 只为显式的浏览器回调收集原可见范围内员工；坏行仍按原错误计数处理。
-    referenced_employee_ids = ({employees[number].id for number in requested if number in employees}
+    referenced_employee_ids = ({employee.id for employee in employees.values()}
         | {row.employee_id for row in existing.values()}) if before_commit is not None else None
     prior=list((await db.execute(select(AttendanceImportBatch).where(
         AttendanceImportBatch.source_system==payload.source_system,

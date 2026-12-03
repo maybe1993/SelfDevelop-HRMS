@@ -24,7 +24,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from app.core.config import get_settings
 from app.core.login_access import current_login
 from app.api.auth import ApiError
-from app.services.punch_import import persist_import
+from app.services.punch_import import check_import_scope, persist_import
 from app.services.external_import_auth import verify_external
 from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -87,6 +87,7 @@ DEFAULT_MAPPING = FieldMapping(
 # ---------- Schemas ----------
 class PrecheckRequest(BaseModel):
     records: list[dict] = Field(min_length=1, max_length=5000)
+    source_system: str = Field(default="browser_csv", max_length=32)
 
 
 class ImportRequest(BaseModel):
@@ -120,14 +121,6 @@ class ImportOut(PrecheckOut):
 
 
 # ---------- 内部工具 ----------
-async def _known_employee_nos(db, access=None) -> dict[str, Employee]:
-    """取所有在职员工的工号 → Employee，用于校验外部数据。"""
-    rows = (
-        await db.execute(select(Employee).where(Employee.status != "left", access.predicate() if access else true()))
-    ).scalars().all()
-    return {e.employee_no: e for e in rows}
-
-
 async def _existing_hashes(db, source_system: str, external_ids: list[str]) -> dict[str, str]:
     """批量取已存在记录的指纹，避免 N+1 查询。"""
     if not external_ids:
@@ -156,7 +149,7 @@ async def precheck_import(
         raise Forbidden("attendance:import")
 
     access = await employee_access(db, principal)
-    employees = await _known_employee_nos(db, access)
+    employees, _ = await check_import_scope(db, payload.records, payload.source_system, access)
     report = build_precheck_report(
         payload.records, DEFAULT_MAPPING, set(employees.keys())
     )
