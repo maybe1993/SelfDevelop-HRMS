@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.models.attendance import DailyAttendance
 from app.models.payroll import PayrollDetailItem
 from app.models.secondment import SecondmentPayrollAllocation
+from app.models.system import Employee
 from app.services.attendance_freshness import AttendanceInputError
 from app.services.expr import ExpressionError
 from app.services.payroll_basis import OVERTIME_MULTIPLIERS
@@ -16,7 +17,7 @@ from app.services.payroll_employment import snapshot
 from app.services.payroll_inputs import aggregate_attendance
 from app.services.payroll_insurance import PayrollBasisError, hourly_rate, q2
 from app.services.rule_versions import digest
-from app.services.secondment import needs_review
+from app.services.secondment import employee_segments, needs_review, split_payroll_employees
 
 
 ZERO = Decimal(0)
@@ -208,3 +209,19 @@ def segment_view(value, department_id=None):
         parts.append({**segment.as_dict(), 'items': [line_summary(item, value.assigned[item.item_code][index])
                       for item in value.lines if item.item_code in value.assigned]})
     return parts
+
+
+async def require_reconciled_payroll(db, details, windows):
+    borrowed = await split_payroll_employees(db, windows)
+    for detail in details:
+        if detail.employee_id not in borrowed:
+            continue
+        employee = await db.get(Employee, detail.employee_id)
+        window = windows[detail.employee_id]
+        ranges = await employee_segments(db, employee, window.start, window.end)
+        if not ranges:
+            continue
+        value = await review(db, detail, window, ranges)
+        missing = '、'.join(item.item_name for item in value.pending if item.amount != ZERO)
+        if missing:
+            raise needs_review(f'请由薪资专员先核对{employee.name}的借调工资分段。待分配项目为{missing}。')

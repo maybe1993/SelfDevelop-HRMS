@@ -192,6 +192,12 @@ async def test_two_departments_review_own_draft_dates_then_employee_receives_one
     review = ok(await s.a.get(review_url))
     assert [line['item_code'] for line in review['unassigned']] == ['BONUS']
     assert [line['item_code'] for line in review['personal_items']] == ['CONTRIB']
+    denied = ok(await s.a.post(f"/api/v1/payroll/tasks/{s.tasks['2026-11']}/lock"), 409)
+    assert denied['code'] == 'SECONDMENT_REVIEW_REQUIRED' and '原奖金' in denied['message']
+    async with s.factory() as db:
+        assert (await db.get(PayrollDetail, detail_id)).status == 'draft'
+        assert (await db.get(PayrollTask, s.tasks['2026-11'])).status == 'calculated'
+        assert await db.scalar(select(func.count()).select_from(TaxLedger).where(TaxLedger.employee_id == s.employee_id)) == 0
     payload = dict(expected_token=review['token'], reason='奖金由借入部门确认承担')
     assert (await s.a.put(review_url, json={**payload, 'items': {'BONUS': ['0', '119']}})).status_code == 409
     assert (await s.a.put(review_url, json={**payload, 'items': {'CONTRIB': ['0', '60']}})).status_code == 409

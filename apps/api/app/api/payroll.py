@@ -1191,6 +1191,9 @@ async def lock_task(
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_ABSENCE_REVIEW_REQUIRED',str(exc),status=409) from None
 
+    from app.services.secondment_payroll import require_reconciled_payroll
+    await require_reconciled_payroll(db, details, windows)
+
     insurance_message = await contribution_review(db, task, details, end)
     if insurance_message:
         await db.rollback()

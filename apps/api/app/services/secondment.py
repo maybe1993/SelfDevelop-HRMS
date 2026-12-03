@@ -53,15 +53,19 @@ async def has_split_payroll(db, detail):
     return await db.scalar(active_in(detail.employee_id, window.start, window.end).limit(1)) is not None
 
 
-async def has_split_windows(db, windows):
+async def split_payroll_employees(db, windows):
     if not windows:
-        return False
+        return set()
     first = min(window.start for window in windows.values())
     last = max(window.end for window in windows.values())
     candidates = await db.scalars(select(EmployeeSecondment).where(EmployeeSecondment.employee_id.in_(windows),
         EmployeeSecondment.cancelled_at.is_(None), EmployeeSecondment.start_date <= last, EmployeeSecondment.end_date >= first))
-    return any(loan.start_date <= windows[loan.employee_id].end and loan.end_date >= windows[loan.employee_id].start
-               for loan in candidates)
+    return {loan.employee_id for loan in candidates
+            if loan.start_date <= windows[loan.employee_id].end and loan.end_date >= windows[loan.employee_id].start}
+
+
+async def has_split_windows(db, windows):
+    return bool(await split_payroll_employees(db, windows))
 
 
 def split_payroll_predicate():
