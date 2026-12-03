@@ -359,3 +359,50 @@ async def test_borrowed_day_attendance_and_employee_change_use_normal_entries(ch
             ok(await patch_user(s.a, s.aid, {'clear_employee': True}))
             s.a, response = await s.login(is_admin=True)
             ok(response)
+
+
+@pytest.mark.asyncio
+async def test_export_schedule_requires_explicit_role_and_uses_department_on_work_date(staff):
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    s = staff
+    url = '/api/v1/attendance/schedule/export'
+    params = {'month': '2026-11'}
+    permissions = ['attendance:read', 'attendance:schedule_export']
+    ok(await s.a.post(HR, json=s.payload), 201)
+    async with s.factory.begin() as db:
+        target = await db.get(Employee, s.employee_id)
+        target.employee_no = '000' + s.cd_prefix
+        target.name = '=演示员工'
+        number = target.employee_no
+        shift = AttendanceShift(code=s.cd_prefix, name='演示白班', start_minute=540, end_minute=1080)
+        db.add(shift)
+        await db.flush()
+        for day in (date(2026,11,28), date(2026,11,29), date(2026,12,1)):
+            db.add(ShiftSchedule(employee_id=s.employee_id, work_date=day, shift_id=shift.id))
+        shift_id = shift.id
+    try:
+        ok(await patch_role(s.a, s.rid, {'data_scope_type':'dept'}))
+        for codes in [['attendance:read'], ['attendance:schedule_export']]:
+            limited = await role_login(s, codes, {})
+            assert (await limited.get(url, params=params)).status_code == 403
+        for role_employee, expected in [(s.employee_id, date(2026,11,28)), (s.cd_people[1], date(2026,11,29))]:
+            ok(await patch_user(s.a, s.uid, {'employee_id': role_employee}))
+            worker = await role_login(s, permissions, {})
+            result = await worker.get(url, params=params)
+            assert result.status_code == 200 and result.headers['cache-control'] == 'private, no-store'
+            book = load_workbook(BytesIO(result.content), read_only=True)
+            try:
+                header, row = list(book['员工排班'].rows)
+                assert [cell.value for cell in header] == ['工号','姓名','排班日期','已生效班次']
+                assert [cell.value for cell in row[:2]] == [number, '=演示员工']
+                assert row[0].data_type == row[1].data_type == 's'
+                assert row[2].value.date() == expected and row[3].value == '演示白班'
+            finally:
+                book.close()
+        assert (await worker.get(url, params={'month':'2026-00'})).status_code == 422
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(ShiftSchedule).where(ShiftSchedule.shift_id == shift_id))
+            await db.execute(delete(AttendanceShift).where(AttendanceShift.id == shift_id))

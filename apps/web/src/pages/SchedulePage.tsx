@@ -34,9 +34,10 @@ const { Text } = Typography
 
 /* ---------------- Tab 1：排班计划 ---------------- */
 
-function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () => void; canWrite: boolean; canRecalculate: boolean }) {
+function ScheduleTab({ onChanged, canWrite, canRecalculate, canExport }: { onChanged: () => void; canWrite: boolean; canRecalculate: boolean; canExport: boolean }) {
   const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<ScheduleItem[]>([])
+  const [exporting, setExporting] = useState(false)
   const [warningRefresh, setWarningRefresh] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -92,6 +93,28 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () =>
   }, [month])
 
   useEffect(() => { void load(); return () => { loadSequence.current++ } }, [load])
+
+  const exportMonth = async () => {
+    if (!canExport || exporting) return
+    const selectedMonth = month.format('YYYY-MM')
+    setExporting(true)
+    try {
+      const { blob } = await scheduleApi.exportMonth(selectedMonth)
+      if (!isCurrentPage()) return
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = selectedMonth + ' 员工排班.xlsx'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 2500)
+    } catch (error) {
+      if (isCurrentPage()) toast.error(error instanceof Error ? error.message : '排班暂时无法导出，请刷新后重试。')
+    } finally {
+      if (isCurrentPage()) setExporting(false)
+    }
+  }
 
   const submitAssign = async () => {
     if (!writable.current) return
@@ -245,6 +268,7 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate }: { onChanged: () =>
         <Button danger icon={<DeleteOutlined />} onClick={() => void clearMonth()}>
           清空本月
         </Button></>}
+        {canExport && <Button loading={exporting} onClick={() => void exportMonth()}>导出本月排班</Button>}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
       </Space>
       <Alert
@@ -1157,7 +1181,7 @@ export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
           defaultActiveKey="schedule"
           items={[
             { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} canWrite={canManageAttendance}
-              canRecalculate={canRecalculate} /> },
+              canRecalculate={canRecalculate} canExport={canAccess(user, 'attendance:read') && canAccess(user, 'attendance:schedule_export')} /> },
             { key: 'holidays', label: '节假日调休', children: <HolidayTab canWrite={canManageAttendance} /> },
             { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canCreate={canCreateLeave} canReadProof={canAccess(user, 'attendance:leave_proof_read')} /> },
             { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} canWrite={canManageAttendance} /> },

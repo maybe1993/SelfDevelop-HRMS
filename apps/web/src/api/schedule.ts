@@ -86,6 +86,7 @@ export interface ScheduleChangeBody {
 type ScheduleChangeResult = { instance_id: number; status: string; message: string }
 
 export const scheduleApi = {
+  exportMonth: (month: string) => api.download('/v1/attendance/schedule/export?' + new URLSearchParams({ month })),
   listSchedule: (params: { start_date: string; end_date: string; employee_id?: number }) => {
     const qs = new URLSearchParams()
     for (const [k, v] of Object.entries(params)) {

@@ -43,6 +43,8 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "入职/转正/调动/离职等人事操作。"},
     {"code": "employee:secondment_manage", "name": "管理员工借调", "group": "人事",
      "description": "在同时负责原部门和借入部门时，登记和取消员工借调。"},
+    {"code": "attendance:schedule_export", "name": "导出员工排班", "group": "考勤",
+     "description": "导出所选月份已生效的排班，按每天负责的员工范围核对。同时需要查看考勤权限。"},
     {"code": "employee:roster_export", "name": "导出人事花名册", "group": "人事",
      "description": "导出当前筛选范围内的员工，表内只显示本人有权查看的内容。同时需要查看员工权限。"},
     {"code": "employee:contract_attachment_read", "name": "查看合同原件", "group": "人事",
