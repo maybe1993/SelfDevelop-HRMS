@@ -33,6 +33,7 @@ from app.api.payroll import router as payroll_router
 from app.api.insurance import router as insurance_router
 from app.api.insurance_changes import router as insurance_changes_router
 from app.api.training import router as training_router
+from app.api.training_learning import router as training_learning_router
 from app.api.employee import router as employee_router
 from app.api.employee_reminders import router as employee_reminders_router
 from app.api.rbac import router as rbac_router
@@ -246,6 +247,7 @@ app.include_router(payroll_tax_router)
 app.include_router(insurance_router)
 app.include_router(insurance_changes_router)
 app.include_router(training_router)
+app.include_router(training_learning_router)
 app.include_router(employee_router)
 app.include_router(employee_reminders_router)
 app.include_router(rbac_router)
