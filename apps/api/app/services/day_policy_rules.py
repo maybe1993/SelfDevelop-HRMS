@@ -7,7 +7,7 @@ SCENES={
  'business_day':('业务日划分',['natural_day','fixed_cutoff'],'业务日的零点或固定日切时间，不改原始事件时间。'),
  'schedule':('班次与排班',['schedule_day','start_day','end_day'],'班次记在哪个排班日；工作与休息段仍保留实际日期。'),
  'punch':('打卡与配班',['provided_work_date','by_schedule','natural_day'],'区分事件发生日与考勤归属日，一条卡不能被两班重复使用。'),
- 'overtime_approval':('审批加班',['start_day','end_day','natural_split','nearest_shift','nearest_workday_shift','workday_first'],'首批接入开始日方案，须与另行启用的审批交集规则一致。'),
+ 'overtime_approval':('审批加班',['start_day','end_day','natural_split','nearest_shift','nearest_workday_shift','workday_first'],'已接入开始日方案，须与启用审批的加班计时规则一起使用。'),
  'overtime_fixed':('固定加班',['schedule_day','natural_split'],'固定加班与排班绑定，不等同于申请开始日。'),
  'leave_attendance':('请假考勤工时',['schedule_day','natural_split'],'连续请假与排班净工作段求交；不代表额度同日扣减。'),
  'leave_quota':('请假额度与跨年',['actual_year_split','application_year'],'按请假开始日期匹配方案，按实际发生年度分账。额度年度与考勤所属日独立。'),

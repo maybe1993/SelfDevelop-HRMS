@@ -111,6 +111,7 @@ def duration_basis_intervals(basis, snapshot, day, approved_refs=None):
         raise ValueError('日报的审批加班时段与分钟不一致，请先重算')
     if approved_refs is not None:
         verified = []
+        used_ids = set()
         for record in basis['source_records']:
             if record['status'] != 'approved' or record.get('tail'):
                 continue
@@ -119,9 +120,12 @@ def duration_basis_intervals(basis, snapshot, day, approved_refs=None):
             if (not reference or reference['source_id'] != record['source_id'] or
                 reference['attribution_date'] != str(day) or original != reference['intervals']):
                 raise ValueError('日报所用的审批时段与本期有效申请不一致，请先核对')
+            if record['instance_id'] in used_ids:
+                raise ValueError('日报重复引用了同一条加班审批，请先重算')
+            used_ids.add(record['instance_id'])
             verified.extend(reference['intervals'])
-        if subtract(rules.absolute(day, approvals), verified):
-            raise ValueError('日报部分审批时段缺少本期有效申请来源，请先核对')
+        if used_ids != approved_refs.keys() or subtract(rules.absolute(day, approvals), verified):
+            raise ValueError('日报与本期有效申请的来源不完整，请先核对并重算')
     actual = []
     expected = approved_minutes
     if mode == overtime_duration.SHORTER:
@@ -155,7 +159,10 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
     result=[]
     for eid,emp in employees.items():
         actual=[];requests=[];issues=app_issues[eid][:];detail=[];actual_refs=[];groups={}
-        approved_refs = {ref['instance_id']: ref for ref in refs[eid] if ref['status'] == 'approved'}
+        approved_refs = {}
+        for ref in refs[eid]:
+            if ref['status'] == 'approved':
+                approved_refs.setdefault(ref['attribution_date'], {})[ref['instance_id']] = ref
         if global_issue:issues.append(global_issue)
         for day,values in apps[eid]:requests.extend(values);groups.setdefault(day,[]).extend(values)
         for day in days:
@@ -176,7 +183,7 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
                             raise ValueError('日报引用的加班规则版本无法核对，请先重算')
                         raw=basis.get('raw_minutes')
                         if basis.get('policy') in overtime_duration.POLICIES.values():
-                            normalized = duration_basis_intervals(basis, pairs[0][0].snapshot, day, approved_refs)
+                            normalized = duration_basis_intervals(basis, pairs[0][0].snapshot, day, approved_refs.get(str(day), {}))
                         else:
                             if basis.get('policy') not in ('approved-crossday-v1','approved-interval-v1',overtime_execution.POLICY):raise ValueError('实际加班的计算方式无法核对')
                             value=basis.get('accepted_intervals')

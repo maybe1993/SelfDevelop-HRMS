@@ -44,6 +44,15 @@ def test_independent_work_and_rest_exclusion_union_and_one_round(mode, expected_
         assert 'punch_intervals' not in proof
 
 
+def test_cap_cannot_ignore_approved_source_missing_from_daily_evidence():
+    mode = MODES[0]
+    snapshot = version(judge_mode=mode, need_approval=True).snapshot
+    basis = dict(policy=overtime_duration.POLICIES[mode], judge_mode=mode, approval_intervals=[],
+                 approval_minutes=0, raw_minutes=0, source_records=[])
+    with pytest.raises(ValueError, match='来源不完整'):
+        overtime_cap_preview.duration_basis_intervals(basis, snapshot, DAY, {1: {'instance_id':1}})
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize('approved', [(DAY, mode) for mode in MODES], indirect=True)
 async def test_real_approvals_report_separate_sources_and_cap_union(approved, request):
@@ -102,6 +111,26 @@ async def test_invalid_receipt_leaves_daily_untouched(approved):
     assert response.status_code == 404, response.text
     current = await day(s)
     assert (current.overtime_basis, current.input_signature, current.calculated_at) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('approved', [(DAY, MODES[1])], indirect=True)
+async def test_single_punch_leaves_period_limit_for_review(approved):
+    s = approved
+    await s.create()
+    await s.db.execute(delete(PunchRecord).where(PunchRecord.employee_id == s.eid, PunchRecord.work_date == DAY,
+                                                PunchRecord.punch_type == 'punch_out'))
+    await s.db.commit()
+    response = await s.recalc()
+    assert response.status_code == 200, response.text
+    row = await day(s)
+    assert row.workday_ot_minutes == 0 and row.overtime_basis['punch_incomplete'] is True
+    employee = await s.db.get(Employee, s.eid)
+    report = await overtime_cap_preview.evaluate(s.db, {s.eid: employee}, DAY, DAY, 240)
+    item = report['items'][0]
+    assert item['total_minutes'] is None and item['status'] == 'needs_review', item
+    assert item['application_minutes'] == 120
+    assert any('打卡无法完整配对' in issue for issue in item['issues'])
 
 
 @pytest.mark.asyncio
