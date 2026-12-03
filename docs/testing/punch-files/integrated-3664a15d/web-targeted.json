@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "scope": "PUNCH_IMPORT_OVERTIME_CALENDAR_SCHEDULE_HOURS_AND_APPROVAL",
+  "candidate": "attendance-integrated-3664a15d-web-r1",
+  "completed_files": {
+    "src/test/shift-import-permission.test.tsx": 26,
+    "src/test/schedule-write-permission.test.tsx": 27,
+    "src/test/overtime-rule-management.test.tsx": 13,
+    "src/test/approval-task-fields.test.tsx": 7,
+    "src/test/schedule-change-versions.test.tsx": 7,
+    "src/test/csv.test.ts": 29,
+    "src/test/shift-schedule-warnings.test.tsx": 6,
+    "src/test/overtime-cap.test.tsx": 3,
+    "src/test/schedule-period.test.tsx": 4,
+    "src/test/schedule-week.test.tsx": 4,
+    "src/test/overtime-cap-version.test.tsx": 3,
+    "src/test/attendance-large-file.test.ts": 2,
+    "src/test/my-attendance-lock-notice.test.tsx": 2
+  },
+  "total_tests": 133,
+  "builder_image": "sha256:29027ac7806a061e34cde5b14c9f57c2cf08909931590bfc5e223bb6b10b1d52",
+  "runtime_image": "sha256:218ab41df56e64c6c4a1aaad66d500d67e8687fe84227b9f8fd2062b7b96d8eb",
+  "assets": {
+    "assets/antd-slDz0NYb.js": "c905008f6209d1264f57fb5778f3e99c0dee3736bf104766fcacee606165742a",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-loTHdl7o.js": "0b54c08fc586a3e3961084c78a35d7b199dd3c30e00ed191c56391a6adc8c83c",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "27fa2516c7aa8b710fcdf7a4bdf26789fe4edba03019f93d1541a4554b5e35c2"
+  },
+  "source_files": 976,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

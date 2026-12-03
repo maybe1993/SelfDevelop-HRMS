@@ -1,0 +1,30 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "SMALL_PUNCH_FILE_SCOPE_FUNCTIONAL",
+  "candidate": "punch-files-f896608d-api-r1",
+  "affected_cases": [
+    [
+      "ERROR",
+      "tests/test_punch_files.py::test_small_import_department_preview_blocks_whole_file_without_employee_details"
+    ],
+    [
+      "ERROR",
+      "tests/test_punch_files.py::test_small_import_department_format_errors_allow_partial_save"
+    ],
+    [
+      "ERROR",
+      "tests/test_punch_files.py::test_small_import_department_preview_checks_existing_record_owner"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "45",
+      "passed"
+    ],
+    [
+      "3",
+      "errors"
+    ]
+  ],
+  "log_sha256": "7b8d6cb63d03e8f2478522ea8e8e8e1119182aac17b687cf8b2efe28a57ca54e"
+}

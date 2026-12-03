@@ -1,0 +1,58 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "PUNCH_IMPORT_OVERTIME_CALENDAR_SCHEDULE_HOURS_AND_ROLE_READBACK",
+  "candidate": "attendance-integrated-3664a15d-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[None]"
+    ],
+    [
+      "FAILED",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[paused]"
+    ],
+    [
+      "FAILED",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[existing_card]"
+    ],
+    [
+      "FAILED",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[legacy]"
+    ],
+    [
+      "FAILED",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[locked]"
+    ],
+    [
+      "FAILED",
+      "tests/test_makeup_completion.py::test_approval_uses_explicit_target_and_preserves_existing_cards[period_replaced]"
+    ],
+    [
+      "ERROR",
+      "tests/test_punch_files.py::test_small_import_department_preview_blocks_whole_file_without_employee_details"
+    ],
+    [
+      "ERROR",
+      "tests/test_punch_files.py::test_small_import_department_format_errors_allow_partial_save"
+    ],
+    [
+      "ERROR",
+      "tests/test_punch_files.py::test_small_import_department_preview_checks_existing_record_owner"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "6",
+      "failed"
+    ],
+    [
+      "115",
+      "passed"
+    ],
+    [
+      "3",
+      "errors"
+    ]
+  ],
+  "log_sha256": "7d93f267e070fab54ff452ba96a351484075b3e857593b707f3958e63ba10a76"
+}

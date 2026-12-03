@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "application_revision": "3664a15d96e18a5373d0183e743720adcbed31ca",
+  "schema_revision": "0085_punch_import_file",
+  "sources_checked": true,
+  "unchanged_migration_files": 90,
+  "identical_restored_tables": 144,
+  "original_rows": 6800,
+  "original_punch_rows": 5001,
+  "original_punch_people": 10,
+  "original_punch_receipts": 1,
+  "original_punch_records_and_receipt_match_after_restore": true,
+  "out_of_scope_punch_rows": 0,
+  "original_schedule_change_requests": 5,
+  "database_and_cache_ready": true,
+  "matching_entry_artifacts": 5,
+  "old_service_and_db_containers_kept": true,
+  "database_and_cache_reused_for_same_schema": true,
+  "old_entry_proxies_kept": true,
+  "formal_five_services_identity_image_started_state_equal": true,
+  "formal_8080_healthz_http_status": 200
+}
