@@ -8,7 +8,7 @@ from app.api.auth import ApiError
 from app.api.deps import NotFound
 from app.core.employment_dates import employment_day
 from app.models.hr import LifecycleEvent
-from app.models.payroll import PayrollDetail
+from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.secondment import EmployeeSecondment
 from app.services.payroll_attendance_periods import saved_window
 
@@ -31,8 +31,9 @@ def active_in(employee_id, first, last):
 
 
 async def ensure_payroll_open(db, employee_id, first, last):
-    details = await db.scalars(select(PayrollDetail).where(
-        PayrollDetail.employee_id == employee_id, PayrollDetail.status == 'locked'))
+    details = await db.scalars(select(PayrollDetail).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id).where(
+        PayrollDetail.employee_id == employee_id,
+        or_(PayrollDetail.status.in_(('locked', 'adjusted')), PayrollTask.status == 'locked')))
     for detail in details:
         try:
             window = saved_window(detail.period, detail.attendance_period_basis)

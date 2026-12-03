@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from app.models.attendance import AttendanceShift, DailyAttendance, PunchRecord, ShiftSchedule
 from app.models.hr import SalaryProfile
 from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
-from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, PayslipIssue, SalaryItem, SalaryScheme, TaxLedger
+from app.models.payroll import PayrollAdjustment, PayrollDetail, PayrollDetailItem, PayrollTask, PayslipIssue, SalaryItem, SalaryScheme, TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput, PayrollTaxPolicy
 from app.models.secondment import EmployeeSecondment, SecondmentPayrollAllocation
 from app.models.system import Employee
@@ -131,7 +131,7 @@ async def borrowed_payroll(staff):
             tasks = select(PayrollTask.id).where(PayrollTask.scheme_id == s.scheme_id)
             details = select(PayrollDetail.id).where(PayrollDetail.task_id.in_(tasks))
             await db.execute(delete(SecondmentPayrollAllocation).where(SecondmentPayrollAllocation.payroll_detail_id.in_(details)))
-            for model in (PayslipIssue, PayrollDetailItem):
+            for model in (PayslipIssue, PayrollAdjustment, PayrollDetailItem):
                 await db.execute(delete(model).where(model.detail_id.in_(details)))
             await db.execute(delete(PayrollDetail).where(PayrollDetail.task_id.in_(tasks)))
             await db.execute(delete(PayrollTask).where(PayrollTask.scheme_id == s.scheme_id))
@@ -205,6 +205,9 @@ async def test_two_departments_review_own_draft_dates_then_employee_receives_one
     first = ok(await s.a.post(f'/api/v1/payroll/details/{detail_id}/payslip'), 201)
     assert ok(await s.a.post(f'/api/v1/payroll/details/{detail_id}/payslip'), 201)['payslip_id'] == first['payslip_id']
     assert (await s.a.post(f'{HR}/{s.loan}/cancel', json={'reason': '已锁后尝试变更'})).status_code == 409
+    ok(await s.a.post(f'/api/v1/payroll/details/{detail_id}/adjustments', json={
+        'adjust_type': 'supplement', 'amount': '12', 'reason': '原工资锁定后的正常补发登记'}), 201)
+    assert (await s.a.post(f'{HR}/{s.loan}/cancel', json={'reason': '调整单生成后尝试变更'})).status_code == 409
     ok(await patch_user(s.a, s.uid, {'employee_id': s.employee_id}))
     specialist_scope = await role_login(s, ['payroll:read', 'payroll:issue_payslip'], PAY_VISIBLE)
     assert (await specialist_scope.post(f'/api/v1/payroll/details/{detail_id}/payslip')).status_code == 404
