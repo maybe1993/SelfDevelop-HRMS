@@ -89,6 +89,7 @@ async def enable(s):
     assert not (await read(s))['schedule_change_approval_required']
     ok(await s.a.post(f"{VERSIONS}/{version['id']}/action",json={'action':'enabled','expected_event_id':0,'reason':'明确启用'}))
     assert (await read(s))['schedule_change_approval_required']
+    return version['id']
 
 
 def payload(s):
@@ -122,6 +123,10 @@ async def test_locked_final_vote_preserves_original_and_same_task_can_retry_afte
     await enable(s)
     iid=ok(await s.writer.post(BASE+'/change-requests',json=payload(s)),201)['instance_id']
     nid=await pending(s,iid)
+    # 未改变班次的循环排班不会把来源改成“循环排班”，也不会让待批单失效。
+    ok(await s.writer.post(BASE+'/cycle',json={'employee_ids':[s.eid],'anchor_date':s.day,
+        'end_date':s.day,'pattern':[s.old]}))
+    assert (await read(s))['source']=='manual'
     async with s.factory() as db:
         name=(await db.get(ScheduleCompliance,s.source)).name
     lock=ok(await s.a.post(LOCKS,json={'name':name,'start_date':s.day,'end_date':s.day,'employee_ids':[s.eid],'reason':'核对测试'}),201)
@@ -157,3 +162,26 @@ async def test_confirmed_dates_protect_all_direct_changes_but_allow_initial_sche
     ok(await s.writer.post(BASE+'/assign',json={'items':[{'employee_id':unprotected,'work_date':s.day,'shift_id':s.new}]}))
     reader=await role_login(s,['attendance:read'],{})
     assert (await reader.post(BASE+'/change-requests',json=payload(s))).status_code==403
+
+@pytest.mark.asyncio
+async def test_replaced_policy_or_stale_request_cannot_overwrite_another_approved_change(change):
+    s = change
+    vid = await enable(s)
+    first = ok(await s.writer.post(BASE+'/change-requests', json=payload(s)),201)['instance_id']
+    second = ok(await s.writer.post(BASE+'/change-requests', json=payload(s)),201)['instance_id']
+    nid = await pending(s,first)
+    assert ok(await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'approve'}))['status']=='approved'
+    nid = await pending(s,second)
+    response = await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'approve'})
+    assert response.status_code==409 and (await read(s))['shift_id']==s.new
+    assert await pending(s,second)==nid
+    back = {**payload(s),'expected_shift_id':s.new,'new_shift_id':s.old}
+    iid=ok(await s.writer.post(BASE+'/change-requests',json=back),201)['instance_id']
+    [version] = ok(await s.a.get(VERSIONS))
+    stopped=ok(await s.a.post(f'{VERSIONS}/{vid}/action', json={'action':'stopped',
+               'expected_event_id':version['event_id'],'reason':'重新核对'}))
+    ok(await s.a.post(f'{VERSIONS}/{vid}/action', json={'action':'enabled',
+               'expected_event_id':stopped['event_id'],'reason':'重新启用'}))
+    nid=await pending(s,iid)
+    assert (await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'approve'})).status_code==409
+    assert (await read(s))['shift_id']==s.new and await pending(s,iid)==nid

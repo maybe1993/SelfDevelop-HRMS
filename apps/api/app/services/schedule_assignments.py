@@ -47,9 +47,10 @@ async def save_assignments(db, items, *, approval_instance=None):
             )
         seen[key] = it.shift_id
 
+    unchanged = set()
     if approval_instance is None:
         from app.services.schedule_changes import guard_direct_changes
-        await guard_direct_changes(db, seen)
+        unchanged = await guard_direct_changes(db, seen)
     from app.services.employment_cutoffs import require_schedule_dates
     try:
         await require_schedule_dates(db, seen)
@@ -64,6 +65,8 @@ async def save_assignments(db, items, *, approval_instance=None):
     await check_calendar(db, seen)
 
     for it in items:
+        if (it.employee_id, it.work_date) in unchanged:
+            continue
         stmt = pg_insert(ShiftSchedule).values(
             employee_id=it.employee_id, work_date=it.work_date,
             shift_id=it.shift_id, source=source,
