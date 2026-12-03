@@ -186,6 +186,7 @@ async def department_import(workplace):
         assert me['permissions'] == ['attendance:import'] and not me['data_scope_unrestricted']
         yield s
     finally:
+        ok(await patch_user(s.a, s.uid, {'clear_employee': True}))
         async with s.factory() as db:
             (await db.get(Employee, s.employee_id)).department_id = None
             await db.execute(delete(PunchRecord).where(PunchRecord.employee_id == s.outside_id))
