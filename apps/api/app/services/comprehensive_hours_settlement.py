@@ -68,11 +68,15 @@ async def period_preview(db, rule, employee, month, *, internal=False):
     net = min(result['difference_minutes'], 0) + result['remaining_excess_minutes']
     balance = net + incoming
     result['settlement_balance_minutes'] = balance
-    if result['end_date'] < shanghai_today():
+    today = shanghai_today()
+    plan = {}
+    if balance > 0 and result['unassigned_overtime_minutes'] > 0:
+        result['allocation_issues'].append('还有日报加班未核对补偿去向。请由薪资专员先确认普通工资或调休来源，再办理该期间。')
+    elif result['end_date'] < today:
         result['available_actions'] = ['carry']
         try:
             plan = await _allocation(db, rule, employee.id, 'settle', balance, result['end_date'],
-                                     None, shanghai_today(), apply=False)
+                                     None, today, apply=False)
             result.update(default_salary_month=plan.get('salary_month'), salary_month_locked=plan.get('salary_month_locked', False),
                 expected_salary_minutes=plan['salary_minutes'], expected_comp_credit_minutes=plan['comp_credit_minutes'],
                 expected_comp_debit_minutes=plan['comp_debit_minutes'], expected_carry_out_minutes=plan['carry_out_minutes'])
@@ -80,7 +84,8 @@ async def period_preview(db, rule, employee, month, *, internal=False):
         except ApiError as exc:
             result['allocation_issues'].append(exc.message)
     result['source_digest'] = digest([result['source_digest'], source_id, incoming, result['default_salary_month'],
-        result['salary_month_locked'], result['expected_comp_debit_minutes'], result['expected_carry_out_minutes']])
+        result['salary_month_locked'], result['expected_comp_debit_minutes'], result['expected_carry_out_minutes'],
+        plan.get('comp_type'), str(plan.get('comp_expires_on')), today.isoformat() if plan.get('comp_type') else None])
     return result
 
 
@@ -99,7 +104,7 @@ async def _comp_debit(db, employee_id, minutes, mode, day, *, apply):
         available = max(0, int((usable + allowance).to_integral_value(rounding=ROUND_FLOOR)))
         quantity = min(minutes, available)
         if quantity == 0 or not apply:
-            return dict(comp_debit_minutes=quantity)
+            return dict(comp_debit_minutes=quantity, comp_type=kind.key)
         quotas = (await db.scalars(select(LeaveQuota).where(
             LeaveQuota.employee_id == employee_id, LeaveQuota.leave_type == kind.key)
             .order_by(LeaveQuota.year).with_for_update())).all()
@@ -126,7 +131,7 @@ async def _comp_credit(db, employee_id, minutes, day, *, apply):
             raise LeaveUsageError('请先启用唯一的调休假别，再转入综合工时。')
         expires = expiry_date(kind, day)
         if not apply:
-            return dict(comp_credit_minutes=minutes)
+            return dict(comp_credit_minutes=minutes, comp_type=kind.key, comp_expires_on=expires)
         quota = await quota_for_year(db, employee_id, kind, day.year)
         await require_review(db, quota)
         prior = (await credit_total_minutes(db, [quota.id]))[quota.id]
@@ -221,6 +226,8 @@ async def confirm(db, rule, employee, payload, actor_id, *, allow_salary_overrid
     checked = await period_preview(db, rule, employee, payload.month, internal=True)
     if checked['status'] != 'ready' or checked.get('source_digest') != payload.source_digest:
         raise conflict('可处理工时或前期来源已变化，请刷新预览并核对后再确认。')
+    if payload.action not in checked['available_actions']:
+        raise conflict(checked['allocation_issues'][0] if checked['allocation_issues'] else '该期间暂不能确认所选操作。')
     if payload.salary_month and payload.salary_month != checked['default_salary_month'] and not allow_salary_override:
         raise conflict('当前账号不能改选工资月份，请联系薪资专员。')
     allocations = await _allocation(db, rule, employee.id, payload.action,

@@ -6,9 +6,10 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import delete, select
 
-from app.models.attendance import AttendanceShift, ComprehensiveHoursRule, DailyAttendance, LeaveQuota, LeaveType, PunchRecord, ShiftSchedule
+from app.models.attendance import AttendancePeriod, AttendanceShift, ComprehensiveHoursRule, DailyAttendance, LeaveQuota, LeaveType, PunchRecord, ShiftSchedule
 from app.models.comprehensive_hours import ComprehensiveHoursSettlement
 from app.models.payroll import SalaryItem
+from app.models.payroll_attendance_period import PayrollAttendancePeriod
 from app.services.comprehensive_hours import period_window
 from app.services.employment_cutoffs import shanghai_today
 from tests.rbac_client import patch_role
@@ -50,6 +51,7 @@ async def test_cross_month_preview_requires_real_read_and_both_scopes_and_preser
               'cycle_months': 2, 'effective_month': period[0], 'standard_hours': 12}
     rule_ids, shift_ids = [], []
     leave_key = None
+    attendance_period_id = None
 
     async def rule(**changes):
         item = ok(await case.a.post(BASE, json=source | changes), 201)
@@ -153,6 +155,22 @@ async def test_cross_month_preview_requires_real_read_and_both_scopes_and_preser
         plan = ok(await case.a.post(second_monthly, json={'employee_id': eid, 'month': period[1]}))
         assert (plan['difference_minutes'], plan['carry_in_minutes'], plan['settlement_balance_minutes']) == (300, -120, 180)
         assert plan['prior_confirmation_id'] == saved['id']
+        attendance_period_id = ok(await case.a.post('/api/v1/attendance/settings/periods', json={
+            'name':uuid4().hex,'start_day':1,'end_day':31,'scope_type':'department','scope_values':[case.cd_departments[0]],
+        }), 201)['id']
+        payment_month = (end + timedelta(days=1)).strftime('%Y-%m')
+        ok(await case.a.post('/api/v1/payroll/attendance-periods', json={
+            'period_id':attendance_period_id,'employee_ids':[eid],'start_date':end.replace(day=1).isoformat(),
+            'end_date':end.isoformat(),'pay_month':payment_month,
+        }))
+        payment_plan = ok(await case.a.post(second_monthly, json={'employee_id':eid,'month':period[1]}))
+        assert payment_plan['default_salary_month'] == payment_month and payment_plan['source_digest'] != plan['source_digest']
+        confirmer = await role_login(case, ['attendance:read','attendance:write'], {})
+        override = await confirmer.post(second_monthly.replace('period-preview','period-confirm'), json={
+            'employee_id':eid,'month':period[1],'action':'settle','reason':'尝试改发月份',
+            'salary_month':(end + timedelta(days=45)).strftime('%Y-%m'),'source_digest':payment_plan['source_digest'],
+        })
+        assert override.status_code == 409 and '不能改选工资月份' in override.json()['message']
         async with case.factory() as db:
             from app.services.comp_leave_usage import usable_at
             kind = await db.scalar(select(LeaveType).where(LeaveType.key == leave_key))
@@ -165,6 +183,9 @@ async def test_cross_month_preview_requires_real_read_and_both_scopes_and_preser
                 await db.execute(delete(model).where(model.employee_id == eid, model.shift_id.in_(shift_ids)))
             await db.execute(delete(AttendanceShift).where(AttendanceShift.id.in_(shift_ids)))
             await db.execute(delete(ComprehensiveHoursSettlement).where(ComprehensiveHoursSettlement.rule_id.in_(rule_ids)))
+            if attendance_period_id:
+                await db.execute(delete(PayrollAttendancePeriod).where(PayrollAttendancePeriod.period_id == attendance_period_id))
+                await db.execute(delete(AttendancePeriod).where(AttendancePeriod.id == attendance_period_id))
             if leave_key:
                 await db.execute(delete(LeaveQuota).where(LeaveQuota.employee_id == eid, LeaveQuota.leave_type == leave_key))
                 await db.execute(delete(LeaveType).where(LeaveType.key == leave_key))
@@ -190,10 +211,16 @@ async def test_counts_effective_comp_minutes_and_locked_wage_without_subtracting
         assert trial['status'] == 'ready', trial
         assert trial['paid_overtime_minutes'] == 0 and trial['comp_overtime_minutes'] == 60
         assert trial['remaining_excess_minutes'] == trial['difference_minutes'] - 60
+        assert trial['unassigned_overtime_minutes'] == 60 and trial['available_actions'] == []
+        premature = await case.a.post(url.replace('period-preview', 'period-confirm'), json={
+            **payload, 'action': 'settle', 'source_digest': trial['source_digest'], 'reason': '尚未确定补偿去向',
+        })
+        assert premature.status_code == 409 and '加班未核对' in premature.json()['message']
         assert (await lock(case)).status_code == 200
         locked = ok(await case.a.post(url, json=payload))
         assert locked['status'] == 'ready', locked
         assert locked['paid_overtime_minutes'] == 60 and locked['comp_overtime_minutes'] == 60
+        assert locked['unassigned_overtime_minutes'] == 0 and 'settle' in locked['available_actions']
         assert locked['remaining_excess_minutes'] == locked['difference_minutes'] - 120
         assert locked['source_digest'] != trial['source_digest']
     finally:

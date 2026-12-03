@@ -1008,6 +1008,7 @@ async def calculate(
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
                 "piecework_payroll_basis": stmt_detail.excluded.piecework_payroll_basis,
+                "comprehensive_hours_basis": stmt_detail.excluded.comprehensive_hours_basis,
                 "annual_payroll_basis": stmt_detail.excluded.annual_payroll_basis,
                 "tax_snapshot": stmt_detail.excluded.tax_snapshot,
                 "gross_pay": stmt_detail.excluded.gross_pay,
