@@ -1,0 +1,132 @@
+{
+  "status": "PASS",
+  "scale_threshold": "PASS",
+  "target_seconds": 300,
+  "scope": "authenticated ASGI requests in an isolated production-configured container",
+  "sample": "two full-month employees; remaining employees hired on the last day, all worked dates prepared",
+  "expected_employees": 5000,
+  "source_revision": "0ae7132d53e1a4b2fa6c24fbb280194743118c50",
+  "source_files_checked": 971,
+  "image": "sha256:96235bdd31db19c827db2df899f914fa8ef6248630ada883eee65291014d2095",
+  "fixture_sha256": "15140f9dabefcfdb293c239a558de3acb6120ff4f82be14dcea9bd7397e4e9b6",
+  "runner_sha256": "2c5014032de1fb51583932f0c92af406d923645ad4ce47125b6bbb230a89881b",
+  "cpu_limits": {
+    "api": "0.75",
+    "postgres": "0.5",
+    "redis": "0.25"
+  },
+  "memory_limits": {
+    "api": "896m",
+    "postgres": "1152m",
+    "postgres_tmpfs": "512m",
+    "redis": "128m"
+  },
+  "disk_free_before": 2848808960,
+  "disk_free_after": 2854625280,
+  "stages": [
+    {
+      "seconds": 6.426,
+      "staff": 5000,
+      "stage": "prepared_sources"
+    },
+    {
+      "batches": 26,
+      "completed": 1,
+      "stage": "attendance_batch",
+      "verified_daily_rows": 60
+    },
+    {
+      "batches": 26,
+      "completed": 5,
+      "stage": "attendance_batch",
+      "verified_daily_rows": 860
+    },
+    {
+      "batches": 26,
+      "completed": 10,
+      "stage": "attendance_batch",
+      "verified_daily_rows": 1860
+    },
+    {
+      "batches": 26,
+      "completed": 15,
+      "stage": "attendance_batch",
+      "verified_daily_rows": 2860
+    },
+    {
+      "batches": 26,
+      "completed": 20,
+      "stage": "attendance_batch",
+      "verified_daily_rows": 3860
+    },
+    {
+      "batches": 26,
+      "completed": 25,
+      "stage": "attendance_batch",
+      "verified_daily_rows": 4860
+    },
+    {
+      "batches": 26,
+      "completed": 26,
+      "stage": "attendance_batch",
+      "verified_daily_rows": 5058
+    },
+    {
+      "daily_rows": 5058,
+      "seconds": 33.25,
+      "stage": "prepared_attendance"
+    },
+    {
+      "period": "2026-09",
+      "staff": 5000,
+      "stage": "payroll_started"
+    },
+    {
+      "employee_count": 5000,
+      "seconds": 178.617,
+      "stage": "payroll_completed",
+      "status": 200,
+      "task_id": 1
+    },
+    {
+      "api_detail_rows": 2,
+      "api_pages": [
+        1,
+        25,
+        50
+      ],
+      "api_rows_checked": 300,
+      "daily_attendance_rows": 5058,
+      "database_bytes": 39115799,
+      "detail_items": 10000,
+      "employee_count": 5000,
+      "full_month_employees": 2,
+      "issued_payslips": 0,
+      "one_day_employees": 4998,
+      "payroll_requests": 1,
+      "payroll_seconds": 178.617,
+      "period": "2026-09",
+      "punch_rows": 10084,
+      "readback_seconds": 5.463,
+      "relation_bytes": {
+        "daily_attendance": 1376256,
+        "employee": 1081344,
+        "payroll_detail": 10584064,
+        "payroll_detail_item": 1581056,
+        "punch_record": 3178496,
+        "shift_schedule": 704512
+      },
+      "rows_checked": 5000,
+      "stage": "verified_payroll",
+      "tax_ledgers": 0,
+      "total_net": "710544.00",
+      "total_tax": "56.40",
+      "wal_bytes": 50331648
+    }
+  ],
+  "probes_completed": true,
+  "runner_exit": 0,
+  "temporary_resources_cleaned": true,
+  "private_log_sha256": "0d574be2ef43d2a4f304967bb7fd0ae5481f3ac14264cbcc2cd59af38a4cce70",
+  "checked_at_utc": "2026-12-03T11:43:44.360253+00:00"
+}
