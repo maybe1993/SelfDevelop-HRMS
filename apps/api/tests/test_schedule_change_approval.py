@@ -75,6 +75,20 @@ async def change(contract_directory_reads):
             await db.commit()
 
 
+@pytest_asyncio.fixture
+async def schedule_request_db(change):
+    """使用正常请求会话，并在当前异步测试循环释放连接池。"""
+    from app.core import db
+    from app.main import app
+
+    previous = app.dependency_overrides.pop(db.get_session)
+    try:
+        yield change
+    finally:
+        app.dependency_overrides[db.get_session] = previous
+        await db.dispose_engine()
+
+
 async def read(s):
     result = ok(await s.writer.get(BASE, params={'employee_id':s.eid,'start_date':s.day,'end_date':s.day}))
     [row] = result['items']
@@ -292,14 +306,11 @@ async def test_submitter_history_follows_current_job_after_department_or_role_ch
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["block", "warn"])
-async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote(change, monkeypatch, mode):
-    from app.core.db import get_session
-    from app.main import app
+async def test_hour_limit_checks_proposed_shift_on_submit_and_rechecks_same_task_on_final_vote(schedule_request_db, mode):
     from app.models.schedule_week import ScheduleWeekEvent, ScheduleWeekVersion
     from app.services.schedule_week_rules import monday
 
-    s = change
-    monkeypatch.delitem(app.dependency_overrides, get_session)
+    s = schedule_request_db
     reader, login = await s.login(is_admin=True)
     assert login.status_code == 200
     assert reader.cookies.get('session_id') != s.a.cookies.get('session_id')

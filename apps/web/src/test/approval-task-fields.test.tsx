@@ -63,6 +63,25 @@ it('角色仅能查看时禁改，零及否都算已填写，旧步骤不提交�
   await waitFor(()=>expect(act).toHaveBeenCalledWith(3,{action:'approve',comment:undefined}))
 })
 
+it('调班被工时上限拦截时保留办理窗口，再试成功时显示工时提醒', async () => {
+  const rejected = '排班已超过方案上限。本次修改未保存，请联系考勤管理员核对排班。'
+  const notice = '调班已批准，员工可以查看新班次。工时提醒：本周已排 13.00 小时，超过 12.00 小时的上限。'
+  const act = vi.spyOn(portalApi, 'actTodo')
+    .mockRejectedValueOnce(new Error(rejected))
+    .mockResolvedValueOnce({ message: notice } as never)
+  const saved = vi.fn()
+  render(<App><ApprovalTaskActions item={{ ...item, node_type: 'approval', business_type: 'schedule_change' }} saved={saved} /></App>)
+  fireEvent.click(screen.getByRole('button', { name: /通\s*过/ }))
+  const dialog = await visibleDialog()
+  fireEvent.click(dialog.getByRole('button', { name: /通\s*过/ }))
+  expect(await dialog.findByText(rejected)).toBeVisible()
+  expect(saved).not.toHaveBeenCalled()
+  fireEvent.click(dialog.getByRole('button', { name: /通\s*过/ }))
+  expect(await screen.findByText(notice)).toBeVisible()
+  expect(act).toHaveBeenCalledTimes(2)
+  expect(saved).toHaveBeenCalledTimes(1)
+})
+
 it('旧配置即使把调薪金额标成可编辑，办理人仍只能补充说明', async () => {
   const act=vi.spyOn(portalApi,'actTodo').mockResolvedValue({message:'已记录'} as never)
   const row: TodoItem = {...item,node_type:'approval',business_type:'salary_adjust',

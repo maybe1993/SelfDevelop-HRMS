@@ -5,21 +5,17 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import delete, select
 
-from app.core.db import get_session
-from app.main import app
 from app.models.attendance import AttendancePeriod, AttendanceShift, ShiftSchedule
 from app.models.schedule_period import SchedulePeriodEvent, SchedulePeriodVersion
 from app.models.schedule_week import ScheduleWeekEvent, ScheduleWeekVersion
 from app.services.schedule_week_rules import monday
-from tests.test_schedule_change_approval import accounts, change, contract_directory_reads, ok
+from tests.test_schedule_change_approval import accounts, change, contract_directory_reads, ok, schedule_request_db
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('kind', ['weekly', 'period'])
-async def test_rejected_assignments_leave_batches_and_shift_unchanged(change, monkeypatch, kind):
-    s = change
-    # 保留真实登录 Cookie，后续请求用应用默认依赖分别建立、提交或回滚事务。
-    monkeypatch.delitem(app.dependency_overrides, get_session)
+async def test_rejected_assignments_leave_batches_and_shift_unchanged(schedule_request_db, kind):
+    s = schedule_request_db
     reader, login = await s.login(is_admin=True)
     assert login.status_code == 200
     assert reader.cookies.get('session_id') != s.writer.cookies.get('session_id')
@@ -46,7 +42,7 @@ async def test_rejected_assignments_leave_batches_and_shift_unchanged(change, mo
     }), 201)['id']
     s.shift_ids.append(rest)
 
-    async def rows():
+    async def schedule_rows():
         async with s.factory() as db:
             saved = (await db.scalars(select(ShiftSchedule).where(ShiftSchedule.employee_id == s.eid,
                 ShiftSchedule.work_date.between(start, end)).order_by(ShiftSchedule.work_date))).all()
@@ -80,20 +76,20 @@ async def test_rejected_assignments_leave_batches_and_shift_unchanged(change, mo
             'action': 'enabled', 'expected_event_id': 0, 'reason': '隔离启用工时上限',
         }))
         ok(await s.writer.post(f'{schedule}/assign', json={'items': [item(start, sid)]}))
-        before = await rows()
+        before = await schedule_rows()
         assert len(before) == 1 and before[0][1:4] == (start, sid, 'manual')
         rejected(await s.writer.post(f'{schedule}/assign', json={
             'items': [item(end, sid), item(start + timedelta(days=1), rest)],
         }))
-        assert await rows() == before
+        assert await schedule_rows() == before
         rejected(await s.writer.post(f'{schedule}/cycle', json={
             'employee_ids': [s.eid], 'anchor_date': str(end), 'end_date': str(end), 'pattern': [sid],
         }))
-        assert await rows() == before
+        assert await schedule_rows() == before
         rejected(await s.writer.put(f'/api/v1/attendance/shifts/{sid}', json={
             **shift, 'break_end_minute': None, 'break_start_minute': None,
         }))
-        assert await rows() == before
+        assert await schedule_rows() == before
         async with s.factory() as db:
             saved_shift = await db.get(AttendanceShift, sid)
             assert (saved_shift.break_start_minute, saved_shift.break_end_minute) == (720, 780)
