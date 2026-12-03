@@ -1,0 +1,1 @@
+{"status": "PASS", "initial_new_permission": 0, "after_upgrade_new_permission": 1, "implicit_role_grants": 0, "downgrade_with_grant_blocked": true, "grant_preserved": true, "test_grant_removed_before_empty_downgrade": true, "after_empty_downgrade_new_permission": 0, "after_reupgrade_new_permission": 1}

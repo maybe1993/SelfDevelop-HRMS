@@ -1,0 +1,132 @@
+{
+  "scope": "ISOLATED_18091_COMBINED_ROSTER_CONTRACT_ORIGINALS",
+  "candidate_revision": "5a0e40cb6678fc461285fd9e362919f6af0bde65",
+  "date": "2026-12-03",
+  "server_tests": {
+    "api": {
+      "status": "PASS",
+      "scope": "CONTRACT_ORIGINALS_AND_ROSTER_EXPORT",
+      "candidate": "demo-originals-5a0e40cb-api-r1",
+      "image": "sha256:e27de08e1175947b4e1ce512bbba8b3177b94e89a3031a32dc3e540d5fce52be",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        15,
+        15
+      ],
+      "files": [
+        "test_contract_attachments.py",
+        "test_contract_staff_options.py",
+        "test_roster_export.py"
+      ],
+      "empty_database_upgrade_0082_to_0083_and_back_then_head": true,
+      "source_files": 954,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true,
+      "not_full_regression": true,
+      "source_revision": "5a0e40cb6678fc461285fd9e362919f6af0bde65",
+      "log_sha256": "ad52c74c09822b3edc5493f20d2c9b8df7100695b5feb97979a386784cd29117"
+    },
+    "web": {
+      "status": "PASS",
+      "scope": "CONTRACT_ORIGINALS_AND_ROSTER_EXPORT",
+      "candidate": "demo-originals-5a0e40cb-web-r1",
+      "completed_files": {
+        "src/test/roster-export-pagination.test.tsx": 8,
+        "src/test/contract-history.test.tsx": 8,
+        "src/test/contract-attachments.test.tsx": 1
+      },
+      "total_tests": 17,
+      "builder_image": "sha256:d8d40161b888c9180118f71ae44c93fc49c37adb4986e37ad378885d46e80726",
+      "runtime_image": "sha256:4464f0c90ad89a36112a828787c78d47d4e348bbd2a1bd21e7e47104130d3e5c",
+      "assets": {
+        "assets/antd-UYcZp-nm.js": "24ed79b439bec0b5a633c0fb924f906ab851311f11032f1eefd9200fccbebbcf",
+        "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+        "assets/index-CiWA8NxX.js": "c2e2ffea8624daa6a9446c2d8955c678bca6d1f68d0f3e1e91e8f8d350f85274",
+        "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+        "index.html": "722b87b7ff01fbdd5d5e97f16572e2cdbb2ab1526c10ce962301897f5fa9a1c9"
+      },
+      "source_files": 954,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false,
+      "not_full_regression": true
+    }
+  },
+  "first_backup": {
+    "status": "NEEDS-FIX",
+    "copy_upgrade_passed": true,
+    "independent_original_revision_restore_passed": true,
+    "changed_source_tables": [
+      "app_user"
+    ]
+  },
+  "new_backup": {
+    "status": "PASS",
+    "original_tables": 137,
+    "original_rows": 1661,
+    "copy_upgrade_passed": true,
+    "independent_restore_on_source_revision_verified": true,
+    "source_rows_fields_and_running_containers_unchanged": true,
+    "temporary_resources_cleaned": true,
+    "source_revision": "0082_missing_punch_reminder_scan",
+    "target_revision": "0083_contract_attachments"
+  },
+  "active_check": {
+    "status": "PASS",
+    "database_and_cache_ready": true,
+    "candidate_database_revision": "0083_contract_attachments",
+    "entry_artifacts_compared": 5,
+    "all_entry_files_match_tested_image": true,
+    "old_database_api_web_cache_running": true,
+    "old_proxy_pair_retained": true,
+    "formal_8080_identity_and_start_unchanged": true
+  },
+  "preserved": {
+    "status": "PASS",
+    "contract_receipt_read_preserved": true,
+    "both_employee_read_times_preserved": true,
+    "locked_acknowledged_payslip_preserved": true,
+    "late_schedule_read_and_two_training_days_preserved": true
+  },
+  "four_demo_roles": {
+    "status": "PASS",
+    "kind": "SYNTHETIC_SERVER_SAMPLE",
+    "scope": "0083_DEMO_ONLY",
+    "sha256": "d982517360c2b1a7bdd4086b7ff5d08cda43c12e07ab9ed384507585e3685828",
+    "single_upload_or_idempotent_retry": true,
+    "hr_and_employee_bytes_match": true,
+    "outside_employee_denied": true,
+    "hr_without_salary_visibility_denied": true
+  },
+  "roster_live_0082": {
+    "status": "PASS",
+    "kind": "synthetic_scoped_roster",
+    "expected_department_rows": 51,
+    "third_page_rows": 11,
+    "last_employee_no": "RS82-051",
+    "read_only_except_export": true,
+    "unfiltered_excel_rows": 51,
+    "filtered_excel_rows": 2,
+    "hidden_dates_preserved": true,
+    "only_own_department": true
+  },
+  "roster_preserved_0083": {
+    "status": "PASS",
+    "candidate_revision": "5a0e40cb",
+    "isolated_port": 18091,
+    "database_revision": "0083_contract_attachments",
+    "department_contains_51_synthetic_roster_employees": true,
+    "first_last_employee_numbers_unchanged": true,
+    "earlier_roster_server_readback_in_0082": true,
+    "formal_site_untouched": true,
+    "native_browser_checked": false
+  },
+  "combined_full_regression": false,
+  "native_safari_in_this_report": false,
+  "formal_release": false
+}

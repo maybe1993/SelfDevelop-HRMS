@@ -1,0 +1,32 @@
+{
+  "previous_revision": "09917403",
+  "candidate": "94ed92bcacae14c4f0b8613eb7929ed7e45e152f",
+  "previous_route_count": 344,
+  "current_route_count": 349,
+  "previous_routes_retained": 344,
+  "removed": [],
+  "added": [
+    [
+      "GET",
+      "/api/v1/attendance/settings/schedule-change-versions"
+    ],
+    [
+      "GET",
+      "/api/v1/attendance/settings/schedule-change-versions/sources/{source_id}"
+    ],
+    [
+      "POST",
+      "/api/v1/attendance/schedule/change-requests"
+    ],
+    [
+      "POST",
+      "/api/v1/attendance/settings/schedule-change-versions"
+    ],
+    [
+      "POST",
+      "/api/v1/attendance/settings/schedule-change-versions/{version_id}/action"
+    ]
+  ],
+  "previous_route_sha256": "ffd0415b0b2b0668a2005dff5a6f35fbb41e6d821b90892ba7b85661ec0d6d64",
+  "current_route_sha256": "3176ce9a9fb1491464d940db8d650f3bafa2f327b3d747983ee12969ec3613de"
+}

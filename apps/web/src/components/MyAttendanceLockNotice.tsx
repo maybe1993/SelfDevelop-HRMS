@@ -11,6 +11,6 @@ export function MyAttendanceLockNotice({ periods }: {
       <ul style={{ maxHeight: 160, overflowY: 'auto' }}>
         {periods.map(row => <li key={`${row.start_date}/${row.end_date}`}>{row.start_date} 至 {row.end_date}</li>)}
       </ul>
-      <p style={{ marginBottom: 0 }}>如需更改有关排班、打卡或请假、加班、补卡记录，请联系 HR 核对。跨夜记录可能影响相邻日期，能否处理以保存时核对为准。HR 解锁后，请点「刷新」查看最新状态。</p>
+      <p style={{ marginBottom: 0 }}>如需更改有关排班、打卡或请假、加班、补卡记录，请联系考勤管理员核对。跨夜记录可能影响相邻日期。确需修改时，由考勤管理员填写原因并解锁，再点「刷新」查看最新状态。</p>
     </>} />
 }

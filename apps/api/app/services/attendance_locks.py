@@ -15,7 +15,7 @@ async def active(db):
 
 
 async def _reject(db, row, detail=''):
-    message = f'考勤期间「{row.name}」（{row.start_date} 至 {row.end_date}）已锁定，请由 HR 填写原因解锁后再处理。本次整笔未保存'
+    message = f'考勤期间「{row.name}」（{row.start_date} 至 {row.end_date}）已锁定，本次修改未保存。请联系考勤管理员核对。确需修改时，由考勤管理员填写原因并解锁，再重新办理。'
     if detail:
         message = detail + '。' + message
     await db.rollback()
