@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     # --- 安全 ---
     SECRET_KEY: str = Field(..., min_length=32, description="会话签名密钥")
     CSRF_SECRET: str = Field(..., min_length=32)
+    PAYROLL_BANK_KEY: SecretStr | None = Field(default=None, min_length=32, repr=False)
     SESSION_TTL_SECONDS: int = 8 * 3600
     SESSION_ABSOLUTE_TTL: int = 12 * 3600
     COOKIE_SECURE: bool = True

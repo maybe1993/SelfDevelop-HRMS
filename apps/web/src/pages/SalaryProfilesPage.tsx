@@ -1,3 +1,4 @@
+import { BankAccountEditor } from '../components/PayrollBank'
 import { SalaryContractBasis } from '../components/SalaryContractBasis'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, App, Button, Card, DatePicker, Form, InputNumber, Select, Space, Table, Tag } from 'antd'
@@ -94,6 +95,7 @@ function SalaryProfilesContent() {
       <Space wrap><Select aria-label="选择员工" showSearch optionFilterProp="label" placeholder="请选择员工" style={{ minWidth: 260 }} loading={peopleLoading}
         disabled={peopleLoading || busy || preparing} value={employee} onChange={id => { setBasisProfile(undefined); setEmployee(id) }} options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))} />
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setReload(n => n + 1)}>重新读取</Button>
+        {employee && <BankAccountEditor key={employee} employee={employee} />}
         <Button disabled={!employee || loading || busy || preparing} onClick={() => setAnnualOpen(n => !n)}>年度发放计划</Button>
         {visible && <Button disabled={!employee || loading || busy || preparing} onClick={() => setNativeOpen(n => !n)}>查看原工资</Button>}
         {visible && <Button disabled={!employee || loading || busy || preparing} onClick={() => setReviewsOpen(n => !n)}>逐月来源核对</Button>}

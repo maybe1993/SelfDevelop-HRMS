@@ -16,8 +16,8 @@ FIELD_CATALOG = (
     dict(code='employee:view_dates', name='个人日期和工龄',
          contexts={'personnel': '人员资料', 'organization': '基本员工资料', 'payroll': '工资个税任职依据', 'approval': '审批表单'},
          modes=['hidden', 'visible']),
-    dict(code='employee:view_bank', name='审批资料中的银行账号',
-         contexts={'approval': '审批表单'}, modes=['hidden', 'masked', 'visible']),
+    dict(code='employee:view_bank', name='银行收款账号',
+         contexts={'approval': '审批表单', 'payroll': '工资收款资料和代发文件'}, modes=['hidden', 'masked', 'visible']),
     dict(code='employee:view_other_sensitive', name='其他人员填写内容',
          contexts={'personnel': '人员备注、过往单位和人事变动说明'}, modes=['hidden', 'visible']),
     dict(code='flow:view_other_sensitive', name='其他审批填写内容',
@@ -54,6 +54,8 @@ def legacy_policy(permission_codes, *, is_super=False):
     result = {}
     def allow(code, context, mode='visible'):
         result.setdefault(code, {})[context] = mode
+    if is_super:
+        allow('employee:view_bank', 'payroll')
     if is_super or codes & {'employee:read', 'employee:write'}:
         allow('employee:view_contact', 'personnel')
         allow('employee:view_identity', 'personnel', 'masked')

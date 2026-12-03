@@ -248,6 +248,8 @@ app.include_router(contract_attachments_router)
 app.include_router(personnel_attachments_router)
 app.include_router(secondments_router)
 app.include_router(payroll_router)
+from app.api.payroll_bank import router as payroll_bank_router
+app.include_router(payroll_bank_router)
 from app.api.payroll_tax import router as payroll_tax_router
 app.include_router(payroll_tax_router)
 app.include_router(insurance_router)
