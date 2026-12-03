@@ -2,7 +2,7 @@
 from dataclasses import replace
 from uuid import uuid4
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from app.main import app
 from app.api.deps import get_current_principal
 from app.models.approval import FlowInstance
@@ -65,3 +65,25 @@ async def test_page_total_and_rows_require_portal_employee(requests_sample,permi
     assert r.status_code==403,r.text
     assert r.json()['permission']=='portal:access'
     assert await protected_state(s.db)==before
+
+
+@pytest.mark.asyncio
+async def test_nonempty_page_reads_total_and_application_rows_in_one_query(requests_sample):
+    s = requests_sample
+    expected = await seed(s)
+    flow_reads = []
+
+    def observe(connection, cursor, statement, parameters, context, executemany):
+        if "from flow_instance" in " ".join(statement.lower().split()):
+            flow_reads.append(statement)
+
+    engine = s.db.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", observe)
+    try:
+        r = await s.client.get('/api/v1/my/requests/page', params={'page': 2, 'page_size': 50})
+    finally:
+        event.remove(engine, "before_cursor_execute", observe)
+    assert r.status_code == 200, r.text
+    assert r.json()['total'] == len(expected)
+    assert [row['instance_id'] for row in r.json()['items']] == expected[50:100]
+    assert len(flow_reads) == 1
