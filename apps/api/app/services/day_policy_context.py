@@ -25,7 +25,7 @@ async def load(db,ids,start,end,ot_states):
  groups=build_punches_by_employee([from_record(p, device) for p, device in punches])
  holidays={r.holiday_date:r.kind for r in (await db.execute(select(HolidayCalendar).where(HolidayCalendar.holiday_date>=a,HolidayCalendar.holiday_date<=b))).scalars()}
  approval=await approved_load(db,ids,a,b,expanded=True)
- from app.services.overtime_execution import matches
+ from app.services.overtime_execution import matches, uses_approval
  def selection(emp,day):
   return day_policy_rules.choose(active,emp,day)
  async def capable(emp,day):
@@ -35,7 +35,7 @@ async def load(db,ids,start,end,ot_states):
   if shift and shift.shift_kind=='rest' and scene!='holiday':scene='rest'
   kind={'work':'workday','rest':'restday','holiday':'holiday'}[scene]
   ot=[(r,e) for r,e in ot_states if matches(r,emp.id,day) and r.snapshot['rule_type']==kind]
-  return bool(chosen and chosen[1].action=='enabled' and len(ot)==1 and ot[0][1].action=='enabled' and ot[0][0].snapshot['judge_mode']=='approval_n_punch_intersection' and ot[0][0].snapshot['belong_mode']=='start_day')
+  return bool(chosen and chosen[1].action=='enabled' and len(ot)==1 and ot[0][1].action=='enabled' and uses_approval(ot[0][0].snapshot['judge_mode']) and ot[0][0].snapshot['belong_mode']=='start_day')
  result={}
  for emp in employees:
   day=start

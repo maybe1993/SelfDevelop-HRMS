@@ -511,7 +511,7 @@ function OvertimeRulePageContent() {
                     <Row gutter={12}>
                       <Col span={10}>
                         <Form.Item name="judge_mode" label="时长判定方式" rules={[{ required: true }]}
-                          extra="按重合时间或较短时长计算时，须同时有加班单和打卡；仅按打卡计算时，缺卡不计加班。">
+                          extra="仅按审批使用有效加班单。取较短时分别合计审批与打卡时长，两个时段可以不重合。">
                           <Select options={Object.entries(JUDGE_MODE).map(([value, label]) => ({ value, label }))} />
                         </Form.Item>
                       </Col>

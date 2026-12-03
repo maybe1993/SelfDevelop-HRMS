@@ -515,7 +515,7 @@ async def recalculate(
         raise NotFound(f"加班规则无法核对：{exc}。本次未重算")
     execution_blockers = await overtime_execution.blockers(db,[e.id for e in employees],payload.start_date,payload.end_date) if execution_states else {}
     from app.services.overtime_approved_inputs import load as load_overtime_approved_inputs
-    approved_inputs=await load_overtime_approved_inputs(db,[e.id for e in employees],payload.start_date,payload.end_date) if any(r.snapshot['judge_mode']=='approval_n_punch_intersection' for r,e in execution_states) else {}
+    approved_inputs=await load_overtime_approved_inputs(db,employee_ids,payload.start_date,payload.end_date) if any(overtime_execution.uses_approval(r.snapshot['judge_mode']) for r,e in execution_states) else {}
     from app.services.day_policy_context import load as load_ownership
     try:ownership=await load_ownership(db,[e.id for e in employees],payload.start_date,payload.end_date,execution_states) if execution_states else {}
     except (ValueError,TypeError,KeyError):raise NotFound('跨天归属方案无法核对，本次整批未重算，请联系管理员') from None

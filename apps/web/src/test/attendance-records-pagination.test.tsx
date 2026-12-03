@@ -85,6 +85,18 @@ const publicDetail = (record: Partial<RecordDetail['record']> = {}): RecordDetai
  punch_selection_basis:[{side:'punch_out',expected_minute:1080,selected_minute:1080,source:'csv',record_id:1}],
  ...record,
 },punches:[],leaves:[],specials:[] })
+it('加班详情分别显示审批和打卡时段，并列出最后采用的加班分钟',async()=>{
+ vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail({
+  workday_ot_minutes:60,
+  overtime_basis:{ name:'较短时长规则', version:1, raw_minutes:77, effective_minutes:60,
+   basis:'审批与实际打卡分别合计后，按分钟取较短的一项',
+   approval_minutes:120, approval_intervals:[[1200,1320]], punch_minutes:77, punch_intervals:[[1080,1157]] },
+ }))
+ open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))
+ expect(await screen.findByText('120 分钟（20:00 至 22:00）')).toBeInTheDocument()
+ expect(screen.getByText('77 分钟（18:00 至 19:17）')).toBeInTheDocument()
+ expect(screen.getByText(/原始时长77分钟 → 有效60分钟/)).toBeInTheDocument()
+})
 it('公出详情说明采用的方案和重复时间，打卡来源使用中文',async()=>{
  vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail())
  open();await screen.findByTestId('page-data');fireEvent.click(screen.getByText('详情'))

@@ -73,8 +73,8 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
   const dateRules = [{ required: true, message: '请填写日期' }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]
   return <Card title="规则版本核对" style={{ marginTop: 20 }}>
     <Alert type="info" showIcon message="先保存明确的版本，再核对某位员工会选用哪一条。"
-      description="保存仅生成规则存档。另行确认“用于重算”后，指定人员的当天实际出勤或可信审批与完整上下班打卡的重合时段，可按起算、计时单位及单日上限调整加班分钟；跨日审批还须在考勤设置另行启用匹配的开始日归属方案；其他跨日归属、仅审批、取小值等组合仍须核对。空范围不当作全公司；同级范围和日期重叠时拒绝保存。版本保存后不随原设置的编辑或停用改变；日期包含起止当天。" />
-    <Alert style={{ marginTop: 12 }} type="info" message="目前可使用的设置" description="按员工选择范围；选实际打卡且不需审批，或加班单与打卡重合时段且需审批；开始日归属、按排班日历判断类型、按归属日结转。取卡范围设 0。需要审批的规则可设周、月加班上限，0 表示该项不限。暂不启用提前申请天数等其他限制和额外休息。每段加班只能付加班费或转调休，分别使用已启用规则中的加班费倍率或调休比例。仅打卡模式沿用原出勤扣休口径。按正常出勤、请假或加班的应打卡时间分别选卡，只计已批准时段与相应打卡区间重合的部分；工作日剔除排班工作和休息段，重叠合并后按日取整。缺一侧卡计0；跨日需在考勤设置另行明确启用匹配的开始日归属方案，并提供明确归属的跨日卡及相邻排班；未匹配或来源不可靠时整批暂停。休息日、节假日按审批与打卡重合时段，不扣工作日排班段。" />
+      description="保存后选择“用于重算”，再重算指定员工的日报。日期含起止当天，版本保留当时的设置。请按员工选择范围，跨夜加班还须在考勤设置启用对应的开始日归属方案。" />
+    <Alert style={{ marginTop: 12 }} type="info" message="目前可使用的设置" description="仅按打卡须关闭审批。仅按审批、与打卡取较短、按重合时段均须开启审批。取较短时分别合计当天的批准时段和有效打卡时段，两个时段可以不重合。仅按审批和取较短会先剔除排班中的工作和休息时段、合并重复，再按当天规则起算、取整和封顶。周月上限按原始时段合并去重。版本使用开始日归属和排班日历，取卡范围设 0，提前申请和额外扣休等设置暂仅供核对。跨夜须能核对相邻排班及所用的打卡来源。" />
     {error ? <ErrorState error={error} onRetry={load} /> : <>
       <Form form={form} layout="inline" initialValues={{ effective_from: dayjs().format('YYYY-MM-DD'), effective_to: dayjs().endOf('year').format('YYYY-MM-DD') }} style={{ marginTop: 16 }}>
         <Form.Item name="source_id" label="原规则" rules={[{ required: true, message: '请选择原规则' }]}>
