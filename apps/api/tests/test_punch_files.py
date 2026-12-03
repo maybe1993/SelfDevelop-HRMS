@@ -71,7 +71,7 @@ async def stored(s):
 @pytest.mark.asyncio
 async def test_resume_one_file_and_recover_original_receipt(workplace):
     s = workplace
-    payload = meta(s, 1002)
+    payload = meta(s, 1004)
     ok(await s.hr.post(ROOT, json=payload))
     first = {'rows': [record(s, n) for n in range(1000)]}
     assert ok(await s.hr.put(s.url + '/chunks/1', json=first))['received_chunks'] == [1]
@@ -83,14 +83,18 @@ async def test_resume_one_file_and_recover_original_receipt(workplace):
     duplicate = dict(row_number=1005, record=first['rows'][0]['record'])
     invalid = record(s, 1006)
     invalid['record']['punch_minute'] = '需要核对'
-    ok(await s.hr.put(s.url+'/chunks/2', json={'rows':[duplicate, invalid]}))
+    blank = record(s, 1007)
+    blank['record']['employee_no'] = ' '
+    oversized_time = record(s, 1008)
+    oversized_time['record']['punch_minute'] = 2**31
+    ok(await s.hr.put(s.url+'/chunks/2', json={'rows':[duplicate, invalid, blank, oversized_time]}))
     preview = ok(await s.hr.post(s.url+'/precheck'))
     assert preview['state'] == 'ready'
     assert preview['report']['success_rows'] == 1000 and preview['report']['duplicate_rows'] == 1
     assert preview['report']['errors'][0]['row_number'] == 1008
     assert await stored(s) == (0, 0)
     committed = ok(await s.hr.post(s.url+'/confirm'))
-    assert committed['state'] == 'completed' and committed['report']['failed_rows'] == 1
+    assert committed['state'] == 'completed' and committed['report']['failed_rows'] == 3
     assert committed['report']['errors'] == preview['report']['errors']
     assert ok(await s.hr.post(s.url+'/confirm')) == ok(await s.hr.get(s.url)) == committed
     assert await stored(s) == (1000, 1)
