@@ -23,10 +23,11 @@ from app.models.system import Employee, Role, User, UserRole
 from tests.payroll_tax_fixtures import seed_tax_configuration
 
 
-PERIOD = '2026-09'
-START = date(2026, 9, 1)
-END = date(2026, 9, 30)
-DAYS = [(START + timedelta(days=index)) for index in range(30)]
+COMPLETE_CALENDAR = os.environ.get('PAYROLL_SCALE_SAMPLE') == 'calendar'
+PERIOD = '2026-07' if COMPLETE_CALENDAR else '2026-09'
+START = date.fromisoformat(PERIOD + '-01')
+END = date.fromisoformat(PERIOD + ('-31' if COMPLETE_CALENDAR else '-30'))
+DAYS = [START + timedelta(days=index) for index in range((END - START).days + 1)]
 FULL_MONTH_EMPLOYEES = 2
 PREP_BATCH = 200
 MONEY_FIELDS = ('gross_pay', 'si_employee', 'hf_employee', 'tax', 'net_pay')
@@ -46,6 +47,10 @@ def validated(response, step, expected=200):
         progress('http_failure', step=step, status=response.status_code, code=body.get('code'))
         pytest.fail(f'{step}: {response.status_code} {str(body.get("message", ""))[:320]}')
     return response.json()
+
+
+def works_full_month(index):
+    return COMPLETE_CALENDAR or index < FULL_MONTH_EMPLOYEES
 
 
 async def authenticate(client, username, password):
@@ -85,7 +90,7 @@ async def seed(factory, count):
         for offset in range(0, count, PREP_BATCH):
             rows = []
             for index in range(offset, min(offset + PREP_BATCH, count)):
-                hired = START if index < FULL_MONTH_EMPLOYEES else END
+                hired = START if works_full_month(index) else END
                 rows.append(dict(employee_no=f'UAT-SCALE-{index:05d}', name='合成演示员工', status='active',
                                  hire_date=datetime(hired.year, hired.month, hired.day, tzinfo=timezone.utc)))
             inserted = (await db.execute(insert(Employee).returning(Employee.id, Employee.employee_no), rows)).all()
@@ -98,7 +103,7 @@ async def seed(factory, count):
 
             schedules, punches = [], []
             for employee_id, number in inserted:
-                for day in DAYS if by_employee[employee_id] < FULL_MONTH_EMPLOYEES else (END,):
+                for day in DAYS if works_full_month(by_employee[employee_id]) else (END,):
                     working = day.weekday() < 5
                     schedules.append(dict(employee_id=employee_id, work_date=day, shift_id=work.id if working else rest.id))
                     if working:
@@ -114,10 +119,10 @@ async def seed(factory, count):
 
 
 async def prepare_attendance(client, indices):
-    full_ids = [employee_id for employee_id, index in indices.items() if index < FULL_MONTH_EMPLOYEES]
-    sparse_ids = [employee_id for employee_id, index in indices.items() if index >= FULL_MONTH_EMPLOYEES]
-    batches = [(full_ids, START), *((sparse_ids[offset:offset + PREP_BATCH], END)
-                                    for offset in range(0, len(sparse_ids), PREP_BATCH))]
+    full_ids = [employee_id for employee_id, index in indices.items() if works_full_month(index)]
+    sparse_ids = [employee_id for employee_id, index in indices.items() if not works_full_month(index)]
+    batches = [(group[offset:offset + PREP_BATCH], first) for group, first in [(full_ids, START), (sparse_ids, END)]
+               for offset in range(0, len(group), PREP_BATCH)]
     total = 0
     for index, (employee_ids, first) in enumerate(batches, 1):
         response = await client.post('/api/v1/attendance/calculate', json={
@@ -132,7 +137,7 @@ async def prepare_attendance(client, indices):
 
 
 def expected_money(index):
-    return FULL_MONTH if index < FULL_MONTH_EMPLOYEES else LAST_DAY
+    return FULL_MONTH if works_full_month(index) else LAST_DAY
 
 
 async def read_back(factory, reader, task_id, indices, daily_count):
@@ -182,7 +187,15 @@ async def read_back(factory, reader, task_id, indices, daily_count):
             index = indices[employee_id]
             assert period == PERIOD and status == 'draft'
             assert tuple(values[:-1]) == expected_money(index)
-            assert values[-1] == (30 if index < FULL_MONTH_EMPLOYEES else 1)
+            assert values[-1] == (len(DAYS) if works_full_month(index) else 1)
+        items = (await db.execute(select(PayrollDetail.employee_id, PayrollDetailItem.item_code, PayrollDetailItem.amount)
+            .join(PayrollDetailItem, PayrollDetailItem.detail_id == PayrollDetail.id)
+            .where(PayrollDetail.task_id == task_id))).all()
+        assert {(employee_id, code) for employee_id, code, _ in items} == {
+            (employee_id, code) for employee_id in indices for code in ('BASE', 'SIHF')}
+        for employee_id, code, amount in items:
+            expected = expected_money(indices[employee_id])
+            assert amount == (expected[0] if code == 'BASE' else expected[1] + expected[2])
         expected_tax = sum(expected_money(index)[3] for index in indices.values())
         expected_net = sum(expected_money(index)[4] for index in indices.values())
         assert (task.total_tax, task.total_net) == (expected_tax, expected_net)
@@ -229,6 +242,8 @@ async def test_one_complete_monthly_payroll_request():
         metrics = await read_back(factory, reader, result['task_id'], indices, daily_count)
     assert Decimal(result['total_tax']) == Decimal(metrics['total_tax'])
     assert Decimal(result['total_net']) == Decimal(metrics['total_net'])
+    full_month = sum(works_full_month(index) for index in indices.values())
     progress('verified_payroll', **metrics, employee_count=count, period=PERIOD, payroll_requests=1,
-             full_month_employees=FULL_MONTH_EMPLOYEES, one_day_employees=count - FULL_MONTH_EMPLOYEES,
+             full_month_employees=full_month, one_day_employees=count - full_month, calendar_days=len(DAYS),
+             payroll_under_300_seconds=elapsed < 300,
              payroll_seconds=round(elapsed, 3), readback_seconds=round(perf_counter() - read_start, 3))
