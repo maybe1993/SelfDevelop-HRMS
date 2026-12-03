@@ -13,6 +13,7 @@ export interface ScheduleItem {
   shift_code: string | null
   shift_name: string | null
   source: string
+  schedule_change_approval_required?: boolean
 }
 
 export interface ShiftOption {
@@ -61,6 +62,10 @@ export const scheduleApi = {
   },
   assign: (items: { employee_id: number; work_date: string; shift_id: number }[]) =>
     api.post<{ count: number; message: string }>('/v1/attendance/schedule/assign', { items }),
+  requestChange: (body: {
+    employee_id: number; work_date: string; expected_shift_id: number
+    new_shift_id: number; reason: string; request_id: string
+  }) => api.post<{ instance_id: number; status: string; message: string }>('/v1/attendance/schedule/change-requests', body),
   cycle: (body: {
     employee_ids: number[]
     anchor_date: string
