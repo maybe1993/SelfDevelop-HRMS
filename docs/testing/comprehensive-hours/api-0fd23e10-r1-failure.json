@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "COMPREHENSIVE_HOURS_PREVIEW_AND_SETTLEMENT",
+  "candidate": "comprehensive-hours-0fd23e10-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_comprehensive_hours_preview.py::test_salary_item_adopts_confirmed_minutes_only_once"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "72",
+      "passed"
+    ]
+  ],
+  "log_sha256": "32bb6f200beb9c526764eac0d79a0b737b054b7b55fd0c85accb189844c99301"
+}

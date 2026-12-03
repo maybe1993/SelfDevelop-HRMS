@@ -63,7 +63,7 @@ def includes_employee(rule, employee):
 def _result(start=None, end=None):
     return dict(start_date=start, end_date=end, status='needs_review', standard_minutes=None,
                 actual_minutes=None, difference_minutes=None, paid_overtime_minutes=None,
-                comp_overtime_minutes=None, remaining_excess_minutes=None, issues=[])
+                comp_overtime_minutes=None, remaining_excess_minutes=None, unassigned_overtime_minutes=None, issues=[])
 
 
 def _fixed_standard(rule, period_days, employment_days):
@@ -162,9 +162,11 @@ async def _compensations(db, rows, result):
     credited_total = 0
     paid_total = 0 if locked is not None else None
     sources = []
+    unassigned = 0
     for row in rows:
         recorded = _recorded_overtime(row)
         choices = None
+        paid_minutes = 0
         view = views.get(row.id, {})
         credited = view.get('effective_minutes', 0) if view.get('pay_mode') == 'compensatory' else 0
         if view.get('state') == 'review':
@@ -182,19 +184,23 @@ async def _compensations(db, rows, result):
                 paid_total = None
                 result['issues'].append(f'{row.work_date}的锁定工资缺少可核对的加班日来源或存在重复，请联系薪资专员。')
             elif paid:
-                paid_total += paid[0][2]
+                paid_minutes = paid[0][2]
+                paid_total += paid_minutes
                 if paid[0][2] > recorded or credited or row.closing_result or row.public_result or row.exempt_result:
                     result['issues'].append(f'{row.work_date}的已补偿时段需要与当前出勤核对，暂不能确认剩余超出量。')
         if credited and (row.closing_result or row.public_result or row.exempt_result):
             result['issues'].append(f'{row.work_date}的已转调休时段需要与处理后的出勤核对。')
+        unassigned += max(0, recorded - credited - paid_minutes)
         sources.append((row.id, row.work_date.isoformat(), row.basis_event_id, row.input_signature,
                         _daily_minutes(row), recorded, credited, sorted(choices or ())))
     result['paid_overtime_minutes'] = paid_total
     result['comp_overtime_minutes'] = credited_total
+    if paid_total is not None and credited_total is not None:
+        result['unassigned_overtime_minutes'] = unassigned
     return sources
 
 
-async def preview(db, rule, employee, month):
+async def preview(db, rule, employee, month, *, internal=False):
     result = _result()
     try:
         start, end = period_window(month, rule.effective_month, rule.cycle_months)
@@ -242,4 +248,6 @@ async def preview(db, rule, employee, month):
             result['standard_minutes'], result['actual_minutes'], result['paid_overtime_minutes'],
             result['comp_overtime_minutes'], sources])
         result['status'] = 'ready'
+        if internal:
+            result['_sources'] = sources
     return result
