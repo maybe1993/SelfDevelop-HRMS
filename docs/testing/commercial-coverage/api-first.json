@@ -1,0 +1,22 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "COMMERCIAL_COVERAGE",
+  "candidate": "commercial-cover-6dbf0667-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_supplemental_coverage.py::test_record_query_and_retry_preserve_employee_scope_and_contributions"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "1",
+      "failed"
+    ],
+    [
+      "26",
+      "passed"
+    ]
+  ],
+  "log_sha256": "1f2a84c5a92236bfe2fe115ef27707d0366d3bc5fae4caa6de092289aa396d86"
+}
