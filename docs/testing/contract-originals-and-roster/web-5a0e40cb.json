@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "CONTRACT_ORIGINALS_AND_ROSTER_EXPORT",
+  "candidate": "demo-originals-5a0e40cb-web-r1",
+  "completed_files": {
+    "src/test/roster-export-pagination.test.tsx": 8,
+    "src/test/contract-history.test.tsx": 8,
+    "src/test/contract-attachments.test.tsx": 1
+  },
+  "total_tests": 17,
+  "builder_image": "sha256:d8d40161b888c9180118f71ae44c93fc49c37adb4986e37ad378885d46e80726",
+  "runtime_image": "sha256:4464f0c90ad89a36112a828787c78d47d4e348bbd2a1bd21e7e47104130d3e5c",
+  "assets": {
+    "assets/antd-UYcZp-nm.js": "24ed79b439bec0b5a633c0fb924f906ab851311f11032f1eefd9200fccbebbcf",
+    "assets/index-Bktki3qB.css": "4c5609d15ef5969861ebedb570f25700aa348d47dd8bae9e4911cd1c088b0721",
+    "assets/index-CiWA8NxX.js": "c2e2ffea8624daa6a9446c2d8955c678bca6d1f68d0f3e1e91e8f8d350f85274",
+    "assets/react-CUbahAl8.js": "c19dcea6cc69018099161975643e88954cf2fe1811e86447ad87975164c2f1a5",
+    "index.html": "722b87b7ff01fbdd5d5e97f16572e2cdbb2ab1526c10ce962301897f5fa9a1c9"
+  },
+  "source_files": 954,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
