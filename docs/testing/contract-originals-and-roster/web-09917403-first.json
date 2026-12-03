@@ -1,0 +1,14 @@
+{
+  "status": "NEEDS_REVIEW",
+  "revision": "09917403",
+  "files": 276,
+  "counts": {
+    "src/test/roster-export-pagination.test.tsx": 8,
+    "src/test/contract-history.test.tsx": 8,
+    "src/test/contract-attachments.test.tsx": 1
+  },
+  "exit": 1,
+  "assets_equal": true,
+  "image": "sha256:9ccb6ec2187f96349e2d92bfffd7cddef98d6aeb47d30f88ca8d0fcf82e48fcb",
+  "web": "sha256:e12fa71f7c9cf7075b8702e81136224af266b718c33061e1d44984e0e9bd61d3"
+}

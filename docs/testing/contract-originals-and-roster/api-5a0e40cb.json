@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "CONTRACT_ORIGINALS_AND_ROSTER_EXPORT",
+  "candidate": "demo-originals-5a0e40cb-api-r1",
+  "image": "sha256:e27de08e1175947b4e1ce512bbba8b3177b94e89a3031a32dc3e540d5fce52be",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    15,
+    15
+  ],
+  "files": [
+    "test_contract_attachments.py",
+    "test_contract_staff_options.py",
+    "test_roster_export.py"
+  ],
+  "empty_database_upgrade_0082_to_0083_and_back_then_head": true,
+  "source_files": 954,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "5a0e40cb6678fc461285fd9e362919f6af0bde65",
+  "log_sha256": "ad52c74c09822b3edc5493f20d2c9b8df7100695b5feb97979a386784cd29117"
+}
