@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text,
+    BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, JSON, Numeric, String, Text, UniqueConstraint, func, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -65,6 +65,8 @@ class TrainingPlan(Base, TimestampMixin):
         String(16), nullable=False, default="draft", server_default="draft"
     )
     # W14 反馈⑩：考试允许次数（0=不限）
+    passing_score: Mapped[int] = mapped_column(Integer, nullable=False, default=60, server_default="60")
+    show_question_results: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     max_exam_attempts: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1",
         comment="允许考试次数，0=不限",
@@ -112,8 +114,19 @@ class TrainingExamAttempt(Base, TimestampMixin):
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     total_questions: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     correct_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    passing_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    question_results: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TrainingExamRetry(Base):
+    __tablename__ = "training_exam_retry"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("training_exam_attempt.id", ondelete="RESTRICT"), unique=True)
+    actor_id: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class PlanExamPaper(Base, TimestampMixin):
