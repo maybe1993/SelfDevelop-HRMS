@@ -155,15 +155,24 @@ def details_by_code(result):
 async def test_two_departments_review_own_draft_dates_then_employee_receives_one_statement(borrowed_payroll):
     s = borrowed_payroll
     ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
-    home = await role_login(s, ['attendance:read', 'payroll:read'], PAY_VISIBLE)
+    home = await role_login(s, ['attendance:read', 'payroll:read', 'payroll:calculate', 'payroll:issue_payslip'], PAY_VISIBLE)
     november = {'department_id': s.home_id, 'period': '2026-11'}
     days = ok(await home.get(f'{ATTENDANCE}/{s.loan}/days', params=november))['items']
     assert len(days) == 28 and days[-1]['work_date'] == '2026-11-28'
     first_november = ok(await home.get(f'{PAYROLL}/{s.loan}/details', params=november))
     assert first_november['status'] == 'draft' and first_november['review_pending']
     assert details_by_code(first_november) == {'BASE': Decimal('5714.29')}
+    assert [row['id'] for row in ok(await home.get(f'{HR}/departments'))['items']] == [s.home_id]
+    assert [row['id'] for row in ok(await home.get(f'{PAYROLL}/{s.loan}/tasks', params=november))['items']] == [s.tasks['2026-11']]
     assert (await home.get(f'{PAYROLL}/{s.loan}/details', params={**november, 'department_id': s.host_id})).status_code == 404
     assert (await home.get(f"{REVIEW}/{s.details['2026-11']}")).status_code == 404
+    assert (await home.get(f"/api/v1/payroll/details/{s.details['2026-11']}")).status_code == 404
+    assert (await home.get(f"/api/v1/payroll/tasks/{s.tasks['2026-11']}/details")).status_code == 404
+    assert ok(await home.get('/api/v1/payroll/tasks', params={'period': '2026-11'})) == []
+    assert (await home.get('/api/v1/attendance/payroll-month-review', params={
+        'employee_id': s.employee_id, 'pay_month': '2026-11'})).status_code == 404
+    assert (await home.post('/api/v1/payroll/calculate', json={'period': '2026-11', 'scheme_id': s.scheme_id,
+        'employee_ids': [s.employee_id]})).status_code == 404
 
     ok(await patch_user(s.a, s.uid, {'employee_id': s.cd_people[1]}))
     host = await role_login(s, ['attendance:read', 'payroll:read'], PAY_VISIBLE)
@@ -197,6 +206,8 @@ async def test_two_departments_review_own_draft_dates_then_employee_receives_one
     assert ok(await s.a.post(f'/api/v1/payroll/details/{detail_id}/payslip'), 201)['payslip_id'] == first['payslip_id']
     assert (await s.a.post(f'{HR}/{s.loan}/cancel', json={'reason': '已锁后尝试变更'})).status_code == 409
     ok(await patch_user(s.a, s.uid, {'employee_id': s.employee_id}))
+    specialist_scope = await role_login(s, ['payroll:read', 'payroll:issue_payslip'], PAY_VISIBLE)
+    assert (await specialist_scope.post(f'/api/v1/payroll/details/{detail_id}/payslip')).status_code == 404
     employee = await role_login(s, ['portal:access'], {})
     [payslip] = ok(await employee.get('/api/v1/payroll/my/payslips'))
     assert payslip['period'] == '2026-11' and payslip['detail_id'] == detail_id
