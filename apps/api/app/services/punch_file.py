@@ -1,8 +1,9 @@
 """每次只读取一段，同一事务内核对整份文件并保存一个导入批次。"""
 import json
 from collections import Counter, defaultdict
+from itertools import islice
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, select, text, update
 from app.api.attendance import DEFAULT_MAPPING, _recheck_browser_import
 from app.api.auth import ApiError
 from app.api.deps import NotFound
@@ -29,6 +30,33 @@ async def scope_check(db, access, ids, unknown):
     ids = list(ids)
     for offset in range(0, len(ids), CHUNK_SIZE):
         await access.require_ids(db, ids[offset:offset + CHUNK_SIZE], '员工不存在或无权查看本次资料')
+
+
+async def existing_records(db, source, ext_ids):
+    # 每个编号只按来源和编号的唯一索引查一次。即使已有大量同来源记录，也不用逐段扫整批。
+    query = text("""
+        SELECT found.* FROM unnest(CAST(:ids AS text[])) AS wanted(external_id)
+        CROSS JOIN LATERAL (
+            SELECT p.external_id, p.employee_id, p.work_date, p.punch_minute, p.punch_type, p.manually_corrected
+            FROM punch_record AS p
+            WHERE p.source_system = :source AND p.external_id = wanted.external_id
+            LIMIT 1
+        ) AS found
+    """)
+    rows = await db.execute(query, {'ids': list(ext_ids), 'source': source})
+    return {row.external_id: row for row in rows}
+
+
+async def write_records(db, batch_id, source, candidates):
+    entries = iter(candidates.items())
+    while group := list(islice(entries, CHUNK_SIZE)):
+        rows = []
+        for ext, values in group:
+            employee, day, minute, kind = values
+            rows.append(dict(employee_id=employee, work_date=day, punch_minute=minute, punch_type=kind,
+                             source_system=source, external_id=ext, import_batch_id=batch_id,
+                             content_hash=canonical_hash([str(v) for v in values])))
+        await db.execute(insert(PunchRecord), rows)
 
 
 async def process_file(request, db, principal, file, *, save):
@@ -64,10 +92,8 @@ async def process_file(request, db, principal, file, *, save):
         report = build_precheck_report(records, DEFAULT_MAPPING, known)
         invalid = {e.row_number for e in report.errors}
         ext_ids = {str(r.get('external_id', '')).strip() for r in records}
-        existing = {p.external_id: p for p in (await db.scalars(select(PunchRecord).where(
-            PunchRecord.source_system == file.source_system, PunchRecord.external_id.in_(ext_ids)))).all()}
+        existing = await existing_records(db, file.source_system, ext_ids)
         current_ids = {p.employee_id for p in existing.values()}
-        new_rows = []
         for index, row in enumerate(records, 1):
             employee = employees.get(str(row.get('employee_no', '')).strip())
             if employee is None:
@@ -111,10 +137,6 @@ async def process_file(request, db, principal, file, *, save):
             inserted += 1
             if employee in locked_employees:
                 days_to_check[day].add(employee)
-            if save:
-                new_rows.append(dict(employee_id=employee, work_date=day, punch_minute=minute, punch_type=kind,
-                                     source_system=file.source_system, external_id=ext, import_batch_id=batch.id,
-                                     content_hash=canonical_hash([str(v) for v in values])))
         await scope_check(db, access, current_ids, unknown)
         referenced.update(current_ids)
         failed += len(invalid)
@@ -122,8 +144,6 @@ async def process_file(request, db, principal, file, *, save):
             detail = err.to_dict()
             detail['row_number'] = rows[err.row_number - 1]['row_number']
             errors.append(detail)
-        if new_rows:
-            await db.execute(insert(PunchRecord), new_rows)
     for day, ids in days_to_check.items():
         await attendance_locks.protect(db, ids, day, day, neighbors=True)
     status = ('failed' if failed == file.total_rows else 'partial' if failed
@@ -131,6 +151,7 @@ async def process_file(request, db, principal, file, *, save):
     result = dict(total_rows=file.total_rows, success_rows=inserted, duplicate_rows=duplicate, failed_rows=failed,
                   status=status, errors=errors, error_summary=dict(Counter(err['code'] for err in errors)))
     if save:
+        await write_records(db, batch.id, file.source_system, used)
         result['batch_no'] = batch.batch_no
         batch.total_rows, batch.success_rows = file.total_rows, inserted
         batch.duplicate_rows, batch.failed_rows = duplicate, failed
