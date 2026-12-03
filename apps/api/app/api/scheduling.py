@@ -222,6 +222,7 @@ async def _create_or_replace_shift(
     else:
         row = AttendanceShift(code=payload.code, name=payload.name)
 
+    previous_limits = None
     if replace_id is not None:
         from app.services.attendance_locks import protect_shift
         await protect_shift(db, replace_id)
@@ -229,6 +230,8 @@ async def _create_or_replace_shift(
         check_hours = affects_attendance(row, payload)
         if check_hours:
             await check_edit_window(db, replace_id)
+            from app.services.shift_schedule_warnings import shift_limit_rows
+            previous_limits = await shift_limit_rows(db, replace_id)
     row.name = payload.name
     row.start_minute = payload.start_minute
     row.end_minute = payload.end_minute
@@ -255,7 +258,7 @@ async def _create_or_replace_shift(
         await check_calendar(db, replace_id)
         if check_hours:
             from app.services.shift_schedule_warnings import enforce_shift_limits
-            await enforce_shift_limits(db, replace_id)
+            await enforce_shift_limits(db, replace_id, before=previous_limits)
     await _recheck_shift_write(request, db, principal)
     warning_check = None
     if replace_id is not None:

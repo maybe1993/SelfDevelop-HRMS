@@ -63,6 +63,8 @@ async def save_assignments(db, items, *, approval_instance=None):
     await check(db, {(it.employee_id, it.work_date): it.shift_id for it in items})
     from app.services.schedule_calendar import check as check_calendar
     await check_calendar(db, seen)
+    from app.services.schedule_hours_limit import check_proposed
+    warnings = await check_proposed(db, seen)
 
     for it in items:
         if (it.employee_id, it.work_date) in unchanged:
@@ -76,8 +78,4 @@ async def save_assignments(db, items, *, approval_instance=None):
                   "source": source, "updated_at": func.now()},
         )
         await db.execute(stmt)
-    from app.services.schedule_week import saved_warnings
-    warnings=await saved_warnings(db,[(i.employee_id,i.work_date) for i in items])
-    from app.services.schedule_period import saved_warnings as period_saved_warnings
-    period_warnings=await period_saved_warnings(db,[(i.employee_id,i.work_date) for i in items])
-    return warnings, period_warnings
+    return warnings

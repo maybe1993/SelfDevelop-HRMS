@@ -53,9 +53,8 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
     from app.services.attendance_locks import protect
     await protect(db, [payload.employee_id], payload.work_date, payload.work_date, neighbors=True)
     proposed = {(payload.employee_id, payload.work_date): payload.new_shift_id}
-    from app.services import schedule_week, schedule_period
-    warnings = await schedule_week.saved_warnings(db, proposed, proposed=proposed)
-    warnings += await schedule_period.saved_warnings(db, proposed, proposed=proposed)
+    from app.services.schedule_hours_limit import check_proposed, warning_text
+    weekly_warnings, period_warnings = await check_proposed(db, proposed)
     template = await db.scalar(select(FlowTemplateVersion).join(FlowTemplate,
         FlowTemplate.current_version_id == FlowTemplateVersion.id).where(FlowTemplate.business_type == 'schedule_change',
         FlowTemplate.status == 'published', FlowTemplateVersion.published.is_(True)))
@@ -87,6 +86,5 @@ async def submit(payload: ScheduleChangeIn, request: Request, db: DbSession, pri
     await _recheck_schedule_access(request, db, principal, [target.id])
     await db.commit()
     message = '已提交调班申请。批准前，员工仍按原班次出勤。'
-    from app.services.schedule_hours_limit import warning_text
-    message += warning_text(warnings)
+    message += warning_text(weekly_warnings + period_warnings)
     return {'instance_id':inst.id, 'status':inst.status, 'message':message}
