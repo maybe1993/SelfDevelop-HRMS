@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "COMMERCIAL_COVERAGE",
+  "candidate": "commercial-cover-659a2b49-api-r2",
+  "image": "sha256:b116ff54230bc5f48bc3be106792780ddf7995f4a115ffa93bea0c09944138cc",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    27,
+    27
+  ],
+  "files": [
+    "test_supplemental_coverage.py",
+    "test_insurance_monthly_admin.py",
+    "test_training_learning.py",
+    "test_insurance_payroll_months.py"
+  ],
+  "empty_database_upgrade_0092_to_0093_and_back_then_head": true,
+  "source_files": 1028,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "659a2b49c6c45254f60b95f9aacbfe11027ff5d9",
+  "log_sha256": "40bff8b7de979c9f2067e10c64fbe735ededbf8347c6ff85bddaac3ec63d27b8"
+}
