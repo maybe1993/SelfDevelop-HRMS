@@ -46,6 +46,13 @@ export default function TrainingPage({ user }: { user?: CurrentUser | null }) {
   return <RoleAccessProvider user={user} permission="training:write" read="training:read"><TrainingContent /></RoleAccessProvider>
 }
 
+const courseCategories = [
+  { value: 'general', label: '通用' },
+  { value: 'safety', label: '安全' },
+  { value: 'skill', label: '技能' },
+  { value: 'compliance', label: '合规' },
+]
+
 function TrainingContent() {
   const isCurrentPage = useCurrentPage()
   const access = useRoleAccess()
@@ -554,7 +561,8 @@ function TrainingContent() {
   const courseColumns: ColumnsType<TrainingCourse> = [
     { title: '编码', dataIndex: 'code', width: 100 },
     { title: '名称', dataIndex: 'name', width: 180 },
-    { title: '分类', dataIndex: 'category', width: 100 },
+    { title: '分类', dataIndex: 'category', width: 100,
+      render: (value: string) => courseCategories.find(item => item.value === value)?.label ?? (value || '未填写') },
     { title: '课时', dataIndex: 'duration_hours', width: 70 },
     { title: '讲师', key: 'lecturer', width: 110,
       render: (_, c) => c.lecturer ?? <Text type="secondary">-</Text> },
@@ -971,12 +979,7 @@ function TrainingContent() {
           </Space>
           <Form.Item name="category" label="分类" initialValue="general">
             <Select
-              options={[
-                { value: 'general', label: '通用' },
-                { value: 'safety', label: '安全' },
-                { value: 'skill', label: '技能' },
-                { value: 'compliance', label: '合规' },
-              ]}
+              options={courseCategories}
             />
           </Form.Item>
           <Form.Item name="duration_hours" label="课时（小时）" initialValue={1}>
