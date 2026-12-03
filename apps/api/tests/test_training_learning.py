@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 
 from app.models.system import Employee
 from app.models.training import (
-    ExamPaper, ExamQuestion, PlanExamPaper, TrainingCourse, TrainingEnrollment, TrainingExamAttempt, TrainingPlan,
+    ExamPaper, ExamQuestion, PlanExamPaper, TrainingCourse, TrainingEnrollment, TrainingExamAttempt, TrainingPlan, TrainingPlanCourse,
 )
 from app.models.training_learning import (
     TrainingCertificate, TrainingCheckIn, TrainingCourseResource, TrainingLearningAssignment, TrainingLearningRecord,
@@ -332,3 +332,31 @@ async def test_course_file_lifecycle_and_employee_access(learning):
         stored = (await db.execute(select(TrainingCourseResource.file_content, TrainingCourseResource.withdrawn_at)
             .where(TrainingCourseResource.id == item['id']))).one()
         assert stored.file_content == original and stored.withdrawn_at is not None
+
+
+@pytest.mark.asyncio
+async def test_file_entitlement_follows_all_courses_in_enrolled_plan(learning):
+    s = learning
+    async with s.factory() as db:
+        course = TrainingCourse(code='F'+uuid4().hex[:14], name='另一个培训课程', status='published')
+        db.add(course)
+        await db.commit()
+        other = course.id
+    try:
+        path = f'/api/v1/training/courses/{other}/learning-resources/files'
+        item = ok(await s.manager.post(path, data={'title': '补充资料'}, files={'file': ('extra.txt', b'extra')}))
+        assert (await s.learner.get(item['url'])).status_code == 404
+        assert item not in ok(await s.learner.get(s.own))['materials']
+        async with s.factory() as db:
+            db.add(TrainingPlanCourse(plan_id=s.plan, course_id=other))
+            await db.commit()
+        assert item in ok(await s.learner.get(s.own))['materials']
+        assert (await s.learner.get(item['url'])).content == b'extra'
+        async with s.factory() as db:
+            await db.execute(delete(TrainingPlanCourse).where(TrainingPlanCourse.course_id == other))
+            await db.commit()
+        assert (await s.learner.get(item['url'])).status_code == 404
+    finally:
+        async with s.factory() as db:
+            await db.execute(delete(TrainingCourse).where(TrainingCourse.id == other))
+            await db.commit()
