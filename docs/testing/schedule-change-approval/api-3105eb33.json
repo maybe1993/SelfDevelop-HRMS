@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "SCHEDULE_CHANGE_APPROVAL",
+  "candidate": "schedule-change-3105eb33-api-r1",
+  "image": "sha256:961bc37e27aa1984d9e072419a49d61cfc20925e086f8b299f2b4523c1e49d33",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    62,
+    62
+  ],
+  "files": [
+    "test_schedule_change_approval.py",
+    "test_schedule_overlap.py",
+    "test_schedule_edit_window.py",
+    "test_schedule_calendar.py",
+    "test_shift_schedule_warnings.py"
+  ],
+  "empty_database_upgrade_0083_to_0084_and_back_then_head": true,
+  "source_files": 679,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "3105eb33962b89430a9da467f8bb369b49c1e675",
+  "log_sha256": "ed195c5d9a754a28bd16baf69c5c95b33d6b7e6c9f320d2bae6282702785d0d5"
+}
