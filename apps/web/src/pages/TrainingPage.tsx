@@ -11,7 +11,7 @@ import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAcces
  * - 生成试卷展示 seed——同 seed 可复现同卷，申诉追溯有依据
  * - 报名/出勤/成绩一行内完成，HR 不用跳页
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert, App, Card, DatePicker, Form, Input, InputNumber, Radio, Segmented, Select, Space, Table, Tag, Typography,
 } from 'antd'
@@ -80,6 +80,11 @@ function TrainingContent() {
   const [editingPlan, setEditingPlan] = useState<TrainingPlan | null>(null)
   const [editingQuestion, setEditingQuestion] = useState<ExamQuestionItem | null>(null)
   const [enrollPlanId, setEnrollPlanId] = useState<number | null>(null)
+  const historyRequest = useRef(0)
+  const [examPerson, setExamPerson] = useState<TrainingEnrollment | null>(null)
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof trainingApi.examHistory>> | null>(null)
+  const [retryReason, setRetryReason] = useState('')
+  const [granting, setGranting] = useState(false)
   const [enrollments, setEnrollments] = useState<TrainingEnrollment[]>([])
   const [employees, setEmployees] = useState<StaffOption[]>([])
   const [courseForm] = Form.useForm()
@@ -184,6 +189,7 @@ function TrainingContent() {
           training_date: dateVal ? dateVal.format('YYYY-MM-DD') : undefined,
           location: values.location ? String(values.location) : undefined,
           capacity: values.capacity ? Number(values.capacity) : undefined,
+          passing_score: Number(values.passing_score ?? 60), show_question_results: values.show_question_results === true,
           max_exam_attempts: values.max_exam_attempts !== undefined ? Number(values.max_exam_attempts) : undefined,
           approval_required: values.approval_required === true,
         })
@@ -199,6 +205,7 @@ function TrainingContent() {
           training_date: dateVal ? dateVal.format('YYYY-MM-DD') : String(values.training_date),
           location: values.location ? String(values.location) : undefined,
           capacity: values.capacity ? Number(values.capacity) : 50,
+          passing_score: Number(values.passing_score ?? 60), show_question_results: values.show_question_results === true,
           max_exam_attempts: Number(values.max_exam_attempts ?? 1),
           approval_required: values.approval_required === true,
         })
@@ -337,6 +344,7 @@ function TrainingContent() {
       course_id: p.course_id, title: p.title,
       training_date: dayjs(p.training_date), location: p.location ?? undefined,
       capacity: p.capacity,
+      passing_score: p.passing_score ?? 60, show_question_results: p.show_question_results === true,
       max_exam_attempts: p.max_exam_attempts ?? 1,
       approval_required: p.approval_required === true,
     })
@@ -620,6 +628,32 @@ function TrainingContent() {
     },
   ]
 
+  async function openHistory(person: TrainingEnrollment) {
+    const id = ++historyRequest.current
+    setExamPerson(person); setHistory(null); setRetryReason('')
+    try {
+      const result = await trainingApi.examHistory(person.enrollment_id)
+      if (isCurrentPage() && id === historyRequest.current) setHistory(result)
+    } catch (e) {
+      if (isCurrentPage() && id === historyRequest.current) {
+        setExamPerson(null)
+        toast.error(e instanceof Error ? e.message : '未能读取考试记录，请重试。')
+      }
+    }
+  }
+
+  async function grantRetry() {
+    if (!examPerson || !history?.attempts[0] || !retryReason.trim() || granting || !access.can()) return
+    const id = historyRequest.current
+    setGranting(true)
+    try {
+      const result = await trainingApi.addExamRetry(examPerson.enrollment_id, history.attempts[0].attempt_id, retryReason.trim())
+      if (isCurrentPage() && id === historyRequest.current) { toast.success(result.message); await openHistory(examPerson) }
+    } catch (e) {
+      if (isCurrentPage() && id === historyRequest.current) toast.error(e instanceof Error ? e.message : '未能登记，请重新查看考试记录。')
+    } finally { if (isCurrentPage()) setGranting(false) }
+  }
+
   const enrollColumns: ColumnsType<TrainingEnrollment> = [
     { title: '工号', dataIndex: 'employee_no', width: 90 },
     { title: '姓名', dataIndex: 'employee_name', width: 100 },
@@ -629,6 +663,7 @@ function TrainingContent() {
       title: '操作', width: 220,
       render: (_, e) => (
         <Space size={4}>
+          <RoleButton permission="training:read" size="small" onClick={() => void openHistory(e)}>考试记录</RoleButton>
           <RoleButton size="small" onClick={() => recordResult(e.enrollment_id, 'attended')}>出勤</RoleButton>
           <RoleButton size="small" type="primary" onClick={() => recordResult(e.enrollment_id, 'completed')}>完成+成绩</RoleButton>
           <RoleButton size="small" danger onClick={() => recordResult(e.enrollment_id, 'absent')}>缺勤</RoleButton>
@@ -999,6 +1034,9 @@ function TrainingContent() {
             <Form.Item name="capacity" label="名额" initialValue={50}>
               <InputNumber min={1} max={1000} style={{ width: 100 }} />
             </Form.Item>
+            <Form.Item name="passing_score" label="及格线（满分 100 分）" initialValue={60} rules={[{ required: true, message: '请填写及格线' }]}>
+              <InputNumber min={0} max={100} precision={0} />
+            </Form.Item>
             {/* W14 反馈⑩：允许考试次数 */}
             <Form.Item
               name="max_exam_attempts"
@@ -1010,6 +1048,9 @@ function TrainingContent() {
               <InputNumber min={0} max={100} style={{ width: 90 }} />
             </Form.Item>
           </Space>
+          <Form.Item name="show_question_results" label="员工交卷后可查看" initialValue={false}>
+            <Radio.Group options={[{value: false, label: '总分和通过结果'}, {value: true, label: '总分、通过结果和每题对错'}]} />
+          </Form.Item>
         </Form>
       </RoleModal>
 
@@ -1232,6 +1273,20 @@ function TrainingContent() {
         </Form>
       </RoleModal>
 
+      <RoleModal permission="training:read" title={examPerson?.employee_name + '的考试记录'} open={!!examPerson}
+        onCancel={() => { historyRequest.current++; setExamPerson(null) }} footer={null}>
+        {!history ? '正在读取考试记录…' : <>
+          {history.attempts.length === 0 ? <p>还没有交卷记录。</p> : history.attempts.map(item =>
+            <p key={item.attempt_id}>{new Date(item.submitted_at).toLocaleString('zh-CN')} · {item.score} 分 ·
+              {item.passed == null ? '当时未记录及格线' : item.passed ? '已通过' : '未通过'}</p>)}
+          <p>剩余考试次数：{history.attempts_left ?? '不限'}</p>
+          {access.can() && !history.exam_passed && history.attempts_left === 0 && history.attempts[0]?.passed === false && <>
+            <Input.TextArea aria-label="增加补考机会的原因" placeholder="填写增加补考机会的原因" value={retryReason}
+              maxLength={300} onChange={e => setRetryReason(e.target.value)} />
+            <RoleButton loading={granting} disabled={!retryReason.trim()} onClick={() => void grantRetry()}>增加一次补考机会</RoleButton>
+          </>}
+        </>}
+      </RoleModal>
       {/* 报名管理 */}
       <RoleModal permission="training:read"
         title="报名与培训记录"

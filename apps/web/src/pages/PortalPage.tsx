@@ -221,10 +221,10 @@ function PortalContent() {
   const [exam, setExam] = useState<Awaited<ReturnType<typeof portalApi.getMyExam>> | null>(null)
   const [examOpen, setExamOpen] = useState(false)
   const [examAnswers, setExamAnswers] = useState<Record<string, string | string[]>>({})
-  const [examResult, setExamResult] = useState<{ score: number; correct: number; total: number } | null>(null)
+  const [examResult, setExamResult] = useState<import('../api/training').TrainingExamResult | null>(null)
   const [examLoading, setExamLoading] = useState(false)
   // W14 反馈⑩：已报名计划的考试状态预取（次数用完/无试卷 → 按钮置灰）
-  const [examState, setExamState] = useState<Record<number, 'ok' | 'exhausted' | 'no_paper'>>({})
+  const [examState, setExamState] = useState<Record<number, 'ok' | 'exhausted' | 'passed' | 'no_paper'>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
@@ -294,10 +294,7 @@ function PortalContent() {
     await Promise.all(planIds.map(async (pid) => {
       try {
         const d = await portalApi.getMyExam(pid)
-        if (d.max_exam_attempts != null && d.max_exam_attempts > 0
-          && d.attempts_left != null && d.attempts_left <= 0) {
-          setExamState((prev) => ({ ...prev, [pid]: 'exhausted' }))
-        }
+        setExamState(prev => ({ ...prev, [pid]: d.exam_passed ? 'passed' : d.attempts_left === 0 ? 'exhausted' : 'ok' }))
       } catch {
         // 404 = 没有配置试卷
         setExamState((prev) => ({ ...prev, [pid]: 'no_paper' }))
@@ -431,7 +428,7 @@ function PortalContent() {
       const data = await portalApi.getMyExam(planId)
       setExam(data)
       setExamAnswers({})
-      setExamResult(null)
+      setExamResult(data.last_attempt)
       setExamOpen(true)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '加载考试失败')
@@ -441,7 +438,7 @@ function PortalContent() {
   }
 
   const submitExam = async () => {
-    if (!exam) return
+    if (!exam || exam.exam_passed || exam.attempts_left === 0 || busy) return
     setBusy(true)
     try {
       // W15 反馈④：多选数组归一为排序字母串（后端按字符串比对，如 "AB"）
@@ -452,7 +449,10 @@ function PortalContent() {
       const res = await portalApi.submitMyExam(exam.plan_id, {
         answers: normalized,
       })
-      setExamResult({ score: res.score, correct: res.correct_count, total: res.total_questions })
+      setExamResult(res)
+      setExam({ ...exam, exam_passed: res.passed === true, last_attempt: res,
+        attempts_used: (exam.attempts_used ?? 0) + 1,
+        attempts_left: exam.attempts_left == null ? null : Math.max(0, exam.attempts_left - 1) })
       toast.success(res.message)
       await load()
     } catch (e) {
@@ -938,10 +938,10 @@ function PortalContent() {
                                 type="primary"
                                 ghost
                                 loading={examLoading}
-                                disabled={examState[c.plan_id] === 'exhausted' || examState[c.plan_id] === 'no_paper'}
+                                disabled={examState[c.plan_id] === 'no_paper'}
                                 onClick={() => void startExam(c.plan_id)}
                               >
-                                {examState[c.plan_id] === 'exhausted' ? '次数已用完'
+                                {['exhausted', 'passed'].includes(examState[c.plan_id]) ? '查看成绩'
                                   : examState[c.plan_id] === 'no_paper' ? '暂无试卷' : '开始考试'}
                               </Button>
                             </Tooltip>
@@ -1302,14 +1302,17 @@ function PortalContent() {
         onCancel={() => setExamOpen(false)}
         footer={
           examResult ? (
-            <Button type="primary" onClick={() => setExamOpen(false)}>完成</Button>
+            <Space>
+              {!exam?.exam_passed && exam?.attempts_left !== 0 && <Button onClick={() => { setExamResult(null); setExamAnswers({}) }}>参加补考</Button>}
+              <Button type="primary" onClick={() => setExamOpen(false)}>完成</Button>
+            </Space>
           ) : (
             <Space>
               <Button onClick={() => setExamOpen(false)}>取消</Button>
               <Button
                 type="primary"
                 loading={busy}
-                disabled={Object.keys(examAnswers).length === 0}
+                disabled={!exam || exam.exam_passed || exam.attempts_left === 0 || Object.keys(examAnswers).length === 0}
                 onClick={() => void submitExam()}
               >
                 交卷
@@ -1323,9 +1326,9 @@ function PortalContent() {
         {exam && (
           <>
             <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-              试卷「{exam.paper_title}」· 共 {exam.question_count} 题 · 交卷后自动判分
+              试卷「{exam.paper_title}」· 共 {exam.question_count} 题 · 及格线 {exam.passing_score} 分
               {exam.max_exam_attempts != null && exam.max_exam_attempts > 0 && (
-                <> · 允许考 {exam.max_exam_attempts} 次
+                <> · 共可考 {exam.max_exam_attempts + (exam.extra_attempts ?? 0)} 次
                   {exam.attempts_left != null && (
                     <Text type={exam.attempts_left > 0 ? undefined : 'danger'}>
                       （已用 {exam.attempts_used ?? 0} 次，剩 {exam.attempts_left} 次）
@@ -1341,13 +1344,15 @@ function PortalContent() {
                   value={examResult.score}
                   suffix="分"
                   valueStyle={{
-                    color: examResult.score >= 60 ? '#389e0d' : '#cf1322',
+                    color: examResult.passed == null ? undefined : examResult.passed ? '#389e0d' : '#cf1322',
                     fontSize: 40,
                   }}
                 />
                 <Text type="secondary">
-                  答对 {examResult.correct}/{examResult.total} 题，成绩已同步到「我的培训记录」。
+                  {examResult.passed == null ? '历史成绩，当时未记录及格线。' : `及格线 ${examResult.passing_score} 分，${examResult.passed ? '已通过。' : '未通过。'}`}
                 </Text>
+                {examResult.question_results?.map((result, index) =>
+                  <div key={result.question_id}>第 {index + 1} 题 · {result.correct ? '答对' : '答错'}</div>)}
               </div>
             ) : (
               exam.questions.map((q, qi) => {

@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.spyOn(portalApi, 'selfEnroll').mockResolvedValue({ enrollment_id: 19, message: '已报名' })
   vi.spyOn(portalApi, 'createRequest').mockResolvedValue({ instance_id: 28, status: 'pending', message: '已提交申请并预留名额' })
   vi.spyOn(portalApi, 'getMyExam').mockResolvedValue({ plan_id: 18, plan_title: '合成审批培训', paper_id: 9, paper_title: '合成考试',
-    question_count: 0, questions: [], last_attempt: null, max_exam_attempts: 1, attempts_left: 1 })
+    question_count: 0, questions: [], passing_score: 60, extra_attempts: 0, exam_passed: false, last_attempt: null, max_exam_attempts: 1, attempts_left: 1 })
   vi.spyOn(trainingApi, 'listCourses').mockResolvedValue([{ id: 7, code: 'SAMPLE', name: '合成课程', category: 'general', duration_hours: '2', status: 'published', description: null }])
   vi.spyOn(trainingApi, 'listQuestions').mockResolvedValue([])
   vi.spyOn(trainingApi, 'listPapers').mockResolvedValue([])
@@ -110,6 +110,21 @@ it('不需要审批的计划保留员工直接报名', async () => {
   await portal(); fireEvent.click(screen.getByRole('button', { name: '立即报名' }))
   await waitFor(() => expect(portalApi.selfEnroll).toHaveBeenCalledWith(18))
   expect(portalApi.createRequest).not.toHaveBeenCalled()
+})
+
+it('已通过的员工可回看成绩和每题对错，不能再次交卷', async () => {
+  vi.mocked(portalApi.trainingCatalog).mockResolvedValue([item({ enrolled_by_me: true })])
+  vi.mocked(portalApi.getMyExam).mockResolvedValue({ plan_id: 18, plan_title: '合成审批培训', paper_id: 9, paper_title: '合成考试',
+    question_count: 1, questions: [], passing_score: 80, extra_attempts: 1, exam_passed: true,
+    max_exam_attempts: 2, attempts_left: 1, last_attempt: { attempt_id: 30, score: 100, passed: true,
+      passing_score: 80, correct_count: 1, total_questions: 1, submitted_at: '2026-12-03T08:00:00Z',
+      question_results: [{ question_id: 7, correct: true }] } })
+  await portal()
+  fireEvent.click(await screen.findByRole('button', { name: '查看成绩' }))
+  const dialog = await screen.findByRole('dialog', { name: '考试：合成审批培训' })
+  expect(within(dialog).getByText('第 1 题 · 答对')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: '参加补考' })).not.toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: '交卷' })).not.toBeInTheDocument()
 })
 
 it('审批通过正式报名后保留考试入口', async () => {

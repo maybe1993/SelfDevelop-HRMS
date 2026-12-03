@@ -288,11 +288,10 @@ export const portalApi = {
       max_exam_attempts?: number
       attempts_used?: number | null
       attempts_left?: number | null
-      last_attempt: {
-        score: number
-        correct_count: number
-        submitted_at: string | null
-      } | null
+      passing_score: number
+      exam_passed: boolean
+      extra_attempts: number
+      last_attempt: import('./training').TrainingExamResult | null
     }>(`/v1/my/training/catalog/${planId}/exam`),
 
   /** 交卷（后端判分） */
@@ -300,13 +299,7 @@ export const portalApi = {
     planId: number,
     body: { answers: Record<string, string>; duration_seconds?: number },
   ) =>
-    api.post<{
-      attempt_id: number
-      score: number
-      correct_count: number
-      total_questions: number
-      message: string
-    }>(`/v1/my/training/catalog/${planId}/exam/submit`, body),
+    api.post<import('./training').TrainingExamResult & { message: string }>(`/v1/my/training/catalog/${planId}/exam/submit`, body),
 }
 
 export const REQUEST_TYPE_LABEL: Record<string, string> = {

@@ -47,9 +47,22 @@ export interface TrainingPlanList {
   /** W13 反馈⑫：挂接的考试试卷 */
   exam_paper_id?: number | null
   /** W14 反馈⑩：允许考试次数（0=不限） */
+  passing_score?: number
+  show_question_results?: boolean
   max_exam_attempts?: number
   /** W14：挂接试卷明细 */
   exam_paper?: { paper_id: number; paper_title: string; question_count: number } | null
+}
+
+export interface TrainingExamResult {
+  attempt_id: number
+  score: number
+  correct_count: number
+  total_questions: number
+  passed: boolean | null
+  passing_score: number | null
+  question_results: { question_id: number; correct: boolean }[] | null
+  submitted_at: string
 }
 
 export interface TrainingEnrollment {
@@ -131,7 +144,9 @@ export const trainingApi = {
     training_date: string
     location?: string
     capacity?: number
-    max_exam_attempts?: number
+    passing_score?: number
+  show_question_results?: boolean
+  max_exam_attempts?: number
     approval_required: boolean
   }) => api.post<{ plan_id: number; message: string }>('/v1/training/plans', body),
   /** W11：修改培训计划 */
@@ -142,7 +157,9 @@ export const trainingApi = {
       training_date?: string
       location?: string
       capacity?: number
-      max_exam_attempts?: number
+      passing_score?: number
+  show_question_results?: boolean
+  max_exam_attempts?: number
       approval_required: boolean
     },
   ) => api.put<{ plan_id: number; message: string }>(`/v1/training/plans/${planId}`, body),
@@ -159,6 +176,10 @@ export const trainingApi = {
     ),
   listEnrollments: (planId: number) =>
     api.get<TrainingEnrollment[]>(`/v1/training/plans/${planId}/enrollments`),
+  examHistory: (id: number) => api.get<{ attempts: TrainingExamResult[]; exam_passed: boolean; attempts_left: number | null }>(
+    `/v1/training/enrollments/${id}/exam-history`),
+  addExamRetry: (id: number, attempt_id: number, reason: string) => api.post<{ message: string }>(
+    `/v1/training/enrollments/${id}/exam-retry`, { attempt_id, reason }),
   recordResult: (enrollmentId: number, status: string, score?: number) => {
     const qs = score !== undefined ? `&score=${score}` : ''
     return api.post<{ message: string }>(
