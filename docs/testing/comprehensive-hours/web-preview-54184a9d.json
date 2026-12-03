@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "revision": "54184a9d7560766423954439c6f784b6f96432e4",
+  "source_tree": "fab188e7eeacc2b6baa6d14ce3f7e478d4d98ebd",
+  "source_archive_sha256": "20108e0e249a797b932d2e50c32fb97208bb36f73ab2e166fee0c9225af880b2",
+  "before_and_after_files": 280,
+  "builder_image": "sha256:34fe19a715ab28f6f0cfe2530732235d6b64da2a0c3065ea96931a721866d836",
+  "dependency_lock_sha256": "967522956bb859eeb07a1f4e58910dd0d30a25fd8b8f449633fca2103bf8afd4",
+  "build_passed": true,
+  "tests": [
+    "src/test/comprehensive-hours-preview.test.tsx",
+    "src/test/settings-write-permission.test.tsx",
+    "src/test/schedule-calendar.test.tsx",
+    "src/test/shift-import-permission.test.tsx"
+  ],
+  "passed": {
+    "src/test/shift-import-permission.test.tsx": 26,
+    "src/test/settings-write-permission.test.tsx": 30,
+    "src/test/schedule-calendar.test.tsx": 6,
+    "src/test/comprehensive-hours-preview.test.tsx": 2
+  },
+  "exit": 0,
+  "log_sha256": "d13599eb570420e8dc4b6714bfd1c3a38e8b1227809658a55d032d5487344564",
+  "failures": []
+}
