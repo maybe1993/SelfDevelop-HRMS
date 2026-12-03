@@ -198,16 +198,9 @@ async def my_attendance_summary(
     emp = await _require_employee(db, principal)
     start, end = _attendance_month(period)
 
-    rows = (await db.execute(
-        select(DailyAttendance).where(
-            DailyAttendance.employee_id == emp.id,
-            DailyAttendance.work_date >= start,
-            DailyAttendance.work_date <= end,
-        ).order_by(DailyAttendance.work_date)
-    )).scalars().all()
-
     from app.services.attendance_freshness import status
-    _,pending = await status(db, [emp.id], start, end)
+    rows,pending = await status(db, [emp.id], start, end)
+    rows = sorted(rows, key=lambda row: row.work_date)
     from app.services.exempt_attendance_result import display,payload as exempt_payload
     from app.services.payroll_overtime_compensation import verified_compensation_views
     compensation_views = await verified_compensation_views(db, rows)

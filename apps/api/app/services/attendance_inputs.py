@@ -22,6 +22,39 @@ def digest(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,default=str,ensure_ascii=False).encode()).hexdigest()
 
 
+async def _attendance_contexts(db,ids,start,end):
+    from app.services.outing_execution import context as outing_context, POLICY
+    try:public_context=await outing_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        public_context={(eid,start+timedelta(days=i)):{'error':'外出计时方案无法核对','token':digest([POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    from app.services.trip_execution import context as trip_context, POLICY as TRIP_POLICY
+    try:trips=await trip_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        trips={(eid,start+timedelta(days=i)):{'error':'出差计时方案无法核对','token':digest([TRIP_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    from app.services.exempt_execution import context as exempt_context,POLICY as EXEMPT_POLICY
+    try:exempts=await exempt_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        exempts={(eid,start+timedelta(days=i)):{'error':'豁免考勤方案无法核对','token':digest([EXEMPT_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    from app.services.public_attendance_execution import context as combined_context,POLICY as PUBLIC_POLICY
+    try:combined=await combined_context(db,ids,start,end)
+    except (ValueError,TypeError,KeyError,AttributeError) as exc:
+        combined={(eid,start+timedelta(days=i)):{'error':'公出出勤方案无法核对','token':digest([PUBLIC_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    return public_context,trips,exempts,combined
+
+
+async def active_keys(db, ids, start, end):
+    """已知旧日报待核对时，仍查齐无日报但存在考勤来源的日期。"""
+    ids=sorted(set(ids))
+    schedules=select(ShiftSchedule.employee_id,ShiftSchedule.work_date).where(
+        ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date.between(start,end))
+    punches=select(PunchRecord.employee_id,PunchRecord.work_date).where(
+        PunchRecord.employee_id.in_(ids),PunchRecord.work_date.between(start,end),PunchRecord.effective())
+    current={(employee_id,day) for employee_id,day in (await db.execute(schedules.union(punches))).all()}
+    for context in await _attendance_contexts(db,ids,start,end):
+        current.update(context)
+    return current
+
+
 async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False, with_trip=False, with_exempt=False, with_public=False):
     from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
@@ -29,7 +62,7 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
         ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=start,ShiftSchedule.work_date<=end
     ).execution_options(populate_existing=True))).scalars().all()
     shifts=(await db.execute(select(AttendanceShift).where(AttendanceShift.id.in_(
-        {s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all()
+        {s.shift_id for s in schedules})).execution_options(populate_existing=True))).scalars().all() if schedules else []
     shift_map={s.id:shift_inputs(s) for s in shifts}
     schedule_map={(s.employee_id,s.work_date):s.shift_id for s in schedules}
     holidays=dict((await db.execute(select(HolidayCalendar.holiday_date,HolidayCalendar.kind).where(
@@ -55,25 +88,14 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
     overtime_tokens=await tokens(db,ids,start,end)
     from app.services.day_assignment_context import tokens as assignment_tokens
     assignments=await assignment_tokens(db,ids,start,end)
-    from app.services.outing_execution import context as outing_context, POLICY
-    try:public_context=await outing_context(db,ids,start,end)
-    except (ValueError,TypeError,KeyError,AttributeError) as exc:
-        public_context={(eid,start+timedelta(days=i)):{'error':'外出计时方案无法核对','token':digest([POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
+    public_context,trips,exempts,combined=await _attendance_contexts(db,ids,start,end)
+    from app.services.outing_execution import POLICY
+    from app.services.trip_execution import POLICY as TRIP_POLICY
+    from app.services.exempt_execution import POLICY as EXEMPT_POLICY
+    from app.services.public_attendance_execution import POLICY as PUBLIC_POLICY
     public_tokens={key:[POLICY,value['token']] for key,value in public_context.items()}
-    from app.services.trip_execution import context as trip_context, POLICY as TRIP_POLICY
-    try:trips=await trip_context(db,ids,start,end)
-    except (ValueError,TypeError,KeyError,AttributeError) as exc:
-        trips={(eid,start+timedelta(days=i)):{'error':'出差计时方案无法核对','token':digest([TRIP_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
     trip_tokens={key:[TRIP_POLICY,value['token']] for key,value in trips.items()}
-    from app.services.exempt_execution import context as exempt_context,POLICY as EXEMPT_POLICY
-    try:exempts=await exempt_context(db,ids,start,end)
-    except (ValueError,TypeError,KeyError,AttributeError) as exc:
-        exempts={(eid,start+timedelta(days=i)):{'error':'豁免考勤方案无法核对','token':digest([EXEMPT_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
     exempt_tokens={key:[EXEMPT_POLICY,value['token']] for key,value in exempts.items()}
-    from app.services.public_attendance_execution import context as combined_context,POLICY as PUBLIC_POLICY
-    try:combined=await combined_context(db,ids,start,end)
-    except (ValueError,TypeError,KeyError,AttributeError) as exc:
-        combined={(eid,start+timedelta(days=i)):{'error':'公出出勤方案无法核对','token':digest([PUBLIC_POLICY,str(exc)])} for eid in ids for i in range((end-start).days+1)}
     combined_tokens={key:[PUBLIC_POLICY,value['token']] for key,value in combined.items()}
     active=set(schedule_map)|set(punch_map)|set(public_tokens)|set(trip_tokens)|set(exempt_tokens)|set(combined_tokens)
     out={}

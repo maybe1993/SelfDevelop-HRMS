@@ -173,3 +173,25 @@ async def test_month_report_cannot_omit_employee_with_schedule_but_no_daily(basi
     r=await s.client.post('/api/v1/attendance/monthly-report/generate?period=2026-10',json={})
     assert r.status_code==409,r.text
     assert not (await s.db.execute(select(AttendanceMonthSummary))).scalars().all()
+
+
+@pytest.mark.asyncio
+async def test_legacy_daily_keeps_pending_days_from_schedule_only_without_rehashing(basis, monkeypatch):
+    from app.services import attendance_inputs
+    from app.services.attendance_freshness import status
+
+    s = basis
+    start, end = date(2026, 10, 23), date(2026, 10, 24)
+    await s.db.execute(delete(DailyAttendance).where(
+        DailyAttendance.employee_id == s.eid, DailyAttendance.work_date.between(start, end)))
+    s.db.add(DailyAttendance(employee_id=s.eid, work_date=start, actual_minutes=480))
+    await s.db.commit()
+
+    async def no_hash(*args, **kwargs):
+        pytest.fail('旧日报缺计算依据，仍应读取有效来源日期，不需重新生成日报摘要')
+
+    monkeypatch.setattr(attendance_inputs, 'signatures', no_hash)
+    rows, pending = await status(s.db, [s.eid], start, end)
+    assert [row.work_date for row in rows] == [start]
+    assert pending[(s.eid, start)] == '旧考勤尚未核对计算依据，请重新计算'
+    assert pending[(s.eid, end)] == '已有排班或打卡，该日期尚无考勤结果，请重新计算'
