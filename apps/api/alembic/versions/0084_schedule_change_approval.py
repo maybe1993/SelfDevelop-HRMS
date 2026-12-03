@@ -37,6 +37,11 @@ def upgrade():
     op.create_index('ix_schedule_change_request_employee_id','schedule_change_request',['employee_id'])
 
 
+    op.get_bind().execute(sa.text(
+        "INSERT INTO permission (code,name,module) VALUES (:code,:name,'attendance') ON CONFLICT (code) DO NOTHING"
+    ), {'code':'attendance:schedule_approval_manage', 'name':'管理排班审批方案'})
+
+
 def downgrade():
     connection = op.get_bind()
     for table in ('schedule_change_request', 'schedule_change_event', 'schedule_change_version'):

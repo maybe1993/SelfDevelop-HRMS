@@ -12,6 +12,7 @@ from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.schedule_change import ScheduleChangeEvent, ScheduleChangeRequest, ScheduleChangeVersion
 from tests.test_contract_directory_read_real_role import accounts, contract_directory_reads
 from tests.test_insurance_piecework_visibility import role_login
+from tests.rbac_client import patch_role, patch_user
 
 BASE = '/api/v1/attendance/schedule'
 VERSIONS = '/api/v1/attendance/settings/schedule-change-versions'
@@ -30,7 +31,7 @@ async def change(contract_directory_reads):
     prefix = uuid4().hex[:10]
     s.day, s.eid, s.flow, s.source = day, s.cd_people[0], None, None
     s.shift_ids = []
-    s.writer = await role_login(s, ['attendance:read', 'attendance:write','portal:access'], {})
+    s.writer = await role_login(s, ['attendance:read', 'attendance:write','portal:access','attendance:schedule_approval_manage'], {})
     try:
         for code, name, start, end, offset in [('d','演示白班',540,1080,0),('n','演示夜班',1260,360,1)]:
             result = ok(await s.a.post('/api/v1/attendance/shifts', json={'code':prefix+code, 'name':name,
@@ -89,13 +90,14 @@ async def employee_shift(s):
 
 
 async def enable(s):
-    proof = ok(await s.a.get(f'{VERSIONS}/sources/{s.source}'))
+    manager = s.writer
+    proof = ok(await manager.get(f'{VERSIONS}/sources/{s.source}'))
     params = {'source_id':s.source,'expected_digest':proof['digest'],'employee_ids':[s.eid],
               'start_date':s.day,'end_date':s.day}
-    assert (await s.a.post(VERSIONS,json={**params,'employee_ids':[s.cd_people[1]]})).status_code >= 400
-    version = ok(await s.a.post(VERSIONS,json=params),201)
+    assert (await manager.post(VERSIONS,json={**params,'employee_ids':[s.cd_people[1]]})).status_code >= 400
+    version = ok(await manager.post(VERSIONS,json=params),201)
     assert not (await read(s))['schedule_change_approval_required']
-    ok(await s.a.post(f"{VERSIONS}/{version['id']}/action",json={'action':'enabled','expected_event_id':0,'reason':'明确启用'}))
+    ok(await manager.post(f"{VERSIONS}/{version['id']}/action",json={'action':'enabled','expected_event_id':0,'reason':'明确启用'}))
     assert (await read(s))['schedule_change_approval_required']
     return version['id']
 
@@ -196,3 +198,93 @@ async def test_replaced_policy_or_stale_request_cannot_overwrite_another_approve
     nid=await pending(s,iid)
     assert (await s.a.post(f'/api/v1/my/todo/{nid}/act',json={'action':'approve'})).status_code==409
     assert (await read(s))['shift_id']==s.new and await pending(s,iid)==nid
+
+@pytest.mark.asyncio
+async def test_version_management_requires_company_scope_and_employee_cannot_change_schedule(change):
+    s = change
+    vid = await enable(s)
+    [version] = ok(await s.writer.get(VERSIONS))
+    assert version['id'] == vid
+    assert (await s.writer.get(f'{VERSIONS}/sources/{s.source}')).status_code == 200
+    current = ok(await s.writer.get(f'{VERSIONS}/sources/{s.source}'))['digest']
+    create = {'source_id':s.source, 'expected_digest':current, 'employee_ids':[s.eid],
+              'start_date':s.day, 'end_date':s.day}
+    action = {'action':'stopped','expected_event_id':version['event_id'],'reason':'核对权限'}
+    for permissions, scope, can_submit in [
+            (['attendance:read'], 'company', False),
+            (['attendance:schedule_approval_manage'], 'company', False),
+            (['attendance:read','attendance:write'], 'company', True),
+            (['attendance:write','attendance:schedule_approval_manage'], 'dept', True),
+            (['portal:access'], 'self', False),
+            (['attendance:read','attendance:write'], 'dept', True)]:
+        ok(await patch_role(s.a,s.rid,{'permission_codes':permissions,'data_scope_type':scope}))
+        actor, response = await s.login()
+        ok(response)
+        assert not ok(await actor.get('/api/v1/auth/me'))['is_super']
+        for response in (await actor.get(VERSIONS), await actor.get(f'{VERSIONS}/sources/{s.source}'),
+                         await actor.post(VERSIONS,json=create), await actor.post(f'{VERSIONS}/{vid}/action',json=action)):
+            assert response.status_code in (403,404), response.text
+        submitted = await actor.post(BASE+'/change-requests',json=payload(s))
+        if can_submit:
+            assert ok(submitted,201)['status']=='pending'
+            if scope == 'dept':
+                assert (await actor.post(BASE+'/change-requests',json={**payload(s),'employee_id':s.cd_people[1]})).status_code==404
+        else:
+            assert submitted.status_code==403
+    assert ok(await s.a.get(VERSIONS))[0]['state']=='enabled'
+
+
+@pytest.mark.asyncio
+async def test_reviewer_sees_frozen_step_fields_and_manager_only_the_target_department(change):
+    s=change
+    await enable(s)
+    fields={key:{'mode':'readonly','required':False} for key in ('work_date','old_shift_name','new_shift_name')}
+    fields['reason']={'mode':'hidden','required':False}
+    definition={'nodes':[{'id':'review','type':'approval','name':'核对原班和新班',
+        'approver_rule':{'type':'specified_user','user_ids':[s.uid]}, 'field_access':fields},
+        {'id':'end','type':'end','name':'结束'}],'config':{'auto_pass_same_person':False}}
+    ok(await s.a.put(f'/api/v1/flow/templates/{s.flow}',json={'definition':definition}))
+    ok(await s.a.post(f'/api/v1/flow/templates/{s.flow}/publish',json={}))
+    iid=ok(await s.a.post(BASE+'/change-requests',json=payload(s)),201)['instance_id']
+    perms=['portal:access','flow:read','flow:manage_actions']
+    policy={'flow:view_other_sensitive':{'approval':'visible'}}
+    ok(await patch_role(s.a,s.rid,{'data_scope_type':'dept'}))
+    reviewer=await role_login(s,perms,policy)
+    [todo]=[r for r in ok(await reviewer.get('/api/v1/my/todo')) if r['instance_id']==iid]
+    assert todo['can_act'] and todo['form']=={'work_date':s.day,'old_shift_name':'演示白班','new_shift_name':'演示夜班'}
+    handling='/api/v1/flow/handling'
+    details=ok(await reviewer.get(f'{handling}/{iid}'))
+    assert details['id']==iid
+    assert 'reason' not in details['pending_nodes'][0]['form']
+    assert iid in {r['id'] for r in ok(await reviewer.get('/api/v1/flow/instances'))['items']}
+    ok(await patch_user(s.a,s.uid,{'employee_id':s.cd_people[1]}))
+    moved, response=await s.login()
+    ok(response)
+    assert iid not in {r['id'] for r in ok(await moved.get('/api/v1/flow/instances'))['items']}
+    assert (await moved.get(f'{handling}/{iid}')).status_code==404
+
+
+@pytest.mark.asyncio
+async def test_submitter_history_follows_current_job_after_department_or_role_changes(change):
+    s=change
+    await enable(s)
+    ok(await patch_role(s.a,s.rid,{'data_scope_type':'dept'}))
+    supervisor, response=await s.login()
+    ok(response)
+    iid=ok(await supervisor.post(BASE+'/change-requests',json=payload(s)),201)['instance_id']
+    def ids(value):
+        return {i['instance_id'] for i in value}
+    path='/api/v1/my/requests'
+    assert iid in ids(ok(await supervisor.get(path)))
+    assert ok(await supervisor.get(f'{path}/{iid}'))['form']['reason']=='生产安排调整'
+    ok(await patch_user(s.a,s.uid,{'employee_id':s.cd_people[1]}))
+    outside,response=await s.login()
+    ok(response)
+    assert iid not in ids(ok(await outside.get(path)))
+    assert (await outside.get(f'{path}/{iid}')).status_code==404
+    ok(await patch_user(s.a,s.uid,{'employee_id':s.eid}))
+    employee=await role_login(s,['portal:access'],{})
+    assert iid not in ids(ok(await employee.get(path)))
+    assert (await employee.get(f'{path}/{iid}')).status_code==404
+    async with s.factory() as db:
+        assert (await db.get(FlowInstance,iid)).status=='pending'
