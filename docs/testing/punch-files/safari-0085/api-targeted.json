@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "PUNCH_FILE_FUNCTIONAL",
+  "candidate": "punch-files-0ae7132d-api-r4",
+  "image": "sha256:96235bdd31db19c827db2df899f914fa8ef6248630ada883eee65291014d2095",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    63,
+    63
+  ],
+  "files": [
+    "test_punch_files.py",
+    "test_flow_management_waiting_access.py",
+    "test_flow_designer_draft_binding.py",
+    "test_flow_template_history_protection.py",
+    "test_attendance_locks.py",
+    "test_schedule_change_approval.py",
+    "test_hs03_external.py::test_signed_without_browser_cookie_really_persists",
+    "test_hs03_external.py::test_bad_rows_count_once_and_conflicts_do_not_partially_write",
+    "test_attendance_api.py::TestPrecheckSemantics"
+  ],
+  "empty_database_upgrade_0084_to_0085_and_back_then_head": true,
+  "source_files": 971,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "0ae7132d53e1a4b2fa6c24fbb280194743118c50",
+  "log_sha256": "367f0831ee72e11b723148a75b1046bbd7c377661a380db95f83ab9658d40210"
+}

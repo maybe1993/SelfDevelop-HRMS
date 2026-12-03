@@ -1,0 +1,32 @@
+{
+  "managed_count": 10,
+  "outside_count": 1,
+  "scope": "dept",
+  "status": "PASS",
+  "revision": "0085_punch_import_file",
+  "department_import_role_authenticated": true,
+  "department_read_role_authenticated": true,
+  "read_role_sees_exactly_ten_scoped_employees": true,
+  "read_role_import_list_http_status": 403,
+  "importer_import_list_http_status": 200,
+  "source_files": {
+    "十名员工打卡-5001行.csv": {
+      "rows": 5001,
+      "employees": 10,
+      "outside": false,
+      "sha256": "936cab3865ae08eab6e30c7c51f7f4ee2b088c9c53882b08dabc3131c7d8ce46"
+    },
+    "含其他部门员工打卡-5001行.csv": {
+      "rows": 5001,
+      "employees": 11,
+      "outside": true,
+      "sha256": "2432fd89bf252f0106cf92784ccb1470ab79e3ade4b4bb197838ea5aec233211"
+    },
+    "含其他部门员工打卡-2行.csv": {
+      "rows": 2,
+      "employees": 2,
+      "outside": true,
+      "sha256": "d2a182a66ac59919dd82ce9393e6628c26c8262ecc430af67138e9d7097376ad"
+    }
+  }
+}

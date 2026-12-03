@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "source_revision": "0ae7132d53e1a4b2fa6c24fbb280194743118c50",
+  "image": "sha256:96235bdd31db19c827db2df899f914fa8ef6248630ada883eee65291014d2095",
+  "scope": "one-file authenticated server requests",
+  "scale": [
+    {
+      "total_rows": 100000,
+      "real_employee_count": 5000,
+      "receipts": 1,
+      "source_bytes": 6238952,
+      "source_sha256": "c6041ca9a850e2f36e3db65b26bba3540f94bfdfb53f6d65a9b0b850323a9341",
+      "uploaded_seconds": 11.47,
+      "preview_seconds": 8.14,
+      "confirm_and_receipt_seconds": 27.03,
+      "elapsed_seconds": 46.64,
+      "repeated_confirmation_seconds": 0.13,
+      "repeated_confirmation_same_receipt": true,
+      "each_record_matches_source": true,
+      "browser": false,
+      "signed_device": false
+    },
+    {
+      "total_rows": 200000,
+      "real_employee_count": 5000,
+      "receipts": 1,
+      "source_bytes": 12588952,
+      "source_sha256": "9c60619d795c0f79ab6e91e72541c823c08b7b32e9fdf0254be9d2ec670497de",
+      "uploaded_seconds": 28.48,
+      "preview_seconds": 17.2,
+      "confirm_and_receipt_seconds": 55.64,
+      "elapsed_seconds": 101.32,
+      "repeated_confirmation_seconds": 0.17,
+      "repeated_confirmation_same_receipt": true,
+      "each_record_matches_source": true,
+      "browser": false,
+      "signed_device": false
+    }
+  ],
+  "fixture_sha256": "d4418f470d12882298d9919236677c5a83f1a1b7ee93be0dc962b1cc4254dbb7",
+  "test_counts": [
+    1,
+    1
+  ],
+  "exit": 0,
+  "log_sha256": "71054dd6f6a70f74885f9075b34f96abf38deb2c60776d7bf1694843bf6b874e"
+}
