@@ -1,0 +1,41 @@
+{
+  "in_range_5001": {
+    "records": {
+      "punch_rows": 5001,
+      "employee_count": 10,
+      "import_batch_count": 1
+    },
+    "files": [
+      {
+        "state": "completed",
+        "total_rows": 5001,
+        "new_punches": "5001",
+        "staged_segments": 6,
+        "retained_segment_payloads": 0
+      }
+    ]
+  },
+  "out_of_scope_5001": {
+    "records": {
+      "punch_rows": 0,
+      "employee_count": 0,
+      "import_batch_count": 0
+    },
+    "files": [
+      {
+        "state": "uploading",
+        "total_rows": 5001,
+        "new_punches": null,
+        "staged_segments": 6,
+        "retained_segment_payloads": 6
+      }
+    ]
+  },
+  "out_of_scope_2": {
+    "records": {
+      "punch_rows": 0,
+      "employee_count": 0,
+      "import_batch_count": 0
+    }
+  }
+}
