@@ -343,10 +343,6 @@ async def publish_template(
         raise NotFound("模板还没有版本，无法发布")
 
     check_draft(payload.expected_draft_token, tpl, ver)
-    errors = await _publication_errors(db, tpl.business_type, ver.definition, freeze=True)
-    if errors:
-        raise NotFound("流程尚未发布。" + "；".join(errors))
-
     # 同一业务类型下其他已发布模板停用（一个业务类型一条生效流程）
     others = (await db.execute(
         select(FlowTemplate).where(
@@ -363,6 +359,12 @@ async def publish_template(
     ver.published_at = datetime.now(timezone.utc)
     tpl.status = "published"
     tpl.current_version_id = ver.id
+    # 先等模板和版本写入就绪，再锁定指定审批人的账号，避免等待模板时阻住账号维护。
+    # 以下核对和实际发布在同一事务中；核对未通过，模板和旧版本的状态一起回滚。
+    await db.flush()
+    errors = await _publication_errors(db, tpl.business_type, ver.definition, freeze=True)
+    if errors:
+        raise NotFound("流程尚未发布。" + "；".join(errors))
     await _check_flow_write(request, db)
     await db.commit()
     return {
