@@ -1,0 +1,14 @@
+{
+  "status": "PASS",
+  "checked_at_utc": "2026-12-03T11:44:16.449333+00:00",
+  "schema_revision": "0085_punch_import_file",
+  "read_only_export": true,
+  "backup_bytes": 1058853,
+  "backup_sha256": "03638b57e9430f18cc5475274a8ec8c98a9bf532afa5f1220bc7d4d816ca6d05",
+  "required_tables_listed": true,
+  "source_punch_rows": 5001,
+  "source_punch_people": 10,
+  "source_punch_receipts": 1,
+  "source_records_and_receipt_unchanged": true,
+  "formal_operations_performed": false
+}

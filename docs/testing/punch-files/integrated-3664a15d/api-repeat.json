@@ -1,0 +1,45 @@
+{
+  "status": "PASS",
+  "scope": "PUNCH_IMPORT_OVERTIME_CALENDAR_SCHEDULE_HOURS_AND_ROLE_READBACK",
+  "candidate": "attendance-integrated-3664a15d-api-r2",
+  "image": "sha256:2bfe8ea781c33893df842db2e0d2776fbe40df7bac4137e1239bd4ad4ebcba1d",
+  "source_revision": "3664a15d96e18a5373d0183e743720adcbed31ca",
+  "source_files": 976,
+  "source_fingerprints_checked_before_and_after": true,
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    121,
+    121
+  ],
+  "files": [
+    "test_punch_files.py",
+    "test_attendance_api.py::TestPrecheckSemantics",
+    "test_attendance_import.py::TestPrecheckReport",
+    "test_attendance_locks.py",
+    "test_overtime_calendar_limits.py",
+    "test_overtime_cap.py",
+    "test_schedule_hours_real_role.py",
+    "test_schedule_change_approval.py",
+    "test_attendance_role_readback.py",
+    "test_makeup_completion.py",
+    "test_hs03_external.py::test_signed_without_browser_cookie_really_persists",
+    "test_hs03_external.py::test_bad_rows_count_once_and_conflicts_do_not_partially_write",
+    "test_hs03_external.py::test_batch_retry_and_changed_body_conflict",
+    "test_hs03_external.py::test_partial_retry_keeps_errors_and_legacy_batch_is_not_guessed",
+    "test_attendance_inputs.py::test_import_new_rows_stales_one_day_but_duplicate_batch_stays_current"
+  ],
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "empty_database_upgrade_0084_to_0085_and_back_then_head": true,
+  "only_test_cleanup_file_mounted": "apps/api/tests/test_punch_files.py",
+  "test_fixture_sha256": "5ae31c5bb7625324cfdc47509134586becfd96bee9b466162c57d1f037cbb4e5",
+  "application_image_and_files_unchanged": true,
+  "first_attempt_exit": 1,
+  "first_attempt_failure_sha256": "0363ab84720634a2069bff18da827db4aa929c0c7d48b6e862aaadcbd051b695",
+  "log_sha256": "cc3c21819e9d5d80e1d2e805f155b3388ebf4ea73f2db0d4f92886e822405ad2",
+  "failures": [],
+  "exit": 0
+}

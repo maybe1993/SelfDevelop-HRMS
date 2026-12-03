@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_18091_APPLICATION_READ_ONLY_PRECHECK",
+  "existing_demo_accounts_reauthenticated": true,
+  "department_and_unknown_generic_http_status": 404,
+  "ordinary_format_preview_one_valid_and_one_invalid": true,
+  "read_only_precheck_http_status": 403,
+  "no_confirm_endpoint_called": true
+}
