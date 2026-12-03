@@ -1,7 +1,7 @@
 import { SalaryAttendanceDates, type SalaryAttendancePeriod } from './SalaryAttendanceDates'
 import { SalaryRateExplanation, type SalaryRateBasis } from './SalaryRateExplanation'
-import { useRef, useState } from 'react'
-import { Alert, Button, Modal, Space, Table } from 'antd'
+import { useMemo, useRef, useState } from 'react'
+import { Alert, Button, Modal, Space } from 'antd'
 import { payrollApi } from '../api/payroll'
 import { api, ApiError } from '../api/client'
 import AnnualPayExplanation, { type AnnualExplanation } from './AnnualPayExplanation'
@@ -16,6 +16,17 @@ interface Row { id: number; employee_no: string; employee_name: string; gross_pa
   salary_rate_explanation?: SalaryRateBasis | null; annual_explanation?: AnnualExplanation | null; items: { name: string; amount: string; item_type: string }[] }
 interface Result { task_id: number; total: number; read_token: string; items: Row[] }
 const kinds: Record<string, string> = { income: '收入', deduction: '扣款', statistical: '仅统计', tax: '计税' }
+
+function SalaryItems({ row, visible }: { row: Row; visible: boolean }) {
+  const items = useMemo(() => row.items.map((item, key) => ({ ...item, key })), [row.items])
+  return <VirtualizedTable size="small" pagination={false} rowKey="key" dataSource={items}
+    scrollLabel={`${row.employee_name}工资项目滚动区`} viewport={{ x: 620, y: 320 }} columns={[
+      { title: '工资项目', dataIndex: 'name' },
+      { title: '金额（元）', render: (_, item) => visible ? item.amount : '***' },
+      { title: '项目性质', render: (_, item) => kinds[item.item_type] ?? '待核对' },
+    ]} />
+}
+
 export default function TaskSalaryReview({ task }: { task: { id: number; period: string; status?: string } }) {
   const access = useRoleAccess(), alive = useCurrentPage(), visible = access.canView('payroll:view_amount', 'payroll')
   const [open, setOpen] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState<unknown>(null)
@@ -86,10 +97,7 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           <SalaryAttendanceDates value={row.attendance_period} />
           <SalaryRateExplanation value={row.salary_rate_explanation} visible={visible} />
           <AnnualPayExplanation value={row.annual_explanation} visible={visible} />
-          <Table size="small" pagination={false} rowKey="key" dataSource={row.items.map((r, key) => ({ ...r, key }))} columns={[
-            { title: '工资项目', dataIndex: 'name' }, { title: '金额（元）', render: (_, r) => amount(r.amount) },
-            { title: '项目性质', render: (_, r) => kinds[r.item_type] ?? '待核对' },
-          ]} />
+          <SalaryItems row={row} visible={visible} />
         </Space> }} />}
     </Modal>
     <Modal title="确认发放此人工资条？" open={open && mayIssue && !!recipient} onCancel={() => setRecipient(null)}

@@ -51,8 +51,12 @@ it('后续页结果变化时清空旧金额并要求重新核对', async () => {
 })
 
 it('大批工资保留每页和展开明细，并可用键盘在当前页滚动', async () => {
+  const entries = Array.from({ length: 50 }, (_, index) => row(index + 21))
+  entries[0].items = Array.from({ length: 100 }, (_, index) => ({
+    name: `演示工资项 ${index + 1}`, amount: '1.00', item_type: 'income',
+  }))
   vi.mocked(api.get).mockImplementation(async path => path.includes('page=1&')
-    ? { ...result(), total: 51, items: Array.from({ length: 50 }, (_, i) => row(i + 21)) } as never
+    ? { ...result(), total: 51, items: entries } as never
     : { ...result(), total: 51, items: [row(71)] } as never)
   render(page())
   await open()
@@ -60,6 +64,16 @@ it('大批工资保留每页和展开明细，并可用键盘在当前页滚动'
   expect(screen.queryByText('合成人员70')).not.toBeInTheDocument()
   fireEvent.click(within(region).getAllByRole('button', { name: /展开行|Expand row/ })[0])
   expect(await screen.findByText('十一月公司垫付个人社保')).toBeInTheDocument()
+  const items = screen.getByRole('region', { name: '合成人员21工资项目滚动区' })
+  expect(within(items).getByText('演示工资项 1')).toBeInTheDocument()
+  expect(within(items).queryByText('演示工资项 100')).not.toBeInTheDocument()
+  const itemsScroller = items.querySelector<HTMLElement>('.ant-table-tbody-virtual-holder')!
+  Object.defineProperty(itemsScroller, 'clientHeight', { value: 320 })
+  items.focus()
+  fireEvent.keyDown(items, { key: 'End' })
+  await waitFor(() => expect(itemsScroller.scrollTop).toBeGreaterThan(0))
+  fireEvent.scroll(itemsScroller)
+  expect(await within(items).findByText('演示工资项 100')).toBeInTheDocument()
   fireEvent.click(within(region).getByRole('button', { name: /折叠行|收起行|关闭行|Collapse row/ }))
 
   const scroller = region.querySelector<HTMLElement>('.ant-table-tbody-virtual-holder')!
