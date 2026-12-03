@@ -88,6 +88,7 @@ async def test_account_only_sees_explicitly_assigned_own_learning_and_links(lear
     assert ok(await s.learner.get('/api/v1/my/training/learning')) == []
     own = await assign(s)
     assert own['assignment']['id'] == (await assign(s))['assignment']['id']
+    assert (await s.manager.put(s.managed, json={'target_minutes': 21, 'due_on': s.today.isoformat()})).status_code == 409
     peer_managed = f'/api/v1/training/enrollments/{s.peer_entry}/learning'
     ok(await s.manager.put(peer_managed, json={'target_minutes': 20, 'due_on': s.today.isoformat()}))
     resource_path = f'/api/v1/training/courses/{s.course}/learning-resources'
@@ -146,9 +147,12 @@ async def test_exam_uses_this_employee_actual_attempt_threshold_and_period(learn
     await assign(s)
     async with s.factory() as db:
         now = datetime.now(SHANGHAI)
+        assigned_at = await db.scalar(select(TrainingLearningAssignment.assigned_at).where(
+            TrainingLearningAssignment.enrollment_id == s.entry,
+        ))
         db.add_all([
             TrainingExamAttempt(plan_id=s.plan, paper_id=s.paper, employee_id=s.employee, score=90,
-                                passing_score=60, submitted_at=now-timedelta(days=1)),
+                                passing_score=60, submitted_at=assigned_at-timedelta(microseconds=1)),
             TrainingExamAttempt(plan_id=s.plan, paper_id=s.paper, employee_id=s.peer, score=100,
                                 passing_score=60, submitted_at=now),
             TrainingExamAttempt(plan_id=s.plan, paper_id=s.paper, employee_id=s.employee, score=99,
@@ -162,3 +166,18 @@ async def test_exam_uses_this_employee_actual_attempt_threshold_and_period(learn
         await db.commit()
         [fact] = await training_learning_facts(db, [s.employee], s.today, s.today)
         assert fact['exam_passed']
+
+
+@pytest.mark.asyncio
+async def test_explicit_assignment_without_exam_returns_no_exam_expectation(learning):
+    s = learning
+    async with s.factory() as db:
+        await db.execute(delete(PlanExamPaper).where(PlanExamPaper.plan_id == s.plan))
+        await db.commit()
+    progress = (await assign(s))['progress']
+    assert not progress['exam_required']
+    assert progress['exam_attempted'] is None and progress['exam_passed'] is None
+    async with s.factory() as db:
+        [fact] = await training_learning_facts(db, [s.employee,s.peer], s.today, s.today)
+        assert not fact['exam_required']
+        assert fact['exam_attempted'] is None and fact['exam_passed'] is None

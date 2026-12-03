@@ -20,6 +20,7 @@ class TrainingLearningAssignment(Base):
     enrollment_id: Mapped[int] = mapped_column(ForeignKey('training_enrollment.id', ondelete='RESTRICT'), unique=True)
     assigned_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
     assigned_on: Mapped[date] = mapped_column(Date)
+    assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     due_on: Mapped[date] = mapped_column(Date)
     target_minutes: Mapped[int] = mapped_column(Integer)
     requires_attendance: Mapped[bool] = mapped_column(Boolean, server_default=text('false'))

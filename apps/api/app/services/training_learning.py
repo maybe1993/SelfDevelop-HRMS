@@ -21,7 +21,7 @@ def _exam_facts(assignment, enrollment, end):
         attempt.employee_id == enrollment.employee_id,
         attempt.plan_id == enrollment.plan_id,
         attempt.submitted_at.is_not(None),
-        submitted_on >= assignment.assigned_on,
+        attempt.submitted_at >= assignment.assigned_at,
         submitted_on <= end,
     )
     passed = query.where(attempt.passing_score.is_not(None), attempt.score >= attempt.passing_score)

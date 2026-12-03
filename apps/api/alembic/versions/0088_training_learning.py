@@ -16,6 +16,7 @@ def upgrade():
                   nullable=False, unique=True),
         sa.Column('assigned_by', sa.Integer(), sa.ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False),
         sa.Column('assigned_on', sa.Date(), nullable=False),
+        sa.Column('assigned_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('due_on', sa.Date(), nullable=False),
         sa.Column('target_minutes', sa.Integer(), nullable=False),
         sa.Column('requires_attendance', sa.Boolean(), nullable=False, server_default=sa.false()),
