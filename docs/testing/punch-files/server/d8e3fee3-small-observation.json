@@ -1,0 +1,49 @@
+{
+  "observations": [
+    {
+      "preview": [
+        2,
+        2,
+        0,
+        0
+      ],
+      "saved": [
+        2,
+        1,
+        0,
+        0
+      ],
+      "rows": 1,
+      "batches": 1
+    },
+    {
+      "preview": [
+        2,
+        2,
+        0,
+        0
+      ],
+      "saved": [
+        2,
+        1,
+        0,
+        0
+      ],
+      "rows": 1,
+      "batches": 1
+    }
+  ],
+  "status": "PASS",
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "revision": "d8e3fee3f7ca4a89b5689bdf0eb18d8869b19e0d",
+  "image": "sha256:7b788e5433ddbfd158e3852800f69cab6a2d2b0161dca60096363a7867a714ae",
+  "same_application_image": true,
+  "additional_readonly_test": "small_baseline.py",
+  "additional_test_sha256": "d28331e80061f720aadd33d522e777f62ce59d2412791f4fd398263ac4156455",
+  "source_manifest_sha256": "d9f052afe993ecc41fe51c153b7db0c329c55300d45708f4b5cb99a1ddc72b68",
+  "log_sha256": "ee2b92ba90dffd384b35a9697d3152e507f971005a3701b49d419771942f76b6",
+  "exit": 0
+}
