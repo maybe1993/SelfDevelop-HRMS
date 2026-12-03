@@ -1,0 +1,16 @@
+{
+  "status": "PASS",
+  "revision": "088bc2f69a25b735c7dc6362cd8b1b0029a4684d",
+  "builder": "sha256:29027ac7806a061e34cde5b14c9f57c2cf08909931590bfc5e223bb6b10b1d52",
+  "source_scope": "full tracked apps/web/src, dependency lock verified",
+  "verified_files": {
+    "pages/SchedulePage.tsx": "6cf5200fd675600716f2a4b704c979cf7e0639a4bc8383ca69e62694159d4869",
+    "components/SecondmentPayrollPanel.tsx": "890f4ae1d572ca356821d835e622e6acddbeb8321b6ce41b298325206c10795b",
+    "components/SecondmentShiftRequests.tsx": "764e0004956ff9cf4ebbea0f48789b9a64b03b8b30e3ed4f773c97d6b97509c6"
+  },
+  "dependency_lock_sha256": "967522956bb859eeb07a1f4e58910dd0d30a25fd8b8f449633fca2103bf8afd4",
+  "check": "npm run typecheck",
+  "exit": 0,
+  "private_log_sha256": "b3292ca403e5fceaa71fd20945ec52b348240a8d32e4b9cd17ed50979005ebf2",
+  "checked_at_utc": "2026-12-03T13:09:48.853990+00:00"
+}

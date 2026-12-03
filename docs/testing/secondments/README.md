@@ -30,3 +30,7 @@
 `fae3725c` 两种服务器设置各通过 23 项。部门普通账号能看所属分段，旧整单、月工资考勤、工资任务汇总、批量明细及整单试算同时核对了可见范围。该提交的薪资页组件随全份网页源目录在同锁定依赖镜像完成 `npm run typecheck`，退出 `0`。最终合并版统一安排 Safari 实操。[旧入口保护复验](server/secondment-dec03-fae3725c-r2/result.json) · [网页类型检查](server/secondment-web-fae3725c-r1/result.json)
 
 `8fd39bbe` 两种服务器设置各通过 23 项，新增核对工资已锁定并登记调整单后，仍拒绝更改该月借调归属。[已锁工资调整记录保护](server/secondment-dec03-8fd39bbe-r3/result.json)
+
+冻结提交 `088bc2f6` 的后台代码与服务器专项受测提交 `705ed684` 逐文件相同。开发和生产设置各通过 69 项，涵盖借调日期的考勤办理、员工本人申请调班、借入部门负责人审批、旧工资入口范围和工资锁定规则。已核对 700 份来源、377 份镜像应用文件、迁移 `0089` 回退至 `0088` 后重新升级，以及测试资源清理。[后台专项原回执](server/secondment-dec03-705ed684-r4/result.json) · [应用及数据库探针](server/secondment-dec03-705ed684-r4/probes.json)
+
+`088bc2f6` 的完整网页源目录在服务器相同锁定依赖下通过 `npm run typecheck`。回执记录排班页、薪资核对组件和借调申请组件的指纹。Safari 实操和两站完整检查分别记录。[冻结网页类型检查](server/secondment-web-088bc2f6-r3/result.json)
