@@ -84,7 +84,13 @@ async def process_file(request, db, principal, file, *, save):
                 continue
             day = parse_date(row['work_date'], 'work_date', index, report)
             minute = parse_time_minute(row['punch_minute'], 'punch_minute', index, report)
-            if employee is None or minute is None or day is None:
+            if employee is None:
+                report.add_error(ImportError(index, ext, 'employee_no', 'REQUIRED_FIELD_MISSING', '请填写员工工号'))
+                invalid.add(index)
+                continue
+            if not -(2**31) <= minute < 2**31:
+                report.add_error(ImportError(index, ext, 'punch_minute', 'NUMBER_INVALID', '打卡时间无法识别，请核对'))
+                invalid.add(index)
                 continue
             kind = str(row.get('punch_type') or 'punch_in')
             values = (employee, day, minute, kind)
