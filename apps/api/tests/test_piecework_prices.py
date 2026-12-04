@@ -157,7 +157,12 @@ async def test_actual_transfer_and_secondment_need_separate_departments(pricing)
         assert (await patch_user(s.a, s.uid, {'employee_id': s.other_eid})).status_code == 200
         assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
         local = await role_login(s, PERMS, VISIBLE)
-        assert (await local.get(ROOT+'/price-options', params=nov)).status_code == 409
+        limited = await local.get(ROOT+'/price-options', params=nov)
+        assert limited.status_code == 200 and [item['id'] for item in limited.json()['items']] == [s.other_did]
+        own_team = await quote(s, department_id=s.other_did, client=local)
+        assert own_team.status_code == 200 and own_team.json()['unit_price'] == '5.0000'
+        for hidden_team in (s.did, loan_dept):
+            assert (await quote(s, department_id=hidden_team, client=local)).status_code == 404
         assert (await local.get(f'{ROOT}/versions/{version}')).status_code == 404
         assert (await approve(s, version, client=local)).status_code == 404
     finally:
