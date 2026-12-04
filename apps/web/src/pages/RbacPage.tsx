@@ -280,7 +280,6 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
       await load()
     } catch (e) {
       if (e instanceof Error) toast.error(e.message)
-      if (e instanceof ApiError && e.code === 'PASSWORD_COMPANY_RULE') refresh()
     }
   }
 
