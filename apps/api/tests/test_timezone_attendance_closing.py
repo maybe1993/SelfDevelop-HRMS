@@ -68,9 +68,10 @@ async def test_missing_punch_after_approved_local_leave_counts_only_remaining_sh
     s = timezone_leave
     await s.prepare(day, 'clock_change', [('punch_out', '2026-03-08T08:00:00-04:00')])
     await s.approve_time_leave(day, day, '00:00', day, '04:00', '0.5')
-    assert (await s.run(day)).status_code == 200
     body = dict(employee_ids=[s.ids[0]], start_date=str(day), end_date=str(day))
-    response = await s.client.post(LOCKS + '/preview', json=body)
+    calculated = await s.leave_owner.post('/api/v1/attendance/calculate', json=dict(body, use_schedule=True))
+    assert calculated.status_code == 200, calculated.text
+    response = await s.leave_owner.post(LOCKS + '/preview', json=body)
     assert response.status_code == 200, response.text
     review = response.json()
     assert review['complete'], review
