@@ -69,5 +69,40 @@
     }
   },
   "r3": null,
-  "r3_focused": null
+  "r3_focused": {
+    "exit_status": 0,
+    "revision": "5212704c0c8610ae5401cca5ae53c9970816bc6a",
+    "source_and_image_from": "piecework-price-5212704c-api-r3",
+    "source_files": 745,
+    "source_manifest_sha256": "271513ffaec1b00d3edf6fe711927b95c006106b03aa16577cfc06093b108795",
+    "status": "PASS",
+    "temporary_resources_cleaned": true,
+    "test_log_sha256": "44b2bd48dfe7d68b8abdf0816d110744760f113edfcb9ef99b5e26acae4fa061",
+    "tests": {
+      "development": {
+        "actual_cases": {
+          "test_payroll_last_pay_date.py::test_continuation_month_without_work_or_piecework_pays_zero_piecework": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_confirmed_piecework_uses_original_work_month": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_piecework_for_locked_work_month_can_use_payroll_adjustment": "PASSED",
+          "test_payroll_last_pay_date.py::test_piecework_continuation_month_preserves_legacy_reviewed_quantity": "PASSED",
+          "test_piecework_prices.py::test_actual_transfer_and_secondment_need_separate_departments": "PASSED"
+        },
+        "counts": {
+          "passed": 5
+        }
+      },
+      "production": {
+        "actual_cases": {
+          "test_payroll_last_pay_date.py::test_continuation_month_without_work_or_piecework_pays_zero_piecework": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_confirmed_piecework_uses_original_work_month": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_piecework_for_locked_work_month_can_use_payroll_adjustment": "PASSED",
+          "test_payroll_last_pay_date.py::test_piecework_continuation_month_preserves_legacy_reviewed_quantity": "PASSED",
+          "test_piecework_prices.py::test_actual_transfer_and_secondment_need_separate_departments": "PASSED"
+        },
+        "counts": {
+          "passed": 5
+        }
+      }
+    }
+  }
 }
