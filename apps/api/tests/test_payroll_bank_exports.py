@@ -128,6 +128,21 @@ async def test_hidden_amount_bank_and_partial_scope_cannot_export(bank):
     assert (await patch_role(s.a, s.rid, {'data_scope_type':'dept'})).status_code == 200
     client = await role_login(s, [READ,MANAGE,EXPORT], FULL)
     assert (await client.get(path(s.cd_people[1]))).status_code == 404
+    async with s.factory.begin() as db:
+        await db.execute(update(PayrollTask).where(PayrollTask.id == s.task_id).values(
+            locked_at=func.now(), locked_by_user_id=s.aid, locked_by_login='historical-locker'))
+    tasks = (await client.get(ROOT + '/tasks', params={'period':'2026-11'})).json()
+    partial = next(task for task in tasks if task['id'] == s.task_id)
+    assert partial['employee_count'] == 1 and partial['whole_task_visible'] is False
+    assert partial['locked_by_login'] is None and 'historical-locker' not in str(partial)
+    assert (await patch_role(s.a, s.rid, {'data_scope_type':'company'})).status_code == 200
+    whole = await role_login(s, [READ], {})
+    tasks = (await whole.get(ROOT + '/tasks', params={'period':'2026-11'})).json()
+    complete = next(task for task in tasks if task['id'] == s.task_id)
+    assert complete['whole_task_visible'] and complete['locked_by_login'] == 'historical-locker'
+    assert complete['total_net'] in ('***', None)
+    assert (await patch_role(s.a, s.rid, {'data_scope_type':'dept'})).status_code == 200
+    client = await role_login(s, [READ,MANAGE,EXPORT], FULL)
     assert (await client.post(history(s))).status_code == 404
     assert (await client.get(history(s))).status_code == 404
     async with s.factory() as db:

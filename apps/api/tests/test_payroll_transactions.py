@@ -95,7 +95,7 @@ async def read_state(s):
         rows = (await db.execute(select(PayrollDetail).where(PayrollDetail.task_id.in_(s.tids)).order_by(PayrollDetail.task_id))).scalars().all()
         ledger = (await db.execute(select(TaxLedger).where(TaxLedger.employee_id==s.eid))).scalar_one_or_none()
         tasks = (await db.execute(select(PayrollTask).where(PayrollTask.id.in_(s.tids)).order_by(PayrollTask.id))).scalars().all()
-        return dict(tasks=[dict(id=t.id,status=t.status,locked_at=str(t.locked_at)) for t in tasks],
+        return dict(tasks=[dict(id=t.id,status=t.status,locked_at=str(t.locked_at),lock_actor=t.locked_by_user_id,lock_login=t.locked_by_login) for t in tasks],
                     details=[dict(task_id=d.task_id, status=d.status, gross=str(d.gross_pay), tax=str(d.tax),
                                  net=str(d.net_pay), si=str(d.si_employee),hf=str(d.hf_employee),snapshot=d.attendance_snapshot) for d in rows],
                     ledger=None if ledger is None else dict(income=str(ledger.cumulative_income),
@@ -146,6 +146,15 @@ async def test_same_task_parallel_lock_accumulates_once(payroll_transactions, mo
     assert D(after['ledger']['income'])==D(d['gross']) and D(after['ledger']['tax'])==D(d['tax'])
     assert D(after['ledger']['deduction'])==D(d['si'])+D(d['hf'])
     assert after['ledger']['version']==1 and after['details'][0]['status']=='locked'
+    original = after['tasks'][0]
+    actor = (await s.a.get('/api/v1/auth/me')).json()
+    assert original['lock_actor'] == actor['user_id'] and original['lock_login'] == actor['username']
+    repeated = await s.b.post(f"/api/v1/payroll/tasks/{s.tids[0]}/lock", json={})
+    assert repeated.json()['idempotent'] and (await read_state(s))['tasks'][0] == original
+    listed = (await s.b.get('/api/v1/payroll/tasks', params={'period':'2026-11'})).json()
+    row = next(item for item in listed if item['id'] == s.tids[0])
+    assert row['whole_task_visible'] and row['locked_by_login'] == original['lock_login']
+    assert 'locked_by_user_id' not in row
     assert after['tasks'][0]['status']=='locked' and after['tasks'][1]==before['tasks'][1]
     assert {k:v for k,v in after['details'][0].items() if k!='status'}=={k:v for k,v in d.items() if k!='status'}
     assert after['details'][1]==before['details'][1]

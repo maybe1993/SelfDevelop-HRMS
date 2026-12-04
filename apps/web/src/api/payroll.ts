@@ -53,6 +53,8 @@ export interface PayrollTask {
   total_net: string | null
   total_tax: string | null
   locked_at: string | null
+  whole_task_visible?: boolean
+  locked_by_login?: string | null
 }
 
 export interface MyPayslip {
