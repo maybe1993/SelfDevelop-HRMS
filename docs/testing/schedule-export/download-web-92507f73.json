@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "SCHEDULE_EXPORT",
+  "candidate": "webpay-92507f73-web-r1",
+  "completed_files": {
+    "src/test/schedule-write-permission.test.tsx": 30,
+    "src/test/schedule-export-download.test.tsx": 5
+  },
+  "total_tests": 35,
+  "builder_image": "sha256:9e23ebcd3923180f77d36aecfcdd9a7ad3769cccfc8c7660a51a91669654ba9c",
+  "runtime_image": "sha256:87eef419959fec343a2a245f81464dfbb64dacfcf9e0465190f3fb91a2bd1d9a",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-CMUY6QFU.js": "e7d90ceddf9a7477502769f3452e2e34e5dd27a7ec4a430e7fa35ce571063a98",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "c5e6fae356892e6c434dcc1a92af410d672f3cd91b84ab2e4f63e3e0d9743d71"
+  },
+  "source_files": 332,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
