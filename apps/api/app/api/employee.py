@@ -133,7 +133,7 @@ async def _capture_makeup_target(db, inst):
         raise ApiError("MAKEUP_TARGET_INVALID", str(exc), status=409) from exc
 
 
-async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Employee:
+def _portal_employee_id(principal: CurrentPrincipal) -> int:
     """员工自助的统一前置：有 portal:access 权限 + 会话关联员工。
 
     权限先行：没有 portal:access 的账号（无论是否关联员工）
@@ -152,10 +152,26 @@ async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Emplo
             "portal:access",
             "当前账号未关联员工，无法使用员工自助功能。请联系 HR 在人事档案中关联。",
         )
-    emp = await db.get(Employee, principal.employee_id)
+    return principal.employee_id
+
+
+async def _require_employee(db: DbSession, principal: CurrentPrincipal) -> Employee:
+    emp = await db.get(Employee, _portal_employee_id(principal))
     if emp is None:
         raise NotFound("员工档案不存在")
     return emp
+
+
+async def _request_list_employee_id(db: DbSession, request: Request, principal: CurrentPrincipal) -> int:
+    employee_id = _portal_employee_id(principal)
+    # 申请列表只用员工编号。当前请求的登录查询已读过这份员工关联。
+    if getattr(request.state, 'login_employee', None) == (
+        principal.user_id, principal.session_version, employee_id,
+    ):
+        return employee_id
+    if await db.get(Employee, employee_id) is None:
+        raise NotFound("员工档案不存在")
+    return employee_id
 
 
 # ---------- 我的考勤 ----------
@@ -580,24 +596,24 @@ def _request_list_query(*columns):
 
 @router.get("/requests", response_model=list[dict])
 async def my_requests(
-    db: DbSession, principal: CurrentPrincipal
+    request: Request, db: DbSession, principal: CurrentPrincipal
 ) -> list[dict]:
-    emp = await _require_employee(db, principal)
+    employee_id = await _request_list_employee_id(db, request, principal)
     rows = (await db.execute(
-        _request_list_query().where(await _own_requests(db, principal, emp.id))
+        _request_list_query().where(await _own_requests(db, principal, employee_id))
         .order_by(FlowInstance.id.desc()).limit(50)
     )).all()
-    return await _request_items(db, emp, rows)
+    return await _request_items(db, employee_id, rows)
 
 
 @router.get('/requests/page', response_model=dict)
 async def my_requests_page(
-    db: DbSession, principal: CurrentPrincipal,
+    request: Request, db: DbSession, principal: CurrentPrincipal,
     page: int = Query(default=1, ge=1, le=2147483647),
     page_size: int = Query(default=50, ge=1, le=100),
 ) -> dict:
-    emp = await _require_employee(db, principal)
-    own = await _own_requests(db, principal, emp.id)
+    employee_id = await _request_list_employee_id(db, request, principal)
+    own = await _own_requests(db, principal, employee_id)
     records = (await db.execute(_request_list_query(func.count().over().label('total')).where(own)
         .order_by(FlowInstance.id.desc()).offset((page-1)*page_size).limit(page_size))).all()
     if records:
@@ -608,10 +624,10 @@ async def my_requests_page(
         # 页码超过有记录的最后一页，窗口结果为空但仍需保留总数。
         total = await db.scalar(select(func.count()).select_from(FlowInstance).where(own))
     return dict(total=total, page=page, page_size=page_size,
-                items=await _request_items(db, emp, records))
+                items=await _request_items(db, employee_id, records))
 
 
-async def _request_items(db, emp, rows):
+async def _request_items(db, employee_id, rows):
     makeup_cards = {}
     for r in rows:
         if r.business_type == 'makeup':
@@ -621,7 +637,7 @@ async def _request_items(db, emp, rows):
     revoked = set()
     if makeup_cards:
         revoked = set((await db.execute(select(PunchRecord.id).where(
-            PunchRecord.id.in_(makeup_cards.values()), PunchRecord.employee_id == emp.id,
+            PunchRecord.id.in_(makeup_cards.values()), PunchRecord.employee_id == employee_id,
             PunchRecord.source_system == 'makeup_approval',
             PunchRecord.makeup_revocation.is_not(None)))).scalars())
     return [{

@@ -28,9 +28,9 @@ async def current_login(request: Request,db,*,allow_password_change=False,lock=F
     if lock:
         user=(await db.execute(query.with_for_update())).scalar_one_or_none()
     else:
-        row=(await db.execute(query.add_columns(Employee.last_pay_date)
+        row=(await db.execute(query.add_columns(Employee.id, Employee.last_pay_date)
                               .outerjoin(Employee, Employee.id == User.employee_id))).one_or_none()
-        user,pay_date=row if row is not None else (None,None)
+        user,employee_id,pay_date=row if row is not None else (None,None,None)
     if lock:
         # 等账号行锁期间可能已经退出或过期，不能继续采用等待前读到的登录。
         latest=await load_session(get_redis(),sid)
@@ -48,6 +48,8 @@ async def current_login(request: Request,db,*,allow_password_change=False,lock=F
     try:checked_policy(sess.get('field_visibility', {}))
     except FieldVisibilityError:
         raise LoginAccessError('FIELD_VISIBILITY_INVALID', '显示权限需要核对，请重新登录或联系系统管理员') from None
+    if not lock and employee_id is not None:
+        request.state.login_employee = (user.id, user.session_version, employee_id)
     return sess,user
 
 async def bump_session_versions(db,user_ids):

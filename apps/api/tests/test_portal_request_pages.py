@@ -6,7 +6,9 @@ from sqlalchemy import event, select
 from app.main import app
 from app.api.deps import get_current_principal
 from app.models.approval import FlowInstance
-from tests.test_request_contract import requests_sample
+from tests.rbac_client import patch_user
+from tests.test_hs02_sessions import accounts
+from tests.test_request_contract import DETAILS, concurrent_requests, requests_sample
 from tests.test_hs01_scope import sample
 from tests.test_portal_request_permissions import protected_state
 
@@ -87,3 +89,63 @@ async def test_nonempty_page_reads_total_and_application_rows_in_one_query(reque
     assert r.json()['total'] == len(expected)
     assert [row['instance_id'] for row in r.json()['items']] == expected[50:100]
     assert len(flow_reads) == 1
+
+
+@pytest.mark.asyncio
+async def test_cookie_request_lists_reuse_confirmed_employee_and_respect_unlink(concurrent_requests):
+    s = concurrent_requests
+    employee, login = await s.login()
+    assert login.status_code == 200
+    submitted = await employee.post('/api/v1/my/requests', json={
+        'request_type': 'leave', 'title': '隔离申请列表', 'request_id': str(uuid4()),
+        'detail': DETAILS['leave'],
+    })
+    assert submitted.status_code == 201, submitted.text
+    instance_id = submitted.json()['instance_id']
+    paths = ('/api/v1/my/requests', '/api/v1/my/requests/page')
+    selects = []
+
+    def observe(connection, cursor, statement, parameters, context, executemany):
+        sql = ' '.join(statement.lower().split())
+        if sql.startswith('select '):
+            selects.append(sql)
+
+    engine = s.factory.kw['bind'].sync_engine
+    event.listen(engine, 'before_cursor_execute', observe)
+    try:
+        for path in paths:
+            selects.clear()
+            response = await employee.get(path)
+            assert response.status_code == 200, response.text
+            data = response.json()
+            if path.endswith('/page'):
+                assert data['total'] == 1
+                data = data['items']
+            assert [item['instance_id'] for item in data] == [instance_id]
+            assert len(selects) == 2, selects
+            assert 'from app_user left outer join employee' in selects[0]
+            assert 'from flow_instance' in selects[1]
+    finally:
+        event.remove(engine, 'before_cursor_execute', observe)
+
+    admin, login = await s.login(is_admin=True)
+    assert login.status_code == 200
+    unlinked = await patch_user(admin, s.uid, {'clear_employee': True})
+    assert unlinked.status_code == 200, unlinked.text
+    unlinked_employee, login = await s.login()
+    assert login.status_code == 200
+    for path in paths:
+        assert (await employee.get(path)).status_code == 401
+        denied = await unlinked_employee.get(path)
+        assert denied.status_code == 403
+        assert denied.json()['permission'] == 'portal:access'
+
+
+@pytest.mark.asyncio
+async def test_request_lists_keep_missing_employee_response(requests_sample):
+    principal = app.dependency_overrides[get_current_principal]()
+    app.dependency_overrides[get_current_principal] = lambda: replace(principal, employee_id=-1)
+    for path in ('/api/v1/my/requests', '/api/v1/my/requests/page'):
+        response = await requests_sample.client.get(path)
+        assert response.status_code == 404
+        assert response.json()['message'] == '员工档案不存在'
