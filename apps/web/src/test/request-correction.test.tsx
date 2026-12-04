@@ -99,8 +99,10 @@ it('原单重提时换成唯一钟点并取消第二张卡，明确清除两处�
   const dialog = await open('makeup', {work_date:'2026-11-01', date:'2026-11-01',
     time:'01:30', time_occurrence:'first', punch_type:'punch_in',
     out_date:'2026-11-01', out_time:'01:30', out_time_occurrence:'second'})
-  expect(await dialog.findByText('第一次（-04:00）', {selector:'.ant-select-selection-item'})).toBeVisible()
-  expect(await dialog.findByText('第二次（-05:00）', {selector:'.ant-select-selection-item'})).toBeVisible()
+  const first = await dialog.findByRole('combobox', {name:'重复的打卡时刻'})
+  const second = await dialog.findByRole('combobox', {name:'重复的下班时刻'})
+  expect(first.closest('.ant-select')).toHaveTextContent('第一次（-04:00）')
+  expect(second.closest('.ant-select')).toHaveTextContent('第二次（-05:00）')
   fireEvent.change(dialog.getByLabelText('实际上班时间'), {target:{value:'00:30'}})
   await waitFor(() => expect(api.get).toHaveBeenCalledWith(makeupTimePath + 'work_date=2026-11-01&actual_date=2026-11-01&time=00%3A30'))
   fireEvent.mouseDown(dialog.getByLabelText('补卡类型').closest('.ant-select-selector')!)
