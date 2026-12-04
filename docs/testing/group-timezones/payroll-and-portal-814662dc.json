@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_RATE_AND_EMPLOYEE_READBACK",
+  "candidate": "webpay-814662dc-api-r1",
+  "image": "sha256:2084531fd60d91815a41637a200f0c2db30a3d7500b4ffd807a2b30b795182c2",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    43,
+    43
+  ],
+  "files": [
+    "test_payroll_overtime_compensation.py",
+    "test_annual_payroll_api.py",
+    "test_monthly_salary_rate_segments_flow.py",
+    "test_portal_request_pages.py",
+    "test_employee_attendance_calendar.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1100,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "814662dc31cf2eb297609a9de7d7e5587c33154d",
+  "log_sha256": "d857d3a4a6f7fd02c33e5baba4ffd68e493e88c1474137b1062e377018fdfb9c"
+}

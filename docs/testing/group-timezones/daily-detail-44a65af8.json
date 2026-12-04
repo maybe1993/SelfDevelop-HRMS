@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_AND_ADMIN_PUNCH_DISPLAY",
+  "candidate": "webpay-44a65af8-web-r1",
+  "completed_files": {
+    "src/test/attendance-records-pagination.test.tsx": 31,
+    "src/test/my-attendance-calendar.test.tsx": 3
+  },
+  "total_tests": 34,
+  "builder_image": "sha256:d82ed72df1525792bf7b92a410dad2c236de62985ebef09268ddedbb531c7fa6",
+  "runtime_image": "sha256:878dc6a3b3fa6174520f67688660d1429ddf196e3785f1669431b49eee3db26d",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-Ccjs82IM.js": "2dcd62b0059d2e25fb8b676adc1837f36ef837f4c80401414c454588e46dd55c",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "9848ed35f574dfe67d2c1b35c77a50032c6d144d9cc000df659ec532bd3b25a5"
+  },
+  "source_files": 338,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
