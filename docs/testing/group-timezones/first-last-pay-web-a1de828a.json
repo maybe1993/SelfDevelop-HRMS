@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "SALARY_RATE_EXPLANATION_AND_FIRST_LAST_MONTH",
+  "candidate": "webpay-a1de828a-web-r1",
+  "completed_files": {
+    "src/test/annual-salary-review.test.tsx": 16,
+    "src/test/my-piecework.test.tsx": 6,
+    "src/test/salary-rate-explanation.test.tsx": 1
+  },
+  "total_tests": 23,
+  "builder_image": "sha256:d3a5292816cf556f3ecfbdb6c81b279f30183339a08b5bf06ef6f3d7fe241181",
+  "runtime_image": "sha256:1210d62a6690f72ea4b2b74fb15d3d618f8aff3297f5beec98b045e350b750b3",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-CkL3nGW2.js": "df3e76737b92a87d2e47e510a6f887432efeebd73946e9f2f56f87de6a56d4e9",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "886f3015207b91540200737886ec619704eaef92b856eb55c57deb43a0005ed7"
+  },
+  "source_files": 341,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
