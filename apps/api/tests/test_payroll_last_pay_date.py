@@ -260,7 +260,10 @@ async def test_late_confirmed_piecework_uses_original_work_month(piecework_state
     await set_piecework_price(s, '5', employee_id=s.eid)
     november = piece_payload(s, rows=[line('3', '5')])
     december = await s.a.post(PIECE_ROOT+'/batches', json=november | {'period': '2026-12'})
-    assert december.status_code == 409 and '工作部门' in december.json()['message']
+    assert december.status_code == 409 and december.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+    assert '没有实际工作日期' in december.json()['message'] and '原属的工资期' in december.json()['message']
+    december_sheet = await s.b.get(PIECE_ROOT+'/sheets', params={'period': '2026-12', 'employee_id': s.eid})
+    assert december_sheet.status_code == 200 and december_sheet.json()['total'] == 0
     version = await submit_piece(s, november)
     result = await approve_piece(s, version)
     assert result.status_code == 200, result.text
