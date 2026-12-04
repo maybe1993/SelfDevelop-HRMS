@@ -16,16 +16,30 @@ CORS_ORIGINS 白名单严格判定，fail-closed）。放行后直接进入端�
 - 跨域 Origin → 403 CSRF_FORBIDDEN（Origin 关卡拒绝）
 - 无 Origin（服务端/脚本）→ 403 CSRF_TOKEN_MISMATCH（双提交关卡）
 """
+from contextlib import asynccontextmanager
+
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.db import service_database_pool
 from app.core.security import is_same_origin
 from app.main import app
 
-client = TestClient(app)
+
+@pytest.fixture
+def client(monkeypatch):
+    @asynccontextmanager
+    async def database_lifespan(_app):
+        # HTTP 检查的数据库池随测试客户端一起启动，在同一个事件循环中释放。
+        async with service_database_pool():
+            yield
+
+    monkeypatch.setattr(app.router, "lifespan_context", database_lifespan)
+    with TestClient(app) as scoped_client:
+        yield scoped_client
 
 
-def _post_logout(origin=None, host="47.103.70.98:8080"):
+def _post_logout(client, origin=None, host="47.103.70.98:8080"):
     h = {}
     if origin is not None:
         h["Origin"] = origin
@@ -35,7 +49,7 @@ def _post_logout(origin=None, host="47.103.70.98:8080"):
 
 
 class TestSameOriginAllowed:
-    def test_ip_access_change_password_passes_origin_gate(self):
+    def test_ip_access_change_password_passes_origin_gate(self, client):
         """事故场景：IP 直接访问，同源 POST 必须通过 Origin 关卡。
         放行后到达端点，因无会话返回 401 UNAUTHENTICATED
         （而非 Origin 关卡的 CSRF_FORBIDDEN）。"""
@@ -48,74 +62,74 @@ class TestSameOriginAllowed:
         assert r.status_code == 401
         assert r.json()["code"] == "UNAUTHENTICATED"
 
-    def test_same_origin_logout_succeeds(self):
+    def test_same_origin_logout_succeeds(self, client):
         """同源 logout 无会话时幂等成功（容器内实测 200）。"""
-        r = _post_logout(origin="http://47.103.70.98:8080")
+        r = _post_logout(client, origin="http://47.103.70.98:8080")
         assert r.status_code == 200
         assert r.json()["message"] == "已退出登录"
 
-    def test_localhost_origin_with_localhost_host(self):
-        r = _post_logout(origin="http://localhost:8080", host="localhost:8080")
+    def test_localhost_origin_with_localhost_host(self, client):
+        r = _post_logout(client, origin="http://localhost:8080", host="localhost:8080")
         assert r.status_code == 200
 
-    def test_default_port_equivalence(self):
+    def test_default_port_equivalence(self, client):
         """Origin http://x（默认 80）与 Host x:80 视为同源。"""
-        r = _post_logout(origin="http://hrms.example.com", host="hrms.example.com:80")
+        r = _post_logout(client, origin="http://hrms.example.com", host="hrms.example.com:80")
         assert r.status_code == 200
 
-    def test_https_origin_scheme_ignored_behind_proxy(self):
+    def test_https_origin_scheme_ignored_behind_proxy(self, client):
         """TLS 在反代终结：Origin https://x 与 Host x 同一站点（端口语义：
         Host 无显式端口时取 Origin 的端口）。"""
-        r = _post_logout(origin="https://hrms.example.com", host="hrms.example.com")
+        r = _post_logout(client, origin="https://hrms.example.com", host="hrms.example.com")
         assert r.status_code == 200
 
-    def test_origin_explicit_port_host_plain(self):
+    def test_origin_explicit_port_host_plain(self, client):
         """Origin 带 8080、Host 无端口 → Host 取 Origin 端口，同源。"""
-        r = _post_logout(origin="http://hrms.example.com:8080", host="hrms.example.com")
+        r = _post_logout(client, origin="http://hrms.example.com:8080", host="hrms.example.com")
         assert r.status_code == 200
 
 
 class TestCrossOriginBlocked:
-    def test_evil_origin_rejected(self):
+    def test_evil_origin_rejected(self, client):
         """跨域 Origin 即使 Host 是本站也必须拒绝（fail-closed）。"""
-        r = _post_logout(origin="http://evil.example.com", host="47.103.70.98:8080")
+        r = _post_logout(client, origin="http://evil.example.com", host="47.103.70.98:8080")
         assert r.status_code == 403
         assert r.json()["code"] == "CSRF_FORBIDDEN"
 
-    def test_testserver_default_host_foreign_origin_rejected(self):
+    def test_testserver_default_host_foreign_origin_rejected(self, client):
         """TestClient 默认 Host（testserver）与外来 Origin 不同源。"""
         r = client.post("/api/v1/auth/logout", headers={"Origin": "http://47.103.70.98:8080"})
         assert r.status_code == 403
         assert r.json()["code"] == "CSRF_FORBIDDEN"
 
-    def test_prefix_similarity_not_same_origin(self):
+    def test_prefix_similarity_not_same_origin(self, client):
         """禁止前缀匹配：evil.com 与 evil.com.attacker.com 必须区分。"""
-        r = _post_logout(origin="http://evil.com.attacker.com", host="attacker.com")
+        r = _post_logout(client, origin="http://evil.com.attacker.com", host="attacker.com")
         assert r.json()["code"] == "CSRF_FORBIDDEN"
 
-    def test_port_mismatch_rejected(self):
-        r = _post_logout(origin="http://47.103.70.98:9999", host="47.103.70.98:8080")
+    def test_port_mismatch_rejected(self, client):
+        r = _post_logout(client, origin="http://47.103.70.98:9999", host="47.103.70.98:8080")
         assert r.json()["code"] == "CSRF_FORBIDDEN"
 
-    def test_malformed_origin_rejected(self):
-        r = _post_logout(origin="not-a-url", host="47.103.70.98:8080")
+    def test_malformed_origin_rejected(self, client):
+        r = _post_logout(client, origin="not-a-url", host="47.103.70.98:8080")
         assert r.status_code == 403
         assert r.json()["code"] in ("CSRF_INVALID", "CSRF_FORBIDDEN")
 
 
 class TestNoOriginFallsToDoubleSubmit:
-    def test_no_origin_goes_to_csrf_token_check(self):
+    def test_no_origin_goes_to_csrf_token_check(self, client):
         """服务端/脚本调用无 Origin：不做 Origin 判定，走双提交校验。
         无 cookie → CSRF_TOKEN_MISMATCH（而非 CSRF_FORBIDDEN）。"""
-        r = _post_logout(origin=None)
+        r = _post_logout(client, origin=None)
         assert r.status_code == 403
         assert r.json()["code"] == "CSRF_TOKEN_MISMATCH"
 
 
 class TestLoginExempt:
-    def test_login_exempt_from_origin_gate(self):
+    def test_login_exempt_from_origin_gate(self, client):
         """login 无会话可用，必须豁免（即使跨域 Origin 也不在关卡拒绝）。
-        login 会触达数据库（用户查询），测试容器须挂 hrms_hrnet；
+        login 会查询用户，须连接独立测试数据库。
         断言：响应不是 Origin 关卡的 CSRF_FORBIDDEN（失败来自业务逻辑）。"""
         r = client.post(
             "/api/v1/auth/login",
