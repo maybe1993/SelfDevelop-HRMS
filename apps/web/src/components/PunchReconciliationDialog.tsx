@@ -17,7 +17,8 @@ function showPunch(values: ReconciliationValues | null) {
   const minutes = values.punch_minute % 60
   const clock = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
   const kind = values.punch_type === 'punch_in' ? '上班打卡' : values.punch_type === 'punch_out' ? '下班打卡' : values.punch_type
-  return `${values.employee_no} · ${day ? `+${day} 天 ` : ''}${clock} · ${kind}`
+  const timing = values.occurred_at ? ` · ${values.local_timezone ?? ''} · 原始打卡 ${values.source_time_raw ?? '未记录'} · 世界标准时间 ${values.occurred_at}` : ' · 仅有当地钟点'
+  return `${values.employee_no} · ${day ? `+${day} 天 ` : ''}${clock} · ${kind}${timing}`
 }
 
 export default function PunchReconciliationDialog({ fileName, records, initialSource, onClose }: {

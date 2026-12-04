@@ -31,6 +31,9 @@ export interface PrecheckResult {
 }
 
 export interface ReconciliationValues {
+  occurred_at?: string
+  source_time_raw?: string
+  local_timezone?: string
   employee_no: string
   punch_minute: number
   punch_type: string
