@@ -103,6 +103,54 @@ it('撤去导入权限清除待确认批次，恢复后只从上传开始',async
 it('切换同权限账号也清除上个账号的文件和导入前检查',async()=>{
  const r=render(view('import',importer));upload();await screen.findByTestId('run-precheck');r.rerender(view('import',{...importer,user_id:2}));expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(screen.queryByTestId('run-precheck')).not.toBeInTheDocument()
 })
+
+it('导入回执查询已核对清单，显示三类差异及人工更正', async () => {
+  vi.spyOn(attendanceImportApi, 'reconciliation').mockResolvedValue({ local_rows: 2, source_systems: ['browser_csv'] })
+  const external = { employee_no: 'A001', punch_minute: 540, punch_type: 'punch_in' }
+  const compare = vi.spyOn(attendanceImportApi, 'compare').mockResolvedValue({
+    local_rows: 2, external_rows: 2, matched_rows: 0, duplicate_external_rows: 0,
+    missing_in_local: 1, missing_in_external: 1, changed_rows: 1, has_difference: true,
+    details_truncated: false, note: '请核对原清单。', details: [
+      { external_id: 'missing', kind: 'missing_in_local', external, local: null, manually_corrected: false },
+      { external_id: 'extra', kind: 'missing_in_external', external: null, local: external, manually_corrected: false },
+      { external_id: 'demo', kind: 'changed', external, local: { ...external, punch_minute: 555 }, manually_corrected: true },
+    ],
+  })
+  render(view('import', importer)); upload()
+  fireEvent.click(await screen.findByTestId('run-precheck'))
+  fireEvent.click(await screen.findByTestId('confirm-import'))
+  fireEvent.click(await screen.findByRole('button', { name: '查看对账差异' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const query = dialog.getByRole('button', { name: '查询差异' })
+  expect(query).toBeDisabled()
+  fireEvent.click(dialog.getByRole('checkbox'))
+  fireEvent.click(query)
+  expect(await dialog.findByText('发现对账差异')).toBeInTheDocument()
+  expect(dialog.getAllByText('系统缺少')).toHaveLength(2)
+  expect(dialog.getAllByText('外部清单缺少')).toHaveLength(2)
+  expect(dialog.getAllByText('内容不同')).toHaveLength(2)
+  expect(dialog.getByText('A001 · 09:15 · 上班打卡')).toBeInTheDocument()
+  expect(dialog.getByText('有')).toBeInTheDocument()
+  expect(compare).toHaveBeenCalledWith('2026-11-03', 'browser_csv', [
+    { external_id: 'demo', employee_no: 'A001', work_date: '2026-11-03', punch_minute: '09:00', punch_type: 'punch_in' },
+  ])
+  expect(attendanceImportApi.commit).toHaveBeenCalledTimes(1)
+})
+
+it('对已导入的数据可另选清单查询，账号切换会关闭旧对账', async () => {
+  vi.spyOn(attendanceImportApi, 'reconciliation').mockResolvedValue({ local_rows: 2, source_systems: ['device'] })
+  vi.spyOn(attendanceImportApi, 'compare').mockRejectedValue(new Error('清单超出当前负责范围'))
+  const rendered = render(view('import', importer)); upload()
+  fireEvent.click(await screen.findByRole('button', { name: '用此文件对账' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText('导入来源'), { target: { value: 'device' } })
+  fireEvent.click(dialog.getByRole('checkbox'))
+  fireEvent.click(dialog.getByRole('button', { name: '查询差异' }))
+  expect(await dialog.findByText('清单超出当前负责范围')).toBeInTheDocument()
+  expect(attendanceImportApi.commit).not.toHaveBeenCalled()
+  rendered.rerender(view('import', { ...importer, user_id: 2 }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
 it('旧文件读取完成不能带入恢复后的账号',async()=>{
  let resolve!:(s:string)=>void;const pending=new Promise<string>(r=>{resolve=r});const r=render(view('import',importer));upload(file(pending));r.rerender(view('import',reader));r.rerender(view('import',importer))
  await act(async()=>{resolve('external_id,employee_no,work_date,punch_minute\ndemo,A001,2026-11-03,09:00')});expect(screen.getByTestId('import-upload')).toBeInTheDocument();expect(screen.queryByTestId('run-precheck')).not.toBeInTheDocument()

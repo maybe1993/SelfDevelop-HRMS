@@ -102,7 +102,8 @@
 | 5 | `POST` | `/api/v1/attendance/import/piecework` | 计件数据导入 | external_id |
 | 6 | `GET` | `/api/v1/attendance/import/batches/{batch_no}` | 批次状态/进度查询 | — |
 | 7 | `GET` | `/api/v1/attendance/import/batches/{batch_no}/errors` | 下载错误明细 | — |
-| 8 | `GET` | `/api/v1/attendance/reconciliation/{work_date}` | 对账（缺失/多余/差异） | — |
+| 8 | `GET` | `/api/v1/attendance/reconciliation/{work_date}` | 查询本地统计和可见导入来源 | `attendance:import` |
+| 9 | `POST` | `/api/v1/attendance/reconciliation/{work_date}` | 比较同日、同来源的完整外部清单 | `attendance:import` |
 | 9 | `POST` | `/api/v1/attendance/webhook` | 预留：外部系统回调查询导入结果 | — |
 
 > 接口 4 存在的原因：有的外部系统自己算工时，系统直接接收汇总以避免重复实现；此时需在映射配置中标记"数据来源=外部汇总"，算薪取该口径。
@@ -215,9 +216,10 @@
 
 ### 4.8 对账与回执
 
-- 每日可拉取对账：本系统已导入 vs 外部系统应有数据。
+- 先查系统本地记录。未提供外部清单时，外部行数、匹配数和是否有差异为 `null`。
+- 用 `source_system` 和 `records` 提供同日、同来源及当前人员范围的完整外部清单。记录格式沿用导入字段。确认外部当天确实没有打卡时，可提交空清单。一次最多比较同一来源的 20,000 条记录，汇总统计全部差异，明细显示前 1,000 条。
 - 输出三类差异：**缺失**（外部有系统无）、**多余**（系统有外部无）、**不一致**（都有但内容不同）。
-- **以外部系统为准**，差异转人工审核而非自动覆盖（保护人工修正）。
+- 由考勤管理员核对外部原件和系统当前打卡。系统展示人工更正后的有效记录，对账只读取数据。
 - 每次导入后生成回执（批次号、成功/重复/失败计数、错误报告链接）。
 
 ### 4.9 预留扩展

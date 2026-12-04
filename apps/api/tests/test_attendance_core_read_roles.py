@@ -59,7 +59,8 @@ async def test_core_attendance_reads_existing_results_and_self_scope(attendance_
         if kind == 'detail':
             assert expected['record']['id'] == record_id and expected['record']['actual_minutes'] == 480
         elif kind == 'reconciliation':
-            assert expected['local_rows'] == expected['external_rows'] == expected['matched_rows'] == 2
+            assert expected['local_rows'] == 2 and expected['status'] == 'waiting_external'
+            assert expected['external_rows'] is expected['matched_rows'] is expected['has_difference'] is None
         elif kind == 'recalc':
             assert expected['pending_count'] == 0 and expected['items'] == []
         else:
@@ -73,7 +74,7 @@ async def test_core_attendance_reads_existing_results_and_self_scope(attendance_
         else:
             assert response.status_code == 200
             if kind == 'reconciliation':
-                assert response.json()['local_rows'] == response.json()['matched_rows'] == 0
+                assert response.json()['local_rows'] == 0 and response.json()['matched_rows'] is None
             else:
                 assert response.json()['items'] == []
                 if kind in ['daily', 'records']:

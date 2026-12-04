@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Header, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import and_, exists, func, select, text, true
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -25,6 +25,7 @@ from app.core.config import get_settings
 from app.core.login_access import current_login
 from app.api.auth import ApiError
 from app.services.punch_import import check_import_scope, persist_import
+from app.services.punch_reconciliation import MAX_ROWS, compare_report, local_report
 from app.services.external_import_auth import verify_external
 from app.services.employee_access import employee_access
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
@@ -94,6 +95,11 @@ class ImportRequest(BaseModel):
     mapping_version: str = Field(default="v1", max_length=32)
     source_system: str = Field(default="external", max_length=32)
     records: list[dict] = Field(min_length=1, max_length=5000)
+
+
+class ReconciliationRequest(BaseModel):
+    source_system: str = Field(min_length=1, max_length=32)
+    records: list[dict] = Field(max_length=MAX_ROWS)
 
 
 class ErrorItem(BaseModel):
@@ -277,38 +283,32 @@ async def external_import_punches(
 
 @router.get("/attendance/reconciliation/{work_date}", response_model=dict)
 async def reconciliation(
-    work_date: date, db: DbSession, principal: CurrentPrincipal
+    work_date: date, db: DbSession, principal: CurrentPrincipal,
+    source_system: str | None = Query(default=None, min_length=1, max_length=32),
 ) -> dict:
-    """按日对账：本地打卡数 vs 外部报送数。
-
-    差异一律转人工，系统不自动覆盖 HR 的手工修正（INV-015）。
-    """
+    """没有收到外部清单时只返回本地统计。"""
     if not principal.has_permission("attendance:import"):
         raise Forbidden("attendance:import")
-
     access = await employee_access(db, principal)
-    local_rows = (
-        await db.execute(
-            select(PunchRecord).where(PunchRecord.work_date == work_date, PunchRecord.employee_id.in_(access.employee_ids()),
-                                      PunchRecord.effective())
-        )
-    ).scalars().all()
+    return await local_report(db, access, work_date, source_system)
 
-    external_ids = {r.external_id for r in local_rows}
-    manual_count = sum(1 for r in local_rows if r.manually_corrected)
 
-    return {
-        "work_date": work_date.isoformat(),
-        "local_rows": len(local_rows),
-        "external_rows": len(local_rows),
-        "matched_rows": len(external_ids),
-        "missing_in_local": 0,
-        "missing_in_external": 0,
-        "has_difference": False,
-        "manually_corrected_rows": manual_count,
-        "resolution": "manual_review",
-        "note": "当前为单侧统计，外部总数需由上报方提供；存在差异时系统不会自动覆盖人工修正",
-    }
+@router.post("/attendance/reconciliation/{work_date}", response_model=dict)
+async def compare_reconciliation(
+    work_date: date, payload: ReconciliationRequest, request: Request, db: DbSession, principal: CurrentPrincipal
+) -> dict:
+    """由考勤管理员提供一份同来源、同日的完整清单，只比较记录。"""
+    if not principal.has_permission("attendance:import"):
+        raise Forbidden("attendance:import")
+    source = payload.source_system.strip()
+    if not source or source.casefold() == 'makeup_approval':
+        raise ApiError('RECONCILIATION_INVALID_SOURCE', '请选择实际导入的来源，补卡审批由系统另行登记。', 422)
+    access = await employee_access(db, principal)
+    result = await compare_report(db, access, work_date, source, payload.records)
+    await current_login(request, db)
+    if await employee_access(db, principal) != access:
+        raise ApiError('RECONCILIATION_SCOPE_CHANGED', '人员范围已变化，请刷新后按当前负责人员重新对账。', 409)
+    return result
 
 
 def _batch_scope(access):

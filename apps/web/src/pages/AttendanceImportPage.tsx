@@ -24,6 +24,7 @@ import { sha256 } from 'js-sha256'
 import { newRequestId } from '../utils/request-id'
 import { normalizeDate, parseCsv, toCsv, type ParsedCsv } from '../utils/csv'
 import { PageHeader } from '../components/States'
+import PunchReconciliationDialog from '../components/PunchReconciliationDialog'
 
 const { Text, Paragraph } = Typography
 
@@ -72,6 +73,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
   const [fileHash, setFileHash] = useState('')
   const [largeId, setLargeId] = useState('')
   const [progress, setProgress] = useState('')
+  const [reconciliationOpen, setReconciliationOpen] = useState(false)
   const opening = useRef(0)
   const submitting = useRef(false)
   const smallBatch = useRef('')
@@ -270,6 +272,13 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
         description="请从公司的打卡系统导出已核对的记录。公司网络由打卡系统在打卡时核验，这里按工号和日期导入。"
       />
 
+      {reconciliationOpen && parsed && <PunchReconciliationDialog
+        fileName={fileName}
+        records={buildRecords}
+        initialSource={step === 4 ? 'browser_csv' : ''}
+        onClose={() => setReconciliationOpen(false)}
+      />}
+
       <Steps
         current={step}
         size="small"
@@ -370,6 +379,8 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
 
           <Space>
             <Button disabled={checking} onClick={() => setStep(0)}>重新选择文件</Button>
+            <Button disabled={checking || missingRequired.length > 0 || parsed.malformed.length > 0}
+              onClick={() => setReconciliationOpen(true)}>用此文件对账</Button>
             <Button
               type="primary"
               loading={checking}
@@ -498,6 +509,9 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
           }
           extra={[
             result.errors?.length ? <Button key="errors" onClick={downloadErrors}>下载本次未导入的行</Button> : null,
+            parsed && parsed.malformed.length === 0 ? <Button key="reconcile" onClick={() => setReconciliationOpen(true)}>
+              查看对账差异
+            </Button> : null,
             <Button key="again" onClick={() => { setStep(0); setParsed(null); setPrecheck(null); setResult(null); }}>
               再导入一批
             </Button>,

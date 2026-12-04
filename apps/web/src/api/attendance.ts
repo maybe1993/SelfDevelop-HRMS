@@ -29,6 +29,34 @@ export interface PrecheckResult {
   status?: ImportStatus
 }
 
+export interface ReconciliationValues {
+  employee_no: string
+  punch_minute: number
+  punch_type: string
+}
+
+export interface ReconciliationDifference {
+  external_id: string
+  kind: 'missing_in_local' | 'missing_in_external' | 'changed'
+  external: ReconciliationValues | null
+  local: ReconciliationValues | null
+  manually_corrected: boolean
+}
+
+export interface ReconciliationResult {
+  local_rows: number
+  external_rows: number
+  duplicate_external_rows: number
+  matched_rows: number
+  missing_in_local: number
+  missing_in_external: number
+  changed_rows: number
+  has_difference: boolean
+  details: ReconciliationDifference[]
+  details_truncated: boolean
+  note: string
+}
+
 /** 错误码 → 可读中文 + 修正建议。
  *  外部系统看到的也是这套文案，前端直接展示即可。 */
 export const ERROR_CODE_LABELS: Record<string, { label: string; hint: string }> = {
@@ -84,14 +112,13 @@ export const attendanceImportApi = {
   /** 对账查询。 */
   reconciliation: (workDate: string) =>
     api.get<{
-      work_date: string
       local_rows: number
-      external_rows: number
-      matched_rows: number
-      missing_in_local: number
-      missing_in_external: number
-      has_difference: boolean
-      resolution: string
-      note: string
+      source_systems: string[]
     }>(`/v1/attendance/reconciliation/${workDate}`),
+
+  compare: (workDate: string, sourceSystem: string, records: unknown[]) =>
+    api.post<ReconciliationResult>(`/v1/attendance/reconciliation/${workDate}`, {
+      source_system: sourceSystem,
+      records,
+    }),
 }
