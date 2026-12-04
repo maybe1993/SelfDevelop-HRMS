@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "missing_bank_key_fails_closed": true,
+  "synthetic_key_repr_and_json_redacted": true,
+  "synthetic_number_ciphertext_roundtrip": true,
+  "wrong_key_rejected": true,
+  "real_bank_records_used": 0,
+  "persisted_probe_records": 0
+}

@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "source_schema": "0091_attendance_period_review",
+  "target_schema": "0100_piecework_prices",
+  "original_tables": 160,
+  "unchanged_old_business_tables": 159,
+  "old_business_rows": 670,
+  "original_constraints_preserved": 611,
+  "original_indexes_preserved": 352,
+  "old_groups": {
+    "payroll": {
+      "tables": 18,
+      "rows": 23
+    },
+    "account_and_access": {
+      "tables": 6,
+      "rows": 28
+    },
+    "approval": {
+      "tables": 7,
+      "rows": 115
+    },
+    "attachments": {
+      "tables": 3,
+      "rows": 0
+    }
+  },
+  "added_tables_empty": 8,
+  "added_columns_on_existing_tables": 10,
+  "added_permissions_catalogued": 6,
+  "automatically_added_role_grants": 0,
+  "old_payroll_lock_identity_not_inferred": true,
+  "new_attachment_private_by_default": true,
+  "pgcrypto_available": true,
+  "application_revision": "35fb7e9d2e1418f33128bcde349083bb784f6b4e",
+  "api_image": "sha256:7ee75c789e529f7c9d2eaf379133449e245cd030c662164266459cb0bcbd57a9",
+  "source_manifest_sha256": "c73f50be7c2ad3c5005e30fdd8ec7c921871fb451dd99d3f9a00df0103a9c16e",
+  "source_backup_sha256": "7c9b3b8e751c20d5fa7d1c44ba510bdf181c0bcbb53b484ff3c9a731c6bbebda",
+  "original_0091_backup_independently_restored": true,
+  "original_sequence_definitions_and_positions_verified": 140,
+  "original_constraint_validation_flags_preserved": 611,
+  "isolated_network_and_no_published_ports": true,
+  "backup_and_personnel_data_server_only": true,
+  "existing_backup_sha256_unchanged": true,
+  "formal_containers_ports_images_and_start_times_unchanged": true,
+  "production_keys_read_or_copied": false,
+  "same_code_test_image_only": true
+}

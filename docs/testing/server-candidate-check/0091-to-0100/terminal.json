@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "failure_type": null,
+  "migration_verified": true,
+  "retained_source_backup": true,
+  "no_formal_release": true
+}
