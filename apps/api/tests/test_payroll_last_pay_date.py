@@ -8,7 +8,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 from app.models.attendance import AttendanceShift, DailyAttendance, ShiftSchedule, PunchRecord
-from app.models.payroll import PayrollDetail, PayrollDetailItem, SalaryItem, PayrollTask, TaxLedger
+from app.models.payroll import PayrollAdjustment, PayrollDetail, PayrollDetailItem, SalaryItem, PayrollTask, TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee
 from app.services.payroll_employment import last_pay_day, employment_context, continue_salary_fields
@@ -19,7 +19,10 @@ from app.services.piecework import check_employment, PieceworkError
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions
 from tests.test_annual_payroll_api import annual_api
-from tests.test_piecework import piecework_state, payload as piece_payload, line, submit as submit_piece, approve as approve_piece
+from tests.test_piecework import (
+    ROOT as PIECE_ROOT, approve as approve_piece, counts as piece_counts, line, payload as piece_payload, piecework_state,
+    seed_reviewed_legacy_piecework, set_piecework_price, submit as submit_piece,
+)
 from tests.test_annual_payment_projection import profile
 
 
@@ -237,18 +240,84 @@ async def test_work_month_continuation_does_not_require_post_work_schedules(payr
 
 
 @pytest.mark.asyncio
-async def test_piecework_continuation_month_only_uses_actual_reviewed_quantity(piecework_state):
+async def test_piecework_continuation_month_preserves_legacy_reviewed_quantity(piecework_state):
     s=piecework_state;await set_dates(s)
-    body=piece_payload(s,rows=[line('3','5')]);body['period']='2026-12'
-    vid=await submit_piece(s,body)
-    approved=await approve_piece(s,vid);assert approved.status_code==200,approved.text
+    vid=await seed_reviewed_legacy_piecework(s,'2026-12',[line('3','5')])
     before=await originals(s)
     response=await calculate(s);assert response.status_code==200,response.text
     row=await detail(s,response.json()['task_id'])
     assert row['gross_pay']==D('100015.00')
     assert D(row['piecework_payroll_basis']['amount'])==15
+    assert row['piecework_payroll_basis']['version_id']==vid
     assert row['attendance_snapshot']['days']==0
     assert await originals(s)==before
+
+
+@pytest.mark.asyncio
+async def test_late_confirmed_piecework_uses_original_work_month(piecework_state):
+    s = piecework_state
+    await set_dates(s)
+    await set_piecework_price(s, '5', employee_id=s.eid)
+    november = piece_payload(s, rows=[line('3', '5')])
+    december = await s.a.post(PIECE_ROOT+'/batches', json=november | {'period': '2026-12'})
+    assert december.status_code == 409 and '工作部门' in december.json()['message']
+    version = await submit_piece(s, november)
+    result = await approve_piece(s, version)
+    assert result.status_code == 200, result.text
+    current = await s.b.get(f'{PIECE_ROOT}/versions/{version}')
+    assert current.status_code == 200 and current.json()['period'] == '2026-11'
+    assert current.json()['amount'] == '15.00' and current.json()['status'] == 'approved'
+
+
+@pytest.mark.asyncio
+async def test_continuation_month_without_work_or_piecework_pays_zero_piecework(piecework_state):
+    s = piecework_state
+    await set_dates(s)
+    before = await originals(s), await piece_counts(s)
+    response = await calculate(s)
+    assert response.status_code == 200, response.text
+    task_id = response.json()['task_id']
+    draft = await detail(s, task_id)
+    assert draft['gross_pay'] == D('100000.00') and draft['attendance_snapshot']['days'] == 0
+    proof = draft['piecework_payroll_basis']
+    assert proof['policy'] == 'piecework-no-work-dates-v1' and proof['amount'] == '0.00'
+    assert proof['last_work_date'] == '2026-11-15' and proof['start_date'] == '2026-12-01'
+    assert (await originals(s), await piece_counts(s)) == before
+    locked = await s.a.post(f'/api/v1/payroll/tasks/{task_id}/lock', json={})
+    assert locked.status_code == 200, locked.text
+    final = await detail(s, task_id)
+    assert final['status'] == 'locked' and final['piecework_payroll_basis'] == proof
+    assert await piece_counts(s) == before[1]
+
+
+@pytest.mark.asyncio
+async def test_late_piecework_for_locked_work_month_can_use_payroll_adjustment(piecework_state):
+    s = piecework_state
+    await set_piecework_price(s, '5', employee_id=s.eid)
+    locked = await s.a.post(f'/api/v1/payroll/tasks/{s.tids[1]}/lock', json={})
+    assert locked.status_code == 200, locked.text
+    original = await detail(s, s.tids[1])
+    assert original['piecework_payroll_basis'] is None
+    before = await piece_counts(s)
+    denied = await s.a.post(PIECE_ROOT+'/batches', json=piece_payload(s, rows=[line('3', '5')]))
+    assert denied.status_code == 409 and '工资调整单' in denied.json()['message']
+    assert await detail(s, s.tids[1]) == original and await piece_counts(s) == before
+    try:
+        result = await s.a.post(f'/api/v1/payroll/details/{original["id"]}/adjustments', json={
+            'adjust_type': 'supplement', 'amount': '15.00', 'reason': '原工资期迟报三件合成产量',
+        })
+        assert result.status_code == 201, result.text
+        async with s.factory() as db:
+            adjustment = await db.scalar(select(PayrollAdjustment).where(PayrollAdjustment.detail_id == original['id']))
+            assert adjustment.amount == D('15.00')
+        current = await detail(s, s.tids[1])
+        assert current['status'] == 'adjusted'
+        for key in ('gross_pay', 'net_pay', 'tax', 'tax_snapshot', 'piecework_payroll_basis'):
+            assert current[key] == original[key]
+        assert await piece_counts(s) == before
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PayrollAdjustment).where(PayrollAdjustment.detail_id == original['id']))
 
 
 def test_pay_before_work_is_not_rejected_and_wage_fraction_stops_at_pay_day():
@@ -299,6 +368,7 @@ async def test_new_dates_do_not_silently_adopt_legacy_wage_snapshot(payroll_tran
 @pytest.mark.asyncio
 async def test_reviewed_monthly_piecework_is_not_zeroed_or_guessed_across_reverse_dates(piecework_state):
     s=piecework_state
+    await set_piecework_price(s,'5',employee_id=s.eid)
     body=piece_payload(s,rows=[line('3','5')]);vid=await submit_piece(s,body)
     approved=await approve_piece(s,vid);assert approved.status_code==200,approved.text
     await set_dates(s,pay=date(2026,11,15),work=date(2026,11,30),preserve_existing=True)

@@ -7,11 +7,12 @@ import copy
 import pytest
 import pytest_asyncio
 from sqlalchemy import delete, func, select
-from app.models.piecework import PieceworkSheet, PieceworkVersion, PieceworkReview
+from app.models.piecework import PieceworkPrice, PieceworkSheet, PieceworkVersion, PieceworkReview
 from app.models.payroll import PayrollDetail, PayrollDetailItem, SalaryItem
 from app.models.system import Department, Employee, User, DataScopeRule
-from app.services.piecework import checked_lines, PieceworkError
+from app.services.piecework import checked_lines, PieceworkError, version_payload
 from app.services.payroll_calc import SalaryItem as Item, validate_graph, PayrollRuleError
+from app.services.rule_versions import digest
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions, read_state
 
@@ -27,6 +28,35 @@ def line(quantity='250.125', price='2.3456', project='合成计件项目', sourc
 def payload(s, *, eid=None, rows=None):
     return dict(request_id=str(uuid4()), period='2026-11', source_type='manual', reason='合成月份核对',
                 entries=[dict(employee_id=eid or s.eid, lines=rows or [line()])])
+
+
+async def set_piecework_price(s, price, *, project='合成计件项目', period='2026-11', unit='件',
+                              employee_id=None, department_id=None, expected_price_id=None, client=None):
+    response = await (client or s.a).post(ROOT+'/prices', json=dict(
+        project=project, unit=unit, effective_period=period, employee_id=employee_id,
+        department_id=department_id, unit_price=price, reason='合成定价说明', expected_price_id=expected_price_id,
+    ))
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def seed_reviewed_legacy_piecework(s, period, raw_lines):
+    """保存升级前的明细形状和审核签名，使历史回读走真实的新版本入口。"""
+    assert all('price_id' not in row for row in raw_lines)
+    lines, amount = checked_lines(raw_lines)
+    async with s.factory.begin() as db:
+        sheet = PieceworkSheet(employee_id=s.eid, period=period)
+        db.add(sheet)
+        await db.flush()
+        version = PieceworkVersion(sheet_id=sheet.id, version=1, previous_version_id=None,
+            request_key=f'{uuid4()}:{s.eid}', created_by=s.aid, source_type='manual',
+            reason='启用单价表前已审核的合成记录', lines=lines, amount=amount)
+        version.digest = digest(version_payload(version))
+        db.add(version)
+        await db.flush()
+        db.add(PieceworkReview(version_id=version.id, actor_id=s.uid, action='approved',
+            reason='启用单价表前的原审核', version_digest=version.digest))
+        return version.id
 
 
 @pytest_asyncio.fixture
@@ -45,6 +75,9 @@ async def piecework_state(payroll_transactions):
                           formula='piecework_pay', item_type='income', calc_order=2))
         await db.commit(); s.did, s.other_did, s.other_eid = a.id, b.id, foreign.id
     try:
+        for department_id in (s.did, s.other_did):
+            await set_piecework_price(s, '2.3456', department_id=department_id)
+        await set_piecework_price(s, '4', project='合成第二项目', department_id=s.did)
         roles = (await s.admin.get('/api/v1/rbac/roles')).json()
         previous = next(row['field_visibility'] for row in roles if row['id'] == s.rid)
         r = await patch_role(s.admin, s.rid, dict(permission_codes=PERMS,
@@ -68,6 +101,8 @@ async def piecework_state(payroll_transactions):
                 await db.delete(version)
                 await db.flush()
             await db.execute(delete(PieceworkSheet).where(PieceworkSheet.employee_id.in_([s.eid, s.other_eid])))
+            await db.execute(delete(PieceworkPrice).where(PieceworkPrice.employee_id.in_([s.eid, s.other_eid])
+                | PieceworkPrice.department_id.in_([s.did, s.other_did])))
             user = await db.get(User, s.uid); user.employee_id = None
             person = await db.get(Employee, s.eid); person.department_id = None
             await db.execute(delete(Employee).where(Employee.id == s.other_eid))
@@ -169,7 +204,8 @@ async def test_actual_payroll_missing_pending_rejected_and_approved(piecework_st
 async def test_changed_sources_refuse_old_lock_then_retrial(piecework_state):
     s = piecework_state; vid = await submit(s); assert (await approve(s, vid)).status_code == 200
     assert (await s.retrial(0)).status_code == 200; old = await read_state(s)
-    newer = await submit(s, payload(s, rows=[line('10','3')]))
+    await set_piecework_price(s, '3', project='合成替换项目', department_id=s.did)
+    newer = await submit(s, payload(s, rows=[line('10', '3', '合成替换项目')]))
     r = await s.admin.post(f'/api/v1/payroll/tasks/{s.tids[0]}/lock', json={})
     assert r.status_code == 409 and r.json()['code'] == 'PAYROLL_PIECEWORK_CHANGED'
     assert await read_state(s) == old

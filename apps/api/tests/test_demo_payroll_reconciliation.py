@@ -11,7 +11,7 @@ from app.models.payroll import SalaryItem
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_monthly_salary_rate_segments_flow import assign, day, lock, recalculate_attendance, statement
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
-from tests.test_piecework import approve, line, payload, piecework_state, submit  # noqa: F401
+from tests.test_piecework import approve, line, payload, piecework_state, set_piecework_price, submit  # noqa: F401
 
 
 @pytest_asyncio.fixture
@@ -71,6 +71,8 @@ async def test_demo_wages_from_punches_and_reviewed_output(demo_month, kind, gro
         await db.commit()
 
     if kind != 'hourly':
+        await set_piecework_price(s, '3.50', employee_id=s.eid)
+        await set_piecework_price(s, '4', project='第二种工序', employee_id=s.eid)
         rows = [line('1200', '3.50'), line('50', '4', '第二种工序')]
         version = await submit(s, payload(s, rows=rows))
         assert (await approve(s, version)).status_code == 200

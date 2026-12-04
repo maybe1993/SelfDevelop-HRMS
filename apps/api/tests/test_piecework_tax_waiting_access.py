@@ -24,12 +24,13 @@ from app.models.payroll import (
     PayslipIssue, SalaryItem, SalaryScheme, TaxLedger,
 )
 from app.models.payroll_tax_config import PayrollTaxInput, PayrollTaxPolicy
-from app.models.piecework import PieceworkReview, PieceworkSheet, PieceworkVersion
-from app.models.system import Employee
+from app.models.piecework import PieceworkPrice, PieceworkReview, PieceworkSheet, PieceworkVersion
+from app.models.system import Department, Employee
 from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
 from tests.test_payroll_transactions import payroll_transactions
+from tests.test_piecework import set_piecework_price
 from tests.test_training_write_access import wait_for_holder
 
 ROOT = '/api/v1/payroll'
@@ -47,7 +48,7 @@ MODELS = (
     EmployeeInsurance, AttendanceShift, ShiftSchedule, PunchRecord, DailyAttendance,
     AttendanceChange, AttendanceMonthSummary, SalaryScheme, SalaryItem, PayrollTask,
     PayrollDetail, PayrollDetailItem, PayrollAdjustment, PayslipIssue, TaxLedger,
-    PayrollTaxPolicy, PayrollTaxInput, PieceworkSheet, PieceworkVersion, PieceworkReview,
+    PayrollTaxPolicy, PayrollTaxInput, PieceworkSheet, PieceworkVersion, PieceworkReview, PieceworkPrice,
 )
 WAGE_TABLES = (SalaryScheme, SalaryItem, PayrollTask, PayrollDetail, PayrollDetailItem,
                PayrollAdjustment, PayslipIssue, TaxLedger)
@@ -97,12 +98,22 @@ async def piece_tax_writer(payroll_transactions):
     s = payroll_transactions
     s.pt_prefix = 'PWT-' + uuid4().hex[:12]
     s.pt_people = []
+    s.pt_department = None
     try:
+        async with s.factory.begin() as db:
+            department = Department(code=s.pt_prefix, name='计件个税隔离部门', level=1, status='active')
+            db.add(department)
+            await db.flush()
+            s.pt_department = department.id
+            original_employee = await db.get(Employee, s.eid)
+            original_employee.department_id = department.id
+        s.pt_department_price = await set_piecework_price(s, '2', project='隔离计件项目', department_id=s.pt_department)
+        await set_piecework_price(s, '3', project='隔离计件项目', employee_id=s.eid)
         # 经办本人、两个业务目标分开，缩为仅本人后两个目标均不在范围中。
         for number in range(3):
             person = await post_ok(s, '/api/v1/hr/employees', dict(
                 employee_no=f'{s.pt_prefix}-{number}', name='计件个税隔离员工',
-                hire_date='2026-11-01'), 201)
+                hire_date='2026-11-01', department_id=s.pt_department), 201)
             s.pt_people.append(person['id'])
         assert (await patch_user(s.a, s.uid, {'employee_id': s.pt_people[0]})).status_code == 200
         assert (await patch_role(s.a, s.rid, {'data_scope_type': 'company'})).status_code == 200
@@ -171,11 +182,19 @@ async def piece_tax_writer(payroll_transactions):
                 await db.delete(version)
                 await db.flush()
             await db.execute(delete(PieceworkSheet).where(PieceworkSheet.employee_id.in_(people)))
+            if s.pt_department is not None:
+                await db.execute(delete(PieceworkPrice).where((PieceworkPrice.department_id == s.pt_department)
+                    | PieceworkPrice.employee_id.in_(people)))
+                original_employee = await db.get(Employee, s.eid)
+                original_employee.department_id = None
             await db.execute(delete(PayrollTaxInput).where(PayrollTaxInput.employee_id.in_(s.pt_people)))
             await db.execute(delete(PayrollTaxPolicy).where(PayrollTaxPolicy.source == s.pt_prefix))
             for model in (LifecycleEvent, PersonnelProfile):
                 await db.execute(delete(model).where(model.employee_id.in_(s.pt_people)))
             await db.execute(delete(Employee).where(Employee.id.in_(s.pt_people)))
+            if s.pt_department is not None:
+                await db.flush()
+                await db.execute(delete(Department).where(Department.id == s.pt_department))
             await db.commit()
 
 
@@ -252,7 +271,9 @@ def normal_effect(s, operation, body, response, before, after):
             original = before[table][entry['expected_version_id']]
             quantity = Decimal(entry['lines'][0]['quantity'])
             expected_line = {**entry['lines'][0], 'quantity': format(quantity, '.4f'),
-                             'unit_price': '2.0000', 'amount': format(quantity * 2, '.2f')}
+                             'unit_price': '2.0000', 'amount': format(quantity * 2, '.2f'),
+                             'department_id': s.pt_department, 'price_id': s.pt_department_price['id'],
+                             'price_scope': 'department', 'price_period': '2026-11', 'production_month': '2026-11'}
             expected_row = dict(id=key, sheet_id=original['sheet_id'], version=2,
                 previous_version_id=original['id'], request_key=body['request_id'] + ':' + str(entry['employee_id']),
                 created_by=s.uid, source_type='import', reason=body['reason'], lines=[expected_line],
