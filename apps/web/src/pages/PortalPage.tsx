@@ -1440,6 +1440,14 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
               <Descriptions.Item label="公积金个人">-¥ {fmtMoney(slipDetail.hf_employee)}</Descriptions.Item>
               <Descriptions.Item label="个税">-¥ {fmtMoney(slipDetail.tax)}</Descriptions.Item>
             </Descriptions>
+            {!!slipDetail.adjustments?.length && <section aria-label="本期工资调整">
+              <Typography.Title level={5}>本期工资调整</Typography.Title>
+              <p>调整前实发 {fmtMoney(slipDetail.net_pay)} 元，调整后实发 {fmtMoney(slipDetail.final_net_pay)} 元。</p>
+              <ul>{slipDetail.adjustments.map((adjustment, index) =>
+                <li key={index}>{adjustment.type === 'supplement' ? '补发' : adjustment.type === 'reversal' ? '扣回' : '调整'}
+                  {' '}{fmtMoney(adjustment.amount)} 元{adjustment.reason && '（' + adjustment.reason + '）'}</li>
+              )}</ul>
+            </section>}
             <SalaryAttendanceDates value={slipDetail.attendance_period} />
             {slipDetail.attendance_explanation && <Alert type="info" showIcon style={{ marginBottom: 12 }}
               message={slipDetail.attendance_explanation.processing_kind === 'closing' ? '本次工资已采用锁定时核定的考勤' : slipDetail.attendance_explanation.processing_kind === 'public' ? '本次工资已采用核对后的公出出勤' : '本次工资已采用考勤豁免结果'}

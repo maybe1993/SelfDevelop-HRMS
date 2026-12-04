@@ -49,7 +49,7 @@ it('200 条已采用的计件项目仅挂载可见行，仍可键盘滚到末行
 }, 120000)
 it('工资条查看明细与收件分别操作，实际确认后只读回收件状态',async()=>{
   const slip={payslip_id:1,detail_id:41,period:'2026-12',status:'locked',issued_at:null,acknowledged:false,
-    gross_pay:'22350.69',si_employee:'0',hf_employee:'0',tax:'520.52',net_pay:'21830.17',final_net_pay:'21830.17'}
+    gross_pay:'22350.69',si_employee:'0',hf_employee:'0',tax:'520.52',net_pay:'21830.17',final_net_pay:'21843.92'}
   vi.spyOn(api,'get').mockImplementation(async path=>path.includes('/attendance/summary')
     ? {period:'2026-11',summary:{worked_days:0,absent_days:0,missing_punch_days:0,late_minutes:0,early_leave_minutes:0,ot_hours:0},days:[]} as never
     : path.includes('/capabilities') ? {items:[]} as never : [] as never)
@@ -62,7 +62,7 @@ it('工资条查看明细与收件分别操作，实际确认后只读回收件�
   vi.spyOn(payrollApi,'myPayslips').mockImplementation(async () => [{...slip,acknowledged:received}])
   vi.spyOn(payrollApi,'myPayslipDetail').mockResolvedValue({...slip,attendance_period:{start_date:'2026-11-21',end_date:'2026-12-20'},salary_rate_explanation:{
     segments:[{start:'2026-12-01',end:'2026-12-15',monthly:'5100.00',workdays:10},{start:'2026-12-16',end:'2026-12-31',monthly:'5300.00',workdays:10}],
-    workdays:20,weighted_monthly:'5200.00'},items:[{code:'PIECE',name:'已审核计件收入',amount:'600.69',item_type:'income',formula:'piecework_pay'}],adjustments:[]})
+    workdays:20,weighted_monthly:'5200.00'},items:[{code:'PIECE',name:'已审核计件收入',amount:'600.69',item_type:'income',formula:'piecework_pay'}],adjustments:[{type:'supplement',amount:'15.00',reason:'补发三件产量'}, {type:'reversal',amount:'-1.25',reason:'更正上次差额'}]})
   render(<App><PortalPage user={{user_id:9,username:'合成员工',employee_id:3,roles:[],permissions:['portal:access']}}/></App>)
   fireEvent.click(await screen.findByRole('tab',{name:'工资条'}))
   const view=await screen.findByRole('button',{name:'查看明细'})
@@ -74,6 +74,10 @@ it('工资条查看明细与收件分别操作，实际确认后只读回收件�
   expect(payrollApi.myPayslipDetail).toHaveBeenCalledWith(41)
   await screen.findByText('计件资料_已审核计件金额',{}, {timeout:90000})
   expect(screen.getByText('本次工资采用的考勤日期为 2026-11-21 至 2026-12-20。')).toBeInTheDocument()
+  const adjustments = within(screen.getByRole('region', {name:'本期工资调整'}))
+  expect(adjustments.getByText('调整前实发 21,830.17 元，调整后实发 21,843.92 元。')).toBeInTheDocument()
+  expect(adjustments.getByText(/补发 15.00 元（补发三件产量）/)).toBeInTheDocument()
+  expect(adjustments.getByText(/扣回 -1.25 元（更正上次差额）/)).toBeInTheDocument()
   expect(screen.getByText('本期月薪分段计算')).toBeInTheDocument()
   expect(screen.getByText(/折算月薪为 5200.00 元/)).toBeInTheDocument()
   expect(screen.queryByText('piecework_pay')).not.toBeInTheDocument()
