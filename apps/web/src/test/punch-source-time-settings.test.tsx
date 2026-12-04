@@ -12,14 +12,14 @@ async function choose(label: string, option: string) {
   fireEvent.mouseDown(select.closest('.ant-select')!.querySelector('.ant-select-selector')!)
   fireEvent.click(await screen.findByText(option,{selector:'.ant-select-item-option-content'}))
 }
-async function openSource() {
+async function openSource(source = item.source_system) {
   render(<PunchSourceTimeSettings />)
   fireEvent.click(screen.getByRole('button',{name:'打卡来源时间设置'}))
-  await choose('打卡来源', item.source_system)
+  await choose('打卡来源', source)
 }
-it('可读来源的人可以核对时间设置', async () => {
-  vi.spyOn(api,'get').mockResolvedValue({can_manage:false, items:[item]})
-  await openSource()
+it('部门导入经办可从网页来源核对时间设置，没有公司维护入口', async () => {
+  vi.spyOn(api,'get').mockResolvedValue({can_manage:false, items:[{...item,source_system:'browser_csv'}]})
+  await openSource('网页上传的打卡文件（browser_csv）')
   expect(await screen.findByText('当前采用：北京时间')).toBeInTheDocument()
   expect(screen.queryByText('保存来源时间设置')).not.toBeInTheDocument()
   expect(screen.queryByText('登记新来源')).not.toBeInTheDocument()

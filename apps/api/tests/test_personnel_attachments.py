@@ -88,6 +88,29 @@ async def test_default_private_explicit_sharing_name_and_bytes_stay_with_owner(p
 
 
 @pytest.mark.asyncio
+async def test_department_hr_lists_roster_and_saves_attachment_in_own_scope(personnel_documents):
+    s = personnel_documents
+    employee, other = s.cd_people
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    clerk = await role_login(s, HR, FULL)
+    roster = await clerk.get('/api/v1/hr/roster', params={'keyword': s.cd_prefix})
+    assert roster.status_code == 200
+    visible_ids = {row['id'] for row in roster.json()['items']}
+    assert employee in visible_ids and other not in visible_ids
+    assert (await clerk.get(f'/api/v1/hr/employees/{employee}')).status_code == 200
+    assert (await clerk.get(path(employee))).json()['items'] == []
+
+    content = png(73)
+    item = saved(await upload(clerk, employee, '部门档案材料.png', content))
+    assert item['visible_to_employee'] is False
+    observer, login = await s.login()
+    assert login.status_code == 200 and observer.cookies.get('session_id') != clerk.cookies.get('session_id')
+    assert (await observer.get(path(employee))).json()['items'] == [item]
+    download = await observer.get(link(path(employee), item))
+    assert download.status_code == 200 and download.content == content
+
+
+@pytest.mark.asyncio
 async def test_retry_serializes_and_cannot_change_employee_visibility(personnel_documents):
     s = personnel_documents
     manager = await role_login(s, HR, FULL)

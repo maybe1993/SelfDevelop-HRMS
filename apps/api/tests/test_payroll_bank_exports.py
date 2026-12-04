@@ -94,9 +94,15 @@ async def minimal_role(s, permissions, fields):
 @pytest.mark.asyncio
 async def test_department_account_manager_can_create_and_replace_without_export(bank):
     s = bank
-    employee = s.cd_people[0]
+    employee, other = s.cd_people
     assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
     clerk = await minimal_role(s, [READ, MANAGE], BANK_VISIBLE)
+    options = await clerk.get('/api/v1/staff-options/salary-profiles')
+    assert options.status_code == 200
+    visible_ids = {row['id'] for row in options.json()['items']}
+    assert employee in visible_ids and other not in visible_ids
+    salary_history = await clerk.get(f'/api/v1/hr/employees/{employee}/salary-profiles')
+    assert salary_history.status_code == 200 and salary_history.json()['employee_id'] == employee
     assert (await clerk.get(path(employee))).json() == {'account': None}
 
     original, replacement = '000000046501100', '000000046502200'
@@ -142,6 +148,10 @@ async def test_export_only_role_can_download_locked_whole_batch_and_read_history
         versions.append(saved.json()['account']['version_id'])
 
     exporter = await minimal_role(s, [READ, EXPORT], FULL)
+    tasks = await exporter.get(f'{ROOT}/tasks', params={'period': '2026-11'})
+    assert tasks.status_code == 200
+    task = next(row for row in tasks.json() if row['id'] == s.task_id)
+    assert task['status'] == 'locked' and task['whole_task_visible'] is True
     assert (await exporter.get(path(first))).status_code == 403
     assert (await exporter.put(path(first), json=form('000000046505500', versions[0]))).status_code == 403
 

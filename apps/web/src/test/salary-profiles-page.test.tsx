@@ -41,6 +41,24 @@ it('只读账号能看历史，不显示新增或复制入口', async () => {
   expect(screen.queryByRole('button', { name: '新增薪资档案' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '复制为新档案' })).not.toBeInTheDocument(); expect(api.put).not.toHaveBeenCalled()
 })
+it('只维护收款资料的薪资专员从薪资档案选人后可以保存收款资料', async () => {
+  const base = vi.mocked(api.get).getMockImplementation()!
+  vi.mocked(api.get).mockImplementation(path => path === '/v1/payroll/bank-accounts/11'
+    ? Promise.resolve({account:{version_id:3, holder:'合成户名', last_four:'5234'}} as never) : base(path))
+  const clerk = {...who(['payroll:read','payroll:bank_account_manage'], false),
+    field_visibility:{'employee:view_bank':{payroll:'visible' as const}}}
+  await ready(clerk)
+  expect(screen.queryByText('120000.00')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', {name:'新增薪资档案'})).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', {name:'工资收款资料'}))
+  await screen.findByText(/尾号为 5234/)
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText('收款账号'), {target:{value:'000000004521'}})
+  fireEvent.click(dialog.getByRole('button', {name:'保存收款资料'}))
+  await waitFor(() => expect(api.put).toHaveBeenCalledExactlyOnceWith('/v1/payroll/bank-accounts/11', {
+    holder:'合成户名', account:'000000004521', expected_version_id:3,
+  }))
+})
 it('金额隐藏时即使响应仍带原值，也不显示金额、比例或发放方式，不能盲改', async () => {
   await ready(who(undefined, false)); expect(screen.queryByText('120000.00')).not.toBeInTheDocument()
   expect(screen.queryByText('0%')).not.toBeInTheDocument(); expect(screen.queryByText('年薪按比例月发，余额另行发放')).not.toBeInTheDocument()

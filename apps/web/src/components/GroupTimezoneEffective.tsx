@@ -4,21 +4,24 @@ import { api } from '../api/client'
 import { useAttendanceAccess } from './AttendanceAccess'
 
 const path = '/v1/attendance/settings/group-timezone-effective'
+const MAX_EMPLOYEES = 200
 type Group = { id: number; name: string; timezone: string; status: string }
 type RecordRow = {employee_id: number; group_name: string; timezone: string; effective_date: string}
 type Props = {groups: Group[]; employees: {id: number; name: string}[]; ready: boolean}
 
 export function GroupTimezoneEffective({groups, employees, ready}: Props) {
   const access = useAttendanceAccess()
+  const canWrite = access.can('write')
   const [groupId, setGroupId] = useState<number>()
   const [ids, setIds] = useState<number[]>([])
   const [date, setDate] = useState('')
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{type:'error'|'success'|'info'; text:string}>()
   const group = groups.find(g => g.id === groupId && g.status === 'active')
-  const complete = ready && ids.length > 0 && ids.every(id => employees.some(e => e.id === id)) && !!date
+  const complete = ready && ids.length > 0 && ids.length <= MAX_EMPLOYEES &&
+    ids.every(id => employees.some(e => e.id === id)) && !!date
   async function handle(save: boolean) {
-    if (!complete || busy || (save ? !access.can('write') || !group : ids.length !== 1)) return
+    if (!complete || busy || (save ? !canWrite || !group : ids.length !== 1)) return
     setBusy(true)
     setFeedback(undefined)
     try {
@@ -45,17 +48,20 @@ export function GroupTimezoneEffective({groups, employees, ready}: Props) {
   return <Card size="small" title="员工排班时区" style={{marginTop:12}}>
     <p>按排班开始日期确定时区。跨夜班从上班到下班使用同一时区。</p>
     <Form layout="vertical" disabled={busy} onValuesChange={() => setFeedback(undefined)}>
-      <Form.Item label="员工"><Select aria-label="员工" mode="multiple" value={ids} disabled={!ready || busy}
-        showSearch optionFilterProp="label" options={employees.map(e => ({value:e.id, label:e.name}))}
-        onChange={v => {setIds(v); setFeedback(undefined)}} /></Form.Item>
+      <Form.Item label="员工" extra={canWrite ? `查询时选择 1 人，每次登记最多 ${MAX_EMPLOYEES} 人。` : undefined}>
+        <Select<number | number[]> aria-label="员工" mode={canWrite ? 'multiple' : undefined}
+          maxCount={canWrite ? MAX_EMPLOYEES : undefined} value={canWrite ? ids : ids[0]} disabled={!ready || busy}
+          showSearch optionFilterProp="label" options={employees.map(e => ({value:e.id, label:e.name}))}
+          onChange={value => {setIds(Array.isArray(value) ? value : [value]); setFeedback(undefined)}} />
+      </Form.Item>
       <Form.Item label="排班日期"><Input aria-label="排班日期" type="date" value={date}
         onChange={e => {setDate(e.target.value); setFeedback(undefined)}} /></Form.Item>
-      {access.can('write') && <Form.Item label="采用哪个分组的时区"><Select aria-label="采用哪个分组的时区" value={groupId}
+      {canWrite && <Form.Item label="采用哪个分组的时区"><Select aria-label="采用哪个分组的时区" value={groupId}
         options={groups.filter(g => g.status === 'active').map(g => ({value:g.id,label:g.name + '（' + g.timezone + '）'}))}
         onChange={v => {setGroupId(v); setFeedback(undefined)}} /></Form.Item>}
       <Space wrap>
         <Button disabled={!complete || ids.length !== 1 || busy} onClick={() => void handle(false)}>查询所选员工当日时区</Button>
-        {access.can('write') && <Button type="primary" disabled={!complete || !group || busy}
+        {canWrite && <Button type="primary" disabled={!complete || !group || busy}
           onClick={() => void handle(true)}>从此排班日起采用</Button>}
       </Space>
     </Form>
