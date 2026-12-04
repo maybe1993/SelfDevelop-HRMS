@@ -1,0 +1,40 @@
+{
+  "status": "PASS",
+  "revision": "e879e116cba15692feb9b89bdae048b7cf722f55",
+  "image": "sha256:8a8f568d0abce9fcdc780cbed81ad06ee96520cf0afae2fa448f091c38e660d9",
+  "files": [
+    "test_portal_request_pages.py",
+    "test_portal_request_permissions.py",
+    "test_attendance_freshness.py",
+    "test_attendance_inputs.py",
+    "test_outing_execution.py",
+    "test_trip_execution.py",
+    "test_exempt_execution.py",
+    "test_public_attendance_execution.py",
+    "test_attendance_locks.py",
+    "test_overtime_compensation_views.py"
+  ],
+  "modes": {
+    "development": {
+      "passed": 186
+    },
+    "production": {
+      "passed": 186
+    }
+  },
+  "exit": 0,
+  "private_log_sha256": "3d6bf5a7755ddbbd9e959fde37db5f1358c259bcf6c36c594debfd878ba38adf",
+  "application_probes": {
+    "status": "PASS",
+    "image": "sha256:8a8f568d0abce9fcdc780cbed81ad06ee96520cf0afae2fa448f091c38e660d9",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "migration": "head",
+    "application_probes": true,
+    "payroll_basis": true,
+    "temporary_resources_cleaned": true,
+    "checked_at_utc": "2026-12-04T03:19:21.878589+00:00"
+  }
+}
