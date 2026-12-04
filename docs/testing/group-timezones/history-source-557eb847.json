@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "TIMEZONE_HISTORY_SOURCE_CONFIG",
+  "candidate": "webpay-557eb847-api-r1",
+  "image": "sha256:ce0568aeb367138988bcfb8267dbcdc57f3ac647337061fb32666e0f67269b07",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    56,
+    56
+  ],
+  "files": [
+    "test_attendance_timezones.py",
+    "test_group_timezone_history.py",
+    "test_punch_source_time.py"
+  ],
+  "empty_database_upgrade_0100_to_0102_and_back_then_head": true,
+  "source_files": 1095,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "557eb8474461007661313e1be4dc4cbc9b4b500a",
+  "log_sha256": "b5d9c581fe9ed3aaab62bdd1f779486b2aa525b6a9af3e8637a15d888cbed54b"
+}

@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "GROUP_TIMEZONE_AND_IMPORT_UI",
+  "candidate": "webpay-1d186c50-web-r1",
+  "completed_files": {
+    "src/test/shift-import-permission.test.tsx": 28,
+    "src/test/group-timezone-effective.test.tsx": 2,
+    "src/test/group-timezone-select.test.tsx": 2
+  },
+  "total_tests": 32,
+  "builder_image": "sha256:5a06181090f45bc8215b08b3b620c8f2771111d64402d34c6e90aa22d45ab8ab",
+  "runtime_image": "sha256:1fb8129b5705616323024786ddd315b9f2bb6ef281e7a93905907cc26fe87314",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-BmXW7aQs.js": "8777cb3ef2bfb80389c467de06af04954756968280f5ae2ed672e158e2ef41b2",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "221c984d9d51b4cc16a9298fb67a083872c83cdbaa90fc22c02a08d6558a4e9a"
+  },
+  "source_files": 337,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
