@@ -567,16 +567,27 @@ async def recalculate(
         if context is not None:
             time_contexts[eid, day] = context
     time_specials = {}
+    time_leave_sources = None
     if time_contexts:
+        from app.services.daily_timezone_leaves import load as load_time_leaves
+        time_leave_sources = await load_time_leaves(db, sorted({eid for eid, _ in time_contexts}),
+                                                   payload.start_date, payload.end_date)
         # 即使专项尚未启用计时，也不能把已批准来源静默交回旧时间算法。
-        for model in (LeaveRecord, AttendanceSpecial):
+        for model in (AttendanceSpecial,):
             approved = (await db.scalars(select(model).where(model.employee_id.in_(employee_ids),
-                model.status == 'approved', model.start_date <= payload.end_date,
+                model.status == 'approved', model.start_date <= payload.end_date + timedelta(days=1),
                 model.end_date >= payload.start_date))).all()
             for record in approved:
-                first, last = max(record.start_date, payload.start_date), min(record.end_date, payload.end_date)
+                first, last = max(record.start_date - timedelta(days=1), payload.start_date), min(record.end_date, payload.end_date)
                 for day in days_in_range(first, last):
-                    time_specials.setdefault((record.employee_id, day), []).append(model.__tablename__)
+                    key = (record.employee_id, day)
+                    if key not in time_contexts:
+                        continue
+                    work = work_intervals(normalized_shifts[schedule_map[key].id])
+                    a = (record.start_date-day).days*1440 + record.start_minute
+                    b = (record.end_date-day).days*1440 + record.end_minute
+                    if b <= a or any(a < y and b > x for x, y in work) or not work:
+                        time_specials.setdefault(key, []).append(model.__tablename__)
     computed = 0
     calculations = []
     for emp in employees:
@@ -614,6 +625,11 @@ async def recalculate(
                     if refs.get('schedule') != 'schedule_day' or (rows and refs.get('punch') != 'provided_work_date'):
                         raise ValueError('请在考勤设置中确认跨夜排班和实际打卡的归属，再重新计算')
                 leave_minutes = leave_minutes_for_shift(day, shift_obj, leave_map.get(emp.id, []))
+                time_leave = None
+                if (emp.id, day) in time_contexts:
+                    from app.services.daily_timezone_leaves import for_day as time_leave_for_day
+                    time_leave = time_leave_for_day(time_leave_sources, emp.id, day, shift_obj,
+                                                    time_contexts[emp.id, day].local_timezone)
             except ValueError as exc:
                 raise NotFound(str(exc))
             try:
@@ -636,6 +652,7 @@ async def recalculate(
                     expected_bounds=expected,
                     leave_intervals=leave_intervals_on_axis(day, leave_map.get(emp.id, [])),
                     time_context=time_contexts.get((emp.id, day)), time_blockers=time_blockers,
+                    time_leave=time_leave,
                 )
             except ValueError as exc:
                 raise NotFound(f'{emp.employee_no} {day}时区考勤待核对：{exc}。本次整批未重算') from None

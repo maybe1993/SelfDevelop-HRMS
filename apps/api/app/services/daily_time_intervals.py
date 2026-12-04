@@ -118,15 +118,30 @@ def scheduled_utc_intervals(work_date, shift, local_timezone):
                  for a, b in work_intervals(shift))
 
 
-def require_supported(shift, *, leave_minutes=0, leave_intervals=(), blockers=()):
+def require_supported(shift, *, leave_minutes=0, leave_intervals=(), blockers=(), verified_leave=None):
     if shift is None:
         raise AttendanceTimezoneError('请先核对员工当天的排班，再计算时区日报。')
-    if leave_minutes or list(leave_intervals) or blockers:
+    if blockers or ((leave_minutes or list(leave_intervals)) and verified_leave is None):
         raise AttendanceTimezoneError('当天含请假、公出、豁免或加班规则，时区组合尚待核对，本次保留原考勤。')
 
 
-def apply_normal_time(result, *, work_date, shift, rows, context):
+def subtract(left, right):
+    parts = merge(left)
+    for x, y in merge(right):
+        remaining = []
+        for a, b in parts:
+            if y <= a or x >= b:
+                remaining.append((a, b))
+            else:
+                if a < x: remaining.append((a, x))
+                if y < b: remaining.append((y, b))
+        parts = remaining
+    return parts
+
+
+def apply_normal_time(result, *, work_date, shift, rows, context, verified_leave=None):
     planned = scheduled_utc_intervals(work_date, shift, context.local_timezone)
+    eligible = subtract(planned, verified_leave.utc_intervals) if verified_leave is not None else planned
     selected = {}
     for row in rows:
         if row.record_id not in context.records or row.punch_type not in ('punch_in', 'punch_out'):
@@ -136,15 +151,16 @@ def apply_normal_time(result, *, work_date, shift, rows, context):
         raise AttendanceTimezoneError('同一侧仍有多张打卡，实际先后次序需要核对，本次保留原考勤。')
     accepted = []
     if not shift.punch_required:
-        accepted = planned
+        accepted = eligible
     elif shift.irregular:
         from app.services.irregular_attendance import actual_pairs
-        from app.services.overtime_intervals import subtract
         spans, missing = actual_pairs(rows, context)
         anchor = datetime.combine(work_date, time())
         rests = [(local_to_utc(anchor + timedelta(minutes=part.start_minute), context.local_timezone),
                   local_to_utc(anchor + timedelta(minutes=part.end_minute), context.local_timezone))
                  for part in shift.segments if part.kind == 'rest']
+        if verified_leave is not None:
+            rests.extend(verified_leave.utc_intervals)
         accepted = subtract(spans, rests)
         result.missing_punch = missing
         result.exception_flags = ['missing_punch'] if missing else []
@@ -153,14 +169,14 @@ def apply_normal_time(result, *, work_date, shift, rows, context):
         end = context.records[selected['punch_out'][0].record_id][0]
         if end <= start:
             raise AttendanceTimezoneError('上班和下班的实际先后顺序无法核对，请检查原始打卡。')
-        accepted = intersect(planned, [(start, end)])
+        accepted = intersect(eligible, [(start, end)])
     duration = sum((end - start for start, end in accepted), timedelta())
     result.standard_minutes = shift.work_minutes
     result.actual_minutes = duration // timedelta(minutes=1)
     result.workday_ot_minutes = result.restday_ot_minutes = result.holiday_ot_minutes = 0
     result.absent = False
     result.exception_flags = [flag for flag in result.exception_flags if flag != 'absent']
-    if not shift.work_minutes or not shift.punch_required:
+    if not eligible or not shift.punch_required:
         result.missing_punch = False
         result.late_minutes = result.early_minutes = 0
         result.exception_flags = [flag for flag in result.exception_flags if flag not in ('missing_punch', 'late', 'early')]
@@ -174,4 +190,8 @@ def apply_normal_time(result, *, work_date, shift, rows, context):
             occurred_at=context.records[row.record_id][0].isoformat(),
             source_time_policy_id=context.records[row.record_id][1],
             source_utc_offset_minutes=context.records[row.record_id][2]) for row in rows])
+    if verified_leave is not None and verified_leave.source_basis is not None:
+        result.normal_time_basis.update(approved_leave_basis=verified_leave.source_basis,
+            approved_leave_utc_intervals=[[a.isoformat(), b.isoformat()] for a, b in verified_leave.utc_intervals],
+            required_utc_intervals=[[a.isoformat(), b.isoformat()] for a, b in eligible])
     return result

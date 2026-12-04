@@ -98,6 +98,10 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
         if time_token is not None:
             time_punches.setdefault((p.employee_id, p.work_date), []).append(time_token)
     time_histories = await history_tokens(db, ids, start, end)
+    time_leaves = None
+    if time_histories:
+        from app.services.daily_timezone_leaves import load as load_time_leaves, source_token as time_leave_token
+        time_leaves = await load_time_leaves(db, sorted({eid for eid, _ in time_histories}), start, end)
     conflicts = {(eid, day) for eid, day, _ in device_keys & makeup_keys}
     from app.services.overtime_execution import tokens
     overtime_tokens=await tokens(db,ids,start,end)
@@ -123,6 +127,9 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
                 parts.append(['actual-punch-times-v1', sorted(time_punches[key], key=lambda token: token[1])])
             if key in time_histories:
                 parts.append(time_histories[key])
+                leave_token = time_leave_token(time_leaves, eid, day)
+                if leave_token is not None:
+                    parts.append(leave_token)
             if key in conflicts:
                 parts.append(['punch-selection-v1', sorted(provenance[key])])
             if key in overtime_tokens:parts.append(overtime_tokens[key])

@@ -99,6 +99,7 @@ def summarize_day(
     leave_intervals=(),
     time_context=None,
     time_blockers=(),
+    time_leave=None,
 ):
     """计算单日汇总并返回 AttendanceResult。
 
@@ -110,7 +111,11 @@ def summarize_day(
         from app.services.daily_time_intervals import require_supported
         leave_intervals = tuple(leave_intervals)
         require_supported(shift, leave_minutes=leave_minutes,
-                          leave_intervals=leave_intervals, blockers=time_blockers)
+                          leave_intervals=leave_intervals, blockers=time_blockers, verified_leave=time_leave)
+        if time_leave is not None:
+            if time_leave.wall_minutes != leave_minutes:
+                raise ValueError('请假时段与日报计算依据不一致，请由考勤管理员核对。')
+            expected_bounds = time_leave.expected_bounds
 
     punch_in, punch_out = pair_punches(rows) if rows else (None, None)
     if time_context is not None and shift.punch_required and shift.flexible_minutes:
@@ -141,7 +146,8 @@ def summarize_day(
     )
     if time_context is not None:
         from app.services.daily_time_intervals import apply_normal_time
-        return apply_normal_time(result, work_date=work_date, shift=shift, rows=rows, context=time_context)
+        return apply_normal_time(result, work_date=work_date, shift=shift, rows=rows, context=time_context,
+                                 verified_leave=time_leave)
     return result
 
 
