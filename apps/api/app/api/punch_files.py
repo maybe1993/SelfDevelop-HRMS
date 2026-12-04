@@ -1,6 +1,5 @@
 """考勤管理员上传、续传及确认一份打卡文件。"""
 from datetime import timedelta
-from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request
@@ -10,12 +9,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
 from app.api.attendance import _recheck_browser_import
-from app.api.auth import ApiError
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
-from app.core.config import get_settings
 from app.models.punch_file import PunchFile, PunchFileChunk
 from app.services.employee_access import employee_access
-from app.services.punch_file import CHUNK_SIZE, conflict, process_file, scope_check
+from app.services.punch_file import CHUNK_SIZE, conflict, process_file, require_file_source, scope_check
 from app.services.punch_import import canonical_hash
 
 router = APIRouter(prefix='/api/v1/attendance/import/files', tags=['attendance'])
@@ -26,7 +23,7 @@ class FileInput(BaseModel):
     file_sha256: str = Field(pattern='^[0-9a-f]{64}$')
     mapping_sha256: str = Field(pattern='^[0-9a-f]{64}$')
     total_rows: int = Field(ge=1, le=200_000)
-    source_system: Literal['browser_csv'] = 'browser_csv'
+    source_system: str = Field(default='browser_csv', min_length=1, max_length=32)
 
 
 class FileRow(BaseModel):
@@ -41,8 +38,6 @@ class ChunkInput(BaseModel):
 def authorized(principal):
     if not principal.has_permission('attendance:import'):
         raise Forbidden('attendance:import')
-    if 'browser_csv' in get_settings().ATTENDANCE_IMPORT_CLIENT_KEYS:
-        raise ApiError('IMPORT_SOURCE_RESERVED', '这个来源专供设备报送，请联系考勤管理员', 403)
 
 
 async def owned(db, principal, file_id, *, lock=False):
@@ -62,13 +57,25 @@ async def receipt(db, file):
     chunks = (await db.scalars(select(PunchFileChunk.chunk_no).where(
         PunchFileChunk.file_id == file.id).order_by(PunchFileChunk.chunk_no))).all()
     return dict(client_file_id=file.id, state=file.state, total_rows=file.total_rows,
-                chunk_size=CHUNK_SIZE, received_chunks=list(chunks), report=file.report)
+                chunk_size=CHUNK_SIZE, received_chunks=list(chunks),
+                report={key: value for key, value in file.report.items() if not key.startswith('_')} if file.report else None)
 
 
 @router.post('')
 async def open_file(payload: FileInput, request: Request, db: DbSession, principal: CurrentPrincipal):
     authorized(principal)
     fields = payload.model_dump(exclude={'client_file_id'})
+    prior = await db.scalar(select(PunchFile).where(PunchFile.id == str(payload.client_file_id),
+        PunchFile.owner_id == principal.user_id, PunchFile.state == 'completed').with_for_update())
+    if prior is not None:
+        if any(getattr(prior, key) != value for key, value in fields.items()):
+            raise conflict('此编号对应另一份文件或列对应关系，请重新选择文件')
+        await _recheck_browser_import(request, db, principal, [])
+        await scope_check(db, await employee_access(db, principal), prior.scope_ids, prior.needs_company)
+        result = await receipt(db, prior)
+        await db.commit()
+        return result
+    await require_file_source(db, payload.source_system)
     # 清除一周无人继续办理的暂存文件。已保存的批次永久保留回执。
     expired = select(PunchFile.id).where(
         PunchFile.state != 'completed', PunchFile.updated_at < func.now() - timedelta(days=7)
@@ -94,6 +101,8 @@ async def read_file(file_id: UUID, db: DbSession, principal: CurrentPrincipal):
 async def put_chunk(file_id: UUID, chunk_no: int, payload: ChunkInput, request: Request,
                     db: DbSession, principal: CurrentPrincipal):
     file = await owned(db, principal, file_id, lock=True)
+    if file.state != 'completed':
+        await require_file_source(db, file.source_system)
     expected = min(CHUNK_SIZE, file.total_rows - (chunk_no - 1) * CHUNK_SIZE)
     if chunk_no < 1 or len(payload.rows) != expected:
         raise conflict('本段行数与整份文件不符，请重新选择原文件')

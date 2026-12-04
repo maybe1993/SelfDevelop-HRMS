@@ -1,14 +1,16 @@
 """一份打卡文件从暂存到回执，使用服务器的隔离数据库和真实账号。"""
-from datetime import date
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import delete, func, select
 
-from app.models.attendance import AttendanceImportBatch, PunchRecord
+from app.models.attendance import AttendanceGroup, AttendanceImportBatch, PunchRecord
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
+from app.models.group_timezone_history import AttendanceGroupTimezoneHistory
 from app.models.punch_file import PunchFile
+from app.models.punch_source_time import PunchSourceTimeVersion
 from app.models.system import Department, Employee
 from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts
@@ -252,4 +254,186 @@ async def test_small_import_department_preview_checks_existing_record_owner(depa
     assert preview.json() == saved.json() == {
         'code': 'NOT_FOUND', 'message': '记录不存在或无权导入本次资料',
     }
+    assert await stored(s) == (0, 0)
+
+
+SETTINGS = '/api/v1/attendance/settings'
+SOURCE_SETTINGS = '/api/v1/attendance/import/source-time-settings'
+
+
+@pytest_asyncio.fixture
+async def timed_file(workplace):
+    s = workplace
+    s.manual_source = 'manual-' + s.file_id[:12]
+    s.group_ids = []
+    try:
+        yield s
+    finally:
+        async with s.factory.begin() as db:
+            # 正常保存的实际打卡引用这两个版本；先清掉本用例的演示打卡。
+            await db.execute(delete(PunchRecord).where(PunchRecord.employee_id == s.employee_id))
+            await db.execute(delete(AttendanceGroupTimezoneHistory).where(
+                AttendanceGroupTimezoneHistory.employee_id == s.employee_id))
+            await db.execute(delete(AttendanceGroup).where(AttendanceGroup.id.in_(s.group_ids)))
+            await db.execute(delete(PunchSourceTimeVersion).where(
+                PunchSourceTimeVersion.source_system == s.manual_source))
+
+
+async def set_source_mode(s, mode, previous=None):
+    result = await s.a.post(f'{SOURCE_SETTINGS}/{s.manual_source}/versions',
+                         json={'time_mode': mode, 'expected_version_id': previous})
+    assert result.status_code == 201, result.text
+    return result.json()['id']
+
+
+async def set_group_time(s, day='2026-10-31', zone='America/New_York'):
+    created = await s.a.post(SETTINGS + '/groups', json=dict(
+        name=f'{s.number}-分组', scope_type='employee', scope_values=[s.employee_id], timezone=zone,
+    ))
+    assert created.status_code == 201, created.text
+    group_id = created.json()['id']
+    s.group_ids.append(group_id)
+    result = await s.a.post(SETTINGS + '/group-timezone-effective', json=dict(
+        group_id=group_id, employee_ids=[s.employee_id], effective_date=day, expected_timezone=zone,
+    ))
+    assert result.status_code == 201, result.text
+    return result.json()['items'][0]['id']
+
+
+def timed_row(s, index, value, work_date='2026-11-01'):
+    item = record(s, index)
+    item['record'].pop('punch_minute')
+    item['record'].update(source_time=value, work_date=work_date)
+    return item
+
+
+async def upload_file(s, rows, *, source=None):
+    payload = meta(s, len(rows))
+    if source is not None:
+        payload['source_system'] = source
+    ok(await s.hr.post(ROOT, json=payload))
+    for offset in range(0, len(rows), 1000):
+        ok(await s.hr.put(s.url + f'/chunks/{offset//1000+1}', json={'rows': rows[offset:offset+1000]}))
+
+
+@pytest.mark.asyncio
+async def test_large_file_keeps_both_fall_back_instants_and_reads_history_once_per_employee(timed_file, monkeypatch):
+    from app.services import punch_file
+
+    s = timed_file
+    history_id = await set_group_time(s)
+    source_version = await set_source_mode(s, 'explicit_offset')
+    loads = []
+    load = punch_file.load_group_timezones
+
+    async def count_load(db, ids, latest_date):
+        loads.append(set(ids))
+        return await load(db, ids, latest_date)
+
+    monkeypatch.setattr(punch_file, 'load_group_timezones', count_load)
+    first = '2026-11-01T01:30:00-04:00'
+    second = '2026-11-01T01:30:00-05:00'
+    rows = [timed_row(s, index, first) for index in range(1000)]
+    rows.extend([timed_row(s, 1000, second), timed_row(s, 1001, '2026-11-01T01:30:00')])
+    await upload_file(s, rows, source=s.manual_source)
+    preview = ok(await s.hr.post(s.url+'/precheck'))
+    assert preview['report']['success_rows'] == 1001 and preview['report']['failed_rows'] == 1
+    assert preview['report']['errors'][0]['row_number'] == rows[-1]['row_number']
+    assert preview['report']['errors'][0]['field'] == 'source_time'
+    assert loads == [{s.employee_id}]
+    assert await stored(s) == (0, 0)
+
+    saved = ok(await s.hr.post(s.url+'/confirm'))
+    assert saved['state'] == 'completed' and saved['report']['errors'] == preview['report']['errors']
+    assert ok(await s.hr.post(s.url+'/confirm')) == saved == ok(await s.hr.get(s.url))
+    assert loads == [{s.employee_id}, {s.employee_id}]
+    assert await stored(s) == (1001, 1)
+    async with s.factory() as db:
+        records = (await db.scalars(select(PunchRecord).where(PunchRecord.external_id.in_([
+            rows[0]['record']['external_id'], rows[1000]['record']['external_id'],
+        ])).order_by(PunchRecord.id))).all()
+        assert [p.punch_minute for p in records] == [90, 90]
+        assert [p.occurred_at for p in records] == [
+            datetime(2026, 11, 1, 5, 30, tzinfo=timezone.utc),
+            datetime(2026, 11, 1, 6, 30, tzinfo=timezone.utc),
+        ]
+        assert [p.source_time_raw for p in records] == [first, second]
+        assert [p.source_utc_offset_minutes for p in records] == [-240, -300]
+        assert all((p.group_timezone_history_id, p.source_time_policy_id, p.local_timezone, p.source_system) ==
+                   (history_id, source_version, 'America/New_York', s.manual_source) for p in records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('change', ['source_policy', 'effective_timezone'])
+async def test_changed_time_basis_requires_new_file_precheck(timed_file, change):
+    s = timed_file
+    await set_group_time(s, day='2026-10-30')
+    version = await set_source_mode(s, 'beijing')
+    await upload_file(s, [timed_row(s, 0, '2026-11-01T14:30:00')], source=s.manual_source)
+    assert ok(await s.hr.post(s.url+'/precheck'))['report']['success_rows'] == 1
+    if change == 'source_policy':
+        await set_source_mode(s, 'beijing', version)
+    else:
+        await set_group_time(s, day='2026-10-31', zone='America/Chicago')
+    rejected = await s.hr.post(s.url+'/confirm')
+    assert rejected.status_code == 409 and '重新预查' in rejected.json()['message']
+    assert await stored(s) == (0, 0)
+    assert ok(await s.hr.post(s.url+'/precheck'))['report']['success_rows'] == 1
+    assert ok(await s.hr.post(s.url+'/confirm'))['report']['success_rows'] == 1
+
+
+@pytest.mark.asyncio
+async def test_device_history_and_approval_source_cannot_be_opened_as_manual_file(timed_file, monkeypatch):
+    s = timed_file
+    assert (await s.hr.post(ROOT, json=meta(s, 1) | {'source_system': 'makeup_approval'})).status_code == 422
+    assert (await s.hr.post(ROOT, json=meta(s, 1) | {'source_system': 'unregistered-' + s.file_id[:8]})).status_code == 422
+    from pydantic import SecretStr
+    from app.core.config import get_settings
+
+    await set_source_mode(s, 'explicit_offset')
+    with monkeypatch.context() as settings:
+        settings.setattr(get_settings(), 'ATTENDANCE_IMPORT_CLIENT_KEYS',
+                         {s.manual_source: {'device-v1': SecretStr('d'*32)}})
+        signed = await s.hr.post(ROOT, json=meta(s, 1) | {'source_system': s.manual_source})
+        assert signed.status_code == 403 and signed.json()['code'] == 'IMPORT_SOURCE_RESERVED'
+    await upload_file(s, [timed_row(s, 0, '2026-11-01T01:30:00-04:00')], source=s.manual_source)
+    async with s.factory.begin() as db:
+        device = AttendanceImportBatch(batch_no=s.file_id, source_system=s.manual_source,
+                                      authenticated_device=True, status='success')
+        db.add(device)
+        await db.flush()
+        device_id = device.id
+    try:
+        denied = await s.hr.post(s.url+'/precheck')
+        assert denied.status_code == 403 and denied.json()['code'] == 'IMPORT_SOURCE_RESERVED'
+        assert (await s.hr.post(ROOT, json=meta(s, 1) | {'source_system': s.manual_source})).status_code == 403
+        assert await stored(s) == (0, 0)
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(AttendanceImportBatch).where(AttendanceImportBatch.id == device_id))
+
+
+@pytest.mark.asyncio
+async def test_old_ready_file_without_time_snapshot_keeps_legacy_minutes(workplace):
+    s = workplace
+    await upload_file(s, [record(s, 0)])
+    assert ok(await s.hr.post(s.url+'/precheck'))['state'] == 'ready'
+    async with s.factory.begin() as db:
+        file = await db.get(PunchFile, s.file_id)
+        file.report = {key: value for key, value in file.report.items() if not key.startswith('_')}
+    saved = ok(await s.hr.post(s.url+'/confirm'))
+    assert saved['state'] == 'completed' and saved['report']['success_rows'] == 1
+    async with s.factory() as db:
+        punch = await db.scalar(select(PunchRecord).where(PunchRecord.employee_id == s.employee_id))
+        assert punch.punch_minute == 540 and punch.occurred_at is None
+
+
+@pytest.mark.asyncio
+async def test_large_file_checks_other_department_before_time_errors(department_import):
+    s = department_import
+    outside = record(s, 0)
+    outside['record']['employee_no'] = s.outside_number
+    await upload_file(s, [outside])
+    rejected = await s.hr.post(s.url+'/precheck')
+    assert rejected.status_code == 404 and s.outside_number not in rejected.text
     assert await stored(s) == (0, 0)
