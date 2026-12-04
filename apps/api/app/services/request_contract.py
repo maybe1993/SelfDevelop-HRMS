@@ -99,6 +99,8 @@ class MakeupDetail(DatedDetail):
     correct_existing: bool = False
     out_date: date | None = None
     out_time: str | None = None
+    time_occurrence: Literal['first', 'second'] | None = None
+    out_time_occurrence: Literal['first', 'second'] | None = None
     @field_validator('work_date', 'out_date', mode='before')
     @classmethod
     def exact_work_date(cls,v):return None if v is None else DateRange.exact_date(v)
@@ -107,13 +109,19 @@ class MakeupDetail(DatedDetail):
     def valid_time(cls,v):minute(v);return v
     @model_validator(mode='after')
     def valid_target(self):
+        if self.time_occurrence and not self.work_date:
+            raise ValueError('选择重复时刻时须填写排班日期')
+        if self.out_time_occurrence and (not self.out_date or not self.out_time or not self.work_date):
+            raise ValueError('选择重复下班时刻时须填写排班日期及下班日期、时间')
         if self.correct_existing and (not self.work_date or self.out_date or self.out_time or not (self.note or '').strip()):
             raise ValueError('更正已有打卡时，请填写排班日期、正确时刻和更正原因，每次只更正一张')
         if self.out_date is not None or self.out_time is not None:
             if not self.out_date or not self.out_time or not self.work_date or self.punch_type != 'punch_in':
                 raise ValueError('同时补两张卡时，请填写排班日期和实际上下班日期、时间')
             offset = (self.out_date - self.work_date).days
-            if offset not in (0, 1) or offset * 1440 + minute(self.out_time) <= minute(self.time):
+            end = offset * 1440 + minute(self.out_time)
+            ambiguous_order = self.time_occurrence is not None or self.out_time_occurrence is not None
+            if offset not in (0, 1) or (end <= minute(self.time) and not ambiguous_order):
                 raise ValueError('下班时间须晚于上班时间，实际下班日期可选排班当天或次日')
         if self.work_date is not None:
             offset=(self.date-self.work_date).days
@@ -256,6 +264,10 @@ def normalize_detail(kind,detail):
         out.pop('out_time', None)
     if kind == 'makeup' and out.get('work_date') is None:
         out.pop('work_date',None)
+    if kind == 'makeup':
+        for field in ('time_occurrence', 'out_time_occurrence'):
+            if out.get(field) is None:
+                out.pop(field)
     return out
 
 def payload_hash(kind,title,detail,employee_id):

@@ -6,7 +6,9 @@ import pytest
 from sqlalchemy import select
 
 from app.models.approval import FlowInstance, FlowTemplate, FlowTemplateVersion
-from app.models.attendance import AttendancePeriod, AttendanceShift, DailyAttendance, MakeupRule, PunchRecord, ShiftSchedule
+from app.models.attendance import AttendanceGroup, AttendancePeriod, AttendanceShift, DailyAttendance, MakeupRule, PunchRecord, ShiftSchedule
+from app.models.group_timezone_history import AttendanceGroupTimezoneHistory
+from app.models.punch_source_time import PunchSourceTimeVersion
 from app.services import makeup_completion
 from app.services.day_policy_rules import DEFAULTS
 from app.services.makeup_completion import (
@@ -18,6 +20,26 @@ from tests.test_day_policies import BASE, enable
 from tests.test_hs01_scope import sample
 from tests.test_request_contract import requests_sample
 from tests.portal_cookie_fixtures import login_existing_portal_user
+
+
+async def overseas_basis(case, effective):
+    employee = case.people[0].id
+    group = AttendanceGroup(name=case.prefix + 'ny', timezone='America/New_York',
+                            scope_type='employee', scope_values=f'[{employee}]')
+    policy = PunchSourceTimeVersion(source_system='device-demo', time_mode='explicit_offset', created_by_user_id=case.actor)
+    case.db.add_all([group, policy])
+    await case.db.flush()
+    history = AttendanceGroupTimezoneHistory(employee_id=employee, group_id=group.id, group_name=group.name,
+        timezone=group.timezone, effective_date=effective, scope_snapshot={'scope_values': [employee]},
+        created_by=case.actor)
+    case.db.add(history)
+    await case.db.flush()
+    return history, policy
+
+
+def device_time(day, history, policy, value):
+    from app.services.punch_time import normalize_punch_time
+    return normalize_punch_time(work_date=day, source_time=value, policy=policy, group_timezone=history).record_fields()
 
 
 def test_makeup_count_window_clamps_short_month_and_crosses_year():
@@ -67,7 +89,8 @@ def test_current_period_prefers_unique_match_and_respects_exclusions():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('change', [None, 'paused', 'existing_card', 'legacy', 'locked', 'period_replaced'])
+@pytest.mark.parametrize('change', [None, 'overseas', 'historical_pending', 'historical_approved',
+                                    'paused', 'existing_card', 'legacy', 'locked', 'period_replaced'])
 async def test_approval_uses_explicit_target_and_preserves_existing_cards(completion, change, monkeypatch):
     from app.api.deps import get_current_principal
     from app.main import app
@@ -106,8 +129,13 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
                         monthly_limit=1, monthly_limit_start_day=2,
                         deadline_mode='current_month' if use_period else 'next_month_n_day',
                         next_month_deadline_day=15))
+    fields = {}
+    if change == 'overseas':
+        history, policy = await overseas_basis(s, day)
+        fields = device_time(day, history, policy, '2026-11-02T22:00:00-05:00')
     s.db.add(PunchRecord(employee_id=employee, work_date=day, punch_type='punch_in', punch_minute=1320,
-                         source_system='synthetic', external_id='start', content_hash='a'*64))
+                         source_system='device-demo' if fields else 'synthetic',
+                         external_id='start', content_hash='a'*64, **fields))
     await s.db.commit()
     saved = await s.client.post(BASE, json=dict(
         DEFAULTS, name='合成排班日补卡', scenario='makeup', method='schedule_day', scope_type='employee',
@@ -122,6 +150,9 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
     response = await s.client.post('/api/v1/my/requests', json=body)
     assert response.status_code == 201 and response.json()['status'] == 'pending', response.text
     iid = response.json()['instance_id']
+    if change == 'historical_pending':
+        await overseas_basis(s, day)
+        await s.db.commit()
     if change == 'paused':
         stopped = await enable(s, enabled.json(), 'stopped')
         assert stopped.status_code == 200, stopped.text
@@ -149,10 +180,12 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
     await login_existing_portal_user(s, s.user, actor_id=s.actor, employee_id=employee)
     inst = await s.db.get(FlowInstance, iid, populate_existing=True)
     cards = (await s.db.execute(select(PunchRecord).order_by(PunchRecord.id))).scalars().all()
-    if change:
+    if change not in (None, 'overseas', 'historical_approved'):
         assert result.status_code == 409 and inst.status == 'pending', result.text
         if use_period:
             assert '考勤周期' in result.text
+        if change == 'historical_pending':
+            assert '重新提交' in result.text and '原申请' in result.text
         assert [(r.punch_type, r.punch_minute) for r in cards] == (
             [('punch_in', 1320), ('punch_out', 1790)] if change == 'existing_card' else [('punch_in', 1320)])
         return
@@ -160,8 +193,23 @@ async def test_approval_uses_explicit_target_and_preserves_existing_cards(comple
     assert len(cards) == 2
     assert (cards[1].work_date, cards[1].punch_minute, cards[1].source_system, cards[1].manually_corrected) == (
         day, 1800, SOURCE, True)
+    if change == 'overseas':
+        proof = inst.form_snapshot['_makeup_target']['actual_times']['punch_out']
+        assert proof['occurred_at'] == '2026-11-03T11:00:00+00:00'
+        assert cards[1].occurred_at == datetime(2026, 11, 3, 11, tzinfo=timezone.utc)
+        assert cards[1].source_time_policy_id is None and cards[1].import_batch_id is None
+        assert cards[1].group_timezone_history_id == history.id
     assert (await complete_makeup(s.db, inst)).id == cards[1].id
     body = {'employee_ids': [employee], 'start_date': str(day), 'end_date': str(day)}
+    if change == 'historical_approved':
+        # 事后登记时区不能给已经批准但没有实际时刻依据的旧卡补造 UTC。
+        await overseas_basis(s, day)
+        await s.db.commit()
+        calculated = await s.client.post('/api/v1/attendance/calculate', json=body)
+        assert calculated.status_code == 404 and '旧审批补卡没有当时核对的时区和时刻' in calculated.text
+        old = await s.db.get(PunchRecord, cards[1].id, populate_existing=True)
+        assert old.occurred_at is None and old.makeup_revocation is None
+        return
     calculated = await s.client.post('/api/v1/attendance/calculate', json=body)
     assert calculated.status_code == 200, calculated.text
     daily = (await s.db.execute(select(DailyAttendance).where(
@@ -247,7 +295,8 @@ async def test_makeup_hints_only_show_fresh_own_rows_in_window(completion, monke
 
 
 @pytest.mark.asyncio
-async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypatch):
+@pytest.mark.parametrize('repeated', [False, True])
+async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypatch, repeated):
     from app.api.deps import get_current_principal
     from app.main import app
     from app.models.system import User
@@ -255,7 +304,7 @@ async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypa
 
     s = completion
     employee = s.people[0].id
-    day = date(2026, 11, 2)
+    day = date(2026, 11, 1 if repeated else 2)
     reviewer = User(username=s.prefix + '-reviewer', password_hash='unused', status='active')
     s.db.add(reviewer)
     await s.db.flush()
@@ -268,8 +317,14 @@ async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypa
         {'id': 'end', 'type': 'end'}], 'config': {'auto_pass_same_person': False}}
     shift = (await s.db.execute(select(AttendanceShift).join(ShiftSchedule).where(
         ShiftSchedule.employee_id == employee, ShiftSchedule.work_date == day))).scalar_one()
-    shift.start_minute, shift.end_minute, shift.end_day_offset = 1320, 360, 1
-    shift.break_start_minute, shift.break_end_minute = 180, 210
+    if repeated:
+        shift.start_minute, shift.end_minute, shift.end_day_offset = 0, 240, 0
+        shift.break_start_minute = shift.break_end_minute = None
+        s.db.add(ShiftSchedule(employee_id=employee, work_date=date(2026, 10, 31), shift_id=shift.id))
+        history, _ = await overseas_basis(s, date(2026, 3, 1))
+    else:
+        shift.start_minute, shift.end_minute, shift.end_day_offset = 1320, 360, 1
+        shift.break_start_minute, shift.break_end_minute = 180, 210
     rule = MakeupRule(name='双侧补卡规则', is_default=True, daily_limit=1)
     s.db.add(rule)
     await s.db.commit()
@@ -284,6 +339,24 @@ async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypa
     body['detail'] = {'work_date': str(day), 'date': str(day), 'time': '22:00', 'punch_type': 'punch_in',
                       'out_date': '2026-11-03', 'out_time': '06:00'}
     path = '/api/v1/my/requests'
+    if repeated:
+        options = await s.client.get('/api/v1/my/makeup-time-options', params={
+            'work_date': str(day), 'actual_date': str(day), 'time': '01:30'})
+        assert options.status_code == 200 and options.json()['status'] == 'repeated'
+        assert options.json()['options'] == [
+            {'value': 'first', 'local_time': '2026-11-01T01:30-04:00'},
+            {'value': 'second', 'local_time': '2026-11-01T01:30-05:00'},
+        ]
+        nonexistent = s.body('makeup')
+        nonexistent['detail'] = {'work_date':'2026-03-08', 'date':'2026-03-08', 'time':'02:30', 'punch_type':'punch_in'}
+        denied = await s.client.post(path, json=nonexistent)
+        assert denied.status_code == 409 and '跳过了这个时刻' in denied.text
+        missing_choice = s.body('makeup')
+        missing_choice['detail'] = {'work_date':str(day), 'date':str(day), 'time':'01:30', 'punch_type':'punch_in'}
+        denied = await s.client.post(path, json=missing_choice)
+        assert denied.status_code == 409 and '请选择第一次或第二次' in denied.text
+        body['detail'].update(time='01:30', time_occurrence='first', out_date=str(day), out_time='01:30',
+                              out_time_occurrence='second')
     denied = await s.client.post(path, json=body)
     assert denied.status_code == 409 and '未开启' in denied.text
     await s.db.refresh(rule)
@@ -310,8 +383,17 @@ async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypa
     result = await act(s, iid)
     assert result.status_code == 200 and result.json()['status'] == 'approved', result.text
     cards = (await s.db.execute(select(PunchRecord).where(
-        PunchRecord.source_system == SOURCE).order_by(PunchRecord.punch_minute))).scalars().all()
-    assert [(c.work_date, c.punch_minute) for c in cards] == [(day, 1320), (day, 1800)]
+        PunchRecord.source_system == SOURCE).order_by(PunchRecord.punch_type))).scalars().all()
+    assert [(c.work_date, c.punch_minute) for c in cards] == ([(day, 90), (day, 90)] if repeated else [(day, 1320), (day, 1800)])
+    if repeated:
+        assert [c.occurred_at for c in cards] == [datetime(2026, 11, 1, hour, 30, tzinfo=timezone.utc) for hour in (5, 6)]
+        assert all(c.group_timezone_history_id == history.id and c.source_time_policy_id is None for c in cards)
+        calculated = await s.client.post('/api/v1/attendance/calculate', json={
+            'employee_ids': [employee], 'start_date': str(day), 'end_date': str(day)})
+        assert calculated.status_code == 200, calculated.text
+        daily = await s.db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id == employee,
+                                                               DailyAttendance.work_date == day))
+        assert daily.actual_minutes == 60
     out_id, in_id = cards[1].id, cards[0].id
     revoked = await s.client.post(f'/api/v1/attendance/punch-records/{out_id}/revoke-makeup',
                                   json={'reason': '同单撤销'})
@@ -325,7 +407,8 @@ async def test_both_missing_punches_apply_and_revoke_as_one(completion, monkeypa
 
 
 @pytest.mark.asyncio
-async def test_device_correction_replaces_and_restores_original(completion, monkeypatch):
+@pytest.mark.parametrize('overseas', [False, True])
+async def test_device_correction_replaces_and_restores_original(completion, monkeypatch, overseas):
     from app.api.deps import get_current_principal
     from app.main import app
     from app.models.system import User
@@ -353,12 +436,17 @@ async def test_device_correction_replaces_and_restores_original(completion, monk
     batch = AttendanceImportBatch(batch_no='device-correction', source_system='device-demo')
     s.db.add_all([rule, batch])
     await s.db.flush()
+    card_in, card_out = {}, {}
+    if overseas:
+        history, policy = await overseas_basis(s, day)
+        card_in = device_time(day, history, policy, '2026-11-02T22:30:00-05:00')
+        card_out = device_time(day, history, policy, '2026-11-03T06:00:00-05:00')
     original = PunchRecord(employee_id=employee, work_date=day, punch_type='punch_in', punch_minute=1350,
                            source_system='device-demo', external_id='original', content_hash='a' * 64,
-                           import_batch_id=batch.id)
+                           import_batch_id=batch.id, **card_in)
     s.db.add_all([original, PunchRecord(employee_id=employee, work_date=day,
                   punch_type='punch_out', punch_minute=1800, source_system='device-demo',
-                  external_id='out', content_hash='b' * 64, import_batch_id=batch.id)])
+                  external_id='out', content_hash='b' * 64, import_batch_id=batch.id, **card_out)])
     await s.db.commit()
     original_id = original.id
     saved = await s.client.post(BASE, json=dict(
@@ -394,6 +482,9 @@ async def test_device_correction_replaces_and_restores_original(completion, monk
     assert result.status_code == 200 and result.json()['status'] == 'approved', result.text
     corrected = (await s.db.execute(select(PunchRecord).where(PunchRecord.source_system == SOURCE))).scalar_one()
     corrected_id = corrected.id
+    if overseas:
+        assert corrected.occurred_at == datetime(2026, 11, 3, 3, tzinfo=timezone.utc)
+        assert corrected.source_time_policy_id is None and corrected.import_batch_id is None
     calculated = await s.client.post('/api/v1/attendance/calculate', json={
         'employee_ids': [employee], 'start_date': str(day), 'end_date': str(day),
     })

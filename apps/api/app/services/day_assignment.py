@@ -14,7 +14,7 @@ def schedule_spans(shifts):
     return spans
 
 
-def punch_frames(punches):
+def punch_frames(punches, *, verified_target_order=False):
     frames={};known={}
     for delta,cards in punches.items():
         for p in cards:
@@ -24,7 +24,10 @@ def punch_frames(punches):
         if a is not None and (a>=1440 or a<0):
             raise ValueError('上班卡归属不明确，请先核对考勤日期')
         if a is not None and b is not None:
-            if not a<b<=a+1440:
+            if delta == 0 and verified_target_order and a >= b:
+                # 回拨时真实顺序已经核对；相邻排班仍按当地钟点保守核对重叠。
+                a, b = b, a
+            elif not a<b<=a+1440:
                 raise ValueError('上下班卡未明确展开为同一考勤日的24小时内区间，请先核对')
             frames[delta]=(delta*1440+a,delta*1440+b)
         known[delta]=[delta*1440+p.punch_minute for p in cards]

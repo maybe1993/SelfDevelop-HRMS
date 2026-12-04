@@ -20,6 +20,7 @@ import { correctionForm, correctionDetail, type RequestDetail } from '../utils/r
 import { requestTitle, requestTypeLabel } from '../utils/request-labels'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 import { OvertimeResubmitModal } from '../components/OvertimeResubmitModal'
+import { MakeupTimeChoice } from '../components/MakeupTimeChoice'
 /**
  * 员工端门户页（/portal）——移动优先的单页自助中心。
  *
@@ -411,8 +412,10 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
       if (bothPunches) {
         detail.out_date = String(values.punch_out_date)
         detail.out_time = String(values.punch_out_time)
+        if (values.punch_out_time_occurrence) detail.out_time_occurrence = values.punch_out_time_occurrence
       }
       detail.time = values.punch_time ? String(values.punch_time) : undefined
+      if (values.punch_time_occurrence) detail.time_occurrence = values.punch_time_occurrence
     } else if (t === 'regular' || t === 'transfer') {
       detail.effective_date = values.personnel_date
       if (t === 'transfer') {
@@ -1285,6 +1288,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                 <Form.Item name="punch_time" label={bothPunches ? '实际上班时间' : '补卡时间'} rules={[{ required: true, message: '请填写实际打卡时间' }]}>
                   <Input type="time" />
                 </Form.Item>
+                {applyModal && <MakeupTimeChoice />}
                 {bothPunches && (
                   <>
                     <Form.Item name="punch_out_date" label="实际下班日期" preserve={false} rules={[{ required: true, message: '请填写实际下班日期' }]}>
@@ -1293,6 +1297,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                     <Form.Item name="punch_out_time" label="实际下班时间" preserve={false} rules={[{ required: true, message: '请填写实际下班时间' }]}>
                       <Input type="time" />
                     </Form.Item>
+                    {applyModal && <MakeupTimeChoice out />}
                   </>
                 )}
               </Space>

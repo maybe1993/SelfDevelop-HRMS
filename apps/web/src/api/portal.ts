@@ -96,10 +96,17 @@ export interface TodoItemW16 {
 
 export type TodoItem = TodoItemW16
 
+export interface MakeupTimeOptions {
+  timezone: string | null
+  status: 'legacy' | 'unique' | 'repeated' | 'nonexistent'
+  options: { value: 'first' | 'second'; local_time: string }[]
+}
+
 export function makeupTargetText(form: TodoItem['form']): string {
+  const occurrence = (value: unknown) => value === 'first' ? '（第一次出现）' : value === 'second' ? '（第二次出现）' : ''
   if (typeof form.work_date !== 'string') return '旧申请缺少排班日期，请由 HR 核对'
   if (typeof form.out_date === 'string') {
-    return `排班日期 ${form.work_date}，上班 ${String(form.date ?? '')} ${String(form.time ?? '')}，下班 ${form.out_date} ${String(form.out_time ?? '')}`
+    return `排班日期 ${form.work_date}，上班 ${String(form.date ?? '')} ${String(form.time ?? '')}${occurrence(form.time_occurrence)}，下班 ${form.out_date} ${String(form.out_time ?? '')}${occurrence(form.out_time_occurrence)}`
   }
   const kind = form.punch_type === 'punch_out' ? '下班卡' : '上班卡'
   if (form.correct_existing) {
@@ -107,9 +114,9 @@ export function makeupTargetText(form: TodoItem['form']): string {
     const original = basis?.original_minute
     const previous = original === undefined ? '' :
       `原卡 ${original >= 1440 ? '次日 ' : ''}${String(Math.floor(original % 1440 / 60)).padStart(2, '0')}:${String(original % 60).padStart(2, '0')}，`
-    return `排班日期 ${form.work_date}，更正${kind}，${previous}申请时刻 ${String(form.date ?? '')} ${String(form.time ?? '')}，原因 ${String(form.note ?? '')}`
+    return `排班日期 ${form.work_date}，更正${kind}，${previous}申请时刻 ${String(form.date ?? '')} ${String(form.time ?? '')}${occurrence(form.time_occurrence)}，原因 ${String(form.note ?? '')}`
   }
-  return `排班日期 ${form.work_date}，实际打卡 ${String(form.date ?? '')} ${String(form.time ?? '')}（${kind}）`
+  return `排班日期 ${form.work_date}，实际打卡 ${String(form.date ?? '')} ${String(form.time ?? '')}${occurrence(form.time_occurrence)}（${kind}）`
 }
 
 export interface MyInsurance { effective_month: string; coverage: Record<CoveragePart, CoverageLine>; si_employee: string | null; hf_employee: string | null }
@@ -213,6 +220,9 @@ export const portalApi = {
     '/v1/my/personnel-options' + (department ? `?department_id=${department}` : ''),
   ),
   makeupHints: () => api.get<MakeupHints>('/v1/my/makeup-hints'),
+  makeupTimeOptions: (work_date: string, actual_date: string, time: string) => api.get<MakeupTimeOptions>(
+    '/v1/my/makeup-time-options?' + new URLSearchParams({work_date, actual_date, time}),
+  ),
   attendanceCalendar: (period: string) =>
     api.get<MyCalendarRecords>(`/v1/my/attendance/calendar?period=${period}`),
   attendanceSummary: (period: string) =>

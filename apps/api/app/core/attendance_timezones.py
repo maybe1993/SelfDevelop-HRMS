@@ -58,8 +58,8 @@ def _naive(value: datetime) -> None:
         raise AttendanceTimezoneError('请提供未附带时差的当地日期和时间，并明确选择时区。')
 
 
-def local_to_utc(value: datetime, zone: str | TimezoneSpec) -> datetime:
-    """当地钟表时间只能对应唯一时刻；不接受 fold 作为来源中的明确时差。"""
+def local_utc_candidates(value: datetime, zone: str | TimezoneSpec) -> tuple[datetime, ...]:
+    """在地区实际的钟表规则中按时间顺序列出有效时刻。"""
     _naive(value)
     spec = parse_timezone(zone) if isinstance(zone, str) else zone
     if not isinstance(spec, TimezoneSpec):
@@ -69,11 +69,17 @@ def local_to_utc(value: datetime, zone: str | TimezoneSpec) -> datetime:
         instant = value.replace(tzinfo=spec.tzinfo, fold=fold).astimezone(timezone.utc)
         if instant.astimezone(spec.tzinfo).replace(tzinfo=None) == value:
             candidates.add(instant)
+    return tuple(sorted(candidates))
+
+
+def local_to_utc(value: datetime, zone: str | TimezoneSpec) -> datetime:
+    """当地钟表时间只能对应唯一时刻；不接受 fold 作为来源中的明确时差。"""
+    candidates = local_utc_candidates(value, zone)
     if not candidates:
         raise AttendanceTimezoneError('当地调整时钟时跳过了这个时刻，请核对原始打卡时间。')
     if len(candidates) != 1:
         raise AttendanceTimezoneError('当地调整时钟时出现了两次这个时刻，请提供带明确时差的原始时间。')
-    return candidates.pop()
+    return candidates[0]
 
 
 def aware_to_utc(value: datetime) -> datetime:

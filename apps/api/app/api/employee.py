@@ -281,6 +281,30 @@ async def my_attendance_summary(
 
 # ---------- 我的申请（审批流） ----------
 
+@router.get('/makeup-time-options')
+async def my_makeup_time_options(db: DbSession, principal: CurrentPrincipal, work_date: date,
+                                 actual_date: date, time: str = Query(min_length=5, max_length=5)) -> dict:
+    from app.services.group_timezone_history import timezone_record_for_schedule
+    from app.services.makeup_time import candidates
+    from app.services.request_contract import minute
+
+    employee = await _require_employee(db, principal)
+    try:
+        if (actual_date - work_date).days not in (0, 1):
+            raise ValueError('实际日期须为排班当天或次日，请核对日期。')
+        clock = minute(time)
+        history = await timezone_record_for_schedule(db, employee.id, work_date)
+        if history is None:
+            return {'timezone': None, 'status': 'legacy', 'options': []}
+        options = candidates(history, actual_date, clock)
+    except ValueError as error:
+        raise ApiError('MAKEUP_TIME_INVALID', str(error), 422) from None
+    status = {0: 'nonexistent', 1: 'unique', 2: 'repeated'}[len(options)]
+    return {'timezone': history.timezone, 'status': status,
+            'options': [{'value': label, 'local_time': instant.isoformat(timespec='minutes')}
+                        for label, instant in zip(('first', 'second'), options)] if status == 'repeated' else []}
+
+
 @router.get("/makeup-hints")
 async def my_makeup_hints(db: DbSession, principal: CurrentPrincipal) -> dict:
     employee = await _require_employee(db, principal)

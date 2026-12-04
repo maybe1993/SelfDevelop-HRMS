@@ -26,7 +26,8 @@ export function correctionForm(row: MyRequest, detail: RequestDetail) {
       const side = form.punch_type === 'punch_out' ? 'correct_out' : 'correct_in'
       return {...common, request_type:'punch_correction', punch_work_date:form.work_date,
         punch_type:form.correct_existing ? side : form.out_date || form.out_time ? 'both' : form.punch_type,
-        punch_date:form.date, punch_time:form.time, punch_out_date:form.out_date, punch_out_time:form.out_time}
+        punch_date:form.date, punch_time:form.time, punch_out_date:form.out_date, punch_out_time:form.out_time,
+        punch_time_occurrence:form.time_occurrence, punch_out_time_occurrence:form.out_time_occurrence}
     }
     default:
       throw new Error('暂时无法打开这类申请，请刷新后重新查看。')
@@ -37,7 +38,9 @@ export function correctionDetail(original: RequestDetail, detail: Record<string,
   // 服务器会把改动合入原申请。员工清空的说明和取消的第二张卡也要明确送出。
   const edited = {...detail, note:detail.note ?? null}
   if (original.business_type === 'makeup') return {...edited, correct_existing:detail.correct_existing === true,
-    out_date:detail.out_date ?? null, out_time:detail.out_time ?? null}
+    out_date:detail.out_date ?? null, out_time:detail.out_time ?? null,
+    ...(original.form.time_occurrence && !detail.time_occurrence ? {time_occurrence:null} : {}),
+    ...(original.form.out_time_occurrence && !detail.out_time_occurrence ? {out_time_occurrence:null} : {})}
   if (original.business_type === 'business_trip' && original.form.time_mode !== 'specified') {
     const {time_mode, start_time, end_time, ...datesOnly} = edited as Record<string, unknown>
     return datesOnly

@@ -14,12 +14,14 @@ from app.models.system import Employee, User
 from app.services import day_assignment, day_policies, day_policy_rules
 from app.services.approval_completion import CompletionError
 from app.services.attendance_freshness import lock_sources
+from app.services.daily_time_intervals import context_for_day
+from app.services.group_timezone_history import timezone_record_for_schedule
+from app.services.makeup_time import SOURCE, record_fields, snapshot
 from app.services.request_contract import RESERVED, minute, normalize_detail, payload_hash
 from app.services.rule_versions import digest
 from app.services.actual_attendance_shifts import for_schedule
 from app.services.attendance_calc import PunchRow
 
-SOURCE = 'makeup_approval'
 SHANGHAI = ZoneInfo('Asia/Shanghai')
 SCOPE_FIELDS = {'employee': 'id', 'position': 'position_id', 'department': 'department_id'}
 
@@ -147,9 +149,16 @@ async def target(db, inst, detail, employee):
     if day == date.min:
         raise ValueError('排班日期无法核对，请检查年月日')
     requested = [(actual, clock, detail['punch_type'])]
+    occurrences = {detail['punch_type']: detail.get('time_occurrence')}
     if 'out_date' in detail:
         requested.append((date.fromisoformat(detail['out_date']), minute(detail['out_time']), 'punch_out'))
-    if any((d, t) > (now.date(), now.hour * 60 + now.minute) for d, t, _ in requested):
+        occurrences['punch_out'] = detail.get('out_time_occurrence')
+    history = await timezone_record_for_schedule(db, employee.id, day)
+    times = {side: snapshot(history, d, t, occurrences[side]) for d, t, side in requested}
+    instants = {side: datetime.fromisoformat(proof['occurred_at']) for side, proof in times.items() if proof}
+    future = (any(value > now for value in instants.values()) if history else
+              any((d, t) > (now.date(), now.hour * 60 + now.minute) for d, t, _ in requested))
+    if future:
         raise ValueError('不能补未来的打卡')
     chosen = day_policy_rules.choose(await day_policies.active(db), employee, day, 'makeup')
     if chosen is None:
@@ -209,7 +218,8 @@ async def target(db, inst, detail, employee):
         if (original.manually_corrected or original.source_system in (SOURCE, 'manual')
                 or not batch or not batch.authenticated_device or batch.source_system != original.source_system):
             raise ValueError('只支持更正通过认证的设备原卡，请联系 HR 核对来源')
-        if original.punch_minute == value:
+        if original.punch_minute == value and (not history or original.occurred_at is None
+                                               or original.occurred_at == instants[original.punch_type]):
             raise ValueError('更正时刻与原卡相同，请核对')
         groups[0].remove(original)
     elif not both:
@@ -217,6 +227,15 @@ async def target(db, inst, detail, employee):
             raise ValueError('目标排班已有同侧打卡，请联系 HR 核对原卡')
         if len(groups[0]) != 1:
             raise ValueError('两侧都缺卡时，请使用同时补两张卡的申请或联系 HR 核对')
+    verified_target_order = False
+    if history:
+        kept = context_for_day(history, groups[0], day)
+        instants.update({card.punch_type: kept.records[card.id][0] for card in groups[0]})
+        if instants.keys() >= {'punch_in', 'punch_out'}:
+            elapsed = instants['punch_out'] - instants['punch_in']
+            if not timedelta(0) < elapsed <= timedelta(days=1):
+                raise ValueError('实际下班时刻必须晚于上班时刻，且同一排班不能超过 24 小时。')
+            verified_target_order = True
     additions = [PunchRow(day, side, (d-day).days*1440+clock_minute, employee_id=employee.id,
                           source_system=SOURCE) for d, clock_minute, side in requested]
     schedule = {(employee.id,d): raw for d,raw in rows}
@@ -238,7 +257,7 @@ async def target(db, inst, detail, employee):
                for offset in (-1, 1) for card in groups[offset]):
             raise ValueError('同一实际时刻已有相邻日期的打卡，请联系 HR 核对')
         groups[0].append(SimpleNamespace(punch_type=punch_type, punch_minute=punch_minute))
-    day_assignment.punch_frames(groups)
+    day_assignment.punch_frames(groups, verified_target_order=verified_target_order)
     count_start, count_end = monthly_count_window(day, rule.monthly_limit_start_day)
     approved = (await db.execute(select(PunchRecord.work_date).where(
         PunchRecord.employee_id == employee.id, PunchRecord.source_system == SOURCE,
@@ -248,6 +267,7 @@ async def target(db, inst, detail, employee):
         raise ValueError('该排班日或计次周期已达到补卡次数上限')
     return {
         'work_date': str(day), 'actual_date': str(actual), 'minute': value,
+        **({'actual_times': times} if history else {}),
         **({'out_minute': (requested[1][0] - day).days * 1440 + requested[1][1]} if both else {}),
         **({'original_punch_id': original.id, 'original_minute': original.punch_minute,
             'original_hash': original.content_hash} if original else {}),
@@ -258,6 +278,11 @@ async def target(db, inst, detail, employee):
                                [(seg.start_minute, seg.end_minute, seg.kind) for seg in shifts[0].segments]]),
         'cards_digest': digest(sorted([c.id, str(c.work_date), c.punch_type, c.punch_minute,
                                        c.content_hash, c.manually_corrected] for c in cards)),
+        **({'cards_time_digest': digest(sorted([
+            card.id, card.occurred_at.isoformat() if card.occurred_at else None,
+            card.group_timezone_history_id, card.source_time_policy_id, card.source_time_raw,
+            card.source_utc_offset_minutes, card.local_timezone,
+        ] for card in cards))} if history else {}),
     }
 
 
@@ -320,6 +345,8 @@ async def complete_makeup(db, inst):
     await protect(db, [employee.id], day, day, neighbors=True)
     if inst.status != 'pending' or form.get('_makeup_result'):
         raise CompletionError('原补卡生效结果无法核对，不自动补写历史')
+    if not basis.get('actual_times') and await timezone_record_for_schedule(db, employee.id, day):
+        raise CompletionError('原申请没有可核对的时区和实际时刻。请驳回并请员工核对原打卡日期、时间后重新提交。')
     if 'out_date' in detail or detail.get('correct_existing'):
         decisions = (await db.execute(select(FlowActionLog.action, FlowActionLog.actor_id).where(
             FlowActionLog.instance_id == inst.id, FlowActionLog.node_instance_id.is_not(None),
@@ -346,7 +373,8 @@ async def complete_makeup(db, inst):
             employee_id=employee.id, work_date=date.fromisoformat(basis['work_date']),
             punch_type=punch_type, punch_minute=punch_minute, source_system=SOURCE,
             external_id=external_id, content_hash=expected, manually_corrected=True,
-            remark='审批通过更正打卡' if detail.get('correct_existing') else '审批通过补卡')
+            remark='审批通过更正打卡' if detail.get('correct_existing') else '审批通过补卡',
+            **record_fields(basis.get('actual_times', {}).get(punch_type)))
     db.add_all(records.values())
     await db.flush()
     if detail.get('correct_existing'):
@@ -375,7 +403,10 @@ def verified_cards(rows, specs, result, employee_id, basis, expected):
         raise CompletionError('原补卡生效记录与打卡不一致，请联系 HR 核对')
     for external_id, (result_key, punch_type, punch_minute) in specs.items():
         row = rows[external_id]
+        actual = record_fields(basis.get('actual_times', {}).get(punch_type))
         if (not row.manually_corrected or result.get(result_key) != row.id
+                or any(getattr(row, field) != value for field, value in actual.items())
+                or (actual and (row.source_time_policy_id is not None or row.import_batch_id is not None))
                 or (row.employee_id, str(row.work_date), row.punch_type, row.punch_minute, row.content_hash)
                 != (employee_id, basis['work_date'], punch_type, punch_minute, expected)):
             raise CompletionError('原补卡生效记录与打卡不一致，请联系 HR 核对')

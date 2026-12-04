@@ -1,9 +1,11 @@
 """已登记时区的普通日报：班内真实经过时长，不推断加班或复杂覆盖。"""
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
+from uuid import UUID
 
 from app.core.attendance_timezones import AttendanceTimezoneError, aware_to_utc, local_to_utc, parse_timezone
 from app.services.leave_work_minutes import work_intervals
+from app.services.makeup_time import SOURCE
 
 
 POLICY = 'daily-elapsed-time-v1'
@@ -68,27 +70,42 @@ def context_for_day(history, records, work_date):
         return None
     if history.effective_date > work_date:
         raise AttendanceTimezoneError('时区尚未在这个排班日生效，请由考勤管理员核对。')
-    parse_timezone(history.timezone)
+    if any(getattr(row, 'source_system', None) == SOURCE and punch_time_token(row) is None for row in records):
+        raise AttendanceTimezoneError('这张旧审批补卡没有当时核对的时区和时刻。请由考勤管理员保留原审批并核对补卡撤销及员工重新申请。')
+    zone = parse_timezone(history.timezone).tzinfo
     data = {}
     for row in records:
+        approval = getattr(row, 'source_system', None) == SOURCE
+        policy_id = getattr(row, 'source_time_policy_id', None)
+        if approval:
+            try:
+                UUID(row.external_id.removesuffix(':out'))
+            except (ValueError, TypeError, AttributeError):
+                raise AttendanceTimezoneError('审批补卡来源无法核对，请由考勤管理员核对原申请。') from None
+            valid_source = row.manually_corrected and row.import_batch_id is None and policy_id is None
+        else:
+            valid_source = type(policy_id) is int and policy_id > 0
         if (getattr(row, 'group_timezone_history_id', None) != history.id
                 or getattr(row, 'local_timezone', None) != history.timezone
-                or type(getattr(row, 'source_time_policy_id', None)) is not int
-                or row.source_time_policy_id <= 0
+                or not valid_source
                 or not isinstance(getattr(row, 'source_time_raw', None), str)
                 or not row.source_time_raw.strip()
                 or type(getattr(row, 'source_utc_offset_minutes', None)) is not int
                 or not -1440 < row.source_utc_offset_minutes < 1440):
             raise AttendanceTimezoneError('当天打卡的新旧时间依据不完整或时区记录不一致，请由考勤管理员核对。')
         instant = aware_to_utc(getattr(row, 'occurred_at', None))
-        local = instant.astimezone(parse_timezone(history.timezone).tzinfo).replace(tzinfo=None)
+        zoned = instant.astimezone(zone)
+        local = zoned.replace(tzinfo=None)
+        if approval and (local.isoformat(timespec='minutes') != row.source_time_raw
+                         or zoned.utcoffset() != timedelta(minutes=row.source_utc_offset_minutes)):
+            raise AttendanceTimezoneError('审批补卡的当地时间或时差与实际时刻不一致，请核对原申请。')
         local_days = (local.date() - work_date).days
         wall_minute = local_days * 1440 + local.hour * 60 + local.minute
         if local_days not in (0, 1) or wall_minute != row.punch_minute:
             raise AttendanceTimezoneError('实际打卡时刻与所报当地日期时间不一致，请核对原始打卡。')
         if row.id in data or row.work_date != work_date or row.employee_id != history.employee_id:
             raise AttendanceTimezoneError('打卡记录重复或排班日期不一致，请由考勤管理员核对。')
-        data[row.id] = (instant, row.source_time_policy_id, row.source_utc_offset_minutes)
+        data[row.id] = (instant, policy_id, row.source_utc_offset_minutes)
     return DailyTimeContext(history.id, history.timezone, tuple(history_token(history)), data)
 
 
@@ -189,7 +206,8 @@ def apply_normal_time(result, *, work_date, shift, rows, context, verified_leave
         selected_punches=[dict(record_id=row.record_id, side=row.punch_type,
             occurred_at=context.records[row.record_id][0].isoformat(),
             source_time_policy_id=context.records[row.record_id][1],
-            source_utc_offset_minutes=context.records[row.record_id][2]) for row in rows])
+            source_utc_offset_minutes=context.records[row.record_id][2],
+            **({'time_source': SOURCE} if row.source_system == SOURCE else {})) for row in rows])
     if verified_leave is not None and verified_leave.source_basis is not None:
         result.normal_time_basis.update(approved_leave_basis=verified_leave.source_basis,
             approved_leave_utc_intervals=[[a.isoformat(), b.isoformat()] for a, b in verified_leave.utc_intervals],
