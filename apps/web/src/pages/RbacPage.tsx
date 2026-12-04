@@ -23,6 +23,8 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import { api, ApiError } from '../api/client'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
+import PasswordPolicyTab from './PasswordPolicyTab'
+import { usePasswordRequirements, passwordRequirementsText } from '../utils/password-requirements'
 
 const { Text } = Typography
 
@@ -278,6 +280,7 @@ function RolesTab({ perms }: { perms: PermissionItem[] }) {
       await load()
     } catch (e) {
       if (e instanceof Error) toast.error(e.message)
+      if (e instanceof ApiError && e.code === 'PASSWORD_COMPANY_RULE') refresh()
     }
   }
 
@@ -478,6 +481,8 @@ function UsersTab() {
   const [createOpen, setCreateOpen] = useState(false)
   const [matchOpen, setMatchOpen] = useState(false)
   const [editing, setEditing] = useState<UserItem | null>(null)
+  const { policy, refresh } = usePasswordRequirements(createOpen || matchOpen || !!editing)
+  const requirements = passwordRequirementsText(policy, 6)
   const [employees, setEmployees] = useState<EmployeeOption[]>([])
   const [roleOptions, setRoleOptions] = useState<{ value: number; label: string }[]>([])
   const [roleTokens, setRoleTokens] = useState<Record<number, string>>({})
@@ -543,6 +548,7 @@ function UsersTab() {
       await load()
     } catch (e) {
       if (e instanceof Error) toast.error(e.message)
+      if (e instanceof ApiError && e.code === 'PASSWORD_COMPANY_RULE') refresh()
     }
   }
 
@@ -557,6 +563,7 @@ function UsersTab() {
       await load()
     } catch (e) {
       if (e instanceof Error) toast.error(e.message)
+      if (e instanceof ApiError && e.code === 'PASSWORD_COMPANY_RULE') refresh()
     }
   }
 
@@ -600,6 +607,7 @@ function UsersTab() {
       await load()
     } catch (e) {
       if (e instanceof Error) toast.error(e.message)
+      if (e instanceof ApiError && e.code === 'PASSWORD_COMPANY_RULE') refresh()
     }
   }
 
@@ -719,7 +727,7 @@ function UsersTab() {
           <Form.Item
             name="password" label="初始密码"
             rules={[{ required: true, message: '请输入初始密码' }, { min: 6, message: '至少 6 位' }]}
-            extra="首次登录时将强制修改密码"
+            extra={requirements + ' 首次登录时将强制修改密码。'}
           >
             <Input.Password />
           </Form.Item>
@@ -769,7 +777,7 @@ function UsersTab() {
           <Form.Item
             name="reset_password"
             label="重置密码（留空则不改）"
-            extra="重置后首次登录强制改密，该账号会被强制下线"
+            extra={requirements + ' 重置后首次登录强制改密，该账号会被强制下线。'}
           >
             <Input.Password placeholder="留空表示不修改密码" />
           </Form.Item>
@@ -795,6 +803,7 @@ function UsersTab() {
           </Form.Item>
           <Form.Item
             name="password" label="统一初始密码"
+            extra={requirements}
             rules={[{ required: true, message: '请输入初始密码' }, { min: 6, message: '至少 6 位' }]}
           >
             <Input.Password />
@@ -854,6 +863,7 @@ function RbacContent() {
           items={[
             { key: 'roles', label: '角色与权限', children: <RolesTab perms={perms} /> },
             { key: 'users', label: '用户账号', children: <UsersTab /> },
+            { key: 'password-policy', label: '密码规则', children: <PasswordPolicyTab /> },
           ]}
         />
       </Card>

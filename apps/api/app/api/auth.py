@@ -42,6 +42,7 @@ from app.core.session import (
     store_session,
 )
 from app.models.system import DataScopeRule, Role, RolePermission, User, UserRole
+from app.services.password_policy import check_password, lock_policy, read_policy
 
 logger = get_logger("hrms.auth")
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -225,6 +226,12 @@ async def logout(request: Request, response: Response) -> dict:
     return {"message": "已退出登录"}
 
 
+@router.get("/password-policy")
+async def password_requirements(request: Request, db: AsyncSession = Depends(get_session)):
+    await current_login(request, db, allow_password_change=True)
+    return await read_policy(db)
+
+
 @router.post("/change-password")
 async def change_password(
     payload: ChangePasswordRequest,
@@ -232,6 +239,7 @@ async def change_password(
     response: Response,
     db: AsyncSession = Depends(get_session),
 ) -> dict:
+    await lock_policy(db)
     _, user = await current_login(request, db, allow_password_change=True, lock=True)
     redis = get_redis()
 
@@ -242,6 +250,7 @@ async def change_password(
     if payload.old_password == payload.new_password:
         raise ApiError("PASSWORD_UNCHANGED", "新密码不能与原密码相同", status=400)
 
+    await check_password(db, payload.new_password)
     try:
         user.password_hash = hash_password(payload.new_password)
     except ValueError as exc:

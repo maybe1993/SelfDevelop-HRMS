@@ -166,12 +166,20 @@ export interface CurrentUser {
   roles: string[]
 }
 
+export interface PasswordPolicy {
+  enabled: boolean
+  min_length: number
+  min_types: number
+  version: number
+}
+
 export const authApi = {
   /** 登录。skipCsrf：此时还没有 csrf_token cookie。 */
   login: (username: string, password: string) =>
     api.post<LoginResult>('/v1/auth/login', { username, password }, { skipCsrf: true }),
   logout: () => api.post<{ message: string }>('/v1/auth/logout'),
   me: () => api.get<CurrentUser>('/v1/auth/me'),
+  passwordPolicy: () => api.get<PasswordPolicy>('/v1/auth/password-policy'),
   changePassword: (old_password: string, new_password: string) =>
     api.post<{ message: string }>('/v1/auth/change-password', { old_password, new_password }),
 }

@@ -8,6 +8,7 @@ import { LockOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, authApi } from '../api/client'
 import { PageHeader } from '../components/States'
+import { usePasswordRequirements, passwordRequirementsText } from '../utils/password-requirements'
 
 const { Text } = Typography
 
@@ -18,6 +19,7 @@ export default function ChangePasswordPage({ onSuccess, required = false }: { on
   const [form] = Form.useForm()
   const navigate = useNavigate()
   const { message } = App.useApp()
+  const { policy, refresh } = usePasswordRequirements(!done)
 
   const submit = async (values: { old_password: string; new_password: string; confirm: string }) => {
     setSaving(true)
@@ -30,6 +32,7 @@ export default function ChangePasswordPage({ onSuccess, required = false }: { on
       navigate('/login', { replace: true })
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '修改失败，请稍后重试')
+      if (e instanceof ApiError && e.code === 'PASSWORD_COMPANY_RULE') refresh()
     } finally {
       setSaving(false)
     }
@@ -57,7 +60,7 @@ export default function ChangePasswordPage({ onSuccess, required = false }: { on
                   { required: true, message: '请输入新密码' },
                   { min: 8, message: '新密码至少 8 位' },
                 ]}
-                extra="至少 8 位，建议包含字母与数字组合"
+                extra={passwordRequirementsText(policy, 8)}
               >
                 <Input.Password prefix={<LockOutlined />} autoComplete="new-password" data-testid="new-password" />
               </Form.Item>

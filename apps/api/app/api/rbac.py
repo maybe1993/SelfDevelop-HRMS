@@ -27,6 +27,8 @@ from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound, Unaut
 from app.api.auth import ApiError
 from app.core.cache import get_redis
 from app.core.security import hash_password
+from app.models.password_policy import PasswordPolicy
+from app.services.password_policy import check_password, lock_policy, read_policy
 from app.core.login_access import current_login, bump_session_versions, clean_user_sessions as invalidate_sessions_for_users
 from app.models.system import DataScopeRule, Department, Employee, Permission, Role, User, UserRole
 
@@ -594,6 +596,38 @@ async def list_users(
     }
 
 
+class PasswordPolicyUpdate(BaseModel):
+    enabled: bool = Field(strict=True)
+    min_length: int = Field(strict=True, ge=8, le=64)
+    min_types: int = Field(strict=True, ge=1, le=4)
+    expected_version: int = Field(strict=True, ge=0)
+
+
+@router.get('/rbac/password-policy')
+async def admin_password_policy(db: DbSession, principal: CurrentPrincipal):
+    _require_rbac(principal)
+    return await read_policy(db)
+
+
+@router.put('/rbac/password-policy')
+async def save_password_policy(payload: PasswordPolicyUpdate, request: Request, db: DbSession, principal: CurrentPrincipal):
+    _require_rbac(principal)
+    await _lock_rbac_write(db, principal)
+    await lock_policy(db, writing=True)
+    current = await read_policy(db)
+    if current['version'] != payload.expected_version:
+        raise ApiError('PASSWORD_RULE_CHANGED', '另一位管理员已更新密码要求，请重新读取后再保存。', 409)
+    row = await db.get(PasswordPolicy, 1)
+    if row is None:
+        row = PasswordPolicy(id=1)
+        db.add(row)
+    row.enabled, row.min_length, row.min_types = payload.enabled, payload.min_length, payload.min_types
+    row.version = current['version'] + 1
+    result = dict(enabled=row.enabled, min_length=row.min_length, min_types=row.min_types, version=row.version)
+    await _commit_rbac_write(request, db, principal)
+    return result
+
+
 class UserCreate(BaseModel):
     username: str = Field(min_length=2, max_length=64)
     password: str = Field(min_length=6, max_length=64)
@@ -621,6 +655,8 @@ async def create_user(
     """建号：初始密码由管理员给，首登强制改密。"""
     _require_rbac(principal)
     await _lock_rbac_write(db, principal)
+    await lock_policy(db)
+    await check_password(db, payload.password)
     if not USERNAME_RE.match(payload.username):
         raise NotFound("用户名只允许字母/数字/_ . @ -，长度 2-64")
     exists = (await db.execute(
@@ -661,6 +697,9 @@ async def update_user(
     """改显示名/关联员工/分配角色/重置密码/启停。"""
     _require_rbac(principal)
     await _lock_rbac_write(db, principal)
+    if payload.reset_password is not None:
+        await lock_policy(db)
+        await check_password(db, payload.reset_password)
     user = (await db.execute(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))).scalar_one_or_none()
     if user is None:
         raise NotFound("账号不存在")
@@ -728,6 +767,8 @@ async def match_employee_accounts(
     """
     _require_rbac(principal)
     await _lock_rbac_write(db, principal)
+    await lock_policy(db)
+    await check_password(db, payload.password)
     roles = await _assigned_roles(db, payload.role_ids, payload.expected_role_tokens)
     emps = (await db.execute(
         select(Employee).where(Employee.status != "left").order_by(Employee.id)
