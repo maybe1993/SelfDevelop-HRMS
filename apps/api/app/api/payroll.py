@@ -1374,7 +1374,7 @@ async def get_detail(
     ).scalars().all()
     adjustments = (
         await db.execute(
-            select(PayrollAdjustment).where(PayrollAdjustment.detail_id == detail_id)
+            select(PayrollAdjustment).where(PayrollAdjustment.detail_id == detail_id).order_by(PayrollAdjustment.id)
         )
     ).scalars().all()
 
@@ -1698,7 +1698,7 @@ async def my_payslip_detail(
         await db.execute(
             select(PayrollAdjustment).where(
                 PayrollAdjustment.detail_id == detail_id
-            )
+            ).order_by(PayrollAdjustment.id)
         )
     ).scalars().all()
 

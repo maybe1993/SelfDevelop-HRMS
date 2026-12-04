@@ -3,6 +3,7 @@ import asyncio
 from decimal import Decimal
 
 import pytest
+from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions, read_state
 
@@ -30,3 +31,21 @@ async def test_two_adjustments_based_on_same_read_apply_once(payroll_transaction
     assert (await s.b.post(path + '/adjustments', json=correction)).status_code == 201
     final = (await s.a.get(path)).json()
     assert len(final['adjustments']) == 2 and Decimal(final['final_net_pay']) == Decimal(initial['net_pay']) + Decimal('13.75')
+
+    assert (await patch_role(s.a, s.rid, {'permission_codes': ['portal:access']})).status_code == 200
+    assert (await patch_user(s.a, s.uid, {'employee_id': s.eid})).status_code == 200
+    try:
+        worker, login = await s.login()
+        assert login.status_code == 200
+        own_path = f'/api/v1/payroll/my/payslips/{detail_id}'
+        assert (await worker.get(own_path)).status_code == 404
+        assert (await s.a.post(path + '/payslip', json={})).status_code == 201
+        receipt = await worker.get(own_path)
+        assert receipt.status_code == 200, receipt.text
+        personal = receipt.json()
+        assert personal['net_pay'] == initial['net_pay'] and personal['final_net_pay'] == final['final_net_pay']
+        assert [(row['type'], Decimal(row['amount']), row['reason']) for row in personal['adjustments']] == [
+            ('supplement', Decimal('15'), body['reason']), ('reversal', Decimal('-1.25'), correction['reason'])]
+        assert not personal['acknowledged']
+    finally:
+        assert (await patch_user(s.a, s.uid, {'clear_employee': True})).status_code == 200
