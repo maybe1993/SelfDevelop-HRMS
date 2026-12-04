@@ -1,4 +1,4 @@
-"""主管和考勤管理员从排班表为自己负责的员工申请调班。"""
+"""考勤管理员为负责的员工申请调班。借调员工可在借调期间申请管理员指定的备选班次。"""
 from datetime import date, datetime, timezone
 from uuid import UUID
 
@@ -113,7 +113,7 @@ async def submit_change(payload, request, db, principal, *, own=False):
     loan = await attendance_assignment(db, payload.employee_id, payload.work_date)
     if own:
         if loan is None:
-            raise NotFound('只能为本人借调日期内的排班发起此申请。')
+            raise NotFound('这一天不在你的借调期间。如需调班，请联系考勤管理员提交申请。')
         version = matching_version(await active_versions(db, payload.work_date, payload.work_date),
                                    payload.employee_id, payload.work_date)
         if version is None:

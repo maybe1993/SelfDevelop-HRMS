@@ -292,7 +292,11 @@ async def test_borrowed_day_attendance_and_employee_change_use_normal_entries(ch
         body = {key: val for key, val in manager_payload.items() if key != 'employee_id'}
         body['request_id'] = str(uuid4())
         assert (await employee.post(f'{own_url}/change-requests', json={**body, 'employee_id': s.cd_people[1]})).status_code == 422
-        assert (await employee.post(f'{own_url}/change-requests', json={**body, 'work_date': previous})).status_code == 404
+        outside_request = {**body, 'work_date': previous, 'request_id': str(uuid4())}
+        denied = await employee.post(f'{own_url}/change-requests', json=outside_request)
+        assert denied.status_code == 404 and '请联系考勤管理员' in denied.text
+        assert (await employee.post(f'{schedule_url}/change-requests', json={
+            **outside_request, 'employee_id': s.eid})).status_code == 403
         assert ok(await employee.get(own_url, params={'period': s.day[:7]})) == {'rows': [], 'shifts': []}
         assert (await employee.post(f'{own_url}/change-requests', json=body)).status_code == 409
 
