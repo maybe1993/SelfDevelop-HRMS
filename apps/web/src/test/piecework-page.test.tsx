@@ -62,7 +62,12 @@ it('选错文件时显示处理方法，不把资料问题误报成网络故障'
   expect(screen.getByRole('button',{name:'整批提交审核'})).toBeDisabled()
 })
 async function selectModalOption(dialog: HTMLElement, label: string, value: string) {
-  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: label }))
+  const input = await within(dialog).findByRole('combobox', { name: label })
+  await waitFor(() => {
+    expect(input).toBeEnabled()
+    expect(input).not.toHaveAttribute('aria-disabled', 'true')
+  })
+  fireEvent.mouseDown(input)
   fireEvent.click(await screen.findByText(value, { selector: '.ant-select-item-option-content' }, { timeout: 90000 }))
 }
 
