@@ -12,7 +12,7 @@ from app.services import overtime_cap_rules as rules,overtime_cap_preview as ser
 from tests.test_hs01_scope import sample
 from tests.test_hs01_extension import expanded
 from tests.test_attendance_freshness import basis
-from tests.test_overtime_intervals import approved
+from tests.test_overtime_intervals import approved, add_new_york_time
 BASE='/api/v1/attendance/settings/overtime-cap-preview'
 DAY=date(2026,10,20)
 
@@ -43,6 +43,32 @@ def test_cross_owner_boundary_cannot_double_claim():
  assert rules.minutes(a+b)==240
  assert rules.cross_owner_conflict({DAY:a,date(2026,10,21):b})
  assert not rules.cross_owner_conflict({DAY:a,date(2026,10,21):rules.absolute(date(2026,10,21),[[120,180]])})
+
+
+def test_week_month_cap_counts_fall_back_interval_and_keeps_two_punch_instants():
+ from types import SimpleNamespace
+ from app.services import overtime_cap_utc
+ day=date(2026,11,1)
+ history=SimpleNamespace(id=15,group_id=4,timezone='America/New_York',effective_date=day)
+ clock=overtime_cap_utc.EmployeeClock({day:history},timed=True)
+ application=clock.wall(day,rules.absolute(day,[[30,150]]))
+ punch=[['2026-11-01T05:30:00+00:00','2026-11-01T06:30:00+00:00']]
+ proof=dict(policy='attendance-ot-punch-utc-v1',judge_mode='punch_only',raw_minutes=60,
+  group_timezone_history_id=history.id,local_timezone=history.timezone,timezone_history=['group-timezone-v1',15,4,history.timezone,str(day)],
+  punch_incomplete=False,punch_utc_intervals=punch,net_punch_utc_intervals=punch,rest_utc_intervals=[],planned_utc_intervals=[])
+ actual=clock.daily(day,proof,{'judge_mode':'punch_only'},None)
+ result=rules.summary(actual,application,180,[],scale=clock.scale)
+ assert (result['actual_minutes'],result['application_minutes'],result['overlap_minutes'],result['total_minutes'])==(60,180,60,180)
+ with pytest.raises(ValueError,match='出现了两次'):
+  clock.wall(day,rules.absolute(day,[[90,150]]))
+
+
+def test_caps_do_not_place_net_surplus_minutes_into_an_invented_actual_interval():
+ from app.services.overtime_cap_utc import _punch_only
+ punch=[['2026-10-20T15:00:00+00:00','2026-10-20T23:30:00+00:00']]
+ proof=dict(raw_minutes=30,punch_incomplete=False,punch_utc_intervals=punch,net_punch_utc_intervals=punch,
+  rest_utc_intervals=[],planned_utc_intervals=[['2026-10-20T14:00:00+00:00','2026-10-20T22:00:00+00:00']])
+ with pytest.raises(ValueError,match='无法确定哪些时刻'):_punch_only(proof)
 
 @pytest_asyncio.fixture
 async def cap(approved):
@@ -222,8 +248,13 @@ async def test_cap_draft_no_effect_equal_union_and_atomic_block(cap):
  assert (await cap_request(s,'21:00','22:00','1')).status_code==201
 
 @pytest.mark.asyncio
-async def test_cap_final_rechecks_existing_pending_and_cancel_allowed(cap):
- s=cap;await s.create();assert (await s.recalc(str(DAY),str(DAY))).status_code==200
+@pytest.mark.parametrize('overseas', [False, True])
+async def test_cap_final_rechecks_existing_pending_and_cancel_allowed(cap, overseas):
+ s=cap
+ if overseas:await add_new_york_time(s,DAY)
+ await s.create();assert (await s.recalc(str(DAY),str(DAY))).status_code==200
+ reviewed=(await s.preview()).json()['items'][0]
+ assert (reviewed['actual_minutes'],reviewed['application_minutes'],reviewed['overlap_minutes'],reviewed['total_minutes'])==(77,120,77,120)
  r=await cap_request(s,'18:00','20:00');iid=r.json()['instance_id']
  v=(await force_action(s,await force_save(s))).json()
  r=await act_cap(s,iid);assert r.status_code==200,r.text

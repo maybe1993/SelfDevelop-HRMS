@@ -221,6 +221,15 @@ async def test_overseas_approved_overtime_methods_keep_distinct_raw_and_rounded_
     assert evidence['raw_minutes'] == raw and evidence['group_timezone_history_id'] == history_id
     assert evidence['approval_utc_intervals'] == [['2026-10-20T22:30:00+00:00','2026-10-21T00:30:00+00:00']]
     assert [record['instance_id'] for record in evidence['source_records']] == [pending]
+    from app.models.system import Employee
+    from app.services.overtime_cap_preview import evaluate
+
+    person = await s.db.get(Employee, s.eid)
+    summary = (await evaluate(s.db, {s.eid:person}, APPROVAL_DAY, APPROVAL_DAY, 150))['items'][0]
+    expect_actual = {120:0, 77:77, 47:47}[raw]
+    expect_overlap = {120:0, 77:47, 47:47}[raw]
+    assert (summary['actual_minutes'], summary['application_minutes'], summary['overlap_minutes'], summary['total_minutes']) == (
+        expect_actual, 120, expect_overlap, 150 if raw == 77 else 120)
 
 
 @pytest.mark.asyncio
@@ -251,6 +260,13 @@ async def test_overseas_overnight_overtime_uses_start_day_and_rejects_unproven_n
     assert evidence['ownership']['version_id'] == ownership['id']
     assert evidence['group_timezone_history_id'] == history_id
     assert evidence['approval_utc_intervals'] == [['2026-10-21T02:00:00+00:00','2026-10-21T06:00:00+00:00']]
+    from app.models.system import Employee
+    from app.services.overtime_cap_preview import evaluate
+
+    person = await s.db.get(Employee, s.eid)
+    total = 480 if evidence['judge_mode'] == 'approval_n_punch_min' else 240
+    report = (await evaluate(s.db, {s.eid:person}, APPROVAL_DAY, APPROVAL_DAY, total))['items'][0]
+    assert report['total_minutes'] == total and report['status'] == 'within_preview'
     before_values = (beginning.input_signature, beginning.overtime_basis, beginning.calculated_at)
     s.db.add(PunchRecord(employee_id=s.eid, work_date=date(2026,10,21), punch_minute=60,
         punch_type='punch_in', source_system='isolated', external_id=uuid4().hex, content_hash='a'*64))

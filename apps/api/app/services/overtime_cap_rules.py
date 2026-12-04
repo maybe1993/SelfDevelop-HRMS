@@ -28,13 +28,14 @@ def absolute(day,values):
     return [[offset+a,offset+b] for a,b in values]
 
 
-def minutes(values):return sum(b-a for a,b in merge(values))
+def minutes(values, *, scale=1):return sum(b-a for a,b in merge(values)) // scale
 
 
-def summary(actual,applications,limit,issues):
+def summary(actual,applications,limit,issues,*,scale=1):
     a=minutes(actual);b=minutes(applications);both=minutes(actual+applications)
+    a,b,overlap,both=a//scale,b//scale,(a+b-both)//scale,both//scale
     return dict(status='needs_review' if issues else 'exceeded' if both>limit else 'within_preview',
-        actual_minutes=a,application_minutes=b,overlap_minutes=a+b-both,
+        actual_minutes=a,application_minutes=b,overlap_minutes=overlap,
         known_minutes=both,total_minutes=None if issues else both,threshold_minutes=limit,
         known_hours=f'{Decimal(both)/60:.2f}',threshold_hours=f'{Decimal(limit)/60:.2f}',
         issues=list(dict.fromkeys(issues)),known_exceeded=both>limit)

@@ -6,14 +6,14 @@ import pytest
 from sqlalchemy import select
 
 from app.models.approval import FlowInstance, FlowNodeInstance
-from app.models.attendance import OvertimeRule, ShiftSchedule
+from app.models.attendance import HolidayCalendar, OvertimeRule, ShiftSchedule
 from app.services.overtime_calendar_limits import windows
 from app.services.rule_versions import digest, reviewed_source
 from tests.test_attendance_freshness import basis
 from tests.test_hs01_extension import expanded
 from tests.test_hs01_scope import sample
 from tests.test_overtime_execution import action
-from tests.test_overtime_intervals import approved
+from tests.test_overtime_intervals import approved, add_new_york_time
 
 
 def test_calendar_boundaries_follow_monday_and_calendar_month():
@@ -25,12 +25,12 @@ def test_calendar_boundaries_follow_monday_and_calendar_month():
     assert list(windows(date(2027, 1, 1), caps))[0][1:3] == (date(2026, 12, 28), date(2027, 1, 3))
 
 
-async def draft(s, week, month, mode='approval_n_punch_intersection'):
+async def draft(s, week, month, mode='approval_n_punch_intersection', days=(1, 2, 8)):
     rule = await s.db.get(OvertimeRule, s.version['source_id'])
     rule.max_minutes_per_week = week
     rule.max_minutes_per_month = month
     rule.judge_mode = mode
-    for day in (1, 2, 8):
+    for day in days:
         s.db.add(ShiftSchedule(employee_id=s.eid, work_date=date(2030, 4, day), shift_id=s.shiftid))
     await s.db.commit()
     await s.db.refresh(rule)
@@ -91,3 +91,28 @@ async def test_final_approval_rechecks_after_rule_enabled(approved, mode):
     assert result.status_code == 409 and '本周' in result.text, result.text
     instance = await s.db.get(FlowInstance, iid, populate_existing=True)
     assert instance.status == 'pending' and '_overtime_cap_approval' not in instance.form_snapshot
+
+
+@pytest.mark.asyncio
+async def test_overseas_week_month_bounds_merge_local_requests_that_are_next_day_in_utc(approved):
+    s = approved
+    # 2030-04-07 22:00 纽约在 UTC 属于下一周。版本和周上限仍按员工当地周日归属。
+    await add_new_york_time(s, date(2030, 3, 1))
+    s.db.add(HolidayCalendar(holiday_date=date(2030, 4, 7), kind='workday', year=2030, name='合成周日补班'))
+    version = await draft(s, 120, 180, days=(1, 7, 8))
+    enabled = await action(s, version, 'enabled')
+    assert enabled.status_code == 200, enabled.text
+    first = await submit(s, 7, 22, 24)
+    assert first.status_code == 201, first.text
+    overlap = await submit(s, 7, 23, 24)
+    assert overlap.status_code == 201, overlap.text
+    instance = await s.db.get(FlowInstance, overlap.json()['instance_id'])
+    checks = instance.form_snapshot['_overtime_cap_submit']['calendar_limits']
+    assert [(item['start_date'], item['end_date'], item['total_minutes']) for item in checks] == [
+        ('2030-04-01', '2030-04-07', 120), ('2030-04-01', '2030-04-30', 120)]
+    same_week = await submit(s, 1, 18, 19)
+    assert same_week.status_code == 409 and '本周' in same_week.text
+    next_week = await submit(s, 8, 19, 20)
+    assert next_week.status_code == 201, next_week.text
+    next_month_cap = await submit(s, 8, 20, 21)
+    assert next_month_cap.status_code == 409 and '本月' in next_month_cap.text

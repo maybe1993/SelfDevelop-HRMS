@@ -155,8 +155,6 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
                 raise ValueError('当天有已批准请假或专项记录，时区加班请先由考勤管理员核对。')
             timed = punch_only(day, rows, shift, scene, time_context)
         else:
-            if settings['max_minutes_per_week'] or settings['max_minutes_per_month']:
-                raise ValueError('此审批加班已有周或月上限，须先核对时区统计依据，本次保留原日报。')
             source = approved_source(approved_inputs, ownership, eid, day)
             trusted = {record['record_id'] for record in source['records'] if record['status'] == 'approved'}
             if any(item[0] != 'attendance_special' or item[1] not in trusted for item in blocked.get((eid, day), [])):
