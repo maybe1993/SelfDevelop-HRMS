@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "LOCAL_DAY_OVERTIME_AND_PAYROLL",
+  "candidate": "webpay-453ec58a-api-r1",
+  "image": "sha256:ddd6a60bf8c14498be7423ed9589dc480d123ce235ffe35cbfb53cf8e6f3121e",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    58,
+    58
+  ],
+  "files": [
+    "test_daily_timezone_http.py",
+    "test_overtime_execution.py",
+    "test_overtime_compensation_views.py",
+    "test_payroll_overtime_compensation.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1113,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "453ec58ab068e511c09f6dc53ec5ef6f2ccac177",
+  "log_sha256": "09c005b0bff3835d02e90ece9d5162a36e1b904b3a64caadea70df07aeea429f"
+}
