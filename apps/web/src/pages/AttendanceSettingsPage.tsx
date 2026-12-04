@@ -42,6 +42,7 @@ import {
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { api } from '../api/client'
+import { GroupTimezoneEffective } from '../components/GroupTimezoneEffective'
 import { GroupTimezoneSelect } from '../components/GroupTimezoneSelect'
 import { attendanceOptionsApi } from '../api/attendanceOptions'
 import { loadEmployeeCandidates } from '../api/employeeCandidates'
@@ -863,6 +864,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
                   <Space style={{ marginBottom: 12 }}>{addBtn('group', '创建排班分组')}</Space>
                   <Table rowKey="id" size="small" columns={groupCols} dataSource={groups} pagination={false}
                     locale={{ emptyText: '还没有排班分组——出勤时间/空间类似的员工可统一排班' }} />
+                  <GroupTimezoneEffective groups={groups} employees={employees} ready={employeeCandidatesState === 'ready'} />
                 </>
               ),
             },
