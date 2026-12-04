@@ -1,0 +1,345 @@
+{
+  "status": "PASS",
+  "server_archive": "/opt/hrms-release-backups/uat02-portal-probe-a055a582-pilot-r1",
+  "purpose": "two_employee_measurement_instrument_check",
+  "terminal_phase": {
+    "phase": "COMPLETE",
+    "at_utc": "2026-12-04T06:10:42.637203+00:00"
+  },
+  "server_runner_exit": 0,
+  "sources": {
+    "a": {
+      "revision": "50ce0d5f1abb380a8ffcca08ccfa44a6eaa0e20f",
+      "image": "sha256:cae29a689b1bf86c05e286329d9e469119e6ab95cf4d32ec7ea82da877d175e8",
+      "manifest_sha256": "4037ede1be449eb10d8a3a335e913a459fb6a5a6a504bd03b7796df3e2085901"
+    },
+    "b": {
+      "revision": "a055a582d4cc32b6336457d35b35a6b9c1b95c62",
+      "image": "sha256:4994149c85346de5fe498c23e55a24783cf92dc366cb4241acca57b00bed74ce",
+      "manifest_sha256": "dea8d05319257d27009c00ee0bbcb8f3f7aeed5adced1be56c971bf9376ee1c7"
+    }
+  },
+  "logins": {
+    "login_codes": {
+      "200": 4
+    },
+    "synthetic_employees": 2,
+    "expected_requests": [
+      2,
+      3
+    ],
+    "expected_daily_attendance": [
+      2,
+      3
+    ]
+  },
+  "process": {
+    "drive": 0,
+    "proxy_a": 0,
+    "proxy_b": 0,
+    "api_a": 0,
+    "api_b": 0,
+    "collect": 0
+  },
+  "observations": [
+    {
+      "target": "a",
+      "round": 1,
+      "route": "requests",
+      "subject": 1,
+      "request_id": "5238ded9d24e6a0076817cd941392445",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": 92.278,
+      "client_http_ms": 24.029,
+      "client_send_delay_ms": 0.053,
+      "client_wave_ms": 24.083,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 23.0,
+        "upstream_connect_ms": 1.0,
+        "upstream_headers_ms": 23.0,
+        "upstream_response_ms": 23.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.001",
+          "upstream_header_time": "0.023",
+          "upstream_response_time": "0.023"
+        }
+      },
+      "application": {
+        "app_ms": 21.09,
+        "status": 200
+      },
+      "error": null
+    },
+    {
+      "target": "a",
+      "round": 1,
+      "route": "requests",
+      "subject": 2,
+      "request_id": "9d5102ea34e95ee58fd55b02e52b2a5d",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": 1.534,
+      "client_http_ms": 13.243,
+      "client_send_delay_ms": 0.039,
+      "client_wave_ms": 13.282,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 13.0,
+        "upstream_connect_ms": 0.0,
+        "upstream_headers_ms": 12.0,
+        "upstream_response_ms": 12.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.000",
+          "upstream_header_time": "0.012",
+          "upstream_response_time": "0.012"
+        }
+      },
+      "application": {
+        "app_ms": 10.53,
+        "status": 200
+      },
+      "error": null
+    },
+    {
+      "target": "a",
+      "round": 1,
+      "route": "attendance",
+      "subject": 1,
+      "request_id": "82f66986c223e6e12fbb8a78f06f3a5d",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": null,
+      "client_http_ms": 63.446,
+      "client_send_delay_ms": 0.032,
+      "client_wave_ms": 63.478,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 63.0,
+        "upstream_connect_ms": 0.0,
+        "upstream_headers_ms": 62.0,
+        "upstream_response_ms": 63.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.000",
+          "upstream_header_time": "0.062",
+          "upstream_response_time": "0.063"
+        }
+      },
+      "application": {
+        "app_ms": 61.5,
+        "status": 200
+      },
+      "error": null
+    },
+    {
+      "target": "a",
+      "round": 1,
+      "route": "attendance",
+      "subject": 2,
+      "request_id": "acb1df61ab7633cbfc291515fcb9d5dc",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": null,
+      "client_http_ms": 15.92,
+      "client_send_delay_ms": 0.027,
+      "client_wave_ms": 15.947,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 15.0,
+        "upstream_connect_ms": 0.0,
+        "upstream_headers_ms": 16.0,
+        "upstream_response_ms": 16.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.000",
+          "upstream_header_time": "0.016",
+          "upstream_response_time": "0.016"
+        }
+      },
+      "application": {
+        "app_ms": 14.12,
+        "status": 200
+      },
+      "error": null
+    },
+    {
+      "target": "b",
+      "round": 2,
+      "route": "requests",
+      "subject": 1,
+      "request_id": "800b5d0bd73e80f2d11cd4b82859c883",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": 1.133,
+      "client_http_ms": 16.222,
+      "client_send_delay_ms": 0.034,
+      "client_wave_ms": 16.256,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 16.0,
+        "upstream_connect_ms": 0.0,
+        "upstream_headers_ms": 15.0,
+        "upstream_response_ms": 16.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.000",
+          "upstream_header_time": "0.015",
+          "upstream_response_time": "0.016"
+        }
+      },
+      "application": {
+        "app_ms": 14.32,
+        "status": 200
+      },
+      "error": null
+    },
+    {
+      "target": "b",
+      "round": 2,
+      "route": "requests",
+      "subject": 2,
+      "request_id": "5c350bd415f4b8262a6bb4fbb6cb19e6",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": 1.236,
+      "client_http_ms": 12.023,
+      "client_send_delay_ms": 0.036,
+      "client_wave_ms": 12.059,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 12.0,
+        "upstream_connect_ms": 0.0,
+        "upstream_headers_ms": 11.0,
+        "upstream_response_ms": 12.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.000",
+          "upstream_header_time": "0.011",
+          "upstream_response_time": "0.012"
+        }
+      },
+      "application": {
+        "app_ms": 10.33,
+        "status": 200
+      },
+      "error": null
+    },
+    {
+      "target": "b",
+      "round": 2,
+      "route": "attendance",
+      "subject": 1,
+      "request_id": "380969d70599a9720d967481a126a37b",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": null,
+      "client_http_ms": 50.042,
+      "client_send_delay_ms": 0.021,
+      "client_wave_ms": 50.063,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 49.0,
+        "upstream_connect_ms": 0.0,
+        "upstream_headers_ms": 50.0,
+        "upstream_response_ms": 50.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.000",
+          "upstream_header_time": "0.050",
+          "upstream_response_time": "0.050"
+        }
+      },
+      "application": {
+        "app_ms": 48.17,
+        "status": 200
+      },
+      "error": null
+    },
+    {
+      "target": "b",
+      "round": 2,
+      "route": "attendance",
+      "subject": 2,
+      "request_id": "58b8aad732b20afb07fbe92219117355",
+      "status": 200,
+      "business_ok": true,
+      "same_as_first_valid_read": true,
+      "client_connect_ms": null,
+      "client_http_ms": 42.276,
+      "client_send_delay_ms": 0.036,
+      "client_wave_ms": 42.312,
+      "app_header_matches": true,
+      "correlation_issues": [],
+      "nginx": {
+        "nginx_request_ms": 42.0,
+        "upstream_connect_ms": 0.0,
+        "upstream_headers_ms": 42.0,
+        "upstream_response_ms": 42.0,
+        "upstream_raw": {
+          "upstream_status": "200",
+          "upstream_connect_time": "0.000",
+          "upstream_header_time": "0.042",
+          "upstream_response_time": "0.042"
+        }
+      },
+      "application": {
+        "app_ms": 39.92,
+        "status": 200
+      },
+      "error": null
+    }
+  ],
+  "business_rows_unchanged": true,
+  "business_rows_unchanged_through_login": true,
+  "checked_table_counts": {
+    "employee": 2,
+    "department": 1,
+    "app_user": 2,
+    "user_role": 2,
+    "role_permission": 1,
+    "flow_instance": 5,
+    "flow_template_version": 1,
+    "daily_attendance": 5,
+    "punch_record": 0,
+    "payroll_detail": 0,
+    "payslip_issue": 0,
+    "alembic_version": 1
+  },
+  "cleanup": {
+    "status": "PASS",
+    "no_job_resources_left": true,
+    "formal_containers_unchanged": true,
+    "no_private_env_left": true,
+    "protected_client_scenario_destroyed_with_container": true,
+    "no_published_job_port": true,
+    "errors": []
+  },
+  "report_and_probe_sha256": {
+    "pilot/c1/correlated.json": "367cf7c905f9550bc0c860a681696b62eab45400a2bbc4dbaf71ef9effa48157",
+    "pilot/c1/process.json": "2335819573772a6f91d5e5d52a46fee95eebca85eddd2fa5b79f59e05addbb45",
+    "database-readback.json": "6cfcc9123f23422fda85994849aae39e3cc48eaaa232bdc03924257777766c3e",
+    "cleanup.json": "e3345928798e537d5c429b9eaefc0f27bc26375665bf2b453595680f0a8b318b",
+    "sources.json": "ef9ae7479719ae3a77f05908c654a5cbfb16e03cce9d7b61eff55443287a1a65",
+    "logins.json": "7dc0dda78b95600adacf49e3bfd41652f7a06720b81b8130ad1df81d64e8395e",
+    "drive.py": "3f82f682c14a98778ffcef5a69c68bfb0629b83f65ad5dca81f7bcb838320289",
+    "collect.py": "bdcd398973962f72b3c3ce4f8400395dc33d60fac88b6cd926905aa54cf84534"
+  }
+}
