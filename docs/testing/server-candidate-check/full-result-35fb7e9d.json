@@ -1,0 +1,39 @@
+{
+  "candidate": "combined-35fb7e9d-r1",
+  "status": "FAIL",
+  "runner_exit": 1,
+  "failed_stage": "api-full",
+  "modes": {
+    "development": {
+      "started": true,
+      "failed_nodes": [
+        [
+          "FAILED",
+          "tests/test_csrf_origin.py::TestLoginExempt::test_login_exempt_from_origin_gate"
+        ]
+      ],
+      "counts": {
+        "failed": 1,
+        "passed": 4319,
+        "warnings": 3
+      }
+    }
+  },
+  "frontend_full_started": false,
+  "isolated_database_migration_started": true,
+  "migration_head": "0100_piecework_prices",
+  "cross_event_loop_error_in_failure": true,
+  "source_revision": "35fb7e9d2e1418f33128bcde349083bb784f6b4e",
+  "source_files_rechecked_afterwards": 1077,
+  "source_manifest_sha256": "c73f50be7c2ad3c5005e30fdd8ec7c921871fb451dd99d3f9a00df0103a9c16e",
+  "api_image": "sha256:7ee75c789e529f7c9d2eaf379133449e245cd030c662164266459cb0bcbd57a9",
+  "api_image_audited_files": 408,
+  "api_full_log_sha256": "f03abea8dbd84609dfb75e4178ccd3141ecbbaa0543ec6ddde764eadc6ada8fd",
+  "temporary_containers_cleaned": true,
+  "temporary_network_cleaned": true,
+  "runner_reported_cleanup": true,
+  "terminal_at_utc": "2026-12-04T06:28:28.188801+00:00",
+  "observed_at_utc": "2026-12-04T06:28:54.147575+00:00",
+  "candidate_check_lock_held_at_observation": false,
+  "automatic_activation": false
+}
