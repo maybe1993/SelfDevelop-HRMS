@@ -9,11 +9,20 @@
 - **优先复验有结账或权限影响的流程。** 同版检查跨角色保存与收权、原工资锁定后的调整、银行代发整批范围、导入后对账、综合工时进入工资和考勤反馈后锁定。原有专项分别保留。`e7d37a9c` 本身增加的银行整批/部分范围/未锁工资网页对照，在冻结点只有代码证据。 [权限入口索引](../testing/permissions/normal-business-role-results.md) · [计件与工资调整](../testing/piecework-prices/README.md) · [银行网页用例](../../apps/web/src/test/payroll-payslip-issue.test.tsx)
 - **性能、真实对账和最终验收。** 5,000 人完整月算薪与 10 万、20 万行文件已有实测。员工中心在多人同时访问时仍未达到 P95 500 ms。公司真实考勤与工资样本、实际外部打卡系统和历史请假余额需各自核对。Gate 4 等业务负责人逐项确认并记录。 [规模记录](../testing/payroll-scale-5000/README.md) · [员工中心实测](../testing/portal-capacity-latency/README.md) · [Gate 4](../project-master-plan.md)
 
+## 海外考勤和工资的追加核对
+
+| 项目 | 本次进展 | 还需完成 |
+| --- | --- | --- |
+| 员工调组 | 考勤管理员按生效排班日登记分组时区。前一天开始的夜班整班沿用原时区。[分组设置服务器回执](../testing/group-timezones/history-source-557eb847.json) | 日报核对春季少一小时、秋季多一小时，以及工资和锁定后的读回。 |
+| 打卡导入与对账 | 设备、小文件、大文件和对账在 `50ce0d5f` 两种服务器设置下各通过 26 项。同样显示凌晨 1:30 的卡能按实际时刻区分。网页设置、导入、对账在 `310f34f3` 通过 33 项。[导入与对账](../testing/group-timezones/device-files-reconcile-50ce0d5f.json) · [网页检查](../testing/group-timezones/source-and-reconcile-web-310f34f3.json) | 海外来源的大批量耗时、员工和管理员 Safari 操作、公司设备原清单核对。 |
+| 调薪当月的加班费 | 已修复年薪员工月中调薪后，工资试算和锁定取用时薪不一致的问题。两处都按加班发生日核对。 | 服务器复算两组金额，锁定后用另一登录重新读取工资和税额。 |
+| 员工中心 | 本人申请列表复用登录时已核实的员工关联，减少一次重复查询。 | 复验本人和他人的资料范围，并在相同服务器负载下计时。 |
+
 ## 页面、权限和基础资料
 
 | 原编号／工作包 | 代码与服务器证据 | Safari 和正式发布 | 业务验收与下一步 |
 | --- | --- | --- | --- |
-| UX-01／本轮 | [页面和共用组件](../../apps/web/src/pages) 已分批改用实际职责称呼。`96d25fd` 主程序原称呼检索为 0，旧 R3 网页 50 文件 406 项。 [文字回执](../testing/plain-language/role-wording-web-20261201.json) · [R3 记录](../testing/plain-language/README.md) | 早期版本已做管理员、员工文字场景及正式复读。`e7d37a9c` 后续新表单仍待统一核对。 [旧批交付](../operations/plain-language-2026-11-27.md) | 用实际经办确认能理解拒绝原因和下一步，尤其核对工资、导入、旧申请和撤权后的提示。 |
+| UX-01／本轮 | [页面和共用组件](../../apps/web/src/pages) 已分批改用实际职责称呼。`96d25fd` 主程序原称呼检索为 0，旧 R3 网页 50 文件 406 项。 [文字回执](../testing/plain-language/role-wording-web-20261201.json) · [R3 记录](../testing/plain-language/README.md) | 早期版本已做管理员、员工文字场景及正式复读。`e7d37a9c` 后续新表单仍待统一核对。 [旧批交付](../operations/plain-language-2026-11-27.md) | 请实际使用页面的 HR 和员工确认能理解提示及下一步操作，尤其核对工资、导入、旧申请和撤权后的提示。 |
 | DOC-01／H0-04 | 原 47 编号已对应代码、工作包及原 FR。部分旧追溯文字早于新实现，核对时以有版本的证据为准。 [证据索引](todo-evidence-index-2026-11-28.md) · [需求矩阵](../requirements/traceability-matrix.md) | 文档通过回执追溯具体 Safari 与发布批次，`28148672` 单站切换单列。 [单站记录](../testing/single-site-cleanup/README.md) | 逐条补原 FR、交付物与用户意见，Gate 4 仍待签认。 |
 | SEC-01／HS-01 | [角色接口](../../apps/api/app/api/rbac.py) 与 [人员范围](../../apps/api/app/services/employee_access.py) 已接。`eecd4e26` 枚举 325 个入口，角色及部门两设置各 72 项，基准 344 个入口按版本登记，`94ed92bc` 调班快照计入 349 个。合同原件合并候选两组各 15 项、网页 17 项；`e7d37a9c` 还有银行范围和附件撤权检查代码。 [角色回执](../testing/permissions/normal-role-checks-20261202/README.md) · [合同原件](../testing/contract-originals-and-roster/README.md) · [逐入口索引](../testing/permissions/normal-business-role-results.md) · [调班快照](../testing/schedule-change-approval/route-comparison-94ed92bc.json) | 11 月角色版曾经 Safari 实操授权、撤权并正式复读。0091 只读登录已确认。同版整合的工资、附件、审批保存和各角色覆盖待验。 [历史发布](../operations/role-system-2026-11-27.md) | 核对各实际职责及本人、部门、全公司范围。拒绝保存后换独立登录回查原记录、待办与工资。 |
 | SEC-02／HS-02 | [登录及改密入口](../../apps/api/app/api/auth.py) 已有首次改密。冻结代码另含 [公司密码规则](../../apps/api/app/services/password_policy.py) 与 `0099`，升级副本覆盖该迁移。 [副本结果](../testing/server-candidate-check/0091-to-0100/migration-verification.json) | 0073 合成员工在 Safari 改密并用新密码登录，旧登录及旧密码失效。`0099` 新设置的整合 Safari 和正式发布待验。 [原实操](../testing/auth-sessions/sec02-safari-0073.json) | 核对实际账号策略及管理员更新规则后新旧口令的办理边界。 |
