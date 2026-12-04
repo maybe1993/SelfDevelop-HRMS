@@ -1,0 +1,83 @@
+{
+  "server_archive": "/opt/hrms-release-backups/uat02-asgi-a055a582-two-person-r1",
+  "runner_exit": 1,
+  "status": "NEEDS_REVIEW",
+  "cleanup": {
+    "status": "PASS",
+    "no_job_resources_left": true,
+    "formal_containers_unchanged": true,
+    "no_private_env_left": true,
+    "protected_client_scenario_destroyed_with_container": true,
+    "no_published_job_port": true,
+    "errors": []
+  },
+  "probe_sha256": "5c349ee886a2cc79fb5495ab79dc9609a0ccb0f314eeeda190f335160a98d675",
+  "rounds": {
+    "baseline": {
+      "http_statuses": [
+        200,
+        200
+      ],
+      "expected_business_content": true,
+      "correlation_status": "PASS",
+      "correlated_sha256": "729d311e1128c31595b9575a860d7cebae5c1c65babc779ead079b84e3cdade0",
+      "verified": true
+    },
+    "control_ab": {
+      "http_statuses": [
+        200,
+        200
+      ],
+      "expected_business_content": true,
+      "correlation_status": "PASS",
+      "correlated_sha256": "adbc066cf78dda952e415065788c8896a585d8420c731654f87b4c8e7f74e98a",
+      "verified": true
+    },
+    "control_bc": {
+      "http_statuses": [
+        200,
+        200
+      ],
+      "expected_business_content": true,
+      "correlation_status": "PASS",
+      "correlated_sha256": "a0a1017fe045ddfa7b5376faef1caa332a0bc4f94e40c613d1a2f7cfb443b6f9",
+      "verified": true
+    },
+    "control_cd": {
+      "http_statuses": [
+        200,
+        200
+      ],
+      "expected_business_content": true,
+      "correlation_status": "PASS",
+      "correlated_sha256": "9ccdd0de15cc0fc607ba86aa9a47698332119d4c66b704770d9deeef1ce24ed4",
+      "probe_observed": 2,
+      "probe_missing_fields": 0,
+      "probe_marks_ms": [
+        {
+          "A": 0.0,
+          "B": 0.35,
+          "C": 16.381,
+          "D": 65.331,
+          "E": 65.624,
+          "F": 65.933
+        },
+        {
+          "A": 0.0,
+          "B": 0.317,
+          "C": 8.918,
+          "D": 9.289,
+          "E": 9.529,
+          "F": 9.844
+        }
+      ],
+      "first_two_cd_intervals_ms": [
+        48.95,
+        0.371
+      ],
+      "verified": false
+    }
+  },
+  "failed_validation_minimum_ms": 49.5,
+  "no_delay_recheck_was_reached": false
+}

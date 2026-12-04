@@ -1,0 +1,417 @@
+{
+  "status": "PASS",
+  "server_archive": "/opt/hrms-release-backups/uat02-asgi-a055a582-two-person-r2",
+  "runner_exit": 0,
+  "terminal_phase": {
+    "phase": "COMPLETE",
+    "at_utc": "2026-12-04T07:09:44.618256+00:00"
+  },
+  "source": {
+    "api_image": "sha256:4994149c85346de5fe498c23e55a24783cf92dc366cb4241acca57b00bed74ce",
+    "source_revision": "a055a582d4cc32b6336457d35b35a6b9c1b95c62",
+    "source_manifest_sha256": "dea8d05319257d27009c00ee0bbcb8f3f7aeed5adced1be56c971bf9376ee1c7",
+    "app_main_sha256": "a02ec98f9e3ba91cf0a6797773eb9f1b6a673ddbd9be9f93a035c8cfc6307602",
+    "probe_sha256": "5c349ee886a2cc79fb5495ab79dc9609a0ccb0f314eeeda190f335160a98d675",
+    "ast_compiled_all_four_profiles_with_frozen_source": true
+  },
+  "calibration": {
+    "status": "PASS",
+    "isolated_gets": 10,
+    "normal_logins": 2,
+    "synthetic_employees": 2,
+    "source": {
+      "api_image": "sha256:4994149c85346de5fe498c23e55a24783cf92dc366cb4241acca57b00bed74ce",
+      "source_revision": "a055a582d4cc32b6336457d35b35a6b9c1b95c62",
+      "source_manifest_sha256": "dea8d05319257d27009c00ee0bbcb8f3f7aeed5adced1be56c971bf9376ee1c7",
+      "app_main_sha256": "a02ec98f9e3ba91cf0a6797773eb9f1b6a673ddbd9be9f93a035c8cfc6307602",
+      "probe_sha256": "5c349ee886a2cc79fb5495ab79dc9609a0ccb0f314eeeda190f335160a98d675",
+      "ast_compiled_all_four_profiles_with_frozen_source": true
+    },
+    "formal_health_before_and_after": [
+      true,
+      true
+    ],
+    "read_only_checks_match": true,
+    "business_rows_unchanged_through_normal_login": true,
+    "rounds": [
+      {
+        "phase": "BASELINE",
+        "control": null,
+        "summary": {
+          "kind": "portal-asgi-timing-summary",
+          "path": "/api/v1/my/requests/page",
+          "observed": 2,
+          "buffered": 2,
+          "overflow": 0,
+          "missing": {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0,
+            "E": 0,
+            "F": 0,
+            "request_id": 0
+          },
+          "control": null,
+          "control_used": false
+        },
+        "reads": [
+          {
+            "subject": 1,
+            "request_id": "5db8fa1cc4e65c9d7c41eed6da13652d",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.324,
+              "C": 17.768,
+              "D": 18.11,
+              "E": 18.482,
+              "F": 18.791
+            },
+            "intervals_ms": {
+              "A-B": 0.324,
+              "B-C": 17.444,
+              "C-D": 0.342,
+              "D-E": 0.372,
+              "E-F": 0.309
+            },
+            "old_app_timer_ms": 17.44
+          },
+          {
+            "subject": 2,
+            "request_id": "bc3992b9166590330111aa2256f61ac7",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.353,
+              "C": 11.163,
+              "D": 11.504,
+              "E": 11.678,
+              "F": 11.921
+            },
+            "intervals_ms": {
+              "A-B": 0.353,
+              "B-C": 10.81,
+              "C-D": 0.341,
+              "D-E": 0.174,
+              "E-F": 0.243
+            },
+            "old_app_timer_ms": 10.81
+          }
+        ],
+        "isolated_database_unchanged": true,
+        "source_sha256": "1ab08f0d8a7db15ba03020288544a566a7a386042a83589ffb9b3ba403ad4f5c"
+      },
+      {
+        "phase": "CONTROL_AB",
+        "control": "A-B",
+        "summary": {
+          "kind": "portal-asgi-timing-summary",
+          "path": "/api/v1/my/requests/page",
+          "observed": 2,
+          "buffered": 2,
+          "overflow": 0,
+          "missing": {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0,
+            "E": 0,
+            "F": 0,
+            "request_id": 0
+          },
+          "control": "A-B",
+          "control_used": true
+        },
+        "reads": [
+          {
+            "subject": 1,
+            "request_id": "935f745a9b0151369a2c4b8d19576013",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 50.515,
+              "C": 65.582,
+              "D": 65.962,
+              "E": 66.147,
+              "F": 66.359
+            },
+            "intervals_ms": {
+              "A-B": 50.515,
+              "B-C": 15.067,
+              "C-D": 0.38,
+              "D-E": 0.185,
+              "E-F": 0.212
+            },
+            "old_app_timer_ms": 15.07
+          },
+          {
+            "subject": 2,
+            "request_id": "e490d3a983eda97a8ac787a1f44f56a5",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.266,
+              "C": 7.314,
+              "D": 7.624,
+              "E": 7.791,
+              "F": 7.976
+            },
+            "intervals_ms": {
+              "A-B": 0.266,
+              "B-C": 7.048,
+              "C-D": 0.31,
+              "D-E": 0.167,
+              "E-F": 0.185
+            },
+            "old_app_timer_ms": 7.05
+          }
+        ],
+        "isolated_database_unchanged": true,
+        "source_sha256": "a47c77879716163eea422886b6137b209e581030c8fbe5d1a53e275ae7024caf",
+        "same_subject_control_minus_max_uninjected_ms": 50.191
+      },
+      {
+        "phase": "CONTROL_BC",
+        "control": "B-C",
+        "summary": {
+          "kind": "portal-asgi-timing-summary",
+          "path": "/api/v1/my/requests/page",
+          "observed": 2,
+          "buffered": 2,
+          "overflow": 0,
+          "missing": {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0,
+            "E": 0,
+            "F": 0,
+            "request_id": 0
+          },
+          "control": "B-C",
+          "control_used": true
+        },
+        "reads": [
+          {
+            "subject": 1,
+            "request_id": "0a647c1b21be003691b0295b7a3e3e34",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.32,
+              "C": 67.817,
+              "D": 68.119,
+              "E": 68.367,
+              "F": 68.607
+            },
+            "intervals_ms": {
+              "A-B": 0.32,
+              "B-C": 67.497,
+              "C-D": 0.302,
+              "D-E": 0.248,
+              "E-F": 0.24
+            },
+            "old_app_timer_ms": 67.5
+          },
+          {
+            "subject": 2,
+            "request_id": "794d9f7fc91daf0b377e00958cf270a1",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.28,
+              "C": 10.044,
+              "D": 10.313,
+              "E": 10.477,
+              "F": 10.685
+            },
+            "intervals_ms": {
+              "A-B": 0.28,
+              "B-C": 9.764,
+              "C-D": 0.269,
+              "D-E": 0.164,
+              "E-F": 0.208
+            },
+            "old_app_timer_ms": 9.76
+          }
+        ],
+        "isolated_database_unchanged": true,
+        "source_sha256": "50f02574a868018e3d65dc16ace7df8471462056f61d96cca1cd94546f705860",
+        "same_subject_control_minus_max_uninjected_ms": 49.735
+      },
+      {
+        "phase": "CONTROL_CD",
+        "control": "C-D",
+        "summary": {
+          "kind": "portal-asgi-timing-summary",
+          "path": "/api/v1/my/requests/page",
+          "observed": 2,
+          "buffered": 2,
+          "overflow": 0,
+          "missing": {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0,
+            "E": 0,
+            "F": 0,
+            "request_id": 0
+          },
+          "control": "C-D",
+          "control_used": true
+        },
+        "reads": [
+          {
+            "subject": 1,
+            "request_id": "72dd01437c8cbb3a9792428ef939e037",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.348,
+              "C": 20.274,
+              "D": 71.015,
+              "E": 71.341,
+              "F": 71.704
+            },
+            "intervals_ms": {
+              "A-B": 0.348,
+              "B-C": 19.926,
+              "C-D": 50.741,
+              "D-E": 0.326,
+              "E-F": 0.363
+            },
+            "old_app_timer_ms": 19.93
+          },
+          {
+            "subject": 2,
+            "request_id": "c71bcc866f79a8f844153e602070e3dd",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.423,
+              "C": 9.149,
+              "D": 9.493,
+              "E": 9.721,
+              "F": 9.975
+            },
+            "intervals_ms": {
+              "A-B": 0.423,
+              "B-C": 8.726,
+              "C-D": 0.344,
+              "D-E": 0.228,
+              "E-F": 0.254
+            },
+            "old_app_timer_ms": 8.73
+          }
+        ],
+        "isolated_database_unchanged": true,
+        "source_sha256": "ffe03324d8166d61bd34f6615da3238d8193b5baf154f15bb0cc342c94e68945",
+        "same_subject_control_minus_max_uninjected_ms": 50.257
+      },
+      {
+        "phase": "CONTROL_OFF",
+        "control": null,
+        "summary": {
+          "kind": "portal-asgi-timing-summary",
+          "path": "/api/v1/my/requests/page",
+          "observed": 2,
+          "buffered": 2,
+          "overflow": 0,
+          "missing": {
+            "A": 0,
+            "B": 0,
+            "C": 0,
+            "D": 0,
+            "E": 0,
+            "F": 0,
+            "request_id": 0
+          },
+          "control": null,
+          "control_used": false
+        },
+        "reads": [
+          {
+            "subject": 1,
+            "request_id": "20a7dce27b694749007ed727ac51ad0f",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.27,
+              "C": 18.032,
+              "D": 18.516,
+              "E": 18.792,
+              "F": 19.178
+            },
+            "intervals_ms": {
+              "A-B": 0.27,
+              "B-C": 17.762,
+              "C-D": 0.484,
+              "D-E": 0.276,
+              "E-F": 0.386
+            },
+            "old_app_timer_ms": 17.76
+          },
+          {
+            "subject": 2,
+            "request_id": "8df5eeba290a2d7558228ca2fd97db19",
+            "http_status": 200,
+            "database_expectations_matched": true,
+            "nginx_and_api_request_ids_matched": true,
+            "marks_ms": {
+              "A": 0.0,
+              "B": 0.37,
+              "C": 12.334,
+              "D": 12.594,
+              "E": 12.766,
+              "F": 13.005
+            },
+            "intervals_ms": {
+              "A-B": 0.37,
+              "B-C": 11.964,
+              "C-D": 0.26,
+              "D-E": 0.172,
+              "E-F": 0.239
+            },
+            "old_app_timer_ms": 11.96
+          }
+        ],
+        "isolated_database_unchanged": true,
+        "source_sha256": "4bf18b232bb3f92bb5472abaa7a9c89bf9c6128538a7287871d4f473de844665"
+      }
+    ]
+  },
+  "cleanup": {
+    "status": "PASS",
+    "no_job_resources_left": true,
+    "formal_containers_unchanged": true,
+    "no_private_env_left": true,
+    "protected_client_scenario_destroyed_with_container": true,
+    "no_published_job_port": true,
+    "errors": []
+  },
+  "sha256": {
+    "source-and-static.json": "b4bc0fe92a67b1f018e4baf4d650bb30a086e3f7e93fa3c18c8d8837004a529a",
+    "results.json": "37804188e6882da1821f2c111e05c6c9882e7f70732f4ca7aafa4b491c2e9896",
+    "cleanup.json": "e3345928798e537d5c429b9eaefc0f27bc26375665bf2b453595680f0a8b318b",
+    "phase.json": "6532f4e2071eecda45d967fd1e15a6597b9f67d71f0709e4be2836756dc4c7af"
+  }
+}
