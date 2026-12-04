@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "LOCAL_OVERTIME_LIMITS_AND_PAYROLL",
+  "candidate": "webpay-613929eb-api-r1",
+  "image": "sha256:a0cf772c5a07566585e989e7f8522e14b13d1b758a9db10c8ecf2858d2c887fc",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    177,
+    177
+  ],
+  "files": [
+    "test_daily_timezone_http.py",
+    "test_overtime_execution.py",
+    "test_overtime_intervals.py",
+    "test_overtime_duration.py",
+    "test_day_policies.py",
+    "test_overtime_cap.py",
+    "test_overtime_calendar_limits.py",
+    "test_overtime_compensation_views.py",
+    "test_payroll_overtime_compensation.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1114,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "613929eb67dd1535742c3e156e0ecabd2adb56e4",
+  "log_sha256": "ede89ffb5783c099fc990f83a7c2823cbcfdf582fd0d2e7e16cb94fd4bd49c4b"
+}
