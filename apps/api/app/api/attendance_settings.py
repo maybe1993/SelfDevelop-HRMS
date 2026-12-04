@@ -9,7 +9,8 @@ import json
 from datetime import date
 from types import SimpleNamespace
 from functools import lru_cache
-from zoneinfo import available_timezones
+from app.core.attendance_timezones import AttendanceTimezoneError, available_timezone_keys, parse_timezone
+from app.api.auth import ApiError
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field, StrictInt, model_validator
@@ -329,8 +330,14 @@ class GroupIn(BaseModel):
 
 @lru_cache(maxsize=1)
 def group_region_names() -> tuple[str, ...]:
-    return tuple(sorted(name for name in available_timezones()
-                        if '/' in name and not name.startswith(('posix/', 'right/', 'Etc/'))))
+    return tuple(available_timezone_keys())
+
+
+def check_group_timezone(value: str) -> None:
+    try:
+        parse_timezone(value)
+    except AttendanceTimezoneError as error:
+        raise ApiError('GROUP_TIMEZONE_INVALID', str(error), 422) from error
 
 
 @router.get("/group-timezones")
@@ -383,6 +390,7 @@ async def list_groups(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
 @router.post("/groups", status_code=201)
 async def create_group(payload: GroupIn, request: Request, db: DbSession, principal: CurrentPrincipal) -> dict:
     _require_write(principal)
+    check_group_timezone(payload.timezone)
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     await validate_settings_people(db, principal, payload)
@@ -426,6 +434,8 @@ async def update_group(
     original_scope = SimpleNamespace(scope_type=row.scope_type, scope_values=row.scope_values,
         position_ids=row.position_ids, specialist_user_id=row.specialist_user_id,
         exclude_employee_ids=getattr(row, 'exclude_employee_ids', None))
+    if payload.timezone != row.timezone:
+        check_group_timezone(payload.timezone)
     row.name = payload.name
     row.calendar_id = payload.calendar_id
     row.shift_ids = json.dumps(payload.shift_ids) if payload.shift_ids else None
