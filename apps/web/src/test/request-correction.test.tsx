@@ -2,14 +2,28 @@ import { App } from 'antd'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
-import { portalApi, type MyRequest } from '../api/portal'
+import { portalApi, type MakeupTimeOptions, type MyRequest } from '../api/portal'
 import PortalPage from '../pages/PortalPage'
 import type { RequestDetail } from '../utils/request-correction'
+
+const makeupTimePath = '/v1/my/makeup-time-options?'
+
+function makeupTimes(path: string): MakeupTimeOptions {
+  const query = new URLSearchParams(path.slice(makeupTimePath.length))
+  const newYork = query.get('work_date') === '2026-11-01' && query.get('actual_date') === '2026-11-01'
+  if (!newYork) return {timezone:null, status:'legacy', options:[]}
+  if (query.get('time') !== '01:30') return {timezone:'America/New_York', status:'unique', options:[]}
+  return {timezone:'America/New_York', status:'repeated', options:[
+    {value:'first', local_time:'2026-11-01T01:30-04:00'},
+    {value:'second', local_time:'2026-11-01T01:30-05:00'},
+  ]}
+}
 
 beforeEach(() => {
   vi.spyOn(api,'get').mockImplementation(async path => {
     if (path.includes('/attendance/summary')) return {summary:{},days:[]} as never
     if (path.includes('makeup-hints')) return {visible:false, allow_both:true, allow_correction:true} as never
+    if (path.startsWith(makeupTimePath)) return makeupTimes(path) as never
     if (path.includes('/training/catalog')) return [{plan_id:8,title:'急救培训',approval_required:true,seats_left:1}] as never
     return [] as never
   })
@@ -73,11 +87,27 @@ it('双卡申请可以改成只补一张，清除原下班卡',async () => {
   const dialog = await open('makeup',{work_date:'2026-12-01',date:'2026-12-01',time:'09:00',punch_type:'punch_in',
     out_date:'2026-12-01',out_time:'18:00'})
   expect(await dialog.findByLabelText('实际下班时间')).toHaveValue('18:00')
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith(makeupTimePath + 'work_date=2026-12-01&actual_date=2026-12-01&time=18%3A00'))
   fireEvent.mouseDown(dialog.getByLabelText('补卡类型').closest('.ant-select-selector')!)
   fireEvent.click(await screen.findByText('上班卡',{selector:'.ant-select-item-option-content'}))
   await waitFor(() => expect(dialog.queryByLabelText('实际下班时间')).not.toBeInTheDocument())
   await submit(dialog,{work_date:'2026-12-01',date:'2026-12-01',time:'09:00',punch_type:'punch_in',
     correct_existing:false,out_date:null,out_time:null,note:null})
+})
+
+it('原单重提时换成唯一钟点并取消第二张卡，明确清除两处旧时刻选择',async () => {
+  const dialog = await open('makeup', {work_date:'2026-11-01', date:'2026-11-01',
+    time:'01:30', time_occurrence:'first', punch_type:'punch_in',
+    out_date:'2026-11-01', out_time:'01:30', out_time_occurrence:'second'})
+  expect(await dialog.findByText('第一次（-04:00）', {selector:'.ant-select-selection-item'})).toBeVisible()
+  expect(await dialog.findByText('第二次（-05:00）', {selector:'.ant-select-selection-item'})).toBeVisible()
+  fireEvent.change(dialog.getByLabelText('实际上班时间'), {target:{value:'00:30'}})
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith(makeupTimePath + 'work_date=2026-11-01&actual_date=2026-11-01&time=00%3A30'))
+  fireEvent.mouseDown(dialog.getByLabelText('补卡类型').closest('.ant-select-selector')!)
+  fireEvent.click(await screen.findByText('上班卡', {selector:'.ant-select-item-option-content'}))
+  await waitFor(() => expect(dialog.queryByRole('combobox',{name:/重复的.*时刻/})).not.toBeInTheDocument())
+  await submit(dialog, {work_date:'2026-11-01', date:'2026-11-01', time:'00:30', punch_type:'punch_in',
+    time_occurrence:null, out_time_occurrence:null, correct_existing:false, out_date:null, out_time:null, note:null})
 })
 
 it('原单状态变化时不开放编辑或重提', async () => {
