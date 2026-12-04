@@ -554,13 +554,13 @@ async def recalculate(
     except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound(f'公出出勤无法核对：{exc}。本次整批未重算') from None
     for (eid,day),value in public_results.items():
         if value.get('error'):raise NotFound(f'{day}员工#{eid}公出出勤待核对：{value["error"]}。本次整批未重算')
-    from app.services.group_timezone_history import timezone_record_for_schedule
-    from app.services.daily_time_intervals import context_for_day
+    from app.services.daily_time_intervals import context_for_day, history_records
+    time_histories = await history_records(db, employee_ids, payload.start_date, payload.end_date)
     time_contexts = {}
     time_employee_numbers = {employee.id: employee.employee_no for employee in employees}
     for eid, day in sorted(required_keys):
         try:
-            history = await timezone_record_for_schedule(db, eid, day)
+            history = time_histories.get((eid, day))
             context = context_for_day(history, raw_punch_groups.get((eid, day), []), day)
         except ValueError as exc:
             raise NotFound(f'{day} 工号{time_employee_numbers[eid]}的打卡时间待核对：{exc}。本次整批未重算') from None

@@ -21,7 +21,10 @@ def history_token(record):
             record.effective_date.isoformat()]
 
 
-async def history_tokens(db, employee_ids, start, end):
+async def history_records(db, employee_ids, start, end):
+    """一次读取本批历史；计算和输入摘要共用同一按生效日取记录的结果。"""
+    if not employee_ids or end < start:
+        return {}
     from sqlalchemy import select
     from app.models.group_timezone_history import AttendanceGroupTimezoneHistory as History
     rows = (await db.scalars(select(History).where(History.employee_id.in_(employee_ids),
@@ -30,7 +33,7 @@ async def history_tokens(db, employee_ids, start, end):
     by_employee = {}
     for row in rows:
         by_employee.setdefault(row.employee_id, []).append(row)
-    tokens = {}
+    records = {}
     for eid, versions in by_employee.items():
         index = 0
         current = None
@@ -40,8 +43,13 @@ async def history_tokens(db, employee_ids, start, end):
                 current = versions[index]
                 index += 1
             if current is not None:
-                tokens[eid, day] = history_token(current)
-    return tokens
+                records[eid, day] = current
+    return records
+
+
+async def history_tokens(db, employee_ids, start, end):
+    return {key: history_token(row) for key, row in
+            (await history_records(db, employee_ids, start, end)).items()}
 
 
 @dataclass(frozen=True)
