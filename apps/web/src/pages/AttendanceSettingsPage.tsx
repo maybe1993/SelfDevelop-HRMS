@@ -1115,7 +1115,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
                 <Select mode="multiple" placeholder="留空为全部方案"
                   options={punchMethods.map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
-              <Form.Item name="timezone" label="排班所在地时区" extra="有夏令时的地区请选择城市。固定时差全年不变。当前选择用于保存分组设置。">
+              <Form.Item name="timezone" label="排班所在地时区" extra="有夏令时的地区请选择城市。保存分组后，请到“员工排班时区”选员工和生效排班日。">
                 <GroupTimezoneSelect />
               </Form.Item>
               <Form.Item name="photo_required" label="拍照打卡" valuePropName="checked">
