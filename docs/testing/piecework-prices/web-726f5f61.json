@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "PIECEWORK_ADJUSTMENT_AND_PAYROLL",
+  "candidate": "webpay-726f5f61-web-r1",
+  "completed_files": {
+    "src/test/piecework-page.test.tsx": 17,
+    "src/test/my-piecework.test.tsx": 6,
+    "src/test/hire-and-salary-entry.test.tsx": 6,
+    "src/test/payroll-payslip-issue.test.tsx": 10,
+    "src/test/piecework-import.test.ts": 14,
+    "src/test/payroll-bank-export.test.tsx": 3,
+    "src/test/payroll-adjustment-form.test.tsx": 2
+  },
+  "total_tests": 58,
+  "builder_image": "sha256:cccd256450047cb4fc4f2855d54fef646026d6ab914ce6e74b0941df8d1cdf5a",
+  "runtime_image": "sha256:b0e820dec1678bee0933689a54cb76d8b18e7d3bdddeea9d58a2ce5c162747f9",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/index-DuB4TXTx.js": "9422d9fea5500703251ccfbbac99a837bc422cd21edadc6dad4a3f0f3cde37aa",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "4daa1ae3780ccea3553cd2bf4f6b728b3a368b70f728c2785d14cfa7c9f6161b"
+  },
+  "source_files": 331,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
