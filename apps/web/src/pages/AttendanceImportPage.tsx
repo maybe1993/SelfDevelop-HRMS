@@ -24,6 +24,7 @@ import { sha256 } from 'js-sha256'
 import { newRequestId } from '../utils/request-id'
 import { normalizeDate, parseCsv, toCsv, type ParsedCsv } from '../utils/csv'
 import { PageHeader } from '../components/States'
+import { PunchSourceTimeSettings } from '../components/PunchSourceTimeSettings'
 import PunchReconciliationDialog from '../components/PunchReconciliationDialog'
 
 const { Text, Paragraph } = Typography
@@ -272,6 +273,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
         description="请从公司的打卡系统导出已核对的记录。公司网络由打卡系统在打卡时核验，这里按工号和日期导入。"
       />
 
+      <PunchSourceTimeSettings />
       {reconciliationOpen && parsed && <PunchReconciliationDialog
         fileName={fileName}
         records={buildRecords}
