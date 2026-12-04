@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from app.models.attendance import DailyAttendance
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from tests.test_daily_timezone_http import accounts, timezone_daily
+from tests.test_daily_timezone_leave_http import timezone_leave
 
 LOCKS = '/api/v1/attendance/settings/period-locks'
 
@@ -59,3 +60,20 @@ def test_source_check_preserves_old_punch_and_detects_even_partial_time_details(
     updated = row_values(card)
     assert updated['source_utc_offset_minutes'] == 0
     assert {k: v for k, v in updated.items() if k not in PUNCH_TIME_COLUMNS} == original
+
+
+@pytest.mark.asyncio
+async def test_missing_punch_after_approved_local_leave_counts_only_remaining_shift(timezone_leave):
+    day = date(2026, 3, 8)
+    s = timezone_leave
+    await s.prepare(day, 'clock_change', [('punch_out', '2026-03-08T08:00:00-04:00')])
+    await s.approve_time_leave(day, day, '00:00', day, '04:00', '0.5')
+    assert (await s.run(day)).status_code == 200
+    body = dict(employee_ids=[s.ids[0]], start_date=str(day), end_date=str(day))
+    response = await s.client.post(LOCKS + '/preview', json=body)
+    assert response.status_code == 200, response.text
+    review = response.json()
+    assert review['complete'], review
+    row, = review['rows']
+    assert (row['scheduled_minutes'], row['deducted_leave_minutes'], row['actual_minutes'],
+            row['projected_absent_minutes']) == (480, 240, 0, 240)
