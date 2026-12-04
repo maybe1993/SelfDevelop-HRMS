@@ -1,0 +1,64 @@
+{
+  "backend": {
+    "development_passed": 94,
+    "empty_database_upgrade_0093_to_0094_and_back_then_head": true,
+    "production_passed": 94,
+    "revision": "4352f92f7223d3ba76e50e66c6542a756d5c9a1a",
+    "source_files": 730,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "e3bec3e85e66a60eaf3698ed4cf74fd6d7505f76ce75620c5668f6226f60d379",
+    "status": "PASS",
+    "temporary_resources_cleaned": true,
+    "test_log_sha256": "8464e6025b62d9c1a2369264085e6c3686f9fa8e7d6718e0c060fa4b8883e012"
+  },
+  "web_r1": {
+    "build_log_sha256": "153347b55955b5003914b57286c04d25efe5b970709a8656c38215c30526e71e",
+    "code": "TS1005",
+    "exit_status": 1,
+    "revision": "4352f92f7223d3ba76e50e66c6542a756d5c9a1a",
+    "source_files": 307,
+    "source_manifest_sha256": "06bffa2829f21f95dae3d8037c95519b223e79ae4900e876f1c0d63eebd41dda",
+    "status": "BUILD_FAILED",
+    "web_tests_started": false
+  },
+  "web_r2": {
+    "exit_status": 1,
+    "failed": 3,
+    "passed": 18,
+    "revision": "46986147590d40a3e96cb3ca7bef0c5089d31d33",
+    "source_files": 307,
+    "source_manifest_sha256": "84c24286c39599fbf6a6dacfd53d383e26847ead606fdecb66130a00c84b58f2",
+    "status": "TEST_FAILED",
+    "test_log_sha256": "82365c67b10c4b14c52ce815913d85cc4afc0f342be11b06fdb5cb767ef39a6c",
+    "web_build_succeeded": true
+  },
+  "web_r3": {
+    "exit_status": 143,
+    "status": "INTERRUPTED",
+    "test_log_sha256": "ee6270894a5433b6515676955a20c0cb20012e5c5751b13f8645a2194b3af4aa"
+  },
+  "web_r4": {
+    "exit_status": 0,
+    "product_revision": "46986147",
+    "status": "PASS",
+    "test_log_sha256": "895d8fba470214d59f28b69246c72f4ad702c4a4eff20d34f67568b022f09da6",
+    "test_revision": "a8d80e36",
+    "tests_passed": 6
+  },
+  "web_r5": {
+    "exit_status": 0,
+    "files": {
+      "src/test/hire-and-salary-entry.test.tsx": 6,
+      "src/test/personnel-display.test.tsx": 4,
+      "src/test/salary-profiles-page.test.tsx": 11
+    },
+    "five_artifacts_equal": true,
+    "revision": "a8d80e36dacab27bf8cb0f04fcdb0a8683847408",
+    "source_files": 307,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "737b2402a810454fa73f018450bee28bbde173102f4a7b6a4f8de4b8b115fad8",
+    "status": "PASS",
+    "test_log_sha256": "c3cdc34cff0dcfecb4ff4ec9ca1c0a5fe131735ada40593818ffb03503020eff",
+    "tests_passed": 21
+  }
+}
