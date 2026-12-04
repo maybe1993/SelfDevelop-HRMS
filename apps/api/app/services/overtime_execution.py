@@ -134,7 +134,7 @@ async def tokens(db,ids,start,end):
     return out
 
 
-def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownership=None):
+def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownership=None, *, time_context=None):
     scene={'work':'workday','rest':'restday','holiday':'holiday'}.get(result.day_type)
     chosen=[(r,e) for r,e in current if matches(r,eid,day) and r.snapshot['rule_type']==scene]
     if not chosen:return None
@@ -142,6 +142,20 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
     row,event=chosen[0]
     if event.action=='stopped':raise ValueError('该日加班版本已暂停，请先核对处理；不能自动改用旧规则')
     mode = row.snapshot['judge_mode']
+    if time_context is not None:
+        if mode != 'punch_only':
+            raise ValueError('当前采用审批计时，尚无可核对的时区审批区间，请先由考勤管理员核对。')
+        if blocked.get((eid, day)):
+            raise ValueError('当天有已批准请假或专项记录，时区加班请先由考勤管理员核对。')
+        from app.services.overtime_timezone import punch_only
+        settings = row.snapshot
+        timed = punch_only(day, rows, shift, scene, time_context)
+        final = effective_minutes(timed['raw_minutes'], settings)
+        setattr(result, scene + '_ot_minutes', final)
+        return dict(timed, version_id=row.id, version=row.version, name=settings['name'], digest=row.digest,
+                    event_id=event.id, scene=scene, effective_minutes=final, min_minutes=settings['min_minutes'],
+                    step_minutes=settings['step_minutes'], max_minutes_per_day=settings['max_minutes_per_day'],
+                    ratio=settings['ratio'], **compensation_fields(settings))
     context = (ownership or {}).get((eid, day)) if uses_approval(mode) else None
     if mode in overtime_duration.POLICIES:
         source = context or (approved_inputs or {}).get((eid, day), {'records': [], 'errors': []})

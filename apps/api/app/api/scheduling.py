@@ -642,8 +642,9 @@ async def recalculate(
                 if any((emp.id, day) in entries for entries in
                        (outing_results, trip_results, exempt_results, public_results)):
                     time_blockers.append('coverage')
-                if any(overtime_execution.matches(row, emp.id, day) for row, _ in execution_states):
-                    time_blockers.append('overtime')
+                if any(overtime_execution.matches(row, emp.id, day) and overtime_execution.uses_approval(row.snapshot['judge_mode'])
+                       for row, _ in execution_states):
+                    raise NotFound(f'{emp.employee_no} {day} 的审批加班时区依据待考勤管理员核对。本次整批未重算。')
             try:
                 result = summarize_day(
                     work_date=day, rows=normal_rows, shift=shift_obj, rule=rule,
@@ -660,7 +661,8 @@ async def recalculate(
                 result.missing_punch = False
 
             try:
-                ot_basis = overtime_execution.apply(result,rows,shift_obj,execution_states,execution_blockers,emp.id,day,approved_inputs,ownership)
+                ot_basis = overtime_execution.apply(result, rows, shift_obj, execution_states, execution_blockers,
+                    emp.id, day, approved_inputs, ownership, time_context=time_contexts.get((emp.id, day)))
             except (ValueError, TypeError, KeyError) as exc:
                 raise NotFound(f"{emp.employee_no} {day}加班无法计算：{exc}。本次整批未重算")
             from app.services.public_attendance_result import calculate as public_calculate

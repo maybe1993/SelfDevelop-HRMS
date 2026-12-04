@@ -4,6 +4,7 @@
 """
 from copy import deepcopy
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -12,14 +13,17 @@ import pytest_asyncio
 from sqlalchemy import delete, select
 
 from app.models.attendance import (AttendanceChange, AttendanceGroup, AttendanceShift,
-    AttendanceSpecial, DailyAttendance, PunchRecord, ShiftSchedule)
+    AttendanceSpecial, DailyAttendance, LeaveQuota, LeaveType, OvertimeRule, PunchRecord, ShiftSchedule)
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.group_timezone_history import AttendanceGroupTimezoneHistory
+from app.models.comp_credit import OvertimeLeaveCredit
 from app.models.punch_source_time import PunchSourceTimeVersion
+from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
 from app.models.system import Department, Employee
 from app.services.punch_time import normalize_punch_time
 from tests.rbac_client import patch_role
 from tests.test_hs02_sessions import accounts  # noqa: F401
+from tests.test_overtime_execution import action, values
 
 
 @pytest_asyncio.fixture
@@ -28,7 +32,8 @@ async def timezone_daily(accounts):
     admin, logged = await s.login(is_admin=True)
     assert logged.status_code == 200
     tag = 'DT-' + uuid4().hex[:14]
-    ids, group_id, shift_ids, lock_ids = [], None, [], []
+    ids, group_id, shift_ids, lock_ids, rule_ids = [], None, [], [], []
+    owned_leave_type = None
     source = tag.lower()
     try:
         async with s.factory.begin() as db:
@@ -48,7 +53,8 @@ async def timezone_daily(accounts):
             await db.flush()
             group_id = group.id
         changed = await patch_role(admin, s.rid, {'permission_codes': [
-            'attendance:read', 'attendance:write', 'attendance:calculate', 'attendance:import'],
+            'attendance:read', 'attendance:write', 'attendance:calculate', 'attendance:import',
+            'attendance:overtime_rule_manage'],
             'data_scope_type': 'company'})
         assert changed.status_code == 200, changed.text
         client, logged = await s.login()
@@ -109,10 +115,49 @@ async def timezone_daily(accounts):
             return await client.post('/api/v1/attendance/calculate', json=dict(
                 employee_ids=ids[:2], start_date=str(day), end_date=str(day), use_schedule=True))
 
+        async def enable_overtime(day, scene, mode='punch_only', pay_mode='ot_pay'):
+            nonlocal owned_leave_type
+            async with s.factory.begin() as db:
+                config = values(rule_type=scene, scope_values=f'[{ids[0]}]', judge_mode=mode,
+                    need_approval=mode != 'punch_only', pay_mode=pay_mode, max_minutes_per_day=100,
+                    ratio=Decimal('2.5'), compensatory_ratio=Decimal('1.5'), min_apply_hours=Decimal(0))
+                if pay_mode == 'compensatory':
+                    kind = await db.scalar(select(LeaveType).where(LeaveType.status == 'active',
+                        LeaveType.special_kind == 'compensatory', LeaveType.is_public_rest.is_(False)))
+                    if kind is None:
+                        kind = LeaveType(key=tag.lower(), name='合成时区调休', special_kind='compensatory',
+                            unit='hour', min_minutes=30, ot_type_scope='all', expiry_months=0, is_public_rest=False)
+                        db.add(kind)
+                        await db.flush()
+                        owned_leave_type = kind.id
+                    config['comp_leave_type_id'] = kind.id
+                rule = OvertimeRule(code=tag.lower().replace('-', '_') + 'ot', name='合成海外加班', **config)
+                db.add(rule)
+                await db.flush()
+                rule_ids.append(rule.id)
+            source_path = f'/api/v1/attendance/rule-versions/sources/{rule.id}'
+            reviewed = await client.get(source_path)
+            assert reviewed.status_code == 200, reviewed.text
+            saved = await client.post('/api/v1/attendance/rule-versions', json=dict(
+                source_id=rule.id, expected_digest=reviewed.json()['digest'],
+                effective_from=str(day), effective_to=str(day)))
+            assert saved.status_code == 201, saved.text
+            active = await action(SimpleNamespace(client=client), saved.json(), 'enabled')
+            assert active.status_code == 200, active.text
+            return active.json()
+
         yield SimpleNamespace(client=client, factory=s.factory, ids=ids, prepare=prepare,
-                              run=run, group_id=group_id, policy_id=policy_id)
+                              run=run, group_id=group_id, policy_id=policy_id, enable_overtime=enable_overtime)
     finally:
         async with s.factory.begin() as db:
+            await db.execute(delete(OvertimeLeaveCredit).where(OvertimeLeaveCredit.employee_id.in_(ids)))
+            await db.execute(delete(LeaveQuota).where(LeaveQuota.employee_id.in_(ids)))
+            versions = select(AttendanceRuleVersion.id).where(AttendanceRuleVersion.source_id.in_(rule_ids))
+            await db.execute(delete(OvertimeExecutionEvent).where(OvertimeExecutionEvent.version_id.in_(versions)))
+            await db.execute(delete(AttendanceRuleVersion).where(AttendanceRuleVersion.source_id.in_(rule_ids)))
+            await db.execute(delete(OvertimeRule).where(OvertimeRule.id.in_(rule_ids)))
+            if owned_leave_type is not None:
+                await db.execute(delete(LeaveType).where(LeaveType.id == owned_leave_type))
             await db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id.in_(lock_ids)))
             await db.execute(delete(AttendanceLock).where(AttendanceLock.id.in_(lock_ids)))
             for model in (AttendanceChange, DailyAttendance, PunchRecord, AttendanceSpecial, ShiftSchedule):
@@ -222,3 +267,80 @@ async def test_unready_timezone_batch_preserves_all_original_rows(timezone_daily
     assert response.status_code == 404, response.text
     assert '待核对' in response.json()['message']
     assert await state(s) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('scene,kind,day,punches,normal,raw,effective,pay_mode', [
+    ('workday', 'day', date(2026, 7, 15), [
+        ('punch_in', '2026-07-15T08:15:00-04:00'), ('punch_out', '2026-07-15T19:35:00-04:00')],
+     480, 140, 90, 'ot_pay'),
+    ('restday', 'rest', date(2026, 11, 1), [
+        ('punch_in', '2026-11-01T01:30:00-04:00'), ('punch_out', '2026-11-01T01:30:00-05:00')],
+     0, 60, 60, 'compensatory'),
+])
+async def test_timezone_punch_overtime_preserves_normal_attendance_and_adopts_dated_compensation(
+        timezone_daily, scene, kind, day, punches, normal, raw, effective, pay_mode):
+    from app.services.payroll_overtime_compensation import verified_compensation_views
+
+    s = timezone_daily
+    await s.prepare(day, kind, punches)
+    active = await s.enable_overtime(day, scene, pay_mode=pay_mode)
+    before = await state(s)
+    for _ in range(2):
+        response = await s.run(day)
+        assert response.status_code == 200, response.text
+        assert [item['employee_id'] for item in response.json()['skipped_locked_employees']] == [s.ids[1]]
+        async with s.factory() as db:
+            row = await db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id == s.ids[0],
+                                                                  DailyAttendance.work_date == day))
+            assert row.actual_minutes == normal
+            assert getattr(row, scene + '_ot_minutes') == effective
+            assert row.workday_ot_minutes + row.restday_ot_minutes + row.holiday_ot_minutes == effective
+            basis = row.overtime_basis
+            assert (basis['policy'], basis['raw_minutes'], basis['version_id'], basis['pay_mode']) == (
+                'attendance-ot-punch-utc-v1', raw, active['id'], pay_mode)
+            assert basis['punch_utc_intervals'] == ([['2026-11-01T05:30:00+00:00', '2026-11-01T06:30:00+00:00']]
+                if scene == 'restday' else [['2026-07-15T12:15:00+00:00', '2026-07-15T23:35:00+00:00']])
+            verified = (await verified_compensation_views(db, [row]))[row.id]
+            assert verified['state'] == 'verified' and verified['pay_mode'] == pay_mode
+            assert Decimal(verified['ratio']) == Decimal('2.5')
+            credits = (await db.scalars(select(OvertimeLeaveCredit).where(
+                OvertimeLeaveCredit.employee_id == s.ids[0], OvertimeLeaveCredit.work_date == day))).all()
+            assert [credit.credited_minutes for credit in credits] == ([Decimal(90)] if scene == 'restday' else [])
+    after = await state(s)
+    assert all(after[model] == rows for model, rows in before.items() if model != 'daily_attendance')
+    assert all(after['daily_attendance'][key] == row for key, row in before['daily_attendance'].items()
+               if row['employee_id'] != s.ids[0])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('mode', ['approval_only', 'approval_n_punch_min', 'approval_n_punch_intersection'])
+async def test_timezone_overtime_approval_modes_keep_previous_reports_until_time_is_verifiable(timezone_daily, mode):
+    s = timezone_daily
+    day = date(2026, 7, 15)
+    await s.prepare(day, 'day', [('punch_in', '2026-07-15T09:00:00-04:00'),
+                                 ('punch_out', '2026-07-15T19:00:00-04:00')])
+    await s.enable_overtime(day, 'workday', mode=mode)
+    before = await state(s)
+    response = await s.run(day)
+    assert response.status_code == 404 and '审批加班时区依据待考勤管理员核对' in response.text
+    assert await state(s) == before
+
+
+def test_fall_back_hour_in_the_planned_workday_does_not_become_overtime():
+    from app.services.attendance_calc import PunchRow
+    from app.services.attendance_rules import Shift, ShiftSegment
+    from app.services.daily_time_intervals import DailyTimeContext
+    from app.services.overtime_timezone import punch_only
+
+    day = date(2026, 11, 1)
+    shift = Shift('fall_demo', '回拨工作班', (ShiftSegment(0, 240, 'work'),), 'workday')
+    rows = [PunchRow(day, 'punch_in', 0, record_id=8), PunchRow(day, 'punch_out', 240, record_id=9)]
+    history = DailyTimeContext(1, 'America/New_York', (), {
+        8: (datetime(2026, 11, 1, 4, tzinfo=timezone.utc), 3, -240),
+        9: (datetime(2026, 11, 1, 9, tzinfo=timezone.utc), 3, -300),
+    })
+    basis = punch_only(day, rows, shift, 'workday', history)
+    assert basis['raw_minutes'] == 0
+    assert basis['net_punch_utc_intervals'] == basis['planned_utc_intervals'] == [
+        ['2026-11-01T04:00:00+00:00', '2026-11-01T09:00:00+00:00']]
