@@ -70,6 +70,7 @@ async def timezone_daily(accounts):
                         end_minute=360, end_day_offset=1)
             if kind == 'day': body.update(start_minute=540, end_minute=1080, end_day_offset=0,
                                          break_start_minute=720, break_end_minute=780)
+            elif kind == 'optional': body.update(start_minute=0, end_minute=480, end_day_offset=0, punch_required=False)
             elif kind == 'rest': body.update(shift_kind='rest', start_minute=0, end_minute=0, end_day_offset=0)
             elif kind == 'night_rest': body.update(break_start_minute=180, break_end_minute=240)
             created = await client.post('/api/v1/attendance/shifts', json=body)
@@ -150,6 +151,8 @@ async def state(s):
 
 
 CASES = [
+    (date(2026, 3, 8), 'optional', [], 480, 420, False),
+    (date(2026, 11, 1), 'optional', [], 480, 540, False),
     (date(2026, 7, 15), 'day', [('punch_in', '2026-07-15T09:00:10-04:00'),
                               ('punch_out', '2026-07-15T17:59:50-04:00')], 480, 479, False),
     (date(2026, 3, 7), 'night', [('punch_in', '2026-03-07T22:00:00-05:00'),

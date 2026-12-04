@@ -119,8 +119,8 @@ def scheduled_utc_intervals(work_date, shift, local_timezone):
 
 
 def require_supported(shift, *, leave_minutes=0, leave_intervals=(), blockers=()):
-    if shift is None or shift.irregular or shift.flexible_minutes or not shift.punch_required:
-        raise AttendanceTimezoneError('这份时区日报暂不支持弹性、不定时或免打卡班次，请由考勤管理员核对。')
+    if shift is None or (shift.punch_required and (shift.irregular or shift.flexible_minutes)):
+        raise AttendanceTimezoneError('这份时区日报暂不支持需要打卡的弹性班或不定时班，请由考勤管理员核对。')
     if leave_minutes or list(leave_intervals) or blockers:
         raise AttendanceTimezoneError('当天含请假、公出、豁免或加班规则，时区组合尚待核对，本次保留原考勤。')
 
@@ -135,7 +135,9 @@ def apply_normal_time(result, *, work_date, shift, rows, context):
     if any(len({context.records[row.record_id][0] for row in side}) > 1 for side in selected.values()):
         raise AttendanceTimezoneError('同一侧仍有多张打卡，实际先后次序需要核对，本次保留原考勤。')
     accepted = []
-    if {'punch_in', 'punch_out'} <= selected.keys():
+    if not shift.punch_required:
+        accepted = planned
+    elif {'punch_in', 'punch_out'} <= selected.keys():
         start = context.records[selected['punch_in'][0].record_id][0]
         end = context.records[selected['punch_out'][0].record_id][0]
         if end <= start:
@@ -147,11 +149,12 @@ def apply_normal_time(result, *, work_date, shift, rows, context):
     result.workday_ot_minutes = result.restday_ot_minutes = result.holiday_ot_minutes = 0
     result.absent = False
     result.exception_flags = [flag for flag in result.exception_flags if flag != 'absent']
-    if not shift.work_minutes:
+    if not shift.work_minutes or not shift.punch_required:
         result.missing_punch = False
         result.late_minutes = result.early_minutes = 0
         result.exception_flags = [flag for flag in result.exception_flags if flag not in ('missing_punch', 'late', 'early')]
     result.normal_time_basis = dict(policy=POLICY, local_timezone=context.local_timezone,
+        attendance_source='paired_punches' if shift.punch_required else 'schedule',
         group_timezone_history_id=context.history_id, timezone_history=list(context.history_basis),
         standard_minutes=shift.work_minutes, actual_minutes=result.actual_minutes,
         planned_utc_intervals=[[a.isoformat(), b.isoformat()] for a, b in planned],
