@@ -20,7 +20,8 @@ from tests.test_insurance_piecework_visibility import role_login
 READ = 'payroll:read'
 MANAGE = 'payroll:bank_account_manage'
 EXPORT = 'payroll:bank_export'
-FULL = {'employee:view_bank': {'payroll': 'visible'}, 'payroll:view_amount': {'payroll': 'visible'}}
+BANK_VISIBLE = {'employee:view_bank': {'payroll': 'visible'}}
+FULL = {**BANK_VISIBLE, 'payroll:view_amount': {'payroll': 'visible'}}
 ROOT = '/api/v1/payroll'
 
 
@@ -78,6 +79,128 @@ def workbook(response):
     finally:
         book.close()
 
+
+async def minimal_role(s, permissions, fields):
+    client = await role_login(s, permissions, fields)
+    identity = await client.get('/api/v1/auth/me')
+    assert identity.status_code == 200
+    me = identity.json()
+    assert me['user_id'] == s.uid and not me['is_super']
+    assert set(me['permissions']) == set(permissions)
+    assert client.cookies.get('session_id')
+    return client
+
+
+@pytest.mark.asyncio
+async def test_department_account_manager_can_create_and_replace_without_export(bank):
+    s = bank
+    employee = s.cd_people[0]
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    clerk = await minimal_role(s, [READ, MANAGE], BANK_VISIBLE)
+    assert (await clerk.get(path(employee))).json() == {'account': None}
+
+    original, replacement = '000000046501100', '000000046502200'
+    first = await clerk.put(path(employee), json=form(original))
+    assert first.status_code == 200 and original not in first.text
+    first_version = first.json()['account']
+    assert first_version['last_four'] == original[-4:]
+
+    changed = await clerk.put(path(employee), json=form(replacement, first_version['version_id']))
+    assert changed.status_code == 200 and replacement not in changed.text
+    changed_version = changed.json()['account']
+    assert changed_version['version_id'] != first_version['version_id']
+    assert changed_version['last_four'] == replacement[-4:]
+    assert (await clerk.post(history(s))).status_code == 403
+
+    independent, response = await s.login()
+    assert response.status_code == 200 and independent.cookies.get('session_id') != clerk.cookies.get('session_id')
+    readback = await independent.get(path(employee))
+    assert readback.status_code == 200 and readback.json()['account'] == changed_version
+    assert replacement not in readback.text
+    async with s.factory() as db:
+        accounts_for_employee = (await db.scalars(select(PayrollBankAccount).where(
+            PayrollBankAccount.employee_id == employee).order_by(PayrollBankAccount.id))).all()
+        assert [row.id for row in accounts_for_employee] == [first_version['version_id'], changed_version['version_id']]
+        assert all(row.created_by == s.uid for row in accounts_for_employee)
+        assert all(number.encode() not in row.encrypted_number
+                   for number, row in zip((original, replacement), accounts_for_employee))
+        assert await db.scalar(select(func.count()).select_from(PayrollBankExport)
+                               .where(PayrollBankExport.task_id == s.task_id)) == 0
+
+
+@pytest.mark.asyncio
+async def test_export_only_role_can_download_locked_whole_batch_and_read_history(bank):
+    s = bank
+    first, second = s.cd_people
+    account_numbers = ('000000046503300', '000000046504400')
+    versions = []
+    for employee, number in zip((first, second), account_numbers):
+        saved = await s.a.put(path(employee), json=form(number))
+        assert saved.status_code == 200
+        versions.append(saved.json()['account']['version_id'])
+
+    exporter = await minimal_role(s, [READ, EXPORT], FULL)
+    assert (await exporter.get(path(first))).status_code == 403
+    assert (await exporter.put(path(first), json=form('000000046505500', versions[0]))).status_code == 403
+
+    file = await exporter.post(history(s))
+    assert file.status_code == 200
+    assert workbook(file) == [
+        (f'{s.cd_prefix}-E0', account_numbers[0], 513.75),
+        (f'{s.cd_prefix}-E1', account_numbers[1], 513.25),
+    ]
+    independent, response = await s.login()
+    assert response.status_code == 200 and independent.cookies.get('session_id') != exporter.cookies.get('session_id')
+    readback = await independent.get(history(s))
+    assert readback.status_code == 200
+    operations = readback.json()['items']
+    assert len(operations) == 1 and operations[0]['people'] == 2
+    assert Decimal(str(operations[0]['total_amount'])) == Decimal('1027.00')
+    lines = await independent.get(history(s) + f"/{operations[0]['id']}/lines")
+    assert lines.status_code == 200
+    assert [(row['version_id'], row['last_four']) for row in lines.json()['items']] == [
+        (version, number[-4:]) for version, number in zip(versions, account_numbers)
+    ]
+    assert all(number not in readback.text and number not in lines.text for number in account_numbers)
+    async with s.factory() as db:
+        operation = await db.get(PayrollBankExport, operations[0]['id'])
+        assert operation is not None and operation.created_by == s.uid
+        details = (await db.scalars(select(PayrollDetail).where(PayrollDetail.task_id == s.task_id))).all()
+        assert len(details) == 2 and all(row.net_pay == Decimal('513.25') and row.status == 'locked' for row in details)
+        registered = (await db.scalars(select(PayrollBankAccount.id).where(
+            PayrollBankAccount.employee_id.in_(s.cd_people)).order_by(PayrollBankAccount.id))).all()
+        assert registered == versions
+
+
+@pytest.mark.asyncio
+async def test_department_account_manager_cannot_replace_existing_account_outside_scope(bank):
+    s = bank
+    employee = s.cd_people[1]
+    original, rejected_number = '000000046506600', '000000046507700'
+    saved = await s.a.put(path(employee), json=form(original))
+    assert saved.status_code == 200
+    account = saved.json()['account']
+    async with s.factory() as db:
+        before = await db.scalar(select(PayrollBankAccount.encrypted_number)
+                                 .where(PayrollBankAccount.id == account['version_id']))
+        assert before and original.encode() not in before
+
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    clerk = await minimal_role(s, [READ, MANAGE], BANK_VISIBLE)
+    denied = await clerk.put(path(employee), json=form(rejected_number, account['version_id']))
+    assert denied.status_code == 404
+    assert all(number not in denied.text for number in (original, rejected_number))
+
+    independent, response = await s.login(is_admin=True)
+    assert response.status_code == 200 and independent.cookies.get('session_id') != s.a.cookies.get('session_id')
+    readback = await independent.get(path(employee))
+    assert readback.status_code == 200 and readback.json()['account'] == account
+    async with s.factory() as db:
+        rows = (await db.scalars(select(PayrollBankAccount).where(PayrollBankAccount.employee_id == employee))).all()
+        assert len(rows) == 1 and rows[0].id == account['version_id']
+        assert rows[0].encrypted_number == before and rows[0].created_by == s.aid
+        assert await db.scalar(select(func.count()).select_from(PayrollBankExport)
+                               .where(PayrollBankExport.task_id == s.task_id)) == 0
 
 @pytest.mark.asyncio
 async def test_export_uses_present_account_and_preserves_each_record(bank):
