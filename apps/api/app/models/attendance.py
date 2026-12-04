@@ -54,6 +54,16 @@ class PunchRecord(Base, TimestampMixin):
     # 相对当日 00:00 的分钟数；>1440 表示跨日（次日）
     punch_minute: Mapped[int] = mapped_column(Integer, nullable=False)
 
+    # 有实际报送时刻的记录保留原始依据。历史日期和分钟不回填为瞬间。
+    occurred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_time_raw: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_time_policy_id: Mapped[int | None] = mapped_column(
+        ForeignKey('punch_source_time_version.id', ondelete='RESTRICT'), nullable=True)
+    group_timezone_history_id: Mapped[int | None] = mapped_column(
+        ForeignKey('attendance_group_timezone_history.id', ondelete='RESTRICT'), nullable=True)
+    source_utc_offset_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    local_timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     source_system: Mapped[str] = mapped_column(String(32), nullable=False, default="manual")
     external_id: Mapped[str] = mapped_column(String(128), nullable=False)
 
