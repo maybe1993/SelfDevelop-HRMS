@@ -113,7 +113,7 @@ it('导入回执查询已核对清单，显示三类差异及人工更正', asyn
     details_truncated: false, note: '请核对原清单。', details: [
       { external_id: 'missing', kind: 'missing_in_local', external, local: null, manually_corrected: false },
       { external_id: 'extra', kind: 'missing_in_external', external: null, local: external, manually_corrected: false },
-      { external_id: 'demo', kind: 'changed', external, local: { ...external, punch_minute: 555 }, manually_corrected: true },
+      { external_id: 'demo', kind: 'changed', external, local: { ...external, punch_minute: 555, source_time_raw: '2026-11-03T09:15:00-05:00', local_timezone: 'America/New_York', occurred_at: '2026-11-03T14:15:00Z' }, manually_corrected: true },
     ],
   })
   render(view('import', importer)); upload()
@@ -129,7 +129,7 @@ it('导入回执查询已核对清单，显示三类差异及人工更正', asyn
   expect(dialog.getAllByText('系统缺少')).toHaveLength(2)
   expect(dialog.getAllByText('外部清单缺少')).toHaveLength(2)
   expect(dialog.getAllByText('内容不同')).toHaveLength(2)
-  expect(dialog.getByText('A001 · 09:15 · 上班打卡')).toBeInTheDocument()
+  expect(dialog.getByText('A001 · 09:15 · 上班打卡 · America/New_York · 原始打卡 2026-11-03T09:15:00-05:00 · 世界标准时间 2026-11-03T14:15:00Z')).toBeInTheDocument()
   expect(dialog.getByText('有')).toBeInTheDocument()
   expect(compare).toHaveBeenCalledWith('2026-11-03', 'browser_csv', [
     { external_id: 'demo', employee_no: 'A001', work_date: '2026-11-03', punch_minute: '09:00', punch_type: 'punch_in' },
