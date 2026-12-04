@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "TIMEZONE_CAPABILITY_AND_ROLE",
+  "candidate": "webpay-0bc06b48-api-r1",
+  "image": "sha256:96748395d6ec63c591569e1a4d045f9536486285a8eb443306f0a5cc318083e6",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    10,
+    10
+  ],
+  "files": [
+    "test_attendance_capabilities.py",
+    "test_group_timezone_history.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1104,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "0bc06b486d822067b0507c58f78ee805a7e22f60",
+  "log_sha256": "428c10dfc3411c6cb8736c0f473661b8f4ab4a210e43ebe1650834b3e2f6dbf7"
+}

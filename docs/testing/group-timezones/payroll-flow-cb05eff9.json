@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "WHOLE_MINUTE_PAYROLL_FLOW",
+  "candidate": "webpay-cb05eff9-api-r1",
+  "image": "sha256:2077466de850de0bb6e46e534a02cbbfc6d289b029216880962e3741e4417d77",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "files": [
+    "test_whole_minute_payroll_flow.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1105,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "cb05eff9e04d68d35b5bb93d1e6b8bd7555115ff",
+  "log_sha256": "f116b890959a9459d46d49a1cd2f3948d3a8a61e402f8ffd4641452ea152670a"
+}

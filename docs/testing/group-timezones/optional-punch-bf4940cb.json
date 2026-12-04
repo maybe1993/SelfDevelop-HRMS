@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "OVERSEAS_OPTIONAL_PUNCH_AND_COMPLETE_MINUTES",
+  "candidate": "webpay-bf4940cb-api-r1",
+  "image": "sha256:cc9983d9405dfd744381e4161037e243a4d0d9c4b8dd23b99645a2dda97c0d69",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    45,
+    45
+  ],
+  "files": [
+    "test_daily_time_intervals.py",
+    "test_daily_timezone_http.py",
+    "test_daily_timezone_bulk_history.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1105,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "bf4940cb41b5502964f3c55ac698993e35b4d2a5",
+  "log_sha256": "175608eaee3ee708f1d8732689361b89423c349181a9116c2dce1337a2da5305"
+}
