@@ -1,9 +1,10 @@
 """根据实际工作部门、计件月份和已配置的价格为新提交取价。"""
+from datetime import timedelta
 from sqlalchemy import and_, or_, select
 from app.core.employment_dates import employment_day
 from app.models.hr import LifecycleEvent
 from app.models.piecework import PieceworkPrice
-from app.services.piecework import PieceworkError, checked_lines, clean_text, decimal4
+from app.services.piecework import PieceworkError, checked_lines, checked_period, clean_text, decimal4
 from app.services.secondment import active_in, date_segments
 
 
@@ -28,6 +29,32 @@ async def work_departments(db, employee, first, last):
         raise PieceworkError('本期实际工作部门不明确，请先核对员工档案和调动记录。')
     segments = date_segments(first, last, loans, in_period, home_department_id=home)
     return {segment.department_id for segment in segments}
+
+
+async def production_departments(db, employee, window):
+    months = {}
+    day = window.start
+    while day <= window.end:
+        month = day.strftime('%Y-%m')
+        _, month_end = checked_period(month)
+        end = min(month_end, window.end)
+        departments = await work_departments(db, employee, day, end)
+        if departments:
+            months[month] = departments
+        if end == window.end:
+            break
+        day = end + timedelta(days=1)
+    return months
+
+
+def select_month(months, requested):
+    if not months:
+        raise PieceworkError('本工资期没有实际工作日期。请在产量原属的工资期补录，已锁定的工资请办理调整。')
+    if requested is None and len(months) == 1:
+        return next(iter(months))
+    if not isinstance(requested, str) or requested not in months:
+        raise PieceworkError('请选择产量实际发生的月份。迟报产量请在原工资期补录，工资已锁定时请办理调整。')
+    return requested
 
 
 def same_scope(employee_id, department_id):
@@ -56,7 +83,7 @@ def select_price(rates, employee_id, department_id, project, unit):
 
 def inputs(line):
     required = {'project', 'quantity', 'unit', 'source'}
-    if not isinstance(line, dict) or not required <= line.keys() <= required | {'unit_price', 'department_id', 'price_id'}:
+    if not isinstance(line, dict) or not required <= line.keys() <= required | {'unit_price', 'department_id', 'price_id', 'production_month'}:
         raise PieceworkError('请填写计件项目、单位、数量和来源说明，并核对实际工作部门。')
     for key in ('department_id', 'price_id'):
         if key in line and (type(line[key]) is not int or line[key] < 1):
@@ -75,7 +102,7 @@ def same_submission(raw, stored):
             return False
         if 'unit_price' in line and format(decimal4(line['unit_price'], '计件单价'), '.4f') != old['unit_price']:
             return False
-        if any(k in line and line[k] != old.get(k) for k in ('department_id', 'price_id')):
+        if any(k in line and line[k] != old.get(k) for k in ('department_id', 'price_id', 'production_month')):
             return False
     return True
 
@@ -90,24 +117,26 @@ def can_read_version(access, employee_id, version):
 
 
 async def priced_lines(db, employee, period, window, raw, access):
-    departments = await work_departments(db, employee, window.start, window.end)
-    if not departments:
-        raise PieceworkError('本期没有可核对的工作部门，请先核对员工的工作日期。')
-    # 一张月度资料可能包含多个部门；整单录入和审核须能查看完整的工资依据。
-    if not covers_departments(access, employee.id, departments):
-        raise PieceworkError('本月的产量涉及多个部门，请交由负责全部相关部门的薪资专员汇总提交。')
+    months = await production_departments(db, employee, window)
     parsed = [inputs(line) for line in raw]
-    rates = await rates_for(db, {line['project'] for line in parsed}, period, employee.id, departments)
-    for line, client in zip(parsed, raw):
+    selected = [select_month(months, line.get('production_month')) for line in raw]
+    rates_by_month = {}
+    for month in set(selected):
+        projects = {line['project'] for line, m in zip(parsed, selected) if m == month}
+        rates_by_month[month] = await rates_for(db, projects, month, employee.id, months[month])
+    for line, client, month in zip(parsed, raw, selected):
+        departments = months[month]
         department = client.get('department_id')
         if department is None and len(departments) == 1:
             department = next(iter(departments))
         if department not in departments:
             raise PieceworkError('请按员工本期实际工作的部门分别登记产量，每条明细选择一个实际工作部门。')
-        rate = select_price(rates, employee.id, department, line['project'], line['unit'])
+        if not covers_departments(access, employee.id, {department}):
+            raise PieceworkError('所选工作部门超出负责范围，请交由负责该部门的薪资专员处理。')
+        rate = select_price(rates_by_month[month], employee.id, department, line['project'], line['unit'])
         if ('price_id' in client and client['price_id'] != rate.id
                 or 'unit_price' in client and decimal4(client['unit_price'], '计件单价') != rate.unit_price):
             raise PieceworkError(f'“{rate.project}”的单价与本月设置不一致，请核对最新单价后重新提交。')
         line.update(unit_price=format(rate.unit_price, '.4f'), department_id=department,
-                    price_id=rate.id, price_scope=rate.scope, price_period=rate.effective_period)
+                    price_id=rate.id, price_scope=rate.scope, price_period=rate.effective_period, production_month=month)
     return checked_lines(parsed)

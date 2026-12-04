@@ -893,7 +893,7 @@ async def calculate(
     if piecework_item(calc_items) is not None:
         try:
             for emp in employees:
-                piecework_bases[emp.id] = await approved_basis(db, emp.id, payload.period)
+                piecework_bases[emp.id] = await approved_basis(db, emp.id, payload.period, employee=emp, window=windows[emp.id])
         except PieceworkError as exc:
             await db.rollback()
             from app.api.auth import ApiError

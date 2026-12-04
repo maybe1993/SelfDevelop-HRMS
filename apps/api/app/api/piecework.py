@@ -174,6 +174,8 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
                 sheet = PieceworkSheet(employee_id=entry.employee_id, period=payload.period)
                 db.add(sheet); await db.flush()
             latest = await latest_version(db, sheet.id)
+            if latest and not can_read_version(access, entry.employee_id, latest):
+                raise NotFound('计件资料不存在或无权访问')
             if entry.expected_version_id != (latest.id if latest else None):
                 raise PieceworkError('这位员工本月的计件资料已有变化，请重新读取最新提交后再更正；本批未保存')
             lines, amount = await priced_lines(db, by_employee[entry.employee_id], payload.period,

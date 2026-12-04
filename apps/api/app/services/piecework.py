@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import select
 from app.core.employment_dates import employment_day
 from app.services.payroll_employment import last_pay_day
+from app.models.system import Employee
 from app.models.piecework import PieceworkSheet, PieceworkVersion, PieceworkReview
 from app.services.payroll_calc import MAX_SALARY_AMOUNT, q2
 from app.services.payroll_inputs import period_bounds
@@ -31,7 +32,7 @@ def decimal4(value, label):
     return n
 
 
-PRICE_FIELDS = {'department_id', 'price_id', 'price_scope', 'price_period'}
+PRICE_FIELDS = {'department_id', 'price_id', 'price_scope', 'price_period', 'production_month'}
 
 
 def checked_lines(rows):
@@ -55,7 +56,10 @@ def checked_lines(rows):
                     type(row['department_id']) is not int or row['department_id'] <= 0 or
                     row['price_scope'] not in ('company', 'department', 'employee')):
                 raise PieceworkError('这条明细的单价依据不完整，请重新核对。')
+            checked_period(row['production_month'])
             checked_period(row['price_period'])
+            if row['price_period'] > row['production_month']:
+                raise PieceworkError('计件单价在生产月份尚未生效，请重新核对。')
             item.update({key: row[key] for key in PRICE_FIELDS})
         marker = digest(item)
         if marker in seen:
@@ -121,17 +125,32 @@ def check_review(version, review):
 async def require_editable(db, employee_id, period):
     from app.models.payroll import PayrollDetail
     locked = (await db.scalars(select(PayrollDetail.id).where(PayrollDetail.employee_id == employee_id,
-        PayrollDetail.period == period, PayrollDetail.status.in_(['locked', 'adjusted']),
-        PayrollDetail.piecework_payroll_basis.is_not(None)).limit(1))).first()
+        PayrollDetail.period == period, PayrollDetail.status.in_(['locked', 'adjusted'])).limit(1))).first()
     if locked is not None:
-        raise PieceworkError('该员工本月已有采用计件资料的锁定工资，请通过工资调整单处理更正，原资料和工资保留')
+        raise PieceworkError('该员工原工资期的工资已经锁定，请通过工资调整单补发或更正计件工资。')
 
 
-async def approved_basis(db, employee_id, period):
+async def approved_basis(db, employee_id, period, *, employee=None, window=None):
     checked_period(period)
     sheet = (await db.scalars(select(PieceworkSheet).where(PieceworkSheet.employee_id == employee_id,
         PieceworkSheet.period == period))).one_or_none()
     if sheet is None:
+        employee = employee or await db.get(Employee, employee_id)
+        if employee and employee.last_pay_date and employee.leave_date:
+            from app.services.payroll_attendance_periods import attendance_windows
+            if window is None:
+                try:
+                    window = (await attendance_windows(db, [employee_id], period))[employee_id]
+                except ValueError as exc:
+                    raise PieceworkError(str(exc)) from None
+            work_end = employment_day(employee.leave_date)
+            pay_end = last_pay_day(employee)
+            if work_end < window.start <= pay_end:
+                proof = dict(policy='piecework-no-work-dates-v1', employee_id=employee_id, period=period,
+                             last_work_date=str(work_end), last_pay_date=str(pay_end),
+                             start_date=str(window.start), end_date=str(window.end), amount='0.00')
+                proof['digest'] = digest(proof)
+                return proof
         raise PieceworkError('本月没有计件资料，请先录入并由另一位有审核权限的薪资专员审核；没有产量时明确填0')
     version = await latest_version(db, sheet.id)
     if version is None:
@@ -177,6 +196,9 @@ def explanation(detail):
     proof = detail.piecework_payroll_basis
     if not isinstance(proof, dict):
         return None
+    if proof.get('policy') == 'piecework-no-work-dates-v1':
+        return dict(period=proof['period'], amount=proof['amount'], lines=[], submitted_at=None, reviewed_at=None,
+                    message='本期仍在计薪，最后工作日期早于本期，计件收入为0元。')
     return dict(period=proof['period'], amount=proof['amount'], lines=proof['parameters']['lines'],
                 submitted_at=proof['created_at'], reviewed_at=proof['review']['created_at'],
                 message='本月计件收入按已审核数量乘单价计算，未再次按出勤比例折减；已锁定工资保留当时的明细。')
