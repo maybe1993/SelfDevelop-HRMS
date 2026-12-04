@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "temporary_resources_cleaned": true,
+  "temporary_secret_files_removed": true,
+  "formal_state_unchanged": true,
+  "only_rehearsal_labelled_resources_removed": true
+}

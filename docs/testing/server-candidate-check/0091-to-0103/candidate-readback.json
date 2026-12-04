@@ -1,0 +1,7 @@
+{
+  "application_revision": "50ce0d5f1abb380a8ffcca08ccfa44a6eaa0e20f",
+  "api_image": "sha256:cae29a689b1bf86c05e286329d9e469119e6ab95cf4d32ec7ea82da877d175e8",
+  "source_manifest_sha256": "4037ede1be449eb10d8a3a335e913a459fb6a5a6a504bd03b7796df3e2085901",
+  "manifested_files": 1100,
+  "image_source_files_rechecked": 419
+}

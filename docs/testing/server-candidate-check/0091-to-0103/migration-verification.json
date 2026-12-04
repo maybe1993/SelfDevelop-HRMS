@@ -1,0 +1,58 @@
+{
+  "status": "PASS",
+  "source_schema": "0091_attendance_period_review",
+  "target_schema": "0103_punch_time_basis",
+  "original_tables": 160,
+  "unchanged_old_business_tables": 159,
+  "old_business_rows": 670,
+  "original_constraints_preserved": 611,
+  "original_indexes_preserved": 352,
+  "old_groups": {
+    "payroll": {
+      "tables": 18,
+      "rows": 23
+    },
+    "account_and_access": {
+      "tables": 6,
+      "rows": 28
+    },
+    "approval": {
+      "tables": 7,
+      "rows": 115
+    },
+    "attachments": {
+      "tables": 3,
+      "rows": 0
+    }
+  },
+  "added_tables_empty": 10,
+  "added_columns_on_existing_tables": 16,
+  "added_permissions_catalogued": 6,
+  "automatically_added_role_grants": 0,
+  "old_payroll_lock_identity_not_inferred": true,
+  "new_attachment_private_by_default": true,
+  "pgcrypto_available": true,
+  "old_punch_rows": 89,
+  "old_punch_time_fields_all_null": true,
+  "new_attendance_history_tables_empty": 2,
+  "new_attendance_foreign_keys_validated": 6,
+  "application_revision": "50ce0d5f1abb380a8ffcca08ccfa44a6eaa0e20f",
+  "api_image": "sha256:cae29a689b1bf86c05e286329d9e469119e6ab95cf4d32ec7ea82da877d175e8",
+  "source_manifest_sha256": "4037ede1be449eb10d8a3a335e913a459fb6a5a6a504bd03b7796df3e2085901",
+  "manifested_files": 1100,
+  "image_source_files_rechecked": 419,
+  "old_locked_payroll_rows_preserved": {
+    "payroll_task": 0,
+    "payroll_detail": 3
+  },
+  "source_backup_sha256": "7c9b3b8e751c20d5fa7d1c44ba510bdf181c0bcbb53b484ff3c9a731c6bbebda",
+  "original_0091_backup_independently_restored": true,
+  "original_sequence_definitions_and_positions_verified": 140,
+  "original_constraint_validation_flags_preserved": 611,
+  "isolated_network_and_no_published_ports": true,
+  "backup_and_personnel_data_server_only": true,
+  "existing_backup_sha256_unchanged": true,
+  "formal_containers_ports_images_and_start_times_unchanged": true,
+  "production_keys_read_or_copied": false,
+  "same_code_test_image_only": true
+}
