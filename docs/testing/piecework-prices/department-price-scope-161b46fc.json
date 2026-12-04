@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "PIECEWORK_PRICE_SCOPE",
+  "candidate": "webpay-161b46fc-api-r1",
+  "image": "sha256:58a63f8254429d0560de4f690bfe7fe35970a351518fc0e27d42c573bdf86869",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    11,
+    11
+  ],
+  "files": [
+    "test_piecework_prices.py"
+  ],
+  "empty_database_upgrade_0099_to_0100_and_back_then_head": true,
+  "source_files": 1077,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "161b46fc300491bda74d91c64efc45145f9f8914",
+  "log_sha256": "a744375c1624076c8497dc3ec148643b5d042e5314f5e53994d7efecf1c769ab"
+}
