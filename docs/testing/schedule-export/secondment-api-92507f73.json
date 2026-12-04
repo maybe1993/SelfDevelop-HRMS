@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "SCHEDULE_EXPORT_SECONDMENTS",
+  "candidate": "webpay-92507f73-api-r1",
+  "image": "sha256:87ff9a593ef275ccbf7c0e51da0420cf19bfa6f5ea00aa9961493f11de65575c",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    5,
+    5
+  ],
+  "files": [
+    "test_secondments.py"
+  ],
+  "empty_database_upgrade_0099_to_0100_and_back_then_head": true,
+  "source_files": 1078,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "92507f73aed95174971522fb004ccba823daa6b6",
+  "log_sha256": "39e983e4a26adca88d062481eb019d08fbdc3e6f0faa3fa5ff0cbc74187ebc29"
+}
