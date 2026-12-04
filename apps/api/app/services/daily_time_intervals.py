@@ -119,8 +119,8 @@ def scheduled_utc_intervals(work_date, shift, local_timezone):
 
 
 def require_supported(shift, *, leave_minutes=0, leave_intervals=(), blockers=()):
-    if shift is None or (shift.punch_required and (shift.irregular or shift.flexible_minutes)):
-        raise AttendanceTimezoneError('这份时区日报暂不支持需要打卡的弹性班或不定时班，请由考勤管理员核对。')
+    if shift is None or (shift.punch_required and shift.irregular):
+        raise AttendanceTimezoneError('这份时区日报暂不支持需要打卡的不定时班，请由考勤管理员核对。')
     if leave_minutes or list(leave_intervals) or blockers:
         raise AttendanceTimezoneError('当天含请假、公出、豁免或加班规则，时区组合尚待核对，本次保留原考勤。')
 

@@ -68,11 +68,12 @@ async def timezone_daily(accounts):
             history_id = registered.json()['items'][0]['id']
             body = dict(code=tag + str(len(shift_ids)), name='合成普通班', start_minute=1320,
                         end_minute=360, end_day_offset=1)
-            if kind == 'day': body.update(start_minute=540, end_minute=1080, end_day_offset=0,
+            if kind in ('day', 'flexible'): body.update(start_minute=540, end_minute=1080, end_day_offset=0,
                                          break_start_minute=720, break_end_minute=780)
             elif kind == 'optional': body.update(start_minute=0, end_minute=480, end_day_offset=0, punch_required=False)
             elif kind == 'rest': body.update(shift_kind='rest', start_minute=0, end_minute=0, end_day_offset=0)
             elif kind == 'night_rest': body.update(break_start_minute=180, break_end_minute=240)
+            if kind == 'flexible': body.update(shift_kind='flexible', flexible_minutes=60)
             created = await client.post('/api/v1/attendance/shifts', json=body)
             assert created.status_code == 201, created.text
             shift_id = created.json()['id']
@@ -151,6 +152,8 @@ async def state(s):
 
 
 CASES = [
+    (date(2026, 7, 15), 'flexible', [('punch_in', '2026-07-15T10:30:00-04:00'),
+                                   ('punch_out', '2026-07-15T19:30:00-04:00')], 480, 480, False),
     (date(2026, 3, 8), 'optional', [], 480, 420, False),
     (date(2026, 11, 1), 'optional', [], 480, 540, False),
     (date(2026, 7, 15), 'day', [('punch_in', '2026-07-15T09:00:10-04:00'),
@@ -191,6 +194,8 @@ async def test_real_daily_route_registered_timezone_and_locked_other_person(time
         assert not row['is_absent']
         assert row['workday_ot_minutes'] == row['restday_ot_minutes'] == row['holiday_ot_minutes'] == 0
         assert row['normal_time_basis']['local_timezone'] == 'America/New_York'
+        if kind == 'flexible':
+            assert row['late_minutes'] == 30 and row['early_leave_minutes'] == 0
 
 
 @pytest.mark.asyncio

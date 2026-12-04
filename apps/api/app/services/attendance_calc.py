@@ -113,6 +113,9 @@ def summarize_day(
                           leave_intervals=leave_intervals, blockers=time_blockers)
 
     punch_in, punch_out = pair_punches(rows) if rows else (None, None)
+    if time_context is not None and shift.punch_required and shift.flexible_minutes:
+        from app.services.attendance_rules import flexible_shift
+        shift = flexible_shift(shift, punch_in, expected_bounds[0] if expected_bounds else None)
     punch = (
         PunchRecord(
             work_date=work_date,
