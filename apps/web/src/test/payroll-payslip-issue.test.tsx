@@ -96,6 +96,7 @@ it('同一薪资专员只能从已锁定且全批可见的工资打开银行代�
     {id:33, period:'2026-11', status:'calculated', whole_task_visible:true},
   ].map(task => ({...task, employee_count:2, total_net:'800.00', total_tax:'0.00'}))
   vi.mocked(api.get).mockImplementation(async path => {
+    if (path === '/v1/payroll/schemes') return [{id:1, code:'BANK', name:'代发核对', version:'v1', status:'published', effective_from:'2026-01-01'}] as never
     if (path === '/v1/payroll/tasks') return tasks as never
     if (path.includes('/bank-exports')) return {items:[], next_before:null} as never
     return [] as never
