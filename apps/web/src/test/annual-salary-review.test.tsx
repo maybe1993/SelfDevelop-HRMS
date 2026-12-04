@@ -96,10 +96,10 @@ it('大批工资保留每页和展开明细，并可用键盘在当前页滚动'
   expect(api.get).toHaveBeenLastCalledWith('/v1/payroll/tasks/10/details?page=2&page_size=50')
 }, 120000)
 
-it.each([true, false])('经办只在工资金额可见时查看月内分段说明 %s', async visible => {
+it.each([true, false])('薪资专员只在工资金额可见时查看月内分段说明 %s', async visible => {
   vi.mocked(api.get).mockResolvedValue({ ...result(), items: [{ ...row(), attendance_period: {start_date: '2026-11-21', end_date: '2026-12-20'}, salary_rate_explanation: {
     segments: [{ start: '2026-12-01', end: '2026-12-15', monthly: '6400.00', workdays: 10 },
-      { start: '2026-12-16', end: '2026-12-31', monthly: '6800.00', workdays: 10 }], workdays: 20, weighted_monthly: '6600.00',
+      { start: '2026-12-16', end: '2026-12-31', monthly: '6800.00', workdays: 10 }], workdays: 20, weighted_monthly: '6600.00', attendance_proration: 'by_effective_date',
   } }] } as never)
   render(page(who(visible))); await open()
   fireEvent.click(screen.getByRole('button', { name: /展开行|Expand row/ }))
@@ -108,8 +108,10 @@ it.each([true, false])('经办只在工资金额可见时查看月内分段说�
   if (visible) {
     expect(screen.getByText('本期月薪分段计算')).toBeInTheDocument()
     expect(screen.getByText(/折算月薪为 6600.00 元/)).toBeInTheDocument()
+    expect(screen.getByText(/缺勤按当天生效的工资标准折算/)).toBeInTheDocument()
     expect(screen.getByText('6400.00')).toBeInTheDocument()
   } else {
+    expect(screen.queryByText(/缺勤按当天生效的工资标准折算/)).not.toBeInTheDocument()
     expect(screen.queryByText('6400.00')).not.toBeInTheDocument()
     expect(screen.queryByText('本期月薪分段计算')).not.toBeInTheDocument()
   }

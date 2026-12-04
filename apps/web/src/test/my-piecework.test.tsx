@@ -80,6 +80,7 @@ it('工资条查看明细与收件分别操作，实际确认后只读回收件�
   expect(adjustments.getByText(/扣回 -1.25 元（更正上次差额）/)).toBeInTheDocument()
   expect(screen.getByText('本期月薪分段计算')).toBeInTheDocument()
   expect(screen.getByText(/折算月薪为 5200.00 元/)).toBeInTheDocument()
+  expect(screen.queryByText(/缺勤按当天生效的工资标准折算/)).not.toBeInTheDocument()
   expect(screen.queryByText('piecework_pay')).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
   expect(acknowledge).not.toHaveBeenCalled()
