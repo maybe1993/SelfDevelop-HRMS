@@ -114,12 +114,6 @@ def test_complex_coverage_is_explicitly_blocked(patch):
         calculate(day, shift(), [], **patch)
 
 
-@pytest.mark.parametrize('patch', [dict(irregular=True)])
-def test_unsupported_shift_modes_do_not_silently_use_old_engine(patch):
-    with pytest.raises(AttendanceTimezoneError):
-        calculate(date(2026, 7, 15), shift(**patch), [])
-
-
 @pytest.mark.parametrize('bad', ['legacy', 'history', 'zone', 'policy', 'instant', 'wall', 'employee'])
 def test_incomplete_or_mismatched_punch_basis_is_not_guessed(bad):
     day = date(2026, 7, 15)

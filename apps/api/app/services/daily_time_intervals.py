@@ -119,8 +119,8 @@ def scheduled_utc_intervals(work_date, shift, local_timezone):
 
 
 def require_supported(shift, *, leave_minutes=0, leave_intervals=(), blockers=()):
-    if shift is None or (shift.punch_required and shift.irregular):
-        raise AttendanceTimezoneError('这份时区日报暂不支持需要打卡的不定时班，请由考勤管理员核对。')
+    if shift is None:
+        raise AttendanceTimezoneError('请先核对员工当天的排班，再计算时区日报。')
     if leave_minutes or list(leave_intervals) or blockers:
         raise AttendanceTimezoneError('当天含请假、公出、豁免或加班规则，时区组合尚待核对，本次保留原考勤。')
 
@@ -132,11 +132,22 @@ def apply_normal_time(result, *, work_date, shift, rows, context):
         if row.record_id not in context.records or row.punch_type not in ('punch_in', 'punch_out'):
             raise AttendanceTimezoneError('选出的打卡缺少真实时间依据，请由考勤管理员核对。')
         selected.setdefault(row.punch_type, []).append(row)
-    if any(len({context.records[row.record_id][0] for row in side}) > 1 for side in selected.values()):
+    if not shift.irregular and shift.punch_required and any(len({context.records[row.record_id][0] for row in side}) > 1 for side in selected.values()):
         raise AttendanceTimezoneError('同一侧仍有多张打卡，实际先后次序需要核对，本次保留原考勤。')
     accepted = []
     if not shift.punch_required:
         accepted = planned
+    elif shift.irregular:
+        from app.services.irregular_attendance import actual_pairs
+        from app.services.overtime_intervals import subtract
+        spans, missing = actual_pairs(rows, context)
+        anchor = datetime.combine(work_date, time())
+        rests = [(local_to_utc(anchor + timedelta(minutes=part.start_minute), context.local_timezone),
+                  local_to_utc(anchor + timedelta(minutes=part.end_minute), context.local_timezone))
+                 for part in shift.segments if part.kind == 'rest']
+        accepted = subtract(spans, rests)
+        result.missing_punch = missing
+        result.exception_flags = ['missing_punch'] if missing else []
     elif {'punch_in', 'punch_out'} <= selected.keys():
         start = context.records[selected['punch_in'][0].record_id][0]
         end = context.records[selected['punch_out'][0].record_id][0]

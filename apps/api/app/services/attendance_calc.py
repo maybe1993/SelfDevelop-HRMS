@@ -129,7 +129,7 @@ def summarize_day(
     pairs = None
     if shift is not None and shift.irregular and shift.punch_required:
         from app.services.irregular_attendance import pairs as irregular_pairs
-        pairs = irregular_pairs(((r.punch_minute, r.punch_type) for r in rows))
+        pairs = ([], True) if time_context is not None else irregular_pairs((r.punch_minute, r.punch_type) for r in rows)
     result = compute_attendance(
         work_date=work_date,
         shift=shift,

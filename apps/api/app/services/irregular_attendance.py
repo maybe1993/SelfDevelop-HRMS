@@ -27,6 +27,28 @@ def pairs(events):
     return spans, unpaired or arrival is not None or not spans
 
 
+def actual_pairs(rows, context):
+    """按真实时刻配对，同一时刻同向卡只采用一次。"""
+    events = {(context.records[row.record_id][0], row.punch_type == 'punch_in'): row.punch_minute
+              for row in rows}
+    spans = []
+    arrival = None
+    unpaired = False
+    for (instant, is_arrival), minute in sorted(events.items()):
+        if is_arrival:
+            unpaired |= arrival is not None
+            arrival = (instant, minute)
+        elif arrival is None:
+            unpaired = True
+        else:
+            start, start_minute = arrival
+            if minute - start_minute > 1440:
+                raise ValueError('这对上下班卡相隔超过一个当地日，请核对打卡日期和排班归属。')
+            spans.append((start, instant))
+            arrival = None
+    return spans, unpaired or arrival is not None or not spans
+
+
 def net_intervals(shift, spans):
     rests = [(s.start_minute, s.end_minute) for s in shift.segments if s.kind == 'rest']
     return subtract(spans, rests)
