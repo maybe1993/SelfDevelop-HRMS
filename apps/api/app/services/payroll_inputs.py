@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from app.services.payroll_basis import OVERTIME_MULTIPLIERS
 from app.services.payroll_overtime_compensation import compensation
 from app.services.payroll_insurance import (
     PayrollBasisError, Workload, daily_rate, hourly_rate, overtime_pay,
@@ -152,9 +153,9 @@ def build_payroll_fields(
         workday_minutes=attendance.workday_ot_minutes,
         restday_minutes=attendance.restday_ot_minutes,
         holiday_minutes=attendance.holiday_ot_minutes,
-        workday_rate=Decimal("1.5"),
-        restday_rate=Decimal("2"),
-        holiday_rate=Decimal("3"),
+        workday_rate=OVERTIME_MULTIPLIERS["workday"],
+        restday_rate=OVERTIME_MULTIPLIERS["restday"],
+        holiday_rate=OVERTIME_MULTIPLIERS["holiday"],
     )
 
     # 应出勤天数：优先用实际有排班的天数，无考勤记录时退回月工作日
@@ -189,9 +190,9 @@ def build_payroll_fields(
         "standard_workdays": standard_workdays,
         "daily_work_hours": daily_work_hours,
         "monthly_salary_days": monthly_salary_days,
-        "workday_ot_rate": Decimal("1.5"),
-        "restday_ot_rate": Decimal("2"),
-        "holiday_ot_rate": Decimal("3"),
+        "workday_ot_rate": OVERTIME_MULTIPLIERS["workday"],
+        "restday_ot_rate": OVERTIME_MULTIPLIERS["restday"],
+        "holiday_ot_rate": OVERTIME_MULTIPLIERS["holiday"],
         # 考勤（分钟）
         "standard_minutes": Decimal(attendance.standard_minutes),
         "actual_minutes": Decimal(attendance.actual_minutes),

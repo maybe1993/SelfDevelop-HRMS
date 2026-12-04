@@ -298,6 +298,7 @@ async def perform(db,employee,period,items,fields,restored_absence,restored_all,
 async def validate(db,task,detail):
     from app.models.payroll import SalaryItem as ItemRow
     from app.models.system import Employee
+    from app.services.payroll_rate_segments import apply_segments
     employee=await db.get(Employee,detail.employee_id)
     rows=list((await db.scalars(select(ItemRow).where(ItemRow.scheme_id==task.scheme_id).order_by(ItemRow.calc_order,ItemRow.code)
         .execution_options(populate_existing=True))).all())
@@ -313,10 +314,11 @@ async def validate(db,task,detail):
         fields={k:Decimal(v) for k,v in source['fields'].items()}
         restored={k:Decimal(v) for k,v in source['restored_absence'].items()}
         all_fields={k:Decimal(v) for k,v in source['restored_all'].items()}
-        inputs = [fields_for(value,ctx) for value in (fields,restored,all_fields)]
-        if detail.attendance_period_basis or (detail.salary_rate_basis or {}).get('overtime_compensation'):
-            from app.services.payroll_rate_segments import apply_segments
-            inputs = [apply_segments(value,detail.salary_rate_basis, explicit_period=detail.attendance_period_basis is not None) for value in inputs]
+        inputs = [
+            apply_segments(fields_for(value, ctx), detail.salary_rate_basis,
+                           explicit_period=detail.attendance_period_basis is not None)
+            for value in (fields, restored, all_fields)
+        ]
         current,rebuilt,absence,tax_snapshot=await perform(db,employee,task.period,items,*inputs,detail.attendance_snapshot,ctx)
         if rebuilt!=proof or absence!=detail.absence_payroll_basis or tax_snapshot!=detail.tax_snapshot:raise ValueError()
         for key in ['gross_pay','si_employee','hf_employee','taxable_income','tax','net_pay']:
