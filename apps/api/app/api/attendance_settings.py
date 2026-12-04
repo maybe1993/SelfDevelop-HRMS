@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from datetime import date
 from types import SimpleNamespace
+from functools import lru_cache
+from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field, StrictInt, model_validator
@@ -323,6 +325,18 @@ class GroupIn(BaseModel):
     scope_relation: str = Field(default="or", pattern="^(or|and)$")
     position_ids: list[int] | None = None
     scope_values: list[int] | None = None
+
+
+@lru_cache(maxsize=1)
+def group_region_names() -> tuple[str, ...]:
+    return tuple(sorted(name for name in available_timezones()
+                        if '/' in name and not name.startswith(('posix/', 'right/', 'Etc/'))))
+
+
+@router.get("/group-timezones")
+async def group_timezones(principal: CurrentPrincipal) -> dict:
+    _require_read(principal)
+    return {"regions": group_region_names()}
 
 
 @router.get("/groups")

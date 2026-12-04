@@ -42,6 +42,7 @@ import {
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { api } from '../api/client'
+import { GroupTimezoneSelect } from '../components/GroupTimezoneSelect'
 import { attendanceOptionsApi } from '../api/attendanceOptions'
 import { loadEmployeeCandidates } from '../api/employeeCandidates'
 import { schedulingApi } from '../api/scheduling'
@@ -1112,10 +1113,8 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
                 <Select mode="multiple" placeholder="留空为全部方案"
                   options={punchMethods.map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
-              <Form.Item name="timezone" label="时区设置">
-                <Select showSearch optionFilterProp="label" options={[
-                  'UTC+8', 'UTC+9', 'UTC+7', 'UTC+0', 'UTC-5', 'UTC-8',
-                ].map((t) => ({ value: t, label: t }))} />
+              <Form.Item name="timezone" label="排班所在地时区" extra="有夏令时的地区请选择城市。固定时差全年不变。当前选择用于保存分组设置。">
+                <GroupTimezoneSelect />
               </Form.Item>
               <Form.Item name="photo_required" label="拍照打卡" valuePropName="checked">
                 <Switch />
