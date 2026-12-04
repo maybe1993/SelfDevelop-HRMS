@@ -89,8 +89,8 @@ export const attendanceImportApi = {
    * 预校验：上传后先看有多少行会失败，不写库。
    * 对应导入向导第 3 步。
    */
-  precheck: (records: unknown[]) =>
-    api.post<PrecheckResult>('/v1/attendance/import/precheck', { records }),
+  precheck: (records: unknown[], source = 'browser_csv') =>
+    api.post<PrecheckResult>('/v1/attendance/import/precheck', source === 'browser_csv' ? { records } : {records, source_system:source}),
 
   /** 确认导入。 */
   commit: (payload: {

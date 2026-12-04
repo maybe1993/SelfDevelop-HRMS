@@ -27,3 +27,19 @@ it('重选文件跳过已收段，末段错误仍可对应原行，整份只做�
   expect(check).toHaveBeenCalledTimes(1)
   expect(confirm).not.toHaveBeenCalled()
 })
+
+it('同一文件按来源找回自己的回执，原始打卡日期、时间与偏移完整交给预查', async () => {
+  const mapping = {source_time:'设备时间', work_date:'排班日期'}
+  const first = getFileIdentity(1, hash, mapping, 'ny-office')
+  const second = getFileIdentity(1, hash, mapping, 'bj-office')
+  expect(first.client_file_id).not.toBe(second.client_file_id)
+  expect(getFileIdentity(1, hash, mapping, 'browser_csv')).toEqual(getFileIdentity(1, hash, mapping))
+  const openJob = {...job, client_file_id:first.client_file_id, total_rows:1, received_chunks:[]}
+  const open = vi.spyOn(largeFileApi, 'open').mockResolvedValue(openJob)
+  const put = vi.spyOn(largeFileApi, 'put').mockResolvedValue(openJob)
+  vi.spyOn(largeFileApi, 'precheck').mockResolvedValue({...openJob, state:'ready'})
+  const record = {work_date:'2026-10-31', source_time:'2026-11-01T01:30:00-04:00'}
+  await stageFile(first, [record], [3], () => true, () => {})
+  expect(open).toHaveBeenCalledWith({...first, total_rows:1, source_system:'ny-office'})
+  expect(put).toHaveBeenCalledWith(first.client_file_id, 1, [{row_number:3, record}])
+})

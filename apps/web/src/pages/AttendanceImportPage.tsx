@@ -1,6 +1,6 @@
 import { AttendanceAccessProvider, useAttendanceAccess } from '../components/AttendanceAccess'
 import { fieldText } from '../utils/user-text'
-import type { CurrentUser } from '../api/client'
+import { api, type CurrentUser } from '../api/client'
 /**
  * 考勤数据导入向导。
  *
@@ -35,6 +35,7 @@ const SYSTEM_FIELDS: { key: string; label: string; required: boolean }[] = [
   { key: 'employee_no', label: '工号', required: true },
   { key: 'work_date', label: '考勤日期', required: true },
   { key: 'punch_minute', label: '打卡时间', required: true },
+  { key: 'source_time', label: '设备原始日期和时间', required: false },
   { key: 'punch_type', label: '打卡类型', required: false },
 ]
 
@@ -46,6 +47,7 @@ const columnNames: Record<string, string[]> = {
   employee_no: ['emp_no', '工号', '员工工号', '员工号', '员工编号'],
   work_date: ['date', '日期', '考勤日期', '排班日期'],
   punch_minute: ['time', 'punch_time', '时间', '打卡时间', '打卡时刻'],
+  source_time: ['设备原始日期和时间', '设备原始时间', '实际打卡日期时间'],
   punch_type: ['type', 'direction', '打卡类型', '类型', '打卡方向', '方向'],
 }
 
@@ -65,6 +67,14 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
   const active = useRef(true)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const [step, setStep] = useState(0)
+  const [source, setSource] = useState('browser_csv')
+  const [fileSources, setFileSources] = useState<string[]>(['browser_csv'])
+  async function loadSources() {
+    try {
+      const data = await api.get<{items:{source_system:string; browser_import_allowed:boolean}[]}>('/v1/attendance/import/source-time-settings')
+      if (active.current) setFileSources(data.items.filter(item => item.browser_import_allowed).map(item => item.source_system))
+    } catch { if (active.current) toast.error('打卡来源列表未能读取，请重新打开列表。') }
+  }
   const [parsed, setParsed] = useState<ParsedCsv | null>(null)
   const [fileName, setFileName] = useState('')
   const [mapping, setMapping] = useState<Mapping>({})
@@ -103,7 +113,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
   }, [parsed, mapping])
 
   const missingRequired = SYSTEM_FIELDS.filter(
-    (f) => f.required && !mapping[f.key],
+    (f) => f.required && !mapping[f.key] && !(f.key === 'punch_minute' && mapping.source_time),
   )
 
   const handleFile = async (file: File) => {
@@ -156,7 +166,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
       let rep: PrecheckResult
       if (fileHash) {
         if (!userId) throw new Error('请重新登录，再核对这份文件。')
-        const identity = getFileIdentity(userId, fileHash, mapping)
+        const identity = getFileIdentity(userId, fileHash, mapping, source)
         const job = await stageFile(identity, buildRecords, parsed.sourceLines, () => active.current,
           (done, total) => setProgress(`已收到 ${done}/${total} 段。全部收到后将核对整份文件。`))
         if (!active.current) return
@@ -165,7 +175,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
         if (job.state !== 'ready' || !job.report) throw new Error('整份文件还没有核对完，请重试。')
         rep = job.report
       } else {
-        rep = await attendanceImportApi.precheck(buildRecords)
+        rep = source === 'browser_csv' ? await attendanceImportApi.precheck(buildRecords) : await attendanceImportApi.precheck(buildRecords, source)
       }
       if (!active.current) return
       setPrecheck(rep)
@@ -204,7 +214,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
       const res = await attendanceImportApi.commit({
         client_batch_no: smallBatch.current,
         mapping_version: 'v1',
-        source_system: 'browser_csv',
+        source_system: source,
         records: buildRecords,
       })
       if (!active.current) return
@@ -273,11 +283,18 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
         description="请从公司的打卡系统导出已核对的记录。公司网络由打卡系统在打卡时核验，这里按工号和日期导入。"
       />
 
-      <PunchSourceTimeSettings />
+      <Space wrap>
+        <PunchSourceTimeSettings />
+        <label htmlFor="punch-file-source">本文件的打卡来源</label>
+        <Select id="punch-file-source" value={source} disabled={step !== 0} style={{minWidth:200}}
+          onDropdownVisibleChange={open => {if (open) void loadSources()}}
+          options={fileSources.map(value => ({value, label:value === 'browser_csv' ? '网页上传的打卡文件' : value}))}
+          onChange={setSource} />
+      </Space>
       {reconciliationOpen && parsed && <PunchReconciliationDialog
         fileName={fileName}
         records={buildRecords}
-        initialSource={step === 4 ? 'browser_csv' : ''}
+        initialSource={source}
         onClose={() => setReconciliationOpen(false)}
       />}
 

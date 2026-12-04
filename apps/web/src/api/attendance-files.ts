@@ -22,20 +22,22 @@ export const largeFileApi = {
   read: (id: string) => api.get<ImportFile>(base + '/' + id),
 }
 
-export function getFileIdentity(userId: number, fileHash: string, mapping: Record<string, string>) {
+export function getFileIdentity(userId: number, fileHash: string, mapping: Record<string, string>, source = 'browser_csv') {
   const mappingHash = sha256(JSON.stringify(Object.entries(mapping).filter(([, value]) => value).sort(([a], [b]) => a.localeCompare(b, 'en'))))
   // 同一账号重选同一文件和列对应关系，可以找回原来那一次上传。
-  const hex = sha256(JSON.stringify(['hrms-attendance-csv-v1', userId, fileHash, mappingHash]))
+  const parts = ['hrms-attendance-csv-v1', userId, fileHash, mappingHash]
+  if (source !== 'browser_csv') parts.push(source)
+  const hex = sha256(JSON.stringify(parts))
   const variant = ((parseInt(hex[16], 16) & 3) | 8).toString(16)
   const id = [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16), variant + hex.slice(17, 20), hex.slice(20, 32)].join('-')
-  return { client_file_id: id, file_sha256: fileHash, mapping_sha256: mappingHash }
+  return { client_file_id: id, file_sha256: fileHash, mapping_sha256: mappingHash, source_system: source }
 }
 
 export async function stageFile(
   identity: ReturnType<typeof getFileIdentity>, records: Record<string, unknown>[], lines: number[],
   active: () => boolean, progress: (received: number, total: number) => void,
 ): Promise<ImportFile> {
-  const job = await largeFileApi.open({ ...identity, total_rows: records.length, source_system: 'browser_csv' })
+  const job = await largeFileApi.open({ ...identity, total_rows: records.length })
   if (job.client_file_id !== identity.client_file_id || job.total_rows !== records.length || job.chunk_size !== 1000 || lines.length !== records.length)
     throw new Error('文件进度与所选资料不一致，请重新选择文件核对。')
   if (job.state !== 'uploading') return job
