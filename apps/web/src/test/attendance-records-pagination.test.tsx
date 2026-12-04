@@ -198,3 +198,12 @@ it('不定时班的日报分别显示成对打卡和仍要补卡的部分', asyn
   fireEvent.click(screen.getByText('详情'))
   await screen.findByText(/22:00 至 次日 01:30.*还有打卡未配对，需要补卡/)
 })
+
+it('夏令时结束的日报详情同时显示约定工时和按真实时间核定的出勤', async () => {
+  vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail({
+    normal_time_basis:{policy:'daily-elapsed-time-v1',local_timezone:'America/New_York',standard_minutes:480,actual_minutes:540},
+  }))
+  open()
+  fireEvent.click(await screen.findByText('详情'))
+  expect(await screen.findByText('本班按 America/New_York 当地时间排班。排班应出勤 8 小时，按实际经过时间计入出勤 9 小时。')).toBeInTheDocument()
+})

@@ -36,6 +36,10 @@ function overtimeSourceText(minutes: number, intervals?: [number, number][]) {
 }
 
 function normalTimeText(basis: NonNullable<RecordDetail['record']['normal_time_basis']>) {
+  if ('policy' in basis) {
+    const hours = (minutes: number) => minutes === 0 ? '0 分钟' : formatDuration(minutes)
+    return `本班按 ${basis.local_timezone} 当地时间排班。排班应出勤 ${hours(basis.standard_minutes)}，按实际经过时间计入出勤 ${hours(basis.actual_minutes)}。`
+  }
   const spans = basis.intervals.map(([start, end]) => `${selectionClock(start)} 至 ${selectionClock(end)}`).join('、')
   if (basis.mode === 'schedule') return `班次无需打卡，按排班工作时段计算。${spans}`
   const coverage = spans ? `已配对的打卡时段为${spans}，其中的固定休息时间已扣除。` : '当天没有成对的上下班打卡。'
