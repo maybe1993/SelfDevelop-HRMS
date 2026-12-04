@@ -1,33 +1,115 @@
 import { parseCsv } from './csv'
-import { pieceworkInputError } from '../api/piecework'
+import { ApiError } from '../api/client'
+import { PIECEWORK_DECIMAL, pieceworkApi, pieceworkInputError } from '../api/piecework'
 import type { StaffOption } from './staff-options'
-import type { PieceworkEntry, PieceworkVersion } from '../api/piecework'
+import type { PieceworkEntry, PieceworkLine, PieceworkLineInput, PieceworkPriceQuote, PieceworkVersion, ProductionOptions } from '../api/piecework'
 
-export const PIECEWORK_HEADERS = ['工号', '计件项目', '数量', '单位', '单价', '来源说明']
-export function pieceworkImport(text: string, people: StaffOption[], latest: PieceworkVersion[]): PieceworkEntry[] {
+const REQUIRED_HEADERS = ['工号', '计件项目', '数量', '单位', '来源说明']
+export const PIECEWORK_HEADERS = ['工号', '计件项目', '数量', '单位', '实际工作部门', '生产月份', '来源说明']
+const ALLOWED_HEADERS = new Set([...PIECEWORK_HEADERS, '单价'])
+
+interface CsvLine extends PieceworkLineInput { csvRow: number; department: string }
+
+export function pieceworkImport(text: string, people: StaffOption[], latest: PieceworkVersion[]): PieceworkEntry<CsvLine>[] {
   const parsed = parseCsv(text)
   if (parsed.error || parsed.empty) throw pieceworkInputError(parsed.error || '文件没有计件明细，请核对后重新选择。')
   if (parsed.malformed.length) throw pieceworkInputError('文件有列数不完整的行，本批未读取，请先补齐。')
-  if (parsed.headers.length !== PIECEWORK_HEADERS.length || !PIECEWORK_HEADERS.every((h, i) => parsed.headers[i] === h)) {
-    throw pieceworkInputError('请使用计件模板，保留工号、计件项目、数量、单位、单价、来源说明这六列及顺序。')
+  const columns = new Map(parsed.headers.map((name, index) => [name, index]))
+  if (columns.size !== parsed.headers.length || !parsed.headers.every(h => ALLOWED_HEADERS.has(h)) ||
+      !REQUIRED_HEADERS.every(h => columns.has(h))) {
+    throw pieceworkInputError('请使用计件模板，至少保留工号、计件项目、数量、单位和来源说明。')
   }
   if (parsed.rows.length > 2000) throw pieceworkInputError('单批最多2000条计件明细，请分批导入。')
   const byNo = new Map(people.map(p => [p.employee_no, p.id]))
   if (byNo.size !== people.length) throw pieceworkInputError('人员名单存在重复工号，请先联系HR核对。')
-  const entries = new Map<number, PieceworkEntry>()
-  for (let n = 0; n < parsed.rows.length; n++) {
-    const [employeeNo, project, quantity, unit, price, source] = parsed.rows[n]!.map(s => s.trim())
-    const id = byNo.get(employeeNo!)
-    if (id === undefined) throw pieceworkInputError(`第${n+2}行的工号不在可管理名单中，请核对；本批未读取。`)
-    if (!project || !unit || !source) throw pieceworkInputError(`第${n+2}行需填写项目、单位和来源说明。`)
-    if (!/^\d+(?:\.\d{1,4})?$/.test(quantity!) || !/^\d+(?:\.\d{1,4})?$/.test(price!)) {
-      throw pieceworkInputError(`第${n+2}行的数量和单价须不小于0，最多4位小数；请去掉千分位逗号。`)
+  const previous = new Map(latest.map(v => [v.employee_id, v.id]))
+  const entries = new Map<number, PieceworkEntry<CsvLine>>()
+  for (const [n, row] of parsed.rows.entries()) {
+    const cell = (key: string) => (row[columns.get(key) ?? -1] ?? '').trim()
+    const csvRow = n + 2
+    const id = byNo.get(cell('工号'))
+    const project = cell('计件项目'), quantity = cell('数量'), unit = cell('单位'), source = cell('来源说明')
+    const unit_price = cell('单价'), production_month = cell('生产月份')
+    if (id === undefined) throw pieceworkInputError(`第${csvRow}行的工号不在可管理名单中，请核对；本批未读取。`)
+    if (!project || !unit || !source) throw pieceworkInputError(`第${csvRow}行需填写项目、单位和来源说明。`)
+    if (!PIECEWORK_DECIMAL.test(quantity) || (unit_price && !PIECEWORK_DECIMAL.test(unit_price))) {
+      throw pieceworkInputError(`第${csvRow}行的数量和单价须不小于0，最多4位小数；请去掉千分位逗号。`)
     }
-    if (!entries.has(id)) entries.set(id, { employee_id: id, expected_version_id: latest.find(v => v.employee_id === id)?.id ?? null, lines: [] })
+    if (production_month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(production_month)) {
+      throw pieceworkInputError(`第${csvRow}行的生产月份须填写为 YYYY-MM，如 2026-11。`)
+    }
+    if (!entries.has(id)) entries.set(id, { employee_id: id, expected_version_id: previous.get(id) ?? null, lines: [] })
     const entry = entries.get(id)!
-    entry.lines.push({ project, quantity: quantity!, unit, unit_price: price!, source })
+    entry.lines.push({ project, quantity, unit, source, csvRow, department: cell('实际工作部门'),
+      ...(unit_price ? { unit_price } : {}), ...(production_month ? { production_month } : {}) })
     if (entry.lines.length > 200) throw pieceworkInputError('每位员工每批最多200条计件明细，请先核对文件。')
   }
   if (entries.size > 200) throw pieceworkInputError('单批最多200位员工，请分批导入。')
   return [...entries.values()]
+}
+
+function comparedDecimal(value: string) {
+  const [whole, fraction = ''] = value.split('.')
+  return (whole ?? '').replace(/^0+(?=\d)/, '') + '.' + fraction.padEnd(4, '0')
+}
+
+export function quoteLine(line: PieceworkLineInput, quote: PieceworkPriceQuote): PieceworkLine {
+  return { project: line.project.trim(), quantity: line.quantity, unit: line.unit.trim(), source: line.source.trim(),
+    department_id: quote.department_id, production_month: quote.production_month, price_id: quote.price_id,
+    unit_price: quote.unit_price, price_period: quote.effective_period, price_scope: quote.scope }
+}
+
+export function pricedLinePayload(line: PieceworkLine) {
+  const { project, quantity, unit, source, department_id, production_month, price_id, unit_price } = line
+  return { project, quantity, unit, source, department_id, production_month, price_id, unit_price }
+}
+
+export async function quotePieceworkImport(entries: PieceworkEntry<CsvLine>[], period: string, isCurrent: () => boolean) {
+  const options = new Map<string, Promise<ProductionOptions>>()
+  const quotes = new Map<string, Promise<PieceworkPriceQuote>>()
+  const result: PieceworkEntry<PieceworkLine>[] = entries.map(({ employee_id, expected_version_id }) =>
+    ({ employee_id, expected_version_id, lines: [] }))
+  const work = entries.flatMap((entry, index) => entry.lines.map(line => ({ line, entry, index })))
+
+  function getOptions(employee: number, month?: string) {
+    const key = JSON.stringify([employee, month])
+    let request = options.get(key)
+    if (!request) {
+      request = pieceworkApi.priceOptions(employee, period, month)
+      options.set(key, request)
+    }
+    return request
+  }
+
+  for (let start = 0; start < work.length; start += 8) {
+    if (!isCurrent()) return []
+    const resolved = await Promise.all(work.slice(start, start + 8).map(async ({ line, entry, index }) => {
+      try {
+        const employee_id = entry.employee_id
+        const base = await getOptions(employee_id)
+        const production_month = line.production_month || (base.production_months.length === 1 ? base.production_months[0] : undefined)
+        if (!production_month || !base.production_months.includes(production_month)) {
+          throw pieceworkInputError('请按原工资期明确填写该行实际生产月份。')
+        }
+        const available = base.production_months.length === 1 ? base : await getOptions(employee_id, production_month)
+        const matches = line.department ? available.items.filter(d => d.name === line.department || String(d.id) === line.department) : available.items
+        if (matches.length !== 1) throw pieceworkInputError('请填写唯一可核对的实际工作部门名称或编号。')
+
+        const input = { employee_id, period, production_month, department_id: matches[0]!.id, project: line.project, unit: line.unit }
+        const key = JSON.stringify(input)
+        let request = quotes.get(key)
+        if (!request) { request = pieceworkApi.quote(input); quotes.set(key, request) }
+        const quote = await request
+        if (line.unit_price && comparedDecimal(line.unit_price) !== comparedDecimal(quote.unit_price)) {
+          throw pieceworkInputError('文件单价与系统单价不一致。请核对生效单价并更正文件。')
+        }
+        return { index, line: quoteLine(line, quote) }
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status < 400 || error.status >= 500 || error.status === 401) throw error
+        throw pieceworkInputError(`第${line.csvRow}行：${error.message}`)
+      }
+    }))
+    for (const { index, line } of resolved) result[index]!.lines.push(line)
+  }
+  return result
 }

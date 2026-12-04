@@ -27,6 +27,7 @@ export function permissionText(code?: string): string {
     'payroll:piecework_read': '计件资料的查看权限',
     'payroll:piecework_write': '计件资料的录入权限',
     'payroll:piecework_review': '计件资料的审核权限',
+    'payroll:piecework_price_manage': '计件单价的管理权限',
   }
   if (labels[code]) return labels[code]
   const [group, action] = code.split(':')

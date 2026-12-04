@@ -1,14 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import { loadPieceworkLatest, type PieceworkVersion } from '../api/piecework'
-import { pieceworkImport, PIECEWORK_HEADERS } from '../utils/piecework-import'
+import { pieceworkImport, quotePieceworkImport, PIECEWORK_HEADERS } from '../utils/piecework-import'
 
 afterEach(() => vi.restoreAllMocks())
 const people = [{ id: 11, employee_no: 'PW11', name: '合成员工' }]
-const csv = (row = 'PW11,合成项目,250.125,件,2.3456,本月产量记录') => '\ufeff'+PIECEWORK_HEADERS.join(',')+'\r\n'+row
+const OLD_HEADERS = ['工号', '计件项目', '数量', '单位', '单价', '来源说明']
+const csv = (row = 'PW11,合成项目,250.125,件,2.3456,本月产量记录') => '\ufeff'+OLD_HEADERS.join(',')+'\r\n'+row
 it('数量及单价保留字符串，零数量明确保留并携带原提交编号', () => {
   const result = pieceworkImport(csv('PW11,合成项目,0,件,2.3456,明确零产量'), people, [{ employee_id: 11, id: 21 } as PieceworkVersion])
-  expect(result).toEqual([{ employee_id: 11, expected_version_id: 21, lines: [{ project: '合成项目', quantity: '0', unit: '件', unit_price: '2.3456', source: '明确零产量' }] }])
+  expect(result).toEqual([{ employee_id: 11, expected_version_id: 21, lines: [{ project: '合成项目', quantity: '0', unit: '件', unit_price: '2.3456', source: '明确零产量', csvRow: 2, department: '' }] }])
 })
 it.each([
   ['其他工号,合成项目,1,件,2,产量记录', /工号不在可管理/],
@@ -32,4 +33,29 @@ it.each(['total-change', 'duplicate', 'missing'] as const)('分页资料%s时拒
     ? { total: 2, items: [{ sheet_id: 1, id: 1 }] }
     : { total: mode === 'total-change' ? 3 : 2, items: mode === 'missing' ? [] : [{ sheet_id: 1, id: 2 }] }) as never)
   await expect(loadPieceworkLatest('2026-11')).rejects.toThrow(/资料|完整/)
+})
+
+it('新模板跨月按实际生产月份和借调部门报价，保留原工资期', async () => {
+  const imported = pieceworkImport(PIECEWORK_HEADERS.join(',')+'\nPW11,项目甲,4,件,合成借调部,2026-10,产量记录', people, [])
+  const get = vi.spyOn(api, 'get').mockImplementation(async path => {
+    if (path.includes('/price-options?')) return { production_months: ['2026-10', '2026-11'], items: [{ id: 8, name: '合成借调部' }] } as never
+    return { department_id: 8, production_month: '2026-10', scope: 'department', unit_price: '9.5000',
+      price_id: 19, effective_period: '2026-10' } as never
+  })
+  const result = await quotePieceworkImport(imported, '2026-11', () => true)
+  expect(vi.mocked(get).mock.calls.some(([path]) => path.includes('/quote?') && path.includes('period=2026-11') &&
+    path.includes('production_month=2026-10') && path.includes('department_id=8'))).toBe(true)
+  expect(result[0]?.lines[0]).toMatchObject({ department_id: 8, production_month: '2026-10', unit_price: '9.5000', price_id: 19 })
+})
+
+it('旧模板只用单价核对，系统价不一致或跨月未给月份时不生成预览', async () => {
+  const imported = pieceworkImport(csv(), people, [])
+  const get = vi.spyOn(api, 'get').mockImplementation(async path => {
+    if (path.includes('/price-options?')) return { production_months: ['2026-11'], items: [{ id: 8, name: '合成部门' }] } as never
+    return { department_id: 8, production_month: '2026-11', scope: 'company', unit_price: '2.3457',
+      price_id: 19, effective_period: '2026-10' } as never
+  })
+  await expect(quotePieceworkImport(imported, '2026-11', () => true)).rejects.toThrow(/第2行：文件单价与系统单价不一致/)
+  get.mockResolvedValue({ production_months: ['2026-10', '2026-11'], items: [{ id: 8, name: '合成部门' }] } as never)
+  await expect(quotePieceworkImport(imported, '2026-11', () => true)).rejects.toThrow(/第2行：请按原工资期明确填写/)
 })

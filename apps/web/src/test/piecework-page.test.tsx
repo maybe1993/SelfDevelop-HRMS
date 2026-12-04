@@ -1,8 +1,8 @@
 import { App } from 'antd'
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, type CurrentUser } from '../api/client'
-import type { PieceworkVersion } from '../api/piecework'
+import { api, ApiError, type CurrentUser } from '../api/client'
+import { PIECEWORK_PRICE_MANAGE, type PieceworkVersion } from '../api/piecework'
 import PieceworkPage from '../pages/PieceworkPage'
 
 const READ='payroll:piecework_read', WRITE='payroll:piecework_write', REVIEW='payroll:piecework_review'
@@ -16,6 +16,9 @@ beforeEach(() => {
     lines:[{ project:'已保存计件项目', quantity:'250.1250', unit:'件', unit_price:'2.3456', source:'本月产量记录', amount:'586.69' }] }
   vi.spyOn(api,'get').mockImplementation(async path=>{
     if(path.startsWith('/v1/staff-options/piecework'))return { total:1, items:[{ id:11, employee_no:'PW11', name:'合成员工' }] } as never
+    if(path.includes('/price-options?'))return { items:[{ id:7, name:'合成部门甲' }], production_months:['2026-11'] } as never
+    if(path.includes('/quote?'))return { price_id:99, department_id:7, production_month:'2026-11', scope:'employee',
+      effective_period:'2026-10', unit_price:'2.3456' } as never
     if(path.includes('/versions/21'))return {...row} as never
     if(path.includes('/sheets'))return { total:1, items:[{...row}] } as never
     throw new Error('Unexpected path '+path)
@@ -58,19 +61,96 @@ it('选错文件时显示处理方法，不把资料问题误报成网络故障'
   expect(screen.queryByText('加载失败，请检查网络后重试')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
   expect(screen.getByRole('button',{name:'整批提交审核'})).toBeDisabled()
 })
-it('真实表单保存零数量和准确单价，携带先前提交编号',async()=>{
-  await ready(who([WRITE]));const create=await screen.findByRole('button',{name:'录入计件资料'});await waitFor(()=>expect(create).toBeEnabled(),{timeout:90000})
-  fireEvent.click(create);const dialog=await screen.findByRole('dialog');fireEvent.mouseDown(within(dialog).getByRole('combobox',{name:'员工'}))
-  const option=await screen.findByText('合成员工（PW11）',{selector:'.ant-select-item-option-content'},{timeout:90000});fireEvent.click(option)
-  fireEvent.change(within(dialog).getByLabelText('计件项目'),{target:{value:'零数量项目'}})
-  fireEvent.change(within(dialog).getByLabelText('数量'),{target:{value:'0'}})
-  fireEvent.change(within(dialog).getByLabelText('单价（元）'),{target:{value:'2.3456'}})
-  fireEvent.change(within(dialog).getByLabelText('来源说明'),{target:{value:'已核对零产量'}})
-  fireEvent.change(within(dialog).getByLabelText('本次提交说明'),{target:{value:'明确零数量'}})
-  const save=within(dialog).getByRole('button',{name:'保存并提交审核'});await waitFor(()=>expect(save).toBeEnabled(),{timeout:90000});fireEvent.click(save)
-  await waitFor(()=>expect(api.post).toHaveBeenCalled(),{timeout:90000})
-  const [path,body]=vi.mocked(api.post).mock.calls[0]!;expect(path).toBe('/v1/payroll/piecework/batches')
-  expect(body).toMatchObject({source_type:'manual',reason:'明确零数量',entries:[{employee_id:11,expected_version_id:21,lines:[{quantity:'0',unit_price:'2.3456'}]}]})
+async function selectModalOption(dialog: HTMLElement, label: string, value: string) {
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: label }))
+  fireEvent.click(await screen.findByText(value, { selector: '.ant-select-item-option-content' }, { timeout: 90000 }))
+}
+
+async function startManual() {
+  await ready(who([WRITE]))
+  const create = await screen.findByRole('button', { name: '录入计件资料' })
+  await waitFor(() => expect(create).toBeEnabled())
+  fireEvent.click(create)
+  const dialog = await screen.findByRole('dialog')
+  await selectModalOption(dialog, '员工', '合成员工（PW11）')
+  fireEvent.change(within(dialog).getByLabelText('计件项目'), { target: { value: '零数量项目' } })
+  fireEvent.change(within(dialog).getByLabelText('数量'), { target: { value: '0' } })
+  fireEvent.change(within(dialog).getByLabelText('来源说明'), { target: { value: '已核对零产量' } })
+  fireEvent.change(within(dialog).getByLabelText('本次提交说明'), { target: { value: '明确零数量' } })
+  return dialog
+}
+
+it('真实表单零数量使用系统单价，携带报价及先前提交编号', async () => {
+  const dialog = await startManual()
+  expect(within(dialog).queryByLabelText('单价（元）')).not.toBeInTheDocument()
+  await selectModalOption(dialog, '实际工作部门', '合成部门甲')
+  const save = within(dialog).getByRole('button', { name: '保存并提交审核' })
+  expect(save).toBeDisabled()
+  fireEvent.click(within(dialog).getByRole('button', { name: '核对本期单价' }))
+  await within(dialog).findByText(/适用单价 2.3456 元（个人单价/)
+  expect(vi.mocked(api.get).mock.calls.some(([url]) => url.includes('/quote?') && url.includes('department_id=7') && url.includes('production_month=2026-11'))).toBe(true)
+  expect(save).toBeEnabled()
+  fireEvent.click(save)
+  await waitFor(() => expect(api.post).toHaveBeenCalled())
+  const [path, body] = vi.mocked(api.post).mock.calls[0]!
+  expect(path).toBe('/v1/payroll/piecework/batches')
+  expect(body).toMatchObject({ source_type: 'manual', reason: '明确零数量',
+    entries: [{ employee_id: 11, expected_version_id: 21, lines: [{ quantity: '0', department_id: 7,
+      production_month: '2026-11', price_id: 99, unit_price: '2.3456' }] }] })
+})
+
+it('跨月按生产月份筛实际工作部门，缺价阻止提交', async () => {
+  const original = vi.mocked(api.get).getMockImplementation()!
+  vi.mocked(api.get).mockImplementation(async (...args) => {
+    const path = args[0]
+    const months = ['2026-10', '2026-11']
+    if (path.includes('/price-options?')) return {
+      items: path.includes('production_month=2026-10') ? [{ id: 8, name: '合成借调部门' }] : [{ id: 7, name: '合成部门甲' }],
+      production_months: months,
+    } as never
+    if (path.includes('/quote?')) throw new ApiError(409, { code: 'PIECEWORK_REVIEW_REQUIRED', message: '本月没有适用的计件单价，请先设置单价后再提交。' })
+    return original(...args)
+  })
+  const dialog = await startManual()
+  expect(within(dialog).getByRole('button', { name: '保存并提交审核' })).toBeDisabled()
+  await selectModalOption(dialog, '实际生产月份', '2026-10')
+  await selectModalOption(dialog, '实际工作部门', '合成借调部门')
+  fireEvent.click(within(dialog).getByRole('button', { name: '核对本期单价' }))
+  await within(dialog).findByText('第1条明细：本月没有适用的计件单价，请先设置单价后再提交。')
+  expect(vi.mocked(api.get).mock.calls.some(([url]) => url.includes('/quote?') && url.includes('department_id=8') && url.includes('production_month=2026-10'))).toBe(true)
+  expect(within(dialog).getByRole('button', { name: '保存并提交审核' })).toBeDisabled()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('只有单价管理权限也可进入设置，更正按同范围同月旧编号保存', async () => {
+  const original = vi.mocked(api.get).getMockImplementation()!
+  const saved = { id: 41, project: '合成定价', unit: '件', effective_period: '2026-11',
+    scope: 'department', department_id: 7, employee_id: null, unit_price: '3.0000', reason: '合成依据' }
+  vi.mocked(api.get).mockImplementation(async (...args) => {
+    const path = args[0]
+    if (path.includes('/price-departments')) return { items: [{ id: 7, name: '合成部门甲' }], can_manage_company: false } as never
+    if (path.includes('/prices?')) return { items: [saved], total: 1 } as never
+    return original(...args)
+  })
+  render(page(who([PIECEWORK_PRICE_MANAGE])))
+  await screen.findByText('部门 · 合成部门甲')
+  expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('/sheets?'))).toBe(false)
+  fireEvent.click(await screen.findByRole('button', { name: '更正单价' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByLabelText('计件项目')).toBeDisabled()
+  fireEvent.change(within(dialog).getByLabelText('单价（元）'), { target: { value: '4.1234' } })
+  fireEvent.change(within(dialog).getByLabelText('定价说明'), { target: { value: '月内定价依据复核' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存单价' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/piecework/prices', {
+    project: '合成定价', unit: '件', effective_period: '2026-11', department_id: 7,
+    employee_id: null, unit_price: '4.1234', reason: '月内定价依据复核', expected_price_id: 41,
+  }))
+})
+
+it('金额隐藏时单价管理权限也不能读取价格', () => {
+  render(page({ ...who([PIECEWORK_PRICE_MANAGE]), field_visibility: {} }))
+  expect(screen.getByTestId('forbidden-state')).toBeInTheDocument()
+  expect(api.get).not.toHaveBeenCalled()
 })
 it('收权关闭旧表单，恢复权限不会自动重开',async()=>{
   const view=await ready(who([WRITE]));await waitFor(()=>expect(screen.getByRole('button',{name:'录入计件资料'})).toBeEnabled(),{timeout:90000})
@@ -82,6 +162,9 @@ it('收权关闭旧表单，恢复权限不会自动重开',async()=>{
 it('撤权后的旧明细响应不能重新打开或恢复旧资料',async()=>{
   let finish!:(v:PieceworkVersion)=>void
   vi.mocked(api.get).mockImplementation(async path=>{
+    if(path.includes('/price-options?'))return { items:[{ id:7, name:'合成部门甲' }], production_months:['2026-11'] } as never
+    if(path.includes('/quote?'))return { price_id:99, department_id:7, production_month:'2026-11', scope:'employee',
+      effective_period:'2026-10', unit_price:'2.3456' } as never
     if(path.includes('/versions/21'))return await new Promise<PieceworkVersion>(resolve=>{finish=resolve}) as never
     return (path.includes('staff-options')?{total:1,items:[{id:11,employee_no:'PW11',name:'合成员工'}]}:{total:1,items:[row]}) as never
   })

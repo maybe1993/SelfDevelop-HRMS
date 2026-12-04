@@ -5,11 +5,60 @@ export function pieceworkInputError(message: string) {
   return new ApiError(409, { code: 'PIECEWORK_REVIEW_REQUIRED', message })
 }
 
-export interface PieceworkLine {
-  project: string; quantity: string; unit: string; unit_price: string; source: string; amount?: string
+export const PIECEWORK_PRICE_MANAGE = 'payroll:piecework_price_manage'
+export const PIECEWORK_DECIMAL = /^\d+(?:\.\d{1,4})?$/
+export const PRICE_SCOPE_LABEL = { employee: '个人单价', department: '部门单价', company: '公司单价' }
+export type PieceworkPriceScope = keyof typeof PRICE_SCOPE_LABEL
+
+export interface PieceworkLineInput {
+  project: string
+  quantity: string
+  unit: string
+  source: string
+  department_id?: number
+  production_month?: string
+  unit_price?: string
+  price_id?: number
 }
-export interface PieceworkEntry {
-  employee_id: number; expected_version_id: number | null; lines: PieceworkLine[]
+
+export interface PieceworkLine extends PieceworkLineInput {
+  unit_price: string
+  amount?: string
+  price_period?: string
+  price_scope?: PieceworkPriceScope
+}
+
+export interface PieceworkEntry<T extends PieceworkLineInput = PieceworkLineInput> {
+  employee_id: number
+  expected_version_id: number | null
+  lines: T[]
+}
+
+export interface PriceDepartment { id: number; name: string }
+export interface ProductionOptions { items: PriceDepartment[]; production_months: string[] }
+export interface PieceworkPriceQuote {
+  price_id: number
+  scope: PieceworkPriceScope
+  effective_period: string
+  unit_price: string
+  department_id: number
+  production_month: string
+}
+
+export interface SavePieceworkPrice {
+  project: string
+  unit: string
+  effective_period: string
+  employee_id: number | null
+  department_id: number | null
+  unit_price: string
+  reason: string
+  expected_price_id: number | null
+}
+
+export interface PieceworkPriceRecord extends Omit<SavePieceworkPrice, 'expected_price_id'> {
+  id: number
+  scope: PieceworkPriceScope
 }
 export interface PieceworkVersion {
   id: number; sheet_id: number; version: number; created_by?: number; is_latest: boolean
@@ -19,11 +68,22 @@ export interface PieceworkVersion {
   review: { id: number; action: string; actor_id?: number; reason: string; created_at: string } | null
 }
 export interface PieceworkExplanation {
-  period: string; amount: string; lines: PieceworkLine[]; submitted_at: string; reviewed_at: string; message: string
+  period: string; amount: string; lines: PieceworkLine[]; submitted_at: string | null; reviewed_at: string | null; message: string
 }
 interface Page<T> { total: number; items: T[] }
 const root = '/v1/payroll/piecework'
+function params(values: Record<string, string | number | undefined>) {
+  return new URLSearchParams(Object.entries(values).flatMap(([key, value]) => value === undefined ? [] : [[key, String(value)]]))
+}
 export const pieceworkApi = {
+  prices: (project: string, unit: string, page = 1) =>
+    api.get<Page<PieceworkPriceRecord>>(`${root}/prices?${params({ project, unit, page, page_size: 50 })}`),
+  priceDepartments: () => api.get<{ items: PriceDepartment[]; can_manage_company: boolean }>(`${root}/price-departments`),
+  savePrice: (body: SavePieceworkPrice) => api.post<PieceworkPriceRecord>(`${root}/prices`, body),
+  priceOptions: (employee_id: number, period: string, production_month?: string) =>
+    api.get<ProductionOptions>(`${root}/price-options?${params({ employee_id, period, production_month })}`),
+  quote: (input: { employee_id: number; period: string; department_id: number; project: string; unit: string; production_month?: string }) =>
+    api.get<PieceworkPriceQuote>(`${root}/quote?${params(input)}`),
   list: (period: string, page = 1, employeeId?: number) => api.get<Page<PieceworkVersion>>(
     `${root}/sheets?period=${encodeURIComponent(period)}&page=${page}&page_size=100${employeeId ? `&employee_id=${employeeId}` : ''}`),
   detail: (id: number) => api.get<PieceworkVersion>(`${root}/versions/${id}`),

@@ -87,3 +87,11 @@ it('工资条查看明细与收件分别操作，实际确认后只读回收件�
   expect(payslipRow.queryByRole('button',{name:'确认收到'})).not.toBeInTheDocument()
   expect(payslipRow.getByRole('button',{name:'查看明细'})).toBeInTheDocument()
 })
+
+it('续薪月无工作日期只展示计件金额和后台说明', () => {
+  render(<PieceworkExplanationView value={{ period: '2026-11', amount: '0.00', lines: [],
+    submitted_at: null, reviewed_at: null, message: '本工资期无实际工作日期。' }} />)
+  expect(screen.getByText('计件收入 0.00 元')).toBeInTheDocument()
+  expect(screen.getByText('本工资期无实际工作日期。')).toBeInTheDocument()
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+})
