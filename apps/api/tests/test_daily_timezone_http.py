@@ -125,12 +125,11 @@ async def timezone_daily(accounts):
                     kind = await db.scalar(select(LeaveType).where(LeaveType.status == 'active',
                         LeaveType.special_kind == 'compensatory', LeaveType.is_public_rest.is_(False)))
                     if kind is None:
-                        kind = LeaveType(key=tag.lower(), name='合成时区调休', special_kind='compensatory',
+                        kind = LeaveType(key=tag.lower().replace('-', '_'), name='合成时区调休', special_kind='compensatory',
                             unit='hour', min_minutes=30, ot_type_scope='all', expiry_months=0, is_public_rest=False)
                         db.add(kind)
                         await db.flush()
                         owned_leave_type = kind.id
-                    config['comp_leave_type_id'] = kind.id
                 rule = OvertimeRule(code=tag.lower().replace('-', '_') + 'ot', name='合成海外加班', **config)
                 db.add(rule)
                 await db.flush()
