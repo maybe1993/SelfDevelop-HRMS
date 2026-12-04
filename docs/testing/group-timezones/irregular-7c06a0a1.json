@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "OVERSEAS_IRREGULAR_WORK_AND_COMPLETE_MINUTES",
+  "candidate": "webpay-7c06a0a1-api-r1",
+  "image": "sha256:bfed2618ea0854df67919ade99c755e7e0d4b203b9718b94eaf4f99803950eec",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    63,
+    63
+  ],
+  "files": [
+    "test_daily_time_intervals.py",
+    "test_daily_timezone_http.py",
+    "test_daily_timezone_bulk_history.py",
+    "test_flexible_shift_arrival.py",
+    "test_flexible_shift_workflows.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1105,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "7c06a0a1a4bd28441d8d627fc37e8e0b37b7ee43",
+  "log_sha256": "97144a432a68aaf59811ec96b4de4a7e7485425aca21e670b934fa2385e8f570"
+}

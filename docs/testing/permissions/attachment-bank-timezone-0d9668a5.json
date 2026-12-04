@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "ATTACHMENT_BANK_TIMEZONE_ROLES",
+  "candidate": "webpay-0d9668a5-api-r1",
+  "image": "sha256:6e2c18f72c622f5305cd8ecd38c625e2559c844ee5e7f5710833e7bb2ab094d3",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    25,
+    25
+  ],
+  "files": [
+    "test_personnel_attachments.py",
+    "test_payroll_bank_exports.py",
+    "test_group_timezone_history.py",
+    "test_punch_source_time.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1105,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "0d9668a576b81e65f04a47925cfe7aa266b005d8",
+  "log_sha256": "613002c3675f7b5955c29591d78f4ed0cb40a2cbb6a081553a9ae8c9d6563289"
+}

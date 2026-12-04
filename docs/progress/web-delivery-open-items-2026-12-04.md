@@ -89,3 +89,11 @@
 | TRAIN-02／培训改进 | [学习签到和发证](../../apps/api/app/services/training_learning.py) 已接任务、签到、补登和发证。`5c386b4c` 两组各 15 项，`8d5f8b8c` 网页 15 项。课件另有 [上传与权限证据](../testing/training-course-files/README.md)。 [学习证据](../testing/training-learning/README.md) | `388440e7` 独立 Safari 已加课件链接、员工看资料、签到、报学时和考试通过。文件实际上传、补登和自动发证仍需整合 Safari 与正式业务回读。 [课件局部实操](../testing/training-course-files/README.md) | 用公司培训任务核对签到窗口、实际学习时长、复核和证书只发一次。 |
 | TRAIN-03／培训改进 | [培训指标](../../apps/api/app/services/training_performance.py) 接完成率、考试通过率和学时。统一站 `28148672` 专项涵盖计分、成绩及 CSV，旧独立回执为两组各 19 项、联合网页 14 项。 [统一站回执](../testing/single-site-cleanup/api-check.json) · [绩效读取说明](../operations/training-learning.md) | 权重、成绩与导入已随 0091 统一交付。绩效负责人、普通员工和只读角色的 Safari 专项未见完成。 | 确认公司培训绩效比例、三项权重及无任务免考核，核对成绩导入后的实际绩效。 |
 | EXT-01／原遗留 | [借调和工资分段](../../apps/api/app/services/secondment_payroll.py) 已接跨月分段和合并一张工资条，`8fd39bbe` 两组各 23 项。借调员工可按指定日期从管理员提供的备选班次中申请。批准前保留原班，若审批前选项已被撤下，原单暂停办理。[员工调班入口](../../apps/api/app/api/schedule_change_requests.py) · [备选班次核对用例](../../apps/api/tests/test_secondments.py)。 [借调证据](../testing/secondments/README.md) · [员工调班实操](../testing/schedule-change-approval/README.md) | 0084 做过员工和主管调班 Safari，借调两部门与合并发放的同版整链 Safari，以及其正式角色复核待补。 | 已确认非借调员工由考勤管理员提出调班。核对借入、借出部门各自只见对应日期及金额，全公司合并无重复。 |
+
+## 恢复工作后的服务器复验
+
+- 海外不定时班按实际先后配对。秋季两次凌晨 1:30 相隔一小时，扣除固定休息后再合计出勤。首次测试使用了错误的班次编号，第一组 62 项通过、1 项在创建班次时被拒绝。改为与网页一致的编号后，两组各 63 项通过。[复验回执](../testing/group-timezones/irregular-7c06a0a1.json)
+- 海外弹性班 10:30 到岗、最晚允许 10:00 到岗时，迟到 30 分钟。19:30 下班且扣除原午休后，计 8 小时出勤。两组各 63 项通过。[弹性班回执](../testing/group-timezones/flexible-7ac91d23.json)
+- 大文件现按文件涉及的员工和排班日查时区。大文件、小文件、设备报送和对账两组各 26 项通过。十万及二十万行新路径的耗时、内存另行核对。[导入回执](../testing/group-timezones/file-effective-days-d52e5f53.json)
+- 人员附件、银行代发、时区设置的岗位检查两组各 25 项通过。[岗位检查回执](../testing/permissions/attachment-bank-timezone-0d9668a5.json)
+- 旧整套测试出现一次登录检查失败，单独重跑原文件得到 26 项通过、1 项失败。测试客户端复用了已关闭运行环境的数据库连接。修正测试客户端的连接释放后，原文件两组各 27 项通过，两处原连接异常均未再出现。旧版整套测试与修复版整套测试的结果另行登记。[登录复验回执](../testing/server-candidate-check/login-lifecycle-d11e5666.json)

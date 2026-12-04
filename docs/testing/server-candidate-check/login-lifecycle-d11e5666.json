@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "LOGIN_TEST_DATABASE_LIFECYCLE",
+  "candidate": "webpay-d11e5666-api-r1",
+  "image": "sha256:d9ecee3f30759a0b78873ca80965d5c0bd7dff76a415b2b3f105d0e03594e6d1",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    27,
+    27
+  ],
+  "files": [
+    "test_csrf_origin.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1105,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "d11e5666e8e1be8a38a26f2b155052789bea248c",
+  "log_sha256": "95180b2a0b69640965357c032c643d277be7773736d29ed8a05536693652362e"
+}

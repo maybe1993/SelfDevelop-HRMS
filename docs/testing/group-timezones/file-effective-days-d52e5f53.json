@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "INTEGRATED_PUNCH_TIME_IMPORT",
+  "candidate": "webpay-d52e5f53-api-r1",
+  "image": "sha256:19bc891a80014868051defb7a6e485c0eed53e4628018f4339a1a265501418fd",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    26,
+    26
+  ],
+  "files": [
+    "test_punch_time_import.py",
+    "test_punch_files.py",
+    "test_punch_source_time.py",
+    "test_punch_reconciliation.py",
+    "test_reconciliation_time_basis.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1105,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "d52e5f53c61c112190eef0835b51e11294ef92ce",
+  "log_sha256": "fd6768463dddc7782fb9516a70c52d7480a859f54660e2954068082b8f141fa6"
+}
