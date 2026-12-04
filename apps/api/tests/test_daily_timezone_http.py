@@ -73,7 +73,7 @@ async def timezone_daily(accounts):
             elif kind == 'optional': body.update(start_minute=0, end_minute=480, end_day_offset=0, punch_required=False)
             elif kind == 'rest': body.update(shift_kind='rest', start_minute=0, end_minute=0, end_day_offset=0)
             elif kind == 'night_rest': body.update(break_start_minute=180, break_end_minute=240)
-            if kind == 'irregular': body.update(shift_kind='irregular', start_minute=0, end_minute=480, end_day_offset=0,
+            if kind == 'irregular': body.update(shift_kind='free', start_minute=0, end_minute=480, end_day_offset=0,
                                                  break_start_minute=180, break_end_minute=240)
             if kind == 'flexible': body.update(shift_kind='flexible', flexible_minutes=60)
             created = await client.post('/api/v1/attendance/shifts', json=body)
