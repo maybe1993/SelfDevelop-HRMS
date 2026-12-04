@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "OVERSEAS_MAKEUP_CLOCK_CHOICE",
+  "candidate": "webpay-462ea2ba-web-r1",
+  "completed_files": {
+    "src/test/request-correction.test.tsx": 7,
+    "src/test/makeup-time-choice.test.tsx": 1
+  },
+  "total_tests": 8,
+  "builder_image": "sha256:0a681cb43a688b106642fba3553d8abf98d0e7f1358fa8d4ff4b1aade1f049e7",
+  "runtime_image": "sha256:aafbd0d1ba95a35e02f1a4f88d7e535a47965b32621d49d5e9460cfef280f279",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/index-eyL9VDVb.js": "cfba9cdca32ab7a441d1f110a36d636c17faa935db505386b12d5f2708a3d895",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "d48e07937240434cfa4c2503fe47fc84f2c2ac5425e382e35f5429e7d7a05c5e"
+  },
+  "source_files": 340,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
