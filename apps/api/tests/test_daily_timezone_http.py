@@ -325,7 +325,8 @@ async def test_timezone_overtime_approval_modes_keep_previous_reports_when_appro
             start_minute=1080, end_minute=1200, status='approved', reason='缺少可信审批凭据的旧登记'))
     before = await state(s)
     response = await s.run(day)
-    assert response.status_code == 404 and '待核对' in response.text
+    assert response.status_code == 404, response.text
+    assert '加班记录缺少可靠的已通过审批来源' in response.json()['message']
     assert await state(s) == before
 
 
