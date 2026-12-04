@@ -10,6 +10,7 @@ from app.models.hr import SalaryProfile
 from app.models.system import Employee
 from app.services.payroll_employment import attendance_rows, last_pay_day
 from app.services.payroll_inputs import aggregate_attendance
+from app.services.payroll_dst_attendance import POLICY as FIXED_ATTENDANCE_POLICY
 from app.services.payroll_basis import OVERTIME_MULTIPLIERS
 from app.services.payroll_overtime_compensation import SCENES, check_records, compensation
 from app.services.payroll_insurance import PayrollBasisError, daily_rate, hourly_rate, q2
@@ -52,6 +53,7 @@ def salary_basis(employee, profiles, rows, start, end, *, pay_month=None):
     position = 0
     choices = []
     daily_compensations = []
+    fixed_days = []
     for row in actual_rows:
         day = row.work_date.isoformat()
         if day < periods[0]['start']:
@@ -68,11 +70,15 @@ def salary_basis(employee, profiles, rows, start, end, *, pay_month=None):
                 mode = choice['pay_mode'] if choice else 'ot_pay'
                 daily_compensations.append(dict(day=day,scene=kind,pay_mode=mode,effective_minutes=minutes))
         daily = aggregate_attendance([row])
+        if daily.fixed_salary is not None:
+            fixed_days.append(dict(day=day, minutes=str(daily.fixed_salary.minutes), days=str(daily.fixed_salary.days)))
         segment['workdays'] += daily.scheduled_days
         for kind in ('workday', 'restday', 'holiday'):
             segment[kind+'_ot'] += getattr(daily,kind+'_ot_minutes')
     result = {'version': 1, 'through': end.isoformat(), 'segments': periods,
               'overtime_days': daily_compensations}
+    if fixed_days:
+        result['fixed_salary_attendance'] = dict(policy=FIXED_ATTENDANCE_POLICY, days=fixed_days)
     if fixed_tail and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or
                           not Decimal(s['annual'] or 0)) for s in periods):
         total = sum(Decimal(s['monthly']) * s['workdays'] for s in periods)

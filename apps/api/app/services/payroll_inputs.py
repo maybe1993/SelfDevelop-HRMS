@@ -23,6 +23,7 @@ from app.services.payroll_insurance import (
     PayrollBasisError, Workload, daily_rate, hourly_rate, overtime_pay,
     proration_factor,
 )
+from app.services.payroll_dst_attendance import FixedSalaryTotals, combine, contribution, day_fraction, fixed_minutes
 
 
 def period_bounds(period: str) -> tuple[date, date]:
@@ -54,6 +55,7 @@ class MonthlyAttendance:
     # 有排班的计薪天数（排除无排班的休息日）
     scheduled_days: int = 0
     days_with_record: int = 0
+    fixed_salary: FixedSalaryTotals | None = None
 
     @property
     def total_ot_minutes(self) -> int:
@@ -70,7 +72,12 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
     只统计**有排班**的天（standard_minutes > 0）作为计薪天数：
     休息日/节假日没有排班，不该被算成缺勤。
     """
+    rows = list(rows)
+    needs_fixed = any(isinstance(getattr(row, 'normal_time_basis', None), dict) and
+        ('policy' in row.normal_time_basis
+         or 'planned_utc_intervals' in row.normal_time_basis) for row in rows)
     agg = MonthlyAttendance()
+    fixed_parts, has_elapsed = [], False
     for r in rows:
         processed=getattr(r,'closing_result',None) or getattr(r,'public_result',None) or getattr(r,'exempt_result',None)
         if processed is not None or getattr(r,'exempt_basis',None) is not None or getattr(r,'public_basis',None) is not None:
@@ -104,6 +111,18 @@ def aggregate_attendance(rows) -> MonthlyAttendance:
         if int(value('standard_minutes') or 0) > 0:
             agg.scheduled_days += 1
             agg.standard_minutes += int(value('standard_minutes') or 0)
+        if needs_fixed:
+            standard, actual = int(value('standard_minutes') or 0), int(value('actual_minutes') or 0)
+            fraction = day_fraction(r, standard, actual)
+            has_elapsed = has_elapsed or fraction is not None
+            absent = int(processed.get('absent_minutes', 0)) if getattr(r, 'closing_result', None) is not None else 0
+            legacy_days = Decimal(1) if standard else Decimal(0)
+            if standard and value('is_absent') and (not value('is_missing_punch') or getattr(r,'closing_result',None) is not None):
+                legacy_days -= Decimal(absent)/standard if getattr(r,'closing_result',None) is not None else Decimal(1)
+            fixed_parts.append(contribution(standard, actual, fraction, legacy_days, absent,
+                absent+int(value('leave_minutes') or 0)+int(value('late_minutes') or 0)+int(value('early_leave_minutes') or 0)))
+    if has_elapsed:
+        agg.fixed_salary = combine(fixed_parts)
     return agg
 
 
@@ -165,7 +184,7 @@ def build_payroll_fields(
         work_date=period_end,
         standard_workdays=standard_workdays,
         daily_work_hours=daily_work_hours,
-        actual_work_minutes=attendance.actual_minutes,
+        actual_work_minutes=fixed_minutes(attendance),
         standard_minutes=attendance.standard_minutes,
         employed_days=employed_days if employed_days is not None else calendar_days,
         calendar_days=calendar_days,
@@ -207,6 +226,7 @@ def build_payroll_fields(
         # 考勤（天）
         "standard_days": standard_days,
         "actual_days": (
+            attendance.fixed_salary.days if attendance.fixed_salary is not None else
             Decimal(attendance.scheduled_days - attendance.absent_days)
             if attendance.scheduled_days
             else standard_workdays

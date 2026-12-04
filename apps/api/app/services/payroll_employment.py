@@ -70,6 +70,7 @@ def continue_salary_fields(fields, employee, start, end):
 
 def period_fields(profile, attendance, period, employee, window):
     from app.services.payroll_inputs import build_payroll_fields
+    from app.services.payroll_dst_attendance import fixed_minutes
     from app.services.payroll_insurance import Workload, proration_factor
     start, end = window.start, window.end
     context = employment_context(employee, start, end)
@@ -80,7 +81,7 @@ def period_fields(profile, attendance, period, employee, window):
         fields['calendar_days'] = Decimal(calendar_days)
         fields['attendance_factor'] = proration_factor(Workload(
             work_date=end, standard_workdays=fields['standard_workdays'],
-            daily_work_hours=fields['daily_work_hours'], actual_work_minutes=attendance.actual_minutes,
+            daily_work_hours=fields['daily_work_hours'], actual_work_minutes=fixed_minutes(attendance),
             standard_minutes=attendance.standard_minutes, employed_days=employed, calendar_days=calendar_days,
         ))
     return continue_salary_fields(fields, employee, start, end)

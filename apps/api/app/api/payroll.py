@@ -930,7 +930,10 @@ async def calculate(
 
     for emp in employees:
         prof = profile_map[emp.id]
-        agg = aggregate_attendance(att_map.get(emp.id, []))
+        try:
+            agg = aggregate_attendance(att_map.get(emp.id, []))
+        except PayrollBasisError as exc:
+            raise NotFound(f'员工「{emp.name}」的考勤依据待核对：{exc}') from None
 
         window = windows[emp.id]
         fields = period_fields(prof, agg, payload.period, emp, window)
@@ -958,6 +961,7 @@ async def calculate(
         try:
             from app.services.absence_payroll import prepare as prepare_absence, apply_taxable
             restored_attendance=replace(agg,actual_minutes=agg.actual_minutes+agg.absent_minutes,
+                fixed_salary=agg.fixed_salary.restored('absence') if agg.fixed_salary is not None else None,
                 absent_minutes=0,absent_days=Decimal(agg.absent_days)-agg.confirmed_absent_days,
                 confirmed_absent_days=Decimal(0))
             restored_fields = period_fields(prof, restored_attendance, payload.period, emp, window)
@@ -969,6 +973,7 @@ async def calculate(
             if annual_ctx is not None:
                 extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
                 normal_attendance=replace(agg,actual_minutes=min(agg.standard_minutes,agg.actual_minutes+extra),
+                    fixed_salary=agg.fixed_salary.restored('all') if agg.fixed_salary is not None else None,
                     absent_minutes=0,absent_days=Decimal(0),confirmed_absent_days=Decimal(0),leave_minutes=0,late_minutes=0,early_leave_minutes=0)
                 normal_fields = period_fields(prof, normal_attendance, payload.period, emp, window)
                 normal_fields.update(contribution_fields)

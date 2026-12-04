@@ -45,10 +45,21 @@ def apportion(amount, weights):
     return result
 
 
-def _fixed_weights(basis, ranges, daily):
+def _fixed_weights(basis, ranges, daily, *, attendance_ratio=False):
     if basis.get('fixed_tail_pay') is not None:
         return None
-    return [sum((Decimal(rate['monthly']) * summary.scheduled_days for day, summary, rate in daily
+    from app.services.payroll_dst_attendance import POLICY
+    marker = basis.get('fixed_salary_attendance')
+    configured = isinstance(marker, dict) and marker.get('policy') == POLICY
+    if marker is not None and not configured:
+        return None
+    def days(summary):
+        if not attendance_ratio or not configured:
+            return Decimal(summary.scheduled_days)
+        if summary.fixed_salary is not None:
+            return summary.fixed_salary.days
+        return min(Decimal(1), Decimal(summary.actual_minutes)/summary.standard_minutes) if summary.standard_minutes else ZERO
+    return [sum((Decimal(rate['monthly']) * days(summary) for day, summary, rate in daily
                  if section.start_date <= day <= section.end_date), ZERO) for section in ranges]
 
 
@@ -95,7 +106,7 @@ def _automatic(item, detail, ranges, rows):
             return apportion(item.amount, [sum(getattr(summary, field) for day, summary, _ in rows
                 if segment.start_date <= day <= segment.end_date) for segment in ranges])
         if item.item_type == 'income' and formula in FIXED_FORMULAS:
-            weights = _fixed_weights(basis, ranges, rows)
+            weights = _fixed_weights(basis, ranges, rows, attendance_ratio='attendance_factor' in formula)
             return apportion(item.amount, weights) if weights is not None else None
     except (ArithmeticError, KeyError, TypeError, ValueError, StopIteration, PayrollBasisError):
         # 原单或公式资料不完整时，由薪资专员核对，禁止猜分段金额。
