@@ -1,0 +1,157 @@
+"""已登记时区的普通日报：班内真实经过时长，不推断加班或复杂覆盖。"""
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+
+from app.core.attendance_timezones import AttendanceTimezoneError, aware_to_utc, local_to_utc, parse_timezone
+from app.services.leave_work_minutes import work_intervals
+
+
+POLICY = 'daily-elapsed-time-v1'
+PUNCH_TIME_FIELDS = ('occurred_at', 'group_timezone_history_id', 'source_time_policy_id',
+                     'source_time_raw', 'source_utc_offset_minutes', 'local_timezone')
+
+
+def punch_time_token(record):
+    values = [getattr(record, name, None) for name in PUNCH_TIME_FIELDS]
+    return [POLICY, record.id, *values] if any(value is not None for value in values) else None
+
+
+def history_token(record):
+    return ['group-timezone-v1', record.id, record.group_id, record.timezone,
+            record.effective_date.isoformat()]
+
+
+async def history_tokens(db, employee_ids, start, end):
+    from sqlalchemy import select
+    from app.models.group_timezone_history import AttendanceGroupTimezoneHistory as History
+    rows = (await db.scalars(select(History).where(History.employee_id.in_(employee_ids),
+        History.effective_date <= end).order_by(History.employee_id, History.effective_date)
+        .execution_options(populate_existing=True))).all()
+    by_employee = {}
+    for row in rows:
+        by_employee.setdefault(row.employee_id, []).append(row)
+    tokens = {}
+    for eid, versions in by_employee.items():
+        index = 0
+        current = None
+        for offset in range((end - start).days + 1):
+            day = start + timedelta(days=offset)
+            while index < len(versions) and versions[index].effective_date <= day:
+                current = versions[index]
+                index += 1
+            if current is not None:
+                tokens[eid, day] = history_token(current)
+    return tokens
+
+
+@dataclass(frozen=True)
+class DailyTimeContext:
+    history_id: int
+    local_timezone: str
+    history_basis: tuple
+    records: dict
+
+
+def context_for_day(history, records, work_date):
+    """没有登记且全是旧卡时返回 None；任何新依据不得回退旧算法。"""
+    if history is None:
+        if any(punch_time_token(row) is not None for row in records):
+            raise AttendanceTimezoneError('新打卡缺少该排班日的时区生效记录，请由考勤管理员核对。')
+        return None
+    if history.effective_date > work_date:
+        raise AttendanceTimezoneError('时区尚未在这个排班日生效，请由考勤管理员核对。')
+    parse_timezone(history.timezone)
+    data = {}
+    for row in records:
+        if (getattr(row, 'group_timezone_history_id', None) != history.id
+                or getattr(row, 'local_timezone', None) != history.timezone
+                or type(getattr(row, 'source_time_policy_id', None)) is not int
+                or row.source_time_policy_id <= 0
+                or not isinstance(getattr(row, 'source_time_raw', None), str)
+                or not row.source_time_raw.strip()
+                or type(getattr(row, 'source_utc_offset_minutes', None)) is not int
+                or not -1440 < row.source_utc_offset_minutes < 1440):
+            raise AttendanceTimezoneError('当天打卡的新旧时间依据不完整或时区记录不一致，请由考勤管理员核对。')
+        instant = aware_to_utc(getattr(row, 'occurred_at', None))
+        local = instant.astimezone(parse_timezone(history.timezone).tzinfo).replace(tzinfo=None)
+        local_days = (local.date() - work_date).days
+        wall_minute = local_days * 1440 + local.hour * 60 + local.minute
+        if local_days not in (0, 1) or wall_minute != row.punch_minute:
+            raise AttendanceTimezoneError('实际打卡时刻与所报当地日期时间不一致，请核对原始打卡。')
+        if row.id in data or row.work_date != work_date or row.employee_id != history.employee_id:
+            raise AttendanceTimezoneError('打卡记录重复或排班日期不一致，请由考勤管理员核对。')
+        data[row.id] = (instant, row.source_time_policy_id, row.source_utc_offset_minutes)
+    return DailyTimeContext(history.id, history.timezone, tuple(history_token(history)), data)
+
+
+def merge(intervals):
+    result = []
+    for start, end in sorted((aware_to_utc(a), aware_to_utc(b)) for a, b in intervals):
+        if end <= start:
+            raise AttendanceTimezoneError('实际时段的先后顺序无法核对，请检查原始时间。')
+        if result and start <= result[-1][1]:
+            result[-1] = (result[-1][0], max(end, result[-1][1]))
+        else:
+            result.append((start, end))
+    return result
+
+
+def intersect(left, right):
+    left, right = merge(left), merge(right)
+    return merge((max(a, x), min(b, y)) for a, b in left for x, y in right
+                 if max(a, x) < min(b, y))
+
+
+def scheduled_utc_intervals(work_date, shift, local_timezone):
+    """原净工作段已扣固定休息；每个边界单独严格核对，不重复扣休息。"""
+    anchor = datetime.combine(work_date, time())
+    return merge((local_to_utc(anchor + timedelta(minutes=a), local_timezone),
+                  local_to_utc(anchor + timedelta(minutes=b), local_timezone))
+                 for a, b in work_intervals(shift))
+
+
+def require_supported(shift, *, leave_minutes=0, leave_intervals=(), blockers=()):
+    if shift is None or shift.irregular or shift.flexible_minutes or not shift.punch_required:
+        raise AttendanceTimezoneError('这份时区日报暂不支持弹性、不定时或免打卡班次，请由考勤管理员核对。')
+    if leave_minutes or list(leave_intervals) or blockers:
+        raise AttendanceTimezoneError('当天含请假、公出、豁免或加班规则，时区组合尚待核对，本次保留原考勤。')
+
+
+def apply_normal_time(result, *, work_date, shift, rows, context):
+    planned = scheduled_utc_intervals(work_date, shift, context.local_timezone)
+    selected = {}
+    for row in rows:
+        if row.record_id not in context.records or row.punch_type not in ('punch_in', 'punch_out'):
+            raise AttendanceTimezoneError('选出的打卡缺少真实时间依据，请由考勤管理员核对。')
+        selected.setdefault(row.punch_type, []).append(row)
+    if any(len({context.records[row.record_id][0] for row in side}) > 1 for side in selected.values()):
+        raise AttendanceTimezoneError('同一侧仍有多张打卡，实际先后次序需要核对，本次保留原考勤。')
+    accepted = []
+    if {'punch_in', 'punch_out'} <= selected.keys():
+        start = context.records[selected['punch_in'][0].record_id][0]
+        end = context.records[selected['punch_out'][0].record_id][0]
+        if end <= start:
+            raise AttendanceTimezoneError('上班和下班的实际先后顺序无法核对，请检查原始打卡。')
+        accepted = intersect(planned, [(start, end)])
+    duration = sum((end - start for start, end in accepted), timedelta())
+    if duration % timedelta(minutes=1):
+        raise AttendanceTimezoneError('实际时长含不足一分钟的部分，请先核对分钟处理规则，原考勤保留。')
+    result.standard_minutes = shift.work_minutes
+    result.actual_minutes = duration // timedelta(minutes=1)
+    result.workday_ot_minutes = result.restday_ot_minutes = result.holiday_ot_minutes = 0
+    result.absent = False
+    result.exception_flags = [flag for flag in result.exception_flags if flag != 'absent']
+    if not shift.work_minutes:
+        result.missing_punch = False
+        result.late_minutes = result.early_minutes = 0
+        result.exception_flags = [flag for flag in result.exception_flags if flag not in ('missing_punch', 'late', 'early')]
+    result.normal_time_basis = dict(policy=POLICY, local_timezone=context.local_timezone,
+        group_timezone_history_id=context.history_id, timezone_history=list(context.history_basis),
+        standard_minutes=shift.work_minutes, actual_minutes=result.actual_minutes,
+        planned_utc_intervals=[[a.isoformat(), b.isoformat()] for a, b in planned],
+        accepted_utc_intervals=[[a.isoformat(), b.isoformat()] for a, b in accepted],
+        selected_punches=[dict(record_id=row.record_id, side=row.punch_type,
+            occurred_at=context.records[row.record_id][0].isoformat(),
+            source_time_policy_id=context.records[row.record_id][1],
+            source_utc_offset_minutes=context.records[row.record_id][2]) for row in rows])
+    return result

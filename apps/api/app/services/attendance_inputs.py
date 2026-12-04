@@ -81,6 +81,8 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
         PunchRecord.work_date>=start,PunchRecord.work_date<=end,
         PunchRecord.effective()).execution_options(populate_existing=True))).all()
     punch_map={}
+    from app.services.daily_time_intervals import punch_time_token, history_tokens
+    time_punches = {}
     device_keys, makeup_keys = set(), set()
     provenance = {}
     for p, device in punches:
@@ -92,6 +94,10 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
             makeup_keys.add(side)
         punch_map.setdefault((p.employee_id,p.work_date),[]).append(
             [p.source_system,p.external_id,p.punch_type,p.punch_minute])
+        time_token = punch_time_token(p)
+        if time_token is not None:
+            time_punches.setdefault((p.employee_id, p.work_date), []).append(time_token)
+    time_histories = await history_tokens(db, ids, start, end)
     conflicts = {(eid, day) for eid, day, _ in device_keys & makeup_keys}
     from app.services.overtime_execution import tokens
     overtime_tokens=await tokens(db,ids,start,end)
@@ -113,6 +119,10 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
         for eid in ids:
             key=(eid,day);sid=schedule_map.get(key)
             parts=[VERSION,sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))]
+            if key in time_punches:
+                parts.append(['actual-punch-times-v1', sorted(time_punches[key], key=lambda token: token[1])])
+            if key in time_histories:
+                parts.append(time_histories[key])
             if key in conflicts:
                 parts.append(['punch-selection-v1', sorted(provenance[key])])
             if key in overtime_tokens:parts.append(overtime_tokens[key])

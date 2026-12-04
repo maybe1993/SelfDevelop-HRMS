@@ -503,6 +503,9 @@ async def recalculate(
         )
     ).all()
     punch_groups = build_punches_by_employee([from_record(p, device) for p, device in punch_rows])
+    raw_punch_groups = {}
+    for record, _ in punch_rows:
+        raw_punch_groups.setdefault((record.employee_id, record.work_date), []).append(record)
 
     # 已批准请假连续区间；先算完并核对全批，再写入。
     employee_ids = [e.id for e in employees]
@@ -551,6 +554,29 @@ async def recalculate(
     except (ValueError,TypeError,KeyError,AttributeError) as exc:raise NotFound(f'公出出勤无法核对：{exc}。本次整批未重算') from None
     for (eid,day),value in public_results.items():
         if value.get('error'):raise NotFound(f'{day}员工#{eid}公出出勤待核对：{value["error"]}。本次整批未重算')
+    from app.services.group_timezone_history import timezone_record_for_schedule
+    from app.services.daily_time_intervals import context_for_day
+    time_contexts = {}
+    time_employee_numbers = {employee.id: employee.employee_no for employee in employees}
+    for eid, day in sorted(required_keys):
+        try:
+            history = await timezone_record_for_schedule(db, eid, day)
+            context = context_for_day(history, raw_punch_groups.get((eid, day), []), day)
+        except ValueError as exc:
+            raise NotFound(f'{day} 工号{time_employee_numbers[eid]}的打卡时间待核对：{exc}。本次整批未重算') from None
+        if context is not None:
+            time_contexts[eid, day] = context
+    time_specials = {}
+    if time_contexts:
+        # 即使专项尚未启用计时，也不能把已批准来源静默交回旧时间算法。
+        for model in (LeaveRecord, AttendanceSpecial):
+            approved = (await db.scalars(select(model).where(model.employee_id.in_(employee_ids),
+                model.status == 'approved', model.start_date <= payload.end_date,
+                model.end_date >= payload.start_date))).all()
+            for record in approved:
+                first, last = max(record.start_date, payload.start_date), min(record.end_date, payload.end_date)
+                for day in days_in_range(first, last):
+                    time_specials.setdefault((record.employee_id, day), []).append(model.__tablename__)
     computed = 0
     calculations = []
     for emp in employees:
@@ -572,6 +598,9 @@ async def recalculate(
                     day_type = DAY_TYPE_REST
                 shift_obj = replace(shift_obj, day_type=day_type)
             try:
+                if (emp.id, day) in time_contexts:
+                    from app.services.daily_time_intervals import require_supported
+                    require_supported(shift_obj)
                 from app.services.punch_selection import shift_for_cards
                 if shift_obj.flexible_minutes and shift_obj.punch_required:
                     shift_obj = shift_for_cards(day, shift_obj, rows, leave_map.get(emp.id, []))
@@ -592,13 +621,24 @@ async def recalculate(
                     rows, day, shift_obj, leave_map.get(emp.id, []), leave_minutes)
             except ValueError as exc:
                 raise NotFound(f"{emp.employee_no} {day} 选卡无法完成：{exc}。本次整批未重算") from None
-            result = summarize_day(
-                work_date=day, rows=normal_rows, shift=shift_obj, rule=rule,
-                is_holiday=(day_type == DAY_TYPE_HOLIDAY),
-                leave_minutes=leave_minutes,
-                expected_bounds=expected,
-                leave_intervals=leave_intervals_on_axis(day, leave_map.get(emp.id, [])),
-            )
+            time_blockers = list(time_specials.get((emp.id, day), []))
+            if (emp.id, day) in time_contexts:
+                if any((emp.id, day) in entries for entries in
+                       (outing_results, trip_results, exempt_results, public_results)):
+                    time_blockers.append('coverage')
+                if any(overtime_execution.matches(row, emp.id, day) for row, _ in execution_states):
+                    time_blockers.append('overtime')
+            try:
+                result = summarize_day(
+                    work_date=day, rows=normal_rows, shift=shift_obj, rule=rule,
+                    is_holiday=(day_type == DAY_TYPE_HOLIDAY),
+                    leave_minutes=leave_minutes,
+                    expected_bounds=expected,
+                    leave_intervals=leave_intervals_on_axis(day, leave_map.get(emp.id, [])),
+                    time_context=time_contexts.get((emp.id, day)), time_blockers=time_blockers,
+                )
+            except ValueError as exc:
+                raise NotFound(f'{emp.employee_no} {day}时区考勤待核对：{exc}。本次整批未重算') from None
             if rows and not normal_rows:
                 result.missing_punch = False
 

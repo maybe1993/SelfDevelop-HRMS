@@ -97,12 +97,20 @@ def summarize_day(
     leave_minutes: int = 0,
     expected_bounds: tuple[int, int] | None = None,
     leave_intervals=(),
+    time_context=None,
+    time_blockers=(),
 ):
     """计算单日汇总并返回 AttendanceResult。
 
     rows 可为空（当日无打卡）。
     """
     from app.services.attendance_rules import PunchRecord
+
+    if time_context is not None:
+        from app.services.daily_time_intervals import require_supported
+        leave_intervals = tuple(leave_intervals)
+        require_supported(shift, leave_minutes=leave_minutes,
+                          leave_intervals=leave_intervals, blockers=time_blockers)
 
     punch_in, punch_out = pair_punches(rows) if rows else (None, None)
     punch = (
@@ -119,7 +127,7 @@ def summarize_day(
     if shift is not None and shift.irregular and shift.punch_required:
         from app.services.irregular_attendance import pairs as irregular_pairs
         pairs = irregular_pairs(((r.punch_minute, r.punch_type) for r in rows))
-    return compute_attendance(
+    result = compute_attendance(
         work_date=work_date,
         shift=shift,
         punch=punch,
@@ -128,6 +136,10 @@ def summarize_day(
         leave_minutes=leave_minutes,
         expected_bounds=expected_bounds, irregular_pairs=pairs, leave_intervals=leave_intervals,
     )
+    if time_context is not None:
+        from app.services.daily_time_intervals import apply_normal_time
+        return apply_normal_time(result, work_date=work_date, shift=shift, rows=rows, context=time_context)
+    return result
 
 
 def days_in_range(start: date, end: date) -> list[date]:
