@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "RECONCILIATION_TIME_BASIS",
+  "candidate": "webpay-f18e9f94-api-r1",
+  "image": "sha256:7fdf713518cad25ca893cda5822d4752f83b7363cf13e837a2026056c2ae9d10",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    3,
+    3
+  ],
+  "files": [
+    "test_punch_reconciliation.py",
+    "test_reconciliation_time_basis.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1098,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "f18e9f94be79d97d764d11e7972379ec2b46e146",
+  "log_sha256": "fccccab3ae0ff487da84aa2b211d64f5a2fbcf1ad48d06c2e62118ab2e15581f"
+}

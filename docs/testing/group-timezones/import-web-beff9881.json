@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "PUNCH_SOURCE_TIME_IMPORT_UI",
+  "candidate": "webpay-beff9881-web-r1",
+  "completed_files": {
+    "src/test/shift-import-permission.test.tsx": 28,
+    "src/test/attendance-large-file.test.ts": 3
+  },
+  "total_tests": 31,
+  "builder_image": "sha256:25686fe894f8383d78103a6351f252013e0451c53067eec8b672d2a9d3b791d8",
+  "runtime_image": "sha256:1b5b6f39113b193d7f594da1b267569041ad36b248ac024e4b2e84e759f97128",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/index-DoEAlvN4.js": "f1be6858e518d8a12ba4957675af0ca64af1c4a22a8357795402e84e3e031e65",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "02fb045f9a32f359d81f6e8d68e80bc6265d913c96e16ddf9d3c7e7a2074f88a"
+  },
+  "source_files": 337,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
