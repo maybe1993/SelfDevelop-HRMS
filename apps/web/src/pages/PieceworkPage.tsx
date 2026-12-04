@@ -2,7 +2,7 @@ import { useCurrentPage } from '../utils/use-current-page'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
-import type { CurrentUser } from '../api/client'
+import { ApiError, type CurrentUser } from '../api/client'
 import { pieceworkApi, pieceworkInputError, loadPieceworkLatest, PIECEWORK_DECIMAL, PIECEWORK_PRICE_MANAGE, PRICE_SCOPE_LABEL, type PieceworkEntry, type PieceworkLine, type PieceworkLineInput, type PieceworkPriceQuote, type PieceworkVersion, type ProductionOptions } from '../api/piecework'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleAccess } from '../components/RoleAccess'
 import { ErrorState, PageHeader } from '../components/States'
@@ -148,7 +148,9 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
         employee_id, period, project: line.project.trim(), unit: line.unit.trim(),
         department_id: line.department_id!, production_month: months.length === 1 ? months[0] : line.production_month,
       }).catch(e => {
-        if (e instanceof Error) throw pieceworkInputError(`第${index+1}条明细：${e.message}`)
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
+          throw pieceworkInputError(`第${index+1}条明细：${e.message}`)
+        }
         throw e
       })))
       if (isCurrentPage()) setQuotes({ key: quoteKey(employee_id, lines), rows })
@@ -270,7 +272,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
         </Form.Item>
         <Form.List name="lines">{(fields, { add, remove }) => <>
           {fields.map(({ key, name }) => <Card size="small" key={key} title={`第${name+1}条计件明细`} style={{ marginBottom: 8 }}
-            extra={fields.length > 1 && <Button disabled={busy} onClick={() => remove(name)}>移除此条</Button>}>
+            extra={fields.length > 1 && <Button disabled={busy || quoteBusy} onClick={() => remove(name)}>移除此条</Button>}>
             <Space wrap align="start">
               <Form.Item name={[name, 'project']} label="计件项目" rules={[{ required: true, whitespace: true, message: '请填写项目' }]}><Input maxLength={100} disabled={busy} /></Form.Item>
               <Form.Item name={[name, 'quantity']} label="数量" rules={[{ required: true, message: '请填写数量，没有产量填0' }, { pattern: PIECEWORK_DECIMAL, message: '数量须不小于0，最多4位小数' }]}><Input inputMode="decimal" disabled={busy} /></Form.Item>
@@ -283,7 +285,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
             </Typography.Paragraph>}
             <Form.Item name={[name, 'source']} label="来源说明" rules={[{ required: true, whitespace: true, message: '请填写数量来源' }]}><Input maxLength={500} disabled={busy} placeholder="如：产量记录编号及数量核对人" /></Form.Item>
           </Card>)}
-          <Button disabled={busy || fields.length >= 200} onClick={() => add({ unit: '件' })}>增加计件项目</Button>
+          <Button disabled={busy || quoteBusy || fields.length >= 200} onClick={() => add({ unit: '件' })}>增加计件项目</Button>
         </>}</Form.List>
         <Form.Item name="reason" label="本次提交说明" rules={[{ required: true, whitespace: true, message: '请填写提交或更正原因' }]}><Input.TextArea maxLength={500} disabled={busy} /></Form.Item>
       </Form>

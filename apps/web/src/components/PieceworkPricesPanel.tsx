@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, App, Button, DatePicker, Form, Input, Select, Space, Table } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
+import { ApiError } from '../api/client'
 import {
   PIECEWORK_DECIMAL, PIECEWORK_PRICE_MANAGE, PRICE_SCOPE_LABEL, pieceworkApi,
-  type PieceworkPriceRecord, type PieceworkPriceScope, type PriceDepartment,
+  pieceworkInputError, type PieceworkPriceRecord, type PieceworkPriceScope, type PriceDepartment,
 } from '../api/piecework'
 import { RoleButton, RoleModal, useRoleAccess } from './RoleAccess'
 import { ErrorState, PageHeader } from './States'
@@ -91,14 +92,16 @@ export default function PieceworkPricesPanel() {
             onClick={() => setDraft(row)}>更正单价</RoleButton> },
         ]} />}
     {draft !== undefined && options && <PriceEditor saved={draft} options={options} onClose={() => setDraft(undefined)}
+      onRefresh={() => { setDraft(undefined); setRevision(v => v+1) }}
       onSaved={() => { setDraft(undefined); setPage(1); setRevision(v => v+1) }} />}
   </Space>
 }
 
-function PriceEditor({ saved, options, onClose, onSaved }: {
+function PriceEditor({ saved, options, onClose, onRefresh, onSaved }: {
   saved: PieceworkPriceRecord | null
   options: { departments: PriceDepartment[]; staff: StaffOption[]; company: boolean }
   onClose: () => void
+  onRefresh: () => void
   onSaved: () => void
 }) {
   const [form] = Form.useForm<PriceFields>()
@@ -115,6 +118,10 @@ function PriceEditor({ saved, options, onClose, onSaved }: {
     try { formValues = await form.validateFields() } catch { return }
     if (!isCurrent() || !access.can(PIECEWORK_PRICE_MANAGE) || saving) return
     const { scope, project, unit, effective_period, department_id, employee_id, unit_price, reason } = formValues
+    if ((scope === 'department' && !department_id) || (scope === 'employee' && !employee_id) || (scope === 'company' && !options.company)) {
+      setError(pieceworkInputError('请先选定有权维护的计件单价范围。'))
+      return
+    }
     setSaving(true); setError(null)
     try {
       await pieceworkApi.savePrice({
@@ -134,7 +141,10 @@ function PriceEditor({ saved, options, onClose, onSaved }: {
   return <RoleModal open permission={PIECEWORK_PRICE_MANAGE} title={saved ? '更正计件单价' : '新增计件单价'}
     okText="保存单价" onOk={() => void save()} confirmLoading={saving}
     onCancel={onClose} closable={!saving} maskClosable={!saving} cancelButtonProps={{ disabled: saving }}>
-    {!!error && <ErrorState error={error} />}
+    {!!error && <Space direction="vertical" style={{ width: '100%', marginBottom: 12 }}>
+      <ErrorState error={error} />
+      {error instanceof ApiError && error.status === 409 && <Button onClick={onRefresh}>关闭并刷新单价</Button>}
+    </Space>}
     {saved && <Alert type="info" message="更正会追加本月单价记录。已经审核的历史明细保留当时所用的单价。" />}
     <Form form={form} layout="vertical" disabled={saving} initialValues={{
       ...saved, scope: saved?.scope ?? defaultScope, unit: saved?.unit ?? '件',
