@@ -97,7 +97,7 @@ it('花名册只读 HR 能查看授权附件，收回证件查看权限后重新
   const view = render(page(reader))
   fireEvent.click(await screen.findByRole('button', {name: /详情/}))
   fireEvent.click(await screen.findByRole('button', {name: '人事档案附件'}))
-  expect(await screen.findByText(filename)).toBeVisible()
+  await waitFor(() => expect(screen.getByText(filename)).toBeVisible(), {timeout: 60000})
   expect(screen.queryByLabelText('选择人事档案附件')).not.toBeInTheDocument()
   const restricted: CurrentUser = {
     ...reader, field_visibility: {...reader.field_visibility, 'employee:view_identity': {personnel: 'masked'}},

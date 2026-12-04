@@ -10,7 +10,8 @@ const doc = { id: '6b0699c9-0043-4e82-85fe-6d2bf1584074', filename: '本人可�
 it('员工从本人接口获取文件名和下载入口，页面没有上传选项', async () => {
   const get = vi.spyOn(api, 'get').mockResolvedValue({ items: [doc] })
   const download = vi.spyOn(api, 'download').mockResolvedValue({ blob: new Blob(['abc']), contentType: 'application/pdf', disposition: 'attachment' })
-  vi.stubGlobal('URL', { createObjectURL: () => 'blob:sample', revokeObjectURL: vi.fn() })
+  const revoke = vi.fn()
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:sample', revokeObjectURL: revoke })
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
   render(<PersonnelAttachments />)
   expect(get).not.toHaveBeenCalled()
@@ -21,6 +22,7 @@ it('员工从本人接口获取文件名和下载入口，页面没有上传选�
   fireEvent.click(screen.getByRole('button', { name: /下\s*载/ }))
   await waitFor(() => expect(click).toHaveBeenCalledOnce())
   expect(download).toHaveBeenCalledWith('/v1/my/personnel-attachments/' + doc.id + '/download')
+  await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:sample'))
 })
 
 it('HR 逐份确认可见范围，上传下一份时恢复私有', async () => {
