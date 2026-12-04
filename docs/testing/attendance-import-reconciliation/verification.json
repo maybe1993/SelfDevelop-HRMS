@@ -1,0 +1,51 @@
+{
+  "backend_r1": {
+    "actual_status": 404,
+    "development_failed": 1,
+    "development_passed": 90,
+    "exit_status": 1,
+    "expected_status": 200,
+    "failed_test": "tests/test_hs01_extension.py::test_precheck_does_not_distinguish_foreign_from_unknown",
+    "production_started": false,
+    "revision": "355661c843cfd9fa3a739113693b07267c9ad688",
+    "source_files": 731,
+    "source_manifest_sha256": "92fad30efe063c8c91fe0571a2d820ce70f8bfad131ae350c164b751c16440df",
+    "status": "TEST_FAILED",
+    "test_log_sha256": "a0b035d3d3e9c72f9cc8a9f1f273fb27e08af7965c5f05ec32ae5af2af11c0c0"
+  },
+  "backend_r2": {
+    "empty_database_upgrade_0093_to_0094_and_back_then_head": true,
+    "exit_status": 0,
+    "real_api_cases": [
+      "test_import_reconciliation_reports_three_differences_and_preserves_corrected_punch",
+      "test_reconciliation_rejects_out_of_scope_or_conflicting_external_rows"
+    ],
+    "revision": "1355e770bc1eca66762d9e205b9b28c1233d76d3",
+    "source_files": 731,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "87096117a59a1fa42bcb680ce6d1eea1ff07b00f4596309929917000b06fac90",
+    "status": "PASS",
+    "temporary_resources_cleaned": true,
+    "test_log_sha256": "6622e22d5e45b18421889857d840126ace99b24c7503fdfd6b0b1972d6a08f49",
+    "tests": {
+      "development": 91,
+      "production": 91
+    }
+  },
+  "web": {
+    "completed_files": {
+      "src/test/attendance-large-file.test.ts": 2,
+      "src/test/attendance.test.ts": 35,
+      "src/test/shift-import-permission.test.tsx": 28
+    },
+    "exit_status": 0,
+    "five_artifacts_equal": true,
+    "revision": "355661c843cfd9fa3a739113693b07267c9ad688",
+    "source_files": 306,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "063d395a9dc4297b7f96e03ada31d0b77524c2fe072c30325852460eb5d669b1",
+    "status": "PASS",
+    "test_log_sha256": "71488399250546c97d88b1f9f31f18a1446a22f8739fb0371075368e58ee9613",
+    "tests_passed": 65
+  }
+}
