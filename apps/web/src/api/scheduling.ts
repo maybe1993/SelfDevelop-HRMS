@@ -173,6 +173,8 @@ export interface RecordDetail {
     id: number
     punch_type: string
     time: string
+    local_timezone?: string
+    occurred_at?: string
     source_system: string
     manually_corrected: boolean
     remark: string | null

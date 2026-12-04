@@ -16,7 +16,7 @@ export interface CalendarInterval {
 
 export interface MyCalendarRecords {
   period: string
-  punches: { work_date: string; punch_minute: number; punch_type: string }[]
+  punches: { work_date: string; punch_minute: number; punch_type: string; local_timezone?: string; occurred_at?: string }[]
   leave: CalendarInterval[]
   overtime: CalendarInterval[]
 }

@@ -147,3 +147,11 @@ export function attendanceExceptionText(row: ExemptAttendanceResult): string {
   const keys = [...(row.exceptions?.split(',') ?? []), ...(row.is_absent ? ['absent'] : []), ...(row.is_missing_punch ? ['missing_punch'] : []), ...(row.late_minutes > 0 ? ['late'] : []), ...(row.early_leave_minutes > 0 ? ['early'] : [])]
   return parseExceptions([...new Set(keys)].join(',')).map(t => t.text).join('、') || '无异常'
 }
+
+export function punchTimeText(clock: string, zone?: string, instant?: string): string {
+  if (!zone || !instant) return clock
+  const date = new Date(instant)
+  if (!Number.isFinite(date.getTime())) return clock
+  const utc = date.toISOString().slice(0, 19).replace('T', ' ')
+  return `${clock}（${zone} 当地时间，世界标准时间 ${utc}）`
+}

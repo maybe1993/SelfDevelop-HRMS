@@ -36,3 +36,14 @@ it('读取打卡失败可重试，待更新的日报隐藏旧工时', async () =
   expect(screen.getByText('日报待更新')).toBeInTheDocument()
   expect(screen.queryByText('已计加班 1 小时')).not.toBeInTheDocument()
 })
+
+it('海外员工在同一排班日看到两次当地凌晨一点半', async () => {
+  const workDate = '2026-10-31'
+  const punch = {work_date:workDate, punch_minute:1530, punch_type:'punch_out', local_timezone:'America/New_York'}
+  vi.spyOn(portalApi,'attendanceCalendar').mockResolvedValue({period:'2026-10',leave:[],overtime:[],
+    punches:[{...punch,occurred_at:'2026-11-01T05:30:00Z'},{...punch,occurred_at:'2026-11-01T06:30:00Z'}]})
+  render(<MyAttendanceCalendar attendance={{...data,period:'2026-10'}} />)
+  const dayCell = within(screen.getByRole('cell',{name:workDate}))
+  expect(await dayCell.findByText(/次日 01:30.*05:30:00/)).toBeInTheDocument()
+  expect(dayCell.getByText(/次日 01:30.*06:30:00/)).toBeInTheDocument()
+})

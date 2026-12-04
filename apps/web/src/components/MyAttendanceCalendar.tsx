@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Spin } from 'antd'
 import { useEffect, useState } from 'react'
 import { portalApi, type CalendarInterval, type MyAttendanceSummary, type MyCalendarRecords } from '../api/portal'
-import { buildMonthGrid, formatDuration, formatMinute } from '../utils/attendance'
+import { buildMonthGrid, formatDuration, formatMinute, punchTimeText } from '../utils/attendance'
 import './MyAttendanceCalendar.css'
 
 function intervalsOn(day: string, records: CalendarInterval[]) {
@@ -52,7 +52,7 @@ export function MyAttendanceCalendar({ attendance }: { attendance: MyAttendanceS
           return <td key={cell.date} aria-label={cell.date}>
             <time dateTime={cell.date}>{cell.day} 日</time>
             <div>{schedule.get(cell.date) ?? '未排班'}</div>
-            {punches.map((p, i) => <div key={i}>{p.punch_type === 'punch_in' ? '上班卡' : p.punch_type === 'punch_out' ? '下班卡' : '打卡'} {formatMinute(p.punch_minute)}</div>)}
+            {punches.map((p, i) => <div key={i}>{p.punch_type === 'punch_in' ? '上班卡' : p.punch_type === 'punch_out' ? '下班卡' : '打卡'} {punchTimeText(formatMinute(p.punch_minute), p.local_timezone, p.occurred_at)}</div>)}
             {intervalsOn(cell.date, detail?.leave ?? []).map((t, i) => <div key={'leave'+i}>已批请假 {t}</div>)}
             {intervalsOn(cell.date, detail?.overtime ?? []).map((t, i) => <div key={'ot'+i}>已批加班 {t}</div>)}
             {day?.needs_recalculation ? <div>日报待更新</div> : day && <>

@@ -175,7 +175,8 @@ async def my_attendance_calendar(db: DbSession, principal: CurrentPrincipal,
 
     employee = await _require_employee(db, principal)
     start, end = _attendance_month(period)
-    punches = await db.execute(select(PunchRecord.work_date, PunchRecord.punch_type, PunchRecord.punch_minute)
+    punches = await db.execute(select(PunchRecord.work_date, PunchRecord.punch_type, PunchRecord.punch_minute,
+                                      PunchRecord.local_timezone, PunchRecord.occurred_at)
         .where(PunchRecord.employee_id == employee.id, PunchRecord.work_date.between(start, end),
                PunchRecord.effective()).order_by(PunchRecord.work_date, PunchRecord.punch_minute, PunchRecord.id))
 
@@ -185,7 +186,8 @@ async def my_attendance_calendar(db: DbSession, principal: CurrentPrincipal,
                    model.end_date >= start, *extra).order_by(model.start_date, model.start_minute, model.id))
         return [dict(row) for row in rows.mappings()]
 
-    return {'period': period, 'punches': [dict(row) for row in punches.mappings()],
+    return {'period': period, 'punches': [{key: value for key, value in row.items() if value is not None}
+                                         for row in punches.mappings()],
             'leave': await approved_intervals(LeaveRecord),
             'overtime': await approved_intervals(AttendanceSpecial, AttendanceSpecial.special_type == 'overtime')}
 

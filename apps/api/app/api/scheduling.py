@@ -1043,6 +1043,8 @@ async def daily_record_detail(
             "time": (_fmt_relative_minute(p.punch_minute) if p.source_system == "makeup_approval" or p.punch_minute >= 1440
                      or r.day_ownership_basis or r.overtime_basis and r.overtime_basis.get("ownership")
                      else _fmt_minute(p.punch_minute)),
+            **({"local_timezone": p.local_timezone, "occurred_at": p.occurred_at}
+               if p.occurred_at is not None else {}),
             "source_system": p.source_system,
             "manually_corrected": p.manually_corrected,
             "remark": p.remark,

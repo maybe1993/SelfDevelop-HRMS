@@ -24,7 +24,7 @@ import {
 } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 import { VirtualizedTable } from '../components/VirtualizedTable'
-import { formatDuration, attendanceExceptionText } from '../utils/attendance'
+import { formatDuration, attendanceExceptionText, punchTimeText } from '../utils/attendance'
 
 function selectionClock(minute: number) {
   return `${minute >= 1440 ? '次日 ' : ''}${String(Math.floor((minute % 1440) / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
@@ -460,7 +460,7 @@ export default function AttendanceRecordsPage() {
               dataSource={detail.punches}
               columns={[
                 { title: '类型', dataIndex: 'punch_type', width: 70 },
-                { title: '时间', dataIndex: 'time', width: 90 },
+                { title: '打卡时间', dataIndex: 'time', render: (clock, punch) => punchTimeText(clock, punch.local_timezone, punch.occurred_at) },
                 { title: '来源', dataIndex: 'source_system', width: 100,
                   render: (v: string) => punchSourceLabel(v) },
                 { title: '备注', dataIndex: 'remark',
