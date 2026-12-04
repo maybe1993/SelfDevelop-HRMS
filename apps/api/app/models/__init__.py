@@ -116,5 +116,5 @@ from .comprehensive_hours import ComprehensiveHoursSettlement
 from .attendance_period_review import AttendancePeriodDecision, AttendancePeriodResponse, AttendancePeriodReview, AttendancePeriodRevision
 
 from .password_policy import PasswordPolicy
-
 from .group_timezone_history import AttendanceGroupTimezoneHistory
+from .punch_source_time import PunchSourceTimeVersion

@@ -19,6 +19,7 @@ from app.core.security import is_same_origin
 from app.services.personnel_effect_clock import personnel_lifespan
 from app.api.attendance import router as attendance_router
 from app.api.punch_files import router as punch_file_router
+from app.api.punch_source_time import router as punch_source_time_router
 from app.api.attendance_settings import router as attendance_settings_router
 from app.api.group_timezone_history import router as group_timezone_history_router
 from app.api.attendance_schedule import router as attendance_schedule_router
@@ -247,6 +248,7 @@ app.include_router(auth_router)
 app.include_router(org_router)
 app.include_router(attendance_router)
 app.include_router(punch_file_router)
+app.include_router(punch_source_time_router)
 from app.api.rule_versions import router as rule_versions_router
 app.include_router(rule_versions_router)
 from app.api.public_outing_versions import router as public_outing_versions_router
