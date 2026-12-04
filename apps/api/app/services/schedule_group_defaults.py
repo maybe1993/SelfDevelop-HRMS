@@ -28,13 +28,13 @@ def _configured_ids(value):
     return set(ids)
 
 
-def _group_scope(group):
+def group_scope(group):
     if group.scope_type not in _SCOPE or group.scope_relation not in ('or', 'and'):
         raise ValueError('排班分组适用范围无法核对，请先检查分组设置')
     return _configured_ids(group.scope_values), _configured_ids(group.position_ids)
 
 
-def _rank(group, person, scope):
+def group_rank(group, person, scope):
     values, positions = scope
     if not values:
         return 0
@@ -47,7 +47,7 @@ def _rank(group, person, scope):
 
 
 def _default(person, groups, visible_ids, shifts):
-    matched = [(rank, group) for group, scope in groups if (rank := _rank(group, person, scope))]
+    matched = [(rank, group) for group, scope in groups if (rank := group_rank(group, person, scope))]
     if not matched:
         return None, None, '请在排班分组中明确设置这名员工的适用范围'
     priority = max(rank for rank, _ in matched)
@@ -77,7 +77,7 @@ async def preview(db, principal, ids, start, end):
         raise ValueError('有员工不存在或已无法核对，请重新选择人员')
     all_groups = (await db.scalars(select(AttendanceGroup).where(AttendanceGroup.status == 'active')
                   .execution_options(populate_existing=True))).all()
-    groups = [(group, _group_scope(group)) for group in all_groups]
+    groups = [(group, group_scope(group)) for group in all_groups]
     visible_ids = {row.id for row in await visible_settings(db, principal, all_groups)}
     shift_ids = {group.default_shift_id for group in all_groups if group.default_shift_id is not None}
     shifts = {row.id: row for row in (await db.scalars(select(AttendanceShift).where(AttendanceShift.id.in_(shift_ids)))).all()}

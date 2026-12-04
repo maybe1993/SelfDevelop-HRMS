@@ -20,6 +20,7 @@ from app.services.personnel_effect_clock import personnel_lifespan
 from app.api.attendance import router as attendance_router
 from app.api.punch_files import router as punch_file_router
 from app.api.attendance_settings import router as attendance_settings_router
+from app.api.group_timezone_history import router as group_timezone_history_router
 from app.api.attendance_schedule import router as attendance_schedule_router
 from app.api.scheduling import router as scheduling_router
 from app.api.auth import ApiError, router as auth_router
@@ -252,6 +253,7 @@ from app.api.public_outing_versions import router as public_outing_versions_rout
 app.include_router(public_outing_versions_router)
 app.include_router(attendance_schedule_router)
 app.include_router(attendance_settings_router)
+app.include_router(group_timezone_history_router)
 app.include_router(scheduling_router)
 app.include_router(hr_router)
 app.include_router(contract_reminders_router)

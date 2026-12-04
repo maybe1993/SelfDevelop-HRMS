@@ -30,7 +30,10 @@ def active_in(employee_id, first, last):
     ).order_by(EmployeeSecondment.start_date, EmployeeSecondment.id)
 
 
-async def ensure_payroll_open(db, employee_id, first, last):
+async def ensure_payroll_open(
+    db, employee_id, first, last, *,
+    conflict=needs_review, overlap_message='借调日期涉及已锁定工资，请由薪资专员核对原记录。',
+):
     details = await db.scalars(select(PayrollDetail).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id).where(
         PayrollDetail.employee_id == employee_id,
         or_(PayrollDetail.status.in_(('locked', 'adjusted')), PayrollTask.status == 'locked')))
@@ -38,9 +41,9 @@ async def ensure_payroll_open(db, employee_id, first, last):
         try:
             window = saved_window(detail.period, detail.attendance_period_basis)
         except ValueError:
-            raise needs_review('原工资的考勤期间无法核对，请由薪资专员确认已锁定资料。') from None
+            raise conflict('原工资的考勤期间无法核对，请由薪资专员确认已锁定资料。') from None
         if window.start <= last and window.end >= first:
-            raise needs_review('借调日期涉及已锁定工资，请由薪资专员核对原记录。')
+            raise conflict(overlap_message)
 
 
 async def has_split_payroll(db, detail):
