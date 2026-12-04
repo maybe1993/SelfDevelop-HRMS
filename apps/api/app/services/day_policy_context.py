@@ -23,6 +23,11 @@ async def load(db,ids,start,end,ot_states):
      .outerjoin(AttendanceImportBatch, PunchRecord.import_batch_id == AttendanceImportBatch.id).where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date>=a,PunchRecord.work_date<=b,
      PunchRecord.effective()).execution_options(populate_existing=True))).all()
  groups=build_punches_by_employee([from_record(p, device) for p, device in punches])
+ from app.services.daily_time_intervals import history_records, history_token, punch_time_token
+ histories=await history_records(db,ids,a,b)
+ raw_groups={}
+ for card,_ in punches:
+  raw_groups.setdefault((card.employee_id,card.work_date),[]).append(card)
  holidays={r.holiday_date:r.kind for r in (await db.execute(select(HolidayCalendar).where(HolidayCalendar.holiday_date>=a,HolidayCalendar.holiday_date<=b))).scalars()}
  approval=await approved_load(db,ids,a,b,expanded=True)
  from app.services.overtime_execution import matches, uses_approval
@@ -48,7 +53,7 @@ async def load(db,ids,start,end,ot_states):
      chosen=selection(emp,date.fromisoformat(tails[0]['start_date']));tail_only=bool(chosen)
    if not chosen:day+=timedelta(days=1);continue
    await day_policies.references(db,chosen[0].snapshot)
-   row,event=chosen;errors=[];neighbor=[];normalized={};used_punches={}
+   row,event=chosen;errors=[];neighbor=[];normalized={};used_punches={};timed={}
    for delta in (-1,0,1):
     d=day+timedelta(days=delta);shift=mapping.get((emp.id,d));cards=groups.get((emp.id,d),[]);used_punches[delta]=cards
     raw=None
@@ -57,6 +62,14 @@ async def load(db,ids,start,end,ot_states):
      raw=shift_inputs(shift)
     neighbor.append([str(d),raw,holidays.get(d),sorted([[p.punch_type,p.punch_minute,p.external_id] for p in cards])])
     if conflicting_sides(cards):neighbor[-1].append(sorted([p.record_id,p.source_system,p.authenticated_device] for p in cards))
+    if (emp.id,day) in histories:
+     history=histories.get((emp.id,d));raw_cards=raw_groups.get((emp.id,d),[])
+     timed[delta]=(history,raw_cards)
+     evidence=[]
+     for card in sorted(raw_cards,key=lambda p:p.id):
+      proof=punch_time_token(card)
+      evidence.append([card.id,[value.isoformat() if hasattr(value,'isoformat') else value for value in proof] if proof else None])
+     neighbor[-1].append([history_token(history) if history else None,evidence])
     try:
      if shift is None or shift.status!='active':raise ValueError('缺少相邻日期的有效排班；休息日也要明确排休息班')
      normalized[delta]=actual_shift(emp.id,d)
@@ -74,7 +87,7 @@ async def load(db,ids,start,end,ot_states):
     records.append(dict(r,tail=False))
    if event.action=='stopped':errors.insert(0,'该日归属方案已暂停，不能自动改用低优先级或旧方案')
    token={'policy_id':row.plan_id,'version_id':row.id,'version':row.version,'digest':row.digest,'event_id':event.id,'action':event.action,'tail_only':tail_only,'neighbor_digest':digest(neighbor),'sources':records,'errors':errors+source_errors}
-   result[(emp.id,day)]={'token':token,'shifts':normalized,'punches':used_punches,'records':records,'errors':errors+source_errors,'name':row.snapshot['name']}
+   result[(emp.id,day)]={'token':token,'shifts':normalized,'punches':used_punches,'records':records,'errors':errors+source_errors,'name':row.snapshot['name'],'time_neighbors':timed}
    day+=timedelta(days=1)
  return result
 

@@ -92,6 +92,11 @@ def matches(row,eid,day):
     return row.effective_from<=day<=row.effective_to and eid in scope(row.snapshot)[1]
 
 
+def approved_source(approved_inputs, ownership, employee_id, day):
+    return ((ownership or {}).get((employee_id, day)) or (approved_inputs or {}).get((employee_id, day))
+            or {'records': [], 'errors': []})
+
+
 async def blockers(db,ids,start,end):
     result={}
     for model in (LeaveRecord,AttendanceSpecial):
@@ -143,13 +148,21 @@ def apply(result,rows,shift,current,blocked,eid,day,approved_inputs=None,ownersh
     if event.action=='stopped':raise ValueError('该日加班版本已暂停，请先核对处理；不能自动改用旧规则')
     mode = row.snapshot['judge_mode']
     if time_context is not None:
-        if mode != 'punch_only':
-            raise ValueError('当前采用审批计时，尚无可核对的时区审批区间，请先由考勤管理员核对。')
-        if blocked.get((eid, day)):
-            raise ValueError('当天有已批准请假或专项记录，时区加班请先由考勤管理员核对。')
-        from app.services.overtime_timezone import punch_only
+        from app.services.overtime_timezone import approved_overtime, punch_only
         settings = row.snapshot
-        timed = punch_only(day, rows, shift, scene, time_context)
+        if mode == 'punch_only':
+            if blocked.get((eid, day)):
+                raise ValueError('当天有已批准请假或专项记录，时区加班请先由考勤管理员核对。')
+            timed = punch_only(day, rows, shift, scene, time_context)
+        else:
+            if settings['max_minutes_per_week'] or settings['max_minutes_per_month']:
+                raise ValueError('此审批加班已有周或月上限，须先核对时区统计依据，本次保留原日报。')
+            source = approved_source(approved_inputs, ownership, eid, day)
+            trusted = {record['record_id'] for record in source['records'] if record['status'] == 'approved'}
+            if any(item[0] != 'attendance_special' or item[1] not in trusted for item in blocked.get((eid, day), [])):
+                raise ValueError('当天另有已批准请假或专项记录，时区加班请先由考勤管理员核对。')
+            timed = approved_overtime(mode, day, rows, shift, scene, time_context, source,
+                                      (ownership or {}).get((eid, day)))
         final = effective_minutes(timed['raw_minutes'], settings)
         setattr(result, scene + '_ot_minutes', final)
         return dict(timed, version_id=row.id, version=row.version, name=settings['name'], digest=row.digest,

@@ -8,6 +8,7 @@ from app.models.attendance import AttendanceSpecial,PunchRecord
 from app.models.approval import FlowInstance
 from app.models.system import User
 from app.services import overtime_cap_rules as rules,overtime_execution,attendance_freshness,overtime_duration
+from app.services import overtime_timezone
 from app.services.overtime_intervals import subtract
 from app.services.schedule_overtime_rest import trusted,attributed_day
 from app.services.request_contract import RESERVED,normalize_detail,payload_hash
@@ -185,6 +186,8 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
                         if basis.get('policy') in overtime_duration.POLICIES.values():
                             normalized = duration_basis_intervals(basis, pairs[0][0].snapshot, day, approved_refs.get(str(day), {}))
                         else:
+                            if basis.get('policy') in (overtime_timezone.POLICY, overtime_timezone.APPROVAL_POLICY):
+                                raise ValueError('实际加班按时区和 UTC 记录，周月上限的计时范围须由考勤管理员核对。')
                             if basis.get('policy') not in ('approved-crossday-v1','approved-interval-v1',overtime_execution.POLICY):raise ValueError('实际加班的计算方式无法核对')
                             value=basis.get('accepted_intervals')
                             if value is None and raw==0 and type(raw) is int:value=[]
@@ -211,6 +214,9 @@ async def evaluate(db,employees,start,end,limit,*,exclude_instance_ids=(),candid
             try:
                 basis=row.overtime_basis
                 if not isinstance(basis,dict):continue
+                if basis.get('policy') == overtime_timezone.APPROVAL_POLICY and basis.get('cross_day'):
+                    issues.append('相邻日期含跨夜时区加班，请核对周月上限的计时范围。')
+                    continue
                 if basis.get('policy') in overtime_duration.POLICIES.values():
                     if not basis.get('ownership'):
                         continue

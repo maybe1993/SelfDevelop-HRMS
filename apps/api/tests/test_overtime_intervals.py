@@ -1,8 +1,9 @@
 """用户确认的当天审批交集：区间计算、可信来源、重算和工资引用。"""
-from datetime import date,timedelta
+from datetime import date,datetime,time,timedelta
 from types import SimpleNamespace as N
 from decimal import Decimal
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 import json,pytest,pytest_asyncio
 from sqlalchemy import select
 from app.services.overtime_intervals import calculate
@@ -13,9 +14,11 @@ from tests.test_overtime_execution import values,version,action,day
 from tests.test_attendance_freshness import basis
 from tests.test_hs01_scope import sample
 from tests.test_hs01_extension import expanded
-from app.models.attendance import OvertimeRule,PunchRecord,AttendanceSpecial,DailyAttendance,ShiftSchedule
+from app.models.attendance import AttendanceGroup,OvertimeRule,PunchRecord,AttendanceSpecial,DailyAttendance,ShiftSchedule
 from app.models.approval import FlowTemplate,FlowTemplateVersion,FlowNodeInstance,FlowInstance,OvertimeApprovalEffect
 from app.models.system import User
+from app.models.group_timezone_history import AttendanceGroupTimezoneHistory
+from app.models.punch_source_time import PunchSourceTimeVersion
 from tests.portal_cookie_fixtures import login_existing_portal_user
 from app.services.rule_versions import snapshot,digest
 
@@ -167,3 +170,112 @@ async def test_cancel_crossday_then_missing_punch_and_stop(approved):
  before=(d.input_signature,str(d.calculated_at))
  assert (await s.recalc()).status_code==404
  d=await day(s);assert (d.input_signature,str(d.calculated_at))==before
+
+
+async def add_new_york_time(s, effective_day):
+    actor = await s.db.scalar(select(User.id).where(User.employee_id == s.eid, User.username.like('interval-%')))
+    group = AttendanceGroup(name='合成纽约排班时区', timezone='America/New_York', scope_type='employee',
+                            scope_values=json.dumps([s.eid]))
+    policy = PunchSourceTimeVersion(source_system='isolated', time_mode='explicit_offset', created_by_user_id=actor)
+    s.db.add_all([group, policy])
+    await s.db.flush()
+    history = AttendanceGroupTimezoneHistory(employee_id=s.eid, group_id=group.id, group_name=group.name,
+        timezone=group.timezone, effective_date=effective_day, scope_snapshot={'scope_values':[s.eid]}, created_by=actor)
+    s.db.add(history)
+    await s.db.flush()
+    from app.services.punch_time import normalize_punch_time
+    for card in (await s.db.scalars(select(PunchRecord).where(PunchRecord.employee_id == s.eid,
+                                                       PunchRecord.work_date >= effective_day))).all():
+        wall = datetime.combine(card.work_date, time()) + timedelta(minutes=card.punch_minute)
+        raw = wall.replace(tzinfo=ZoneInfo(group.timezone)).isoformat()
+        proof = normalize_punch_time(work_date=card.work_date, source_time=raw, policy=policy, group_timezone=history)
+        for key, value in proof.record_fields().items():
+            setattr(card, key, value)
+    await s.db.commit()
+    return history.id
+
+
+APPROVAL_MODES = ('approval_only', 'approval_n_punch_min', 'approval_n_punch_intersection')
+APPROVAL_DAY = date(2026, 10, 20)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('approved','raw','effective'), [
+    ((APPROVAL_DAY, mode), raw, effective) for mode, raw, effective in zip(APPROVAL_MODES, (120,77,47), (120,60,30))
+], indirect=['approved'])
+async def test_overseas_approved_overtime_methods_keep_distinct_raw_and_rounded_minutes(approved, raw, effective):
+    s = approved
+    history_id = await add_new_york_time(s, APPROVAL_DAY)
+    pending = await s.create('18:30','20:30','2',approve=False)
+    assert (await s.recalc('2026-10-20','2026-10-20')).status_code == 200
+    assert (await day(s)).workday_ot_minutes == 0
+    node = await s.db.scalar(select(FlowNodeInstance).where(FlowNodeInstance.instance_id == pending,
+                                                             FlowNodeInstance.status == 'pending'))
+    response = await s.client.post(f'/api/v1/my/todo/{node.id}/act', json={'action':'approve'})
+    assert response.status_code == 200, response.text
+    response = await s.recalc('2026-10-20','2026-10-20')
+    assert response.status_code == 200, response.text
+    report = await day(s)
+    evidence = report.overtime_basis
+    assert report.actual_minutes == 480 and report.workday_ot_minutes == effective
+    assert evidence['raw_minutes'] == raw and evidence['group_timezone_history_id'] == history_id
+    assert evidence['approval_utc_intervals'] == [['2026-10-20T22:30:00+00:00','2026-10-21T00:30:00+00:00']]
+    assert [record['instance_id'] for record in evidence['source_records']] == [pending]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('approved', [(APPROVAL_DAY, mode) for mode in APPROVAL_MODES], indirect=True)
+async def test_overseas_overnight_overtime_uses_start_day_and_rejects_unproven_neighbor_cards(approved):
+    from tests.test_day_policies import night_cards, prepare
+
+    s = approved
+    assert (await s.recalc('2026-10-20','2026-10-21')).status_code == 200
+    before = await day(s)
+    before_values = (before.input_signature, before.overtime_basis, before.calculated_at)
+    await night_cards(s)
+    history_id = await add_new_york_time(s, APPROVAL_DAY - timedelta(days=1))
+    await s.create('22:00','02:00','4')
+    missing_plan = await s.recalc('2026-10-20','2026-10-21')
+    assert missing_plan.status_code == 404, missing_plan.text
+    current = await day(s)
+    assert (current.input_signature, current.overtime_basis, current.calculated_at) == before_values
+
+    ownership = await prepare(s)
+    response = await s.recalc('2026-10-20','2026-10-21')
+    assert response.status_code == 200, response.text
+    beginning = await day(s)
+    following = await s.db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id == s.eid,
+                                                                DailyAttendance.work_date == date(2026,10,21)))
+    evidence = beginning.overtime_basis
+    assert (beginning.workday_ot_minutes, following.workday_ot_minutes) == (240,0)
+    assert evidence['ownership']['version_id'] == ownership['id']
+    assert evidence['group_timezone_history_id'] == history_id
+    assert evidence['approval_utc_intervals'] == [['2026-10-21T02:00:00+00:00','2026-10-21T06:00:00+00:00']]
+    before_values = (beginning.input_signature, beginning.overtime_basis, beginning.calculated_at)
+    s.db.add(PunchRecord(employee_id=s.eid, work_date=date(2026,10,21), punch_minute=60,
+        punch_type='punch_in', source_system='isolated', external_id=uuid4().hex, content_hash='a'*64))
+    await s.db.commit()
+    blocked = await s.recalc('2026-10-20','2026-10-20')
+    assert blocked.status_code == 404 and '时间依据不完整' in blocked.text
+    current = await day(s)
+    assert (current.input_signature, current.overtime_basis, current.calculated_at) == before_values
+
+@pytest.mark.parametrize(('mode','minutes'), zip(APPROVAL_MODES, (240,60,60)))
+def test_overseas_approval_interval_and_actual_punches_across_fall_back(mode, minutes):
+    from datetime import timezone
+    from app.services.daily_time_intervals import DailyTimeContext
+    from app.services.overtime_timezone import approved_overtime
+
+    clock_day = date(2026, 11, 1)
+    rest = Shift('rest','休息班',(), 'rest')
+    rows = [PunchRow(clock_day,'punch_in',90,record_id=8), PunchRow(clock_day,'punch_out',90,record_id=9)]
+    zone = DailyTimeContext(1,'America/New_York',(), {
+        8:(datetime(2026,11,1,5,30,tzinfo=timezone.utc),4,-240),
+        9:(datetime(2026,11,1,6,30,tzinfo=timezone.utc),4,-300),
+    })
+    source = {'records':[dict(status='approved',start_minute=30,end_minute=210,record_id=1)], 'errors':[]}
+    proof = approved_overtime(mode,clock_day,rows,rest,'restday',zone,source,None)
+    assert proof['raw_minutes'] == minutes
+    source['records'][0]['start_minute'] = 90
+    with pytest.raises(ValueError, match='当地调整时钟时出现了两次'):
+        approved_overtime(mode,clock_day,rows,rest,'restday',zone,source,None)

@@ -314,15 +314,18 @@ async def test_timezone_punch_overtime_preserves_normal_attendance_and_adopts_da
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('mode', ['approval_only', 'approval_n_punch_min', 'approval_n_punch_intersection'])
-async def test_timezone_overtime_approval_modes_keep_previous_reports_until_time_is_verifiable(timezone_daily, mode):
+async def test_timezone_overtime_approval_modes_keep_previous_reports_when_approval_is_unverified(timezone_daily, mode):
     s = timezone_daily
     day = date(2026, 7, 15)
     await s.prepare(day, 'day', [('punch_in', '2026-07-15T09:00:00-04:00'),
                                  ('punch_out', '2026-07-15T19:00:00-04:00')])
     await s.enable_overtime(day, 'workday', mode=mode)
+    async with s.factory.begin() as db:
+        db.add(AttendanceSpecial(employee_id=s.ids[0], special_type='overtime', start_date=day, end_date=day,
+            start_minute=1080, end_minute=1200, status='approved', reason='缺少可信审批凭据的旧登记'))
     before = await state(s)
     response = await s.run(day)
-    assert response.status_code == 404 and '审批加班时区依据待考勤管理员核对' in response.text
+    assert response.status_code == 404 and '待核对' in response.text
     assert await state(s) == before
 
 

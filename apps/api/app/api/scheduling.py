@@ -587,7 +587,7 @@ async def recalculate(
                     a = (record.start_date-day).days*1440 + record.start_minute
                     b = (record.end_date-day).days*1440 + record.end_minute
                     if b <= a or any(a < y and b > x for x, y in work) or not work:
-                        time_specials.setdefault(key, []).append(model.__tablename__)
+                        time_specials.setdefault(key, []).append((record.special_type, record.id))
     computed = 0
     calculations = []
     for emp in employees:
@@ -637,14 +637,19 @@ async def recalculate(
                     rows, day, shift_obj, leave_map.get(emp.id, []), leave_minutes)
             except ValueError as exc:
                 raise NotFound(f"{emp.employee_no} {day} 选卡无法完成：{exc}。本次整批未重算") from None
-            time_blockers = list(time_specials.get((emp.id, day), []))
+            time_blockers = []
             if (emp.id, day) in time_contexts:
+                scene = {'work': 'workday', 'rest': 'restday', 'holiday': 'holiday'}.get(shift_obj.day_type)
+                timed_approval = any(overtime_execution.matches(row, emp.id, day)
+                    and row.snapshot['rule_type'] == scene and overtime_execution.uses_approval(row.snapshot['judge_mode'])
+                    for row, _ in execution_states)
+                source = overtime_execution.approved_source(approved_inputs, ownership, emp.id, day)
+                trusted = {record['record_id'] for record in source['records'] if record['status'] == 'approved'} if timed_approval else set()
+                time_blockers.extend(kind for kind, record_id in time_specials.get((emp.id, day), [])
+                                     if kind != 'overtime' or record_id not in trusted)
                 if any((emp.id, day) in entries for entries in
                        (outing_results, trip_results, exempt_results, public_results)):
                     time_blockers.append('coverage')
-                if any(overtime_execution.matches(row, emp.id, day) and overtime_execution.uses_approval(row.snapshot['judge_mode'])
-                       for row, _ in execution_states):
-                    raise NotFound(f'{emp.employee_no} {day} 的审批加班时区依据待考勤管理员核对。本次整批未重算。')
             try:
                 result = summarize_day(
                     work_date=day, rows=normal_rows, shift=shift_obj, rule=rule,
