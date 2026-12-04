@@ -1,6 +1,6 @@
 """在明确的排班归属日上解释来源时间，并保留实际时刻。"""
 from collections import defaultdict
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 import hashlib
 import json
@@ -32,9 +32,9 @@ class PunchTimeBasis:
     local_timezone: str
 
     def record_fields(self) -> dict:
-        fields = asdict(self)
-        del fields['punch_minute']
-        return fields
+        return dict(occurred_at=self.occurred_at, source_time_raw=self.source_time_raw,
+                    source_time_policy_id=self.source_time_policy_id, group_timezone_history_id=self.group_timezone_history_id,
+                    source_utc_offset_minutes=self.source_utc_offset_minutes, local_timezone=self.local_timezone)
 
 
 def normalize_punch_time(*, work_date: date, source_time: str, policy: PunchSourceTimeVersion,
@@ -85,10 +85,10 @@ def normalize_punch_time(*, work_date: date, source_time: str, policy: PunchSour
     )
 
 
-async def load_group_timezones(db, employee_ids, latest_date: date):
+async def load_group_timezones(db, employee_ids, latest_date: date | None):
     """批次内共用历史记录，避免按打卡行数重复查询。"""
     groups = defaultdict(list)
-    if employee_ids:
+    if employee_ids and latest_date is not None:
         model = AttendanceGroupTimezoneHistory
         rows = await db.scalars(select(model).where(model.employee_id.in_(employee_ids),
                                                     model.effective_date <= latest_date)

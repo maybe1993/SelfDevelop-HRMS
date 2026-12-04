@@ -4,6 +4,7 @@ from typing import Literal
 
 from sqlalchemy import select
 
+from app.api.auth import ApiError
 from app.core.config import get_settings
 from app.models.attendance import AttendanceImportBatch
 from app.models.punch_source_time import PunchSourceTimeVersion
@@ -20,6 +21,21 @@ def supported_name(source_system):
 
 def configured_source_names():
     return {BROWSER_SOURCE, *get_settings().ATTENDANCE_IMPORT_CLIENT_KEYS}
+
+
+async def device_source_names(db):
+    reported = await db.scalars(select(AttendanceImportBatch.source_system).where(
+        AttendanceImportBatch.authenticated_device.is_(True),
+    ).distinct())
+    return set(get_settings().ATTENDANCE_IMPORT_CLIENT_KEYS) | set(reported)
+
+
+async def require_browser_import_source(db, source_system):
+    device_batch = select(AttendanceImportBatch.id).where(
+        AttendanceImportBatch.source_system == source_system, AttendanceImportBatch.authenticated_device.is_(True),
+    ).limit(1)
+    if source_system in get_settings().ATTENDANCE_IMPORT_CLIENT_KEYS or await db.scalar(device_batch) is not None:
+        raise ApiError('IMPORT_SOURCE_RESERVED', '这个来源专供设备报送，请使用浏览器导入来源。', 403)
 
 
 def source_versions(source_system):

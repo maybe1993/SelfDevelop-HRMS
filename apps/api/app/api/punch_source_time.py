@@ -9,7 +9,8 @@ from app.models.punch_source_time import PunchSourceTimeVersion
 from app.services.attendance_freshness import lock_sources
 from app.services.employee_access import employee_access
 from app.services.punch_source_time import (
-    BROWSER_SOURCE, TimeMode, existing_source, latest_source_time, source_time_options, source_versions, supported_name,
+    BROWSER_SOURCE, TimeMode, device_source_names, existing_source, latest_source_time, source_time_options,
+    source_versions, supported_name,
 )
 
 
@@ -48,8 +49,10 @@ async def list_source_time_settings(db: DbSession, principal: CurrentPrincipal):
     access = await import_access(db, principal)
     options = (await source_time_options(db) if access.unrestricted
                else [(BROWSER_SOURCE, await latest_source_time(db, BROWSER_SOURCE))])
+    signed_sources = await device_source_names(db)
     return dict(items=[dict(source_system=source, current_version_id=row.id if row else None,
                            time_mode=row.time_mode if row else None,
+                           browser_import_allowed=source not in signed_sources,
                            updated_at=row.created_at.isoformat() if row else None) for source, row in options],
                 can_manage=access.unrestricted)
 

@@ -68,6 +68,8 @@ async def test_real_company_importer_registers_manual_source_and_reads_existing_
     assert original.status_code == 200 and original.json()['can_manage'] is True
     original_rows = {row['source_system']: row for row in original.json()['items']}
     assert original_rows[s.device]['time_mode'] is None and original_rows[s.device]['current_version_id'] is None
+    assert original_rows[s.device]['browser_import_allowed'] is False
+    assert original_rows['browser_csv']['browser_import_allowed'] is True
     assert 'browser_csv' in original_rows and s.manual not in original_rows
     assert 'test-key-id' not in original.text and 'synthetic-not-sent' not in original.text
     assert (await s.b.get(versions(s.manual))).status_code == 404
@@ -85,7 +87,7 @@ async def test_real_company_importer_registers_manual_source_and_reads_existing_
     assert await stored(s, s.manual) == [(second_row['id'], 'beijing', s.uid), (first_row['id'], 'employee_local', s.uid)]
     rows = {row['source_system']: row for row in (await s.b.get(ROOT)).json()['items']}
     assert rows[s.manual] == dict(source_system=s.manual, current_version_id=second_row['id'],
-                                 time_mode='beijing', updated_at=second_row['created_at'])
+                                 time_mode='beijing', browser_import_allowed=True, updated_at=second_row['created_at'])
     assert rows[s.device]['time_mode'] == 'explicit_offset'
 
 

@@ -24,7 +24,8 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from app.core.config import get_settings
 from app.core.login_access import current_login
 from app.api.auth import ApiError
-from app.services.punch_import import check_import_scope, persist_import
+from app.services.punch_import import check_import_scope, persist_import, prepare_batch_times
+from app.services.punch_source_time import require_browser_import_source
 from app.services.punch_reconciliation import MAX_ROWS, compare_report, local_report
 from app.services.external_import_auth import verify_external
 from app.services.employee_access import employee_access
@@ -37,7 +38,6 @@ from app.services.attendance_import import (
     ImportError,
     ImportResult,
     build_batch_no,
-    build_precheck_report,
     classify_existing,
     content_hash,
     parse_date,
@@ -88,6 +88,7 @@ DEFAULT_MAPPING = FieldMapping(
 # ---------- Schemas ----------
 class PrecheckRequest(BaseModel):
     records: list[dict] = Field(min_length=1, max_length=5000)
+    source_system: str = Field(default='browser_csv', min_length=1, max_length=32)
 
 
 class ImportRequest(BaseModel):
@@ -95,6 +96,7 @@ class ImportRequest(BaseModel):
     mapping_version: str = Field(default="v1", max_length=32)
     source_system: str = Field(default="external", max_length=32)
     records: list[dict] = Field(min_length=1, max_length=5000)
+    time_context_token: str | None = Field(default=None, pattern=r'^[0-9a-f]{64}$')
 
 
 class ReconciliationRequest(BaseModel):
@@ -121,6 +123,10 @@ class PrecheckOut(BaseModel):
     status: str
 
 
+class ImportPrecheckOut(PrecheckOut):
+    time_context_token: str
+
+
 class ImportOut(PrecheckOut):
     batch_no: str
 
@@ -142,10 +148,10 @@ async def _existing_hashes(db, source_system: str, external_ids: list[str]) -> d
 
 
 # ---------- HR 端点（浏览器导入向导） ----------
-@router.post("/attendance/import/precheck", response_model=PrecheckOut)
+@router.post("/attendance/import/precheck", response_model=ImportPrecheckOut)
 async def precheck_import(
     payload: PrecheckRequest, db: DbSession, principal: CurrentPrincipal
-) -> PrecheckOut:
+) -> ImportPrecheckOut:
     """预校验：只报告问题，不写库。
 
     对应导入向导第 3 步——让用户在真正导入前就看到会失败多少行。
@@ -153,12 +159,11 @@ async def precheck_import(
     if not principal.has_permission("attendance:import"):
         raise Forbidden("attendance:import")
 
+    await require_browser_import_source(db, payload.source_system)
     access = await employee_access(db, principal)
-    employees, _ = await check_import_scope(db, payload.records, "browser_csv", access)
-    report = build_precheck_report(
-        payload.records, DEFAULT_MAPPING, set(employees.keys())
-    )
-    return PrecheckOut(
+    employees, _ = await check_import_scope(db, payload.records, payload.source_system, access)
+    report, _, _, token = await prepare_batch_times(db, payload.records, DEFAULT_MAPPING, employees, payload.source_system)
+    return ImportPrecheckOut(
         total_rows=report.total_rows,
         success_rows=report.total_rows - report.failed_rows,
         duplicate_rows=0,
@@ -168,6 +173,7 @@ async def precheck_import(
         },
         errors=[ErrorItem(**e.to_dict()) for e in report.errors],
         status=report.status,
+        time_context_token=token,
     )
 
 
@@ -180,7 +186,7 @@ async def import_punches(
         raise Forbidden("attendance:import")
 
     if payload.source_system in get_settings().ATTENDANCE_IMPORT_CLIENT_KEYS:
-        raise ApiError('IMPORT_SOURCE_RESERVED','这个来源专供设备报送，请使用浏览器导入来源',403)
+        raise ApiError('IMPORT_SOURCE_RESERVED', '这个来源专供设备报送，请使用浏览器导入来源。', 403)
     access = await employee_access(db, principal)
 
     async def before_commit(employee_ids):
