@@ -9,7 +9,6 @@ const policyPath = '/v1/rbac/password-policy'
 type PolicyFields = Omit<PasswordPolicy, 'version'>
 
 export default function PasswordPolicyTab() {
-  const [form] = Form.useForm<PolicyFields>()
   const [policy, setPolicy] = useState<PasswordPolicy | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -59,7 +58,7 @@ export default function PasswordPolicyTab() {
 
   return (
     <div style={{ maxWidth: 600 }}>
-      <Form<PolicyFields> key={policy.version} form={form} initialValues={policy} layout="vertical"
+      <Form<PolicyFields> key={policy.version} initialValues={policy} layout="vertical"
         disabled={saving} onFinish={save} preserve={false}>
         <Form.Item label="启用公司密码规则" name="enabled" valuePropName="checked"
           extra="启用后，规则适用于新建、批量生成、重置和修改密码。已有账号可用原密码登录。">

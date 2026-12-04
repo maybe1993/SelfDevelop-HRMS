@@ -73,8 +73,12 @@ it('旧版本保存被拒后要求重新读取，重新读取显示生效值', a
   fireEvent.click(submit)
   expect(put).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole('button', { name: '重新读取规则' }))
-  expect(await screen.findByRole('switch', { name: '启用公司密码规则' })).toBeChecked()
-  expect(screen.getByRole('button', { name: '保存密码规则' })).toBeEnabled()
+  await waitFor(() => {
+    expect(screen.getByRole('switch', { name: '启用公司密码规则' })).toBeChecked()
+    expect(screen.getByRole('spinbutton', { name: '密码最少位数' })).toHaveValue('14')
+    expect(screen.getByRole('spinbutton', { name: '最少字符类别数' })).toHaveValue('4')
+    expect(screen.getByRole('button', { name: '保存密码规则' })).toBeEnabled()
+  })
 })
 
 it('未授予账号管理权限时不显示规则表单，也不读取管理设置', () => {
