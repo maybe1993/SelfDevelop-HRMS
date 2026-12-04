@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "GROUP_TIMEZONE_SELECTION",
+  "candidate": "webpay-2c7c0272-web-r1",
+  "completed_files": {
+    "src/test/group-timezone-select.test.tsx": 2
+  },
+  "total_tests": 2,
+  "builder_image": "sha256:ac9450ba73b4f63741971e7e73d3d475dc5d6a6a9b7ce0c77756f91f08b77d2c",
+  "runtime_image": "sha256:275d14c3d83f793d6c313114fcfc7b95137bd8a6113f83ce584605a4a649cc8a",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-DGmzH56J.js": "c6629a378cd0b6fb76a9f291a4b23488cfd1e35cec177e328b1dbc1f917b5509",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "52af1d5cab0e3b03db49b90add6a68f1855ba341fccbff2a1626b21bf572ddaf"
+  },
+  "source_files": 334,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

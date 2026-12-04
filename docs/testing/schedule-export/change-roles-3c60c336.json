@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SCHEDULE_CHANGE_ROLE_SCOPE",
+  "candidate": "webpay-3c60c336-api-r1",
+  "image": "sha256:306a91126b9c7d567b8af2ea1b36c815d2f27dab6a176257778243c730287626",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    15,
+    15
+  ],
+  "files": [
+    "test_secondments.py",
+    "test_schedule_change_approval.py"
+  ],
+  "empty_database_upgrade_0099_to_0100_and_back_then_head": true,
+  "source_files": 1078,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "3c60c33672f223d4ff0c6a8074b5fba5e3c38fca",
+  "log_sha256": "9860d9421c126f24787b55a10e5df07a8a242241cff8382b82e2fb13ea0c0d66"
+}
