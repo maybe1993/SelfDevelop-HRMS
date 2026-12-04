@@ -118,7 +118,9 @@ async def test_department_account_manager_can_create_and_replace_without_export(
     assert readback.status_code == 200 and readback.json()['account'] == changed_version
     assert replacement not in readback.text
     async with s.factory() as db:
-        accounts_for_employee = (await db.scalars(select(PayrollBankAccount).where(
+        accounts_for_employee = (await db.execute(select(
+            PayrollBankAccount.id, PayrollBankAccount.created_by, PayrollBankAccount.encrypted_number,
+        ).where(
             PayrollBankAccount.employee_id == employee).order_by(PayrollBankAccount.id))).all()
         assert [row.id for row in accounts_for_employee] == [first_version['version_id'], changed_version['version_id']]
         assert all(row.created_by == s.uid for row in accounts_for_employee)
@@ -196,7 +198,9 @@ async def test_department_account_manager_cannot_replace_existing_account_outsid
     readback = await independent.get(path(employee))
     assert readback.status_code == 200 and readback.json()['account'] == account
     async with s.factory() as db:
-        rows = (await db.scalars(select(PayrollBankAccount).where(PayrollBankAccount.employee_id == employee))).all()
+        rows = (await db.execute(select(
+            PayrollBankAccount.id, PayrollBankAccount.created_by, PayrollBankAccount.encrypted_number,
+        ).where(PayrollBankAccount.employee_id == employee))).all()
         assert len(rows) == 1 and rows[0].id == account['version_id']
         assert rows[0].encrypted_number == before and rows[0].created_by == s.aid
         assert await db.scalar(select(func.count()).select_from(PayrollBankExport)
