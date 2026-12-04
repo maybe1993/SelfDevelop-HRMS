@@ -45,3 +45,23 @@ class PieceworkReview(Base):
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     version_digest: Mapped[str] = mapped_column(String(64), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class PieceworkPrice(Base):
+    __tablename__ = 'payroll_piecework_price'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project: Mapped[str] = mapped_column(String(100))
+    unit: Mapped[str] = mapped_column(String(20))
+    effective_period: Mapped[str] = mapped_column(String(7))
+    employee_id: Mapped[int | None] = mapped_column(ForeignKey('employee.id', ondelete='RESTRICT'))
+    department_id: Mapped[int | None] = mapped_column(ForeignKey('department.id', ondelete='RESTRICT'))
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(18, 4))
+    created_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'))
+    reason: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def scope(self):
+        if self.employee_id is not None:
+            return 'employee'
+        return 'department' if self.department_id is not None else 'company'

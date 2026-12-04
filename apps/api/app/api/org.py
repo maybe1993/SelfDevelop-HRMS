@@ -375,7 +375,7 @@ async def staff_options(purpose: str, db: DbSession, principal: CurrentPrincipal
     if purpose == "attendance":
         allowed = ["attendance:read", "attendance:write", "attendance:overtime_rule_manage", "leave:read", "leave:write"]
     if purpose == "piecework":
-        allowed = ["payroll:piecework_read", "payroll:piecework_write", "payroll:piecework_review"]
+        allowed = ["payroll:piecework_read", "payroll:piecework_write", "payroll:piecework_review", "payroll:piecework_price_manage"]
     if not any(principal.has_permission(code) for code in allowed):
         raise Forbidden(permission)
     access = await employee_access(db, principal)

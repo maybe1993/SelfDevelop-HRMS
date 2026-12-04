@@ -31,12 +31,16 @@ def decimal4(value, label):
     return n
 
 
+PRICE_FIELDS = {'department_id', 'price_id', 'price_scope', 'price_period'}
+
+
 def checked_lines(rows):
     if not isinstance(rows, list) or not 1 <= len(rows) <= 200:
         raise PieceworkError('每位员工请填写1至200条计件明细；没有产量时明确填写0')
     result, seen, total = [], set(), Decimal(0)
     for row in rows:
-        if not isinstance(row, dict) or set(row) != {'project', 'quantity', 'unit', 'unit_price', 'source'}:
+        base = {'project', 'quantity', 'unit', 'unit_price', 'source'}
+        if not isinstance(row, dict) or set(row) not in (base, base | PRICE_FIELDS):
             raise PieceworkError('每条明细都需填写项目、数量、单位、单价和来源说明')
         quantity = decimal4(row['quantity'], '计件数量')
         price = decimal4(row['unit_price'], '计件单价')
@@ -46,6 +50,13 @@ def checked_lines(rows):
         item = dict(project=clean_text(row['project'], '计件项目', 100), quantity=format(quantity, '.4f'),
                     unit=clean_text(row['unit'], '计量单位', 20), unit_price=format(price, '.4f'),
                     source=clean_text(row['source'], '来源说明', 500), amount=format(amount, '.2f'))
+        if 'price_id' in row:
+            if (type(row['price_id']) is not int or row['price_id'] <= 0 or
+                    type(row['department_id']) is not int or row['department_id'] <= 0 or
+                    row['price_scope'] not in ('company', 'department', 'employee')):
+                raise PieceworkError('这条明细的单价依据不完整，请重新核对。')
+            checked_period(row['price_period'])
+            item.update({key: row[key] for key in PRICE_FIELDS})
         marker = digest(item)
         if marker in seen:
             raise PieceworkError('出现完全相同的计件明细，请先核对是否重复录入')
@@ -80,7 +91,7 @@ def version_payload(row):
 
 def check_version(row):
     try:
-        original = [{k:line[k] for k in ('project', 'quantity', 'unit', 'unit_price', 'source')} for line in row.lines]
+        original = [{k: v for k, v in line.items() if k != 'amount'} for line in row.lines]
         lines, amount = checked_lines(original)
         if (lines != row.lines or amount != row.amount or row.source_type not in ('manual', 'import')
                 or clean_text(row.reason, '提交说明', 500) != row.reason

@@ -13,9 +13,10 @@ from app.core.login_access import current_login
 from app.services.attendance_freshness import lock_sources, lock_employees
 from app.services.employee_access import employee_access
 from app.services.piecework import (
-    PieceworkError, checked_lines, checked_period, check_employment, clean_text,
+    PieceworkError, checked_period, check_employment, clean_text,
     check_version, check_review, latest_version, require_editable, review_of, version_payload,
 )
+from app.services.piecework_prices import can_read_version, priced_lines, same_submission
 from app.services.rule_versions import digest
 from app.services.field_visibility import piecework_management_view, require_visible
 
@@ -109,8 +110,11 @@ async def sheets(db: DbSession, principal: CurrentPrincipal,
             if version is None:
                 raise PieceworkError('计件资料不完整，请联系HR核对原提交记录')
             review = await review_of(db, version.id)
+            view = version_view(version, review)
+            if not can_read_version(access, employee.id, version):
+                view.update(amount='***', reason='***', review=None, amounts_hidden=True)
             items.append(dict(employee_id=sheet.employee_id, employee_no=employee.employee_no,
-                employee_name=employee.name, period=sheet.period, **version_view(version, review)))
+                employee_name=employee.name, period=sheet.period, **view))
         return piecework_management_view(dict(total=total, items=items), principal)
 
 
@@ -127,7 +131,7 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
             raise PieceworkError('同一批中每位员工只能出现一次，请先合并该员工的项目明细')
         if sum(len(e.lines) for e in payload.entries) > 2000:
             raise PieceworkError('单批明细最多2000条，请分批录入')
-        values = {e.employee_id: checked_lines(e.lines) for e in payload.entries}
+        entries = {e.employee_id: e for e in payload.entries}
         await lock_sources(db)
         access = await employee_access(db, principal)
         await access.require_ids(db, ids)
@@ -139,6 +143,7 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
             raise PieceworkError(str(exc)) from None
         for employee in employees:
             check_employment(employee, payload.period, window=windows[employee.id])
+        by_employee = {employee.id: employee for employee in employees}
         prefix = str(payload.request_id) + ':'
         previous = (await db.scalars(select(PieceworkVersion).where(PieceworkVersion.request_key.startswith(prefix)))).all()
         if previous:
@@ -148,12 +153,14 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
             for v in previous:
                 check_version(v)
                 sheet = await db.get(PieceworkSheet, v.sheet_id)
-                if sheet is None or sheet.employee_id not in values or v.request_key != prefix+str(sheet.employee_id):
+                if sheet is None or sheet.employee_id not in entries or v.request_key != prefix+str(sheet.employee_id):
                     raise PieceworkError('原提交记录无法完整核对，请联系HR检查')
-                lines, amount = values[sheet.employee_id]
-                if (v.created_by != principal.user_id or sheet.period != payload.period or v.lines != lines
-                        or v.amount != amount or v.reason != reason or v.source_type != payload.source_type
-                        or v.previous_version_id != next(e.expected_version_id for e in payload.entries if e.employee_id == sheet.employee_id)):
+                if not can_read_version(access, sheet.employee_id, v):
+                    raise NotFound('计件资料不存在或无权访问')
+                entry = entries[sheet.employee_id]
+                if (v.created_by != principal.user_id or sheet.period != payload.period or not same_submission(entry.lines, v.lines)
+                        or v.reason != reason or v.source_type != payload.source_type
+                        or v.previous_version_id != entry.expected_version_id):
                     raise PieceworkError('本次提交编号已使用，不能用来保存不同的资料，请重新打开表单')
             await _recheck_piecework_write(request, db, principal, ids, WRITE)
             return dict(unchanged=True, version_ids=[v.id for v in previous], message='这批资料已提交，本次没有重复录入。')
@@ -169,7 +176,8 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
             latest = await latest_version(db, sheet.id)
             if entry.expected_version_id != (latest.id if latest else None):
                 raise PieceworkError('这位员工本月的计件资料已有变化，请重新读取最新提交后再更正；本批未保存')
-            lines, amount = values[entry.employee_id]
+            lines, amount = await priced_lines(db, by_employee[entry.employee_id], payload.period,
+                                               windows[entry.employee_id], entry.lines, access)
             row = PieceworkVersion(sheet_id=sheet.id, version=latest.version+1 if latest else 1,
                 previous_version_id=latest.id if latest else None,
                 request_key=prefix+str(entry.employee_id), created_by=principal.user_id,
@@ -189,8 +197,11 @@ async def version_detail(version_id: int, db: DbSession, principal: CurrentPrinc
         row = await db.get(PieceworkVersion, version_id)
         if row is None:
             raise NotFound('计件资料不存在或无权访问')
-        sheet = await (await employee_access(db, principal)).record(db, PieceworkSheet, row.sheet_id, '计件资料不存在或无权访问')
+        access = await employee_access(db, principal)
+        sheet = await access.record(db, PieceworkSheet, row.sheet_id, '计件资料不存在或无权访问')
         latest = await latest_version(db, sheet.id)
+        if not can_read_version(access, sheet.employee_id, row):
+            raise NotFound('计件资料不存在或无权访问')
         employee = await db.get(Employee, sheet.employee_id)
         return piecework_management_view(dict(employee_id=employee.id, employee_name=employee.name, employee_no=employee.employee_no,
                     period=sheet.period, **version_view(row, await review_of(db, row.id), lines=True, latest=row.id == latest.id)), principal)
@@ -201,11 +212,14 @@ async def versions(sheet_id: int, db: DbSession, principal: CurrentPrincipal,
                    page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100)):
     require_read(principal)
     with checked():
-        sheet = await (await employee_access(db, principal)).record(db, PieceworkSheet, sheet_id, '计件资料不存在或无权访问')
+        access = await employee_access(db, principal)
+        sheet = await access.record(db, PieceworkSheet, sheet_id, '计件资料不存在或无权访问')
         latest = await latest_version(db, sheet.id)
         total = await db.scalar(select(func.count(PieceworkVersion.id)).where(PieceworkVersion.sheet_id == sheet.id))
         rows = (await db.scalars(select(PieceworkVersion).where(PieceworkVersion.sheet_id == sheet.id)
             .order_by(PieceworkVersion.version.desc()).offset((page-1)*page_size).limit(page_size))).all()
+        if any(not can_read_version(access, sheet.employee_id, v) for v in rows):
+            raise NotFound('计件资料不存在或无权访问')
         return piecework_management_view(dict(total=total, items=[version_view(v, await review_of(db, v.id), latest=v.id == latest.id) for v in rows]), principal)
 
 
@@ -224,6 +238,8 @@ async def review_version(version_id: int, payload: ReviewCreate, request: Reques
                                                                   '计件资料不存在或无权访问')
         await lock_employees(db, [sheet.employee_id])
         check_version(version)
+        if not can_read_version(await employee_access(db, principal), sheet.employee_id, version):
+            raise NotFound('计件资料不存在或无权访问')
         if version.created_by == principal.user_id:
             raise PieceworkError('不能审核自己提交的计件资料，请交由另一位有审核权限的薪资专员处理')
         if (await latest_version(db, sheet.id)).id != version.id:
@@ -236,6 +252,16 @@ async def review_version(version_id: int, payload: ReviewCreate, request: Reques
                 return dict(unchanged=True, message='此前已完成这次审核，本次未重复处理。')
             raise PieceworkError('这份资料已经处理，请刷新后查看审核记录')
         await require_editable(db, sheet.employee_id, sheet.period)
+        if payload.action == 'approved' and any('price_id' in line for line in version.lines):
+            from app.services.payroll_attendance_periods import attendance_windows
+            try:
+                window = (await attendance_windows(db, [sheet.employee_id], sheet.period))[sheet.employee_id]
+            except ValueError as exc:
+                raise PieceworkError(str(exc)) from None
+            employee = await db.get(Employee, sheet.employee_id)
+            raw = [{key: value for key, value in line.items() if key not in ('amount', 'price_period', 'price_scope')}
+                   for line in version.lines]
+            await priced_lines(db, employee, sheet.period, window, raw, await employee_access(db, principal))
         row = PieceworkReview(version_id=version.id, actor_id=principal.user_id, action=payload.action,
                               reason=reason, version_digest=version.digest)
         db.add(row)

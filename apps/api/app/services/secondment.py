@@ -104,11 +104,15 @@ class Segment:
                 'start_date': self.start_date.isoformat(), 'end_date': self.end_date.isoformat()}
 
 
-def date_segments(first, last, loans, movements=()):
+def date_segments(first, last, loans, movements=(), *, home_department_id=None):
     """在重叠日期内借入部门优先，其他日期沿用有依据的原部门。"""
-    if not loans:
+    if not loans and not movements and home_department_id is None:
         return []
-    home = movements[0].department_before if movements else loans[0].home_department_id
+    home = home_department_id
+    if movements:
+        home = movements[0].department_before
+    elif loans and home is None:
+        home = loans[0].home_department_id
     if home is None:
         raise needs_review('本期原部门资料不完整，请由人事专员核对。')
 

@@ -101,6 +101,8 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "按人员范围和敏感内容显示设置查看原件；尚未核对清楚的内容不能下载。"},
     {"code": "payroll:piecework_read", "name": "查看计件资料", "group": "薪资",
      "description": "查看角色范围内员工的计件数量、单价和审核记录。"},
+    {"code": "payroll:piecework_price_manage", "name": "设置计件单价", "group": "薪资",
+     "description": "按生效月份为公司、部门或员工设置计件单价。"},
     {"code": "payroll:piecework_write", "name": "录入计件资料", "group": "薪资",
      "description": "录入或导入计件资料并提交审核，不包含审核权限。"},
     {"code": "payroll:piecework_review", "name": "审核计件资料", "group": "薪资",
