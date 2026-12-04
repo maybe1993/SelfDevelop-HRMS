@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "PIECEWORK_ADJUSTMENT_AND_PAYROLL",
+  "candidate": "webpay-7ce5e10a-web-r1",
+  "completed_files": {
+    "src/test/my-piecework.test.tsx": 6
+  },
+  "total_tests": 6,
+  "builder_image": "sha256:15da581d195e0f1274c64e2828ad9ffc94c70b2cd808c0793007111854d3fde1",
+  "runtime_image": "sha256:62092fdbb1265f11b977a438926097a816cfa72873bdc68ea3d03b6e4051fd4b",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-CMUY6QFU.js": "e7d90ceddf9a7477502769f3452e2e34e5dd27a7ec4a430e7fa35ce571063a98",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "c5e6fae356892e6c434dcc1a92af410d672f3cd91b84ab2e4f63e3e0d9743d71"
+  },
+  "source_files": 331,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}

@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "INTEGRATED_PIECEWORK_AND_ADJUSTMENTS",
+  "candidate": "webpay-6a4a6267-api-r1",
+  "image": "sha256:c3694f9f1c8e1bbe6a287d4ffe115d39c5c85ecf6699a3cc51c11a23c8dfdf30",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    15,
+    15
+  ],
+  "files": [
+    "test_payroll_adjustment_form.py",
+    "test_payroll_bank_exports.py",
+    "test_piecework_prices.py"
+  ],
+  "empty_database_upgrade_0099_to_0100_and_back_then_head": true,
+  "source_files": 1077,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "6a4a6267143db07aea0fe2af230014d561fe6486",
+  "log_sha256": "e5dd6e8ef20cb7ce8dd443cd30f38d7663aa11d0852f3a0a1f5514014a9c76cf"
+}
