@@ -42,3 +42,20 @@ async def test_lock_uses_local_shift_and_preserves_actual_elapsed(timezone_daily
         async with s.factory.begin() as db:
             await db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id == lock_id))
             await db.execute(delete(AttendanceLock).where(AttendanceLock.id == lock_id))
+
+
+def test_source_check_preserves_old_punch_and_detects_even_partial_time_details():
+    from app.models.attendance import PunchRecord
+    from app.services.public_attendance_context import PUNCH_TIME_COLUMNS, row_values
+
+    card = PunchRecord(id=7, employee_id=11)
+    original = row_values(card)
+    assert original['id'] == 7
+    assert original.keys() == {c.name for c in PunchRecord.__table__.columns} - {
+        'created_at', 'updated_at', 'occurred_at', 'source_time_raw', 'source_time_policy_id',
+        'group_timezone_history_id', 'source_utc_offset_minutes', 'local_timezone',
+    }
+    card.source_utc_offset_minutes = 0
+    updated = row_values(card)
+    assert updated['source_utc_offset_minutes'] == 0
+    assert {k: v for k, v in updated.items() if k not in PUNCH_TIME_COLUMNS} == original

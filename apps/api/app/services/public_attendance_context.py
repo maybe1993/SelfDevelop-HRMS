@@ -17,9 +17,20 @@ from app.services.rule_versions import digest
 from app.services.actual_attendance_shifts import for_schedule, late_span
 
 
+PUNCH_TIME_COLUMNS = (
+    'occurred_at', 'source_time_raw', 'source_time_policy_id', 'group_timezone_history_id',
+    'source_utc_offset_minutes', 'local_timezone',
+)
+
+
 def row_values(row):
-    return json.loads(json.dumps({c.name:getattr(row,c.name) for c in row.__table__.columns
-                                  if c.name not in ('created_at','updated_at')},default=str))
+    values = {column.name: getattr(row, column.name) for column in row.__table__.columns
+              if column.name not in ('created_at', 'updated_at')}
+    # 旧打卡没有时区资料，保留升级前核对记录的原始字段和签名。
+    if isinstance(row, PunchRecord) and all(values[key] is None for key in PUNCH_TIME_COLUMNS):
+        for key in PUNCH_TIME_COLUMNS:
+            del values[key]
+    return json.loads(json.dumps(values, default=str))
 
 
 async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False):
