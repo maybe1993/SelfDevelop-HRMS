@@ -86,3 +86,29 @@ it('整批工资可见时显示锁定账号，旧记录明确标记，部分可�
  await screen.findByText('2026-10')
  expect(screen.queryByRole('button',{name:/^锁\s*定$/})).not.toBeInTheDocument()
 })
+
+it('同一薪资专员只能从已锁定且全批可见的工资打开银行代发', async () => {
+  const exporter = user([...read, 'payroll:bank_export'])
+  exporter.field_visibility = { ...exporter.field_visibility, 'employee:view_bank': {payroll:'visible'} }
+  const tasks = [
+    {id:31, period:'2026-09', status:'locked', whole_task_visible:false},
+    {id:32, period:'2026-10', status:'locked', whole_task_visible:true},
+    {id:33, period:'2026-11', status:'calculated', whole_task_visible:true},
+  ].map(task => ({...task, employee_count:2, total_net:'800.00', total_tax:'0.00'}))
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path === '/v1/payroll/tasks') return tasks as never
+    if (path.includes('/bank-exports')) return {items:[], next_before:null} as never
+    return [] as never
+  })
+  render(<ConfigProvider locale={zhCN}><App><PayrollPage user={exporter} /></App></ConfigProvider>)
+  const rowFor = (period: string) => screen.getByText(period).closest('tr')!
+  const open = await screen.findByRole('button', {name:'银行代发'})
+  expect(within(rowFor('2026-09')).queryByRole('button', {name:'银行代发'})).toBeNull()
+  expect(within(rowFor('2026-11')).queryByRole('button', {name:'银行代发'})).toBeNull()
+  expect(within(rowFor('2026-10')).getByRole('button', {name:'银行代发'})).toBe(open)
+  fireEvent.click(open)
+  expect(await screen.findByRole('dialog')).toHaveAccessibleName('2026-10 银行代发')
+  const requests = vi.mocked(api.get).mock.calls.map(([path]) => path).filter(path => path.includes('/bank-exports'))
+  expect(requests).toHaveLength(1)
+  expect(requests[0].split('?')[0]).toBe('/v1/payroll/tasks/32/bank-exports')
+})
