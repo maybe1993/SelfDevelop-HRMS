@@ -72,10 +72,6 @@ async def test_real_specialist_uses_daily_dst_fraction_without_changing_old_lock
             employee = await db.get(Employee,s.eid)
             employee.hire_date = datetime(2026,1,1,tzinfo=timezone.utc)
             if case == 'partial_first': employee.hire_date = datetime(2026,11,16,tzinfo=timezone.utc)
-            if case == 'partial_last' or continued:
-                employee.status = 'left'
-                employee.leave_date = datetime(2026,11,15,tzinfo=timezone.utc)
-                employee.last_pay_date = date(2026,11,30) if continued else None
             number = employee.employee_no
             group = AttendanceGroup(name=source,timezone='America/New_York',status='active',scope_type='employee',scope_values=f'[{s.eid}]')
             db.add(group)
@@ -134,6 +130,13 @@ async def test_real_specialist_uses_daily_dst_fraction_without_changing_old_lock
         assert saved.status_code == 200 and saved.json()['success_rows'] == 4,saved.text
         recalculated = await s.a.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid],start_date=str(first),end_date=str(last)))
         assert recalculated.status_code == 200,recalculated.text
+        if case == 'partial_last' or continued:
+            # 先按真实顺序登记在职期间的时区与考勤，办完离职后再核算工资。
+            async with s.factory.begin() as db:
+                employee = await db.get(Employee,s.eid)
+                employee.status = 'left'
+                employee.leave_date = datetime(2026,11,15,tzinfo=timezone.utc)
+                employee.last_pay_date = date(2026,11,30) if continued else None
         if cross:
             async with s.factory.begin() as db:
                 source_period = AttendancePeriod(name=source,start_day=26,end_day=56,cross_month=True,scope_type='all',status='active')
