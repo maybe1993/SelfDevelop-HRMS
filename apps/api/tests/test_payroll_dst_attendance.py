@@ -11,6 +11,7 @@ from app.services.payroll_inputs import aggregate_attendance, build_payroll_fiel
 from app.services.payroll_insurance import PayrollBasisError
 from app.services.payroll_employment import period_fields
 from app.services.payroll_rate_segments import salary_basis, apply_segments
+from app.services.payroll_calc import SalaryItem, run_payroll
 from app.services.secondment import Segment
 from app.services.secondment_payroll import _automatic, _fixed_weights
 from tests.test_payroll_inputs import Profile
@@ -95,7 +96,7 @@ def test_legacy_rows_keep_old_fields_and_restore_only_confirmed_current_day_part
 
 
 @pytest.mark.parametrize('half_before_raise',[True,False])
-def test_same_half_day_in_different_salary_segments_retains_existing_weighted_base_rule(half_before_raise):
+def test_same_half_day_uses_salary_on_that_day_but_keeps_reference_monthly_base(half_before_raise):
     first, second = row(540,270 if half_before_raise else 540), row(480,480 if half_before_raise else 240,day=date(2026,11,2))
     employee = SimpleNamespace(hire_date=datetime(2026,1,1,tzinfo=timezone.utc),leave_date=None,last_pay_date=None)
     profiles = [SimpleNamespace(id=i+1,effective_from=day,status='active',monthly_salary=salary,annual_salary=None)
@@ -104,7 +105,8 @@ def test_same_half_day_in_different_salary_segments_retains_existing_weighted_ba
     assert basis['fixed_salary_attendance']['policy'] == POLICY
     result = apply_segments(fields([first,second]),basis)
     assert result['base_salary'] == D('13050') and result['attendance_factor'] == D('.7500')
-    assert result['base_salary']*result['attendance_factor'] == D('9787.5000')
+    paid = run_payroll([SalaryItem('BASE','按出勤固定工资','base_salary * attendance_factor','income')],result)
+    assert paid.gross_pay == D('10875' if half_before_raise else '8700')
 
 
 def test_new_ratio_allocation_uses_day_fraction_but_old_or_pure_fixed_keeps_day_count():

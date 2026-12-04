@@ -429,14 +429,44 @@ def run_payroll(
                        'standard_minutes', 'calendar_days', 'standard_workdays', 'monthly_salary_days',
                        'daily_work_hours', 'absent_minutes', 'absent_days', 'leave_minutes'}
     results: list[ItemResult] = []
+    from app.services.payroll_segment_proration import AMOUNT, REVIEW, GROSS, DEDUCTION, transform
+    segment_amount = ctx.fields.get(AMOUNT)
+    bases, factors = {'base_salary'}, {'attendance_factor'}
+    shadows, dependencies, unresolved = {}, {}, set()
+    segmented_income = False
     for item in ordered:
         variables.update(ctx.items)
         try:
             raw = evaluate_expression(item.formula, variables)
+            node = parse(item.formula) if segment_amount is not None and item.item_type in ('income','statistical') else None
+            segment_node = node
+            if segment_amount is not None and item.item_type in ('income','statistical'):
+                segment_node, _, unsafe = transform(node,segment_amount,bases,factors,shadows,dependencies,unresolved,variables)
+                if item.item_type == 'income':
+                    if segment_node != node:
+                        segmented_income = True
+                        if segment_amount < 0:
+                            base, deduction = ctx.fields.get(GROSS,Decimal(0)),ctx.fields.get(DEDUCTION,Decimal(0))
+                            raise PayrollRuleError(f'薪资项「{item.name}」在职期间应发{q2(base)}元，考勤扣款{q2(deduction)}元，超过可发{q2(-segment_amount)}元。普通月薪不足部分请由薪资专员核定，原工资保留。')
+                    if unsafe and ctx.fields.get(REVIEW,Decimal(0)):
+                        raise PayrollRuleError(f'薪资项「{item.name}」的出勤折算无法按发生日工资标准对应。请由薪资专员先核对这个项目，本次未覆盖原工资。')
+                    raw = evaluate(segment_node,variables)
+                else:
+                    used = collect_references(item.formula)
+                    dependencies[item.code] = set().union(*(dependencies.get(name,{name}) for name in used)) if used else set()
+                    if unsafe:
+                        unresolved.add(item.code)
+                    elif segment_node != node:
+                        alternative = evaluate(segment_node,variables)
+                        shadows[item.code] = q2(Decimal(0) if alternative is None else Decimal(int(alternative))
+                            if isinstance(alternative,bool) else Decimal(str(alternative)))
+                    if node[0] == 'var' and node[1] in bases: bases.add(item.code)
+                    if node[0] == 'var' and node[1] in factors: factors.add(item.code)
             if tail_values and item.item_type in ('income', 'statistical'):
                 references = collect_references(item.formula)
                 if references & tail_values.keys():
-                    adjusted = evaluate(_tail_formula(parse(item.formula), tail_values, prorating_names), variables)
+                    adjusted = evaluate(_tail_formula(segment_node if item.item_type == 'income' and segment_node is not None
+                        else node if node is not None else parse(item.formula), tail_values, prorating_names), variables)
                     if item.item_type == 'income':
                         raw = adjusted
                     elif adjusted != raw:
@@ -507,6 +537,8 @@ def run_payroll(
     tax_amount = Decimal(str(tax)) if tax is not None else Decimal("0")
 
     net = income - deduction - tax_amount
+    if segmented_income and net < 0:
+        raise PayrollRuleError(f'本期应发{q2(income)}元，扣款{q2(deduction)}元，个税{q2(tax_amount)}元，超过可发{q2(-net)}元。普通月薪不足部分请由薪资专员核定，原工资保留。')
 
     return PayrollSummary(
         gross_pay=q2(income),

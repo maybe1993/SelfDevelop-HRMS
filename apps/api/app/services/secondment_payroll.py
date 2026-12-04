@@ -21,7 +21,9 @@ from app.services.secondment import employee_segments, needs_review, split_payro
 
 
 ZERO = Decimal(0)
-FIXED_FORMULAS = {'base_salary', 'base_salary*attendance_factor', 'attendance_factor*base_salary'}
+FIXED_FORMULAS = {'base_salary', 'base_salary*attendance_factor', 'attendance_factor*base_salary',
+    'base_salary*actual_days/standard_days','base_salary/standard_days*actual_days',
+    'base_salary*(actual_days/standard_days)'}
 MINUTES_FORMULAS = {formula: field for field in ('late_minutes', 'early_leave_minutes', 'leave_minutes', 'absent_minutes')
                    for formula in (f'{field}*hourly_rate/60', f'hourly_rate*{field}/60')}
 OVERTIME_FORMULAS = {f'{scene}_ot_pay': (scene,) for scene in OVERTIME_MULTIPLIERS}
@@ -46,12 +48,37 @@ def apportion(amount, weights):
 
 
 def _fixed_weights(basis, ranges, daily, *, attendance_ratio=False):
-    if basis.get('fixed_tail_pay') is not None:
-        return None
     from app.services.payroll_dst_attendance import POLICY
+    from app.services.payroll_segment_proration import POLICY as DAY_POLICY
     marker = basis.get('fixed_salary_attendance')
-    configured = isinstance(marker, dict) and marker.get('policy') == POLICY
-    if marker is not None and not configured:
+    daily_policy = basis.get('day_salary_proration')
+    configured = (isinstance(marker, dict) and marker.get('policy') == POLICY
+                  or isinstance(daily_policy, dict) and daily_policy.get('policy') == DAY_POLICY)
+    if marker is not None and (not isinstance(marker,dict) or marker.get('policy') != POLICY):
+        return None
+    if daily_policy is not None and (not isinstance(daily_policy,dict) or daily_policy.get('policy') != DAY_POLICY):
+        return None
+    if attendance_ratio and isinstance(daily_policy,dict):
+        totals = [ZERO for _ in ranges]
+        if daily_policy.get('mode') == 'partial':
+            for part in daily_policy['calendar_segments']:
+                start,end = date.fromisoformat(part['start']),date.fromisoformat(part['end'])
+                covered = 0
+                for ix,section in enumerate(ranges):
+                    days = max(0,(min(end,section.end_date)-max(start,section.start_date)).days+1)
+                    covered += days
+                    totals[ix] += Decimal(part['monthly'])*days/daily_policy['calendar_days']
+                if covered != part['days']: return None
+        for part in daily_policy['days']:
+            day = date.fromisoformat(part['day'])
+            ix = next((i for i,section in enumerate(ranges) if section.start_date <= day <= section.end_date),None)
+            if ix is None: return None
+            if daily_policy.get('mode') == 'partial':
+                totals[ix] -= Decimal(part['monthly'])*(1-Decimal(part['actual']))/Decimal('21.75')
+            else:
+                totals[ix] += Decimal(part['monthly'])*Decimal(part['actual'])
+        return totals if all(value >= 0 for value in totals) else None
+    if basis.get('fixed_tail_pay') is not None:
         return None
     def days(summary):
         if not attendance_ratio or not configured:
@@ -106,7 +133,8 @@ def _automatic(item, detail, ranges, rows):
             return apportion(item.amount, [sum(getattr(summary, field) for day, summary, _ in rows
                 if segment.start_date <= day <= segment.end_date) for segment in ranges])
         if item.item_type == 'income' and formula in FIXED_FORMULAS:
-            weights = _fixed_weights(basis, ranges, rows, attendance_ratio='attendance_factor' in formula)
+            weights = _fixed_weights(basis, ranges, rows, attendance_ratio='attendance_factor' in formula
+                                     or 'actual_days' in formula and 'standard_days' in formula)
             return apportion(item.amount, weights) if weights is not None else None
     except (ArithmeticError, KeyError, TypeError, ValueError, StopIteration, PayrollBasisError):
         # 原单或公式资料不完整时，由薪资专员核对，禁止猜分段金额。

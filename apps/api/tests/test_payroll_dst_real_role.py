@@ -39,7 +39,9 @@ async def salary(s, day, amount):
     assert response.status_code == 200, response.text
 
 
-CASES = ['spring_half','fall_full','cross_month','raise_first_half','raise_second_half','hourly','pure_base','bad_basis']
+CASES = ['spring_half','fall_full','cross_month','raise_first_half','raise_second_half','hourly','pure_base','bad_basis',
+         'old_draft_none','old_draft_without_plan','old_draft_hourly','old_draft_pure',
+         'partial_first','partial_last','continuation_full','continuation_half']
 
 
 @pytest.mark.asyncio
@@ -54,24 +56,44 @@ async def test_real_specialist_uses_daily_dst_fraction_without_changing_old_lock
     first = date(2026,3,1) if spring else date(2026,10,26) if cross else date(2026,11,1)
     last = date(2026,3,31) if spring else date(2026,11,30)
     work_days = [date(2026,3,7),date(2026,3,8)] if spring else [date(2026,10,31),date(2026,11,2)] if cross else [date(2026,11,1),date(2026,11,2)]
-    expected_gross = Decimal('9787.50') if case.startswith('raise_') else Decimal('650') if case == 'hourly' else Decimal('8700') if case == 'pure_base' else Decimal('6525')
+    partial = case.startswith('partial_')
+    continued = case.startswith('continuation_')
+    if case == 'partial_first':
+        first,work_days = date(2026,11,16),[date(2026,11,16),date(2026,11,17)]
+    if case == 'partial_last' or continued:
+        last = date(2026,11,15)
+    monthly = '8000' if partial or continued else '8700'
+    expected_gross = (Decimal('10875') if case == 'raise_first_half' else Decimal('8700') if case == 'raise_second_half'
+        else Decimal('650') if case in ('hourly','old_draft_hourly') else Decimal('8700') if case in ('pure_base','old_draft_pure') else Decimal('6525'))
+    if partial: expected_gross = Decimal('3816.09')
+    if continued: expected_gross = Decimal('8000') if case == 'continuation_full' else Decimal('7816.09')
     try:
         async with s.factory.begin() as db:
             employee = await db.get(Employee,s.eid)
             employee.hire_date = datetime(2026,1,1,tzinfo=timezone.utc)
+            if case == 'partial_first': employee.hire_date = datetime(2026,11,16,tzinfo=timezone.utc)
+            if case == 'partial_last' or continued:
+                employee.status = 'left'
+                employee.leave_date = datetime(2026,11,15,tzinfo=timezone.utc)
+                employee.last_pay_date = date(2026,11,30) if continued else None
             number = employee.employee_no
             group = AttendanceGroup(name=source,timezone='America/New_York',status='active',scope_type='employee',scope_values=f'[{s.eid}]')
             db.add(group)
             await db.flush()
             group_id = group.id
             await db.execute(delete(PunchRecord).where(PunchRecord.employee_id == s.eid))
-            formula = 'actual_minutes / 60 * hourly_rate' if case == 'hourly' else 'base_salary' if case == 'pure_base' else 'base_salary * attendance_factor'
+            if partial or continued:
+                # 共用夹具预先有整月排班；本例只准备真实工作期，不给延续期补造考勤。
+                for model,column in ((DailyAttendance,DailyAttendance.work_date),(ShiftSchedule,ShiftSchedule.work_date)):
+                    await db.execute(delete(model).where(model.employee_id == s.eid,
+                        (column < first) | (column > last)))
+            formula = 'actual_minutes / 60 * hourly_rate' if case in ('hourly','old_draft_hourly') else 'base_salary' if case in ('pure_base','old_draft_pure') else 'base_salary * attendance_factor'
             await db.execute(update(SalaryItem).where(SalaryItem.scheme_id == s.schemes[0],SalaryItem.code == 'BASE').values(formula=formula))
             if spring:
                 tax = await db.scalar(select(PayrollTaxInput).where(PayrollTaxInput.employee_id == s.eid,PayrollTaxInput.period == '2026-11'))
                 db.add(PayrollTaxInput(employee_id=s.eid,period=period,version=1,policy_id=tax.policy_id,
                     created_by=s.aid,parameters=deepcopy(tax.parameters),reason='明确核对春季合成工资期初'))
-        await salary(s,date(2026,1,1),'8700')
+        await salary(s,date(2026,1,1),monthly)
         if case.startswith('raise_'):
             await salary(s,work_days[1],'17400')
         for kind in ('rest','fixed'):
@@ -98,6 +120,11 @@ async def test_real_specialist_uses_daily_dst_fraction_without_changing_old_lock
         else:
             stamps = [('2026-11-01T00:00:00-04:00','2026-11-01T03:30:00-05:00' if case == 'raise_first_half' else '2026-11-01T08:00:00-05:00'),
                       ('2026-11-02T00:00:00-05:00','2026-11-02T08:00:00-05:00' if case == 'raise_first_half' else '2026-11-02T04:00:00-05:00')]
+        if case == 'partial_first':
+            stamps = [('2026-11-16T00:00:00-05:00','2026-11-16T08:00:00-05:00'),
+                      ('2026-11-17T00:00:00-05:00','2026-11-17T04:00:00-05:00')]
+        if case == 'continuation_full':
+            stamps[1] = ('2026-11-02T00:00:00-05:00','2026-11-02T08:00:00-05:00')
         records = [dict(employee_no=number,work_date=str(day),punch_type=side,external_id=f'{day}-{side}',source_time=stamp)
             for day,pair in zip(work_days,stamps) for side,stamp in zip(('punch_in','punch_out'),pair)]
         preview = await s.a.post(IMPORT+'/precheck',json=dict(source_system=source,records=records))
@@ -152,6 +179,25 @@ async def test_real_specialist_uses_daily_dst_fraction_without_changing_old_lock
             assert current['detail']['gross_pay'] == expected_gross
             assert current['detail']['salary_rate_basis']['fixed_salary_attendance']['policy'] == 'fixed-salary-elapsed-day-v1'
             assert await wage_snapshot(s,old_id) == original
+            if partial or continued:
+                assert current['detail']['salary_rate_basis']['day_salary_proration']['mode'] == 'partial'
+        if case.startswith('old_draft_'):
+            async with s.factory.begin() as db:
+                detail = await db.scalar(select(PayrollDetail).where(PayrollDetail.task_id == task_id,PayrollDetail.employee_id == s.eid))
+                if case == 'old_draft_none': detail.salary_rate_basis = None
+                else:
+                    old = deepcopy(detail.salary_rate_basis)
+                    old.pop('day_salary_proration')
+                    detail.salary_rate_basis = old
+            before = await wage_snapshot(s,task_id)
+            attempted = await specialist.post(f'/api/v1/payroll/tasks/{task_id}/lock',json={})
+            if case in ('old_draft_none','old_draft_without_plan'):
+                assert attempted.status_code == 409 and '重新试算' in attempted.text,attempted.text
+                assert await wage_snapshot(s,task_id) == before
+                retrial = await specialist.post('/api/v1/payroll/calculate',json=dict(period=period,scheme_id=s.schemes[0],employee_ids=[s.eid]))
+                assert retrial.status_code == 200,retrial.text
+            else:
+                assert attempted.status_code == 200,attempted.text
         final = await specialist.post(f'/api/v1/payroll/tasks/{task_id}/lock',json={})
         assert final.status_code == 200,final.text
         final_snapshot = await wage_snapshot(s,task_id)

@@ -28,7 +28,9 @@ def prepare(items, fields, restored, attendance, *, allow_deferral=False):
         raise PayrollRuleError('工资采用的旷工分钟与核定考勤不一致，请重新试算')
     actual=run_payroll(items,fields,tax=Decimal(0))
     without=run_payroll(items,restored,tax=Decimal(0))
-    ratio=run_payroll(items,fields|{k:restored[k] for k in RATIO},tax=Decimal(0))
+    from app.services.payroll_segment_proration import AMOUNT
+    names = RATIO + ((AMOUNT,) if AMOUNT in fields and AMOUNT in restored else ())
+    ratio=run_payroll(items,fields|{k:restored[k] for k in names},tax=Decimal(0))
     explicit=run_payroll(items,fields|{k:restored[k] for k in EXPLICIT},tax=Decimal(0))
     effect=without.net_pay-actual.net_pay
     ratio_effect=ratio.net_pay-actual.net_pay

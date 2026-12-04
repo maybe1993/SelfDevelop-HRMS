@@ -968,7 +968,7 @@ async def calculate(
             restored_fields.update(contribution_fields)
             restored_fields['piecework_pay'] = fields['piecework_pay']
             restored_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
-            restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis, explicit_period=window.basis is not None)
+            restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis, explicit_period=window.basis is not None, attendance_restoration='absence')
             annual_basis=None
             if annual_ctx is not None:
                 extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
@@ -980,7 +980,7 @@ async def calculate(
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 normal_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
                 summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
-                    apply_segments(fields_for(normal_fields,annual_ctx),rate_basis,explicit_period=window.basis is not None),attendance_snapshots[emp.id],annual_ctx)
+                    apply_segments(fields_for(normal_fields,annual_ctx),rate_basis,explicit_period=window.basis is not None,attendance_restoration='normal'),attendance_snapshots[emp.id],annual_ctx)
             else:
                 absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
                 summary = run_payroll(calc_items, fields, tax=None)
