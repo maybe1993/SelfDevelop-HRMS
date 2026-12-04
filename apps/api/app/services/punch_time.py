@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.core.attendance_timezones import AttendanceTimezoneError, aware_to_utc, local_to_utc, parse_timezone
 from app.models.group_timezone_history import AttendanceGroupTimezoneHistory
@@ -19,6 +19,12 @@ SOURCE_TIME = re.compile(
     r'[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?'
     r'(?:[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?'
 )
+
+
+@dataclass(frozen=True)
+class GroupTimezone:
+    id: int
+    timezone: str
 
 
 @dataclass(frozen=True)
@@ -38,7 +44,7 @@ class PunchTimeBasis:
 
 
 def normalize_punch_time(*, work_date: date, source_time: str, policy: PunchSourceTimeVersion,
-                         group_timezone: AttendanceGroupTimezoneHistory) -> PunchTimeBasis:
+                         group_timezone: AttendanceGroupTimezoneHistory | GroupTimezone) -> PunchTimeBasis:
     if not isinstance(source_time, str) or len(source_time) > 64 or not SOURCE_TIME.fullmatch(source_time.strip()):
         raise AttendanceTimezoneError('请输入完整的原始打卡日期和时间；需要明确时差时请填写数值偏移。')
     local_zone = parse_timezone(group_timezone.timezone)
@@ -98,6 +104,29 @@ async def load_group_timezones(db, employee_ids, latest_date: date | None):
     return groups
 
 
+async def load_effective_group_timezones(db, employee_days):
+    """对这一段尚未核对的员工及排班日，各取一条生效记录或空值。"""
+    if not employee_days:
+        return {}
+    employee_ids, work_dates = zip(*employee_days)
+    # 按 (employee_id, effective_date) 索引向前取最近一条，只读实际换算所需的两列。
+    query = text("""
+        SELECT wanted.employee_id, wanted.work_date, effective.id, effective.timezone
+        FROM unnest(CAST(:employee_ids AS integer[]), CAST(:work_dates AS date[]))
+             AS wanted(employee_id, work_date)
+        LEFT JOIN LATERAL (
+            SELECT h.id, h.timezone
+            FROM attendance_group_timezone_history AS h
+            WHERE h.employee_id = wanted.employee_id AND h.effective_date <= wanted.work_date
+            ORDER BY h.effective_date DESC
+            LIMIT 1
+        ) AS effective ON TRUE
+    """)
+    rows = await db.execute(query, {'employee_ids': list(employee_ids), 'work_dates': list(work_dates)})
+    return {(row.employee_id, row.work_date): GroupTimezone(row.id, row.timezone) if row.id is not None else None
+            for row in rows}
+
+
 def _effective_group_timezone(group_timezones, employee_id, work_date):
     return next((entry for entry in group_timezones.get(employee_id, ()) if entry.effective_date <= work_date), None)
 
@@ -121,6 +150,11 @@ async def parsed_punch_time(db, *, employee_id: int, work_date: date, row: dict,
         history = await timezone_record_for_schedule(db, employee_id, work_date)
     else:
         history = _effective_group_timezone(group_timezones, employee_id, work_date)
+    return resolve_punch_time(work_date=work_date, row=row, policy=policy, history=history)
+
+
+def resolve_punch_time(*, work_date: date, row: dict, policy: PunchSourceTimeVersion | None,
+                       history: AttendanceGroupTimezoneHistory | GroupTimezone | None) -> tuple[int, PunchTimeBasis | None]:
     if policy is None:
         if history is not None or row.get('source_time') not in (None, ''):
             raise AttendanceTimezoneError('请先设置这个打卡来源的时间形式，再提供完整实际日期和时间。')

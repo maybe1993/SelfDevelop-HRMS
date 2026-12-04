@@ -2,7 +2,6 @@
 import hashlib
 import json
 from collections import Counter, defaultdict
-from datetime import date
 from itertools import islice
 
 from sqlalchemy import insert, select, text, update
@@ -20,7 +19,7 @@ from app.services.attendance_import import FieldMapping, ImportError, build_prec
 from app.services.employee_access import employee_access
 from app.services.punch_import import canonical_hash
 from app.services.punch_source_time import existing_source, latest_source_time, require_browser_import_source, supported_name
-from app.services.punch_time import group_timezone_revision, load_group_timezones, parsed_punch_time, punch_identity, time_context_token
+from app.services.punch_time import load_effective_group_timezones, punch_identity, resolve_punch_time, time_context_token
 
 CHUNK_SIZE = 1000
 ACTUAL_TIME_MAPPING = FieldMapping(
@@ -94,8 +93,7 @@ async def process_file(request, db, principal, file, *, save):
             lock_windows[employee_id].append(window)
     days_to_check = defaultdict(set)
     used, referenced, errors = {}, set(), []
-    histories, loaded, revisions = {}, set(), {}
-    effective_contexts = {None: {}}
+    group_timezones = {}
     normalized_times = hashlib.sha256()
     uses_actual_time = policy is not None
     unknown, duplicate, inserted, failed, last_line = False, 0, 0, 0, 0
@@ -118,39 +116,39 @@ async def process_file(request, db, principal, file, *, save):
         await scope_check(db, access, current_ids, unknown)
         referenced.update(current_ids)
 
-        missing = file_ids - loaded
-        if missing:
-            # 同一文件的分段可能跨月且不按日期排序，每名员工只批量读一次历史。
-            fetched = await load_group_timezones(db, missing, date.max)
-            histories.update(fetched)
-            for employee_id, versions in fetched.items():
-                for version in versions:
-                    effective_contexts[version.id] = {employee_id: (version,)}
-            loaded.update(missing)
         chunk_actual = policy is not None or any(row.get('source_time') not in (None, '') for row in records)
         uses_actual_time |= chunk_actual
         mapping = ACTUAL_TIME_MAPPING if chunk_actual else DEFAULT_MAPPING
         report = build_precheck_report(records, mapping, known)
         invalid = {e.row_number for e in report.errors}
+        prepared = []
+        missing_days = set()
         for index, row in enumerate(records, 1):
             if index in invalid:
                 continue
             ext = str(row['external_id']).strip()
-            if not ext or len(ext) > 128:
+            key = None
+            if ext and len(ext) <= 128:
+                employee = employees[str(row['employee_no']).strip()]
+                day = parse_date(row['work_date'], 'work_date', index, report)
+                key = (employee, day)
+                if key not in group_timezones:
+                    missing_days.add(key)
+            prepared.append((index, row, ext, key))
+        if missing_days:
+            # 分段可能乱序；同一文件内共用同一个员工排班日的历史，包括查询为空的日期。
+            group_timezones.update(await load_effective_group_timezones(db, missing_days))
+        for index, row, ext, key in prepared:
+            if key is None:
                 report.add_error(ImportError(index, None, 'external_id', 'FIELD_LENGTH_INVALID',
                                              '记录编号不能为空且不能超过128个字符'))
                 invalid.add(index)
                 continue
-            employee = employees[str(row['employee_no']).strip()]
-            day = parse_date(row['work_date'], 'work_date', index, report)
-            key = (employee, day)
-            if key not in revisions:
-                revisions[key] = group_timezone_revision(histories, employee, day)
-            revision = revisions[key]
-            uses_actual_time |= revision is not None
+            employee, day = key
+            history = group_timezones[key]
+            uses_actual_time |= history is not None
             try:
-                minute, basis = await parsed_punch_time(db, employee_id=employee, work_date=day,
-                    row=row, policy=policy, group_timezones=effective_contexts[revision])
+                minute, basis = resolve_punch_time(work_date=day, row=row, policy=policy, history=history)
             except AttendanceTimezoneError as error:
                 report.add_error(ImportError(index, ext, 'source_time', 'PUNCH_SOURCE_TIME_INVALID', str(error)))
                 invalid.add(index)
@@ -188,6 +186,7 @@ async def process_file(request, db, principal, file, *, save):
             errors.append(detail)
     for day, ids in days_to_check.items():
         await attendance_locks.protect(db, ids, day, day, neighbors=True)
+    revisions = {key: history.id if history else None for key, history in group_timezones.items()}
     time_token = time_context_token(file.source_system, policy, revisions)
     snapshot = canonical_hash([time_token, normalized_times.hexdigest()])
     status = ('failed' if failed == file.total_rows else 'partial' if failed

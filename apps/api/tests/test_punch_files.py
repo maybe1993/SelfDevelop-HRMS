@@ -1,10 +1,10 @@
 """一份打卡文件从暂存到回执，使用服务器的隔离数据库和真实账号。"""
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, insert, select
 
 from app.models.attendance import AttendanceGroup, AttendanceImportBatch, PunchRecord
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
@@ -317,36 +317,60 @@ async def upload_file(s, rows, *, source=None):
 
 
 @pytest.mark.asyncio
-async def test_large_file_keeps_both_fall_back_instants_and_reads_history_once_per_employee(timed_file, monkeypatch):
+async def test_large_file_keeps_both_fall_back_instants_and_caches_effective_history_per_day(timed_file, monkeypatch):
     from app.services import punch_file
 
     s = timed_file
     history_id = await set_group_time(s)
+    changed_history_id = await set_group_time(s, day='2026-11-03', zone='America/Chicago')
     source_version = await set_source_mode(s, 'explicit_offset')
+    async with s.factory.begin() as db:
+        history = await db.get(AttendanceGroupTimezoneHistory, history_id)
+        await db.execute(insert(AttendanceGroupTimezoneHistory), [dict(
+            employee_id=s.employee_id, group_id=history.group_id, group_name=history.group_name,
+            timezone=history.timezone, scope_snapshot=history.scope_snapshot, created_by=s.aid,
+            effective_date=date(2027, 1, 1) + timedelta(days=day)) for day in range(120)])
     loads = []
-    load = punch_file.load_group_timezones
+    load = punch_file.load_effective_group_timezones
 
-    async def count_load(db, ids, latest_date):
-        loads.append(set(ids))
-        return await load(db, ids, latest_date)
+    async def count_load(db, employee_days):
+        found = await load(db, employee_days)
+        assert found.keys() == employee_days
+        loads.append({key: item.id if item else None for key, item in found.items()})
+        return found
 
-    monkeypatch.setattr(punch_file, 'load_group_timezones', count_load)
+    monkeypatch.setattr(punch_file, 'load_effective_group_timezones', count_load)
     first = '2026-11-01T01:30:00-04:00'
     second = '2026-11-01T01:30:00-05:00'
-    rows = [timed_row(s, index, first) for index in range(1000)]
-    rows.extend([timed_row(s, 1000, second), timed_row(s, 1001, '2026-11-01T01:30:00')])
+    missing = '2026-10-30T01:30:00-04:00'
+    changed = '2026-11-04T01:30:00-06:00'
+    following = '2026-11-05T01:30:00-06:00'
+    rows = [timed_row(s, index, first) for index in range(998)]
+    rows.extend([
+        timed_row(s, 998, changed, work_date='2026-11-04'),
+        timed_row(s, 999, missing, work_date='2026-10-30'),
+        timed_row(s, 1000, second),
+        timed_row(s, 1001, missing, work_date='2026-10-30'),
+        timed_row(s, 1002, following, work_date='2026-11-05'),
+        timed_row(s, 1003, '2026-11-01T01:30:00'),
+    ])
+    expected_loads = [
+        {(s.employee_id, date(2026, 11, 1)): history_id, (s.employee_id, date(2026, 11, 4)): changed_history_id,
+         (s.employee_id, date(2026, 10, 30)): None},
+        {(s.employee_id, date(2026, 11, 5)): changed_history_id},
+    ]
     await upload_file(s, rows, source=s.manual_source)
     preview = ok(await s.hr.post(s.url+'/precheck'))
-    assert preview['report']['success_rows'] == 1001 and preview['report']['failed_rows'] == 1
-    assert preview['report']['errors'][0]['row_number'] == rows[-1]['row_number']
-    assert preview['report']['errors'][0]['field'] == 'source_time'
-    assert loads == [{s.employee_id}]
+    assert preview['report']['success_rows'] == 1001 and preview['report']['failed_rows'] == 3
+    assert [(error['row_number'], error['field']) for error in preview['report']['errors']] == [
+        (rows[index]['row_number'], 'source_time') for index in (999, 1001, 1003)]
+    assert loads == expected_loads
     assert await stored(s) == (0, 0)
 
     saved = ok(await s.hr.post(s.url+'/confirm'))
     assert saved['state'] == 'completed' and saved['report']['errors'] == preview['report']['errors']
     assert ok(await s.hr.post(s.url+'/confirm')) == saved == ok(await s.hr.get(s.url))
-    assert loads == [{s.employee_id}, {s.employee_id}]
+    assert loads == expected_loads * 2
     assert await stored(s) == (1001, 1)
     async with s.factory() as db:
         records = (await db.scalars(select(PunchRecord).where(PunchRecord.external_id.in_([
@@ -361,6 +385,11 @@ async def test_large_file_keeps_both_fall_back_instants_and_reads_history_once_p
         assert [p.source_utc_offset_minutes for p in records] == [-240, -300]
         assert all((p.group_timezone_history_id, p.source_time_policy_id, p.local_timezone, p.source_system) ==
                    (history_id, source_version, 'America/New_York', s.manual_source) for p in records)
+        later_id = rows[998]['record']['external_id']
+        later = (await db.scalars(select(PunchRecord).where(PunchRecord.source_system == s.manual_source,
+                                                           PunchRecord.external_id == later_id))).one()
+        assert (later.group_timezone_history_id, later.local_timezone, later.occurred_at) == (
+            changed_history_id, 'America/Chicago', datetime(2026, 11, 4, 7, 30, tzinfo=timezone.utc))
 
 
 @pytest.mark.asyncio
