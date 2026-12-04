@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "scope": "OVERSEAS_APPROVED_MAKEUP",
+  "candidate": "webpay-26c6293e-api-r1",
+  "image": "sha256:86086f1a2e37c60d6535f9387f189e7f43291ead65de6459c6546f798a6e8b97",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    132,
+    132
+  ],
+  "files": [
+    "test_makeup_completion.py",
+    "test_attendance_timezones.py",
+    "test_daily_timezone_http.py",
+    "test_makeup_transactions.py",
+    "test_request_contract.py",
+    "test_punch_files.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1112,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "26c6293e5384f1032c6217855f7cbe431b317da6",
+  "log_sha256": "6b34f4aaf86c4d5c5dcb03d29d758a6c5a5e01ee2aefa0b830253ddcc4ec3a66"
+}

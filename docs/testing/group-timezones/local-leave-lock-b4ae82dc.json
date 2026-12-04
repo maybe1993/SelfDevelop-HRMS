@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "LOCAL_SHIFT_CLOSING_AND_ACTUAL_TIME",
+  "candidate": "webpay-b4ae82dc-api-r1",
+  "image": "sha256:8ddffc74c6d31b7a2eabb7d08fcab841f4811afefddd2596052fc3fbd2b31ff7",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    32,
+    32
+  ],
+  "files": [
+    "test_timezone_attendance_closing.py",
+    "test_attendance_closing_review.py",
+    "test_attendance_closing_execution.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1113,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "b4ae82dce598a0ac4b44a8ca475759c760181593",
+  "log_sha256": "3286930f5acaf69316be982c60c0a57ce18bf99dbea64478ea52adffc087acec"
+}
