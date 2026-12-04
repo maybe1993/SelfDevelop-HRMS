@@ -118,6 +118,7 @@ class CalculateRequest(BaseModel):
 
 
 class AdjustmentRequest(BaseModel):
+    expected_last_adjustment_id: int | None = Field(default=None, ge=0, strict=True)
     adjust_type: str = Field(pattern="^(supplement|reversal|correction)$")
     amount: Decimal
     reason: str = Field(min_length=1, max_length=500)
@@ -1285,6 +1286,12 @@ async def create_adjustment(
     access = await employee_access(db, principal)
     await access.require_ids(db, [detail.employee_id], "工资单不存在或无权访问")
     await require_whole_payroll(db, access, detail)
+
+    if payload.expected_last_adjustment_id is not None:
+        latest = await db.scalar(select(func.max(PayrollAdjustment.id)).where(PayrollAdjustment.detail_id == detail.id))
+        if payload.expected_last_adjustment_id != (latest or 0):
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_ADJUSTMENT_CHANGED', '这份工资已有新的调整记录，请重新核对，避免重复补发或扣回。', status=409)
 
     try:
         validate_adjustment(

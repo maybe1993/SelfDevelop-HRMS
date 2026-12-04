@@ -8,6 +8,7 @@ import AnnualPayExplanation, { type AnnualExplanation } from './AnnualPayExplana
 import { ErrorState } from './States'
 import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
+import { PayrollAdjustmentDialog } from './PayrollAdjustmentDialog'
 import { VirtualizedTable } from './VirtualizedTable'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
   payslip_issued?: boolean
@@ -32,6 +33,8 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
   const [open, setOpen] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState<unknown>(null)
   const [rows, setRows] = useState<Row[]>([]), [total, setTotal] = useState(0), [page, setPage] = useState(1)
   const mayIssue = task.status === 'locked' && visible && access.can('payroll:issue_payslip')
+  const mayAdjust = task.status === 'locked' && visible && access.can('payroll:adjust')
+  const [adjusting, setAdjusting] = useState<Row | null>(null)
   const [recipient, setRecipient] = useState<Row | null>(null)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState<{ type: 'success' | 'info' | 'error'; text: string } | null>(null)
@@ -73,7 +76,7 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
     setRecipient(null)
     await load(page, true)
   }
-  function close() { serial.current++; setRecipient(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
+  function close() { serial.current++; setRecipient(null); setAdjusting(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
   const amount = (v: string) => visible ? v : '***'
   return <>
     <Button type="link" size="small" onClick={() => void load(1, true)}>核对工资明细</Button>
@@ -86,6 +89,8 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
         columns={[{ title: '工号', dataIndex: 'employee_no' }, { title: '员工', dataIndex: 'employee_name' },
           { title: '应发（元）', render: (_, r) => amount(r.gross_pay) }, { title: '个税（元）', render: (_, r) => amount(r.tax) },
           { title: '实发含调整（元）', render: (_, r) => amount(r.final_net_pay) },
+          ...(mayAdjust ? [{ title: '工资调整', render: (_: unknown, r: Row) =>
+            <Button size="small" disabled={loading} onClick={() => setAdjusting(r)}>办理工资调整</Button> }] : []),
           ...(mayIssue ? [{ title: '工资条', render: (_: unknown, r: Row) => {
             if (r.payslip_issued === true) return '已发放'
             if (r.payslip_issued !== false) return '发放情况待核对'
@@ -100,6 +105,9 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           <SalaryItems row={row} visible={visible} />
         </Space> }} />}
     </Modal>
+    {open && mayAdjust && adjusting && <PayrollAdjustmentDialog key={adjusting.id} detailId={adjusting.id}
+      name={adjusting.employee_name} employeeNo={adjusting.employee_no} period={task.period}
+      close={() => setAdjusting(null)} saved={() => { setAdjusting(null); setNotice({type: 'success', text: '工资调整已登记，请核对调整后的实发金额。'}); void load(page, true) }} />}
     <Modal title="确认发放此人工资条？" open={open && mayIssue && !!recipient} onCancel={() => setRecipient(null)}
       okText="确认发放" cancelText="取消" onOk={() => void issue()} confirmLoading={sending}
       cancelButtonProps={{ disabled: sending }} closable={!sending} keyboard={!sending} maskClosable={!sending}>
