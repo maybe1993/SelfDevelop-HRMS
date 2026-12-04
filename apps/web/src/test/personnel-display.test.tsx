@@ -79,3 +79,33 @@ it('基本员工页将隐藏的入职日期显示为遮挡符，不显示无效�
   expect(screen.getByText('***')).toBeInTheDocument()
   expect(screen.queryByText(/Invalid Date/)).not.toBeInTheDocument()
 })
+
+it('花名册只读 HR 能查看授权附件，收回证件查看权限后重新打开详情也不再读取附件', async () => {
+  const reader: CurrentUser = {
+    ...visible,
+    permissions: ['employee:read', 'employee:personnel_attachment_read'],
+    field_visibility: { ...visible.field_visibility, 'employee:view_identity': { personnel: 'visible' } },
+  }
+  const endpoint = '/v1/hr/employees/11/attachments'
+  const filename = '演示资格证明.pdf'
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path.startsWith('/v1/hr/roster?')) return {total: 1, items: [row]} as never
+    if (path === '/v1/hr/employees/11') return detail as never
+    if (path === endpoint) return {items: [{id: 'demo', filename, size_bytes: 3, visible_to_employee: false}]} as never
+    return [] as never
+  })
+  const view = render(page(reader))
+  fireEvent.click(await screen.findByRole('button', {name: /详情/}))
+  fireEvent.click(await screen.findByRole('button', {name: '人事档案附件'}))
+  expect(await screen.findByText(filename)).toBeVisible()
+  expect(screen.queryByLabelText('选择人事档案附件')).not.toBeInTheDocument()
+  const restricted: CurrentUser = {
+    ...reader, field_visibility: {...reader.field_visibility, 'employee:view_identity': {personnel: 'masked'}},
+  }
+  view.rerender(page(restricted))
+  await waitFor(() => expect(screen.queryByText(filename)).not.toBeInTheDocument())
+  fireEvent.click(await screen.findByRole('button', {name: /详情/}))
+  await screen.findByText(/查看人事档案附件需能完整查看/)
+  expect(screen.queryByRole('button', {name: '人事档案附件'})).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === endpoint)).toHaveLength(1)
+}, 120000)
