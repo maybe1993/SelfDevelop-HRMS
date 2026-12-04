@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "SALARY_DAILY_ATTENDANCE_BASELINE",
+  "candidate": "webpay-a055a582-api-r1",
+  "image": "sha256:4994149c85346de5fe498c23e55a24783cf92dc366cb4241acca57b00bed74ce",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    56,
+    56
+  ],
+  "files": [
+    "test_payroll_dst_attendance.py",
+    "test_payroll_dst_real_role.py",
+    "test_monthly_salary_rate_segments_flow.py",
+    "test_payroll_last_pay_date.py",
+    "test_payroll_period_assignment.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1117,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "a055a582d4cc32b6336457d35b35a6b9c1b95c62",
+  "log_sha256": "8b5d792139bed5d7e8077f8267e8feebf6784319dc585e2e59172bb5a944d9b7"
+}
