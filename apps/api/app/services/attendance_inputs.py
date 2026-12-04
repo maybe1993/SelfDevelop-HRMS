@@ -3,7 +3,7 @@ import hashlib
 import json
 from datetime import timedelta
 from decimal import Decimal
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from app.models.attendance import AttendanceShift, ShiftSchedule, HolidayCalendar, PunchRecord, LeaveRecord, AttendanceImportBatch
 
 SHIFT_FIELDS = ('id','status','shift_kind','start_minute','end_minute','start_day_offset',
@@ -50,8 +50,17 @@ async def active_keys(db, ids, start, end):
     punches=select(PunchRecord.employee_id,PunchRecord.work_date).where(
         PunchRecord.employee_id.in_(ids),PunchRecord.work_date.between(start,end),PunchRecord.effective())
     current={(employee_id,day) for employee_id,day in (await db.execute(schedules.union(punches))).all()}
-    for context in await _attendance_contexts(db,ids,start,end):
-        current.update(context)
+    from app.models.exempt_execution import ExemptExecutionEvent
+    from app.models.outing_execution import OutingExecutionEvent
+    from app.models.public_attendance import PublicAttendanceEvent
+    from app.models.trip_execution import TripExecutionEvent
+
+    # 没有启停记录时，草稿不会产生有效来源。有任何历史则沿用完整核对。
+    event_models = (OutingExecutionEvent, TripExecutionEvent, ExemptExecutionEvent, PublicAttendanceEvent)
+    has_history = await db.scalar(select(or_(*(select(model.id).exists() for model in event_models))))
+    if has_history:
+        for context in await _attendance_contexts(db, ids, start, end):
+            current.update(context)
     return current
 
 
