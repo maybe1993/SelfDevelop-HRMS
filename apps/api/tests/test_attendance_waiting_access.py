@@ -199,8 +199,10 @@ def assert_normal(s, operation, response, before, after):
         if operation == 'clear':
             del expected['shift_schedule'][row['id']]
         else:
+            updated = after['shift_schedule'][row['id']]['updated_at']
+            assert updated > row['updated_at']
             expected['shift_schedule'][row['id']].update(
-                shift_id=s.attendance_shifts[1], source='manual' if operation == 'assign' else 'cycle')
+                updated_at=updated, shift_id=s.attendance_shifts[1], source='manual' if operation == 'assign' else 'cycle')
         assert after['recalculation_status']['pending_count'] == 1
         assert after['monthly_status']['needs_refresh']
         expected['recalculation_status'] = after['recalculation_status']

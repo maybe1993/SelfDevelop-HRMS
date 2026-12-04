@@ -5,6 +5,8 @@ from copy import deepcopy
 from datetime import date, datetime, timezone
 from uuid import uuid4
 
+from zoneinfo import ZoneInfo
+
 import pytest
 import pytest_asyncio
 from sqlalchemy import delete, or_, select, text
@@ -231,7 +233,7 @@ async def test_org_hr_remaining_writes_recheck_after_database_wait(org_hr_writer
     await holder.begin()
     await holder.execute(select(blocker_model.id).where(blocker_model.id == blocker_id).with_for_update())
     pid = await holder.scalar(text('SELECT pg_backend_pid()'))
-    today = date.today()
+    today = datetime.now(ZoneInfo('Asia/Shanghai')).date()
     pending = asyncio.create_task(s.org_hr_worker.request(method, path, json=payload))
     try:
         # 只接受 PostgreSQL 确认由当前独立事务造成的等待。

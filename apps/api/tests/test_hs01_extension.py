@@ -222,8 +222,8 @@ async def test_precheck_does_not_distinguish_foreign_from_unknown(expanded):
     async def check(no):
         r=await s.client.post('/api/v1/attendance/import/precheck',json={'records':[
             {'external_id':'isolated','employee_no':no,'work_date':str(DAY),'punch_minute':'09:00'}]})
-        assert r.status_code==200
+        assert r.status_code == 404
         return r.json()
-    a=await check(s.people[3].employee_no);b=await check('missing')
-    assert a['success_rows']==b['success_rows']==0
-    assert a['error_summary']==b['error_summary']
+    assert await check(s.people[3].employee_no) == await check('missing') == {
+        'code': 'NOT_FOUND', 'message': '员工不存在或无权导入本次资料',
+    }

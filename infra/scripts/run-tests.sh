@@ -47,11 +47,12 @@ trap on_exit EXIT
 trap 'exit 130' INT TERM
 printf '检查镜像：%s\n' "$api_image"
 docker network create --internal --label "io.hrms.check-run=$run_key" "$net" >/dev/null
+# 审批按人员范围读取申请时查询较长，隔离库须能记录末尾的行锁类型供并发检查核对。
 docker run -d --pull=never --name "$pg" --label "io.hrms.check-run=$run_key" --network "$net" --network-alias isolated-db \
   --cpus 0.5 --memory 512m --pids-limit 128 \
   --tmpfs /var/lib/postgresql/data:rw,nosuid,size=256m \
   -e POSTGRES_USER=isolated -e POSTGRES_PASSWORD=isolated-test-only -e POSTGRES_DB=isolated \
-  "$pg_image" >/dev/null
+  "$pg_image" -c track_activity_query_size=16384 >/dev/null
 docker run -d --pull=never --name "$cache" --label "io.hrms.check-run=$run_key" --network "$net" --network-alias isolated-redis \
   --cpus 0.25 --memory 128m --pids-limit 64 "$redis_image" \
   redis-server --requirepass isolated-test-only --save '' --appendonly no >/dev/null

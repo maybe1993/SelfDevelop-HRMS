@@ -1,6 +1,8 @@
 """实际办理入口。使用独立演示资料、已授权角色及业务记录逐项核对。"""
-from datetime import date
+from datetime import date, datetime
 import json
+
+from zoneinfo import ZoneInfo
 
 import pytest
 from starlette.routing import Match
@@ -48,7 +50,7 @@ async def test_personnel_and_contract_authorized_saves(org_hr_writer, operation)
     company = await confirm_actor(s.org_hr_worker)
     method, path, payload, _, _ = personnel.request_case(s, operation)
     before = await personnel.records(s)
-    today = date.today()
+    today = datetime.now(ZoneInfo('Asia/Shanghai')).date()
     response = await s.org_hr_worker.request(method, path, json=payload)
     created = operation in {'department_create', 'position_create', 'employee_create', 'contract_create', 'contract_renew'}
     assert response.status_code == (201 if created else 200), response.text
