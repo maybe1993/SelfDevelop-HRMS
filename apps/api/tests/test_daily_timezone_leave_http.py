@@ -23,7 +23,7 @@ async def timezone_leave(timezone_daily, accounts):
     s, login = timezone_daily, accounts
     admin, response = await login.login(is_admin=True)
     assert response.status_code == 200
-    tag = 'DL-' + uuid4().hex[:12]
+    tag = 'DL_' + uuid4().hex[:12]
     template_id = version_id = kind_id = rest_id = None
     try:
         async def approve(day, start_date, start_time, end_date, end_time, days):
