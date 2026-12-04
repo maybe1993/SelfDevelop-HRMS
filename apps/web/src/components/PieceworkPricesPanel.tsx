@@ -146,12 +146,12 @@ function PriceEditor({ saved, options, onClose, onRefresh, onSaved }: {
       {error instanceof ApiError && error.status === 409 && <Button onClick={onRefresh}>关闭并刷新单价</Button>}
     </Space>}
     {saved && <Alert type="info" message="更正会追加本月单价记录。已经审核的历史明细保留当时所用的单价。" />}
-    <Form form={form} layout="vertical" disabled={saving} initialValues={{
+    <Form name="piecework-price-editor" form={form} layout="vertical" disabled={saving} initialValues={{
       ...saved, scope: saved?.scope ?? defaultScope, unit: saved?.unit ?? '件',
       effective_period: saved ? dayjs(saved.effective_period + '-01') : dayjs(), reason: '',
     }}>
       <Form.Item name="project" label="计件项目" rules={[{ required: true, whitespace: true, message: '请填写计件项目' }]}>
-        <Input maxLength={100} disabled={!!saved || saving} />
+        <Input aria-label="计件项目" maxLength={100} disabled={!!saved || saving} />
       </Form.Item>
       <Form.Item name="unit" label="单位" rules={[{ required: true, whitespace: true, message: '请填写单位' }]}>
         <Input maxLength={20} disabled={!!saved || saving} />
@@ -176,10 +176,10 @@ function PriceEditor({ saved, options, onClose, onRefresh, onSaved }: {
           options={options.staff.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))} />
       </Form.Item>}
       <Form.Item name="unit_price" label="单价（元）" rules={[{ required: true, pattern: PIECEWORK_DECIMAL, message: '请填写非负单价，最多4位小数' }]}>
-        <Input inputMode="decimal" />
+        <Input aria-label="单价（元）" inputMode="decimal" />
       </Form.Item>
       <Form.Item name="reason" label="定价说明" rules={[{ required: true, whitespace: true, message: '请填写定价说明' }]}>
-        <Input.TextArea maxLength={500} />
+        <Input.TextArea aria-label="定价说明" maxLength={500} />
       </Form.Item>
     </Form>
   </RoleModal>
