@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "ATTACHMENT_BANK_TIMEZONE_ROLE_UI",
+  "candidate": "webpay-0d9668a5-web-r1",
+  "completed_files": {
+    "src/test/salary-profiles-page.test.tsx": 12,
+    "src/test/payroll-payslip-issue.test.tsx": 11,
+    "src/test/personnel-display.test.tsx": 5,
+    "src/test/payroll-bank-export.test.tsx": 3,
+    "src/test/personnel-attachments.test.tsx": 2,
+    "src/test/group-timezone-effective.test.tsx": 2,
+    "src/test/punch-source-time-settings.test.tsx": 2
+  },
+  "total_tests": 37,
+  "builder_image": "sha256:59fc7c2f660934f510a451b8a421b0a9861e723498134253591fd11e87b71953",
+  "runtime_image": "sha256:4840634f5e045aea4a18cf0c145a22fa1b5f8117a2c5b67971751aaf11089909",
+  "assets": {
+    "assets/antd-CrQK-1oH.js": "2be0ff6be24202d23b4a344209b1ff3dada6ccc302e2949bde4a060fd7aa6749",
+    "assets/index-BqgFtb9F.js": "a7987ceefa6c7ab5158bd64579835c6aad9cc7acd974d363baba2aee044f40a9",
+    "assets/index-DSBiZA_K.css": "53e1d9689ca939544d28fef6885ae5d642ff6498c4e65d7610438fb4e5edc987",
+    "assets/react-DgoGXZEd.js": "a2f5a80dd9c26ae49f27870dd754568d875dd6cacbd7a0b5ef873fee0b8d333e",
+    "index.html": "eaaccfd38b0cbe86d712d732341fb05ad013479aa5be44ab974fa7e9cf976892"
+  },
+  "source_files": 338,
+  "source_fingerprints_checked_before_and_after": true,
+  "five_artifacts_equal": true,
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "payroll_calculation_tested": false,
+  "not_full_regression": true
+}
