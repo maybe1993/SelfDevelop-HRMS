@@ -34,14 +34,15 @@ export function PieceworkProductionFields({ form, name, employee, period, base, 
   const options = crossMonth ? loaded?.data : base
   return <Space wrap align="start">
     {loaded?.error ? <ErrorState error={loaded.error} onRetry={() => setRetry(n => n + 1)} /> : null}
-    {crossMonth ? <Form.Item name={[name, 'production_month']} label="实际生产月份"
-      rules={[{ required: true, message: '跨自然月时请选择实际生产月份' }]}>
-      <Select style={{ width: 150 }} disabled={disabled} options={months.map(value => ({ value, label: value }))}
+    {!!months.length && <Form.Item name={[name, 'production_month']} label="实际生产月份"
+      rules={[{ required: true, message: '请选择实际生产月份' }]}>
+      <Select style={{ width: 150 }} disabled={disabled} placeholder="选择实际生产月份"
+        options={months.map(value => ({ value, label: value }))}
         onChange={() => form.setFieldValue(['lines', name, 'department_id'], undefined)} />
-    </Form.Item> : months[0] && <Typography.Text>生产月份 {months[0]}</Typography.Text>}
+    </Form.Item>}
     <Form.Item name={[name, 'department_id']} label="实际工作部门"
       rules={[{ required: true, message: '请选择实际工作部门' }]}>
-      <Select style={{ width: 190 }} disabled={disabled || !employee || !options || (crossMonth && !month)}
+      <Select style={{ width: 190 }} disabled={disabled || !employee || !options || !month}
         loading={!!employee && !options && (!crossMonth || !!confirmedMonth) && !loaded?.error} placeholder="选择实际工作部门"
         options={(options?.items ?? []).map(d => ({ value: d.id, label: d.name }))} />
     </Form.Item>

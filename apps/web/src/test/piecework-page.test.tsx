@@ -83,6 +83,7 @@ async function startManual() {
 it('真实表单零数量使用系统单价，携带报价及先前提交编号', async () => {
   const dialog = await startManual()
   expect(within(dialog).queryByLabelText('单价（元）')).not.toBeInTheDocument()
+  await selectModalOption(dialog, '实际生产月份', '2026-11')
   await selectModalOption(dialog, '实际工作部门', '合成部门甲')
   const save = within(dialog).getByRole('button', { name: '保存并提交审核' })
   expect(save).toBeDisabled()

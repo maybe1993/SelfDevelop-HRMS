@@ -9,6 +9,10 @@ export const PIECEWORK_HEADERS = ['工号', '计件项目', '数量', '单位', 
 const ALLOWED_HEADERS = new Set([...PIECEWORK_HEADERS, '单价'])
 
 interface CsvLine extends PieceworkLineInput { csvRow: number; department: string }
+export interface QuotedCsvLine extends PieceworkLine {
+  hasExplicitDepartment: boolean
+  hasExplicitMonth: boolean
+}
 
 export function pieceworkImport(text: string, people: StaffOption[], latest: PieceworkVersion[]): PieceworkEntry<CsvLine>[] {
   const parsed = parseCsv(text)
@@ -64,10 +68,16 @@ export function pricedLinePayload(line: PieceworkLine) {
   return { project, quantity, unit, source, department_id, production_month, price_id, unit_price }
 }
 
+export function importedLinePayload(line: QuotedCsvLine) {
+  const { department_id, production_month, ...payload } = pricedLinePayload(line)
+  return { ...payload, ...(line.hasExplicitDepartment ? { department_id } : {}),
+    ...(line.hasExplicitMonth ? { production_month } : {}) }
+}
+
 export async function quotePieceworkImport(entries: PieceworkEntry<CsvLine>[], period: string, isCurrent: () => boolean) {
   const options = new Map<string, Promise<ProductionOptions>>()
   const quotes = new Map<string, Promise<PieceworkPriceQuote>>()
-  const result: PieceworkEntry<PieceworkLine>[] = entries.map(({ employee_id, expected_version_id }) =>
+  const result: PieceworkEntry<QuotedCsvLine>[] = entries.map(({ employee_id, expected_version_id }) =>
     ({ employee_id, expected_version_id, lines: [] }))
   const work = entries.flatMap((entry, index) => entry.lines.map(line => ({ line, entry, index })))
 
@@ -89,11 +99,11 @@ export async function quotePieceworkImport(entries: PieceworkEntry<CsvLine>[], p
         const base = await getOptions(employee_id)
         const production_month = line.production_month || (base.production_months.length === 1 ? base.production_months[0] : undefined)
         if (!production_month || !base.production_months.includes(production_month)) {
-          throw pieceworkInputError('请按原工资期明确填写该行实际生产月份。')
+          throw pieceworkInputError('请按原工资期明确填写 CSV 的“生产月份”列后重新导入。')
         }
         const available = base.production_months.length === 1 ? base : await getOptions(employee_id, production_month)
         const matches = line.department ? available.items.filter(d => d.name === line.department || String(d.id) === line.department) : available.items
-        if (matches.length !== 1) throw pieceworkInputError('请填写唯一可核对的实际工作部门名称或编号。')
+        if (matches.length !== 1) throw pieceworkInputError('请在 CSV 的“实际工作部门”列填写唯一可核对的部门名称或编号。')
 
         const input = { employee_id, period, production_month, department_id: matches[0]!.id, project: line.project, unit: line.unit }
         const key = JSON.stringify(input)
@@ -103,7 +113,7 @@ export async function quotePieceworkImport(entries: PieceworkEntry<CsvLine>[], p
         if (line.unit_price && comparedDecimal(line.unit_price) !== comparedDecimal(quote.unit_price)) {
           throw pieceworkInputError('文件单价与系统单价不一致。请核对生效单价并更正文件。')
         }
-        return { index, line: quoteLine(line, quote) }
+        return { index, line: { ...quoteLine(line, quote), hasExplicitDepartment: !!line.department, hasExplicitMonth: !!line.production_month } }
       } catch (error) {
         if (!(error instanceof ApiError) || error.status < 400 || error.status >= 500 || error.status === 401) throw error
         throw pieceworkInputError(`第${line.csvRow}行：${error.message}`)

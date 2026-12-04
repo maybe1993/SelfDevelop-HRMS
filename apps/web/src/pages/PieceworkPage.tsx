@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
 import { ApiError, type CurrentUser } from '../api/client'
-import { pieceworkApi, pieceworkInputError, loadPieceworkLatest, PIECEWORK_DECIMAL, PIECEWORK_PRICE_MANAGE, PRICE_SCOPE_LABEL, type PieceworkEntry, type PieceworkLine, type PieceworkLineInput, type PieceworkPriceQuote, type PieceworkVersion, type ProductionOptions } from '../api/piecework'
+import { pieceworkApi, pieceworkInputError, loadPieceworkLatest, PIECEWORK_DECIMAL, PIECEWORK_PRICE_MANAGE, PRICE_SCOPE_LABEL, type PieceworkEntry, type PieceworkLineInput, type PieceworkPriceQuote, type PieceworkVersion, type ProductionOptions } from '../api/piecework'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleAccess } from '../components/RoleAccess'
 import { ErrorState, PageHeader } from '../components/States'
 import { PieceworkProductionFields } from '../components/PieceworkProductionFields'
@@ -12,7 +12,7 @@ import { PieceworkLines } from '../components/PieceworkLines'
 import { canAccess, canViewField } from '../utils/role-access'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { newRequestId } from '../utils/request-id'
-import { pieceworkImport, quotePieceworkImport, quoteLine, pricedLinePayload, PIECEWORK_HEADERS } from '../utils/piecework-import'
+import { pieceworkImport, quotePieceworkImport, quoteLine, pricedLinePayload, importedLinePayload, PIECEWORK_HEADERS, type QuotedCsvLine } from '../utils/piecework-import'
 
 const READ = 'payroll:piecework_read', WRITE = 'payroll:piecework_write', REVIEW = 'payroll:piecework_review'
 const statusLabels = { pending: '待审核', approved: '已通过', rejected: '已退回' }
@@ -68,7 +68,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
   const productionKey = JSON.stringify([selectedEmployee, period, productionRetry])
   const currentProduction = production?.key === productionKey ? production : undefined
   const activeQuotes = quotes?.key === quoteKey(selectedEmployee, selectedLines) ? quotes?.rows : undefined
-  const [imported, setImported] = useState<PieceworkEntry<PieceworkLine>[]>([]), [fileName, setFileName] = useState('')
+  const [imported, setImported] = useState<PieceworkEntry<QuotedCsvLine>[]>([]), [fileName, setFileName] = useState('')
   const [fileLoading, setFileLoading] = useState(false), [fileError, setFileError] = useState<unknown>(null), [importReason, setImportReason] = useState('')
   const [detailOpen, setDetailOpen] = useState(false), [detailLoading, setDetailLoading] = useState(false)
   const [detail, setDetail] = useState<PieceworkVersion | null>(null), [detailError, setDetailError] = useState<unknown>(null)
@@ -138,7 +138,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     const months = currentProduction?.value?.production_months ?? []
     if (!employee_id || !months.length || !lines?.length || lines.some(line =>
       !line.project?.trim() || !line.unit?.trim() || !line.department_id ||
-      (months.length > 1 && (!line.production_month || !months.includes(line.production_month))))) {
+      (!line.production_month || !months.includes(line.production_month)))) {
       setSubmitError(pieceworkInputError('请先为每条明细填写计件项目和单位，并选择实际生产月份及工作部门。'))
       return
     }
@@ -146,7 +146,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     try {
       const rows = await Promise.all(lines.map((line, index) => pieceworkApi.quote({
         employee_id, period, project: line.project.trim(), unit: line.unit.trim(),
-        department_id: line.department_id!, production_month: months.length === 1 ? months[0] : line.production_month,
+        department_id: line.department_id!, production_month: line.production_month,
       }).catch(e => {
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
           throw pieceworkInputError(`第${index+1}条明细：${e.message}`)
@@ -201,7 +201,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     setBusy(true); setSubmitError(null)
     try {
       const result = await pieceworkApi.submit({ request_id: requestId, period, source_type: 'import', reason: importReason.trim(),
-        entries: imported.map(entry => ({ ...entry, lines: entry.lines.map(pricedLinePayload) })) })
+        entries: imported.map(entry => ({ ...entry, lines: entry.lines.map(importedLinePayload) })) })
       if (alive.current) { message.success(result.message); closeImport(); setPage(1); setReload(v => v+1) }
     } catch (e) { if (alive.current) setSubmitError(e) }
     finally { if (alive.current) setBusy(false) }
@@ -302,7 +302,11 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
         <label>选择计件CSV文件<input aria-label="选择计件CSV文件" type="file" accept=".csv" disabled={busy || fileLoading}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void readFile(file) }} /></label>
         {fileLoading && <Typography.Text>正在读取文件并核对实际工作部门和单价，请稍候…</Typography.Text>}
-        {!!fileError && <ErrorState error={fileError} />}{!!submitError && <ErrorState error={submitError} />}
+        {!!fileError && <ErrorState error={fileError} />}
+        {!!submitError && <ErrorState error={submitError} />}
+        {submitError instanceof ApiError && submitError.status === 409 && <Typography.Text>
+          如提示生产月份或实际工作部门不明确，请补齐 CSV 对应列后重新导入。
+        </Typography.Text>}
         {!!imported.length && <><Typography.Text>{fileName}：共{imported.length}位员工、{imported.reduce((n, e) => n+e.lines.length, 0)}条明细</Typography.Text>
           {imported.map(entry => <Card size="small" key={entry.employee_id} title={people.find(p => p.id === entry.employee_id)?.name ?? '待核对员工'}>
             <PieceworkLines lines={entry.lines} /></Card>)}</>}
