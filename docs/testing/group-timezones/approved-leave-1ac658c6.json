@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "scope": "TIMEZONE_LEAVE_FLEXIBLE_IRREGULAR_AND_LOCK",
+  "candidate": "webpay-1ac658c6-api-r1",
+  "image": "sha256:d4c40689b5bf3de1881aea8e38f5bc174eb437f2b8b9aa77b39f17f5d25f913e",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    79,
+    79
+  ],
+  "files": [
+    "test_daily_time_intervals.py",
+    "test_daily_timezone_http.py",
+    "test_daily_timezone_bulk_history.py",
+    "test_flexible_shift_arrival.py",
+    "test_flexible_shift_workflows.py",
+    "test_daily_timezone_leave_intervals.py",
+    "test_daily_timezone_leave_http.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1112,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "1ac658c66f792dc6d7d012c51fc110cd18ee1f3e",
+  "log_sha256": "ae99417a5f686b16293f77a7ae98ee2e1849a6ad3feba627c2c17d2444d837ef"
+}
