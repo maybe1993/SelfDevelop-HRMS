@@ -142,8 +142,6 @@ def apply_normal_time(result, *, work_date, shift, rows, context):
             raise AttendanceTimezoneError('上班和下班的实际先后顺序无法核对，请检查原始打卡。')
         accepted = intersect(planned, [(start, end)])
     duration = sum((end - start for start, end in accepted), timedelta())
-    if duration % timedelta(minutes=1):
-        raise AttendanceTimezoneError('实际时长含不足一分钟的部分，请先核对分钟处理规则，原考勤保留。')
     result.standard_minutes = shift.work_minutes
     result.actual_minutes = duration // timedelta(minutes=1)
     result.workday_ot_minutes = result.restday_ot_minutes = result.holiday_ot_minutes = 0

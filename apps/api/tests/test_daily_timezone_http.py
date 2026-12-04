@@ -150,6 +150,8 @@ async def state(s):
 
 
 CASES = [
+    (date(2026, 7, 15), 'day', [('punch_in', '2026-07-15T09:00:10-04:00'),
+                              ('punch_out', '2026-07-15T17:59:50-04:00')], 480, 479, False),
     (date(2026, 3, 7), 'night', [('punch_in', '2026-03-07T22:00:00-05:00'),
                               ('punch_out', '2026-03-08T06:00:00-04:00')], 480, 420, False),
     (date(2026, 10, 31), 'night', [('punch_in', '2026-10-31T22:00:00-04:00'),
@@ -189,11 +191,11 @@ async def test_real_daily_route_registered_timezone_and_locked_other_person(time
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('bad', ['mixed_legacy', 'public', 'subminute'])
+@pytest.mark.parametrize('bad', ['mixed_legacy', 'public'])
 async def test_unready_timezone_batch_preserves_all_original_rows(timezone_daily, bad):
     s = timezone_daily
     day = date(2026, 7, 15)
-    punches = [('punch_in', '2026-07-15T22:00:15-04:00' if bad == 'subminute' else '2026-07-15T22:00:00-04:00'),
+    punches = [('punch_in', '2026-07-15T22:00:00-04:00'),
                ('punch_out', '2026-07-16T06:00:00-04:00')]
     await s.prepare(day, 'night', punches, legacy=(bad == 'mixed_legacy'))
     if bad == 'public':

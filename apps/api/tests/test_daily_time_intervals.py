@@ -149,12 +149,18 @@ def test_unregistered_legacy_punches_keep_old_path_but_new_punch_requires_histor
         context_for_day(None, [row], day)
 
 
-def test_subminute_duration_is_not_rounded_or_written_into_integer_minutes():
+def test_day_total_counts_only_complete_minutes_after_combining_work_periods():
     day = date(2026, 7, 15)
-    cards = [card(day, 'punch_in', 1320, '2026-07-16T02:00:15+00:00', 41),
-             card(day, 'punch_out', 1800, '2026-07-16T10:00:00+00:00', 42)]
-    with pytest.raises(AttendanceTimezoneError, match='不足一分钟'):
-        calculate(day, shift(), cards)
+    schedule = shift((ShiftSegment(540, 720), ShiftSegment(720, 780, 'rest'), ShiftSegment(780, 1080)))
+    cards = [card(day, 'punch_in', 540, '2026-07-15T13:00:10+00:00', 41),
+             card(day, 'punch_out', 1079, '2026-07-15T21:59:50+00:00', 42)]
+    result = calculate(day, schedule, cards)
+    assert result.actual_minutes == 479
+    assert result.standard_minutes == 480
+    assert result.normal_time_basis['accepted_utc_intervals'] == [
+        ['2026-07-15T13:00:10+00:00', '2026-07-15T16:00:00+00:00'],
+        ['2026-07-15T17:00:00+00:00', '2026-07-15T21:59:50+00:00'],
+    ]
 
 
 def test_new_time_and_history_signature_tokens_detect_changes_but_legacy_has_no_token():
