@@ -215,6 +215,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
         client_batch_no: smallBatch.current,
         mapping_version: 'v1',
         source_system: source,
+        ...(precheck?.time_context_token ? {time_context_token:precheck.time_context_token} : {}),
         records: buildRecords,
       })
       if (!active.current) return

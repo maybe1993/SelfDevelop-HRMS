@@ -19,6 +19,7 @@ export interface ImportErrorItem {
 }
 
 export interface PrecheckResult {
+  time_context_token?: string | null
   // 字段名与后端 ImportResult.to_dict() 完全一致（attendance_import.py）
   total_rows: number
   success_rows: number
@@ -97,6 +98,7 @@ export const attendanceImportApi = {
     client_batch_no: string
     source_system?: string
     mapping_version: string
+    time_context_token?: string
     records: unknown[]
   }) => api.post<{ batch_no: string; status: ImportStatus; success_rows: number; duplicate_rows: number; failed_rows: number; errors: ImportErrorItem[] }>(
     '/v1/attendance/import/punches',
