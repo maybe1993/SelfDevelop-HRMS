@@ -253,6 +253,61 @@ async def test_amount_permission_and_price_setting_control(pricing):
         assert str(previous.unit_price) == '3.1250' and previous.department_id == s.did and saved['id'] != previous.id
 
 
+async def independent_price_history(s):
+    response = await s.b.get(ROOT+'/prices', params={'project': s.project, 'unit': '件'})
+    assert response.status_code == 200, response.text
+    records = response.json()
+    assert records['total'] == len(records['items'])
+    return records['items']
+
+
+@pytest.mark.asyncio
+async def test_department_price_manager_cannot_save_other_department_employee_or_company_price(pricing):
+    s = pricing
+    foreign_department = await set_piecework_price(s, '8', project=s.project, department_id=s.other_did)
+    foreign_employee = await set_piecework_price(s, '9', project=s.project, employee_id=s.other_eid)
+    company = await set_piecework_price(s, '10', project=s.project)
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    manager = await role_login(s, [MANAGE], VISIBLE)
+    allowed = await set_piecework_price(s, '4', project=s.project, employee_id=s.eid, client=manager)
+    before = await independent_price_history(s)
+    assert before == [allowed, company, foreign_employee, foreign_department]
+    for target, scope in (
+        (foreign_department, {'department_id': s.other_did}),
+        (foreign_employee, {'employee_id': s.other_eid}),
+        (company, {}),
+    ):
+        body = dict(project=s.project, unit='件', effective_period='2026-11', unit_price='12',
+                    reason='合成部门范围检查', expected_price_id=target['id'], **scope)
+        denied = await manager.post(ROOT+'/prices', json=body)
+        assert denied.status_code == 404 and denied.json()['code'] == 'NOT_FOUND'
+        assert await independent_price_history(s) == before
+
+
+@pytest.mark.asyncio
+async def test_same_month_price_correction_can_only_use_expected_price_id_once(pricing):
+    s = pricing
+    original = await set_piecework_price(s, '4', project=s.project, department_id=s.did)
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    manager = await role_login(s, [MANAGE], VISIBLE)
+    body = dict(project=s.project, unit='件', department_id=s.did, effective_period='2026-11',
+                unit_price='5.25', reason='合成同月定价更正', expected_price_id=original['id'])
+    first = await manager.post(ROOT+'/prices', json=body)
+    assert first.status_code == 201, first.text
+    updated = first.json()
+    assert updated['id'] != original['id'] and updated['unit_price'] == '5.2500'
+    assert await independent_price_history(s) == [updated, original]
+
+    duplicate = await manager.post(ROOT+'/prices', json=body)
+    stale_edit = await manager.post(ROOT+'/prices', json=body | {'unit_price': '7.00'})
+    for response in (duplicate, stale_edit):
+        assert response.status_code == 409 and response.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+        assert '刷新' in response.json()['message']
+    assert await independent_price_history(s) == [updated, original]
+    active = await quote(s, client=s.b)
+    assert active.status_code == 200 and active.json()['price_id'] == updated['id']
+
+
 @pytest.mark.asyncio
 async def test_legacy_reviewed_amount_remains_readable_without_any_price(pricing):
     s = pricing
