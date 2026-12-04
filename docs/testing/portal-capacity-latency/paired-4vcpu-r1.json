@@ -1,0 +1,1202 @@
+{
+  "run": "uat02-portal-u9-pair-r1",
+  "runner_exit": 0,
+  "measurement": {
+    "status": "MEASURED",
+    "source": {
+      "a": {
+        "source_revision": "77e00115efd6cac175b5ca199cbbeee9f18307d7",
+        "api_image": "sha256:50cac573911833f3c39ca44224e3c46e33a723ed765f96854635441e33569b1e",
+        "exact_source_manifest_sha256": "2ab81d37c71c86089960495f325929ecd231a11e8d171899595cda74950b4c9e"
+      },
+      "b": {
+        "source_revision": "e879e116cba15692feb9b89bdae048b7cf722f55",
+        "api_image": "sha256:8a8f568d0abce9fcdc780cbed81ad06ee96520cf0afae2fa448f091c38e660d9",
+        "exact_source_manifest_sha256": "66ff9d519e8bb9509abbe9b7c4341cb7622511fedd6bf75288ccf0a79f090aeb"
+      }
+    },
+    "rounds": [
+      {
+        "round": 1,
+        "variant": "a",
+        "simultaneous": 20,
+        "started": 1796355433.809818,
+        "ended": 1796355456.7104986,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 1335.16,
+        "p95_ms": 3109.7,
+        "p99_ms": 4120.68,
+        "successful_p95_ms": 3109.7,
+        "max_ms": 4288.27,
+        "app_timing_samples": 200,
+        "app_p95_ms": 2092.75,
+        "outside_app_p95_ms": 1372.48,
+        "cpu_sampling_window_s": 23.099,
+        "host_busy_percent": 99.98,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          12.6767578125,
+          12.55029296875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.03,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.13,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 6,
+            "throttled_us": 186965
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.08,
+            "periods_throttled": 2,
+            "throttled_us": 30256
+          }
+        }
+      },
+      {
+        "round": 1,
+        "variant": "a",
+        "simultaneous": 200,
+        "started": 1796355457.4268484,
+        "ended": 1796355473.7262452,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 9770.27,
+        "p95_ms": 15412.56,
+        "p99_ms": 15759.38,
+        "successful_p95_ms": 15412.56,
+        "max_ms": 15818.38,
+        "app_timing_samples": 200,
+        "app_p95_ms": 2246.55,
+        "outside_app_p95_ms": 13980.09,
+        "cpu_sampling_window_s": 16.665,
+        "host_busy_percent": 99.98,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          12.55029296875,
+          12.6513671875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.03,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.13,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 5,
+            "throttled_us": 118109
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.12,
+            "periods_throttled": 1,
+            "throttled_us": 18639
+          }
+        }
+      },
+      {
+        "round": 2,
+        "variant": "b",
+        "simultaneous": 20,
+        "started": 1796355474.461147,
+        "ended": 1796355501.4054596,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 1897.84,
+        "p95_ms": 3016.14,
+        "p99_ms": 3203.72,
+        "successful_p95_ms": 3016.14,
+        "max_ms": 3350.95,
+        "app_timing_samples": 200,
+        "app_p95_ms": 626.06,
+        "outside_app_p95_ms": 2828.95,
+        "cpu_sampling_window_s": 27.118,
+        "host_busy_percent": 99.96,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          12.6513671875,
+          11.0126953125
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.08,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.25,
+            "periods_throttled": 23,
+            "throttled_us": 378135
+          }
+        }
+      },
+      {
+        "round": 2,
+        "variant": "b",
+        "simultaneous": 200,
+        "started": 1796355502.1118443,
+        "ended": 1796355513.3059464,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 7320.63,
+        "p95_ms": 10715.78,
+        "p99_ms": 10900.26,
+        "successful_p95_ms": 10715.78,
+        "max_ms": 10922.14,
+        "app_timing_samples": 200,
+        "app_p95_ms": 2320.78,
+        "outside_app_p95_ms": 10506.72,
+        "cpu_sampling_window_s": 11.451,
+        "host_busy_percent": 99.98,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          11.0126953125,
+          11.06982421875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.04,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.21,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 4,
+            "throttled_us": 280487
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.18,
+            "periods_throttled": 3,
+            "throttled_us": 70889
+          }
+        }
+      },
+      {
+        "round": 3,
+        "variant": "b",
+        "simultaneous": 200,
+        "started": 1796355514.0129647,
+        "ended": 1796355540.4323597,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 19671.54,
+        "p95_ms": 26074.59,
+        "p99_ms": 26214.06,
+        "successful_p95_ms": 26074.59,
+        "max_ms": 26219.65,
+        "app_timing_samples": 200,
+        "app_p95_ms": 103.25,
+        "outside_app_p95_ms": 25982.17,
+        "cpu_sampling_window_s": 26.715,
+        "host_busy_percent": 99.4,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          11.06982421875,
+          10.26123046875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.07,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 5,
+            "throttled_us": 367938
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.39,
+            "periods_throttled": 101,
+            "throttled_us": 1940373
+          }
+        }
+      },
+      {
+        "round": 3,
+        "variant": "b",
+        "simultaneous": 20,
+        "started": 1796355541.13611,
+        "ended": 1796355548.6788096,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 498.96,
+        "p95_ms": 817.39,
+        "p99_ms": 972.34,
+        "successful_p95_ms": 817.39,
+        "max_ms": 984.42,
+        "app_timing_samples": 200,
+        "app_p95_ms": 690.29,
+        "outside_app_p95_ms": 436.87,
+        "cpu_sampling_window_s": 7.831,
+        "host_busy_percent": 97.98,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          10.26123046875,
+          9.859375
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.09,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.31,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.16,
+            "periods_throttled": 5,
+            "throttled_us": 154212
+          }
+        }
+      },
+      {
+        "round": 4,
+        "variant": "a",
+        "simultaneous": 200,
+        "started": 1796355549.3815575,
+        "ended": 1796355554.497255,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 3065.5,
+        "p95_ms": 4824.54,
+        "p99_ms": 4992.63,
+        "successful_p95_ms": 4824.54,
+        "max_ms": 5016.61,
+        "app_timing_samples": 200,
+        "app_p95_ms": 511.71,
+        "outside_app_p95_ms": 4435.97,
+        "cpu_sampling_window_s": 5.427,
+        "host_busy_percent": 98.52,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          9.859375,
+          10.03125
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.06,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.37,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.3,
+            "periods_throttled": 13,
+            "throttled_us": 291457
+          }
+        }
+      },
+      {
+        "round": 4,
+        "variant": "a",
+        "simultaneous": 20,
+        "started": 1796355555.2087026,
+        "ended": 1796355576.1825411,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 1408.65,
+        "p95_ms": 2062.66,
+        "p99_ms": 2252.45,
+        "successful_p95_ms": 2062.66,
+        "max_ms": 2335.88,
+        "app_timing_samples": 200,
+        "app_p95_ms": 63.92,
+        "outside_app_p95_ms": 2005.16,
+        "cpu_sampling_window_s": 21.15,
+        "host_busy_percent": 97.48,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          10.03125,
+          9.33056640625
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.08,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 5,
+            "throttled_us": 415875
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.45,
+            "periods_throttled": 140,
+            "throttled_us": 3230991
+          }
+        }
+      },
+      {
+        "round": 5,
+        "variant": "b",
+        "simultaneous": 20,
+        "started": 1796355576.8854878,
+        "ended": 1796355587.272686,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 643.47,
+        "p95_ms": 1669.55,
+        "p99_ms": 1772.05,
+        "successful_p95_ms": 1669.55,
+        "max_ms": 1808.38,
+        "app_timing_samples": 200,
+        "app_p95_ms": 559.95,
+        "outside_app_p95_ms": 1610.53,
+        "cpu_sampling_window_s": 10.642,
+        "host_busy_percent": 97.13,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          9.33056640625,
+          8.5732421875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.04,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.2,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.32,
+            "periods_throttled": 42,
+            "throttled_us": 983633
+          }
+        }
+      },
+      {
+        "round": 5,
+        "variant": "b",
+        "simultaneous": 200,
+        "started": 1796355587.9837677,
+        "ended": 1796355592.4270768,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 2962.83,
+        "p95_ms": 4276.27,
+        "p99_ms": 4371.67,
+        "successful_p95_ms": 4276.27,
+        "max_ms": 4383.98,
+        "app_timing_samples": 200,
+        "app_p95_ms": 983.53,
+        "outside_app_p95_ms": 4088.0,
+        "cpu_sampling_window_s": 4.615,
+        "host_busy_percent": 99.08,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          8.5732421875,
+          8.20654296875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.09,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.39,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.31,
+            "periods_throttled": 11,
+            "throttled_us": 220141
+          }
+        }
+      },
+      {
+        "round": 6,
+        "variant": "a",
+        "simultaneous": 20,
+        "started": 1796355593.1295426,
+        "ended": 1796355610.2465794,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 1230.25,
+        "p95_ms": 1782.44,
+        "p99_ms": 1832.46,
+        "successful_p95_ms": 1782.44,
+        "max_ms": 1883.42,
+        "app_timing_samples": 200,
+        "app_p95_ms": 159.85,
+        "outside_app_p95_ms": 1751.7,
+        "cpu_sampling_window_s": 17.277,
+        "host_busy_percent": 97.87,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          8.20654296875,
+          7.41650390625
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.02,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.1,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 5,
+            "throttled_us": 322097
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.45,
+            "periods_throttled": 114,
+            "throttled_us": 3057365
+          }
+        }
+      },
+      {
+        "round": 6,
+        "variant": "a",
+        "simultaneous": 200,
+        "started": 1796355610.9495301,
+        "ended": 1796355624.687253,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 11022.23,
+        "p95_ms": 13584.59,
+        "p99_ms": 13613.85,
+        "successful_p95_ms": 13584.59,
+        "max_ms": 13619.88,
+        "app_timing_samples": 200,
+        "app_p95_ms": 663.11,
+        "outside_app_p95_ms": 13188.63,
+        "cpu_sampling_window_s": 13.856,
+        "host_busy_percent": 98.7,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          7.41650390625,
+          7.04052734375
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.03,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.15,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.41,
+            "periods_throttled": 82,
+            "throttled_us": 1964626
+          }
+        }
+      },
+      {
+        "round": 7,
+        "variant": "a",
+        "simultaneous": 200,
+        "started": 1796355625.3895922,
+        "ended": 1796355633.3927617,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 4865.68,
+        "p95_ms": 7704.9,
+        "p99_ms": 7878.6,
+        "successful_p95_ms": 7704.9,
+        "max_ms": 7917.53,
+        "app_timing_samples": 200,
+        "app_p95_ms": 105.85,
+        "outside_app_p95_ms": 7677.89,
+        "cpu_sampling_window_s": 8.231,
+        "host_busy_percent": 98.72,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          7.04052734375,
+          7.49609375
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.03,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.21,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 1,
+            "throttled_us": 87046
+          },
+          "proxy-a": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.46,
+            "periods_throttled": 55,
+            "throttled_us": 1375031
+          }
+        }
+      },
+      {
+        "round": 7,
+        "variant": "a",
+        "simultaneous": 20,
+        "started": 1796355634.0965724,
+        "ended": 1796355642.0110602,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 485.03,
+        "p95_ms": 738.03,
+        "p99_ms": 790.97,
+        "successful_p95_ms": 738.03,
+        "max_ms": 799.25,
+        "app_timing_samples": 200,
+        "app_p95_ms": 122.51,
+        "outside_app_p95_ms": 687.67,
+        "cpu_sampling_window_s": 8.039,
+        "host_busy_percent": 97.91,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          7.49609375,
+          7.53662109375
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.02,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.22,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.39,
+            "periods_throttled": 31,
+            "throttled_us": 735329
+          }
+        }
+      },
+      {
+        "round": 8,
+        "variant": "b",
+        "simultaneous": 200,
+        "started": 1796355642.7187152,
+        "ended": 1796355648.3690574,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 3602.45,
+        "p95_ms": 5348.03,
+        "p99_ms": 5535.55,
+        "successful_p95_ms": 5348.03,
+        "max_ms": 5563.32,
+        "app_timing_samples": 200,
+        "app_p95_ms": 807.52,
+        "outside_app_p95_ms": 5011.86,
+        "cpu_sampling_window_s": 5.822,
+        "host_busy_percent": 99.18,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          7.1728515625,
+          7.4794921875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.08,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.35,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.33,
+            "periods_throttled": 19,
+            "throttled_us": 517510
+          }
+        }
+      },
+      {
+        "round": 8,
+        "variant": "b",
+        "simultaneous": 20,
+        "started": 1796355649.073558,
+        "ended": 1796355669.5911574,
+        "attempted": 200,
+        "statuses": {
+          "200": 200
+        },
+        "validated": 200,
+        "p50_ms": 1448.94,
+        "p95_ms": 2008.22,
+        "p99_ms": 2137.93,
+        "successful_p95_ms": 2008.22,
+        "max_ms": 2176.57,
+        "app_timing_samples": 200,
+        "app_p95_ms": 81.99,
+        "outside_app_p95_ms": 1948.31,
+        "cpu_sampling_window_s": 20.697,
+        "host_busy_percent": 98.45,
+        "host_steal_percent": 0.0,
+        "host_one_minute_load": [
+          7.4794921875,
+          7.42138671875
+        ],
+        "container_cpu": {
+          "pg": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "redis": {
+            "average_cores": 0.01,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "api-b": {
+            "average_cores": 0.08,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "web": {
+            "average_cores": 0.0,
+            "periods_throttled": 7,
+            "throttled_us": 536170
+          },
+          "proxy-a": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "proxy-b": {
+            "average_cores": 0.0,
+            "periods_throttled": 0,
+            "throttled_us": 0
+          },
+          "driver": {
+            "average_cores": 0.45,
+            "periods_throttled": 134,
+            "throttled_us": 3486810
+          }
+        }
+      }
+    ],
+    "logins": {
+      "distinct_employees": 200,
+      "statuses": {
+        "200": 200
+      }
+    },
+    "finished": {
+      "all_requests": 3200,
+      "payloads_match_when_successful": true,
+      "no_read_retries": true
+    },
+    "driver_exit": 0,
+    "raw_sha256": {
+      "driver": "de9aeea01c95e774dc89a514e2686630a821b1ae82ae6ffd34f5c6fa3a32f6fa",
+      "api-a": "01a477283af0378ca075c16cee0ee99337ee9cdd5655cba70edada82cee76e7c",
+      "api-b": "54ced98ec594ed3390e33604d5d998ee49fe613655236c55335c47813e64e3e6"
+    },
+    "isolated_workload_and_credentials": true,
+    "proxy_configuration_change": "isolated upstream DNS names only",
+    "base_cpu_ceilings": {
+      "pg": "1.00",
+      "redis": "0.10",
+      "api-a": "1.50",
+      "api-b": "1.50",
+      "web": "0.05",
+      "proxy-a": "0.50",
+      "proxy-b": "0.50",
+      "driver": "0.50"
+    },
+    "memory_ceilings": {
+      "pg": "850m",
+      "redis": "128m",
+      "api-a": "768m",
+      "api-b": "768m",
+      "web": "128m",
+      "proxy-a": "128m",
+      "proxy-b": "128m",
+      "driver": "512m"
+    },
+    "active_budget_cores": 3.65,
+    "cpu_shares": 64,
+    "unchanged_web_image": "sha256:d63460e8d6dd7aac922944428b078e406611363c019b434ed74b717dbd373290",
+    "host_cores": 4,
+    "mode": "production",
+    "dedicated_shared_data": true,
+    "initial_data": {
+      "accounts": 202,
+      "concurrent_employee_cohort": 200,
+      "seeded_attendance_days_per_employee": 20,
+      "seeded_history_per_employee": 12
+    },
+    "independent_readback": {
+      "persisted_distinct_applications": 0,
+      "each_one_distinct_applicant": true,
+      "one_correct_approver_pending_task_per_application": 0,
+      "stored_pilot_count": 0,
+      "database_readback_verified": true
+    },
+    "full_suite_untouched": true,
+    "source_and_fixture_files_unchanged": true,
+    "archived_scripts_sha256": {
+      "run.py": "2fb78df66fa3aee2deda9e0696b39f5ea99dd2700b95ab101001c41ef7e412f7",
+      "drive.py": "73aa94bec4684f9214da73c3ccd22f9b7a9e631f3bb26bda99594bf0f5d7ed69",
+      "fixture.py": "b0e083f19bb1e3c7229be05bd8b000e77ba461d17d20d035c410a3fcb0663a1b",
+      "nginx.production.conf": "69ab2705812350caa527bbbe2b108d260163f9e85f54b5793b73799751a6b6e4"
+    }
+  },
+  "isolation_and_cleanup": {
+    "status": "PASS",
+    "no_errors": true,
+    "production_container_identity_image_and_start_unchanged": true,
+    "temporary_credentials_removed": true,
+    "temporary_database_deleted": true,
+    "other_checks_not_stopped": true,
+    "no_host_ports_were_published": true,
+    "process_stage_error_type": null,
+    "captured_at_utc": "2026-12-04T03:41:25.542332+00:00"
+  }
+}
