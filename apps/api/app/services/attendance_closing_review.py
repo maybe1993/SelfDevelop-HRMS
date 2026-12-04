@@ -5,14 +5,14 @@ import json
 from sqlalchemy import select
 from app.core.employment_dates import employment_day
 from app.models.system import Employee
-from app.services.attendance_closing_result import calculate
+from app.services.attendance_closing_result import projected
 from app.services.exempt_attendance_result import original, display
 from app.services.rule_versions import digest
 
 POLICY = 'attendance-lock-closing-review-v3'
 
 
-def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective_shift=None):
+def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective_shift=None, time_context=None, time_leave=None):
     """复算现有普通日报字段，用于识别人工调整，不把调整当成可覆盖的旧结果。"""
     from app.services.attendance_calc import summarize_day
     from dataclasses import replace
@@ -32,7 +32,7 @@ def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective
         rule=PunchRule(late_tolerance=raw_shift.late_tolerance_minutes,
                        early_tolerance=raw_shift.early_tolerance_minutes),
         is_holiday=day_type == 'holiday', leave_minutes=leave_minutes, expected_bounds=bounds,
-        leave_intervals=leave_intervals_on_axis(day, intervals))
+        leave_intervals=leave_intervals_on_axis(day, intervals), time_context=time_context, time_leave=time_leave)
     if cards and not selected:
         value.missing_punch = False
     return original(value)
@@ -129,9 +129,8 @@ async def prepare(db, employee_ids, start, end):
                 if entry.get('error'):issues.append(entry['error'])
                 elif not issues:
                     try:
-                        source = entry['day'];coverage = source['coverage']
-                        value = calculate(coverage,missing_punch=source['normal_missing_punch'] or source['public_missing_punch'],
-                                          confirmed=True,punch_exempt=source['punch_exempt'])
+                        source = entry['day']
+                        value = projected(source)
                     except (ValueError,TypeError,KeyError,AttributeError) as exc:issues.append(str(exc))
             elif not issues:
                 issues.append('该日出勤依据不完整，请先核对')

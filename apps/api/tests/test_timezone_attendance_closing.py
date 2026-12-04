@@ -1,0 +1,44 @@
+from datetime import date
+
+import pytest
+from sqlalchemy import delete, select
+
+from app.models.attendance import DailyAttendance
+from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
+from tests.test_daily_timezone_http import accounts, timezone_daily
+
+LOCKS = '/api/v1/attendance/settings/period-locks'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('day,punches,minutes,absent', [
+    (date(2026, 3, 8), [('punch_in','2026-03-08T00:00:00-05:00'), ('punch_out','2026-03-08T08:00:00-04:00')], 420, 0),
+    (date(2026, 11, 1), [('punch_in','2026-11-01T00:00:00-04:00'), ('punch_out','2026-11-01T08:00:00-05:00')], 540, 0),
+    (date(2026, 3, 8), [('punch_out','2026-03-08T08:00:00-04:00')], 0, 480),
+])
+async def test_lock_uses_local_shift_and_preserves_actual_elapsed(timezone_daily, day, punches, minutes, absent):
+    s = timezone_daily
+    await s.prepare(day, 'clock_change', punches)
+    assert (await s.run(day)).status_code == 200
+    employee = s.ids[0]
+    body = dict(employee_ids=[employee], start_date=str(day), end_date=str(day))
+    response = await s.client.post(LOCKS+'/preview', json=body)
+    assert response.status_code == 200, response.text
+    review = response.json()
+    assert review['complete'], review
+    entry, = review['rows']
+    assert (entry['scheduled_minutes'], entry['actual_minutes'], entry['projected_absent_minutes']) == (480, minutes, absent)
+    response = await s.client.post(LOCKS, json=dict(body, name='海外考勤核对', reason='核实当地班表和出勤',
+                                                    preview_token=review['preview_token']))
+    assert response.status_code == 201, response.text
+    lock_id = response.json()['id']
+    try:
+        async with s.factory() as db:
+            row = await db.scalar(select(DailyAttendance).where(DailyAttendance.employee_id == employee,
+                                                                 DailyAttendance.work_date == day))
+            assert row.actual_minutes == row.closing_result['actual_minutes'] == minutes
+            assert row.closing_result['absent_minutes'] == absent
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id == lock_id))
+            await db.execute(delete(AttendanceLock).where(AttendanceLock.id == lock_id))

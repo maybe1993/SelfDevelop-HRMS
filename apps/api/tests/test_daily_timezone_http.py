@@ -70,6 +70,7 @@ async def timezone_daily(accounts):
                         end_minute=360, end_day_offset=1)
             if kind in ('day', 'flexible'): body.update(start_minute=540, end_minute=1080, end_day_offset=0,
                                          break_start_minute=720, break_end_minute=780)
+            elif kind == 'clock_change': body.update(start_minute=0, end_minute=480, end_day_offset=0)
             elif kind == 'optional': body.update(start_minute=0, end_minute=480, end_day_offset=0, punch_required=False)
             elif kind == 'rest': body.update(shift_kind='rest', start_minute=0, end_minute=0, end_day_offset=0)
             elif kind == 'night_rest': body.update(break_start_minute=180, break_end_minute=240)

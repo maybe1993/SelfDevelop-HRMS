@@ -44,8 +44,21 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
         .outerjoin(AttendanceImportBatch,PunchRecord.import_batch_id==AttendanceImportBatch.id)
         .where(PunchRecord.employee_id.in_(ids),PunchRecord.work_date.between(start,end),PunchRecord.effective())
         .order_by(PunchRecord.id).execution_options(populate_existing=True))).all()
-    cards_by_day={}
-    for r,device in cards:cards_by_day.setdefault((r.employee_id,r.work_date),[]).append(from_record(r,device))
+    cards_by_day = {}
+    raw_cards = {}
+    for row, device in cards:
+        key = (row.employee_id, row.work_date)
+        cards_by_day.setdefault(key, []).append(from_record(row, device))
+        if closing_review:
+            raw_cards.setdefault(key, []).append(row)
+    histories = {}
+    if closing_review:
+        from app.services.daily_time_intervals import history_records
+        histories = await history_records(db, ids, start, end)
+        if histories:
+            from app.services.daily_timezone_leaves import load as load_time_leaves
+            time_leaves = await load_time_leaves(db, ids, start, after)
+
     leaves=(await db.scalars(select(LeaveRecord).where(LeaveRecord.employee_id.in_(ids),
         LeaveRecord.start_date<=after,LeaveRecord.end_date>=before).order_by(LeaveRecord.id)
         .execution_options(populate_existing=True))).all()
@@ -126,7 +139,20 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
                 values[key]=dict(day=calculated,tolerances=[raw.late_tolerance_minutes,raw.early_tolerance_minutes])
                 if closing_review:
                     from app.services.attendance_closing_review import expected_original
-                    values[key]['closing_original']=expected_original(day,raw,cards_by_day.get(key,[]),valid_leaves,day_types.get(day),effective_shift=shift)
+                    time_context = time_leave = None
+                    if key in histories:
+                        from app.services.daily_time_intervals import context_for_day
+                        from app.services.daily_timezone_leaves import for_day
+                        if sources or exemption:
+                            raise ValueError('请先核对这一天的公出或豁免出勤依据，再锁定考勤')
+                        time_context = context_for_day(histories[key], raw_cards.get(key, []), day)
+                        time_leave = for_day(time_leaves, eid, day, shift, time_context.local_timezone)
+                    checked = expected_original(day, raw, cards_by_day.get(key, []), valid_leaves,
+                        day_types.get(day), effective_shift=shift, time_context=time_context, time_leave=time_leave)
+                    values[key]['closing_original'] = checked
+                    if time_context is not None:
+                        calculated['elapsed_attendance'] = checked
+
                     values[key]['cross_day']=shift.is_cross_day
                     values[key]['needs_punch_ownership']=shift.punch_required or bool(cards_by_day.get(key))
             except (ValueError,TypeError,KeyError,AttributeError) as exc:

@@ -53,3 +53,18 @@ def calculate(verified_coverage, *, missing_punch, confirmed=False, punch_exempt
         is_missing_punch=missing_punch, is_absent=absent > 0,
         coverage=deepcopy(rebuilt),
     )
+
+
+def projected(day):
+    """缺卡按当地班表的未覆盖时段核定，已证实的出勤采用日报的实际工时。"""
+    elapsed = day.get('elapsed_attendance')
+    missing = elapsed['is_missing_punch'] if elapsed is not None else (
+        day['normal_missing_punch'] or day['public_missing_punch'])
+    result = calculate(day['coverage'], missing_punch=missing, confirmed=True, punch_exempt=day['punch_exempt'])
+    if elapsed is not None:
+        if elapsed['standard_minutes'] != result['scheduled_minutes'] or elapsed['leave_minutes'] != result['deducted_leave_minutes']:
+            raise ValueError('排班或请假时段与该日考勤不一致，请先核对')
+        if missing and not day['normal_missing_punch']:
+            raise ValueError('有未配对的实际打卡，请核对当地班表中缺少依据的时段')
+        result['actual_minutes'] = elapsed['actual_minutes']
+    return result

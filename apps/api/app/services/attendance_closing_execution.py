@@ -3,7 +3,7 @@ from datetime import date
 import json
 from sqlalchemy import select
 from app.models.attendance import DailyAttendance
-from app.services.attendance_closing_result import calculate
+from app.services.attendance_closing_result import projected
 from app.services.public_attendance_result import calculate as attendance_result
 from app.services.rule_versions import digest
 
@@ -26,11 +26,12 @@ def employee_context(person):
 
 def proposal(row, evidence):
     day = evidence['source']
-    value = calculate(day['coverage'], missing_punch=day['normal_missing_punch'] or day['public_missing_punch'],
-                      confirmed=True, punch_exempt=day['punch_exempt'])
+    value = projected(day)
     if value != evidence['projected_result']:
         raise ValueError('缺卡核定结果与核对内容不一致，请重新核对')
     effective, _ = attendance_result(row, dict(day=day, tolerances=evidence['tolerances'], basis={}))
+    if day.get('elapsed_attendance') is not None:
+        effective.update(day['elapsed_attendance'])
     # 缺卡仍保留，便于追溯；另列已确认的旷工分钟，不伪造打卡或出勤。
     effective.update(processing_kind='closing', absent_minutes=value['absent_minutes'],
                      pending_makeup_minutes=0, is_absent=value['is_absent'])
