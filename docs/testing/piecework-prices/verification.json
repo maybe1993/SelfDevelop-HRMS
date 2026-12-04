@@ -68,7 +68,53 @@
       }
     }
   },
-  "r3": null,
+  "r3": {
+    "empty_database_upgrade_0099_to_0100_and_back_then_head": true,
+    "exit_status": 0,
+    "revision": "5212704c0c8610ae5401cca5ae53c9970816bc6a",
+    "source_files": 745,
+    "source_fingerprints_checked_before_and_after": true,
+    "source_manifest_sha256": "271513ffaec1b00d3edf6fe711927b95c006106b03aa16577cfc06093b108795",
+    "status": "PASS",
+    "temporary_resources_cleaned": true,
+    "test_log_sha256": "aedcabb03a3c0218521c024559b5fda0e0d13e9fd1076ed31bb90532c98fdf63",
+    "tests": {
+      "development": {
+        "actual_cases": {
+          "test_payroll_last_pay_date.py::test_continuation_month_without_work_or_piecework_pays_zero_piecework": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_confirmed_piecework_uses_original_work_month": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_piecework_for_locked_work_month_can_use_payroll_adjustment": "PASSED",
+          "test_payroll_last_pay_date.py::test_piecework_continuation_month_preserves_legacy_reviewed_quantity": "PASSED",
+          "test_piecework_prices.py::test_actual_transfer_and_secondment_need_separate_departments": "PASSED",
+          "test_piecework_prices.py::test_amount_permission_and_price_setting_control": "PASSED",
+          "test_piecework_prices.py::test_cross_calendar_pay_period_quotes_actual_production_month": "PASSED",
+          "test_piecework_prices.py::test_legacy_reviewed_amount_remains_readable_without_any_price": "PASSED",
+          "test_piecework_prices.py::test_price_priority_and_cross_month_versions": "PASSED",
+          "test_piecework_prices.py::test_same_amount_different_price_source_requires_reread_and_preserves_replay": "PASSED"
+        },
+        "counts": {
+          "passed": 96
+        }
+      },
+      "production": {
+        "actual_cases": {
+          "test_payroll_last_pay_date.py::test_continuation_month_without_work_or_piecework_pays_zero_piecework": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_confirmed_piecework_uses_original_work_month": "PASSED",
+          "test_payroll_last_pay_date.py::test_late_piecework_for_locked_work_month_can_use_payroll_adjustment": "PASSED",
+          "test_payroll_last_pay_date.py::test_piecework_continuation_month_preserves_legacy_reviewed_quantity": "PASSED",
+          "test_piecework_prices.py::test_actual_transfer_and_secondment_need_separate_departments": "PASSED",
+          "test_piecework_prices.py::test_amount_permission_and_price_setting_control": "PASSED",
+          "test_piecework_prices.py::test_cross_calendar_pay_period_quotes_actual_production_month": "PASSED",
+          "test_piecework_prices.py::test_legacy_reviewed_amount_remains_readable_without_any_price": "PASSED",
+          "test_piecework_prices.py::test_price_priority_and_cross_month_versions": "PASSED",
+          "test_piecework_prices.py::test_same_amount_different_price_source_requires_reread_and_preserves_replay": "PASSED"
+        },
+        "counts": {
+          "passed": 96
+        }
+      }
+    }
+  },
   "r3_focused": {
     "exit_status": 0,
     "revision": "5212704c0c8610ae5401cca5ae53c9970816bc6a",
