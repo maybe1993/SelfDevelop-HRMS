@@ -29,3 +29,17 @@
 考勤和排班的 11 个入口中，8 个已有普通角色成功办理证据。综合工时确认和管理侧借调备选班次随后在服务器两种设置各通过 2 项。普通管理员在明确权限范围内可确认结清和读取备选班次，拒绝后由独立登录读回。时区地区清单仍待用实际角色读取。 [考勤和排班](scheduling-role-evidence-20261211.md) · [服务器复验](comprehensive-hours-schedule-role-3c1ed7ca.json)
 
 密码规则和员工入口共核对 5 项。员工考勤月历已有普通员工的历史服务器记录，补卡时间选项仍需以普通员工登录验证。 [账号和员工入口](account-and-employee-role-evidence-20261211.md)
+
+## 新增 82 个入口的逐项证据
+
+各组已对照历史服务器回执、用例和目前版本。表内数字是核对入口数，具体哪个角色通过、哪个条件待补以各组记录为准。
+
+| 模块 | 入口数 | 核对记录 |
+| --- | --- | --- |
+| 借调、考勤周期确认 | 16 | [逐项证据](secondment-period-review-evidence-20261210.md) |
+| 员工附件、商业保险 | 7 | [逐项证据](attachment-and-coverage-evidence-20261210.md) |
+| 银行代发、计件定价 | 10 | [逐项证据](payroll-bank-and-piecework-roles-evidence-20261210.md) |
+| 打卡文件、打卡来源、分组时区 | 10 | [逐项证据](punch-source-role-evidence-20261211.md) |
+| 考勤设置、排班、调班 | 11 | [逐项证据](scheduling-role-evidence-20261211.md) |
+| 账号、员工中心 | 5 | [逐项证据](account-and-employee-role-evidence-20261211.md) |
+| 培训、绩效 | 23 | [逐项证据](training-performance-role-evidence-20261211.md) |
