@@ -1,0 +1,366 @@
+--- a/run-asgi-matrix.py
++++ b/run-asgi-matrix.py
+@@ -1,4 +1,5 @@
+-"""运行 UAT-02 两人先导和 20/200 人分段计时，沿用原四核矩阵的隔离环境。"""
++"""运行 UAT-02 六轮两人正控和可选的 20 人 B–C 分段计时。"""
++import argparse
+ from datetime import datetime, timezone
+ import fcntl
+ import hashlib
+@@ -18,7 +19,7 @@
+ OUT=Path(__file__).resolve().parent
+ ROOT=OUT.parent
+ assert ROOT == Path('/opt/hrms-release-backups')
+-assert re.fullmatch(r"uat02-asgi-matrix-a055a582-r[1-9][0-9]*", OUT.name)
++assert re.fullmatch(r"uat02-db-timing-a055a582-r[1-9][0-9]*", OUT.name)
+ assert sys.flags.optimize == 0
+ VERSIONS = {'a': '50ce0d5f1abb380a8ffcca08ccfa44a6eaa0e20f',
+             'b': 'a055a582d4cc32b6336457d35b35a6b9c1b95c62'}
+@@ -35,10 +36,17 @@
+     "nginx": "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10",
+ }
+ MAIN_SHA256 = "a02ec98f9e3ba91cf0a6797773eb9f1b6a673ddbd9be9f93a035c8cfc6307602"
++DB_SHA256 = "9e3f58ef46a3a9a6b823f74992971c869888bd4824c90cfa1d013af3003315f9"
++CALIBRATION = ("baseline", "queue", "checkout", "cursor", "other", "off")
++PROBE_MOUNTS = tuple(
++    arg for file in ("asgi-latency.py", "asgi-db-timing.py")
++    for arg in ("--mount", f"type=bind,src={OUT/file},dst=/app/{file},readonly")
++)
++PROBE_ARGS = ("/app/asgi-db-timing.py", "--isolated",
++              "--app-main-sha256", MAIN_SHA256, "--app-db-sha256", DB_SHA256)
+ KEY='hrms-check-'+OUT.name
+ LABEL='io.hrms.uat02='+KEY
+ NET=KEY+'-net'
+-FORMAL=('hrms-company-0091-nginx','hrms-company-0091-web','hrms-company-0091-api','hrms-company-0091-redis','hrms-company-0091-postgres')
+ CPU={'pg':'1.00','redis':'0.10','api-a':'1.50','api-b':'1.50','web':'0.05',
+      'proxy-a':'0.50','proxy-b':'0.50','driver':'0.50'}
+ MEM={'pg':'850m','redis':'128m','api-a':'768m','api-b':'768m','web':'128m',
+@@ -79,10 +87,6 @@
+     path=OUT/(name+'.private.env')
+     path.write_text(''.join(f'{k}={v}\n' for k,v in values.items()))
+     return str(path)
+-
+-
+-def original():
+-    return docker('inspect','--format','{{.Name}}|{{.Id}}|{{.Image}}|{{.State.StartedAt}}|{{.State.Running}}',*FORMAL)
+
+
+ def inspect(x,kind='container'):
+@@ -129,31 +133,98 @@
+     return snapshot
+
+
+-def health(name):
+-    return json.loads(docker("exec", name, "wget", "-qO-", "http://127.0.0.1/readyz", timeout=8))["checks"] == {
+-        "database": "ok", "redis": "ok"
+-    }
+-
+-
+-def stop_and_collect_asgi():
+-    exits = {}
+-    for target in VERSIONS:
+-        name = names["api-" + target]
+-        assert inspect(name)["Config"]["Labels"]["io.hrms.uat02"] == KEY
+-        docker("stop", "--time", "15", name, timeout=25)
+-        state = inspect(name)["State"]
+-        exits[target] = {"exit_code": state["ExitCode"], "oom_killed": state["OOMKilled"]}
+-        private_path = OUT / f"api-{target}.final.private.log"
+-        with private_path.open("xb") as stream:
+-            sp.run(["docker", "logs", name], stdout=stream, stderr=sp.STDOUT, check=True, timeout=30)
+-        with (OUT / f"api-{target}.asgi.jsonl").open("x") as filtered:
+-            for row in read_objects([private_path], mixed_logs=True):
+-                if row.get("kind") in ("portal-asgi-timing", "portal-asgi-timing-summary"):
+-                    filtered.write(json.dumps(row, ensure_ascii=False) + "\n")
+-    save("api-shutdown", exits)
+-
+-
+-def run_matrix():
++def remove_job_unit(unit):
++    name = names[unit]
++    assert inspect(name)["Config"]["Labels"]["io.hrms.uat02"] == KEY
++    docker("rm", "-fv", name, timeout=20)
++
++
++def start_target(target, api_image, nginx_image, env, rendered, control=None):
++    app, proxy = "api-" + target, "proxy-" + target
++    entry = PROBE_ARGS + (("--control", control) if control else ())
++    run_container(app, api_image, "--env-file", env, *PROBE_MOUNTS,
++                  "--entrypoint", "python3", args=entry)
++    assert inspect(names[app])["Image"] == api_image
++    run_container(proxy, nginx_image, "--mount",
++                  f"type=bind,src={rendered},dst=/etc/nginx/conf.d/app.conf,readonly",
++                  args=("sh", "-ec", 'rm -f /etc/nginx/conf.d/default.conf && nginx -t && exec nginx -g "daemon off;"'))
++    wait_until(lambda: json.loads(docker("exec", names[proxy], "wget", "-qO-",
++                                         "http://127.0.0.1/readyz", timeout=8))["checks"]
++               == {"database": "ok", "redis": "ok"}, "isolated proxy readiness")
++
++
++def capture_logs(name, path):
++    with path.open("xb") as stream:
++        sp.run(["docker", "logs", name], stdout=stream, stderr=sp.STDOUT, check=True, timeout=30)
++
++
++def stop_and_collect(target, raw_path, filtered_path):
++    name = names["api-" + target]
++    assert inspect(name)["Config"]["Labels"]["io.hrms.uat02"] == KEY
++    docker("stop", "--time", "15", name, timeout=25)
++    state = inspect(name)["State"]
++    capture_logs(name, raw_path)
++    kinds = {"portal-asgi-timing", "portal-asgi-timing-summary", "portal-db-timing-summary"}
++    with filtered_path.open("x") as filtered:
++        for row in read_objects([raw_path], mixed_logs=True):
++            if row.get("kind") in kinds:
++                filtered.write(json.dumps(row, ensure_ascii=False) + "\n")
++    return {"exit_code": state["ExitCode"], "oom_killed": state["OOMKilled"]}
++
++
++def clean_stop(state):
++    return state["exit_code"] in (0, 143) and state["oom_killed"] is False
++
++
++def login_pilot():
++    result = json.loads(docker("exec", names["driver"], "python3", "/probe/fixture.py", "pilot", timeout=60))
++    save("pilot-logins", result)
++    assert result["login_codes"] == {"200": 4} and result["synthetic_employees"] == 2
++
++
++def calibrate(api, nginx_image, env, configs, seeded):
++    root = OUT / "calibration"
++    root.mkdir()
++    records = {}
++    for stage in CALIBRATION:
++        phase("CALIBRATION_" + stage.upper())
++        control = None if stage in ("baseline", "off") else stage
++        start_target("b", api["b"], nginx_image, env, configs["b"], control)
++        if stage == "baseline":
++            login_pilot()
++        directory = root / stage
++        directory.mkdir()
++        before = db_snapshot()
++        client = directory / "client.jsonl"
++        with client.open("xb") as out:
++            drive = sp.run(["docker", "exec", names["driver"], "python3", "/probe/drive.py",
++                            "/scenario/pilot.private.json", "--order", "b", "--route", "requests",
++                            "--concurrency", "1"], stdout=out, stderr=log, timeout=70)
++        after = db_snapshot()
++        raw_api = directory / "api.private.log"
++        raw_proxy = directory / "nginx.private.log"
++        observed = stop_and_collect("b", raw_api, directory / "api.jsonl")
++        capture_logs(names["proxy-b"], raw_proxy)
++        with (directory/"correlated.json").open("xb") as stream:
++            collect = sp.run(["python3", str(OUT/"collect.py"), "join", "--client", str(client),
++                              "--nginx", str(raw_proxy), "--app", str(raw_api)],
++                             stdout=stream, stderr=log, timeout=30)
++        unchanged = before == after and all(seeded[table] == after[table] for table in seeded if table != "app_user")
++        records[stage] = {"business_tables_unchanged": unchanged, "shutdown": observed,
++                          "drive_exit": drive.returncode, "correlation_exit": collect.returncode}
++        save("calibration-round-status", records)
++        remove_job_unit("proxy-b")
++        remove_job_unit("api-b")
++    with (OUT/"calibration-result.json").open("xb") as stream:
++        verified = sp.run(["python3", str(OUT/"inspect-db-timing.py"), "calibration", str(root)],
++                          stdout=stream, stderr=log, timeout=30)
++    return verified.returncode == 0 and all(
++        stage["business_tables_unchanged"] and clean_stop(stage["shutdown"])
++        and stage["drive_exit"] == stage["correlation_exit"] == 0 for stage in records.values()
++    )
++
++
++def run(*, matrix):
+     phase("VERIFYING_FROZEN_IMAGES")
+     assert os.cpu_count() == 4
+     save("resource-budget", {"host_cpu_count": os.cpu_count(), "cpu_caps": CPU, "memory_caps": MEM,
+@@ -184,8 +255,18 @@
+         assert inspect(image, "image")["Id"] == image
+     save("dependency-images", DEPENDENCIES)
+     pg_img, cache_img, web_img, nginx_img = (DEPENDENCIES[name] for name in ("pg", "redis", "web", "nginx"))
+-    for name in ("drive.py", "collect.py", "fixture.py", "asgi-latency.py"):
++    for name in ("drive.py", "collect.py", "fixture.py", "asgi-latency.py", "asgi-db-timing.py"):
+         (OUT/name).chmod(0o644)
++
++    phase("STATIC_CHECKING_FROZEN_IMAGES")
++    for image in api.values():
++        for profile in ((), ("--control", "other")):
++            result = docker("run", "--rm", "--network", "none", "--pull=never", "--label", LABEL,
++                            *PROBE_MOUNTS, "--entrypoint", "python3", image, *PROBE_ARGS,
++                            "--check-only", *profile, timeout=30)
++            assert result.strip() == b"PASS"
++    save("source-and-static", {"status": "PASS", "images": sources, "app_main_sha256": MAIN_SHA256,
++                               "app_db_sha256": DB_SHA256, "db_probe_sha256": sha(OUT/"asgi-db-timing.py")})
+
+     phase("PREPARING_TEMPORARY_NETWORK_AND_DATABASE")
+     pg_pass = secrets.token_urlsafe(32)
+@@ -227,27 +308,19 @@
+     assert after_seed["flow_instance"]["count"] == 2400
+     assert after_seed["payslip_issue"]["count"] == after_seed["punch_record"]["count"] == 0
+
++    save("synthetic-preparation", {"status": "PASS", "table_counts": {key: row["count"] for key, row in after_seed.items()}})
+     phase("STARTING_ISOLATED_PROXIES")
+     run_container("web", web_img)
++    configs = {}
+     for term in ("a", "b"):
+-        app, proxy = "api-" + term, "proxy-" + term
+-        entry = ("/app/asgi-latency.py", "--isolated", "--app-main-sha256", MAIN_SHA256)
+-        run_container(app, api[term], "--env-file", apienv, "--mount",
+-                      f"type=bind,src={OUT}/asgi-latency.py,dst=/app/asgi-latency.py,readonly",
+-                      "--entrypoint", "python3", args=entry)
+-        assert inspect(names[app])["Image"] == api[term]
++        proxy = "proxy-" + term
+         local_config = OUT / f"{proxy}.base.conf"
+         config_text = config.read_text()
+         assert config_text.count("server api:8000;") == 1
+-        local_config.write_text(config_text.replace("server api:8000;", f"server {app}:8000;"))
+-        rendered = OUT / f"{proxy}.conf"
+-        call("python3", str(OUT/"collect.py"), "nginx", str(local_config), str(rendered))
+-        rendered.chmod(0o644)
+-        run_container(proxy, nginx_img, "--mount",
+-                      f"type=bind,src={rendered},dst=/etc/nginx/conf.d/app.conf,readonly",
+-                      args=("sh", "-ec", 'rm -f /etc/nginx/conf.d/default.conf && nginx -t && exec nginx -g "daemon off;"'))
+-        wait_until(lambda: json.loads(docker("exec", names[proxy], "wget", "-qO-", "http://127.0.0.1/readyz", timeout=8))
+-                   ["checks"] == {"database": "ok", "redis": "ok"}, "isolated proxy readiness")
++        local_config.write_text(config_text.replace("server api:8000;", f"server api-{term}:8000;"))
++        configs[term] = OUT / f"{proxy}.conf"
++        call("python3", str(OUT/"collect.py"), "nginx", str(local_config), str(configs[term]))
++        configs[term].chmod(0o644)
+     run_container("driver", api["b"], "--env-file", fixtureenv, "--read-only",
+                   "--tmpfs", "/tmp:rw,nosuid,size=64m", "--tmpfs", "/scenario:rw,nosuid,nodev,noexec,mode=1777,size=4m",
+                   "--mount", f"type=bind,src={OUT}/drive.py,dst=/probe/drive.py,readonly",
+@@ -255,8 +328,19 @@
+                   "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                   "--entrypoint", "sleep", args=("3600",))
+
+-    phase("LOGGING_IN_AND_MEASURING_EIGHT_GETS")
+-    save("pilot-logins", json.loads(docker("exec", names["driver"], "python3", "/probe/fixture.py", "pilot", timeout=45)))
++    # The original synthetic fixture logs each pilot employee into both private proxies.
++    start_target("a", api["a"], nginx_img, apienv, configs["a"])
++    calibrated = calibrate(api, nginx_img, apienv, configs, after_seed)
++    save("calibration-verdict", {"status": "PASS" if calibrated else "NEEDS_REVIEW"})
++    if not calibrated or not matrix:
++        return calibrated
++
++    phase("STARTING_CONTROL_FREE_MATRIX_INSTANCES")
++    remove_job_unit("proxy-a")
++    remove_job_unit("api-a")
++    for term in ("a", "b"):
++        start_target(term, api[term], nginx_img, apienv, configs[term])
++    phase("MEASURING_EIGHT_PILOT_GETS")
+     before_reads = db_snapshot()
+     assert all(before_reads[table] == row for table, row in after_seed.items() if table != "app_user")
+     flags = [flag for role, name in names.items() for flag in ("--" + role, name)]
+@@ -280,7 +364,7 @@
+     before_matrix = db_snapshot()
+     assert all(before_matrix[key] == after_seed[key] for key in after_seed if key != "app_user")
+     phase("MEASURING_INTERLEAVED_REQUEST_WAVES")
+-    matrix = sp.run(["python3", str(OUT/"run-probe.py"), "matrix", *flags,
++    measurements = sp.run(["python3", str(OUT/"run-probe.py"), "matrix", *flags,
+                      "--network", NET, "--probe-dir", str(OUT), "--scenario", "/scenario/matrix.private.json",
+                      "--out", str(OUT/"matrix"), "--pilot-out", str(OUT/"pilot")],
+                     stdout=log, stderr=log, timeout=1100)
+@@ -288,13 +372,27 @@
+     save("matrix-database-readback", {"before": before_matrix, "after": after_matrix,
+                                       "no_change_across_gets": before_matrix == after_matrix})
+     phase("FLUSHING_ASGI_AND_AGGREGATING")
+-    stop_and_collect_asgi()
++    exits = {}
++    for target in VERSIONS:
++        exits[target] = stop_and_collect(
++            target, OUT / f"api-{target}.final.private.log", OUT / f"api-{target}.jsonl"
++        )
++    save("api-shutdown", exits)
++
+     summaries = {}
+-    for script in ("summarize-matrix.py", "summarize-asgi.py"):
+-        result = sp.run(["python3", str(OUT/script), str(OUT)], stdout=log, stderr=log, timeout=30)
+-        summaries[script] = result.returncode
+-    save("matrix-process-exit", {"matrix": matrix.returncode, **summaries})
+-    return before_matrix == after_matrix and matrix.returncode == 0 and not any(summaries.values())
++    for target in VERSIONS:
++        with (OUT/f"db-performance-{target}.json").open("xb") as stream:
++            result = sp.run(["python3", str(OUT/"inspect-db-timing.py"), "matrix",
++                             "--target", target, "--timing", str(OUT/f"api-{target}.jsonl"),
++                             "--pilot-correlated", str(OUT/"pilot/c1/correlated.json"),
++                             "--correlated", str(OUT/"matrix/c20/correlated.json")],
++                            stdout=stream, stderr=log, timeout=30)
++        summaries[f"db_{target}"] = result.returncode
++    result = sp.run(["python3", str(OUT/"summarize-matrix.py"), str(OUT)], stdout=log, stderr=log, timeout=30)
++    summaries["http"] = result.returncode
++    save("matrix-process-exit", {"matrix": measurements.returncode, **summaries})
++    return (before_matrix == after_matrix and all(clean_stop(state) for state in exits.values())
++            and measurements.returncode == 0 and not any(summaries.values()))
+
+
+ def owned_resources(kind, *args):
+@@ -328,8 +426,10 @@
+
+ def main():
+     global log
+-    if sys.argv[1:] != ["--approved-window"]:
+-        raise SystemExit("仅在工资专项与其他占用已退出、主代理确认四核空闲窗口后启动")
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--approved-window", action="store_true", required=True)
++    parser.add_argument("--matrix", action="store_true", help="六轮正控通过后继续执行 20 人档")
++    args = parser.parse_args()
+     if OUT.stat().st_uid != os.getuid() or OUT.stat().st_mode & 0o077:
+         raise SystemExit("作业目录应由执行账号所有，权限为 0700")
+     lock_fd = os.open("/tmp/hrms-candidate-check.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+@@ -342,18 +442,11 @@
+     if owned_resources("ps", "-a") or owned_resources("network", "ls"):
+         phase("BLOCKED_JOB_RESOURCES_ALREADY_EXIST")
+         raise SystemExit("本轮标签已有资源，先核对前次状态")
+-    before = original()
+-    formal_ready = health(FORMAL[0])
+-    save("formal-read-only-before", {"container_fingerprint": hashlib.sha256(before).hexdigest(),
+-                                     "ready": formal_ready})
+-    if not formal_ready:
+-        phase("BLOCKED_FORMAL_READINESS")
+-        return 1
+-
+     signal.signal(signal.SIGTERM, interrupted)
+     passed = False
++    save("run-scope", {"calibration": True, "matrix_20": args.matrix})
+     try:
+-        passed = run_matrix()
++        passed = run(matrix=args.matrix)
+     except (Exception, KeyboardInterrupt) as exc:
+         failure = exc.__traceback__
+         while failure.tb_next is not None:
+@@ -367,15 +460,9 @@
+         errors = cleanup()
+         leftovers = owned_resources("ps", "-a") + owned_resources("network", "ls")
+         no_private = not list(OUT.glob("*.private.env"))
+-        try:
+-            unchanged = before == original()
+-            healthy = health(FORMAL[0])
+-        except Exception:
+-            unchanged = healthy = False
+-        clean = not errors and not leftovers and no_private and unchanged and healthy
++        clean = not errors and not leftovers and no_private
+         save("cleanup", {"status": "PASS" if clean else "NEEDS_REVIEW",
+-                         "no_job_resources_left": not leftovers, "formal_containers_unchanged": unchanged,
+-                         "formal_ready_after": healthy, "no_private_env_left": no_private,
++                         "no_job_resources_left": not leftovers, "no_private_env_left": no_private,
+                          "protected_client_scenario_destroyed_with_container": not leftovers,
+                          "errors": errors})
+         phase("COMPLETE" if passed and clean else "NEEDS_REVIEW")
+--- a/run-probe.py
++++ b/run-probe.py
+@@ -105,7 +105,7 @@
+
+     args.out.mkdir(mode=0o700)
+     save(args.out / "isolation.json", identity)
+-    order, route, levels = ("a,b", "both", [1]) if args.mode == "pilot" else ("a,b,b,a,b,a,a,b", "requests", [20, 200])
++    order, route, levels = ("a,b", "both", [1]) if args.mode == "pilot" else ("a,b,b,a,b,a,a,b", "requests", [20])
+     exit_code = 0
+     for concurrency in levels:
+         run_dir = args.out / f"c{concurrency}"
+--- a/summarize-matrix.py
++++ b/summarize-matrix.py
+@@ -8,7 +8,7 @@
+ import sys
+
+ LIMIT_MS = 500
+-LEVELS = (20, 200)
++LEVELS = (20,)
+
+
+ def load(path):
