@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "PUNCH_SOURCE_HISTORY_AND_SECONDMENT_REAL_ROLES",
+  "candidate": "webpay-01a53b7f-api-r1",
+  "image": "sha256:58bf30daf68036f8915caec27c5da33b93ba843e2f416f0e9078276a9821cddd",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2,
+    2
+  ],
+  "files": [
+    "test_punch_source_time.py::test_source_time_history_requires_company_import_role",
+    "test_secondments.py::test_secondment_lists_and_cancellation_with_real_hr_roles"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "01a53b7f02d6e7edbfddf1bd08c160b6026cd48f",
+  "log_sha256": "4bebcef1fb903d21b0f6809e904de8510cd4dfd2b860415054bba193b7b1b0ea"
+}
