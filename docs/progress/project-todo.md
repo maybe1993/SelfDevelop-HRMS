@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 海外考勤与工资 | 实际打卡按整分钟计；月中调薪按缺勤发生日的标准，首末月先算在职期间应发、再扣缺勤。工资与已锁结果服务器专项两种设置各 202 项，年度扣款三种差额的独立补查各 18 项。 | 整套同版检查完成后，统一用 Safari 走一遍审批、考勤锁定和工资条。公司工资对账留待业务验收。 [工资专项](../testing/group-timezones/dated-attendance-annual-carry-f8df2d48.json) · [年度扣款补查](../testing/group-timezones/distinct-annual-attendance-fba37dfe.json) |
 | 角色权限 | 从原 349 项业务入口到当前版本共 431 项，新增的 82 项已列入待核对清单。 | 按模块对照已有实际角色结果，补齐缺项。普通部门管理员办理培训学习的独立专项在两种服务器设置各通过 1 项，借调、考勤周期确认、附件和商业保险继续补查。 [角色检查和新增清单](../testing/permissions/normal-business-role-results.md) |
-| 员工中心速度 | 20 人和 200 人两档共 3,200 次读取均成功。最新候选的两档 P95 分别为 596 毫秒与 1,667 毫秒，仍超过 500 毫秒。两类计时已准备。 | 待整套检查释放服务器资源，再分别测数据库等待和服务器收发请求的用时，并核对达标情况。 [实际结果](../testing/portal-capacity-latency/asgi-matrix-20261210/README.md) · [数据库计时](../testing/portal-capacity-latency/probe/asgi-db-timing.md) · [收发计时](../testing/portal-capacity-latency/probe/uvicorn-latency.md) |
+| 员工中心速度 | 20 人和 200 人两档共 3,200 次读取均成功。最新候选的两档 P95 分别为 596 毫秒与 1,667 毫秒，仍超过 500 毫秒。两类计时工具均已在服务器核对文件完整性，等待空闲时段启动。 | 待整套检查释放服务器资源，再分别测数据库等待和服务器收发请求的用时，并核对达标情况。 [实际结果](../testing/portal-capacity-latency/asgi-matrix-20261210/README.md) · [数据库计时](../testing/portal-capacity-latency/probe/asgi-db-timing.md) · [收发计时](../testing/portal-capacity-latency/probe/uvicorn-latency.md) · [服务器执行步骤](../testing/portal-capacity-latency/probe/uvicorn-runner/README-server-run.md) |
 | 整套检查与发布 | 服务器正在核对 `fba37dfe`。日常入口 8080 继续运行原 0091。已整理独立恢复、Safari 角色操作和回退的准备步骤。 | 收齐同版整套结果，再核对 Safari、备份恢复、正式切换和发布后账号访问。 [发布前准备](../testing/server-candidate-check/release-preflight-fba37dfe.md) |
 
 ## 12 月 4 日服务器检查和计件定价
