@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "TRAINING_LEARNING_DEPARTMENT_ROLE",
+  "candidate": "webpay-fab85d11-api-r1",
+  "image": "sha256:4f2bea809000744f0a30c6d36200365c9193f57ee4d635e290568c08e24e905f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "files": [
+    "test_training_learning_real_role.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "fab85d11dffa0298fdcbfb8068164f4c607d793a",
+  "log_sha256": "b0df03bd6b6f45f16a259c8a2567f592d650ff0e05ce12074caef151d8411113"
+}
