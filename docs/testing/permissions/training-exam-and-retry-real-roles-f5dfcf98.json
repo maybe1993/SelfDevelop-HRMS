@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "TRAINING_EXAM_AND_RETRY_REAL_ROLES",
+  "candidate": "webpay-f5dfcf98-api-r1",
+  "image": "sha256:73aede25e1d247cefa408f2cb89cfc84318a689676637d7e10232df4d87f6de6",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "files": [
+    "test_training_personal_exam_retry.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "f5dfcf98ba1ff8a6276113c0d92a353452837fb5",
+  "log_sha256": "6cef72f49e28548a26808c43c2ec4403113098b1ca298e9bb487118fb2f5a06c"
+}
