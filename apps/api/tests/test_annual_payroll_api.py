@@ -121,7 +121,8 @@ async def test_non_payment_month_advances_then_payment_month_reclaims_once(annua
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('missing_day,gross,carry', [(21, 450, 750), (None, 465, 735)], ids=['confirmed-absence', 'full-attendance'])
+@pytest.mark.parametrize('missing_day,gross,carry', [(21, D('449.98'), D('750.02')), (None, D('465'), D('735'))],
+                         ids=['confirmed-absence', 'full-attendance'])
 async def test_specialist_locks_prorated_month_with_annual_carry(annual_api, missing_day, gross, carry):
     s = annual_api
     specialist = await role_login(s, ['payroll:read', 'payroll:calculate', 'payroll:lock'],
@@ -171,8 +172,8 @@ async def test_specialist_locks_prorated_month_with_annual_carry(annual_api, mis
         if missing_day:
             proof = draft.absence_payroll_basis
             assert proof['absent_minutes'] == 480
-            assert D(proof['result']['pre_tax_effect']) == 15
-            assert D(proof['result']['pre_tax_pay']) == -150
+            assert D(proof['result']['pre_tax_effect']) == D('15.02')
+            assert D(proof['result']['pre_tax_pay']) == D('-150.02')
         else:
             assert draft.absence_payroll_basis is None
 
