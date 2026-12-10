@@ -335,6 +335,92 @@ async def test_course_file_lifecycle_and_employee_access(learning):
 
 
 @pytest.mark.asyncio
+async def test_course_file_management_with_training_roles(learning):
+    s = learning
+    catalog = f'/api/v1/training/courses/{s.course}/learning-resources'
+    upload = f'{catalog}/files'
+    auth = '/api/v1/auth/me'
+    original = b'Course handout for training roles\n'
+    writer_permissions = ['training:read', 'training:write']
+
+    async def login_role(permissions):
+        ok(await patch_role(s.manager, s.rid, {
+            'permission_codes': permissions, 'data_scope_type': 'company',
+        }))
+        client, login = await s.login()
+        ok(login)
+        identity = ok(await client.get(auth))
+        assert identity['user_id'] == s.uid and not identity['is_super']
+        assert identity['data_scope_unrestricted']
+        assert set(identity['permissions']) == set(permissions)
+        return client
+
+    async def download_original(client, item):
+        response = await client.get(item['url'])
+        assert response.status_code == 200, response.text
+        assert response.content == original
+        assert 'attachment' in response.headers['content-disposition']
+        assert item['filename'] in response.headers['content-disposition']
+
+    async def login_verifier():
+        verifier, login = await s.login(is_admin=True)
+        ok(login)
+        assert ok(await verifier.get(auth))['user_id'] == s.aid
+        return verifier
+
+    async def verify_original(item):
+        verifier = await login_verifier()
+        assert ok(await verifier.get(catalog)) == [item]
+        await download_original(verifier, item)
+
+    writer = await login_role(writer_permissions)
+    filename = 'RoleHandout.txt'
+    item = ok(await writer.post(upload, data={'title': '开工培训'}, files={
+        'file': (filename, original, 'text/plain'),
+    }))
+    assert item['course_id'] == s.course
+    assert item['title'] == '开工培训' and item['filename'] == filename
+    resource = f"{catalog}/{item['id']}"
+
+    readonly = await login_role(['training:read'])
+    assert ok(await readonly.get(catalog)) == [item]
+    await download_original(readonly, item)
+
+    denied = await readonly.post(upload, data={'title': '新课件'}, files={
+        'file': ('NewHandout.txt', b'Another handout', 'text/plain'),
+    })
+    assert denied.status_code == 403, denied.text
+    await verify_original(item)
+
+    denied = await readonly.patch(resource, json={'title': '只读账号试改标题'})
+    assert denied.status_code == 403, denied.text
+    await verify_original(item)
+
+    denied = await readonly.delete(resource)
+    assert denied.status_code == 403, denied.text
+    await verify_original(item)
+
+    writer = await login_role(writer_permissions)
+    title = '开工培训课件'
+    renamed = ok(await writer.patch(resource, json={'title': title}))
+    assert renamed == {**item, 'title': title}
+    await verify_original(renamed)
+
+    withdrawn = await writer.delete(resource)
+    assert withdrawn.status_code == 204, withdrawn.text
+    verifier = await login_verifier()
+    assert ok(await verifier.get(catalog)) == []
+    assert (await verifier.get(item['url'])).status_code == 404
+    async with s.factory() as db:
+        stored = (await db.execute(select(
+            TrainingCourseResource.created_by, TrainingCourseResource.title, TrainingCourseResource.filename,
+            TrainingCourseResource.file_content, TrainingCourseResource.withdrawn_at,
+        ).where(TrainingCourseResource.id == item['id']))).one()
+        assert (stored.created_by, stored.title, stored.filename) == (s.uid, title, filename)
+        assert stored.file_content == original and stored.withdrawn_at is not None
+
+
+@pytest.mark.asyncio
 async def test_file_entitlement_follows_all_courses_in_enrolled_plan(learning):
     s = learning
     async with s.factory() as db:

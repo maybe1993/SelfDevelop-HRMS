@@ -1,4 +1,5 @@
 """实际登录、分数登记和培训事实合并。"""
+from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ from app.models.training import PlanExamPaper
 from app.models.training_performance import PerformanceOtherScore, PerformancePeriod
 from tests.rbac_client import patch_role
 from tests.test_training_learning import accounts, learning, ok
+from tests.test_training_write_access import login_role, training_writer  # noqa: F401
 
 
 @pytest.mark.asyncio
@@ -59,3 +61,96 @@ async def test_results_follow_assignments_scope_and_atomic_score_batch(learning)
             await db.execute(delete(PerformanceOtherScore).where(PerformanceOtherScore.period_id == period))
             await db.execute(delete(PerformancePeriod).where(PerformancePeriod.id == period))
             await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_performance_period_and_department_scores_follow_normal_roles(training_writer):
+    s = training_writer
+    base = '/api/v1/performance/periods'
+    today = date.today().isoformat()
+    config = dict(name='岗位权限绩效' + uuid4().hex, start_date=today, end_date=today,
+                  training=20, completion=50, exams=30, hours=20)
+    rejected_config = {**config, 'name': config['name'] + '只读拒绝'}
+    names = [config['name'], rejected_config['name']]
+    async with s.factory() as db:
+        numbers = dict((await db.execute(select(Employee.id, Employee.employee_no).where(
+            Employee.id.in_(s.people)))).all())
+    own, colleague, outside = (numbers[employee_id] for employee_id in s.people)
+    sample = {'q': own[:-1]}
+
+    async def sample_periods(client):
+        return [row for row in ok(await client.get(base)) if row['name'] in names]
+
+    async def independent_admin():
+        observer, response = await s.login(is_admin=True)
+        ok(response)
+        return observer
+
+    try:
+        administrator = await login_role(s, ['performance:read', 'performance:configure'])
+        assert ok(await administrator.get('/api/v1/auth/me'))['is_super'] is False
+        created = ok(await administrator.post(base, json=config), 201)
+        assert all(created[key] == config[key] for key in ('name', 'start_date', 'end_date'))
+        assert all(Decimal(str(created[key])) == config[key] for key in ('training', 'completion', 'exams', 'hours'))
+        period_id = created['id']
+        results_url = f'{base}/{period_id}/results'
+        scores_url = f'{base}/{period_id}/scores'
+        assert ok(await s.admin.post(scores_url, json={'rows': [
+            {'employee_no': outside, 'score': '78'},
+        ]})) == {'saved': 1}
+        before = ok(await s.admin.get(results_url, params=sample))
+        assert before['total'] == 3
+        initial = {row['employee_no']: row for row in before['items']}
+        assert set(initial) == {own, colleague, outside}
+        assert initial[colleague]['version'] == 0
+        assert initial[outside]['version'] == 1 and Decimal(str(initial[outside]['other_score'])) == 78
+
+        portal = await login_role(s, ['portal:access'], 'self')
+        assert (await portal.get(results_url, params=sample)).status_code == 403
+        reader = await login_role(s, ['performance:read'], 'dept')
+        assert ok(await reader.get('/api/v1/auth/me'))['is_super'] is False
+        assert await sample_periods(reader) == [created]
+        assert ok(await reader.get(results_url, params=sample)) == {
+            'total': 2, 'items': [initial[own], initial[colleague]],
+        }
+        assert ok(await reader.get(results_url, params={'q': outside})) == {'total': 0, 'items': []}
+        assert (await reader.post(base, json=rejected_config)).status_code == 403
+        assert await sample_periods(await independent_admin()) == [created]
+
+        local_score = {'employee_no': colleague, 'score': '86'}
+        assert (await reader.post(scores_url, json={'rows': [local_score]})).status_code == 403
+        observer = await independent_admin()
+        assert ok(await observer.get(results_url, params=sample)) == before
+
+        scorer = await login_role(s, ['performance:read', 'performance:score'], 'dept')
+        assert ok(await scorer.get('/api/v1/auth/me'))['is_super'] is False
+        assert await sample_periods(scorer) == [created]
+        assert ok(await scorer.post(scores_url, json={'rows': [local_score]})) == {'saved': 1}
+        [saved] = ok(await scorer.get(results_url, params={'q': colleague}))['items']
+        assert saved['version'] == 1 and Decimal(str(saved['other_score'])) == 86
+        assert ok(await scorer.get(results_url, params={'q': outside})) == {'total': 0, 'items': []}
+
+        denied = await scorer.post(scores_url, json={'rows': [
+            {**local_score, 'score': '90', 'expected_version': 1},
+            {'employee_no': outside, 'score': '91', 'expected_version': 1},
+        ]})
+        assert denied.status_code == 404, denied.text
+        observer = await independent_admin()
+        assert ok(await observer.get(results_url, params=sample)) == {
+            'total': 3, 'items': [initial[own], saved, initial[outside]],
+        }
+        async with s.factory() as db:
+            assert (await db.get(PerformancePeriod, period_id)).actor_id == s.uid
+            history = (await db.execute(select(
+                PerformanceOtherScore.employee_id, PerformanceOtherScore.version,
+                PerformanceOtherScore.score, PerformanceOtherScore.actor_id,
+            ).where(PerformanceOtherScore.period_id == period_id))).all()
+            assert set(history) == {
+                (s.people[1], 1, Decimal('86'), s.uid),
+                (s.people[2], 1, Decimal('78'), s.aid),
+            }
+    finally:
+        async with s.factory.begin() as db:
+            periods = select(PerformancePeriod.id).where(PerformancePeriod.name.in_(names))
+            await db.execute(delete(PerformanceOtherScore).where(PerformanceOtherScore.period_id.in_(periods)))
+            await db.execute(delete(PerformancePeriod).where(PerformancePeriod.name.in_(names)))
