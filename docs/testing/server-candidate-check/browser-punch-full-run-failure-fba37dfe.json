@@ -1,0 +1,33 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "FULL_API_FAILURE_ISOLATED_RECHECK",
+  "source_revision": "fba37dfeb00b1640d82173c4b51fd5bcc9df3b2e",
+  "original_candidate": "combined-fba37dfe-r1",
+  "original_suite_collected": 4568,
+  "original_failure_position": 1087,
+  "test": "test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[none]",
+  "recheck": "webpay-fba37dfe-api-r4",
+  "mode": "development",
+  "failed": 1,
+  "server_exit_code": 1,
+  "actual_http_status": 200,
+  "expected_http_status": 200,
+  "actual_wait": true,
+  "changed_tables": [
+    "punch_record",
+    "attendance_import_batch"
+  ],
+  "authorized_account_changes_preserved": true,
+  "assertion_file_line": 148,
+  "missing_test_expectations": [
+    "occurred_at",
+    "source_time_raw",
+    "source_time_policy_id",
+    "group_timezone_history_id",
+    "source_utc_offset_minutes",
+    "local_timezone"
+  ],
+  "all_six_fields_are_null": true,
+  "log_sha256": "30c587e2728fc8f4fc861328b8c5dd07e51c8b4f88b31033e18120850593c4d9",
+  "assertion_fix_revision": "88327bf7"
+}
