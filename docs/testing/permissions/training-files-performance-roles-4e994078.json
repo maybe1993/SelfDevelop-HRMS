@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "TRAINING_FILES_AND_PERFORMANCE_ROLES",
+  "candidate": "webpay-4e994078-api-r1",
+  "image": "sha256:737a1441f3fec15ca6b599d9e06c61c2722bc69b339ef368f60f28c23167a2fb",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2,
+    2
+  ],
+  "files": [
+    "test_training_learning.py::test_course_file_management_with_training_roles",
+    "test_performance_period_scores.py::test_performance_period_and_department_scores_follow_normal_roles"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "4e994078f776e63fa0511c43cf68b00164ff1217",
+  "log_sha256": "694e231b934b462520cbea770071675e8b417f4f395080da9ed265bc7ed5c14d"
+}
