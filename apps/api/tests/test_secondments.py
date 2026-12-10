@@ -78,6 +78,83 @@ async def test_only_joint_hr_manages_non_overlapping_dates_and_employee_keeps_de
                                .where(EmployeeSecondment.employee_id == s.employee_id)) == 2
 
 
+@pytest.mark.asyncio
+async def test_secondment_lists_and_cancellation_with_real_hr_roles(staff):
+    s = staff
+    loan = ok(await s.a.post(HR, json=s.payload), 201)
+    cancel_url = f"{HR}/{loan['id']}/cancel"
+    manage = ['employee:secondment_manage']
+    departments = (s.home_id, s.host_id)
+    assignments = (
+        (s.cd_people[0], s.home_id, s.host_id),
+        (s.cd_people[1], s.host_id, s.home_id),
+    )
+
+    async with s.factory() as db:
+        employee = await db.get(Employee, s.employee_id)
+        listed = {
+            'id': loan['id'], 'employee_id': employee.id, 'employee_no': employee.employee_no,
+            'employee_name': employee.name,
+        }
+
+    async def list_for(client, department, period='2026-11'):
+        return await client.get(HR, params={'department_id': department, 'period': period})
+
+    async def readback():
+        observer, login = await s.login(is_admin=True)
+        assert login.status_code == 200
+        assert ok(await observer.get('/api/v1/auth/me'))['user_id'] == s.aid
+        lists = [ok(await list_for(observer, department))['items'] for department in departments]
+        async with s.factory() as db:
+            registered = await db.get(EmployeeSecondment, loan['id'])
+            person = await db.get(Employee, s.employee_id)
+            return lists, (registered.cancelled_at, registered.cancelled_by, registered.cancel_reason,
+                           person.department_id)
+
+    initial = await readback()
+    assert initial == ([[listed], [listed]], (None, None, None, s.home_id))
+
+    ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+    for person_id, department, outside in assignments:
+        ok(await patch_user(s.a, s.uid, {'employee_id': person_id}))
+        scoped = await role_login(s, manage, {})
+        for period in ('2026-11', '2026-12'):
+            assert ok(await list_for(scoped, department, period)) == {
+                'department_id': department, 'period': period, 'items': [listed],
+            }
+        assert ok(await list_for(scoped, department, '2027-01'))['items'] == []
+        assert (await list_for(scoped, outside)).status_code == 404
+        denied = await scoped.post(cancel_url, json={'reason': '只负责一个参与部门'})
+        assert denied.status_code == 404
+        assert await readback() == initial
+
+    ok(await patch_role(s.a, s.rid, {'data_scope_type': 'company'}))
+    reader = await role_login(s, ['attendance:read'], {})
+    assert ok(await list_for(reader, s.home_id))['items'] == [listed]
+    assert (await reader.post(cancel_url, json={'reason': '仅有考勤查看权'})).status_code == 403
+    assert await readback() == initial
+    employee_view = await role_login(s, ['portal:access'], {})
+    assert (await list_for(employee_view, s.host_id)).status_code == 403
+
+    hr = await role_login(s, manage, {})
+    reason = '经两部门核对取消借调'
+    cancelled = ok(await hr.post(cancel_url, json={'reason': reason}))
+    assert cancelled['id'] == loan['id'] and cancelled['cancelled']
+    assert cancelled['cancel_reason'] == reason
+
+    lists, (cancelled_at, cancelled_by, recorded_reason, employee_department) = await readback()
+    assert lists == [[], []]
+    assert cancelled_at is not None
+    assert (cancelled_by, recorded_reason, employee_department) == (s.uid, reason, s.home_id)
+
+    ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+    for person_id, department, _ in assignments:
+        ok(await patch_user(s.a, s.uid, {'employee_id': person_id}))
+        scoped = await role_login(s, manage, {})
+        for period in ('2026-11', '2026-12'):
+            assert ok(await list_for(scoped, department, period))['items'] == []
+
+
 @pytest_asyncio.fixture
 async def borrowed_payroll(staff):
     s = staff

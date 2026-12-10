@@ -8,9 +8,10 @@ import pytest_asyncio
 from sqlalchemy import delete, select, text
 
 from app.models.punch_source_time import PunchSourceTimeVersion
+from app.models.system import Department, Employee
 from app.services import punch_source_time
 from app.services.attendance_freshness import lock_sources
-from tests.rbac_client import patch_role
+from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
 from tests.test_training_write_access import wait_for_holder
@@ -114,6 +115,62 @@ async def test_scope_and_reserved_source_cannot_change_values(source_settings):
     assert (await s.a.post(versions(s.device), json=change('host_clock', current.json()['id']))).status_code == 422
     assert await history(s.b, s.device) == before
     assert await stored(s, s.device) == [(current.json()['id'], 'explicit_offset', s.aid)]
+
+
+@pytest.mark.asyncio
+async def test_source_time_history_requires_company_import_role(source_settings):
+    s = source_settings
+    first = await s.a.post(versions(s.manual), json=change('employee_local'))
+    assert first.status_code == 201, first.text
+    latest = await s.a.post(versions(s.manual), json=change('beijing', first.json()['id']))
+    assert latest.status_code == 201, latest.text
+    expected = [latest.json(), first.json()]
+
+    company = await role_login(s, ['attendance:import'], {})
+    assert await history(company, s.manual) == expected
+
+    async with s.factory.begin() as db:
+        department = Department(code=s.manual, name='打卡来源时间测试部门')
+        db.add(department)
+        await db.flush()
+        employee = Employee(employee_no=s.manual, name='打卡来源时间测试员工',
+                            status='active', department_id=department.id)
+        db.add(employee)
+        await db.flush()
+        department_id, employee_id = department.id, employee.id
+
+    try:
+        assert (await patch_user(s.a, s.uid, {'employee_id': employee_id})).status_code == 200
+        assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+        scoped = await role_login(s, ['attendance:import'], {})
+        me = (await scoped.get('/api/v1/auth/me')).json()
+        assert me['employee_id'] == employee_id and me['data_scope_unrestricted'] is False
+        assert me['permissions'] == ['attendance:import']
+        options = await scoped.get(ROOT)
+        assert options.status_code == 200 and options.json()['can_manage'] is False
+        assert [row['source_system'] for row in options.json()['items']] == ['browser_csv']
+        assert (await scoped.get(versions(s.manual))).status_code == 403
+
+        assert (await patch_role(s.a, s.rid, {'data_scope_type': 'company'})).status_code == 200
+        reader = await role_login(s, ['attendance:read'], {})
+        me = (await reader.get('/api/v1/auth/me')).json()
+        assert me['data_scope_unrestricted'] is True and me['permissions'] == ['attendance:read']
+        assert (await reader.get(ROOT)).status_code == 403
+        assert (await reader.get(versions(s.manual))).status_code == 403
+
+        reviewer = await role_login(s, ['attendance:import'], {})
+        assert reviewer.cookies.get('session_id') != company.cookies.get('session_id')
+        assert reviewer.cookies.get('session_id') != reader.cookies.get('session_id')
+        assert await history(reviewer, s.manual) == expected
+        assert await stored(s, s.manual) == [
+            (latest.json()['id'], 'beijing', s.aid),
+            (first.json()['id'], 'employee_local', s.aid),
+        ]
+    finally:
+        assert (await patch_user(s.a, s.uid, {'clear_employee': True})).status_code == 200
+        async with s.factory.begin() as db:
+            await db.execute(delete(Employee).where(Employee.id == employee_id))
+            await db.execute(delete(Department).where(Department.id == department_id))
 
 
 @pytest.mark.asyncio
