@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SECONDMENT_PAYROLL_AND_TRAINING_POLICY_REAL_ROLES",
+  "candidate": "webpay-31e2ec09-api-r1",
+  "image": "sha256:f8a65b2e99a74a798d6ab70cac67642517cd58049bb3f6e7f98445faabbfd27e",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2,
+    2
+  ],
+  "files": [
+    "test_training_learning_real_role.py::test_only_company_training_writer_can_save_plan_learning_policy",
+    "test_secondments.py::test_two_departments_review_own_draft_dates_then_employee_receives_one_statement"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "31e2ec0934c64b1c27dfb35416dd7cebe5e898b9",
+  "log_sha256": "deffb5fa57ea769f82040c4e9172b3534cfe7c9965e1b8987fd9bfa9587752ae"
+}
