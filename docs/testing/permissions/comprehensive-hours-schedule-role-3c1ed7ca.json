@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "COMPREHENSIVE_AND_SCHEDULE_OPTIONS_ROLES",
+  "candidate": "webpay-3c1ed7ca-api-r1",
+  "image": "sha256:93ce9dd867d8c7c317f3529c5d859d326eae522f970000f9e3931e1decb7a5da",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2,
+    2
+  ],
+  "files": [
+    "test_comprehensive_hours_preview.py::test_cross_month_preview_requires_real_read_and_both_scopes_and_preserves_sources",
+    "test_schedule_change_approval.py::test_version_management_requires_company_scope_and_employee_cannot_change_schedule"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "3c1ed7ca062a67d5d4188ae6ef7a62252b0aab00",
+  "log_sha256": "7eff3160fe522d4a109a266b10b5a40d50d83d1320df214f30a90a73c8480c62"
+}
