@@ -1,0 +1,38 @@
+{
+  "status": "NEEDS_REVIEW",
+  "scope": "PAYROLL_EFFECTIVE_DATE_FIRST_LAST_MONTH_AND_ROLE",
+  "candidate": "webpay-03e937fe-api-r1",
+  "affected_cases": [
+    [
+      "FAILED",
+      "tests/test_payroll_dst_real_role.py::test_real_specialist_uses_daily_dst_fraction_without_changing_old_locked_payroll[partial_last]"
+    ],
+    [
+      "FAILED",
+      "tests/test_payroll_dst_real_role.py::test_real_specialist_uses_daily_dst_fraction_without_changing_old_locked_payroll[continuation_full]"
+    ],
+    [
+      "FAILED",
+      "tests/test_payroll_dst_real_role.py::test_real_specialist_uses_daily_dst_fraction_without_changing_old_locked_payroll[continuation_half]"
+    ],
+    [
+      "FAILED",
+      "tests/test_absence_payroll_api.py::test_real_wage_has_one_absence_effect_correct_tax_and_immutable_old_wages[ratio]"
+    ],
+    [
+      "FAILED",
+      "tests/test_absence_payroll_api.py::test_real_wage_has_one_absence_effect_correct_tax_and_immutable_old_wages[indirect]"
+    ]
+  ],
+  "summary_counts": [
+    [
+      "5",
+      "failed"
+    ],
+    [
+      "139",
+      "passed"
+    ]
+  ],
+  "log_sha256": "490d80d6bfd4a678251570368e80e3fe771a416f88f8b86c4de46d25448bc4d4"
+}

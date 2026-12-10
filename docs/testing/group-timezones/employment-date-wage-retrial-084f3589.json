@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYMENT_DATE_WAGE_RETRIAL",
+  "candidate": "webpay-084f3589-api-r1",
+  "image": "sha256:c80124f5582629186213d47850a7685e0c4e6a24c63bb05570df229f8f1edca3",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    73,
+    73
+  ],
+  "files": [
+    "test_payroll_dst_real_role.py",
+    "test_salary_proration_on_date.py",
+    "test_payroll_last_pay_date.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1120,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "084f358945c0f085e853a90b944c03e60054937e",
+  "log_sha256": "17b9b39efe3cf89142945abab7d7edc60d7a901727776ff0e42a2827a6ea310b"
+}
