@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "BROWSER_PUNCH_IMPORT_AND_COMMIT_BOUNDARIES",
+  "candidate": "webpay-88327bf7-api-r1",
+  "image": "sha256:e5171b91f723c57d1354eef35f3f34274d9cd0ef29a1d0c3664e137ae8a57ec4",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    10,
+    10
+  ],
+  "files": [
+    "test_browser_punch_import_waiting_access.py",
+    "test_browser_punch_import_commit_boundary.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "88327bf7dbb2889a5a86e17938dc4ca8163aa6a0",
+  "log_sha256": "44ec10cdffe6692973150e0fbbc8c520335c9804161ad942c576c801e73f0d01"
+}
