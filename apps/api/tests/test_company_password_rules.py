@@ -103,6 +103,65 @@ async def test_rule_requires_account_management_and_old_login_still_works(compan
 
 
 @pytest.mark.asyncio
+async def test_rule_reads_for_account_manager_read_only_and_first_login_employee(company):
+    s = company
+    saved = await enable(s.admin)
+    username = 'pol-read-' + uuid4().hex[:12]
+    created = await s.admin.post(USERS, json={
+        'username': username, 'password': GOOD, 'employee_id': s.employee_id,
+    })
+    assert created.status_code == 201
+    employee_user_id = created.json()['id']
+
+    async def stored_rule():
+        async with s.factory() as db:
+            return (await db.execute(select(PasswordPolicy.__table__))).mappings().one()
+
+    before = await stored_rule()
+    assert {key: before[key] for key in saved} == saved
+
+    assert (await grant_role(s.admin, s.rid, {'permission_codes': ['system:rbac']})).status_code == 200
+    manager, response = await s.login()
+    assert response.status_code == 200 and manager.cookies.get('session_id')
+    identity = await manager.get('/api/v1/auth/me')
+    assert identity.status_code == 200
+    me = identity.json()
+    assert me['user_id'] == s.uid and not me['is_super']
+    assert set(me['permissions']) == {'system:rbac'}
+    response = await manager.get(ADMIN_RULE)
+    assert response.status_code == 200 and response.json() == saved
+
+    assert (await grant_role(s.admin, s.rid, {'permission_codes': ['employee:read']})).status_code == 200
+    reader, response = await s.login()
+    assert response.status_code == 200 and reader.cookies.get('session_id')
+    identity = await reader.get('/api/v1/auth/me')
+    assert identity.status_code == 200
+    me = identity.json()
+    assert me['user_id'] == s.uid and not me['is_super']
+    assert set(me['permissions']) == {'employee:read'}
+    denied = await reader.get(ADMIN_RULE)
+    assert denied.status_code == 403 and denied.json()['permission'] == 'system:rbac'
+    response = await reader.get(USER_RULE)
+    assert response.status_code == 200 and response.json() == saved
+
+    employee, response = await login_new(s, username, GOOD)
+    assert response.status_code == 200 and employee.cookies.get('session_id')
+    identity = await employee.get('/api/v1/auth/me')
+    assert identity.status_code == 200
+    me = identity.json()
+    assert me['user_id'] == employee_user_id and me['employee_id'] == s.employee_id
+    assert me['must_change_password'] is True and not me['is_super']
+    response = await employee.get(USER_RULE)
+    assert response.status_code == 200 and response.json() == saved
+
+    independent, response = await s.login(is_admin=True)
+    assert response.status_code == 200
+    readback = await independent.get(ADMIN_RULE)
+    assert readback.status_code == 200 and readback.json() == saved
+    assert await stored_rule() == before
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('patch', [
     {'min_length': 7}, {'min_length': 65}, {'min_length': 8.5},
     {'min_types': 0}, {'min_types': 5}, {'enabled': 'true'},

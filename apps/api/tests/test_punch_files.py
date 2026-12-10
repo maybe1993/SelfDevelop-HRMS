@@ -6,12 +6,14 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, func, insert, select
 
+from app.core.security import hash_password
+from app.core.session import invalidate_sessions_for_users
 from app.models.attendance import AttendanceGroup, AttendanceImportBatch, PunchRecord
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.group_timezone_history import AttendanceGroupTimezoneHistory
 from app.models.punch_file import PunchFile, PunchFileChunk
 from app.models.punch_source_time import PunchSourceTimeVersion
-from app.models.system import Department, Employee
+from app.models.system import Department, Employee, User, UserRole
 from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts
 from tests.test_insurance_piecework_visibility import role_login
@@ -245,6 +247,84 @@ async def department_import(workplace):
             await db.execute(delete(Employee).where(Employee.id == s.outside_id))
             await db.execute(delete(Department).where(Department.id.in_(department_ids)))
             await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_punch_file_readback_follows_uploader_and_current_employee_scope(department_import):
+    s = department_import
+    ok(await patch_role(s.a, s.rid, {'data_scope_type': 'company'}))
+    uploader, response = await s.login()
+    ok(response)
+
+    other_username = s.number + 'reader'
+    other_file_id = str(uuid4())
+    other_url = f'{ROOT}/{other_file_id}'
+    file_ids = (s.file_id, other_file_id)
+    async with s.factory.begin() as db:
+        other_user = User(username=other_username, password_hash=hash_password(s.password),
+                          employee_id=s.outside_id, status='active', must_change_password=False)
+        db.add(other_user)
+        await db.flush()
+        other_user_id = other_user.id
+        db.add(UserRole(user_id=other_user_id, role_id=s.rid))
+
+    try:
+        other = s.client()
+        ok(await other.post('/api/v1/auth/login', json={'username': other_username, 'password': s.password}))
+        other.headers['X-CSRF-Token'] = other.cookies['csrf_token']
+        for client, user_id in ((uploader, s.uid), (other, other_user_id)):
+            me = ok(await client.get('/api/v1/auth/me'))
+            assert me['user_id'] == user_id and me['is_super'] is False
+            assert me['permissions'] == ['attendance:import'] and me['data_scope_unrestricted'] is True
+        assert uploader.cookies['session_id'] != other.cookies['session_id']
+
+        row = record(s, 0)
+        row['record']['employee_no'] = s.outside_number
+        for client, file_id, url in ((uploader, s.file_id, s.url), (other, other_file_id, other_url)):
+            ok(await client.post(ROOT, json=meta(s, 1) | {'client_file_id': file_id}))
+            staged = ok(await client.put(url + '/chunks/1', json={'rows': [row]}))
+            assert staged['state'] == 'uploading' and staged['received_chunks'] == [1]
+            assert ok(await client.get(url)) == staged
+
+        assert (await other.get(s.url)).status_code == 404
+        assert (await uploader.get(other_url)).status_code == 404
+        preview = ok(await uploader.post(s.url + '/precheck'))
+        assert preview['state'] == 'ready' and preview['report']['success_rows'] == 1
+        assert ok(await uploader.get(s.url)) == preview
+        assert (await other.get(s.url)).status_code == 404
+
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+        limited, response = await s.login()
+        ok(response)
+        me = ok(await limited.get('/api/v1/auth/me'))
+        assert me['user_id'] == s.uid and me['employee_id'] == s.employee_id
+        assert me['permissions'] == ['attendance:import'] and me['data_scope_unrestricted'] is False
+        assert (await limited.get(s.url)).status_code == 404
+
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'company'}))
+        reopened, response = await s.login()
+        ok(response)
+        assert reopened.cookies['session_id'] != uploader.cookies['session_id']
+        assert ok(await reopened.get(s.url)) == preview
+
+        async with s.factory() as db:
+            original = await db.get(PunchFile, s.file_id)
+            independent = await db.get(PunchFile, other_file_id)
+            assert (original.owner_id, original.state, original.scope_ids) == (s.uid, 'ready', [s.outside_id])
+            assert (independent.owner_id, independent.state) == (other_user_id, 'uploading')
+            for file_id in file_ids:
+                chunk = await db.get(PunchFileChunk, (file_id, 1))
+                assert chunk.rows == [row]
+            assert (await db.scalars(select(PunchRecord.id).where(
+                PunchRecord.external_id == row['record']['external_id']))).first() is None
+            assert (await db.scalars(select(AttendanceImportBatch.id).where(
+                AttendanceImportBatch.client_batch_no.in_([f'file-{file_id}' for file_id in file_ids])))).first() is None
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PunchFile).where(PunchFile.id == other_file_id))
+            await db.execute(delete(UserRole).where(UserRole.user_id == other_user_id))
+            await db.execute(delete(User).where(User.id == other_user_id))
+        await invalidate_sessions_for_users(s.redis, [other_user_id])
 
 
 @pytest.mark.asyncio
