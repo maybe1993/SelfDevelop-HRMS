@@ -27,6 +27,28 @@ def ok(response, status=200):
     return response.json()
 
 
+async def cleanup_period_reviews(s, employee_ids, shift_ids):
+    employee_ids = set(employee_ids)
+    async with s.factory() as db:
+        reviews = (await db.scalars(select(AttendancePeriodReview.id).where(
+            AttendancePeriodReview.employee_id.in_(employee_ids)))).all()
+        revisions = (await db.scalars(select(AttendancePeriodRevision.id).where(
+            AttendancePeriodRevision.review_id.in_(reviews)).order_by(AttendancePeriodRevision.id.desc()))).all()
+        for model in (AttendancePeriodDecision, AttendancePeriodResponse):
+            await db.execute(delete(model).where(model.revision_id.in_(revisions)))
+        for revision_id in revisions:
+            await db.execute(delete(AttendancePeriodRevision).where(AttendancePeriodRevision.id == revision_id))
+        await db.execute(delete(AttendancePeriodReview).where(AttendancePeriodReview.id.in_(reviews)))
+        locks = (await db.scalars(select(AttendanceLock))).all()
+        lock_ids = [row.id for row in locks if employee_ids.intersection(row.employee_ids)]
+        await db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id.in_(lock_ids)))
+        await db.execute(delete(AttendanceLock).where(AttendanceLock.id.in_(lock_ids)))
+        for model in (DailyAttendance, ShiftSchedule):
+            await db.execute(delete(model).where(model.employee_id.in_(employee_ids)))
+        await db.execute(delete(AttendanceShift).where(AttendanceShift.id.in_(shift_ids)))
+        await db.commit()
+
+
 @pytest.mark.asyncio
 async def test_employee_feedback_correction_expiry_and_existing_lock(contract_directory_reads, monkeypatch):
     s = contract_directory_reads
@@ -147,18 +169,117 @@ async def test_employee_feedback_correction_expiry_and_existing_lock(contract_di
         assert ok(await scoped.get(MANAGE, params={'due_only': True}))['total'] == 0
         assert await owned_locks() == lock_ids
     finally:
-        async with s.factory() as db:
-            reviews = (await db.scalars(select(AttendancePeriodReview.id).where(AttendancePeriodReview.employee_id == employee))).all()
-            revisions = (await db.scalars(select(AttendancePeriodRevision.id).where(
-                AttendancePeriodRevision.review_id.in_(reviews)).order_by(AttendancePeriodRevision.id.desc()))).all()
-            for model in (AttendancePeriodDecision, AttendancePeriodResponse):
-                await db.execute(delete(model).where(model.revision_id.in_(revisions)))
-            for revision_id in revisions:
-                await db.execute(delete(AttendancePeriodRevision).where(AttendancePeriodRevision.id == revision_id))
-            await db.execute(delete(AttendancePeriodReview).where(AttendancePeriodReview.id.in_(reviews)))
-            await db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id.in_(lock_ids)))
-            await db.execute(delete(AttendanceLock).where(AttendanceLock.id.in_(lock_ids)))
-            for model in (DailyAttendance, ShiftSchedule):
-                await db.execute(delete(model).where(model.employee_id == employee))
-            await db.execute(delete(AttendanceShift).where(AttendanceShift.id.in_(shifts)))
-            await db.commit()
+        await cleanup_period_reviews(s, [employee], shifts)
+
+
+@pytest.mark.asyncio
+async def test_company_attendance_manager_publishes_and_locks_with_department_history(contract_directory_reads):
+    s = contract_directory_reads
+    employee, other = s.cd_people
+    today = shanghai_today()
+    work_date = str(today - timedelta(days=3))
+    default_publish = {
+        'start_date': work_date, 'end_date': work_date, 'deadline': str(today + timedelta(days=1)),
+    }
+    permissions = ['attendance:read', 'attendance:write']
+    shift_ids = []
+
+    def publish_body(employee_id, reason, *, expected_revision_id=None):
+        return {
+            **default_publish, 'employee_id': employee_id, 'reason': reason,
+            'request_id': str(uuid4()), 'expected_revision_id': expected_revision_id,
+        }
+
+    async def read_sample_state(own_id, other_id):
+        verifier, login = await s.login(is_admin=True)
+        assert login.status_code == 200
+        assert ok(await verifier.get('/api/v1/auth/me'))['user_id'] == s.aid
+        own_history = ok(await verifier.get(f'{MANAGE}/{own_id}/history'))
+        other_history = ok(await verifier.get(f'{MANAGE}/{other_id}/history'))
+        due = ok(await verifier.get(MANAGE, params={'due_only': True, 'page_size': 100}))['items']
+        sample_due = [row for row in due if row['id'] in {own_id, other_id}]
+        locks = [row for row in ok(await verifier.get(LOCKS))
+                 if employee in row['employee_ids'] or other in row['employee_ids']]
+        return own_history, other_history, sample_due, locks
+
+    try:
+        shift = ok(await s.a.post('/api/v1/attendance/shifts', json={
+            'code': uuid4().hex[:12], 'name': '周期权限演示班', 'start_minute': 480,
+            'end_minute': 960, 'punch_required': False,
+        }), 201)
+        shift_ids.append(shift['id'])
+        ok(await s.a.post('/api/v1/attendance/schedule/assign', json={'items': [
+            {'employee_id': person_id, 'work_date': work_date, 'shift_id': shift['id']}
+            for person_id in s.cd_people
+        ]}))
+        ok(await s.a.post('/api/v1/attendance/calculate', json={
+            'employee_ids': s.cd_people, 'start_date': work_date, 'end_date': work_date,
+        }))
+
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'company'}))
+        company = await role_login(s, permissions, {})
+        own = ok(await company.post(f'{MANAGE}/publish', json=publish_body(employee, '首部门考勤核对')))
+        outside = ok(await company.post(f'{MANAGE}/publish', json=publish_body(other, '跨部门考勤核对')))
+        own_id, other_id = own['id'], outside['id']
+        assert [own['employee_id'], outside['employee_id']] == [employee, other]
+        assert own['published_by'] == outside['published_by'] == s.uid
+        assert own['summary']['actual_minutes'] == outside['summary']['actual_minutes'] == 480
+
+        worker = await role_login(s, ['portal:access'], {})
+        confirmed = ok(await worker.post(f'{OWN}/{own_id}/respond', json={
+            'revision_id': own['revision_id'], 'action': 'confirmed',
+        }))
+        assert confirmed['state'] == 'confirmed'
+
+        ok(await patch_user(s.a, s.uid, {'employee_id': other}))
+        worker = await role_login(s, ['portal:access'], {})
+        feedback = ok(await worker.post(f'{OWN}/{other_id}/respond', json={
+            'revision_id': outside['revision_id'], 'action': 'feedback', 'comment': '请核对原班次',
+        }))
+        assert feedback['state'] == 'feedback'
+        ok(await patch_user(s.a, s.uid, {'employee_id': employee}))
+
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+        scoped = await role_login(s, permissions, {})
+        [own_history] = ok(await scoped.get(f'{MANAGE}/{own_id}/history'))
+        assert own_history['employee_id'] == employee
+        assert own_history['revision_id'] == own['revision_id']
+        assert own_history['response'] == confirmed['response']
+        assert (await scoped.get(f'{MANAGE}/{other_id}/history')).status_code == 404
+        visible = ok(await scoped.get(MANAGE))
+        assert [row['id'] for row in visible['items']] == [own_id]
+
+        before = await read_sample_state(own_id, other_id)
+        own_before, other_before, due_before, locks_before = before
+        assert own_before == [own_history]
+        assert other_before[0]['response'] == feedback['response']
+        assert [row['id'] for row in due_before] == [other_id]
+        assert locks_before == []
+
+        correction = publish_body(other, '越界更正', expected_revision_id=outside['revision_id'])
+        assert (await scoped.post(f'{MANAGE}/publish', json=correction)).status_code == 404
+        assert await read_sample_state(own_id, other_id) == before
+
+        decision_url = f'{MANAGE}/{own_id}/decision'
+        decision = {
+            'revision_id': own['revision_id'], 'response_id': confirmed['response']['id'],
+            'action': 'lock', 'reason': '员工确认后锁定',
+        }
+        assert (await scoped.post(decision_url, json=decision)).status_code == 404
+        assert await read_sample_state(own_id, other_id) == before
+
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'company'}))
+        company = await role_login(s, permissions, {})
+        locked = ok(await company.post(decision_url, json=decision))
+        assert locked['state'] == 'locked'
+        assert locked['decision']['actor_id'] == s.uid
+        own_after, other_after, due_after, [period_lock] = await read_sample_state(own_id, other_id)
+        assert own_after[0]['decision']['lock_id'] == locked['decision']['lock_id'] == period_lock['id']
+        assert own_after[0]['response'] == confirmed['response']
+        assert period_lock['employee_ids'] == [employee]
+        assert period_lock['start_date'] == period_lock['end_date'] == work_date
+        assert period_lock['state'] == 'locked'
+        assert period_lock['history'][-1]['actor_id'] == s.uid
+        assert (other_after, due_after) == (other_before, due_before)
+    finally:
+        await cleanup_period_reviews(s, s.cd_people, shift_ids)

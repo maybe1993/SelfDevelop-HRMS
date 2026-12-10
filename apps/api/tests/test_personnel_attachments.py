@@ -9,8 +9,8 @@ import pytest_asyncio
 from sqlalchemy import delete, select
 
 from app.models.personnel_attachment import PersonnelAttachment, PersonnelAttachmentDownload
-from tests.rbac_client import patch_role
-from tests.test_contract_directory_read_real_role import accounts, contract_directory_reads
+from tests.rbac_client import patch_role, patch_user
+from tests.test_contract_directory_read_real_role import accounts, contract_directory_reads, created
 from tests.test_insurance_piecework_visibility import role_login
 from tests.test_leave_proof_application import png
 
@@ -162,3 +162,76 @@ async def test_hr_permissions_prevent_metadata_bytes_and_upload_by_scope(personn
         assert len(rows) == 1 and rows[0].id == UUID(item['id'])
         logs = (await db.scalars(select(PersonnelAttachmentDownload).where(PersonnelAttachmentDownload.attachment_id == rows[0].id))).all()
         assert len(logs) == int(restriction == 'read_only')
+
+
+@pytest.mark.asyncio
+async def test_department_hr_files_are_saved_for_the_selected_colleague(personnel_documents):
+    s = personnel_documents
+    own, outside = s.cd_people
+    colleague = (await created(s, '/hr/employees', {
+        'employee_no': f'{s.cd_prefix}-COLLEAGUE', 'name': '部门档案合成同事',
+        'department_id': s.cd_departments[0], 'position_id': s.cd_positions[0],
+        'hire_date': s.cd_start,
+    }))['id']
+    s.cd_people.append(colleague)
+
+    async def items(client, endpoint):
+        result = await client.get(endpoint)
+        assert result.status_code == 200, result.text
+        return result.json()['items']
+
+    outside_bytes, private_bytes, shared_bytes = png(74), png(75), png(76)
+    foreign = saved(await upload(s.a, outside, '外部门档案.png', outside_bytes, 'true'))
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    clerk = await role_login(s, HR, FULL)
+    assert (await clerk.get('/api/v1/auth/me')).json()['employee_id'] == own
+    assert await items(clerk, path(colleague)) == []
+    private = saved(await upload(clerk, colleague, '同事内部材料.png', private_bytes))
+    shared = saved(await upload(clerk, colleague, '同事本人材料.png', shared_bytes, 'true'))
+    assert private['visible_to_employee'] is False and shared['visible_to_employee'] is True
+    assert await items(clerk, path(colleague)) == [private, shared]
+    assert await items(clerk, path(own)) == []
+    for response in (
+        await clerk.get(path(outside)),
+        await clerk.get(link(path(outside), foreign)),
+        await upload(clerk, outside, '拒绝跨部门.png', private_bytes),
+    ):
+        assert response.status_code == 404, response.text
+        assert foreign['filename'] not in response.text
+
+    reader = await role_login(s, ['employee:read', READ], FULL)
+    assert reader.cookies['session_id'] != clerk.cookies['session_id']
+    assert await items(reader, path(colleague)) == [private, shared]
+    for item, expected in ((private, private_bytes), (shared, shared_bytes)):
+        result = await reader.get(link(path(colleague), item))
+        assert result.status_code == 200 and result.content == expected
+    assert (await reader.get(OWN)).status_code == 403
+    assert (await reader.get(link(OWN, shared))).status_code == 403
+    assert (await upload(reader, colleague, '拒绝只读保存.png', private_bytes)).status_code == 403
+
+    assert (await patch_user(s.a, s.uid, {'employee_id': colleague})).status_code == 200
+    employee = await role_login(s, ['portal:access'], {})
+    assert (await employee.get('/api/v1/auth/me')).json()['employee_id'] == colleague
+    assert await items(employee, OWN) == [{k: v for k, v in shared.items() if k != 'visible_to_employee'}]
+    own_download = await employee.get(link(OWN, shared))
+    assert own_download.status_code == 200 and own_download.content == shared_bytes
+    assert (await employee.get(link(OWN, private))).status_code == 404
+    assert (await employee.get(link(OWN, foreign))).status_code == 404
+    assert (await employee.get(link(path(colleague), shared))).status_code == 403
+    assert (await upload(employee, colleague, '拒绝员工保存.png', shared_bytes)).status_code == 403
+
+    observer, login = await s.login(is_admin=True)
+    assert login.status_code == 200 and observer.cookies['session_id'] != s.a.cookies['session_id']
+    assert await items(observer, path(own)) == []
+    assert await items(observer, path(colleague)) == [private, shared]
+    assert await items(observer, path(outside)) == [foreign]
+    async with s.factory() as db:
+        ids = [UUID(item['id']) for item in (private, shared, foreign)]
+        logs = (await db.scalars(select(PersonnelAttachmentDownload).where(
+            PersonnelAttachmentDownload.attachment_id.in_(ids)
+        ).order_by(PersonnelAttachmentDownload.id))).all()
+        assert [(log.attachment_id, log.user_id, log.access_as) for log in logs] == [
+            (ids[0], s.uid, 'hr'), (ids[1], s.uid, 'hr'), (ids[1], s.uid, 'employee'),
+        ]
+    original = await observer.get(link(path(outside), foreign))
+    assert original.status_code == 200 and original.content == outside_bytes
