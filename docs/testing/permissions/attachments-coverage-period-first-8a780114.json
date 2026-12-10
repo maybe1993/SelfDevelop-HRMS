@@ -1,0 +1,18 @@
+{
+  "status": "NEEDS-FIX",
+  "scope": "ATTACHMENTS_COVERAGE_AND_ATTENDANCE_PERIOD_ROLES",
+  "source_revision": "8a780114",
+  "image": "sha256:690dd144630e8b3b83ade73f736dc2821856be1728efd1e5f455ae02da8f5035",
+  "source_manifest_sha256": "f8f240a3f134a7a20b311684e65f301857cce2207a2f552ae192f117e1767b09",
+  "mode": "development",
+  "passed": 12,
+  "failed": 1,
+  "production_executed": false,
+  "failed_test": "test_department_hr_files_are_saved_for_the_selected_colleague",
+  "stage": "SYNTHETIC_FIXTURE_PREPARATION",
+  "expected_http_status": 201,
+  "actual_http_status": 403,
+  "reason": "档案附件准备账号缺少完整敏感资料查看权限，部门管理员办理与回读断言尚未执行。",
+  "server_exit_code": 1,
+  "log_sha256": "f130b3a22c571ac7acbb72c059180e5475cbee7936089c5b4c787e1893f467d8"
+}
