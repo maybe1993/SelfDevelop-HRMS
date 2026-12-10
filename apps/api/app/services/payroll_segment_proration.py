@@ -5,6 +5,7 @@ from decimal import Decimal
 POLICY = 'salary-on-attendance-date-v1'
 AMOUNT = '_segmented_attendance_pay'
 REVIEW = '_segmented_attendance_review'
+FORMULA_ROUNDING = '_segmented_attendance_preserve_formula'
 GROSS = '_segmented_attendance_gross'
 DEDUCTION = '_segmented_attendance_deduction'
 ZERO, ONE = Decimal(0), Decimal(1)

@@ -431,8 +431,9 @@ def run_payroll(
                        'standard_minutes', 'calendar_days', 'standard_workdays', 'monthly_salary_days',
                        'daily_work_hours', 'absent_minutes', 'absent_days', 'leave_minutes'}
     results: list[ItemResult] = []
-    from app.services.payroll_segment_proration import AMOUNT, REVIEW, GROSS, DEDUCTION, transform
+    from app.services.payroll_segment_proration import AMOUNT, REVIEW, GROSS, DEDUCTION, FORMULA_ROUNDING, transform
     segment_amount = ctx.fields.get(AMOUNT)
+    preserve_rounding = bool(ctx.fields.get(FORMULA_ROUNDING))
     bases, factors = {'base_salary'}, {'attendance_factor'}
     shadows, dependencies, unresolved = {}, {}, set()
     segmented_income = False
@@ -452,7 +453,8 @@ def run_payroll(
                             raise PayrollRuleError(f'薪资项「{item.name}」在职期间应发{q2(base)}元，考勤扣款{q2(deduction)}元，超过可发{q2(-segment_amount)}元。普通月薪不足部分请由薪资专员核定，原工资保留。')
                     if unsafe and ctx.fields.get(REVIEW,Decimal(0)):
                         raise PayrollRuleError(f'薪资项「{item.name}」的出勤折算无法按发生日工资标准对应。请由薪资专员先核对这个项目，本次未覆盖原工资。')
-                    raw = evaluate(segment_node,variables)
+                    if not preserve_rounding:
+                        raw = evaluate(segment_node,variables)
                 else:
                     used = collect_references(item.formula)
                     dependencies[item.code] = set().union(*(dependencies.get(name,{name}) for name in used)) if used else set()

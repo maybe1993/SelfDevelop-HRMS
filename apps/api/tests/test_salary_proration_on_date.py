@@ -55,6 +55,21 @@ def test_twenty_ordinary_days_charge_half_day_at_its_effective_salary(missing,ex
     assert basis['day_salary_proration']['mode'] == 'whole'
 
 
+def test_same_rate_full_month_preserves_rounding_and_each_formula_measure():
+    second = START + timedelta(days=1)
+    rows = [legacy(START), row(240,120,day=second,standard=240,modern=False)]
+    profiles = [profile(date(2026,1,1),'8700'), profile(second,'8700',2)]
+    fields,basis = calculate(rows,profiles)
+    assert basis['day_salary_proration']['preserve_formula_rounding'] is True
+    assert fields['attendance_factor'] == D('.8333')
+    assert run_payroll([RATIO],fields).gross_pay == D('7249.71')
+    days = SalaryItem('BASE','按天数计薪','base_salary * actual_days / standard_days')
+    assert run_payroll([days],fields).gross_pay == D('8700')
+    statistics = SalaryItem('STAT','原统计份额',RATIO.formula,'statistical')
+    income = SalaryItem('BASE','实际收入','STAT')
+    assert run_payroll([statistics,income],fields).gross_pay == D('7249.71')
+
+
 @pytest.mark.parametrize('hire,leave,days',[(date(2026,11,16),None,range(16,31)),
     (date(2026,1,1),date(2026,11,15),range(1,16))])
 def test_first_or_last_month_uses_employed_calendar_gross_then_21_75_absence(hire,leave,days):

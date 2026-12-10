@@ -11,7 +11,7 @@ from app.models.system import Employee
 from app.services.payroll_employment import attendance_rows, last_pay_day
 from app.services.payroll_inputs import aggregate_attendance
 from app.services.payroll_dst_attendance import POLICY as FIXED_ATTENDANCE_POLICY
-from app.services.payroll_segment_proration import POLICY as DAY_SALARY_POLICY, AMOUNT, REVIEW, GROSS, DEDUCTION, daily_part, payment_parts
+from app.services.payroll_segment_proration import POLICY as DAY_SALARY_POLICY, AMOUNT, REVIEW, GROSS, DEDUCTION, FORMULA_ROUNDING, daily_part, payment_parts
 from app.services.payroll_basis import OVERTIME_MULTIPLIERS
 from app.services.payroll_overtime_compensation import SCENES, check_records, compensation
 from app.services.payroll_insurance import PayrollBasisError, daily_rate, hourly_rate, q2
@@ -95,6 +95,9 @@ def salary_basis(employee, profiles, rows, start, end, *, pay_month=None):
             mode='tail' if fixed_tail else 'partial' if (start>window_start or end<window_end
                 or employee.leave_date and employment_day(employee.leave_date)<window_end) else 'whole',
             calendar_days=(window_end-window_start).days+1,calendar_segments=calendar_segments)
+        plan = result['day_salary_proration']
+        if plan['mode'] == 'whole' and len({Decimal(segment['monthly']) for segment in periods}) == 1:
+            plan['preserve_formula_rounding'] = True
     if fixed_tail and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or
                           not Decimal(s['annual'] or 0)) for s in periods):
         total = sum(Decimal(s['monthly']) * s['workdays'] for s in periods)
@@ -163,6 +166,8 @@ def apply_segments(fields, basis, *, explicit_period=False, attendance_restorati
         if parts is not None:
             result[GROSS],result[DEDUCTION] = parts
             result[AMOUNT] = parts[0]-parts[1]
+            if prorated.get('preserve_formula_rounding'):
+                result[FORMULA_ROUNDING] = Decimal(1)
             result[REVIEW] = Decimal(int((len({Decimal(row['monthly']) for row in prorated['days']}) > 1
                 or prorated.get('mode') == 'partial')
                 and any(Decimal(row['actual']) < 1 for row in prorated['days'])))
@@ -245,7 +250,11 @@ async def rate_status(db, detail, start, end):
     if await disputed_basis(db, detail.employee_id, current):
         return '本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。'
     saved = detail.salary_rate_basis if isinstance(detail.salary_rate_basis,dict) else {}
-    if (current or {}).get('day_salary_proration') and not saved.get('day_salary_proration'):
+    current_plan = (current or {}).get('day_salary_proration')
+    saved_plan = saved.get('day_salary_proration')
+    rounding_changed = (bool(current_plan and current_plan.get('preserve_formula_rounding'))
+                        and isinstance(saved_plan, dict) and 'preserve_formula_rounding' not in saved_plan)
+    if current_plan and (not saved_plan or rounding_changed):
         from app.models.payroll import PayrollTask, SalaryItem
         from app.services.payroll_segment_proration import uses_proportional_income
         from app.services.expr import ExpressionError
@@ -256,8 +265,15 @@ async def rate_status(db, detail, start, end):
         except (ExpressionError,ValueError,TypeError):
             return '本期工资公式无法核对，请由薪资专员检查后重新试算。'
         if adopted:
+            if rounding_changed:
+                return '本期固定工资的取整依据已更新，请先重新试算，再锁定；原草稿保留。'
             return '本期固定工资已改为按缺勤当天的工资标准折算，请先重新试算，再锁定；原草稿保留。'
-        current = {key:value for key,value in current.items() if key != 'day_salary_proration'}
+        if rounding_changed:
+            current = {**current, 'day_salary_proration': {
+                key: value for key, value in current_plan.items() if key != 'preserve_formula_rounding'
+            }}
+        else:
+            current = {key: value for key, value in current.items() if key != 'day_salary_proration'}
     if detail.salary_rate_basis is None and (not current or len(current['segments']) < 2):
         if current and current.get('overtime_compensation'):
             return '旧工资草稿未记录加班费或调休的选择，请重新试算后再锁定。'

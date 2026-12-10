@@ -40,7 +40,7 @@ async def salary(s, day, amount):
 
 
 CASES = ['spring_half','fall_full','cross_month','raise_first_half','raise_second_half','hourly','pure_base','bad_basis',
-         'old_draft_none','old_draft_without_plan','old_draft_hourly','old_draft_pure',
+         'old_draft_none','old_draft_without_plan','old_draft_old_rounding','old_draft_hourly','old_draft_pure',
          'partial_first','partial_last','continuation_full','continuation_half']
 
 
@@ -190,11 +190,14 @@ async def test_real_specialist_uses_daily_dst_fraction_without_changing_old_lock
                 if case == 'old_draft_none': detail.salary_rate_basis = None
                 else:
                     old = deepcopy(detail.salary_rate_basis)
-                    old.pop('day_salary_proration')
+                    if case == 'old_draft_old_rounding':
+                        assert old['day_salary_proration'].pop('preserve_formula_rounding') is True
+                    else:
+                        old.pop('day_salary_proration')
                     detail.salary_rate_basis = old
             before = await wage_snapshot(s,task_id)
             attempted = await specialist.post(f'/api/v1/payroll/tasks/{task_id}/lock',json={})
-            if case in ('old_draft_none','old_draft_without_plan'):
+            if case in ('old_draft_none','old_draft_without_plan','old_draft_old_rounding'):
                 assert attempted.status_code == 409 and '重新试算' in attempted.text,attempted.text
                 assert await wage_snapshot(s,task_id) == before
                 retrial = await specialist.post('/api/v1/payroll/calculate',json=dict(period=period,scheme_id=s.schemes[0],employee_ids=[s.eid]))
