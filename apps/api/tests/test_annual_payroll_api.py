@@ -121,9 +121,16 @@ async def test_non_payment_month_advances_then_payment_month_reclaims_once(annua
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('missing_day,gross,carry', [(21, D('449.98'), D('750.02')), (None, D('465'), D('735'))],
-                         ids=['confirmed-absence', 'full-attendance'])
-async def test_specialist_locks_prorated_month_with_annual_carry(annual_api, missing_day, gross, carry):
+@pytest.mark.parametrize(
+    'rates,missing_day,gross,absence_effect',
+    [
+        (('465',), 21, D('449.98'), D('15.02')),
+        (('465',), None, D('465'), None),
+        (('434', '496'), 21, D('450'), D('16')),
+    ],
+    ids=['confirmed-absence', 'full-attendance', 'confirmed-absence-with-rate-change'],
+)
+async def test_specialist_locks_prorated_month_with_annual_carry(annual_api, rates, missing_day, gross, absence_effect):
     s = annual_api
     specialist = await role_login(s, ['payroll:read', 'payroll:calculate', 'payroll:lock'],
                                   {'payroll:view_amount': {'payroll': 'visible'}})
@@ -136,12 +143,13 @@ async def test_specialist_locks_prorated_month_with_annual_carry(annual_api, mis
     assert D(prior_detail.annual_payroll_basis['settlement']['carry']) == 600
 
     profile_path = f'/api/v1/hr/employees/{s.eid}/salary-profile'
-    profiles = await s.a.get(profile_path + 's')
-    assert profiles.status_code == 200, profiles.text
-    changed = await s.a.put(profile_path, json=dict(expected_configuration_token=profiles.json()['configuration_token'],
-                            effective_from='2027-01-01', monthly_salary='465'))
-    assert changed.status_code == 200, changed.text
     period = '2027-01'
+    for day, rate in zip((1, 16), rates):
+        profiles = await s.a.get(profile_path + 's')
+        assert profiles.status_code == 200, profiles.text
+        changed = await s.a.put(profile_path, json=dict(expected_configuration_token=profiles.json()['configuration_token'],
+                                effective_from=f'{period}-{day:02d}', monthly_salary=rate))
+        assert changed.status_code == 200, changed.text
     # 年度款按年核对，个人缴费垫付按员工跨年结转。
     await prepare_31_day_month(s, period, missing_day)
     attendance_lock_id = None
@@ -165,15 +173,22 @@ async def test_specialist_locks_prorated_month_with_annual_carry(annual_api, mis
         assert draft.gross_pay == gross and draft.si_employee + draft.hf_employee == 600
         assert draft.tax == draft.net_pay == 0
         assert draft.salary_rate_basis['day_salary_proration']['mode'] == 'whole'
+        assert [D(segment['monthly']) for segment in draft.salary_rate_basis['segments']] == [D(rate) for rate in rates]
         basis = draft.annual_payroll_basis
         allocation = basis['sources']['allocation']
+        carry = 1200 - gross
         assert D(allocation['applied_total']) == gross and D(allocation['carry_total']) == carry
         assert D(basis['prior_carry']) == D(basis['incurred_deductions']) == 600
+        assert [(row['period'], row['category'], D(row['amount'])) for row in allocation['outstanding']] == [
+            ('2026-11', 'social_insurance', 600 - gross),
+            (period, 'housing_fund', 100),
+            (period, 'social_insurance', 500),
+        ]
         if missing_day:
             proof = draft.absence_payroll_basis
             assert proof['absent_minutes'] == 480
-            assert D(proof['result']['pre_tax_effect']) == D('15.02')
-            assert D(proof['result']['pre_tax_pay']) == D('-150.02')
+            assert D(proof['result']['pre_tax_effect']) == absence_effect
+            assert D(proof['result']['pre_tax_pay']) == gross - 600
         else:
             assert draft.absence_payroll_basis is None
 
