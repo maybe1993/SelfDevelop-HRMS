@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_MAKEUP_TIME_OPTIONS_REAL_ROLE",
+  "candidate": "webpay-423191f2-api-r1",
+  "image": "sha256:fb558c6f18340db0e0426ec8b5000ec8c1369892fc01ea760dd0d8940599b026",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "files": [
+    "test_employee_attendance_calendar.py::test_makeup_time_options_use_employee_history_and_require_portal_access"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "423191f270d569fe399ba479c0d42b695b27e51d",
+  "log_sha256": "729f294c7bd9f052d5b8b6e35b52b4625cfa5b1d8453fe253d7faf3723b4ed5c"
+}

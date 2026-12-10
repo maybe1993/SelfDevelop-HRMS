@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "TIMEZONE_CATALOG_REAL_ROLE",
+  "candidate": "webpay-a3931c92-api-r1",
+  "image": "sha256:2cfc8e79b4cbdefc558bb0df177eb4e26155cc3c5a496b2f4ba63e1ba5f8e4a9",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "files": [
+    "test_group_timezone_history.py::test_timezone_catalog_is_available_to_read_only_attendance_role"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "a3931c92be38d648ec796b1f12c135e2043e032b",
+  "log_sha256": "fb883febdb4a49f54173494d1f8b3848a5600846f5f45e1e8a6e113a3cef6989"
+}
