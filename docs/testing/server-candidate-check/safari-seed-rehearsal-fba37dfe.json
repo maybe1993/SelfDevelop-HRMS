@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SAFARI_SEED_SERVER_REHEARSAL",
+  "api_image": "sha256:b2feb73880fd0be208d6613c99c69abf376686f803ba9f5a29a1d1b23d376d48",
+  "source_revision": "fba37dfeb00b1640d82173c4b51fd5bcc9df3b2e",
+  "web_or_safari_started": false,
+  "business_inputs_synthetic": true,
+  "case_stages": {
+    "identities": {
+      "status": "PASS",
+      "script_sha256": "193a109329d4bbda6d83bd5fadd4949b96c1c41817f5c2b3e9671d8aa449d1a6"
+    },
+    "payroll": {
+      "status": "PASS",
+      "script_sha256": "62eacab801db87806fce85e8aa95cfaf590dbad21484cd2ac1a5d09761c249b1"
+    }
+  },
+  "temporary_resources_cleaned": true,
+  "source_scope": "两份种子分别验证全新合成库中的普通角色、跨海外重复时刻补卡和年度工资试算。浏览器实际操作在另一份新建合成库记录。",
+  "retained_first_rehearsal": {
+    "status": "FAIL",
+    "stage": "migration",
+    "reason": "种子程序的 Python 查找路径被误用到数据库迁移，导致系统未能加载迁移命令。修正后另建空库重跑。"
+  }
+}
