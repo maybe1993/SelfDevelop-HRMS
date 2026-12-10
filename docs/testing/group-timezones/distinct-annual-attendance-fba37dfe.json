@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_DATED_ATTENDANCE_AND_ANNUAL_CARRY",
+  "candidate": "webpay-fba37dfe-api-r1",
+  "image": "sha256:ed07bacbf9649d6313e4aef31c6d2c0b54713a6dd1f15a7e46192300fb158f1f",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    18,
+    18
+  ],
+  "files": [
+    "test_annual_payroll_api.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1120,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "fba37dfeb00b1640d82173c4b51fd5bcc9df3b2e",
+  "log_sha256": "a86e4f4e3d2e67a2307ad3bc4521997ea10e68265c1e0ecb334cd86fcc2a90ce"
+}
