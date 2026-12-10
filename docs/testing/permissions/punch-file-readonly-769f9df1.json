@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "PUNCH_FILE_READONLY_ROLE",
+  "candidate": "webpay-769f9df1-api-r1",
+  "image": "sha256:5ff8e56e37f363826a0ecf949ca02081f6bb202ccc604c788b6633fc75769631",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    1,
+    1
+  ],
+  "files": [
+    "test_punch_files.py::test_read_only_file_requests_preserve_upload_and_import_state"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "769f9df18d3424f388ac4594a4ba5b1c0209ccaf",
+  "log_sha256": "7f7f63d9dba617b5dcafe04385f43fff5a741f9ed8fda51743d51637cf8b488b"
+}
