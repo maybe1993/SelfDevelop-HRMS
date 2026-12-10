@@ -1,0 +1,1169 @@
+{
+  "measurement_scope": "requests-only",
+  "u9_p95_limit_ms_exclusive": 500,
+  "status": "PASS",
+  "process_flush": {
+    "a": [
+      {
+        "kind": "portal-asgi-timing-summary",
+        "path": "/api/v1/my/requests/page",
+        "observed": 1602,
+        "buffered": 1602,
+        "overflow": 0,
+        "missing": {
+          "A": 0,
+          "B": 0,
+          "C": 0,
+          "D": 0,
+          "E": 0,
+          "F": 0,
+          "request_id": 0
+        },
+        "control": null,
+        "control_used": false
+      }
+    ],
+    "b": [
+      {
+        "kind": "portal-asgi-timing-summary",
+        "path": "/api/v1/my/requests/page",
+        "observed": 1602,
+        "buffered": 1602,
+        "overflow": 0,
+        "missing": {
+          "A": 0,
+          "B": 0,
+          "C": 0,
+          "D": 0,
+          "E": 0,
+          "F": 0,
+          "request_id": 0
+        },
+        "control": null,
+        "control_used": false
+      }
+    ]
+  },
+  "groups": {
+    "1": {
+      "source_sha256": "4ff69b7f3483f90efa7ab8e58eb1a341f2b83841af437defefa5033701cc0598",
+      "targets": {
+        "a": {
+          "expected": 2,
+          "four_layer_matches": 2,
+          "all_successful_http": {
+            "n": 2,
+            "p50_ms": 14.426,
+            "p95_ms": 28.446
+          },
+          "matched_intervals": {
+            "client_http": {
+              "n": 2,
+              "p50_ms": 14.426,
+              "p95_ms": 28.446
+            },
+            "client_release_to_send": {
+              "n": 2,
+              "p50_ms": 0.038,
+              "p95_ms": 0.045
+            },
+            "client_wave": {
+              "n": 2,
+              "p50_ms": 14.464,
+              "p95_ms": 28.491
+            },
+            "nginx_request": {
+              "n": 2,
+              "p50_ms": 14.0,
+              "p95_ms": 28.0
+            },
+            "upstream_connect": {
+              "n": 2,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0
+            },
+            "upstream_headers": {
+              "n": 2,
+              "p50_ms": 14.0,
+              "p95_ms": 27.0
+            },
+            "upstream_response": {
+              "n": 2,
+              "p50_ms": 14.0,
+              "p95_ms": 27.0
+            },
+            "app_original": {
+              "n": 2,
+              "p50_ms": 11.71,
+              "p95_ms": 25.3
+            },
+            "A–D": {
+              "n": 2,
+              "p50_ms": 12.52,
+              "p95_ms": 26.134
+            },
+            "A–F": {
+              "n": 2,
+              "p50_ms": 13.328,
+              "p95_ms": 27.114
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 2,
+              "p50_ms": 0.866,
+              "p95_ms": 1.48
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 2,
+              "p50_ms": 0.556,
+              "p95_ms": 1.001
+            },
+            "A–B": {
+              "n": 2,
+              "p50_ms": 0.326,
+              "p95_ms": 0.38
+            },
+            "B–C": {
+              "n": 2,
+              "p50_ms": 11.71,
+              "p95_ms": 25.302
+            },
+            "C–D": {
+              "n": 2,
+              "p50_ms": 0.452,
+              "p95_ms": 0.484
+            },
+            "D–E": {
+              "n": 2,
+              "p50_ms": 0.31,
+              "p95_ms": 0.479
+            },
+            "E–F": {
+              "n": 2,
+              "p50_ms": 0.329,
+              "p95_ms": 0.67
+            }
+          },
+          "same_requests_slowest_5_percent": {
+            "client_http": {
+              "n": 1,
+              "p50_ms": 28.446,
+              "p95_ms": 28.446
+            },
+            "client_release_to_send": {
+              "n": 1,
+              "p50_ms": 0.045,
+              "p95_ms": 0.045
+            },
+            "client_wave": {
+              "n": 1,
+              "p50_ms": 28.491,
+              "p95_ms": 28.491
+            },
+            "nginx_request": {
+              "n": 1,
+              "p50_ms": 28.0,
+              "p95_ms": 28.0
+            },
+            "upstream_connect": {
+              "n": 1,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0
+            },
+            "upstream_headers": {
+              "n": 1,
+              "p50_ms": 27.0,
+              "p95_ms": 27.0
+            },
+            "upstream_response": {
+              "n": 1,
+              "p50_ms": 27.0,
+              "p95_ms": 27.0
+            },
+            "app_original": {
+              "n": 1,
+              "p50_ms": 25.3,
+              "p95_ms": 25.3
+            },
+            "A–D": {
+              "n": 1,
+              "p50_ms": 26.134,
+              "p95_ms": 26.134
+            },
+            "A–F": {
+              "n": 1,
+              "p50_ms": 27.114,
+              "p95_ms": 27.114
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 1,
+              "p50_ms": 0.866,
+              "p95_ms": 0.866
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 1,
+              "p50_ms": 0.556,
+              "p95_ms": 0.556
+            },
+            "A–B": {
+              "n": 1,
+              "p50_ms": 0.38,
+              "p95_ms": 0.38
+            },
+            "B–C": {
+              "n": 1,
+              "p50_ms": 25.302,
+              "p95_ms": 25.302
+            },
+            "C–D": {
+              "n": 1,
+              "p50_ms": 0.452,
+              "p95_ms": 0.452
+            },
+            "D–E": {
+              "n": 1,
+              "p50_ms": 0.31,
+              "p95_ms": 0.31
+            },
+            "E–F": {
+              "n": 1,
+              "p50_ms": 0.67,
+              "p95_ms": 0.67
+            }
+          },
+          "u9_sustained_or_simultaneous": null
+        },
+        "b": {
+          "expected": 2,
+          "four_layer_matches": 2,
+          "all_successful_http": {
+            "n": 2,
+            "p50_ms": 11.967,
+            "p95_ms": 23.247
+          },
+          "matched_intervals": {
+            "client_http": {
+              "n": 2,
+              "p50_ms": 11.967,
+              "p95_ms": 23.247
+            },
+            "client_release_to_send": {
+              "n": 2,
+              "p50_ms": 0.036,
+              "p95_ms": 0.041
+            },
+            "client_wave": {
+              "n": 2,
+              "p50_ms": 12.008,
+              "p95_ms": 23.283
+            },
+            "nginx_request": {
+              "n": 2,
+              "p50_ms": 11.0,
+              "p95_ms": 23.0
+            },
+            "upstream_connect": {
+              "n": 2,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0
+            },
+            "upstream_headers": {
+              "n": 2,
+              "p50_ms": 11.0,
+              "p95_ms": 22.0
+            },
+            "upstream_response": {
+              "n": 2,
+              "p50_ms": 11.0,
+              "p95_ms": 22.0
+            },
+            "app_original": {
+              "n": 2,
+              "p50_ms": 9.65,
+              "p95_ms": 20.91
+            },
+            "A–D": {
+              "n": 2,
+              "p50_ms": 10.225,
+              "p95_ms": 21.673
+            },
+            "A–F": {
+              "n": 2,
+              "p50_ms": 10.655,
+              "p95_ms": 22.188
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 2,
+              "p50_ms": 0.327,
+              "p95_ms": 0.775
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 2,
+              "p50_ms": 0.097,
+              "p95_ms": 0.616
+            },
+            "A–B": {
+              "n": 2,
+              "p50_ms": 0.32,
+              "p95_ms": 0.373
+            },
+            "B–C": {
+              "n": 2,
+              "p50_ms": 9.655,
+              "p95_ms": 20.909
+            },
+            "C–D": {
+              "n": 2,
+              "p50_ms": 0.25,
+              "p95_ms": 0.391
+            },
+            "D–E": {
+              "n": 2,
+              "p50_ms": 0.159,
+              "p95_ms": 0.23
+            },
+            "E–F": {
+              "n": 2,
+              "p50_ms": 0.271,
+              "p95_ms": 0.285
+            }
+          },
+          "same_requests_slowest_5_percent": {
+            "client_http": {
+              "n": 1,
+              "p50_ms": 23.247,
+              "p95_ms": 23.247
+            },
+            "client_release_to_send": {
+              "n": 1,
+              "p50_ms": 0.036,
+              "p95_ms": 0.036
+            },
+            "client_wave": {
+              "n": 1,
+              "p50_ms": 23.283,
+              "p95_ms": 23.283
+            },
+            "nginx_request": {
+              "n": 1,
+              "p50_ms": 23.0,
+              "p95_ms": 23.0
+            },
+            "upstream_connect": {
+              "n": 1,
+              "p50_ms": 0.0,
+              "p95_ms": 0.0
+            },
+            "upstream_headers": {
+              "n": 1,
+              "p50_ms": 22.0,
+              "p95_ms": 22.0
+            },
+            "upstream_response": {
+              "n": 1,
+              "p50_ms": 22.0,
+              "p95_ms": 22.0
+            },
+            "app_original": {
+              "n": 1,
+              "p50_ms": 20.91,
+              "p95_ms": 20.91
+            },
+            "A–D": {
+              "n": 1,
+              "p50_ms": 21.673,
+              "p95_ms": 21.673
+            },
+            "A–F": {
+              "n": 1,
+              "p50_ms": 22.188,
+              "p95_ms": 22.188
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 1,
+              "p50_ms": 0.327,
+              "p95_ms": 0.327
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 1,
+              "p50_ms": 0.097,
+              "p95_ms": 0.097
+            },
+            "A–B": {
+              "n": 1,
+              "p50_ms": 0.373,
+              "p95_ms": 0.373
+            },
+            "B–C": {
+              "n": 1,
+              "p50_ms": 20.909,
+              "p95_ms": 20.909
+            },
+            "C–D": {
+              "n": 1,
+              "p50_ms": 0.391,
+              "p95_ms": 0.391
+            },
+            "D–E": {
+              "n": 1,
+              "p50_ms": 0.23,
+              "p95_ms": 0.23
+            },
+            "E–F": {
+              "n": 1,
+              "p50_ms": 0.285,
+              "p95_ms": 0.285
+            }
+          },
+          "u9_sustained_or_simultaneous": null
+        }
+      }
+    },
+    "20": {
+      "source_sha256": "be56d4882a55ade06e274e49786b24f0f5eb6aa78cb0c312c83f76f1a7c39b8a",
+      "targets": {
+        "a": {
+          "expected": 800,
+          "four_layer_matches": 800,
+          "all_successful_http": {
+            "n": 800,
+            "p50_ms": 445.74,
+            "p95_ms": 639.155
+          },
+          "matched_intervals": {
+            "client_http": {
+              "n": 800,
+              "p50_ms": 445.74,
+              "p95_ms": 639.155
+            },
+            "client_release_to_send": {
+              "n": 800,
+              "p50_ms": 0.627,
+              "p95_ms": 1.294
+            },
+            "client_wave": {
+              "n": 800,
+              "p50_ms": 446.121,
+              "p95_ms": 639.795
+            },
+            "nginx_request": {
+              "n": 800,
+              "p50_ms": 445.0,
+              "p95_ms": 637.0
+            },
+            "upstream_connect": {
+              "n": 800,
+              "p50_ms": 0.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 800,
+              "p50_ms": 441.0,
+              "p95_ms": 638.0
+            },
+            "upstream_response": {
+              "n": 800,
+              "p50_ms": 445.0,
+              "p95_ms": 638.0
+            },
+            "app_original": {
+              "n": 800,
+              "p50_ms": 428.73,
+              "p95_ms": 600.5
+            },
+            "A–D": {
+              "n": 800,
+              "p50_ms": 436.317,
+              "p95_ms": 615.841
+            },
+            "A–F": {
+              "n": 800,
+              "p50_ms": 437.188,
+              "p95_ms": 616.757
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 800,
+              "p50_ms": 4.227,
+              "p95_ms": 57.4
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 800,
+              "p50_ms": 4.038,
+              "p95_ms": 57.279
+            },
+            "A–B": {
+              "n": 800,
+              "p50_ms": 3.22,
+              "p95_ms": 11.085
+            },
+            "B–C": {
+              "n": 800,
+              "p50_ms": 428.732,
+              "p95_ms": 600.502
+            },
+            "C–D": {
+              "n": 800,
+              "p50_ms": 2.054,
+              "p95_ms": 65.352
+            },
+            "D–E": {
+              "n": 800,
+              "p50_ms": 0.155,
+              "p95_ms": 0.265
+            },
+            "E–F": {
+              "n": 800,
+              "p50_ms": 2.624,
+              "p95_ms": 13.681
+            }
+          },
+          "same_requests_slowest_5_percent": {
+            "client_http": {
+              "n": 40,
+              "p50_ms": 693.417,
+              "p95_ms": 777.477
+            },
+            "client_release_to_send": {
+              "n": 40,
+              "p50_ms": 0.702,
+              "p95_ms": 0.983
+            },
+            "client_wave": {
+              "n": 40,
+              "p50_ms": 694.066,
+              "p95_ms": 778.325
+            },
+            "nginx_request": {
+              "n": 40,
+              "p50_ms": 693.0,
+              "p95_ms": 777.0
+            },
+            "upstream_connect": {
+              "n": 40,
+              "p50_ms": 0.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 40,
+              "p50_ms": 693.0,
+              "p95_ms": 777.0
+            },
+            "upstream_response": {
+              "n": 40,
+              "p50_ms": 693.0,
+              "p95_ms": 777.0
+            },
+            "app_original": {
+              "n": 40,
+              "p50_ms": 663.55,
+              "p95_ms": 757.95
+            },
+            "A–D": {
+              "n": 40,
+              "p50_ms": 685.808,
+              "p95_ms": 769.983
+            },
+            "A–F": {
+              "n": 40,
+              "p50_ms": 686.116,
+              "p95_ms": 770.598
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 40,
+              "p50_ms": 4.482,
+              "p95_ms": 74.736
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 40,
+              "p50_ms": 4.306,
+              "p95_ms": 74.603
+            },
+            "A–B": {
+              "n": 40,
+              "p50_ms": 5.734,
+              "p95_ms": 185.997
+            },
+            "B–C": {
+              "n": 40,
+              "p50_ms": 663.552,
+              "p95_ms": 757.951
+            },
+            "C–D": {
+              "n": 40,
+              "p50_ms": 0.476,
+              "p95_ms": 3.516
+            },
+            "D–E": {
+              "n": 40,
+              "p50_ms": 0.154,
+              "p95_ms": 0.218
+            },
+            "E–F": {
+              "n": 40,
+              "p50_ms": 0.81,
+              "p95_ms": 5.794
+            }
+          },
+          "u9_sustained_or_simultaneous": "OVER_LIMIT"
+        },
+        "b": {
+          "expected": 800,
+          "four_layer_matches": 800,
+          "all_successful_http": {
+            "n": 800,
+            "p50_ms": 462.996,
+            "p95_ms": 595.883
+          },
+          "matched_intervals": {
+            "client_http": {
+              "n": 800,
+              "p50_ms": 462.996,
+              "p95_ms": 595.883
+            },
+            "client_release_to_send": {
+              "n": 800,
+              "p50_ms": 0.626,
+              "p95_ms": 1.221
+            },
+            "client_wave": {
+              "n": 800,
+              "p50_ms": 463.57,
+              "p95_ms": 596.756
+            },
+            "nginx_request": {
+              "n": 800,
+              "p50_ms": 462.0,
+              "p95_ms": 595.0
+            },
+            "upstream_connect": {
+              "n": 800,
+              "p50_ms": 0.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 800,
+              "p50_ms": 456.0,
+              "p95_ms": 595.0
+            },
+            "upstream_response": {
+              "n": 800,
+              "p50_ms": 462.0,
+              "p95_ms": 595.0
+            },
+            "app_original": {
+              "n": 800,
+              "p50_ms": 413.87,
+              "p95_ms": 576.11
+            },
+            "A–D": {
+              "n": 800,
+              "p50_ms": 444.474,
+              "p95_ms": 584.932
+            },
+            "A–F": {
+              "n": 800,
+              "p50_ms": 458.478,
+              "p95_ms": 588.105
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 800,
+              "p50_ms": 3.949,
+              "p95_ms": 55.964
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 800,
+              "p50_ms": 3.764,
+              "p95_ms": 55.83
+            },
+            "A–B": {
+              "n": 800,
+              "p50_ms": 3.451,
+              "p95_ms": 11.065
+            },
+            "B–C": {
+              "n": 800,
+              "p50_ms": 413.87,
+              "p95_ms": 576.109
+            },
+            "C–D": {
+              "n": 800,
+              "p50_ms": 1.909,
+              "p95_ms": 91.178
+            },
+            "D–E": {
+              "n": 800,
+              "p50_ms": 0.157,
+              "p95_ms": 0.262
+            },
+            "E–F": {
+              "n": 800,
+              "p50_ms": 2.514,
+              "p95_ms": 34.405
+            }
+          },
+          "same_requests_slowest_5_percent": {
+            "client_http": {
+              "n": 40,
+              "p50_ms": 609.977,
+              "p95_ms": 769.523
+            },
+            "client_release_to_send": {
+              "n": 40,
+              "p50_ms": 0.783,
+              "p95_ms": 1.118
+            },
+            "client_wave": {
+              "n": 40,
+              "p50_ms": 610.701,
+              "p95_ms": 770.254
+            },
+            "nginx_request": {
+              "n": 40,
+              "p50_ms": 609.0,
+              "p95_ms": 769.0
+            },
+            "upstream_connect": {
+              "n": 40,
+              "p50_ms": 0.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 40,
+              "p50_ms": 610.0,
+              "p95_ms": 768.0
+            },
+            "upstream_response": {
+              "n": 40,
+              "p50_ms": 610.0,
+              "p95_ms": 769.0
+            },
+            "app_original": {
+              "n": 40,
+              "p50_ms": 583.49,
+              "p95_ms": 748.61
+            },
+            "A–D": {
+              "n": 40,
+              "p50_ms": 603.096,
+              "p95_ms": 757.242
+            },
+            "A–F": {
+              "n": 40,
+              "p50_ms": 603.807,
+              "p95_ms": 757.897
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 40,
+              "p50_ms": 7.937,
+              "p95_ms": 162.309
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 40,
+              "p50_ms": 7.628,
+              "p95_ms": 162.129
+            },
+            "A–B": {
+              "n": 40,
+              "p50_ms": 4.403,
+              "p95_ms": 61.787
+            },
+            "B–C": {
+              "n": 40,
+              "p50_ms": 583.49,
+              "p95_ms": 748.611
+            },
+            "C–D": {
+              "n": 40,
+              "p50_ms": 0.915,
+              "p95_ms": 2.201
+            },
+            "D–E": {
+              "n": 40,
+              "p50_ms": 0.164,
+              "p95_ms": 0.314
+            },
+            "E–F": {
+              "n": 40,
+              "p50_ms": 0.987,
+              "p95_ms": 2.951
+            }
+          },
+          "u9_sustained_or_simultaneous": "OVER_LIMIT"
+        }
+      }
+    },
+    "200": {
+      "source_sha256": "aa85537830aee02b5f4042a4145624d3f5a94f88de51f9ee1b5f986f522ded36",
+      "targets": {
+        "a": {
+          "expected": 800,
+          "four_layer_matches": 800,
+          "all_successful_http": {
+            "n": 800,
+            "p50_ms": 1184.92,
+            "p95_ms": 1755.892
+          },
+          "matched_intervals": {
+            "client_http": {
+              "n": 800,
+              "p50_ms": 1184.92,
+              "p95_ms": 1755.892
+            },
+            "client_release_to_send": {
+              "n": 800,
+              "p50_ms": 5.267,
+              "p95_ms": 26.054
+            },
+            "client_wave": {
+              "n": 800,
+              "p50_ms": 1188.1,
+              "p95_ms": 1762.962
+            },
+            "nginx_request": {
+              "n": 800,
+              "p50_ms": 1184.0,
+              "p95_ms": 1755.0
+            },
+            "upstream_connect": {
+              "n": 800,
+              "p50_ms": 0.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 800,
+              "p50_ms": 1155.0,
+              "p95_ms": 1749.0
+            },
+            "upstream_response": {
+              "n": 800,
+              "p50_ms": 1185.0,
+              "p95_ms": 1755.0
+            },
+            "app_original": {
+              "n": 800,
+              "p50_ms": 145.47,
+              "p95_ms": 1066.91
+            },
+            "A–D": {
+              "n": 800,
+              "p50_ms": 167.468,
+              "p95_ms": 1125.86
+            },
+            "A–F": {
+              "n": 800,
+              "p50_ms": 193.272,
+              "p95_ms": 1165.96
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 800,
+              "p50_ms": 801.867,
+              "p95_ms": 1655.596
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 800,
+              "p50_ms": 801.609,
+              "p95_ms": 1655.465
+            },
+            "A–B": {
+              "n": 800,
+              "p50_ms": 3.225,
+              "p95_ms": 19.56
+            },
+            "B–C": {
+              "n": 800,
+              "p50_ms": 145.472,
+              "p95_ms": 1066.914
+            },
+            "C–D": {
+              "n": 800,
+              "p50_ms": 16.544,
+              "p95_ms": 33.471
+            },
+            "D–E": {
+              "n": 800,
+              "p50_ms": 0.189,
+              "p95_ms": 0.291
+            },
+            "E–F": {
+              "n": 800,
+              "p50_ms": 25.422,
+              "p95_ms": 53.753
+            }
+          },
+          "same_requests_slowest_5_percent": {
+            "client_http": {
+              "n": 40,
+              "p50_ms": 1894.418,
+              "p95_ms": 1953.818
+            },
+            "client_release_to_send": {
+              "n": 40,
+              "p50_ms": 8.254,
+              "p95_ms": 8.816
+            },
+            "client_wave": {
+              "n": 40,
+              "p50_ms": 1903.154,
+              "p95_ms": 1962.199
+            },
+            "nginx_request": {
+              "n": 40,
+              "p50_ms": 1894.0,
+              "p95_ms": 1953.0
+            },
+            "upstream_connect": {
+              "n": 40,
+              "p50_ms": 1.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 40,
+              "p50_ms": 1881.0,
+              "p95_ms": 1952.0
+            },
+            "upstream_response": {
+              "n": 40,
+              "p50_ms": 1894.0,
+              "p95_ms": 1952.0
+            },
+            "app_original": {
+              "n": 40,
+              "p50_ms": 104.03,
+              "p95_ms": 112.67
+            },
+            "A–D": {
+              "n": 40,
+              "p50_ms": 119.798,
+              "p95_ms": 129.364
+            },
+            "A–F": {
+              "n": 40,
+              "p50_ms": 138.732,
+              "p95_ms": 149.825
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 40,
+              "p50_ms": 1759.691,
+              "p95_ms": 1885.673
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 40,
+              "p50_ms": 1759.502,
+              "p95_ms": 1885.528
+            },
+            "A–B": {
+              "n": 40,
+              "p50_ms": 2.437,
+              "p95_ms": 3.743
+            },
+            "B–C": {
+              "n": 40,
+              "p50_ms": 104.028,
+              "p95_ms": 112.667
+            },
+            "C–D": {
+              "n": 40,
+              "p50_ms": 12.771,
+              "p95_ms": 14.751
+            },
+            "D–E": {
+              "n": 40,
+              "p50_ms": 0.177,
+              "p95_ms": 0.207
+            },
+            "E–F": {
+              "n": 40,
+              "p50_ms": 18.472,
+              "p95_ms": 21.531
+            }
+          },
+          "u9_sustained_or_simultaneous": "OVER_LIMIT"
+        },
+        "b": {
+          "expected": 800,
+          "four_layer_matches": 800,
+          "all_successful_http": {
+            "n": 800,
+            "p50_ms": 1091.307,
+            "p95_ms": 1667.282
+          },
+          "matched_intervals": {
+            "client_http": {
+              "n": 800,
+              "p50_ms": 1091.307,
+              "p95_ms": 1667.282
+            },
+            "client_release_to_send": {
+              "n": 800,
+              "p50_ms": 5.434,
+              "p95_ms": 60.915
+            },
+            "client_wave": {
+              "n": 800,
+              "p50_ms": 1103.691,
+              "p95_ms": 1702.45
+            },
+            "nginx_request": {
+              "n": 800,
+              "p50_ms": 1090.0,
+              "p95_ms": 1666.0
+            },
+            "upstream_connect": {
+              "n": 800,
+              "p50_ms": 0.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 800,
+              "p50_ms": 1073.0,
+              "p95_ms": 1660.0
+            },
+            "upstream_response": {
+              "n": 800,
+              "p50_ms": 1090.0,
+              "p95_ms": 1667.0
+            },
+            "app_original": {
+              "n": 800,
+              "p50_ms": 157.46,
+              "p95_ms": 927.24
+            },
+            "A–D": {
+              "n": 800,
+              "p50_ms": 181.927,
+              "p95_ms": 982.335
+            },
+            "A–F": {
+              "n": 800,
+              "p50_ms": 211.668,
+              "p95_ms": 1001.72
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 800,
+              "p50_ms": 832.642,
+              "p95_ms": 1521.107
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 800,
+              "p50_ms": 832.469,
+              "p95_ms": 1520.934
+            },
+            "A–B": {
+              "n": 800,
+              "p50_ms": 3.35,
+              "p95_ms": 27.928
+            },
+            "B–C": {
+              "n": 800,
+              "p50_ms": 157.461,
+              "p95_ms": 927.242
+            },
+            "C–D": {
+              "n": 800,
+              "p50_ms": 14.562,
+              "p95_ms": 34.099
+            },
+            "D–E": {
+              "n": 800,
+              "p50_ms": 0.183,
+              "p95_ms": 0.267
+            },
+            "E–F": {
+              "n": 800,
+              "p50_ms": 21.522,
+              "p95_ms": 46.792
+            }
+          },
+          "same_requests_slowest_5_percent": {
+            "client_http": {
+              "n": 40,
+              "p50_ms": 1717.72,
+              "p95_ms": 1771.623
+            },
+            "client_release_to_send": {
+              "n": 40,
+              "p50_ms": 9.722,
+              "p95_ms": 10.891
+            },
+            "client_wave": {
+              "n": 40,
+              "p50_ms": 1730.88,
+              "p95_ms": 1781.505
+            },
+            "nginx_request": {
+              "n": 40,
+              "p50_ms": 1716.0,
+              "p95_ms": 1771.0
+            },
+            "upstream_connect": {
+              "n": 40,
+              "p50_ms": 0.0,
+              "p95_ms": 1.0
+            },
+            "upstream_headers": {
+              "n": 40,
+              "p50_ms": 1701.0,
+              "p95_ms": 1771.0
+            },
+            "upstream_response": {
+              "n": 40,
+              "p50_ms": 1717.0,
+              "p95_ms": 1771.0
+            },
+            "app_original": {
+              "n": 40,
+              "p50_ms": 87.38,
+              "p95_ms": 264.75
+            },
+            "A–D": {
+              "n": 40,
+              "p50_ms": 102.252,
+              "p95_ms": 280.558
+            },
+            "A–F": {
+              "n": 40,
+              "p50_ms": 115.878,
+              "p95_ms": 294.975
+            },
+            "upstream_headers_minus_connect_and_A_D": {
+              "n": 40,
+              "p50_ms": 1553.147,
+              "p95_ms": 1655.642
+            },
+            "upstream_headers_minus_connect_and_A_E": {
+              "n": 40,
+              "p50_ms": 1552.91,
+              "p95_ms": 1655.492
+            },
+            "A–B": {
+              "n": 40,
+              "p50_ms": 2.46,
+              "p95_ms": 3.674
+            },
+            "B–C": {
+              "n": 40,
+              "p50_ms": 87.379,
+              "p95_ms": 264.751
+            },
+            "C–D": {
+              "n": 40,
+              "p50_ms": 5.458,
+              "p95_ms": 14.019
+            },
+            "D–E": {
+              "n": 40,
+              "p50_ms": 0.165,
+              "p95_ms": 0.232
+            },
+            "E–F": {
+              "n": 40,
+              "p50_ms": 6.176,
+              "p95_ms": 19.098
+            }
+          },
+          "u9_sustained_or_simultaneous": "OVER_LIMIT"
+        }
+      }
+    }
+  },
+  "issues": []
+}

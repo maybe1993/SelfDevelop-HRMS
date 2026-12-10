@@ -1,0 +1,1338 @@
+{
+  "status": "OVER_LIMIT",
+  "u9_p95_limit_ms_exclusive": 500,
+  "time_utc": "2026-12-10T15:30:22.544924+00:00",
+  "sources": {
+    "a": {
+      "revision": "50ce0d5f1abb380a8ffcca08ccfa44a6eaa0e20f",
+      "image": "sha256:cae29a689b1bf86c05e286329d9e469119e6ab95cf4d32ec7ea82da877d175e8",
+      "manifest_sha256": "4037ede1be449eb10d8a3a335e913a459fb6a5a6a504bd03b7796df3e2085901"
+    },
+    "b": {
+      "revision": "a055a582d4cc32b6336457d35b35a6b9c1b95c62",
+      "image": "sha256:4994149c85346de5fe498c23e55a24783cf92dc366cb4241acca57b00bed74ce",
+      "manifest_sha256": "dea8d05319257d27009c00ee0bbcb8f3f7aeed5adced1be56c971bf9376ee1c7"
+    }
+  },
+  "resource_budget": {
+    "host_cpu_count": 4,
+    "cpu_caps": {
+      "pg": "1.00",
+      "redis": "0.10",
+      "api-a": "1.50",
+      "api-b": "1.50",
+      "web": "0.05",
+      "proxy-a": "0.50",
+      "proxy-b": "0.50",
+      "driver": "0.50"
+    },
+    "memory_caps": {
+      "pg": "850m",
+      "redis": "128m",
+      "api-a": "768m",
+      "api-b": "768m",
+      "web": "128m",
+      "proxy-a": "128m",
+      "proxy-b": "128m",
+      "driver": "512m"
+    },
+    "cpu_shares": 64,
+    "max_active_budget_cores": 3.65
+  },
+  "pilot_logins": {
+    "login_codes": {
+      "200": 4
+    },
+    "synthetic_employees": 2,
+    "expected_requests_per_employee": 12,
+    "expected_attendance_per_employee": 20
+  },
+  "matrix_logins": {
+    "login_codes": {
+      "200": 400
+    },
+    "synthetic_employees": 200,
+    "expected_requests_per_employee": 12,
+    "expected_attendance_per_employee": 20
+  },
+  "pilot": {
+    "status": "PASS",
+    "observed_reads": 8,
+    "expected_reads": 8
+  },
+  "matrix_business_data_unchanged": true,
+  "synthetic_rows_checked": {
+    "employee": 200,
+    "department": 1,
+    "app_user": 200,
+    "user_role": 200,
+    "role_permission": 1,
+    "flow_instance": 2400,
+    "flow_template_version": 1,
+    "daily_attendance": 4000,
+    "punch_record": 0,
+    "payroll_detail": 0,
+    "payslip_issue": 0,
+    "alembic_version": 1
+  },
+  "concurrency_levels": [
+    {
+      "concurrency": 20,
+      "status": "PASS",
+      "versions": {
+        "a": {
+          "observed": 800,
+          "expected": 800,
+          "fully_checked": 800,
+          "http_statuses": {
+            "200": 800
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 800,
+              "ms": 639.155
+            },
+            "client_send_delay_ms": {
+              "sample_count": 800,
+              "ms": 1.294
+            },
+            "client_wave_ms": {
+              "sample_count": 800,
+              "ms": 639.795
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 22.941
+            },
+            "nginx_request_ms": {
+              "sample_count": 800,
+              "ms": 637.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 800,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 800,
+              "ms": 638.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 800,
+              "ms": 638.0
+            },
+            "application_ms": {
+              "sample_count": 800,
+              "ms": 600.5
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        "b": {
+          "observed": 800,
+          "expected": 800,
+          "fully_checked": 800,
+          "http_statuses": {
+            "200": 800
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 800,
+              "ms": 595.883
+            },
+            "client_send_delay_ms": {
+              "sample_count": 800,
+              "ms": 1.221
+            },
+            "client_wave_ms": {
+              "sample_count": 800,
+              "ms": 596.756
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 13.22
+            },
+            "nginx_request_ms": {
+              "sample_count": 800,
+              "ms": 595.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 800,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 800,
+              "ms": 595.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 800,
+              "ms": 595.0
+            },
+            "application_ms": {
+              "sample_count": 800,
+              "ms": 576.11
+            }
+          },
+          "u9": "OVER_LIMIT"
+        }
+      },
+      "waves": [
+        {
+          "round": 1,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 639.155
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 1.048
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 639.795
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 22.941
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 637.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 638.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 638.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 583.01
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 2,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 585.77
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 0.856
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 586.439
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 13.22
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 586.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 585.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 585.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 570.96
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 3,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 578.685
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 1.221
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 579.461
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 578.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 0.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 577.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 578.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 557.09
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 4,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 615.223
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 1.1
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 615.709
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 615.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 614.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 615.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 607.7
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 5,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 696.833
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 1.505
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 697.682
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 696.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 695.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 696.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 680.74
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 6,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 509.422
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 1.361
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 510.213
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 509.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 509.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 509.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 499.97
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 7,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 704.025
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 1.423
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 704.584
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 704.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 0.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 703.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 704.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 687.29
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 8,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 596.191
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 1.097
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 596.866
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 596.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 595.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 596.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 576.63
+            }
+          },
+          "u9": "OVER_LIMIT"
+        }
+      ],
+      "time": {
+        "start_utc": "2026-12-10T15:29:15.178976+00:00"
+      },
+      "process": {
+        "drive": 0,
+        "proxy_a": 0,
+        "proxy_b": 0,
+        "api_a": 0,
+        "api_b": 0,
+        "collect": 0
+      },
+      "cpu": {
+        "container_cpu_deltas": {
+          "driver": {
+            "usage_usec": 1869576,
+            "user_usec": 1665451,
+            "system_usec": 204125,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 304,
+            "nr_throttled": 11,
+            "throttled_usec": 508760,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "proxy_a": {
+            "usage_usec": 207644,
+            "user_usec": 69469,
+            "system_usec": 138175,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 171,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "proxy_b": {
+            "usage_usec": 183990,
+            "user_usec": 61310,
+            "system_usec": 122680,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 156,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "api_a": {
+            "usage_usec": 17747526,
+            "user_usec": 17072736,
+            "system_usec": 674790,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 312,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "api_b": {
+            "usage_usec": 17350386,
+            "user_usec": 16749368,
+            "system_usec": 601017,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 295,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "pg": {
+            "usage_usec": 15273178,
+            "user_usec": 6755687,
+            "system_usec": 8517491,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 451,
+            "nr_throttled": 61,
+            "throttled_usec": 7078992,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "redis": {
+            "usage_usec": 379301,
+            "user_usec": 282757,
+            "system_usec": 96543,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 416,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "web": {
+            "usage_usec": 27475,
+            "user_usec": 19789,
+            "system_usec": 7686,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 7,
+            "nr_throttled": 5,
+            "throttled_usec": 508465,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          }
+        },
+        "host_cpu_busy_percent": 31.12,
+        "host_loadavg_before": [
+          2.62060546875,
+          1.8173828125,
+          1.13916015625
+        ],
+        "host_loadavg_after": [
+          1.73974609375,
+          1.70068359375,
+          1.13134765625
+        ]
+      },
+      "correlated_sha256": "be56d4882a55ade06e274e49786b24f0f5eb6aa78cb0c312c83f76f1a7c39b8a"
+    },
+    {
+      "concurrency": 200,
+      "status": "PASS",
+      "versions": {
+        "a": {
+          "observed": 800,
+          "expected": 800,
+          "fully_checked": 800,
+          "http_statuses": {
+            "200": 800
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 800,
+              "ms": 1755.892
+            },
+            "client_send_delay_ms": {
+              "sample_count": 800,
+              "ms": 26.054
+            },
+            "client_wave_ms": {
+              "sample_count": 800,
+              "ms": 1762.962
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 200.947
+            },
+            "nginx_request_ms": {
+              "sample_count": 800,
+              "ms": 1755.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 800,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 800,
+              "ms": 1749.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 800,
+              "ms": 1755.0
+            },
+            "application_ms": {
+              "sample_count": 800,
+              "ms": 1066.91
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        "b": {
+          "observed": 800,
+          "expected": 800,
+          "fully_checked": 800,
+          "http_statuses": {
+            "200": 800
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 800,
+              "ms": 1667.282
+            },
+            "client_send_delay_ms": {
+              "sample_count": 800,
+              "ms": 60.915
+            },
+            "client_wave_ms": {
+              "sample_count": 800,
+              "ms": 1702.45
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 176.425
+            },
+            "nginx_request_ms": {
+              "sample_count": 800,
+              "ms": 1666.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 800,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 800,
+              "ms": 1660.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 800,
+              "ms": 1667.0
+            },
+            "application_ms": {
+              "sample_count": 800,
+              "ms": 927.24
+            }
+          },
+          "u9": "OVER_LIMIT"
+        }
+      },
+      "waves": [
+        {
+          "round": 1,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1686.003
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 8.446
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1693.894
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 200.947
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1684.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 3.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1680.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1684.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 250.99
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 2,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1645.667
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 61.892
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1707.559
+            },
+            "client_connect_ms": {
+              "sample_count": 200,
+              "ms": 176.425
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1644.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 2.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1638.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1645.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 697.49
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 3,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1686.519
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 9.722
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1696.241
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1686.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1681.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1685.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 1058.03
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 4,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1940.398
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 8.565
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1948.544
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1939.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1933.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1939.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 1217.37
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 5,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1757.983
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 9.532
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1767.354
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1757.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1754.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1757.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 975.36
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 6,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1708.896
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 27.838
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1736.761
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1709.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1701.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1708.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 1106.79
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 7,
+          "target": "a",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1732.292
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 10.619
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1742.911
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1732.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1726.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1731.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 1040.56
+            }
+          },
+          "u9": "OVER_LIMIT"
+        },
+        {
+          "round": 8,
+          "target": "b",
+          "observed": 200,
+          "expected": 200,
+          "fully_checked": 200,
+          "http_statuses": {
+            "200": 200
+          },
+          "client_errors": {},
+          "log_correlation_issues": {},
+          "timings": {
+            "client_http_ms": {
+              "sample_count": 200,
+              "ms": 1536.181
+            },
+            "client_send_delay_ms": {
+              "sample_count": 200,
+              "ms": 8.099
+            },
+            "client_wave_ms": {
+              "sample_count": 200,
+              "ms": 1543.107
+            },
+            "client_connect_ms": {
+              "sample_count": 0,
+              "ms": null
+            },
+            "nginx_request_ms": {
+              "sample_count": 200,
+              "ms": 1534.0
+            },
+            "upstream_connect_ms": {
+              "sample_count": 200,
+              "ms": 1.0
+            },
+            "upstream_headers_ms": {
+              "sample_count": 200,
+              "ms": 1527.0
+            },
+            "upstream_response_ms": {
+              "sample_count": 200,
+              "ms": 1535.0
+            },
+            "application_ms": {
+              "sample_count": 200,
+              "ms": 898.52
+            }
+          },
+          "u9": "OVER_LIMIT"
+        }
+      ],
+      "time": {
+        "start_utc": "2026-12-10T15:30:02.048853+00:00"
+      },
+      "process": {
+        "drive": 0,
+        "proxy_a": 0,
+        "proxy_b": 0,
+        "api_a": 0,
+        "api_b": 0,
+        "collect": 0
+      },
+      "cpu": {
+        "container_cpu_deltas": {
+          "driver": {
+            "usage_usec": 1922899,
+            "user_usec": 1728014,
+            "system_usec": 194886,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 135,
+            "nr_throttled": 20,
+            "throttled_usec": 951484,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "proxy_a": {
+            "usage_usec": 235368,
+            "user_usec": 78640,
+            "system_usec": 156729,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 68,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "proxy_b": {
+            "usage_usec": 227486,
+            "user_usec": 70671,
+            "system_usec": 156815,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 60,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "api_a": {
+            "usage_usec": 7180137,
+            "user_usec": 6706952,
+            "system_usec": 473185,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 98,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "api_b": {
+            "usage_usec": 6780672,
+            "user_usec": 6337374,
+            "system_usec": 443298,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 98,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "pg": {
+            "usage_usec": 3830154,
+            "user_usec": 2003218,
+            "system_usec": 1826935,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 142,
+            "nr_throttled": 4,
+            "throttled_usec": 183383,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "redis": {
+            "usage_usec": 251341,
+            "user_usec": 158663,
+            "system_usec": 92677,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 159,
+            "nr_throttled": 0,
+            "throttled_usec": 0,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          },
+          "web": {
+            "usage_usec": 37103,
+            "user_usec": 28294,
+            "system_usec": 8810,
+            "core_sched.force_idle_usec": 0,
+            "nr_periods": 9,
+            "nr_throttled": 7,
+            "throttled_usec": 709455,
+            "nr_bursts": 0,
+            "burst_usec": 0
+          }
+        },
+        "host_cpu_busy_percent": 35.65,
+        "host_loadavg_before": [
+          1.73974609375,
+          1.70068359375,
+          1.13134765625
+        ],
+        "host_loadavg_after": [
+          1.7919921875,
+          1.71533203125,
+          1.1455078125
+        ]
+      },
+      "correlated_sha256": "aa85537830aee02b5f4042a4145624d3f5a94f88de51f9ee1b5f986f522ded36"
+    }
+  ]
+}

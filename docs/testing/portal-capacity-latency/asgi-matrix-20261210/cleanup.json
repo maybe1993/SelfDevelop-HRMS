@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "no_job_resources_left": true,
+  "formal_containers_unchanged": true,
+  "formal_ready_after": true,
+  "no_private_env_left": true,
+  "protected_client_scenario_destroyed_with_container": true,
+  "errors": []
+}
