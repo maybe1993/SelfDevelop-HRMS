@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, insert, select
 from app.models.attendance import AttendanceGroup, AttendanceImportBatch, PunchRecord
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.group_timezone_history import AttendanceGroupTimezoneHistory
-from app.models.punch_file import PunchFile
+from app.models.punch_file import PunchFile, PunchFileChunk
 from app.models.punch_source_time import PunchSourceTimeVersion
 from app.models.system import Department, Employee
 from tests.rbac_client import patch_role, patch_user
@@ -136,6 +136,56 @@ async def test_changes_after_preview_and_role_visibility(workplace):
     assert await stored(s) == (0, 0)
     reader = await role_login(s, ['attendance:read'], {})
     assert (await reader.get(s.url)).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_read_only_file_requests_preserve_upload_and_import_state(workplace):
+    s = workplace
+
+    # 用同一合成账号分别登录为只读和导入角色，单独核对功能权限。
+    reader = await role_login(s, ['attendance:read'], {})
+    assert ok(await reader.get('/api/v1/auth/me'))['permissions'] == ['attendance:read']
+    refused = await reader.post(ROOT, json=meta(s, 1))
+    assert refused.status_code == 403 and refused.json()['permission'] == 'attendance:import'
+    async with s.factory() as db:
+        assert await db.get(PunchFile, s.file_id) is None
+    assert await stored(s) == (0, 0)
+
+    s.hr = await role_login(s, ['attendance:import'], {})
+    rows = [record(s, 0)]
+    await upload_file(s, rows)
+    preview = ok(await s.hr.post(s.url + '/precheck'))
+    assert preview['state'] == 'ready' and preview['received_chunks'] == [1]
+    assert preview['report']['success_rows'] == 1
+    async with s.factory() as db:
+        original_file = await db.get(PunchFile, s.file_id)
+        original_chunk = await db.get(PunchFileChunk, (s.file_id, 1))
+        assert original_file.owner_id == s.uid and original_chunk.rows == rows
+
+    reader = await role_login(s, ['attendance:read'], {})
+    assert ok(await reader.get('/api/v1/auth/me'))['permissions'] == ['attendance:read']
+    for method, path, body in (
+        ('GET', s.url, None),
+        ('POST', ROOT, meta(s, 1)),
+        ('PUT', s.url + '/chunks/1', {'rows': rows}),
+        ('POST', s.url + '/precheck', None),
+        ('POST', s.url + '/confirm', None),
+    ):
+        refused = await reader.request(method, path, json=body)
+        assert refused.status_code == 403, (method, path, refused.status_code)
+        assert refused.json()['permission'] == 'attendance:import'
+
+    owner = await role_login(s, ['attendance:import'], {})
+    assert owner.cookies.get('session_id') != reader.cookies.get('session_id')
+    assert ok(await owner.get(s.url)) == preview
+    async with s.factory() as db:
+        current_file = await db.get(PunchFile, s.file_id)
+        current_chunk = await db.get(PunchFileChunk, (s.file_id, 1))
+        assert current_file.owner_id == original_file.owner_id
+        assert current_file.updated_at == original_file.updated_at
+        assert current_chunk.digest == original_chunk.digest
+        assert current_chunk.rows == original_chunk.rows
+    assert await stored(s) == (0, 0)
 
 
 @pytest.mark.asyncio
