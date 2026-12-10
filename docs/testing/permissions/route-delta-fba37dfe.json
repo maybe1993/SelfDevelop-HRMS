@@ -1,0 +1,591 @@
+{
+  "scope": "STATIC_ROUTE_DELTA",
+  "baseline": "94ed92bc",
+  "source_revision": "fba37dfe",
+  "baseline_count": 349,
+  "current_count": 431,
+  "by_method": {
+    "POST": 179,
+    "GET": 203,
+    "PATCH": 6,
+    "PUT": 31,
+    "DELETE": 12
+  },
+  "added": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/training/courses/{course_id}/learning-resources/{resource_id}",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "withdraw_resource",
+      "line": 551
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/import/files/{file_id}",
+      "module": "apps/api/app/api/punch_files.py",
+      "function": "read_file",
+      "line": 96
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/import/source-time-settings",
+      "module": "apps/api/app/api/punch_source_time.py",
+      "function": "list_source_time_settings",
+      "line": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/import/source-time-settings/{source_system}/versions",
+      "module": "apps/api/app/api/punch_source_time.py",
+      "function": "list_source_time_versions",
+      "line": 61
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/schedule/export",
+      "module": "apps/api/app/api/attendance_schedule.py",
+      "function": "export_schedule",
+      "line": 165
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/secondments/{secondment_id}/days",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "attendance_days",
+      "line": 181
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/period-confirmation",
+      "module": "apps/api/app/api/attendance_settings.py",
+      "function": "comprehensive_hours_period_confirmation",
+      "line": 1115
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/group-timezone-effective",
+      "module": "apps/api/app/api/group_timezone_history.py",
+      "function": "group_timezone_history",
+      "line": 34
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/group-timezones",
+      "module": "apps/api/app/api/attendance_settings.py",
+      "function": "group_timezones",
+      "line": 344
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-reviews",
+      "module": "apps/api/app/api/attendance_period_review.py",
+      "function": "manager_list",
+      "line": 70
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/period-reviews/{review_id}/history",
+      "module": "apps/api/app/api/attendance_period_review.py",
+      "function": "manager_history",
+      "line": 79
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/attendance/settings/schedule-change-versions/employee-shift-options",
+      "module": "apps/api/app/api/schedule_change_versions.py",
+      "function": "employee_shift_options",
+      "line": 62
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/password-policy",
+      "module": "apps/api/app/api/auth.py",
+      "function": "password_requirements",
+      "line": 230
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/attachments",
+      "module": "apps/api/app/api/personnel_attachments.py",
+      "function": "hr_files",
+      "line": 150
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/employees/{employee_id}/attachments/{attachment_id}/download",
+      "module": "apps/api/app/api/personnel_attachments.py",
+      "function": "download_hr",
+      "line": 179
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/secondments",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "list_secondments",
+      "line": 139
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/hr/secondments/departments",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "department_options",
+      "line": 155
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/insurance/supplemental-coverage",
+      "module": "apps/api/app/api/supplemental_coverage.py",
+      "function": "list_coverage",
+      "line": 41
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/calendar",
+      "module": "apps/api/app/api/employee.py",
+      "function": "my_attendance_calendar",
+      "line": 188
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/period-reviews",
+      "module": "apps/api/app/api/attendance_period_review.py",
+      "function": "own_list",
+      "line": 120
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/period-reviews/{review_id}/history",
+      "module": "apps/api/app/api/attendance_period_review.py",
+      "function": "own_history",
+      "line": 129
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/attendance/secondment-schedule",
+      "module": "apps/api/app/api/schedule_change_requests.py",
+      "function": "own_secondment_schedule",
+      "line": 51
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/makeup-time-options",
+      "module": "apps/api/app/api/employee.py",
+      "function": "my_makeup_time_options",
+      "line": 285
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/personnel-attachments",
+      "module": "apps/api/app/api/personnel_attachments.py",
+      "function": "my_files",
+      "line": 138
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/personnel-attachments/{attachment_id}/download",
+      "module": "apps/api/app/api/personnel_attachments.py",
+      "function": "download_own",
+      "line": 144
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/learning",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "my_learning_tasks",
+      "line": 239
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/my/training/learning/{enrollment_id}",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "my_learning",
+      "line": 256
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/bank-accounts/{employee_id}",
+      "module": "apps/api/app/api/payroll_bank.py",
+      "function": "read_account",
+      "line": 116
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/price-departments",
+      "module": "apps/api/app/api/piecework_prices.py",
+      "function": "price_departments",
+      "line": 56
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/price-options",
+      "module": "apps/api/app/api/piecework_prices.py",
+      "function": "price_options",
+      "line": 127
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/prices",
+      "module": "apps/api/app/api/piecework_prices.py",
+      "function": "prices",
+      "line": 67
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/piecework/quote",
+      "module": "apps/api/app/api/piecework_prices.py",
+      "function": "quote",
+      "line": 137
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/secondment-review/{detail_id}",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "payroll_review",
+      "line": 290
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/secondments/{secondment_id}/details",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "department_payroll",
+      "line": 202
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/secondments/{secondment_id}/tasks",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "department_tasks",
+      "line": 236
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tasks/{task_id}/bank-exports",
+      "module": "apps/api/app/api/payroll_bank.py",
+      "function": "export_history",
+      "line": 208
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/payroll/tasks/{task_id}/bank-exports/{export_id}/lines",
+      "module": "apps/api/app/api/payroll_bank.py",
+      "function": "export_lines",
+      "line": 222
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/performance/periods",
+      "module": "apps/api/app/api/performance.py",
+      "function": "periods",
+      "line": 60
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/performance/periods/{period_id}/results",
+      "module": "apps/api/app/api/performance.py",
+      "function": "results",
+      "line": 127
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/rbac/password-policy",
+      "module": "apps/api/app/api/rbac.py",
+      "function": "admin_password_policy",
+      "line": 609
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/courses/{course_id}/learning-resources",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "course_resources",
+      "line": 426
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/courses/{course_id}/learning-resources/{resource_id}/file",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "download_course_file",
+      "line": 502
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/exam-history",
+      "module": "apps/api/app/api/training.py",
+      "function": "enrollment_exam",
+      "line": 608
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/learning",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "admin_learning",
+      "line": 205
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/plans/{plan_id}/learning-policy",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "training_learning_policy",
+      "line": 339
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/training/courses/{course_id}/learning-resources/{resource_id}",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "rename_resource",
+      "line": 541
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/files",
+      "module": "apps/api/app/api/punch_files.py",
+      "function": "open_file",
+      "line": 65
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/files/{file_id}/confirm",
+      "module": "apps/api/app/api/punch_files.py",
+      "function": "confirm_file",
+      "line": 151
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/files/{file_id}/precheck",
+      "module": "apps/api/app/api/punch_files.py",
+      "function": "precheck_file",
+      "line": 146
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/import/source-time-settings/{source_system}/versions",
+      "module": "apps/api/app/api/punch_source_time.py",
+      "function": "create_source_time_version",
+      "line": 69
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/reconciliation/{work_date}",
+      "module": "apps/api/app/api/attendance.py",
+      "function": "compare_reconciliation",
+      "line": 303
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/group-defaults/confirm",
+      "module": "apps/api/app/api/attendance_schedule.py",
+      "function": "confirm_group_defaults",
+      "line": 260
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/schedule/group-defaults/preview",
+      "module": "apps/api/app/api/attendance_schedule.py",
+      "function": "preview_group_defaults",
+      "line": 251
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/period-confirm",
+      "module": "apps/api/app/api/attendance_settings.py",
+      "function": "comprehensive_hours_period_confirm",
+      "line": 1131
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/comprehensive-hours/{rule_id}/period-preview",
+      "module": "apps/api/app/api/attendance_settings.py",
+      "function": "comprehensive_hours_period_preview",
+      "line": 1103
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/group-timezone-effective",
+      "module": "apps/api/app/api/group_timezone_history.py",
+      "function": "save_group_timezone_history",
+      "line": 48
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-reviews/publish",
+      "module": "apps/api/app/api/attendance_period_review.py",
+      "function": "manager_publish",
+      "line": 86
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/attendance/settings/period-reviews/{review_id}/decision",
+      "module": "apps/api/app/api/attendance_period_review.py",
+      "function": "manager_decision",
+      "line": 101
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/employees/{employee_id}/attachments",
+      "module": "apps/api/app/api/personnel_attachments.py",
+      "function": "upload_attachment",
+      "line": 156
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/secondments",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "create",
+      "line": 89
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/hr/secondments/{secondment_id}/cancel",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "cancel",
+      "line": 120
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/insurance/supplemental-coverage",
+      "module": "apps/api/app/api/supplemental_coverage.py",
+      "function": "register_coverage",
+      "line": 56
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/attendance/period-reviews/{review_id}/respond",
+      "module": "apps/api/app/api/attendance_period_review.py",
+      "function": "own_respond",
+      "line": 138
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/attendance/secondment-schedule/change-requests",
+      "module": "apps/api/app/api/schedule_change_requests.py",
+      "function": "submit_own",
+      "line": 88
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/learning/{enrollment_id}/check-in",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "my_training_check_in",
+      "line": 384
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/my/training/learning/{enrollment_id}/records",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "report_learning",
+      "line": 263
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/piecework/prices",
+      "module": "apps/api/app/api/piecework_prices.py",
+      "function": "save_price",
+      "line": 86
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/payroll/tasks/{task_id}/bank-exports",
+      "module": "apps/api/app/api/payroll_bank.py",
+      "function": "export_payroll",
+      "line": 159
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/performance/periods",
+      "module": "apps/api/app/api/performance.py",
+      "function": "create",
+      "line": 67
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/performance/periods/{period_id}/scores",
+      "module": "apps/api/app/api/performance.py",
+      "function": "enter_scores",
+      "line": 89
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses/{course_id}/learning-resources",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "add_course_resource",
+      "line": 437
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/courses/{course_id}/learning-resources/files",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "upload_course_file",
+      "line": 470
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/exam-retry",
+      "module": "apps/api/app/api/training.py",
+      "function": "allow_exam_retry",
+      "line": 622
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/learning/check-in-correction",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "correct_training_check_in",
+      "line": 401
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/learning/complete",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "complete_training_learning",
+      "line": 319
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/learning/records/{record_id}/review",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "review_learning",
+      "line": 290
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/attendance/import/files/{file_id}/chunks/{chunk_no}",
+      "module": "apps/api/app/api/punch_files.py",
+      "function": "put_chunk",
+      "line": 101
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/payroll/bank-accounts/{employee_id}",
+      "module": "apps/api/app/api/payroll_bank.py",
+      "function": "save_account",
+      "line": 123
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/payroll/secondment-review/{detail_id}",
+      "module": "apps/api/app/api/secondments.py",
+      "function": "record_allocations",
+      "line": 301
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/rbac/password-policy",
+      "module": "apps/api/app/api/rbac.py",
+      "function": "save_password_policy",
+      "line": 615
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/enrollments/{enrollment_id}/learning",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "assign_learning",
+      "line": 213
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/training/plans/{plan_id}/learning-policy",
+      "module": "apps/api/app/api/training_learning.py",
+      "function": "save_training_learning_policy",
+      "line": 348
+    }
+  ],
+  "removed": []
+}
