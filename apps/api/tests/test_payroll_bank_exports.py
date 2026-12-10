@@ -168,10 +168,15 @@ async def test_export_only_role_can_download_locked_whole_batch_and_read_history
     operations = readback.json()['items']
     assert len(operations) == 1 and operations[0]['people'] == 2
     assert Decimal(str(operations[0]['total_amount'])) == Decimal('1027.00')
-    lines = await independent.get(history(s) + f"/{operations[0]['id']}/lines")
+    lines_path = history(s) + f"/{operations[0]['id']}/lines"
+    lines = await independent.get(lines_path)
     assert lines.status_code == 200
-    assert [(row['version_id'], row['last_four']) for row in lines.json()['items']] == [
-        (version, number[-4:]) for version, number in zip(versions, account_numbers)
+    original_lines = lines.json()
+    observed = [(row['employee_no'], row['version_id'], row['last_four'], Decimal(str(row['net_pay'])))
+                for row in original_lines['items']]
+    assert observed == [
+        (f'{s.cd_prefix}-E0', versions[0], account_numbers[0][-4:], Decimal('513.75')),
+        (f'{s.cd_prefix}-E1', versions[1], account_numbers[1][-4:], Decimal('513.25')),
     ]
     assert all(number not in readback.text and number not in lines.text for number in account_numbers)
     async with s.factory() as db:
@@ -182,6 +187,54 @@ async def test_export_only_role_can_download_locked_whole_batch_and_read_history
         registered = (await db.scalars(select(PayrollBankAccount.id).where(
             PayrollBankAccount.employee_id.in_(s.cd_people)).order_by(PayrollBankAccount.id))).all()
         assert registered == versions
+
+    async with s.factory.begin() as db:
+        other_task = PayrollTask(
+            period='2026-12', scheme_id=s.scheme_id, status='locked', idempotency_key=s.cd_prefix + '-other',
+        )
+        db.add(other_task)
+        await db.flush()
+        other_task_id = other_task.id
+        db.add(PayrollDetail(
+            task_id=other_task_id, employee_id=first, period=other_task.period,
+            net_pay=Decimal('42.00'), status='locked',
+        ))
+    other_history = f'{ROOT}/tasks/{other_task_id}/bank-exports'
+    other_lines = other_history + f"/{operations[0]['id']}/lines"
+    try:
+        valid_other = await independent.get(other_history)
+        assert valid_other.status_code == 200 and valid_other.json()['items'] == []
+        assert (await independent.get(other_lines)).status_code == 404
+
+        for permissions, field_visibility in (
+            ([READ], FULL),
+            ([READ, EXPORT], BANK_VISIBLE),
+            ([READ, EXPORT], {
+                'payroll:view_amount': {'payroll': 'visible'},
+                'employee:view_bank': {'approval': 'visible'},
+            }),
+        ):
+            reader = await minimal_role(s, permissions, field_visibility)
+            assert (await reader.get(lines_path)).status_code == 403
+
+        assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+        department_exporter = await minimal_role(s, [READ, EXPORT], FULL)
+        own_department_history = await department_exporter.get(other_history)
+        assert own_department_history.status_code == 200 and own_department_history.json()['items'] == []
+        assert (await department_exporter.get(lines_path)).status_code == 404
+
+        assert (await patch_role(s.a, s.rid, {'data_scope_type': 'company'})).status_code == 200
+        final_reader = await minimal_role(s, [READ, EXPORT], FULL)
+        assert final_reader.cookies.get('session_id') != independent.cookies.get('session_id')
+        final_history = await final_reader.get(history(s))
+        final_lines = await final_reader.get(lines_path)
+        final_other_history = await final_reader.get(other_history)
+        assert final_history.status_code == 200 and final_history.json() == readback.json()
+        assert final_lines.status_code == 200 and final_lines.json() == original_lines
+        assert final_other_history.status_code == 200 and final_other_history.json() == valid_other.json()
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PayrollTask).where(PayrollTask.id == other_task_id))
 
 
 @pytest.mark.asyncio

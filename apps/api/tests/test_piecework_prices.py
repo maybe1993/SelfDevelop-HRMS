@@ -262,6 +262,49 @@ async def independent_price_history(s):
 
 
 @pytest.mark.asyncio
+async def test_price_departments_requires_price_management_and_amount_visibility(pricing):
+    s = pricing
+    own_price = await set_piecework_price(s, '4', project=s.project, department_id=s.did)
+    other_price = await set_piecework_price(s, '8', project=s.project, department_id=s.other_did)
+    company_price = await set_piecework_price(s, '10', project=s.project)
+    original = await independent_price_history(s)
+    assert original == [company_price, other_price, own_price]
+    endpoint = ROOT + '/price-departments'
+
+    company_manager = await role_login(s, [MANAGE], VISIBLE)
+    company_options = await company_manager.get(endpoint)
+    assert company_options.status_code == 200
+    assert company_options.json()['can_manage_company'] is True
+    department_ids = {row['id'] for row in company_options.json()['items']}
+    assert {s.did, s.other_did} <= department_ids
+
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+    department_manager = await role_login(s, [MANAGE], VISIBLE)
+    department_options = await department_manager.get(endpoint)
+    assert department_options.status_code == 200
+    assert department_options.json() == {
+        'items': [{'id': s.did, 'name': '计件甲部'}],
+        'can_manage_company': False,
+    }
+
+    for permissions, visibility in (
+        (['payroll:piecework_read'], VISIBLE),
+        (['payroll:piecework_write'], VISIBLE),
+        ([MANAGE], {'payroll:view_amount': {'payroll': 'visible'}}),
+    ):
+        reader = await role_login(s, permissions, visibility)
+        assert (await reader.get(endpoint)).status_code == 403
+
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'company'})).status_code == 200
+    independent = await role_login(s, [MANAGE], VISIBLE)
+    assert independent.cookies.get('session_id')
+    assert independent.cookies.get('session_id') != company_manager.cookies.get('session_id')
+    readback = await independent.get(ROOT + '/prices', params={'project': s.project, 'unit': '件'})
+    assert readback.status_code == 200
+    assert readback.json() == {'items': original, 'total': len(original)}
+
+
+@pytest.mark.asyncio
 async def test_department_price_manager_cannot_save_other_department_employee_or_company_price(pricing):
     s = pricing
     foreign_department = await set_piecework_price(s, '8', project=s.project, department_id=s.other_did)
