@@ -81,6 +81,32 @@ async def versions(s):
 
 
 @pytest.mark.asyncio
+async def test_timezone_catalog_is_available_to_read_only_attendance_role(timezone_history):
+    s = timezone_history
+    endpoint = SETTINGS + '/group-timezones'
+    manager = await settings_role(s)
+    response = await manager.get(endpoint)
+    assert response.status_code == 200, response.text
+    catalog = response.json()
+    regions = catalog['regions']
+    assert set(catalog) == {'regions'}
+    assert len(regions) == len(set(regions))
+    assert {'Asia/Shanghai', NEW_YORK, LONDON} <= set(regions)
+
+    readonly = await settings_role(s, permissions=['attendance:read'])
+    response = await readonly.get(endpoint)
+    assert response.status_code == 200 and response.json() == catalog
+    employee = await settings_role(s, permissions=['portal:access'])
+    denied = await employee.get(endpoint)
+    assert denied.status_code == 403
+    assert denied.json()['permission'] == 'attendance:read'
+    independent = await settings_role(s, permissions=['attendance:read'])
+    assert independent.cookies['session_id'] != readonly.cookies['session_id']
+    response = await independent.get(endpoint)
+    assert response.status_code == 200 and response.json() == catalog
+
+
+@pytest.mark.asyncio
 async def test_department_hr_records_start_day_and_reads_old_timezone_after_group_and_department_change(timezone_history):
     s = timezone_history
     manager = await settings_role(s)
