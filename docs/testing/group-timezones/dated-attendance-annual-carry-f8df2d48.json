@@ -1,0 +1,35 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_DATED_ATTENDANCE_AND_ANNUAL_CARRY",
+  "candidate": "webpay-f8df2d48-api-r1",
+  "image": "sha256:61fb1a8604f222e2725df47f7be932e92f4116b70e8e68f7dda4aa1ed396f11b",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    202,
+    202
+  ],
+  "files": [
+    "test_annual_payroll_api.py",
+    "test_payroll_dst_real_role.py",
+    "test_salary_proration_on_date.py",
+    "test_absence_payroll_api.py",
+    "test_absence_payroll.py",
+    "test_payroll_calc.py",
+    "test_payroll_dst_attendance.py",
+    "test_payroll_last_pay_date.py",
+    "test_payroll_overtime_compensation.py",
+    "test_payroll_attendance_period_flow.py",
+    "test_financial_read_real_role_matrix.py",
+    "test_secondments.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1120,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "f8df2d48ef53665a0bf7544eb885faa21a2b4bfb",
+  "log_sha256": "5b6d3b9441dc70d9b6e8765c03b82e4b49950de823a1abaf6b584090e7fb8fec"
+}
