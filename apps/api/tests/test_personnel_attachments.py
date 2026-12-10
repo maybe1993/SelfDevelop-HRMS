@@ -181,7 +181,8 @@ async def test_department_hr_files_are_saved_for_the_selected_colleague(personne
         return result.json()['items']
 
     outside_bytes, private_bytes, shared_bytes = png(74), png(75), png(76)
-    foreign = saved(await upload(s.a, outside, '外部门档案.png', outside_bytes, 'true'))
+    company_writer = await role_login(s, HR, FULL)
+    foreign = saved(await upload(company_writer, outside, '外部门档案.png', outside_bytes, 'true'))
     assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
     clerk = await role_login(s, HR, FULL)
     assert (await clerk.get('/api/v1/auth/me')).json()['employee_id'] == own
@@ -220,8 +221,9 @@ async def test_department_hr_files_are_saved_for_the_selected_colleague(personne
     assert (await employee.get(link(path(colleague), shared))).status_code == 403
     assert (await upload(employee, colleague, '拒绝员工保存.png', shared_bytes)).status_code == 403
 
-    observer, login = await s.login(is_admin=True)
-    assert login.status_code == 200 and observer.cookies['session_id'] != s.a.cookies['session_id']
+    assert (await patch_role(s.a, s.rid, {'data_scope_type': 'company'})).status_code == 200
+    observer = await role_login(s, ['employee:read', READ], FULL)
+    assert observer.cookies['session_id'] != employee.cookies['session_id']
     assert await items(observer, path(own)) == []
     assert await items(observer, path(colleague)) == [private, shared]
     assert await items(observer, path(outside)) == [foreign]
