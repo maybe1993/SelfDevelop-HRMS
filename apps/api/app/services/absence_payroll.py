@@ -26,12 +26,16 @@ def prepare(items, fields, restored, attendance, *, allow_deferral=False):
     if (Decimal(fields['absent_minutes'])!=minutes or Decimal(restored['absent_minutes'])!=0
             or Decimal(restored['actual_minutes'])!=Decimal(fields['actual_minutes'])+minutes):
         raise PayrollRuleError('工资采用的旷工分钟与核定考勤不一致，请重新试算')
-    actual=run_payroll(items,fields,tax=Decimal(0))
-    without=run_payroll(items,restored,tax=Decimal(0))
+    actual=run_payroll(items,fields,tax=Decimal(0),
+                      allow_intermediate_negative_net=allow_deferral)
+    without=run_payroll(items,restored,tax=Decimal(0),
+                      allow_intermediate_negative_net=allow_deferral)
     from app.services.payroll_segment_proration import AMOUNT
     names = RATIO + ((AMOUNT,) if AMOUNT in fields and AMOUNT in restored else ())
-    ratio=run_payroll(items,fields|{k:restored[k] for k in names},tax=Decimal(0))
-    explicit=run_payroll(items,fields|{k:restored[k] for k in EXPLICIT},tax=Decimal(0))
+    ratio=run_payroll(items,fields|{k:restored[k] for k in names},tax=Decimal(0),
+                      allow_intermediate_negative_net=allow_deferral)
+    explicit=run_payroll(items,fields|{k:restored[k] for k in EXPLICIT},tax=Decimal(0),
+                      allow_intermediate_negative_net=allow_deferral)
     effect=without.net_pay-actual.net_pay
     ratio_effect=ratio.net_pay-actual.net_pay
     explicit_effect=explicit.net_pay-actual.net_pay

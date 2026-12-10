@@ -202,7 +202,8 @@ async def insurance_token(db,eid):
 
 
 def components(items,fields,restored,token,eid,period):
-    raw=run_payroll(items,fields,tax=Decimal(0));normal=run_payroll(items,restored,tax=Decimal(0))
+    raw = run_payroll(items, fields, tax=Decimal(0), allow_intermediate_negative_net=True)
+    normal = run_payroll(items, restored, tax=Decimal(0), allow_intermediate_negative_net=True)
     normal_items={r.code:r for r in normal.items};source=[];mapping={};seen=set()
     refs={i.code:collect_references(i.formula) for i in items}
     for _ in items:
@@ -316,8 +317,9 @@ async def validate(db,task,detail):
         all_fields={k:Decimal(v) for k,v in source['restored_all'].items()}
         inputs = [
             apply_segments(fields_for(value, ctx), detail.salary_rate_basis,
-                           explicit_period=detail.attendance_period_basis is not None)
-            for value in (fields, restored, all_fields)
+                           explicit_period=detail.attendance_period_basis is not None,
+                           attendance_restoration=restoration)
+            for value, restoration in ((fields, 'actual'), (restored, 'absence'), (all_fields, 'normal'))
         ]
         current,rebuilt,absence,tax_snapshot=await perform(db,employee,task.period,items,*inputs,detail.attendance_snapshot,ctx)
         if rebuilt!=proof or absence!=detail.absence_payroll_basis or tax_snapshot!=detail.tax_snapshot:raise ValueError()

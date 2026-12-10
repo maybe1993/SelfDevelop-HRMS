@@ -407,11 +407,13 @@ def _tail_formula(node, fixed_values, prorating_names):
 
 
 def run_payroll(
-    items: list[SalaryItem], fields: dict, tax: Decimal | None = None, *, item_overrides: dict[str, Decimal] | None = None
+    items: list[SalaryItem], fields: dict, tax: Decimal | None = None, *,
+    item_overrides: dict[str, Decimal] | None = None, allow_intermediate_negative_net: bool = False,
 ) -> PayrollSummary:
     """按拓扑序执行全部薪资项并汇总。
 
     tax 由调用方传入（个税引擎单独算，避免这里重复实现税率表）。
+    年度待扣分配前的中间计算可以暂时为负，分配后的工资仍须通过实发检查。
     """
     ordered = validate_graph(items)
     item_overrides=item_overrides or {}
@@ -537,7 +539,7 @@ def run_payroll(
     tax_amount = Decimal(str(tax)) if tax is not None else Decimal("0")
 
     net = income - deduction - tax_amount
-    if segmented_income and net < 0:
+    if segmented_income and net < 0 and not allow_intermediate_negative_net:
         raise PayrollRuleError(f'本期应发{q2(income)}元，扣款{q2(deduction)}元，个税{q2(tax_amount)}元，超过可发{q2(-net)}元。普通月薪不足部分请由薪资专员核定，原工资保留。')
 
     return PayrollSummary(
