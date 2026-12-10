@@ -219,6 +219,10 @@ async def test_version_management_requires_company_scope_and_employee_cannot_cha
     vid = await enable(s)
     [version] = ok(await s.writer.get(VERSIONS))
     assert version['id'] == vid
+    choices_url = f'{VERSIONS}/employee-shift-options'
+    assert not ok(await s.writer.get('/api/v1/auth/me'))['is_super']
+    choices = ok(await s.writer.get(choices_url))
+    assert {s.old, s.new} <= {item['id'] for item in choices}
     assert (await s.writer.get(f'{VERSIONS}/sources/{s.source}')).status_code == 200
     current = ok(await s.writer.get(f'{VERSIONS}/sources/{s.source}'))['digest']
     create = {'source_id':s.source, 'expected_digest':current, 'employee_ids':[s.eid],
@@ -235,6 +239,9 @@ async def test_version_management_requires_company_scope_and_employee_cannot_cha
         actor, response = await s.login()
         ok(response)
         assert not ok(await actor.get('/api/v1/auth/me'))['is_super']
+        options = await actor.get(choices_url)
+        assert options.status_code == (404 if 'attendance:schedule_approval_manage' in permissions
+                                       and 'attendance:write' in permissions else 403), options.text
         for response in (await actor.get(VERSIONS), await actor.get(f'{VERSIONS}/sources/{s.source}'),
                          await actor.post(VERSIONS,json=create), await actor.post(f'{VERSIONS}/{vid}/action',json=action)):
             assert response.status_code in (403,404), response.text
@@ -246,6 +253,10 @@ async def test_version_management_requires_company_scope_and_employee_cannot_cha
         else:
             assert submitted.status_code==403
     assert ok(await s.a.get(VERSIONS))[0]['state']=='enabled'
+    observer, response = await s.login(is_admin=True)
+    ok(response)
+    assert ok(await observer.get(choices_url)) == choices
+    assert ok(await observer.get(VERSIONS)) == [version]
 
 
 @pytest.mark.asyncio

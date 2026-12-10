@@ -142,15 +142,27 @@ async def test_cross_month_preview_requires_real_read_and_both_scopes_and_preser
         assert (plan['settlement_balance_minutes'], plan['expected_comp_debit_minutes'],
                 plan['expected_carry_out_minutes']) == (-300, 180, -120)
         decision = {**first_body, 'action':'settle', 'source_digest':plan['source_digest'], 'reason':'合成月末确认'}
+        observer, response = await case.login(is_admin=True)
+        ok(response)
+        scoped_plan = ok(await observer.post(cross_scope, json=first_body))
+        scoped_writer = await role_login(case, ['attendance:read', 'attendance:write'], {})
+        outside_rule = {**decision, 'source_digest': scoped_plan['source_digest']}
+        assert (await scoped_writer.post(cross_scope.replace('period-preview', 'period-confirm'),
+                                         json=outside_rule)).status_code == 404
+        assert ok(await observer.get(cross_scope.replace('period-preview', 'period-confirmation'),
+                                     params=first_body)) is None
+
         readonly = await role_login(case, ['attendance:read'], {})
         confirm_url = first_monthly.replace('period-preview', 'period-confirm')
+        first_lookup = first_monthly.replace('period-preview', 'period-confirmation')
         assert (await readonly.post(confirm_url, json=decision)).status_code == 403
+        assert ok(await observer.get(first_lookup, params=first_body)) is None
         saved = ok(await case.a.post(confirm_url, json=decision))
         assert saved['comp_debit_minutes'] == 180 and saved['carry_out_minutes'] == -120
         assert saved['actor_id'] == case.aid and saved['actor_name']
         assert ok(await case.a.post(confirm_url, json=decision)) == saved
         assert (await case.a.post(confirm_url, json={**decision, 'reason':'重复覆盖'})).status_code == 409
-        assert ok(await readonly.get(first_monthly.replace('period-preview', 'period-confirmation'), params=first_body)) == saved
+        assert ok(await readonly.get(first_lookup, params=first_body)) == saved
         second_monthly = await rule(cycle_months=1, standard_hours=3)
         plan = ok(await case.a.post(second_monthly, json={'employee_id': eid, 'month': period[1]}))
         assert (plan['difference_minutes'], plan['carry_in_minutes'], plan['settlement_balance_minutes']) == (300, -120, 180)
@@ -165,12 +177,30 @@ async def test_cross_month_preview_requires_real_read_and_both_scopes_and_preser
         }))
         payment_plan = ok(await case.a.post(second_monthly, json={'employee_id':eid,'month':period[1]}))
         assert payment_plan['default_salary_month'] == payment_month and payment_plan['source_digest'] != plan['source_digest']
-        confirmer = await role_login(case, ['attendance:read','attendance:write'], {})
-        override = await confirmer.post(second_monthly.replace('period-preview','period-confirm'), json={
-            'employee_id':eid,'month':period[1],'action':'settle','reason':'尝试改发月份',
-            'salary_month':(end + timedelta(days=45)).strftime('%Y-%m'),'source_digest':payment_plan['source_digest'],
+        assert (await patch_role(case.a, case.rid, {'data_scope_type': 'company'})).status_code == 200
+        confirmer = await role_login(case, ['attendance:read', 'attendance:write'], {})
+        second_confirm = second_monthly.replace('period-preview', 'period-confirm')
+        second_lookup = second_monthly.replace('period-preview', 'period-confirmation')
+        second_body = {'employee_id': eid, 'month': period[1]}
+        settle = {**second_body, 'action': 'settle', 'reason': '按配置工资月确认',
+                  'source_digest': payment_plan['source_digest']}
+        override = await confirmer.post(second_confirm, json={
+            **settle, 'reason': '尝试改发月份',
+            'salary_month': (end + timedelta(days=45)).strftime('%Y-%m'),
         })
         assert override.status_code == 409 and '不能改选工资月份' in override.json()['message']
+        assert ok(await observer.get(second_lookup, params=second_body)) is None
+        assert ok(await observer.get(first_lookup, params=first_body)) == saved
+
+        confirmed = ok(await confirmer.post(second_confirm, json=settle))
+        assert confirmed['actor_id'] == case.uid and confirmed['actor_name']
+        assert confirmed['salary_month'] == payment_month and confirmed['salary_minutes'] == 180
+        assert confirmed['prior_confirmation_id'] == saved['id'] and confirmed['carry_in_minutes'] == -120
+        assert confirmed['carry_out_minutes'] == 0 and confirmed['salary_included'] is False
+        assert ok(await confirmer.post(second_confirm, json=settle)) == confirmed
+        verifier = await role_login(case, ['attendance:read'], {})
+        assert ok(await verifier.get(second_lookup, params=second_body)) == confirmed
+        assert ok(await verifier.get(first_lookup, params=first_body)) == saved
         async with case.factory() as db:
             from app.services.comp_leave_usage import usable_at
             kind = await db.scalar(select(LeaveType).where(LeaveType.key == leave_key))
