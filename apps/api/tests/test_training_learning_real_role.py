@@ -1,4 +1,4 @@
-"""在服务器用正常部门角色核对培训学习办理及记录保存范围。"""
+"""在服务器用正常角色核对培训学习办理、计划设置及保存范围。"""
 from datetime import datetime, timedelta
 
 import pytest
@@ -13,6 +13,7 @@ from app.models.training_learning import (
 )
 from app.services.training_learning import SHANGHAI
 from tests.test_hs02_sessions import accounts  # noqa: F401
+from tests.test_training_learning import ok
 from tests.test_training_write_access import login_role, training_writer  # noqa: F401
 
 
@@ -120,4 +121,64 @@ async def test_department_training_manager_only_changes_enrollments_in_scope(tra
                 TrainingLearningAssignment.enrollment_id.in_(enrollments)
             ))
             await db.execute(delete(TrainingCheckIn).where(TrainingCheckIn.enrollment_id.in_(enrollments)))
+            await db.execute(delete(TrainingLearningPlanPolicy).where(TrainingLearningPlanPolicy.plan_id == s.plan))
+
+
+@pytest.mark.asyncio
+async def test_only_company_training_writer_can_save_plan_learning_policy(training_writer):
+    s = training_writer
+    path = f'/api/v1/training/plans/{s.plan}/learning-policy'
+    start = datetime.now(SHANGHAI).replace(microsecond=0) + timedelta(days=1)
+    policy = {
+        'check_in_starts_at': start.isoformat(),
+        'check_in_ends_at': (start + timedelta(hours=1)).isoformat(),
+        'certificate_enabled': True,
+        'certificate_requires_minutes': False,
+        'certificate_requires_check_in': True,
+        'certificate_requires_exam': False,
+    }
+    replacement = {
+        **policy,
+        'check_in_ends_at': (start + timedelta(hours=2)).isoformat(),
+        'certificate_requires_minutes': True,
+    }
+
+    async def read_from_other_account():
+        verifier, login = await s.login(is_admin=True)
+        ok(login)
+        assert ok(await verifier.get('/api/v1/auth/me'))['user_id'] == s.aid
+        return ok(await verifier.get(path))
+
+    async def policy_audit():
+        async with s.factory() as db:
+            row = await db.get(TrainingLearningPlanPolicy, s.plan)
+            assert row is not None
+            return row.changed_by, row.changed_at
+
+    try:
+        write_permissions = ['training:read', 'training:write']
+        writer = await login_role(s, write_permissions, 'company')
+        identity = ok(await writer.get('/api/v1/auth/me'))
+        assert identity['user_id'] == s.uid and not identity['is_super']
+        assert set(identity['permissions']) == set(write_permissions)
+        assert ok(await writer.get(path))['can_configure'] is True
+
+        saved = ok(await writer.put(path, json=policy))
+        assert saved == {**policy, 'can_configure': True}
+        assert await read_from_other_account() == saved
+        original_audit = await policy_audit()
+        assert original_audit[0] == s.uid
+
+        for permissions, scope in [(write_permissions, 'dept'), (['training:read'], 'company')]:
+            limited = await login_role(s, permissions, scope)
+            identity = ok(await limited.get('/api/v1/auth/me'))
+            assert identity['user_id'] == s.uid and not identity['is_super']
+            assert set(identity['permissions']) == set(permissions)
+            assert ok(await limited.get(path)) == {**policy, 'can_configure': False}
+            denied = await limited.put(path, json=replacement)
+            assert denied.status_code == 403, denied.text
+            assert await read_from_other_account() == saved
+            assert await policy_audit() == original_audit
+    finally:
+        async with s.factory.begin() as db:
             await db.execute(delete(TrainingLearningPlanPolicy).where(TrainingLearningPlanPolicy.plan_id == s.plan))

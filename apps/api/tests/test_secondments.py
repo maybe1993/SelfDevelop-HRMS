@@ -268,7 +268,27 @@ async def test_two_departments_review_own_draft_dates_then_employee_receives_one
 
     detail_id = s.details['2026-11']
     review_url = f'{REVIEW}/{detail_id}'
-    review = ok(await s.a.get(review_url))
+    permissions = ['payroll:read', 'payroll:write']
+
+    async def read_review_state():
+        observer, login = await s.login(is_admin=True)
+        assert login.status_code == 200
+        assert ok(await observer.get('/api/v1/auth/me'))['user_id'] == s.aid
+        review = ok(await observer.get(review_url))
+        async with s.factory() as db:
+            allocation = (await db.execute(select(
+                SecondmentPayrollAllocation.basis_digest, SecondmentPayrollAllocation.allocations,
+                SecondmentPayrollAllocation.recorded_by, SecondmentPayrollAllocation.reason,
+            ).where(SecondmentPayrollAllocation.payroll_detail_id == detail_id))).one_or_none()
+            ledger = (await db.execute(select(
+                TaxLedger.tax_year, TaxLedger.cumulative_income, TaxLedger.cumulative_special_deduction,
+                TaxLedger.cumulative_tax_paid, TaxLedger.months_paid, TaxLedger.version,
+            ).where(TaxLedger.employee_id == s.employee_id).order_by(TaxLedger.tax_year))).all()
+        return review, allocation, ledger
+
+    initial_state = await read_review_state()
+    review, initial_allocation, initial_ledger = initial_state
+    assert initial_allocation is None and initial_ledger == []
     assert [line['item_code'] for line in review['unassigned']] == ['BONUS']
     assert [line['item_code'] for line in review['personal_items']] == ['CONTRIB']
     denied = ok(await s.a.post(f"/api/v1/payroll/tasks/{s.tasks['2026-11']}/lock"), 409)
@@ -278,21 +298,65 @@ async def test_two_departments_review_own_draft_dates_then_employee_receives_one
         assert (await db.get(PayrollTask, s.tasks['2026-11'])).status == 'calculated'
         assert await db.scalar(select(func.count()).select_from(TaxLedger).where(TaxLedger.employee_id == s.employee_id)) == 0
     payload = dict(expected_token=review['token'], reason='奖金由借入部门确认承担')
+    valid_allocation = {**payload, 'items': {'BONUS': ['0', '120']}}
+
+    for scope, visibility, status in (('dept', PAY_VISIBLE, 404), ('company', {}, 403)):
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': scope}))
+        denied_specialist = await role_login(s, permissions, visibility)
+        assert (await denied_specialist.get(review_url)).status_code == status
+        assert (await denied_specialist.put(review_url, json=valid_allocation)).status_code == status
+        assert await read_review_state() == initial_state
+
+    specialist = await role_login(s, permissions, PAY_VISIBLE)
+    assert ok(await specialist.get(review_url)) == review
     assert (await s.a.put(review_url, json={**payload, 'items': {'BONUS': ['0', '119']}})).status_code == 409
     assert (await s.a.put(review_url, json={**payload, 'items': {'CONTRIB': ['0', '60']}})).status_code == 409
-    assigned = ok(await s.a.put(review_url, json={**payload, 'items': {'BONUS': ['0', '120']}}))
+    assigned = ok(await specialist.put(review_url, json=valid_allocation))
     assert assigned['unassigned'] == [] and assigned['statement'] == review['statement']
     assert (await s.a.put(review_url, json={**payload, 'items': {'BONUS': ['120', '0']}})).status_code == 409
+    saved_review, saved_allocation, saved_ledger = await read_review_state()
+    assert saved_review == assigned and saved_ledger == []
+    assert saved_allocation is not None
+    assert saved_allocation.allocations == {'BONUS': ['0.0000', '120.0000']}
+    assert saved_allocation.recorded_by == s.uid and saved_allocation.reason == payload['reason']
+
+    ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+    host = await role_login(s, ['attendance:read', 'payroll:read'], PAY_VISIBLE)
     assert details_by_code(ok(await host.get(f'{PAYROLL}/{s.loan}/details', params=november))) == {
         'BASE': Decimal('285.71'), 'BONUS': Decimal('120')}
 
     assert ok(await s.a.post(f"/api/v1/payroll/tasks/{s.tasks['2026-11']}/lock"))['status'] == 'locked'
+    locked_state = await read_review_state()
+    locked_review, locked_allocation, locked_ledger = locked_state
+    assert locked_review['status'] == 'locked'
+    assert locked_review['statement'] == assigned['statement']
+    assert locked_review['segments'] == assigned['segments']
+    assert locked_allocation == saved_allocation
+    assert len(locked_ledger) == 1
+
+    ok(await patch_role(s.a, s.rid, {'data_scope_type': 'company'}))
+    specialist = await role_login(s, permissions, PAY_VISIBLE)
+    assert ok(await specialist.get(review_url)) == locked_review
+    locked_change = {
+        'expected_token': locked_review['token'], 'reason': '尝试修改已锁定工资的分配',
+        'items': {'BONUS': ['120', '0']},
+    }
+    assert (await specialist.put(review_url, json=locked_change)).status_code == 409
+    assert await read_review_state() == locked_state
+
     first = ok(await s.a.post(f'/api/v1/payroll/details/{detail_id}/payslip'), 201)
     assert ok(await s.a.post(f'/api/v1/payroll/details/{detail_id}/payslip'), 201)['payslip_id'] == first['payslip_id']
     assert (await s.a.post(f'{HR}/{s.loan}/cancel', json={'reason': '已锁后尝试变更'})).status_code == 409
     ok(await s.a.post(f'/api/v1/payroll/details/{detail_id}/adjustments', json={
         'adjust_type': 'supplement', 'amount': '12', 'reason': '原工资锁定后的正常补发登记'}), 201)
     assert (await s.a.post(f'{HR}/{s.loan}/cancel', json={'reason': '调整单生成后尝试变更'})).status_code == 409
+    adjusted_review, adjusted_allocation, adjusted_ledger = await read_review_state()
+    assert adjusted_review['status'] == 'adjusted'
+    assert adjusted_review['statement'] == locked_review['statement']
+    assert adjusted_review['segments'] == locked_review['segments']
+    assert adjusted_allocation == locked_allocation and adjusted_ledger == locked_ledger
+
+    ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
     ok(await patch_user(s.a, s.uid, {'employee_id': s.employee_id}))
     specialist_scope = await role_login(s, ['payroll:read', 'payroll:issue_payslip'], PAY_VISIBLE)
     assert (await specialist_scope.post(f'/api/v1/payroll/details/{detail_id}/payslip')).status_code == 404
