@@ -151,6 +151,8 @@ def assert_normal_import(s, body, response, before, after):
                 [str(employee_id), str(DAY), str(minute), declared['punch_type']]),
             import_batch_id=batch['id'], manually_corrected=False, remark=None,
             makeup_revocation=None, replacement_punch_id=None,
+            occurred_at=None, source_time_raw=None, source_time_policy_id=None,
+            group_timezone_history_id=None, source_utc_offset_minutes=None, local_timezone=None,
             created_at=row['created_at'], updated_at=row['updated_at'])
         assert row['created_at'] is not None and row['updated_at'] is not None
         expected['punch_record'][key] = row
