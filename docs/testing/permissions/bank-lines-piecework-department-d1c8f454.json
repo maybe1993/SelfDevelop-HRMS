@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "BANK_LINES_AND_PIECEWORK_DEPARTMENT_ROLES",
+  "candidate": "webpay-d1c8f454-api-r1",
+  "image": "sha256:8b1212c300738a95e1966646a6cb0e975807ca05c215d16f320859cba4e62c24",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    2,
+    2
+  ],
+  "files": [
+    "test_payroll_bank_exports.py::test_export_only_role_can_download_locked_whole_batch_and_read_history",
+    "test_piecework_prices.py::test_price_departments_requires_price_management_and_amount_visibility"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "d1c8f454d15d098b3c715619ef0cb9b7fe316fb4",
+  "log_sha256": "46a5e5b0b0321831ac9c8a5d013f188cbf6a5f10eba12a0176b4ec8978df7dd7"
+}

@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "ATTACHMENTS_COVERAGE_AND_ATTENDANCE_PERIOD_ROLES",
+  "candidate": "webpay-3d49725a-api-r1",
+  "image": "sha256:c853f4468610b8fce377db3617ac3e67fb7818c10dda9e4f462dc657f86ed024",
+  "modes": [
+    "development",
+    "production"
+  ],
+  "tests_each_mode": [
+    13,
+    13
+  ],
+  "files": [
+    "test_personnel_attachments.py",
+    "test_supplemental_coverage.py",
+    "test_attendance_period_review.py"
+  ],
+  "empty_database_upgrade_0100_to_0103_and_back_then_head": true,
+  "source_files": 1121,
+  "source_fingerprints_checked_before_and_after": true,
+  "temporary_resources_cleaned": true,
+  "not_full_regression": true,
+  "source_revision": "3d49725a5bf90d2b9e6b48a359607fbf4d386a6a",
+  "log_sha256": "fb140d40e241fe3bff8dcbcc99f19bb3d031ea2b494a68dfaa63f079a5b548a0"
+}

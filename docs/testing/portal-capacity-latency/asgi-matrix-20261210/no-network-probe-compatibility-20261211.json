@@ -1,0 +1,57 @@
+{
+  "status": "PASS",
+  "scope": "OFFLINE_PROBE_PREFLIGHT",
+  "results": {
+    "db": {
+      "images": {
+        "a": "sha256:cae29a689b1bf86c05e286329d9e469119e6ab95cf4d32ec7ea82da877d175e8",
+        "b": "sha256:4994149c85346de5fe498c23e55a24783cf92dc366cb4241acca57b00bed74ce"
+      },
+      "checks": {
+        "a_baseline": "PASS",
+        "a_positive": "PASS",
+        "b_baseline": "PASS",
+        "b_positive": "PASS"
+      }
+    },
+    "uvicorn": {
+      "images": {
+        "a": "sha256:cae29a689b1bf86c05e286329d9e469119e6ab95cf4d32ec7ea82da877d175e8",
+        "b": "sha256:4994149c85346de5fe498c23e55a24783cf92dc366cb4241acca57b00bed74ce"
+      },
+      "checks": {
+        "source-and-static": {
+          "a": {
+            "uvicorn": "0.34.0",
+            "httptools": "0.8.0",
+            "python": "3.12.15",
+            "event_loop": "uvloop.Loop",
+            "protocol_sha256": "b6e4010a20faadfe4341ec90c0755ce39af11fda2ea233299178bd286e8d4419",
+            "app_main_sha256": "a02ec98f9e3ba91cf0a6797773eb9f1b6a673ddbd9be9f93a035c8cfc6307602",
+            "compiled_methods": 5,
+            "effective_uid": 999
+          },
+          "b": {
+            "uvicorn": "0.34.0",
+            "httptools": "0.8.0",
+            "python": "3.12.15",
+            "event_loop": "uvloop.Loop",
+            "protocol_sha256": "b6e4010a20faadfe4341ec90c0755ce39af11fda2ea233299178bd286e8d4419",
+            "app_main_sha256": "a02ec98f9e3ba91cf0a6797773eb9f1b6a673ddbd9be9f93a035c8cfc6307602",
+            "compiled_methods": 5,
+            "effective_uid": 999
+          },
+          "nginx": "nginx version: nginx/1.27.5"
+        }
+      }
+    }
+  },
+  "scope_boundary": "无网络，每次使用独立临时容器，仅检查依赖与代码，未创建业务库、未启动应用服务或负载。",
+  "previous_protocol_preflight": {
+    "status": "NEEDS-FIX",
+    "stage": "PROTOCOL_SOURCE_HASH_CHECK",
+    "result": "首轮使用逐行重建的上游文本指纹，在首个镜像内停止。两版实际安装文件一致，与安装包记录一致，代码记号和语法树等同上游文本。第二轮固定实际文件指纹。",
+    "expected_sha256": "a75ebc2175ff2b80df1d7db374e6cf7c41a361489c65f631e06a81753c9afa30",
+    "both_installed_sha256": "b6e4010a20faadfe4341ec90c0755ce39af11fda2ea233299178bd286e8d4419"
+  }
+}
