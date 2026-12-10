@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "scope": "CANDIDATE_FAILURE_GUARDS",
+  "application_revision": "fba37dfeb00b1640d82173c4b51fd5bcc9df3b2e",
+  "source_manifest_sha256": "fbd8f850ef7db012c4156aa3d56833231e22ac4396cd4159a92ed50e6ebb9941",
+  "production_identity_unchanged": true,
+  "formal_release_executed": false,
+  "cases": {
+    "bad-digest": {
+      "status": "PASS",
+      "expected_candidate_status": "FAIL",
+      "failed_stage": "prepare",
+      "release_rejected": true,
+      "no_formal_report": true,
+      "temporary_resources_cleaned": true,
+      "failure_log_sha256": null,
+      "exercise_started_at_utc": "2026-12-10T17:07:56.003280+00:00"
+    },
+    "missing-file": {
+      "status": "PASS",
+      "expected_candidate_status": "FAIL",
+      "failed_stage": "prepare",
+      "release_rejected": true,
+      "no_formal_report": true,
+      "temporary_resources_cleaned": true,
+      "failure_log_sha256": null,
+      "exercise_started_at_utc": "2026-12-10T17:07:56.326515+00:00"
+    },
+    "occupied-tag": {
+      "status": "PASS",
+      "expected_candidate_status": "FAIL",
+      "failed_stage": "preflight",
+      "release_rejected": true,
+      "no_formal_report": true,
+      "temporary_resources_cleaned": true,
+      "failure_log_sha256": null,
+      "exercise_started_at_utc": "2026-12-10T17:07:57.111753+00:00"
+    },
+    "build-failure": {
+      "status": "PASS",
+      "expected_candidate_status": "FAIL",
+      "failed_stage": "build-api",
+      "release_rejected": true,
+      "no_formal_report": true,
+      "temporary_resources_cleaned": true,
+      "failure_log_sha256": "36ea0227efb391bb557730cc6fa12c8d41661392d1241979fa5b60a6c16de54c",
+      "exercise_started_at_utc": "2026-12-10T17:07:58.170030+00:00"
+    },
+    "migration-failure": {
+      "status": "PASS",
+      "expected_candidate_status": "FAIL",
+      "failed_stage": "api-full",
+      "release_rejected": true,
+      "no_formal_report": true,
+      "temporary_resources_cleaned": true,
+      "failure_log_sha256": "8058e3eeb94278203a24266ae328784ffe254c3c3be64d69a8e145487bd4f51c",
+      "exercise_started_at_utc": "2026-12-10T17:08:00.364062+00:00"
+    }
+  },
+  "server_drill_script_sha256": "1205d54fe237f1bab59680a21bcfd47828381dbf25c3ada598ab258542fd559e",
+  "retained_setup_attempts": [
+    {
+      "attempt": 1,
+      "reason": "演练未把清单摘要传入检查进程，只触发了输入缺失的拒绝。"
+    },
+    {
+      "attempt": 2,
+      "reason": "错误摘要拒绝通过，下一项构造缺失文件清单时用错一层键。"
+    }
+  ]
+}
