@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "source_readonly": true,
+  "source_revision": "0091_attendance_period_review",
+  "source_snapshot_time_utc": "2026-12-10T16:47:05.245439+00:00",
+  "backup_bytes": 690005,
+  "backup_seconds": 0.467,
+  "restore_seconds": 4.14,
+  "verify_seconds": 6.569,
+  "tables_checked": 160,
+  "rows_checked": 679,
+  "all_table_fields_and_rows_match": true,
+  "constraints_match": true,
+  "indexes_match": true,
+  "database_properties_match": true,
+  "temporary_resources_cleaned": true,
+  "temporary_ports_published": false,
+  "source_instances_unchanged": true,
+  "business_data_in_public_report": false,
+  "company_recovery_target_accepted": false,
+  "cluster_owners_and_acl_not_verified": true,
+  "original_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020"
+}
