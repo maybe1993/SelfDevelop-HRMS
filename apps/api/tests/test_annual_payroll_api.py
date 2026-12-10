@@ -7,6 +7,7 @@ import pytest_asyncio
 from sqlalchemy import delete,select,text,update
 from app.models.annual_payment import AnnualPaymentPlan,AnnualPayrollRecord
 from app.models.attendance import ShiftSchedule,PunchRecord
+from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.payroll import PayrollDetail,PayrollTask,SalaryItem,PayslipIssue,TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee,User
@@ -63,20 +64,28 @@ async def get_detail(s,tid):
 async def lock(s,tid):return await s.a.post(f'/api/v1/payroll/tasks/{tid}/lock',json={})
 
 
-async def december(s):
+async def prepare_31_day_month(s, period, missing_day=None):
+    start = date.fromisoformat(f'{period}-01')
+    end = start + timedelta(days=30)
     async with s.factory() as db:
         shift=await db.scalar(select(ShiftSchedule.shift_id).where(ShiftSchedule.employee_id==s.eid).limit(1))
         for n in range(31):
-            day=date(2026,12,1)+timedelta(days=n)
+            day = start + timedelta(days=n)
             db.add(ShiftSchedule(employee_id=s.eid,work_date=day,shift_id=shift))
+            if day.day == missing_day:
+                continue
             for side,minute in [('punch_in',540),('punch_out',1080)]:
                 db.add(PunchRecord(employee_id=s.eid,work_date=day,punch_type=side,punch_minute=minute,source_system='csv',
                     external_id=f'annual-{s.eid}-{day}-{side}',content_hash='b'*64))
         source=await db.scalar(select(PayrollTaxInput).where(PayrollTaxInput.employee_id==s.eid,PayrollTaxInput.period=='2026-11'))
-        db.add(PayrollTaxInput(employee_id=s.eid,period='2026-12',version=1,policy_id=source.policy_id,parameters=source.parameters,created_by=s.aid,reason='隔离十二月个税核对'))
+        db.add(PayrollTaxInput(employee_id=s.eid,period=period,version=1,policy_id=source.policy_id,parameters=source.parameters,created_by=s.aid,reason='隔离个税核对'))
         await db.commit()
-    r=await s.a.post('/api/v1/attendance/calculate',json=dict(employee_ids=[s.eid],start_date='2026-12-01',end_date='2026-12-31'))
-    assert r.status_code==200,r.status_code
+    r = await s.a.post('/api/v1/attendance/calculate', json=dict(employee_ids=[s.eid], start_date=str(start), end_date=str(end)))
+    assert r.status_code == 200, r.text
+
+
+async def december(s):
+    await prepare_31_day_month(s, '2026-12')
 
 
 @pytest.mark.asyncio
@@ -109,6 +118,91 @@ async def test_non_payment_month_advances_then_payment_month_reclaims_once(annua
     assert D(own.json()['annual_explanation']['concentrated_amount'])==20000
     assert own.json()['annual_explanation']['carry_total']=='0.00'
     assert (await worker.get(f'/api/v1/payroll/details/{d.id}')).status_code==403
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing_day,gross,carry', [(21, 450, 750), (None, 465, 735)], ids=['confirmed-absence', 'full-attendance'])
+async def test_specialist_locks_prorated_month_with_annual_carry(annual_api, missing_day, gross, carry):
+    s = annual_api
+    specialist = await role_login(s, ['payroll:read', 'payroll:calculate', 'payroll:lock'],
+                                  {'payroll:view_amount': {'payroll': 'visible'}})
+    prior = await trial(s, client=specialist)
+    assert prior.status_code == 200, prior.text
+    prior_id = prior.json()['task_id']
+    prior_lock = await specialist.post(f'/api/v1/payroll/tasks/{prior_id}/lock', json={})
+    assert prior_lock.status_code == 200, prior_lock.text
+    prior_detail = await get_detail(s, prior_id)
+    assert D(prior_detail.annual_payroll_basis['settlement']['carry']) == 600
+
+    profile_path = f'/api/v1/hr/employees/{s.eid}/salary-profile'
+    profiles = await s.a.get(profile_path + 's')
+    assert profiles.status_code == 200, profiles.text
+    changed = await s.a.put(profile_path, json=dict(expected_configuration_token=profiles.json()['configuration_token'],
+                            effective_from='2027-01-01', monthly_salary='465'))
+    assert changed.status_code == 200, changed.text
+    period = '2027-01'
+    # 年度款按年核对，个人缴费垫付按员工跨年结转。
+    await prepare_31_day_month(s, period, missing_day)
+    attendance_lock_id = None
+    try:
+        if missing_day:
+            closing_path = '/api/v1/attendance/settings/period-locks'
+            absent_date = f'{period}-{missing_day:02d}'
+            body = dict(employee_ids=[s.eid], start_date=absent_date, end_date=absent_date)
+            review = await s.a.post(closing_path + '/preview', json=body)
+            assert review.status_code == 200, review.text
+            closed = await s.a.post(closing_path, json=body | dict(name='核定旷工工资衔接',
+                                    reason='核对未打卡工作日', preview_token=review.json()['preview_token']))
+            assert closed.status_code == 201, closed.text
+            attendance_lock_id = closed.json()['id']
+            assert closed.json()['closing_confirmed']
+
+        calculated = await trial(s, period=period, client=specialist)
+        assert calculated.status_code == 200, calculated.text
+        task_id = calculated.json()['task_id']
+        draft = await get_detail(s, task_id)
+        assert draft.gross_pay == gross and draft.si_employee + draft.hf_employee == 600
+        assert draft.tax == draft.net_pay == 0
+        assert draft.salary_rate_basis['day_salary_proration']['mode'] == 'whole'
+        basis = draft.annual_payroll_basis
+        allocation = basis['sources']['allocation']
+        assert D(allocation['applied_total']) == gross and D(allocation['carry_total']) == carry
+        assert D(basis['prior_carry']) == D(basis['incurred_deductions']) == 600
+        if missing_day:
+            proof = draft.absence_payroll_basis
+            assert proof['absent_minutes'] == 480
+            assert D(proof['result']['pre_tax_effect']) == 15
+            assert D(proof['result']['pre_tax_pay']) == -150
+        else:
+            assert draft.absence_payroll_basis is None
+
+        lock_path = f'/api/v1/payroll/tasks/{task_id}/lock'
+        saved = await specialist.post(lock_path, json={})
+        assert saved.status_code == 200, saved.text
+        repeated = await specialist.post(lock_path, json={})
+        assert repeated.status_code == 200 and repeated.json()['idempotent'] is True
+        reader, login = await s.login()
+        assert login.status_code == 200
+        readback = await reader.get(f'/api/v1/payroll/details/{draft.id}')
+        assert readback.status_code == 200 and readback.json()['status'] == 'locked'
+        assert D(str(readback.json()['gross_pay'])) == gross and D(str(readback.json()['net_pay'])) == 0
+        async with s.factory() as db:
+            records = (await db.scalars(select(AnnualPayrollRecord).where(AnnualPayrollRecord.employee_id == s.eid)
+                                        .order_by(AnnualPayrollRecord.period))).all()
+            assert [(r.period, r.carry_balance, r.created_by) for r in records] == [
+                ('2026-11', 600, s.uid), (period, carry, s.uid)]
+            ledger = await db.scalar(select(TaxLedger).where(TaxLedger.employee_id == s.eid, TaxLedger.tax_year == 2027))
+            assert ledger.cumulative_income == gross and ledger.cumulative_special_deduction == 600
+            assert ledger.cumulative_tax_paid == 0
+        assert (await get_detail(s, prior_id)).annual_payroll_basis == prior_detail.annual_payroll_basis
+        locked = await get_detail(s, task_id)
+        assert locked.annual_payroll_basis == basis and locked.absence_payroll_basis == draft.absence_payroll_basis
+    finally:
+        if attendance_lock_id is not None:
+            async with s.factory() as db:
+                await db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id == attendance_lock_id))
+                await db.execute(delete(AttendanceLock).where(AttendanceLock.id == attendance_lock_id))
+                await db.commit()
 
 
 @pytest.mark.asyncio
