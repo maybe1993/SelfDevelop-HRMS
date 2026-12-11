@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, ApiError } from './client'
 
 const path = '/v1/payroll/sick-leave'
 
@@ -33,12 +33,27 @@ type RuleInput = Omit<Rule, 'id' | 'version'> & { expected_version_id: number | 
 type AssessmentInput = Omit<Assessment, 'id' | 'version' | 'employee_id'> & { expected_version_id: number | null }
 const assessments = (employee: number) => `${path}/employees/${employee}/assessments`
 
+function confirmSavedVersion<T extends Version>(result: T | null | undefined,
+    input: { effective_from: string; expected_version_id: number | null }, matches: (row: T) => boolean): T {
+  if (!result || !Number.isSafeInteger(result.id) || result.id <= 0 || result.id === input.expected_version_id
+    || !Number.isSafeInteger(result.version) || result.version < 1
+    || (input.expected_version_id === null ? result.version !== 1 : result.version < 2)
+    || result.effective_from !== input.effective_from || !matches(result)) {
+    throw new ApiError(502, { code: 'INCOMPLETE_RESPONSE', message: '暂时无法确认病假工资资料是否保存。' })
+  }
+  return result
+}
+
 export const sickLeavePayApi = {
   regions: (offset: number) => api.get<Page<Region>>(`${path}/regions?offset=${offset}&limit=100`),
   rules: (region: string, offset: number) =>
     api.get<Page<Rule>>(`${path}/rules?policy_code=${encodeURIComponent(region)}&offset=${offset}&limit=25`),
   assessments: (employee: number, offset: number) =>
     api.get<Page<Assessment>>(`${assessments(employee)}?offset=${offset}&limit=25`),
-  saveRule: (input: RuleInput) => api.post<Rule>(`${path}/rules`, input),
-  saveAssessment: (employee: number, input: AssessmentInput) => api.post<Assessment>(assessments(employee), input),
+  saveRule: async (input: RuleInput) => confirmSavedVersion(await api.post<Rule>(`${path}/rules`, input), input,
+    row => row.policy_code === input.policy_code && row.duration_mode === input.duration_mode
+      && Array.isArray(row.bands) && row.bands.length === input.bands.length),
+  saveAssessment: async (employee: number, input: AssessmentInput) =>
+    confirmSavedVersion(await api.post<Assessment>(assessments(employee), input), input,
+      row => row.employee_id === employee && row.service_months === input.service_months),
 }

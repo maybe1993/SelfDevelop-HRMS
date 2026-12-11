@@ -33,7 +33,7 @@ beforeEach(() => {
     }
     throw new Error('Unexpected path ' + path)
   })
-  vi.spyOn(api, 'post').mockResolvedValue({ id: 100 } as never)
+  vi.spyOn(api, 'post').mockResolvedValue({ ...rule, id: 100, version: 3 } as never)
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
@@ -92,6 +92,25 @@ it('同日核定提交原版本编号，后台发现已有更新版本时保留�
   await dialog.findByText(/同一生效日已有新的病假工资资料/)
   expect(dialog.getByRole('button', { name: '保存核定' })).toBeDisabled()
   expect(dialog.getByLabelText('病假月工资基数（元）')).toHaveValue('3666.25')
+})
+
+it('收到不完整的保存回执时重新读取记录，不报保存成功或再次提交', async () => {
+  vi.mocked(api.post).mockResolvedValueOnce({ id: 100 } as never)
+  render(view({ ...current, data_scope_unrestricted: false }))
+  await pick('选择员工', '合成员工（T11）')
+  await screen.findByText('3000.00')
+  fireEvent.click(screen.getByRole('button', { name: '同日更正核定' }))
+  const dialog = within(await screen.findByRole('dialog', { name: '同日更正员工病假工资核定' }))
+  fireEvent.change(dialog.getByLabelText('核定原因'), { target: { value: '保存后核对回执' } })
+  fireEvent.click(dialog.getByRole('button', { name: '保存核定' }))
+  await dialog.findByText(/暂时无法确认是否保存/)
+  const save = dialog.getByRole('button', { name: '保存核定' })
+  expect(save).toBeDisabled()
+  expect(dialog.getByLabelText('核定原因')).toHaveValue('保存后核对回执')
+  expect(screen.queryByText('已保存病假工资资料，过去的版本仍可查看。')).not.toBeInTheDocument()
+  fireEvent.click(save)
+  expect(api.post).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(vi.mocked(api.get).mock.calls.filter(([path]) => path.includes('/assessments')).length).toBe(2))
 })
 
 it.each([
