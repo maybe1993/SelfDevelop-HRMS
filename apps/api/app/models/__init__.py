@@ -23,6 +23,7 @@ from app.models.payroll import (  # noqa: F401
     PayrollAdjustment,
     PayrollDetail,
     PayrollDetailItem,
+    PayrollMonthStart,
     PayrollTask,
     PayslipIssue,
     SalaryItem,
