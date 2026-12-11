@@ -1,5 +1,7 @@
 """服务器隔离库核对已批准病假从试算、人工核定到工资锁定。"""
 
+import asyncio
+from copy import deepcopy
 from decimal import Decimal
 
 import pytest
@@ -12,6 +14,7 @@ from app.models.insurance import EmployeeInsurance, SiPolicy
 from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, SalaryItem, TaxLedger
 from app.models.sick_leave_pay import SickLeavePayAssessment, SickLeavePayBand, SickLeavePayRule
 from app.models.sick_leave_payroll_review import SickLeavePayrollReview
+from app.services.rule_versions import digest
 from tests.test_insurance_piecework_visibility import role_login
 from tests.test_sick_leave_pay_attendance import DAY, _approval
 from tests.test_payroll_transactions import accounts, payroll_transactions  # noqa: F401
@@ -354,7 +357,8 @@ def test_daily_original_pay_claims_do_not_count_the_same_income_twice():
 
 
 @pytest.mark.asyncio
-async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(sick_payroll):
+@pytest.mark.parametrize('scenario', ['ordered', 'concurrent', 'missing_segments', 'shortened_segments'])
+async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(sick_payroll, scenario):
     sample = sick_payroll
     async with sample.factory.begin() as db:
         db.add(SalaryItem(scheme_id=sample.schemes[1], code='SICKPAY', name='病假工资差额',
@@ -380,9 +384,57 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
     before = await read_statement(sample.a, second_detail_id)
     assert dict(amounts(before))['SICKPAY'] == 15
 
+    second_path = f'{ROOT}/tasks/{sample.tids[1]}/lock'
+    if scenario == 'concurrent':
+        replies = await asyncio.gather(lock(sample), sample.b.post(second_path, json={}))
+        assert sorted(result.status_code for result in replies) == [200, 409]
+        rejected = next(reply for reply in replies if reply.status_code == 409)
+        assert rejected.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
+        winner, loser = ((first_detail_id, second_detail_id) if replies[0].status_code == 200
+                         else (second_detail_id, first_detail_id))
+        assert (await stored_state(sample, winner))['status'] == ('locked', 'locked')
+        remaining = await stored_state(sample, loser)
+        assert remaining['status'] == ('calculated', 'draft')
+        assert remaining['ledger'][0] == 1
+        return
+
     assert (await lock(sample)).status_code == 200
     first_locked = await read_statement(sample.a, first_detail_id)
-    second_path = f'{ROOT}/tasks/{sample.tids[1]}/lock'
+    if scenario in ('missing_segments', 'shortened_segments'):
+        async with sample.factory.begin() as db:
+            detail = await db.get(PayrollDetail, first_detail_id)
+            original_basis = deepcopy(detail.sick_leave_pay_basis)
+            damaged = deepcopy(original_basis)
+            recorded = damaged['calculation']
+            attendance = recorded['attendance']
+            day, = attendance['days']
+            if scenario == 'missing_segments':
+                del day['sick_work_segments']
+            else:
+                day['sick_work_segments'] = [[540, 600]]
+                attendance['digest'] = digest({k: v for k, v in attendance.items() if k != 'digest'})
+                recorded['digest'] = digest({k: v for k, v in recorded.items() if k != 'digest'})
+            detail.sick_leave_pay_basis = damaged
+        try:
+            draft = await stored_state(sample, second_detail_id)
+            blocked = await sample.a.post(second_path, json={})
+            assert blocked.status_code == 409, blocked.text
+            failed_trial = await sample.a.post(f'{ROOT}/calculate', json={'period': '2026-11',
+                'scheme_id': sample.schemes[1], 'employee_ids': [sample.eid]})
+            assert failed_trial.status_code == 409, failed_trial.text
+            assert failed_trial.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
+            assert '已锁定工资的病假记录无法核对' in failed_trial.text
+            independent, login = await sample.login(is_admin=True)
+            assert login.status_code == 200
+            assert await read_statement(independent, second_detail_id) == before
+            assert await stored_state(sample, second_detail_id) == draft
+        finally:
+            async with sample.factory.begin() as db:
+                detail = await db.get(PayrollDetail, first_detail_id)
+                detail.sick_leave_pay_basis = original_basis
+        assert await read_statement(sample.a, first_detail_id) == first_locked
+        return
+
     blocked = await sample.a.post(second_path, json={})
     assert blocked.status_code == 409
     assert blocked.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
@@ -396,3 +448,38 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
     assert dict(amounts(readback.json()))['SICKPAY'] == 0
     assert (await sample.a.post(second_path, json={})).status_code == 200
     assert await read_statement(sample.a, first_detail_id) == first_locked
+
+
+@pytest.mark.asyncio
+async def test_locked_payroll_leaves_only_the_unpaid_part_of_a_day(sick_payroll, monkeypatch):
+    from app.services import sick_leave_payroll_flow as flow
+    from app.services.sick_leave_pay_attendance import SickLeaveAttendance, SickLeaveAttendanceDay
+
+    sample = sick_payroll
+    detail_id = await trial(sample)
+    await save_review(sample.a, detail_id, review_payload(await read_statement(sample.a, detail_id), '10'))
+    await trial(sample)
+    assert (await lock(sample)).status_code == 200
+    before = await stored_state(sample, detail_id)
+
+    # Supply distinct verified coverage for a longer approval and exercise subtraction against a real locked statement.
+    attendance = deepcopy(before['sick_basis']['calculation']['attendance'])
+    day, = attendance['days']
+    day.update(sick_minutes=300, sick_work_segments=[[540, 720], [780, 900]], attendance_ref='new-approval')
+    attendance['digest'] = digest({key: value for key, value in attendance.items() if key != 'digest'})
+    new_source = SickLeaveAttendance((SickLeaveAttendanceDay(DAY, 480, 300, 'new-approval'),), attendance)
+
+    async def renewed_attendance(*args, **kwargs):
+        return new_source
+
+    monkeypatch.setattr(flow, 'load_sick_leave_pay_attendance', renewed_attendance)
+    async with sample.factory() as db:
+        remaining = await flow.load_unsettled_attendance(db, employee_id=sample.eid,
+            start=DAY.replace(day=1), end=DAY.replace(day=30))
+    result, = remaining.days
+    assert (result.sick_minutes, result.scheduled_minutes) == (60, 480)
+    assert result.attendance_ref != 'new-approval'
+    day, = remaining.basis['days']
+    assert day['sick_work_segments'] == [[840, 900]]
+    assert day['earlier_payroll'][0][0] == detail_id
+    assert await stored_state(sample, detail_id) == before

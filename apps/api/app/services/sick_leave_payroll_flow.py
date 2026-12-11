@@ -20,6 +20,48 @@ from app.services.sick_leave_payroll_review import latest_review
 
 REVIEW_REQUIRED = '请在这份工资的明细中核对病假工资，再重新试算后锁定。'
 REVIEW_STALE = '病假工资采用的资料或核定已变化，请重新试算后再锁定。'
+LOCKED_REVIEW_REQUIRED = '有一份已锁定工资的病假记录无法核对，请由薪资专员核对原工资后再试算。'
+
+
+def _locked_attendance_rows(basis, employee_id, scheme_id, period):
+    try:
+        if basis['status'] != 'applied':
+            raise ValueError
+        recorded = basis['calculation']
+        attendance = recorded['attendance']
+        calculation = recorded['calculation']
+        for proof in (recorded, attendance, calculation):
+            if proof['digest'] != digest({key: value for key, value in proof.items() if key != 'digest'}):
+                raise ValueError
+        if (attendance['employee_id'] != employee_id
+                or (calculation['employee_id'], calculation['scheme_id'], calculation['pay_month'])
+                    != (employee_id, scheme_id, period)):
+            raise ValueError
+
+        expected = {line['sick_day']: (line['sick_minutes'], line['refs']['attendance_ref'])
+                    for line in calculation['days']}
+        if not expected or len(expected) != len(calculation['days']):
+            raise ValueError
+        used = {}
+        for day in attendance['days']:
+            segments = day['sick_work_segments']
+            if any(type(first) is not int or type(last) is not int or not 0 <= first < last <= 1440
+                   for first, last in segments):
+                raise ValueError
+            minutes = sum(last - first for first, last in union_intervals(map(tuple, segments)))
+            if minutes != day['sick_minutes'] or minutes != sum(last - first for first, last in segments):
+                raise ValueError
+            if minutes:
+                day_key = day['date']
+                if (not isinstance(day['local_timezone'], str) or not day['local_timezone']
+                        or day_key in used or expected.get(day_key) != (minutes, day['attendance_ref'])):
+                    raise ValueError
+                used[day_key] = day
+        if expected.keys() != used.keys():
+            raise ValueError
+        return used
+    except (KeyError, AttributeError, TypeError, ValueError):
+        raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
 
 
 async def load_unsettled_attendance(db, *, employee_id, start, end, source=None):
@@ -27,20 +69,21 @@ async def load_unsettled_attendance(db, *, employee_id, start, end, source=None)
     attendance = await load_sick_leave_pay_attendance(db, employee_id=employee_id, start=start, end=end, source=source)
     if not attendance.days:
         return attendance
-    locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis)
+    locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis,
+                                     PayrollTask.scheme_id, PayrollTask.period)
               .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
               .where(PayrollDetail.employee_id == employee_id, PayrollTask.status == 'locked',
-                     PayrollDetail.status.in_(('locked', 'adjusted')),
-                     PayrollDetail.sick_leave_pay_basis['status'].as_string() == 'applied')
+                     PayrollDetail.status.in_(('locked', 'adjusted')))
               .order_by(PayrollDetail.id))).all()
     if not locked:
         return attendance
     days_with_pay = {day.sick_day.isoformat() for day in attendance.days}
     by_day = defaultdict(list)
-    for detail_id, basis in locked:
-        for day in basis['calculation']['attendance']['days']:
-            if day['date'] in days_with_pay and day['sick_work_segments']:
-                by_day[day['date']].append((detail_id, day))
+    for detail_id, basis, scheme_id, period in locked:
+        if basis is not None:
+            days = _locked_attendance_rows(basis, employee_id, scheme_id, period)
+            for day_key in days_with_pay & days.keys():
+                by_day[day_key].append((detail_id, days[day_key]))
 
     remaining, proofs, covered = [], [], []
     for original in attendance.basis['days']:
