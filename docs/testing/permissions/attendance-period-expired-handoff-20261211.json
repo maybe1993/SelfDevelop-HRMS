@@ -1,0 +1,40 @@
+{
+  "status": "PASS",
+  "scope": "TARGETED_SYNTHETIC_SERVER_ROLE_CHECK",
+  "revision": "451466fdc415bd627a7fcb85cfec019b63f796d3",
+  "source_manifest_sha256": "3cfc2fd97b96f3e14ed5458927d422595c21d51337c8355d9bb9a61baa7d76a2",
+  "source_file_count": 1135,
+  "api_image": "sha256:67fa85c80debd2db6dfcf5e4fc9ca2e7e76d3d6ada7d1cc2a6b3b8d40065bb89",
+  "image_audit_sha256": "c3cc134670a844267d121a6c48d9772b304ab371644da88e146853d8704865db",
+  "test_file": "apps/api/tests/test_attendance_period_review_expired_role_handoff.py",
+  "server_job": "webpay-451466fd-api-r1",
+  "server_result_sha256": "f8b98c5050796b9a6df29cbc2fff4e18b81134aeff1a2ff6c9ccf0672be9c217",
+  "raw_log_sha256": "d2f80b2e6ceb26a024c9b77a914bbf9bb94ca16708c5c42d95b869a00da87656",
+  "runs": [
+    {
+      "app_env": "development",
+      "passed": 1,
+      "exit_code": 0,
+      "test_seconds": 26.23
+    },
+    {
+      "app_env": "production",
+      "passed": 1,
+      "exit_code": 0,
+      "test_seconds": 26.3
+    }
+  ],
+  "checks": {
+    "normal_roles_used": "两名员工、部门考勤管理员和拥有全公司权限的考勤管理员分别登录，均非超级管理员。",
+    "business_date": "以北京时间当天为起点模拟后续日期，核对截止日、逾期异议和更正版逾期。",
+    "correction": "员工反馈后，部门考勤管理员更正 480 分钟为 240 分钟。员工可回查原版及原反馈。",
+    "rejected_lock": "部门考勤管理员尝试锁定被拒。其他已登录账号查到原历史及原锁定清单，另用新数据库会话确认两人原日报均保持。",
+    "individual_lock": "拥有全公司权限的普通考勤管理员只锁定指定员工。独立登录核对锁定员工、日期和操作人。另一员工重新登录确认原历史，该员工仍在到期待办中。"
+  },
+  "independent_code_review": "GPT-6.2 Astra Medium 已复核测试断言。系统拒绝锁定之后，成功锁定前未重新登录或再查到期待办。",
+  "sources_unchanged": true,
+  "cleanup_verified": true,
+  "full_suite_evidence": "PENDING",
+  "safari_business_actions_evidence": "PENDING",
+  "production_release_gate": false
+}
