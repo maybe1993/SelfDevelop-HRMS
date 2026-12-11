@@ -9,13 +9,16 @@ from sqlalchemy.exc import DBAPIError
 
 from app.models.attendance import PunchRecord, ShiftSchedule
 from app.models.hr import SalaryProfile
-from app.models.payroll import PayrollDetail, TaxLedger
+from app.models.payroll import PayrollDetail, SalaryItem, TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee
 from app.services.payroll_inputs import period_bounds
 from app.services.payroll_month_start import employees_with_started_next_payroll_month
 from app.services.payroll_reopen_tax import check_payroll_reopen_tax
 from app.services.payroll_tax_settlement import BALANCES
+from tests.test_absence_payroll_api import basis, expanded, final_lock, good, locks, sample, wage_closed
+from tests.test_absence_payroll_api import configure as configure_absence
+from tests.test_annual_payroll_api import annual_api
 from tests.test_payroll_transactions import accounts, payroll_transactions
 
 
@@ -74,7 +77,10 @@ async def test_matches_decimal_values_and_distinguishes_no_ledger_from_zero_ledg
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('damage', ['missing_before', 'missing_balance', 'wrong_employee', 'wrong_month_tax', 'ledger_version', 'ledger_input'])
+@pytest.mark.parametrize('damage', [
+    'missing_before', 'missing_balance', 'wrong_employee', 'wrong_month_tax',
+    'wrong_input_version', 'wrong_policy_digest', 'ledger_version', 'ledger_input',
+])
 async def test_incomplete_or_inconsistent_tax_evidence_requires_manual_review(payroll_transactions, damage):
     s = payroll_transactions
     detail = await _lock(s, s.tids[0])
@@ -89,6 +95,10 @@ async def test_incomplete_or_inconsistent_tax_evidence_requires_manual_review(pa
             snapshot['employee_id'] += 1
         elif damage == 'wrong_month_tax':
             snapshot['month_tax'] = '0'
+        elif damage == 'wrong_input_version':
+            snapshot['input_version'] += 1
+        elif damage == 'wrong_policy_digest':
+            snapshot['policy_digest'] = '0' * 64
         else:
             ledger = (await db.execute(select(TaxLedger).where(TaxLedger.employee_id == s.eid))).scalar_one()
             if damage == 'ledger_version':
@@ -96,6 +106,114 @@ async def test_incomplete_or_inconsistent_tax_evidence_requires_manual_review(pa
             else:
                 ledger.tax_basis = {**ledger.tax_basis, 'input_id': ledger.tax_basis['input_id'] + 1}
         row.tax_snapshot = snapshot
+        await db.commit()
+    assert (await _check(s, detail.id)).status == 'manual_review'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('field', BALANCES)
+async def test_matching_edited_snapshot_and_ledger_must_still_match_sealed_wages(payroll_transactions, field):
+    s = payroll_transactions
+    detail = await _lock(s, s.tids[0])
+    assert (await _check(s, detail.id)).status == 'direct'
+    async with s.factory() as db:
+        row = await db.get(PayrollDetail, detail.id)
+        ledger = (await db.execute(select(TaxLedger).where(TaxLedger.employee_id == s.eid))).scalar_one()
+        snapshot = deepcopy(row.tax_snapshot)
+        edited = Decimal(snapshot['after'][field]) + Decimal('1')
+        snapshot['after'][field] = str(edited)
+        row.tax_snapshot = snapshot
+        setattr(ledger, field, edited)
+        ledger_id = ledger.id
+        await db.commit()
+
+    assert (await _check(s, detail.id)).status == 'manual_review'
+    async with s.factory() as db:
+        row = await db.get(PayrollDetail, detail.id)
+        ledger = await db.get(TaxLedger, ledger_id)
+        assert row.status == 'locked' and Decimal(row.tax_snapshot['after'][field]) == getattr(ledger, field) == edited
+
+
+async def _post_tax_version(s, policy_id, parameters, reason):
+    saved = await s.a.post('/api/v1/payroll/tax/inputs', json=dict(
+        employee_id=s.eid, period='2026-11', policy_id=policy_id, parameters=parameters, reason=reason,
+    ))
+    assert saved.status_code == 201, saved.text
+    return saved.json()['id']
+
+
+@pytest.mark.asyncio
+async def test_tax_check_uses_original_input_version_with_nonzero_deductions(payroll_transactions):
+    s = payroll_transactions
+    async with s.factory() as db:
+        seeded_input = (await db.execute(select(PayrollTaxInput).where(PayrollTaxInput.employee_id == s.eid))).scalar_one()
+        original_parameters = deepcopy(seeded_input.parameters)
+        policy_id = seeded_input.policy_id
+        db.add(SalaryItem(
+            scheme_id=s.schemes[0], code='FREE', name='隔离免税收入', formula='2000',
+            item_type='income', taxable=False,
+        ))
+        await db.commit()
+    original_parameters['special_additional']['children_education'] = '500'
+    original_parameters['other_deduction'] = '70'
+    original_id = await _post_tax_version(s, policy_id, original_parameters, '核对隔离员工本期计税')
+    calculated = await s.retrial(0)
+    assert calculated.status_code == 200, calculated.text
+    detail = await _lock(s, s.tids[0])
+    assert detail.tax_snapshot['input_id'] == original_id and detail.tax_snapshot['input_version'] == 2
+
+    updated_parameters = deepcopy(original_parameters)
+    updated_parameters['special_additional']['children_education'] = '800'
+    assert await _post_tax_version(s, policy_id, updated_parameters, '另行登记更新后的个税资料') != original_id
+
+    result = await _check(s, detail.id)
+    assert result.status == 'direct'
+    assert result.current_ledger.values == {
+        'cumulative_income': Decimal('102000'),
+        'cumulative_tax_free': Decimal('2000'),
+        'cumulative_special_deduction': Decimal('600'),
+        'cumulative_special_additional': Decimal('500'),
+        'cumulative_other_deduction': Decimal('70'),
+        'cumulative_tax_paid': Decimal('6863'),
+    }
+    async with s.factory() as db:
+        archived_input = await db.get(PayrollTaxInput, original_id)
+        changed = deepcopy(original_parameters)
+        changed['other_deduction'] = '71'
+        archived_input.parameters = changed
+        await db.commit()
+    assert (await _check(s, detail.id)).status == 'manual_review'
+
+
+@pytest.mark.asyncio
+async def test_sealed_absence_tax_uses_deduction_once(wage_closed):
+    s = wage_closed
+    await configure_absence(s, 'deduction')
+    task_id = good(await s.calc())['task_id']
+    good(await s.client.post(f'/api/v1/payroll/tasks/{task_id}/lock'))
+    row = await s.db.scalar(select(PayrollDetail).where(PayrollDetail.task_id == task_id).execution_options(
+        populate_existing=True,
+    ))
+    assert Decimal(row.tax_snapshot['absence_wage_adjustment']['amount']) == Decimal('1000')
+    checked = await check_payroll_reopen_tax(s.db, row.id)
+    assert checked.status == 'direct'
+    assert checked.current_ledger.values['cumulative_income'] == Decimal('20750')
+    assert checked.current_ledger.values['cumulative_tax_paid'] == Decimal('472.50')
+
+
+@pytest.mark.asyncio
+async def test_original_annual_tax_adjustment_must_keep_valid_sealed_basis(annual_api):
+    s = annual_api
+    calculated = await s.retrial(0)
+    assert calculated.status_code == 200, calculated.text
+    detail = await _lock(s, calculated.json()['task_id'])
+    assert Decimal(detail.tax_snapshot['annual_wage_adjustment']['amount']) == 0
+    assert (await _check(s, detail.id)).status == 'direct'
+    async with s.factory() as db:
+        row = await db.get(PayrollDetail, detail.id)
+        corrupted = deepcopy(row.annual_payroll_basis)
+        corrupted['digest'] = '0' * 64
+        row.annual_payroll_basis = corrupted
         await db.commit()
     assert (await _check(s, detail.id)).status == 'manual_review'
 
@@ -200,5 +318,17 @@ async def test_gap_followed_by_same_year_locked_payroll_requires_replay_and_othe
         snapshot = deepcopy(row.tax_snapshot)
         snapshot['ledger_before']['id'] += 1
         row.tax_snapshot = snapshot
+        await db.commit()
+    assert (await _check(s, january.id)).status == 'manual_review'
+
+    async with s.factory() as db:
+        original = await db.get(PayrollDetail, january.id)
+        original.tax_snapshot = january.tax_snapshot
+        successor = await db.get(PayrollDetail, march.id)
+        ledger = await db.get(TaxLedger, result.current_ledger.id)
+        snapshot = deepcopy(successor.tax_snapshot)
+        ledger.cumulative_income += Decimal('1')
+        snapshot['after']['cumulative_income'] = str(ledger.cumulative_income)
+        successor.tax_snapshot = snapshot
         await db.commit()
     assert (await _check(s, january.id)).status == 'manual_review'
