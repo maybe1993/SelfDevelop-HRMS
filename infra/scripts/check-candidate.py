@@ -1,5 +1,6 @@
 """服务器候选的一次性完整检查；不启动或切换正式服务。"""
 import argparse
+from contextlib import nullcontext
 import datetime
 import fcntl
 import hashlib
@@ -11,6 +12,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 from uuid import uuid4
 
 
@@ -120,7 +122,8 @@ class CandidateCheck:
     def __init__(self, source, state, tag):
         self.source, self.state, self.tag = source.resolve(), state.resolve(), tag
         self.work = self.state / 'candidate-attempt'
-        self.child = None
+        self.interrupt_signal = None
+        self.cleanup_deadline = None
         self.containers = []
         self.networks = []
         self.stage = 'prepare'
@@ -134,18 +137,56 @@ class CandidateCheck:
     def now():
         return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
+    def interrupted(self, signum, frame):
+        # 处理器可能在 Popen 内部持锁时执行，只登记信号。
+        self.interrupt_signal = signum
+
+    def check_interruption(self):
+        if self.cleanup_deadline is not None:
+            require(time.monotonic() < self.cleanup_deadline, '临时资源清理超时')
+        elif self.interrupt_signal is not None:
+            raise CheckError('检查已中断，不能作为通过结果')
+
+    def stop_child(self, child):
+        if child.returncode is not None:
+            return
+        try:
+            os.killpg(child.pid, signal.SIGTERM)
+            deadline = time.monotonic() + 30
+            # 暂不回收组长，直到向同组残留进程发出最后的停止信号。
+            while not os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT):
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.1)
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired as exc:
+            self.record['unreaped_child_pid'] = child.pid
+            raise CheckError('子进程未在期限内退出，请核对受控日志') from exc
+
     def run(self, command, *, output=None, env=None, check=True):
+        self.check_interruption()
         log = self.work / (self.stage + '.log')
         with log.open('ab') as stream:
-            self.child = subprocess.Popen(command, cwd=self.source, env=env or self.env,
-                stdout=subprocess.PIPE if output else stream, stderr=stream, start_new_session=True)
-            try:
-                value, _ = self.child.communicate()
-                code = self.child.returncode
-            finally:
-                self.child = None
-        if output:
-            output.write_bytes(value or b'')
+            # 输出直接写文件，避免退出后仍持有管道的后代拖住本次检查。
+            with (output.open('wb') if output else nullcontext(stream)) as stdout:
+                child = subprocess.Popen(command, cwd=self.source, env=env or self.env,
+                    stdout=stdout, stderr=stream, start_new_session=True)
+                try:
+                    while True:
+                        self.check_interruption()
+                        try:
+                            code = child.wait(timeout=1)
+                            break
+                        except subprocess.TimeoutExpired:
+                            continue
+                except BaseException:
+                    self.stop_child(child)
+                    raise
+        self.check_interruption()
         if check:
             require(code == 0, '检查步骤失败：' + self.stage + '；请查看受控日志')
         return code
@@ -227,7 +268,7 @@ class CandidateCheck:
                     bad.append(name)
         require(not bad, '临时资源尚未清理，不能记为检查通过')
         self.run(['docker', 'info', '--format', '{{.ServerVersion}}'])
-        self.record['temporary_resources_cleaned'] = True
+        self.record['temporary_resources_cleaned'] = 'unreaped_child_pid' not in self.record
 
     def execute(self):
         require(platform.system() == 'Linux', '此入口仅在Linux服务器执行，本地不运行')
@@ -243,9 +284,16 @@ class CandidateCheck:
         os.chmod(self.state / 'candidate-run.json', 0o600)
         self.work.mkdir(mode=0o700)
         try:
+            self.check_interruption()
             self._execute()
+            self.check_interruption()
         except BaseException:
             self.record.update(status='FAIL', failed_stage=self.stage, finished_at_utc=self.now())
+            if self.interrupt_signal is not None:
+                self.record['interrupt_signal'] = self.interrupt_signal
+            self.record['temporary_resources_cleaned'] = False
+            write_json(self.state / 'candidate-run.json', self.record)
+            self.cleanup_deadline = time.monotonic() + 60
             try:
                 self.cleanup()
             except Exception:
@@ -359,6 +407,7 @@ class CandidateCheck:
         for report in REPORTS:
             write_json(self.state / report, json.loads((self.work / report).read_text()))
         self.record['report_sha256'] = {name: digest(self.state / name) for name in REPORTS}
+        self.check_interruption()
         self.record.update(status='PASS', finished_at_utc=self.now())
         write_json(self.state / 'candidate-run.json', self.record)
         verify_release(self.state, api, web)
@@ -391,18 +440,8 @@ def main():
             raise CheckError('另一候选检查正在运行，请等它结束') from None
         runner = CandidateCheck(args.source, args.state, args.tag)
 
-        def interrupted(signum, frame):
-            if runner.child is not None:
-                os.killpg(runner.child.pid, signal.SIGTERM)
-                try:
-                    runner.child.wait(timeout=30)
-                except subprocess.TimeoutExpired:
-                    os.killpg(runner.child.pid, signal.SIGKILL)
-                    runner.child.wait()
-            raise CheckError('检查已中断，不能作为通过结果')
-
-        signal.signal(signal.SIGINT, interrupted)
-        signal.signal(signal.SIGTERM, interrupted)
+        signal.signal(signal.SIGINT, runner.interrupted)
+        signal.signal(signal.SIGTERM, runner.interrupted)
         runner.execute()
 
 

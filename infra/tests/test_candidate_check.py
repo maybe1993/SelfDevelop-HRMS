@@ -1,7 +1,10 @@
 """候选检查的失败保护；仅供服务器运行，无Docker或应用依赖。"""
 import importlib.util
 import json
+import os
 from pathlib import Path
+import signal
+import sys
 
 import pytest
 
@@ -145,3 +148,59 @@ def test_failed_publish_preserves_evidence_and_removes_usable_reports(source_cas
     assert (state / 'candidate-attempt/partial-api-tests.json').is_file()
     with pytest.raises(candidate.CheckError, match='已有记录'):
         runner.execute()
+
+
+def test_interrupt_before_first_command_fails_closed(source_case, monkeypatch):
+    root, state, _, _ = source_case
+    runner = candidate.CandidateCheck(root, state, 'early-interrupt')
+    monkeypatch.setattr(runner, '_execute', lambda: pytest.fail('中断后不应启动检查命令'))
+    monkeypatch.setattr(runner, 'cleanup', lambda: None)
+    runner.interrupted(signal.SIGTERM, None)
+    with pytest.raises(candidate.CheckError, match='已中断'):
+        runner.execute()
+    record = json.loads((state / 'candidate-run.json').read_text())
+    assert record['status'] == 'FAIL' and record['failed_stage'] == 'prepare'
+    with pytest.raises(candidate.CheckError, match='完整收尾'):
+        candidate.verify_release(state, 'api', 'web')
+
+
+def test_interrupt_during_wait_reaps_child_and_handles_second_signal(source_case, monkeypatch):
+    root, state, _, _ = source_case
+    runner = candidate.CandidateCheck(root, state, 'interrupt-during-wait')
+    pid_file = state / 'child.pid'
+    program = '''
+import os, signal, sys
+from pathlib import Path
+
+def terminate(signum, frame):
+    os.kill(os.getppid(), signal.SIGINT)
+    sys.exit(0)
+
+signal.signal(signal.SIGTERM, terminate)
+Path(sys.argv[1]).write_text(str(os.getpid()))
+os.kill(os.getppid(), signal.SIGTERM)
+while True:
+    signal.pause()
+'''
+    monkeypatch.setattr(runner, '_execute', lambda: runner.run([sys.executable, '-c', program, str(pid_file)]))
+
+    def cleanup():
+        assert json.loads((state / 'candidate-run.json').read_text())['status'] == 'FAIL'
+        runner.run([sys.executable, '-c', 'pass'])
+        runner.record['temporary_resources_cleaned'] = True
+
+    monkeypatch.setattr(runner, 'cleanup', cleanup)
+    previous = {sig: signal.signal(sig, runner.interrupted) for sig in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        with pytest.raises(candidate.CheckError, match='已中断'):
+            runner.execute()
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    with pytest.raises(ChildProcessError):
+        os.waitpid(int(pid_file.read_text()), os.WNOHANG)
+    record = json.loads((state / 'candidate-run.json').read_text())
+    assert record['status'] == 'FAIL' and record['temporary_resources_cleaned'] is True
+    assert runner.interrupt_signal == signal.SIGINT
+    with pytest.raises(candidate.CheckError, match='完整收尾'):
+        candidate.verify_release(state, 'api', 'web')
