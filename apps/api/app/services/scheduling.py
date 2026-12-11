@@ -104,7 +104,8 @@ def summary_by_day(results: list) -> dict:
     restday_ot = sum(r.restday_ot_minutes for r in results)
     holiday_ot = sum(r.holiday_ot_minutes for r in results)
     absent_days = sum(1 for r in results if r.absent)
-    late_days = sum(1 for r in results if r.late_minutes > 0)
+    late_days = sum(1 for r in results if 'late' in r.exception_flags
+                    or (r.actual_late_minutes is None and r.late_minutes > 0))
     missing_days = sum(1 for r in results if r.missing_punch)
     actual_total = sum(r.actual_minutes for r in results)
     standard_total = sum(r.standard_minutes for r in results)

@@ -150,6 +150,8 @@ class DailyAttendance(Base, TimestampMixin):
 
     late_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     early_leave_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    actual_late_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    actual_early_leave_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     is_absent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_missing_punch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

@@ -196,6 +196,7 @@ def apply_normal_time(result, *, work_date, shift, rows, context, verified_leave
     if not eligible or not shift.punch_required:
         result.missing_punch = False
         result.late_minutes = result.early_minutes = 0
+        result.actual_late_minutes = result.actual_early_leave_minutes = None
         result.exception_flags = [flag for flag in result.exception_flags if flag not in ('missing_punch', 'late', 'early')]
     result.normal_time_basis = dict(policy=POLICY, local_timezone=context.local_timezone,
         attendance_source='paired_punches' if shift.punch_required else 'schedule',

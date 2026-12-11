@@ -12,11 +12,12 @@ from app.services.rule_versions import digest
 POLICY = 'attendance-lock-closing-review-v3'
 
 
-def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective_shift=None, time_context=None, time_leave=None):
+def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective_shift=None,
+                      time_context=None, time_leave=None, person_rule=None):
     """复算现有普通日报字段，用于识别人工调整，不把调整当成可覆盖的旧结果。"""
     from app.services.attendance_calc import summarize_day
     from dataclasses import replace
-    from app.services.attendance_rules import PunchRule
+    from app.services.attendance_rules import punch_rule_for_shift
     from app.services.shift_definition import shift_from_row
     from app.services.leave_work_minutes import LeaveInterval, leave_minutes_for_shift, leave_intervals_on_axis
     from app.services.punch_selection import regular_selection
@@ -29,8 +30,7 @@ def expected_original(day, raw_shift, cards, leaves, day_type=None, *, effective
     leave_minutes = leave_minutes_for_shift(day, shift, intervals)
     selected, bounds, _ = regular_selection(cards, day, shift, intervals, leave_minutes)
     value = summarize_day(work_date=day, rows=selected, shift=shift,
-        rule=PunchRule(late_tolerance=raw_shift.late_tolerance_minutes,
-                       early_tolerance=raw_shift.early_tolerance_minutes),
+        rule=punch_rule_for_shift(raw_shift, person_rule),
         is_holiday=day_type == 'holiday', leave_minutes=leave_minutes, expected_bounds=bounds,
         leave_intervals=leave_intervals_on_axis(day, intervals), time_context=time_context, time_leave=time_leave)
     if cards and not selected:
@@ -43,7 +43,8 @@ def _dates(start, end):
 
 
 def _raw(row):
-    values = {c.name:getattr(row,c.name) for c in row.__table__.columns}
+    from app.services.attendance_closing_execution import DISPLAY_ONLY_FIELDS
+    values = {c.name:getattr(row,c.name) for c in row.__table__.columns if c.name not in DISPLAY_ONLY_FIELDS}
     if values.get('normal_time_basis') is None:
         values.pop('normal_time_basis', None)
     return json.loads(json.dumps(values, default=str))
@@ -144,6 +145,8 @@ async def prepare(db, employee_ids, start, end):
             basis_days.append(dict(employee_id=eid,date=str(day),original=_raw(row) if row is not None else None,
                 input_signature=inputs.get((eid,day)),source=source,
                 tolerances=entry.get('tolerances') if entry else None,projected_result=value))
+            if entry and 'alert_tolerances' in entry:
+                basis_days[-1]['alert_tolerances'] = entry['alert_tolerances']
     complete = all(not r['issues'] for r in details)
     from app.services.attendance_closing_execution import employee_context
     basis = dict(policy=POLICY,employee_ids=ids,start_date=str(start),end_date=str(end),

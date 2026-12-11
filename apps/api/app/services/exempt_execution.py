@@ -112,6 +112,10 @@ async def action(db,*,version_id,checksum,expected_event_id,action,reason,actor)
 async def context(db,employee_ids,start,end):
     from app.services.exempt_full_preview import preview
     rows,events,latest=await load(db);result={};targets=set(employee_ids)
+    from app.services.attendance_punch_tolerance import load_active_tolerances
+    punch_tolerances = (await load_active_tolerances(db, targets, start, end)
+                        if any(row.start_date <= end and row.end_date >= start
+                               and targets.intersection(row.employee_ids) for row in rows) else {})
     for row,event in current(rows,latest):
         if row.end_date<start or row.start_date>end or not targets.intersection(row.employee_ids):continue
         keys=[(eid,row.start_date+timedelta(days=i)) for eid in targets.intersection(row.employee_ids) for i in range((row.end_date-row.start_date).days+1) if start<=row.start_date+timedelta(days=i)<=end]
@@ -130,6 +134,9 @@ async def context(db,employee_ids,start,end):
                 d=values[key]
                 if d['issues']:result[key]={'error':'；'.join(d['issues']),'token':digest([token,d['issues']])};continue
                 result[key]=dict(token=token,coverage=d,policy=review.attendance_policy,tolerances=tolerances[key],basis=dict(policy=POLICY,execution_version_id=row.id,execution_name=row.name,execution_digest=row.digest,event_id=event.id,rule_version_id=review.id,rule_digest=review.digest,day_version_id=plan.id,day_digest=plan.digest,day_event_id=row.day_event_id,input_digest=token,parameters=review.attendance_policy,coverage=d,message=NOTICE))
+                person_rule = punch_tolerances.get(key)
+                if person_rule:
+                    result[key]['alert_tolerances'] = [person_rule.late_tolerance, person_rule.early_tolerance]
         except (ValueError,TypeError,KeyError,AttributeError) as exc:
             for key in keys:result[key]={'error':str(exc),'token':digest([POLICY,row.id,row.digest,event.id,str(exc)])}
     return result

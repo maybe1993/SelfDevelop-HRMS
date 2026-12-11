@@ -64,9 +64,13 @@ async def active_keys(db, ids, start, end):
     return current
 
 
-async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False, with_trip=False, with_exempt=False, with_public=False):
+async def signatures(db, ids, start, end, *, with_assignments=False, with_outing=False,
+                     with_trip=False, with_exempt=False, with_public=False, punch_tolerances=None):
     from app.services.shift_definition import VERSION
     ids=sorted(set(ids))
+    if punch_tolerances is None:
+        from app.services.attendance_punch_tolerance import load_active_tolerances
+        punch_tolerances = await load_active_tolerances(db, ids, start, end)
     schedules=(await db.execute(select(ShiftSchedule).where(
         ShiftSchedule.employee_id.in_(ids),ShiftSchedule.work_date>=start,ShiftSchedule.work_date<=end
     ).execution_options(populate_existing=True))).scalars().all()
@@ -123,6 +127,10 @@ async def signatures(db, ids, start, end, *, with_assignments=False, with_outing
         for eid in ids:
             key=(eid,day);sid=schedule_map.get(key)
             parts=[VERSION,sid,shift_map.get(sid),holidays.get(day),sorted(punch_map.get(key,[]))]
+            tolerance = punch_tolerances.get(key)
+            if tolerance is not None:
+                parts.append(['person-punch-tolerance-v1', tolerance.id,
+                              tolerance.late_tolerance, tolerance.early_tolerance])
             if key in time_punches:
                 parts.append(['actual-punch-times-v1', sorted(time_punches[key], key=lambda token: token[1])])
             if key in time_histories:

@@ -1,5 +1,5 @@
 import { App } from 'antd'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
 import { beforeEach, afterEach, it, expect, vi } from 'vitest'
 import PortalPage from '../pages/PortalPage'
 import { api } from '../api/client'
@@ -46,4 +46,33 @@ it('锁定核定只显示已确认的420分钟旷工，保留1小时出勤和缺
 it('锁定依据待核对时显示考勤待更新，不显示核定完成标记',async()=>{
  day.needs_recalculation=true;day.attendance_result={processing_kind:'closing',standard_minutes:480,actual_minutes:60,late_minutes:0,early_leave_minutes:0,is_absent:true,is_missing_punch:true,exceptions:'missing_punch,absent',leave_minutes:0,absent_minutes:420}
  await openAttendance();expect(await screen.findByText('考勤待更新')).toBeInTheDocument();expect(screen.queryByText('锁定时核定旷工420分钟')).not.toBeInTheDocument()
+})
+
+it.each([
+  { actual: 8, abnormal: true },
+  { actual: 5, abnormal: false },
+])('员工日报显示实际迟到 $actual 分钟，异常由顶层标记决定', async ({ actual, abnormal }) => {
+  Object.assign(day, {
+    actual_late_minutes: actual,
+    actual_early_leave_minutes: 5,
+    late_abnormal: abnormal,
+    early_leave_abnormal: false,
+    attendance_result: {
+      processing_kind: 'public', standard_minutes: 480, actual_minutes: 300,
+      late_minutes: 3, early_leave_minutes: 3, is_absent: false, is_missing_punch: false,
+      exceptions: 'late,early', leave_minutes: 0,
+    },
+  })
+  await openAttendance()
+  const actualText = await screen.findByText(`迟到 ${actual} 分钟、早退 5 分钟`)
+  const row = within(actualText.closest('tr')!)
+  if (abnormal) {
+    expect(row.getByText('迟到')).toBeInTheDocument()
+    expect(row.queryByText('正常')).not.toBeInTheDocument()
+  } else {
+    expect(row.getByText('正常')).toBeInTheDocument()
+    expect(row.queryByText('迟到')).not.toBeInTheDocument()
+  }
+  expect(row.queryByText('早退')).not.toBeInTheDocument()
+  expect(row.queryByText('迟到3分')).not.toBeInTheDocument()
 })

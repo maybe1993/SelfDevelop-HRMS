@@ -110,6 +110,8 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
         if source is not None:public.append(source)
     from app.services.exempt_execution import context as exempt_context
     exemptions=await exempt_context(db,ids,start,end)
+    from app.services.attendance_punch_tolerance import load_active_tolerances
+    punch_tolerances = await load_active_tolerances(db, ids, start, end)
     values={}
     for eid in ids:
         for offset in range((end-start).days+1):
@@ -148,6 +150,9 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
                 calculated=evaluate(employee_id=eid,day=day,shift=shift,cards=cards_by_day.get(key,[]),sources=sources,
                     punch_required=required,exempt_leave=exempt,deducted_leave=deduct,punch_exempt=punch_exempt,approved_leave=approved_leave)
                 values[key]=dict(day=calculated,tolerances=[raw.late_tolerance_minutes,raw.early_tolerance_minutes])
+                person_rule = punch_tolerances.get(key)
+                if person_rule:
+                    values[key]['alert_tolerances'] = [person_rule.late_tolerance, person_rule.early_tolerance]
                 if closing_review:
                     from app.services.attendance_closing_review import expected_original
                     time_context = time_leave = None
@@ -159,7 +164,8 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
                         time_context = context_for_day(histories[key], raw_cards.get(key, []), day)
                         time_leave = for_day(time_leaves, eid, day, shift, time_context.local_timezone)
                     checked = expected_original(day, raw, cards_by_day.get(key, []), valid_leaves,
-                        day_types.get(day), effective_shift=shift, time_context=time_context, time_leave=time_leave)
+                        day_types.get(day), effective_shift=shift, time_context=time_context,
+                        time_leave=time_leave, person_rule=person_rule)
                     values[key]['closing_original'] = checked
                     if time_context is not None:
                         calculated['elapsed_attendance'] = checked

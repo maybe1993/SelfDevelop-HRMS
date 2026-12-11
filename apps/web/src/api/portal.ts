@@ -1,3 +1,4 @@
+import type { DailyPunctuality } from '../utils/attendance'
 import type { StepFieldAccess } from '../utils/approval-step-fields'
 import type { LeaveProof } from './leave-proofs'
 import type { CoveragePart, CoverageLine } from './insurance'
@@ -32,9 +33,10 @@ export interface MyAttendanceSummary {
     missing_punch_days: number
     late_minutes: number
     early_leave_minutes: number
+    actual_late_minutes?: number | null
     ot_hours: number
   }
-  days: {
+  days: (DailyPunctuality & {
     attendance_result?: import('../utils/attendance').ExemptAttendanceResult | null
     raw_attendance?: import('../utils/attendance').ExemptAttendanceResult
     needs_recalculation?: boolean
@@ -52,7 +54,7 @@ export interface MyAttendanceSummary {
     is_absent: boolean
     is_missing_punch: boolean
     exceptions: string | null
-  }[]
+  })[]
 }
 
 export interface MyRequest {

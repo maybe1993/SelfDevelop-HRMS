@@ -95,6 +95,18 @@ const publicDetail = (record: Partial<RecordDetail['record']> = {}): RecordDetai
  punch_selection_basis:[{side:'punch_out',expected_minute:1080,selected_minute:1080,source:'csv',record_id:1}],
  ...record,
 },punches:[],leaves:[],specials:[] })
+it('日报详情分开显示实际迟到分钟和公出处理后的异常', async () => {
+ const detail = publicDetail({ actual_late_minutes: 5, late_abnormal: false })
+ detail.record.attendance_result!.late_minutes = 3
+ detail.record.attendance_result!.exceptions = 'late,missing_punch'
+ vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(detail)
+ open()
+ await screen.findByTestId('page-data')
+ fireEvent.click(screen.getByText('详情'))
+ expect(await screen.findByText('迟到 5 分钟')).toBeInTheDocument()
+ expect(screen.getByText('缺卡')).toBeInTheDocument()
+ expect(screen.queryByText(/迟到3/)).not.toBeInTheDocument()
+})
 it('加班详情分别显示审批和打卡时段，并列出最后采用的加班分钟',async()=>{
  vi.spyOn(schedulingApi,'recordDetail').mockResolvedValue(publicDetail({
   workday_ot_minutes:60,

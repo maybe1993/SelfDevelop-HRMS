@@ -52,6 +52,47 @@ export function parseExceptions(raw: string | null | undefined): ExceptionTag[] 
     .map((k) => EXCEPTION_LABELS[k] ?? { text: k, color: 'default' })
 }
 
+export interface DailyPunctuality {
+  actual_late_minutes?: number | null
+  actual_early_leave_minutes?: number | null
+  late_abnormal?: boolean
+  early_leave_abnormal?: boolean
+}
+
+interface DailyPunctualityStatus extends DailyPunctuality {
+  late_minutes?: number | null
+  early_leave_minutes?: number | null
+}
+
+export function punctualityAbnormalities(row: DailyPunctualityStatus) {
+  return {
+    late: row.late_abnormal ?? ((row.late_minutes ?? 0) > 0),
+    early: row.early_leave_abnormal ?? ((row.early_leave_minutes ?? 0) > 0),
+  }
+}
+
+/** 实际分钟独立显示，宽限内的时长也可查阅。 */
+export function actualPunctualityText(row: DailyPunctuality): string {
+  const parts = []
+  if (row.actual_late_minutes != null && row.actual_late_minutes > 0) {
+    parts.push(`迟到 ${row.actual_late_minutes} 分钟`)
+  }
+  if (row.actual_early_leave_minutes != null && row.actual_early_leave_minutes > 0) {
+    parts.push(`早退 ${row.actual_early_leave_minutes} 分钟`)
+  }
+  return parts.join('、') || '—'
+}
+
+/** 新版状态覆盖旧异常标签，仍保留缺卡、旷工等其他异常。 */
+export function dailyExceptionTags(row: DailyPunctuality & { exceptions: string | null }): ExceptionTag[] {
+  const keys = (row.exceptions ?? '').split(',').map(key => key.trim()).filter(key =>
+    (key !== 'late' || row.late_abnormal === undefined) &&
+    ((key !== 'early' && key !== 'early_leave') || row.early_leave_abnormal === undefined))
+  if (row.late_abnormal) keys.push('late')
+  if (row.early_leave_abnormal) keys.push('early')
+  return parseExceptions([...new Set(keys)].join(','))
+}
+
 export interface MonthCell {
   date: string
   day: number
@@ -107,7 +148,7 @@ export interface MonthSummary {
 }
 
 /** 月度汇总。与后端 summary_by_day 字段语义一致。 */
-export function summarize(rows: {
+export function summarize(rows: (DailyPunctualityStatus & {
   standard_minutes: number
   actual_minutes: number
   workday_ot_minutes: number
@@ -115,9 +156,7 @@ export function summarize(rows: {
   holiday_ot_minutes: number
   is_absent: boolean
   is_missing_punch: boolean
-  late_minutes: number
-  early_leave_minutes: number
-}[]): MonthSummary {
+})[]): MonthSummary {
   const sum = (f: (r: (typeof rows)[number]) => number) =>
     rows.reduce((acc, r) => acc + f(r), 0)
   return {
@@ -131,15 +170,23 @@ export function summarize(rows: {
       (r) => r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes,
     ),
     absentDays: rows.filter((r) => r.is_absent).length,
-    lateDays: rows.filter((r) => r.late_minutes > 0 || r.early_leave_minutes > 0).length,
+    lateDays: rows.filter((r) => {
+      const { late, early } = punctualityAbnormalities(r)
+      return late || early
+    }).length,
     missingDays: rows.filter((r) => r.is_missing_punch).length,
   }
 }
 
 /** 展示豁免后的考勤，同时保留API原字段供详情核对。 */
 export type ExemptAttendanceResult = { processing_kind?: 'public' | 'closing'; absent_minutes?: number; pending_makeup_minutes?: number; unproved_minutes?: number; standard_minutes: number; actual_minutes: number; late_minutes: number; early_leave_minutes: number; is_absent: boolean; is_missing_punch: boolean; exceptions: string | null; leave_minutes: number; is_full_attendance?: boolean; rest_day?: boolean }
-export function attendanceDisplay<T extends object>(row: T & { attendance_result?: ExemptAttendanceResult | null }): T & { raw_attendance?: ExemptAttendanceResult } {
-  return row.attendance_result ? { ...row, ...row.attendance_result, raw_attendance: row as unknown as ExemptAttendanceResult } : row
+export function attendanceDisplay<T extends object>(row: T & DailyPunctuality & { attendance_result?: ExemptAttendanceResult | null }): T & { raw_attendance?: ExemptAttendanceResult } {
+  if (!row.attendance_result) return row
+  const { actual_late_minutes, actual_early_leave_minutes, late_abnormal, early_leave_abnormal } = row
+  return {
+    ...row, ...row.attendance_result, raw_attendance: row as unknown as ExemptAttendanceResult,
+    actual_late_minutes, actual_early_leave_minutes, late_abnormal, early_leave_abnormal,
+  }
 }
 
 /** 原始异常须同时核对结构字段，旧字符串可能没有缺卡标签。 */

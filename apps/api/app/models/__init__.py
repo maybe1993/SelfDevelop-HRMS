@@ -118,3 +118,4 @@ from .attendance_period_review import AttendancePeriodDecision, AttendancePeriod
 from .password_policy import PasswordPolicy
 from .group_timezone_history import AttendanceGroupTimezoneHistory
 from .punch_source_time import PunchSourceTimeVersion
+from .attendance_punch_tolerance import AttendancePunchTolerance, AttendancePunchToleranceEmployee

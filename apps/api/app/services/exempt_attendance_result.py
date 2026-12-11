@@ -1,5 +1,6 @@
 """豁免后的考勤与原卡分开保存；核对有效后用于新工资试算。"""
 import json
+from app.services.attendance_punctuality import exempt_minutes
 from app.services.rule_versions import digest
 from app.services.overtime_intervals import subtract,merge
 FIELDS=('standard_minutes','actual_minutes','late_minutes','early_leave_minutes','is_absent','is_missing_punch','exceptions','leave_minutes')
@@ -11,15 +12,16 @@ def original(row):
 def calculate(row,entry):
     if not entry:return None,None
     raw=original(row);c=entry['coverage'];policy=entry['policy'];required=subtract(c['intervals']['work'],merge(c['intervals']['exempt_leave']+c['intervals']['deducted_leave']))
-    late=early=0;absent=missing=False
+    lt, et = entry['tolerances']
+    alert_late, alert_early = entry.get('alert_tolerances', entry['tolerances'])
+    actual_late, actual_early = exempt_minutes(c, policy)
+    late, early = max(0, (actual_late or 0) - lt), max(0, (actual_early or 0) - et)
+    absent=missing=False
     if not policy['punch_exempt'] and required:
-        a,b=c['punch_bounds'];lt,et=entry['tolerances']
-        if not c.get('skip_punctuality'):
-            late=max(0,c.get('flex_late_minutes',a-required[0][0])-lt) if a is not None else 0
-            early=max(0,required[-1][1]-b-et) if b is not None else 0
         absent=raw['is_absent'];missing=c['missing_punch']
     flags=[x for x in (raw['exceptions'] or '').split(',') if x and x not in {'absent','missing_punch','late','early','early_leave'}]
-    flags += [key for key,value in [('absent',absent),('missing_punch',missing),('late',late),('early',early)] if value]
+    flags += [key for key,value in [('absent',absent),('missing_punch',missing),
+        ('late',(actual_late or 0)>alert_late),('early',(actual_early or 0)>alert_early)] if value]
     value=dict(standard_minutes=c['scheduled_minutes'],actual_minutes=c['candidate_minutes'],late_minutes=late,early_leave_minutes=early,is_absent=absent,is_missing_punch=missing,exceptions=','.join(flags) or None,leave_minutes=c['deducted_leave_minutes'],is_full_attendance=c['full_attendance_candidate'],rest_day=c['rest_day'])
     basis=json.loads(json.dumps(dict(entry['basis'],raw_result=raw,result=value),ensure_ascii=False));basis['digest']=digest(basis)
     return value,basis

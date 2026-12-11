@@ -148,6 +148,8 @@ class AttendanceResult:
     leave_minutes: int = 0
     exception_flags: list[str] = field(default_factory=list)
     normal_time_basis: dict | None = None
+    actual_late_minutes: int | None = None
+    actual_early_leave_minutes: int | None = None
 
     @property
     def total_ot_minutes(self) -> int:
@@ -161,6 +163,17 @@ class PunchRule:
     late_tolerance: int = 0       # 迟到容忍
     early_tolerance: int = 0      # 早退容忍
     absent_threshold: int = 480   # 连续未打卡达到该分钟数判定旷工
+    late_alert_tolerance: int | None = None
+    early_alert_tolerance: int | None = None
+
+
+def punch_rule_for_shift(shift_row, person_rule=None) -> PunchRule:
+    return PunchRule(
+        late_tolerance=shift_row.late_tolerance_minutes,
+        early_tolerance=shift_row.early_tolerance_minutes,
+        late_alert_tolerance=person_rule.late_tolerance if person_rule else None,
+        early_alert_tolerance=person_rule.early_tolerance if person_rule else None,
+    )
 
 
 def compute_attendance(
@@ -246,12 +259,13 @@ def compute_attendance(
             (s for s in reversed(shift.segments) if s.kind == "work"), None
         )
         if first_work and ins:
-            # 迟到 = 实际打卡 − 班次开始 − 容忍
             start_ref = expected_bounds[0] if expected_bounds else first_work.start_minute
             if shift.latest_arrival is not None:
                 start_ref = shift.latest_arrival
-            result.late_minutes = max(0, min(ins) - start_ref - rule.late_tolerance)
-            if result.late_minutes > 0:
+            result.actual_late_minutes = max(0, min(ins) - start_ref)
+            result.late_minutes = max(0, result.actual_late_minutes - rule.late_tolerance)
+            threshold = rule.late_tolerance if rule.late_alert_tolerance is None else rule.late_alert_tolerance
+            if result.actual_late_minutes > threshold:
                 result.exception_flags.append("late")
         if last_work and outs:
             end_ref = last_work.end_minute
@@ -259,8 +273,10 @@ def compute_attendance(
                 end_ref += 24 * 60  # 跨日
             if expected_bounds:
                 end_ref = expected_bounds[1]
-            result.early_minutes = max(0, end_ref - max(outs) - rule.early_tolerance)
-            if result.early_minutes > 0:
+            result.actual_early_leave_minutes = max(0, end_ref - max(outs))
+            result.early_minutes = max(0, result.actual_early_leave_minutes - rule.early_tolerance)
+            threshold = rule.early_tolerance if rule.early_alert_tolerance is None else rule.early_alert_tolerance
+            if result.actual_early_leave_minutes > threshold:
                 result.exception_flags.append("early")
         if (punch.punch_in_minute is None) or (punch.punch_out_minute is None):
             result.missing_punch = True

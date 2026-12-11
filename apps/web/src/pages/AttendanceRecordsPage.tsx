@@ -1,5 +1,4 @@
 import { overtimeCompensationText } from '../utils/overtime-compensation'
-import { attendanceDisplay } from '../utils/attendance'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 /**
  * 考勤日报（W12 用户反馈⑫⑬，原「考勤记录总表」升级）。
@@ -24,7 +23,7 @@ import {
 } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 import { VirtualizedTable } from '../components/VirtualizedTable'
-import { formatDuration, attendanceExceptionText, punchTimeText } from '../utils/attendance'
+import { actualPunctualityText, attendanceDisplay, attendanceExceptionText, formatDuration, punchTimeText, punctualityAbnormalities } from '../utils/attendance'
 
 function selectionClock(minute: number) {
   return `${minute >= 1440 ? '次日 ' : ''}${String(Math.floor((minute % 1440) / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
@@ -233,8 +232,9 @@ export default function AttendanceRecordsPage() {
     const tags = []
     if (r.is_absent) tags.push(<Tag key="a" color="red">旷工</Tag>)
     if (r.is_missing_punch) tags.push(<Tag key="m" color="orange">缺卡</Tag>)
-    if (r.late_minutes > 0) tags.push(<Tag key="l" color="orange">迟到{fmtMin(r.late_minutes)}</Tag>)
-    if (r.early_leave_minutes > 0) tags.push(<Tag key="e" color="orange">早退{fmtMin(r.early_leave_minutes)}</Tag>)
+    const { late, early } = punctualityAbnormalities(r)
+    if (late) tags.push(<Tag key="l" color="orange">迟到{r.actual_late_minutes === undefined ? fmtMin(r.late_minutes) : ''}</Tag>)
+    if (early) tags.push(<Tag key="e" color="orange">早退{r.actual_early_leave_minutes === undefined ? fmtMin(r.early_leave_minutes) : ''}</Tag>)
     if (r.leave_minutes > 0) tags.push(<Tag key="lv" color="cyan">请假{fmtMin(r.leave_minutes)}</Tag>)
     if (tags.length === 0) return <Tag color="green">正常</Tag>
     return <Space size={2} wrap>{tags}</Space>
@@ -263,6 +263,7 @@ export default function AttendanceRecordsPage() {
         const ot = r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes
         return ot > 0 ? <Text type="warning">{fmtMin(ot)}</Text> : '-'
       } },
+    { title: '实际迟到／早退', key: 'punctuality', width: 145, render: (_, r) => actualPunctualityText(r) },
     { title: '状态', key: 'status', width: 220, render: (_, r) => excTag(r) },
     {
       title: '操作', key: 'act', width: 80,
@@ -363,7 +364,7 @@ export default function AttendanceRecordsPage() {
                 rowKey="id"
                 size="small"
                 scrollLabel="考勤日报滚动区"
-                viewport={{ x: 1320, y: 480 }}
+                viewport={{ x: 1465, y: 480 }}
                 columns={dailyColumns}
                 dataSource={rows}
                 pagination={{ current: page, total, pageSize: 200, showSizeChanger: false, onChange: setPage, showTotal: (t) => `共 ${t} 条` }}
@@ -415,6 +416,8 @@ export default function AttendanceRecordsPage() {
                 ...(detail.record.raw_attendance ? [{ key: 'raw', label: '原打卡工时与异常', children: `${formatDuration(detail.record.raw_attendance.actual_minutes)}；${attendanceExceptionText(detail.record.raw_attendance)}。原卡保留；新工资试算采用已启用方案处理后的出勤，已锁定工资不改。` }] : []),
                 { key: 'std', label: '标准工时', children: formatDuration(detail.record.standard_minutes) },
                 { key: 'act', label: '考勤出勤', children: formatDuration(detail.record.actual_minutes) },
+                { key: 'punctuality', label: '实际迟到／早退', children: actualPunctualityText(detail.record) },
+                { key: 'status', label: '考勤状态', children: excTag(detail.record) },
                 ...(detail.record.normal_time_basis ? [{ key: 'normal-time', label: '出勤时间怎么算', children: normalTimeText(detail.record.normal_time_basis) }] : []),
                 { key: 'ot', label: '加班合计', children: formatDuration(
                     detail.record.workday_ot_minutes

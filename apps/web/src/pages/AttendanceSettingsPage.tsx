@@ -1,4 +1,5 @@
 import { AttendancePeriodReviewPanel } from '../components/AttendancePeriodReviewPanel'
+import { AttendancePunchTolerancePanel } from '../components/AttendancePunchTolerancePanel'
 import { ComprehensiveHoursPreview } from '../components/ComprehensiveHoursPreview'
 import { useCurrentPage } from '../utils/use-current-page'
 import { PayrollAttendancePeriods, READ_PAY_PERIOD, WRITE_PAY_PERIOD } from '../components/PayrollAttendancePeriods'
@@ -199,15 +200,16 @@ const settingsApi = {
 export default function AttendanceSettingsPage({ user }: { user?: CurrentUser | null }) {
   const canRead = canAccess(user, READ_PAY_PERIOD)
   const canWrite = canAccess(user, WRITE_PAY_PERIOD)
+  const canReadAttendance = canAccess(user, 'attendance:read')
   const payrollPeriods = (canRead || canWrite)
     ? <PayrollAttendancePeriods key={accessSignature(user)} canRead={canRead} canWrite={canWrite} /> : null
-  if (payrollPeriods && !canAccess(user, 'attendance:read')) {
+  if (payrollPeriods && !canReadAttendance) {
     return <div style={{ padding: 24 }}><PageHeader title="考勤设置" />{payrollPeriods}</div>
   }
-  return <AttendanceAccessProvider user={user}><AttendanceSettingsPageContent payrollPeriods={payrollPeriods} canChooseSalaryMonth={canAccess(user, 'payroll:calculate')} /></AttendanceAccessProvider>
+  return <AttendanceAccessProvider user={user}><AttendanceSettingsPageContent payrollPeriods={payrollPeriods} canReadAttendance={canReadAttendance} canChooseSalaryMonth={canAccess(user, 'payroll:calculate')} /></AttendanceAccessProvider>
 }
 
-function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }: { payrollPeriods: React.ReactNode; canChooseSalaryMonth: boolean }) {
+function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canChooseSalaryMonth }: { payrollPeriods: React.ReactNode; canReadAttendance: boolean; canChooseSalaryMonth: boolean }) {
   const isCurrentPage = useCurrentPage()
   const { message: toast } = App.useApp()
   const attendanceAccess = useAttendanceAccess()
@@ -823,14 +825,17 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
       <PageHeader
         title="考勤设置"
         description="在这里保存企业考勤设置。是否已参与计算，请先查看各分类的说明；保存或设为启用不等于已经生效。"
-        extra={<Button icon={<ReloadOutlined />} onClick={() => { void load(); setEmployeeCandidatesAttempt(n => n + 1) }}>刷新</Button>}
+        extra={<Button icon={<ReloadOutlined />} onClick={() => {
+          if (activeCapability !== 'punchTolerance') void load()
+          setEmployeeCandidatesAttempt(n => n + 1)
+        }}>刷新</Button>}
       />
       {employeeCandidatesState !== 'ready' && <Alert showIcon style={{ marginBottom: 16 }}
         type={employeeCandidatesState === 'error' ? 'error' : 'info'}
         message={employeeCandidatesState === 'error' ? '员工名单未完整加载，请重新加载后再选择员工。' : '正在加载完整员工名单，请稍候再选择员工。'}
         action={employeeCandidatesState === 'error' ? <Button size="small" onClick={() => setEmployeeCandidatesAttempt(n => n + 1)}>重新加载员工名单</Button> : undefined}
       />}
-      <AttendanceCapabilityNotice capabilityKey={activeCapability === 'periodLocks' ? 'period' : activeCapability} />
+      {activeCapability !== 'punchTolerance' && <AttendanceCapabilityNotice capabilityKey={activeCapability === 'periodLocks' ? 'period' : activeCapability} />}
       {['periodLocks', 'dayOwnership', 'compliance', 'outing', 'exempt'].includes(activeCapability) && <CompanyAttendanceNotice />}
       <Card>
         <Tabs activeKey={activeCapability} onChange={setActiveCapability}
@@ -857,6 +862,11 @@ function AttendanceSettingsPageContent({ payrollPeriods, canChooseSalaryMonth }:
                 </>
               ),
             },
+            ...(canReadAttendance ? [{
+              key: 'punchTolerance', label: '迟到早退宽限',
+              children: <AttendancePunchTolerancePanel employees={employees}
+                candidatesReady={employeeCandidatesState === 'ready'} refreshAttempt={employeeCandidatesAttempt} />,
+            }] : []),
             {
               key: 'group', label: '排班分组',
               children: (

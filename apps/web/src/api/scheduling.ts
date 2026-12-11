@@ -1,3 +1,4 @@
+import type { DailyPunctuality } from '../utils/attendance'
 export type PublicDailyBasis = { execution_name: string; rule_version_id: number; day_version_id: number; event_id: number; calculation: { candidate_minutes: number; after_cap_minutes: number; after_step_minutes: number; trial_minutes: number; reduced_minutes: number; reason: string }; coverage: { intervals: number[][]; deducted_leave_minutes: number; sources: { record_id: number; instance_id: number; status: string }[] }; basis: string }
 /**
  * 排班与日考勤 API 客户端。
@@ -75,7 +76,7 @@ export interface LeaveTypeConfig {
   status: string
 }
 
-export interface DailyAttendance {
+export interface DailyAttendance extends DailyPunctuality {
   attendance_result?: import('../utils/attendance').ExemptAttendanceResult | null
   raw_attendance?: import('../utils/attendance').ExemptAttendanceResult
   needs_recalculation?: boolean
@@ -98,7 +99,7 @@ export interface DailyAttendance {
 }
 
 /** W11：全员考勤记录行 */
-export interface RecordRow {
+export interface RecordRow extends DailyPunctuality {
   attendance_result?: import('../utils/attendance').ExemptAttendanceResult | null
   raw_attendance?: import('../utils/attendance').ExemptAttendanceResult
   outing_minutes?: number | null

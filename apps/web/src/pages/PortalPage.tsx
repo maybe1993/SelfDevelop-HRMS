@@ -15,7 +15,7 @@ import { PersonnelAttachments } from '../components/PersonnelAttachments'
 import { ContractRequestResult } from '../components/ContractRequestResult'
 import { useCurrentPage } from '../utils/use-current-page'
 import { SecondmentShiftRequests } from '../components/SecondmentShiftRequests'
-import { attendanceDisplay } from '../utils/attendance'
+import { actualPunctualityText, attendanceDisplay, punctualityAbnormalities } from '../utils/attendance'
 import { correctionForm, correctionDetail, type RequestDetail } from '../utils/request-correction'
 import { requestTitle, requestTypeLabel } from '../utils/request-labels'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
@@ -687,18 +687,23 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
       overtimeCompensationText(day.overtime_compensation, day.ot_minutes, day.needs_recalculation) },
     { title: '加班(小时)', dataIndex: 'ot_minutes', width: 100,
       render: (v: number) => (v ? (v / 60).toFixed(1) : '-') },
+    { title: '实际迟到／早退', key: 'punctuality', width: 145, render: (_, d) => actualPunctualityText(d) },
     {
       title: '异常', key: 'exc',
-      render: (_, d) => d.needs_recalculation ? <Tag color="orange">考勤待更新</Tag> : (
-        <Space size={4} wrap>
-          {d.attendance_result && <Tag color="blue">{d.attendance_result.processing_kind === 'closing' ? `锁定时核定旷工${d.attendance_result.absent_minutes ?? 0}分钟` : d.attendance_result.processing_kind === 'public' ? '已核对公出出勤' : '已按豁免处理'}</Tag>}
-          {d.is_absent && <Tag color="red">旷工</Tag>}
-          {d.is_missing_punch && <Tag color="orange">缺卡</Tag>}
-          {(d.late_minutes ?? 0) > 0 && <Tag color="orange">迟到{d.late_minutes}分</Tag>}
-          {(d.early_leave_minutes ?? 0) > 0 && <Tag color="orange">早退{d.early_leave_minutes}分</Tag>}
-          {!d.is_absent && !d.is_missing_punch && !(d.late_minutes ?? 0) && !(d.early_leave_minutes ?? 0) && <Text type="secondary">正常</Text>}
-        </Space>
-      ),
+      render: (_, d) => {
+        if (d.needs_recalculation) return <Tag color="orange">考勤待更新</Tag>
+        const { late, early } = punctualityAbnormalities(d)
+        return (
+          <Space size={4} wrap>
+            {d.attendance_result && <Tag color="blue">{d.attendance_result.processing_kind === 'closing' ? `锁定时核定旷工${d.attendance_result.absent_minutes ?? 0}分钟` : d.attendance_result.processing_kind === 'public' ? '已核对公出出勤' : '已按豁免处理'}</Tag>}
+            {d.is_absent && <Tag color="red">旷工</Tag>}
+            {d.is_missing_punch && <Tag color="orange">缺卡</Tag>}
+            {late && <Tag color="orange">迟到{d.actual_late_minutes === undefined && d.late_minutes ? `${d.late_minutes}分` : ''}</Tag>}
+            {early && <Tag color="orange">早退{d.actual_early_leave_minutes === undefined && d.early_leave_minutes ? `${d.early_leave_minutes}分` : ''}</Tag>}
+            {!d.is_absent && !d.is_missing_punch && !late && !early && <Text type="secondary">正常</Text>}
+          </Space>
+        )
+      },
     },
   ]
 
@@ -802,8 +807,8 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                       <Space size={32} wrap style={{ marginBottom: 8 }}>
                         <Statistic title="有出勤的天数" value={s.worked_days} />
                         <Statistic title="加班(小时)" value={s.ot_hours} />
-                        <Statistic title="迟到(分钟)" value={s.late_minutes}
-                                   valueStyle={s.late_minutes > 0 ? { color: '#cf1322' } : undefined} />
+                        <Statistic title={s.actual_late_minutes == null ? '原统计迟到（分钟）' : '已记录的实际迟到（分钟）'}
+                                   value={s.actual_late_minutes ?? s.late_minutes} />
                         <Statistic title="缺卡(天)" value={s.missing_punch_days}
                                    valueStyle={s.missing_punch_days > 0 ? { color: '#cf1322' } : undefined} />
                       </Space>
@@ -858,7 +863,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
                 {tab === 'attendance' && att?.period === period && <SecondmentShiftRequests period={period}
                   onSaved={() => { void reloadRequests() }} />}
                 <Table rowKey="work_date" size="small" columns={attColumns}
-                       dataSource={att?.days ?? []} pagination={false} />
+                       dataSource={att?.days ?? []} pagination={false} scroll={{ x: 1200 }} />
               </Card>
             ),
           },

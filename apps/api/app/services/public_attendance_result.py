@@ -1,8 +1,8 @@
 """公出处理后的出勤、待补卡和异常；尚未结账不能把待补依据计为旷工。"""
 import json
 
+from app.services.attendance_punctuality import public_minutes
 from app.services.exempt_attendance_result import original
-from app.services.public_attendance_intervals import intersect, minutes
 from app.services.rule_versions import digest
 
 
@@ -19,19 +19,16 @@ def calculate(row, entry):
     late_tolerance, early_tolerance = entry['tolerances']
     if any(type(n) is not int or n < 0 for n in (late_tolerance, early_tolerance)):
         raise ValueError('迟到或早退允许时间无法核对')
-    required = c['intervals']['normal_punch_required']
-    start, end = day['normal_punch_bounds']
-    late = early = 0
-    if required and not day['punch_exempt'] and not day.get('skip_punctuality'):
-        if start is not None:
-            late = max(0, day.get('flex_late_minutes', minutes(intersect(required, [(required[0][0], start)])))-late_tolerance)
-        if end is not None:
-            early = max(0, minutes(intersect(required, [(end, required[-1][1])]))-early_tolerance)
+    alert_late, alert_early = entry.get('alert_tolerances', entry['tolerances'])
+    actual_late, actual_early = public_minutes(day)
+    late = max(0, (actual_late or 0) - late_tolerance)
+    early = max(0, (actual_early or 0) - early_tolerance)
     raw = original(row)
     removed = {'absent', 'missing_punch', 'late', 'early', 'early_leave'}
     flags = [v for v in (raw['exceptions'] or '').split(',') if v and v not in removed]
     missing = day['normal_missing_punch'] or day['public_missing_punch']
-    flags += [key for key, enabled in [('missing_punch', missing), ('late', late), ('early', early)] if enabled]
+    flags += [key for key, enabled in [('missing_punch', missing),
+        ('late', (actual_late or 0) > alert_late), ('early', (actual_early or 0) > alert_early)] if enabled]
     value = dict(standard_minutes=c['scheduled_minutes'], actual_minutes=c['actual_minutes'],
                  processing_kind='public',
                  late_minutes=late, early_leave_minutes=early, is_absent=False,

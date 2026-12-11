@@ -8,7 +8,8 @@ from app.services.public_attendance_result import calculate as attendance_result
 from app.services.rule_versions import digest
 
 ALGORITHM = 'attendance-lock-closing-execution-v2'
-EXCLUDED = {'closing_result', 'closing_basis', 'created_at', 'updated_at'}
+DISPLAY_ONLY_FIELDS = {'actual_late_minutes', 'actual_early_leave_minutes'}
+EXCLUDED = {'closing_result', 'closing_basis', 'created_at', 'updated_at'} | DISPLAY_ONLY_FIELDS
 
 
 def source_state(row):
@@ -29,7 +30,10 @@ def proposal(row, evidence):
     value = projected(day)
     if value != evidence['projected_result']:
         raise ValueError('缺卡核定结果与核对内容不一致，请重新核对')
-    effective, _ = attendance_result(row, dict(day=day, tolerances=evidence['tolerances'], basis={}))
+    entry = dict(day=day, tolerances=evidence['tolerances'], basis={})
+    if 'alert_tolerances' in evidence:
+        entry['alert_tolerances'] = evidence['alert_tolerances']
+    effective, _ = attendance_result(row, entry)
     if day.get('elapsed_attendance') is not None:
         effective.update(day['elapsed_attendance'])
     # 缺卡仍保留，便于追溯；另列已确认的旷工分钟，不伪造打卡或出勤。

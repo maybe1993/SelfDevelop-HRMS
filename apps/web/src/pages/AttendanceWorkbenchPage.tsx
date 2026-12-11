@@ -1,6 +1,5 @@
 import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceAccess, useAttendanceConfirm } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
-import { attendanceDisplay } from '../utils/attendance'
 /**
  * 考勤工作台：班次管理 + 月度考勤总览。
  *
@@ -22,7 +21,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { schedulingApi, type DailyAttendance, type Shift } from '../api/scheduling'
 import { loadAttendanceMonth } from '../api/attendanceMonth'
 import {
-  buildMonthGrid, formatDuration, formatMinute, monthRange, parseExceptions, summarize,
+  actualPunctualityText, attendanceDisplay, buildMonthGrid, dailyExceptionTags, formatDuration, formatMinute, monthRange, summarize,
 } from '../utils/attendance'
 import {
   LoadingSkeleton, NoResultEmpty, PageHeader,
@@ -165,12 +164,13 @@ function AttendanceWorkbenchPageContent() {
       width: 110,
       render: (v: number) => (v > 0 ? <Text strong>{formatDuration(v)}</Text> : '—'),
     },
+    { title: '实际迟到／早退', key: 'punctuality', width: 145, render: (_, row) => actualPunctualityText(row) },
     {
       title: '异常',
-      dataIndex: 'exceptions',
-      render: (v: string | null, row: DailyAttendance) => {
+      key: 'exceptions',
+      render: (_, row) => {
         if (row.needs_recalculation) return <Tag color="red">需重算考勤</Tag>
-        const tags = parseExceptions(v)
+        const tags = dailyExceptionTags(row)
         return tags.length ? (
           <Space wrap size={4}>
             {tags.map((t) => (
@@ -283,7 +283,7 @@ function AttendanceWorkbenchPageContent() {
             <Col xs={12} sm={8} lg={4}>
               <Card size="small">
                 <Statistic
-                  title="迟到/早退"
+                  title="迟到／早退异常"
                   value={summary.lateDays}
                   suffix="天"
                   valueStyle={{ color: summary.lateDays > 0 ? '#d46b08' : undefined }}
@@ -321,7 +321,7 @@ function AttendanceWorkbenchPageContent() {
                 dataSource={rows}
                 columns={columns}
                 pagination={{ pageSize: 20, showSizeChanger: false }}
-                scroll={{ x: 900 }}
+                scroll={{ x: 1050 }}
               />
             )}
           </Card>
@@ -415,7 +415,7 @@ function CalendarGrid({
         {cells.map((c) => {
           const dayRows = byDate.get(c.date) ?? []
           const hasException = dayRows.some(
-            (r) => r.is_absent || r.is_missing_punch || r.exceptions,
+            (r) => r.is_absent || r.is_missing_punch || dailyExceptionTags(r).length > 0,
           )
           const ot = dayRows.reduce(
             (a, r) => a + r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes,
@@ -447,7 +447,7 @@ function CalendarGrid({
                   {ot > 0 && (
                     <div style={{ color: '#1677ff' }}>加班 {formatDuration(ot)}</div>
                   )}
-                  {parseExceptions(dayRows[0].exceptions)
+                  {dailyExceptionTags(dayRows[0])
                     .slice(0, 1)
                     .map((t) => (
                       <Tag key={t.text} color={t.color} style={{ fontSize: 10, lineHeight: '16px', marginInlineEnd: 0 }}>

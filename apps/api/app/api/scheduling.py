@@ -14,14 +14,14 @@ from dataclasses import replace
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select, case
+from sqlalchemy import and_, func, or_, select, case
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.services.scheduling import required_schedule_gaps
 from app.services.leave_work_minutes import leave_minutes_for_shift, split_work_break, work_intervals
-from app.services.exempt_attendance_result import payload as exempt_payload
+from app.services.attendance_punctuality import observed, presentation
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import (
     AttendanceImportBatch,
@@ -37,7 +37,7 @@ from app.services.attendance_calc import (
     days_in_range,
     summarize_day,
 )
-from app.services.attendance_rules import PunchRule, Shift, ShiftSegment, minutes_of
+from app.services.attendance_rules import Shift, ShiftSegment, minutes_of, punch_rule_for_shift
 from app.services.scheduling import detect_shift_conflicts
 from app.services.secondment import attendance_date_scope, attendance_department, require_attendance_dates
 
@@ -447,7 +447,14 @@ async def recalculate(
                     message='所选日期没有需要重算的在职日期，原考勤结果保留。')
     basis_changes = await events(db, [e.id for e in employees], payload.start_date, payload.end_date)
     from app.services.attendance_inputs import signatures
-    input_signatures,_=await signatures(db,[e.id for e in employees],payload.start_date,payload.end_date)
+    from app.services.attendance_punch_tolerance import load_active_tolerances
+    employee_ids = [e.id for e in employees]
+    try:
+        punch_tolerances = await load_active_tolerances(db, employee_ids, payload.start_date, payload.end_date)
+    except ValueError as exc:
+        raise NotFound(f'{exc} 本次整批未重算。') from None
+    input_signatures, _ = await signatures(
+        db, employee_ids, payload.start_date, payload.end_date, punch_tolerances=punch_tolerances)
     from app.api.attendance_schedule import (
         load_approved_leave_intervals,
         load_day_type_map,
@@ -598,10 +605,7 @@ async def recalculate(
             rows = punch_groups.get((emp.id, day), [])
             shift_row = schedule_map[(emp.id, day)]
             shift_obj = normalized_shifts[shift_row.id]
-            rule = PunchRule(
-                late_tolerance=shift_row.late_tolerance_minutes if shift_row else 0,
-                early_tolerance=shift_row.early_tolerance_minutes if shift_row else 0,
-            )
+            rule = punch_rule_for_shift(shift_row, punch_tolerances.get((emp.id, day)))
             day_type = day_types.get(day)
             # 无排班的休息日：day_type 覆盖班次的 workday 默认
             if shift_obj is not None and day_type is not None:
@@ -685,7 +689,9 @@ async def recalculate(
 
     for emp, day, shift_row, result, ot_basis, assignment_basis, selection,public_result,public_basis in calculations:
         from app.services.exempt_attendance_result import calculate as exempt_calculate
-        exempt_result,exempt_basis=exempt_calculate(result,exempt_results.get((emp.id,day)))
+        exemption = exempt_results.get((emp.id, day))
+        exempt_result,exempt_basis=exempt_calculate(result, exemption)
+        actual_late, actual_early = observed(result, public_results.get((emp.id, day)), exemption)
         stmt = pg_insert(DailyAttendance).values(
             public_result=public_result,public_basis=public_basis,
             exempt_result=exempt_result,exempt_basis=exempt_basis,
@@ -711,6 +717,8 @@ async def recalculate(
             holiday_ot_minutes=result.holiday_ot_minutes,
             late_minutes=result.late_minutes,
             early_leave_minutes=result.early_minutes,
+            actual_late_minutes=actual_late,
+            actual_early_leave_minutes=actual_early,
             is_absent=result.absent,
             is_missing_punch=result.missing_punch,
             exceptions=",".join(result.exception_flags) or None,
@@ -743,6 +751,8 @@ async def recalculate(
                 "holiday_ot_minutes": stmt.excluded.holiday_ot_minutes,
                 "late_minutes": stmt.excluded.late_minutes,
                 "early_leave_minutes": stmt.excluded.early_leave_minutes,
+                "actual_late_minutes": stmt.excluded.actual_late_minutes,
+                "actual_early_leave_minutes": stmt.excluded.actual_early_leave_minutes,
                 "is_absent": stmt.excluded.is_absent,
                 "is_missing_punch": stmt.excluded.is_missing_punch,
                 "exceptions": stmt.excluded.exceptions,
@@ -814,7 +824,7 @@ async def list_daily(
                 "work_date": r.work_date.isoformat(),
                 "standard_minutes": r.standard_minutes,
                 "actual_minutes": r.actual_minutes,
-            "attendance_result": exempt_payload(r),
+                **presentation(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
                 "workday_ot_minutes": r.workday_ot_minutes,
@@ -868,7 +878,16 @@ async def list_all_records(
 
     if exception_only:
         value=case((DailyAttendance.closing_result.is_not(None),DailyAttendance.closing_result),(DailyAttendance.public_result.is_not(None),DailyAttendance.public_result),else_=DailyAttendance.exempt_result)
-        cond.append(or_(func.coalesce(value['is_absent'].as_boolean(),DailyAttendance.is_absent),func.coalesce(value['is_missing_punch'].as_boolean(),DailyAttendance.is_missing_punch),func.coalesce(value['late_minutes'].as_integer(),DailyAttendance.late_minutes)>0,func.coalesce(value['early_leave_minutes'].as_integer(),DailyAttendance.early_leave_minutes)>0,case((value.is_not(None),func.coalesce(value['exceptions'].as_string(),'')),else_=func.coalesce(DailyAttendance.exceptions,''))!=''))
+        cond.append(or_(
+            func.coalesce(value['is_absent'].as_boolean(), DailyAttendance.is_absent),
+            func.coalesce(value['is_missing_punch'].as_boolean(), DailyAttendance.is_missing_punch),
+            and_(DailyAttendance.actual_late_minutes.is_(None),
+                 func.coalesce(value['late_minutes'].as_integer(), DailyAttendance.late_minutes) > 0),
+            and_(DailyAttendance.actual_early_leave_minutes.is_(None),
+                 func.coalesce(value['early_leave_minutes'].as_integer(), DailyAttendance.early_leave_minutes) > 0),
+            case((value.is_not(None), func.coalesce(value['exceptions'].as_string(), '')),
+                 else_=func.coalesce(DailyAttendance.exceptions, '')) != '',
+        ))
 
     total = (
         await db.execute(
@@ -905,7 +924,7 @@ async def list_all_records(
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
-            "attendance_result": exempt_payload(r),
+            **presentation(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
             "workday_ot_minutes": r.workday_ot_minutes,
@@ -1077,7 +1096,7 @@ async def daily_record_detail(
             "shift_name": shift.name if shift else None,
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
-            "attendance_result": exempt_payload(r),
+            **presentation(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
             "workday_ot_minutes": r.workday_ot_minutes,

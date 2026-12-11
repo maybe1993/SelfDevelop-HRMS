@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildMonthGrid,
+  dailyExceptionTags,
   formatDuration,
   formatMinute,
   monthRange,
@@ -193,6 +194,16 @@ describe('月度汇总', () => {
   it('迟到或早退都算异常日', () => {
     const s = summarize([{ ...base, late_minutes: 10 }, { ...base, early_leave_minutes: 5 }])
     expect(s.lateDays).toBe(2)
+  })
+
+  it('按新版异常标记统计，旧异常标签不覆盖明确状态', () => {
+    const row = {
+      ...base, late_minutes: 3, early_leave_minutes: 3,
+      late_abnormal: false, early_leave_abnormal: true,
+      exceptions: 'late,early_leave,missing_punch',
+    }
+    expect(dailyExceptionTags(row).map(tag => tag.text)).toEqual(['缺卡', '早退'])
+    expect(summarize([row, { ...row, early_leave_abnormal: false }]).lateDays).toBe(1)
   })
 
   it('缺卡天数', () => {
