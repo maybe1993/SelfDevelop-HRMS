@@ -233,7 +233,7 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
     const errors = step === 4 ? result?.errors : precheck?.errors
     if (!errors) return
     const rows = errors.map((e) => [
-      e.row_number, e.external_id ?? '', e.field ? fieldText(e.field) : '', describeError(e.code).label, e.message,
+      e.row_number, e.external_id ?? '', e.field ? fieldText(e.field) : '', describeError(e.code, e.field).label, e.message,
     ])
     const csv = toCsv(['行号', '记录编号', '需要修改的内容', '问题', '说明'], rows.map(row =>
       row.map(value => typeof value === 'string' && /^[\s]*[=+@-]/.test(value) ? "'" + value : value)))
@@ -259,15 +259,15 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
       title: '问题',
       dataIndex: 'code',
       width: 170,
-      render: (code: string) => {
-        const d = describeError(code)
+      render: (code: string, row: ImportErrorItem) => {
+        const d = describeError(code, row.field)
         return <Tag color="orange">{d.label}</Tag>
       },
     },
     { title: '说明与处理建议', dataIndex: 'message', render: (v: string, r: ImportErrorItem) => (
       <Space direction="vertical" size={0}>
         <span>{v}</span>
-        <Text type="secondary" style={{ fontSize: 12 }}>{describeError(r.code).hint}</Text>
+        <Text type="secondary" style={{ fontSize: 12 }}>{describeError(r.code, r.field).hint}</Text>
       </Space>
     ) },
   ]

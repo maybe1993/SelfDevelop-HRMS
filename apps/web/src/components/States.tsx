@@ -69,17 +69,16 @@ export function LoadingSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 /** 空状态四态之一：出错。必须给出原因与下一步。 */
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const isApi = error instanceof ApiError
-  const message = isApi
-    ? (error as ApiError).message
-    : '加载失败，请检查网络后重试'
+export function ErrorState({
+  error, onRetry, title = '加载失败', fallbackMessage = '加载失败，请检查网络后重试',
+}: { error: unknown; onRetry?: () => void; title?: string; fallbackMessage?: string }) {
+  const message = error instanceof ApiError ? error.message : fallbackMessage
   // 同上：AntD Result 不透传 data-testid，用 wrapper 承载
   return (
     <div data-testid="error-state">
       <Result
         status="warning"
-        title="加载失败"
+        title={title}
         subTitle={message}
         extra={
           onRetry && (

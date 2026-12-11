@@ -58,7 +58,8 @@ it('选错文件时显示处理方法，不把资料问题误报成网络故障'
   fireEvent.click(screen.getByRole('button',{name:'导入计件CSV'}))
   fireEvent.change(await screen.findByLabelText('选择计件CSV文件'),{target:{files:[new File(['test'],'错误格式.xlsx')]}})
   await screen.findByText('请选择不超过5MB的CSV文件，可在Excel中另存为UTF-8 CSV。',{}, {timeout:90000})
-  expect(screen.queryByText('加载失败，请检查网络后重试')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+  expect(screen.getByText('未能读取计件文件')).toBeInTheDocument()
+  expect(screen.queryByText('加载失败')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
   expect(screen.getByRole('button',{name:'整批提交审核'})).toBeDisabled()
 })
 async function selectModalOption(dialog: HTMLElement, label: string, value: string) {
@@ -103,6 +104,23 @@ it('真实表单零数量使用系统单价，携带报价及先前提交编号'
   expect(body).toMatchObject({ source_type: 'manual', reason: '明确零数量',
     entries: [{ employee_id: 11, expected_version_id: 21, lines: [{ quantity: '0', department_id: 7,
       production_month: '2026-11', price_id: 99, unit_price: '2.3456' }] }] })
+})
+
+it('提交计件资料被拒绝时说明操作和具体原因，保留表单供核对', async () => {
+  vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, {
+    code: 'PIECEWORK_REVIEW_REQUIRED', message: '原计件资料已变化，请重新打开核对。',
+  }))
+  const dialog = await startManual()
+  await selectModalOption(dialog, '实际生产月份', '2026-11')
+  await selectModalOption(dialog, '实际工作部门', '合成部门甲')
+  fireEvent.click(within(dialog).getByRole('button', { name: '核对本期单价' }))
+  await within(dialog).findByText(/适用单价 2.3456 元（个人单价/)
+  fireEvent.click(within(dialog).getByRole('button', { name: '保存并提交审核' }))
+  expect(await within(dialog).findByText('原计件资料已变化，请重新打开核对。')).toBeInTheDocument()
+  expect(within(dialog).getByText('提交计件资料时遇到问题')).toBeInTheDocument()
+  expect(within(dialog).queryByText('加载失败')).not.toBeInTheDocument()
+  expect(within(dialog).getByLabelText('本次提交说明')).toHaveValue('明确零数量')
+  expect(api.post).toHaveBeenCalledTimes(1)
 })
 
 it('跨月按生产月份筛实际工作部门，缺价阻止提交', async () => {

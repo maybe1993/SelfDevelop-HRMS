@@ -70,7 +70,7 @@ export const ERROR_CODE_LABELS: Record<string, { label: string; hint: string }> 
   },
   PERSON_INACTIVE: { label: '员工已离职', hint: '该员工在考勤日期前已离职，数据将被拒绝' },
   ENUM_UNKNOWN: { label: '填写内容不在可选范围', hint: '请按提示修改表格内容或表格列对应关系' },
-  DATE_INVALID: { label: '日期格式错误', hint: '支持 2026-10-05、2026/10/05、20261005' },
+  DATE_INVALID: { label: '日期或时间格式错误', hint: '请根据明细核对这一行的日期或打卡时间' },
   NUMBER_INVALID: { label: '数字格式不正确', hint: '请确认是合法数字，不要带单位或千分位' },
   REQUIRED_FIELD_MISSING: { label: '必填内容未填写', hint: '补齐该行必填内容后重新导入' },
   FIELD_NOT_MAPPED: { label: '表格列尚未对应', hint: '请在“表格列对应关系”步骤选择对应内容' },
@@ -82,7 +82,13 @@ export const ERROR_CODE_LABELS: Record<string, { label: string; hint: string }> 
   DUPLICATE_ROW: { label: '重复行', hint: '已跳过，不影响本次导入' },
 }
 
-export function describeError(code: string): { label: string; hint: string } {
+export function describeError(code: string, field?: string | null): { label: string; hint: string } {
+  if (code === 'DATE_INVALID' && field === 'work_date') {
+    return { label: '日期格式错误', hint: '请填写日期，例如 2026-10-05、2026/10/05 或 20261005' }
+  }
+  if (code === 'DATE_INVALID' && field === 'punch_minute') {
+    return { label: '打卡时间格式错误', hint: '请按小时和分钟填写打卡时间，例如 08:30 或 08:30:00' }
+  }
   return (
     ERROR_CODE_LABELS[code] ?? { label: '数据校验未通过', hint: '请检查该行数据' }
   )

@@ -21,6 +21,10 @@ function Status({ row }: { row: PieceworkVersion }) {
     {statusLabels[row.status] ?? '待核对'}{row.is_latest ? '' : '（已有新提交）'}
   </Tag>
 }
+interface SubmissionError { error: unknown; title: string; fallbackMessage: string }
+const quoteFailure = { title: '未能核对本期单价', fallbackMessage: '请核对每条明细后再试。' }
+const checkSubmission = '请先查看计件资料，确认本次提交尚未完成后再试。'
+
 interface ManualValues { employee_id: number; reason: string; lines: PieceworkLineInput[] }
 function quoteKey(employee?: number, lines?: PieceworkLineInput[]) {
   return JSON.stringify([employee, lines?.map(line => [
@@ -59,7 +63,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
   const [quotes, setQuotes] = useState<{ key: string; rows: PieceworkPriceQuote[] }>()
   const [manualOpen, setManualOpen] = useState(false), [importOpen, setImportOpen] = useState(false)
   const [editing, setEditing] = useState(false), [expected, setExpected] = useState<number | null | undefined>(undefined)
-  const [baselineError, setBaselineError] = useState<unknown>(null), [submitError, setSubmitError] = useState<unknown>(null)
+  const [baselineError, setBaselineError] = useState<unknown>(null), [submitError, setSubmitError] = useState<SubmissionError | null>(null)
   const [requestId, setRequestId] = useState(''), [manualForm] = Form.useForm<ManualValues>()
   const selectedEmployee = Form.useWatch('employee_id', manualForm)
   const selectedLines = Form.useWatch('lines', manualForm)
@@ -139,7 +143,10 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     if (!employee_id || !months.length || !lines?.length || lines.some(line =>
       !line.project?.trim() || !line.unit?.trim() || !line.department_id ||
       (!line.production_month || !months.includes(line.production_month)))) {
-      setSubmitError(pieceworkInputError('请先为每条明细填写计件项目和单位，并选择实际生产月份及工作部门。'))
+      setSubmitError({
+        error: pieceworkInputError('请先为每条明细填写计件项目和单位，并选择实际生产月份及工作部门。'),
+        ...quoteFailure,
+      })
       return
     }
     setQuoteBusy(true)
@@ -155,7 +162,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       })))
       if (isCurrentPage()) setQuotes({ key: quoteKey(employee_id, lines), rows })
     } catch (error) {
-      if (isCurrentPage()) setSubmitError(error)
+      if (isCurrentPage()) setSubmitError({ error, ...quoteFailure })
     } finally {
       if (isCurrentPage()) setQuoteBusy(false)
     }
@@ -171,7 +178,11 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       const result = await pieceworkApi.submit({ request_id: requestId, period, source_type: 'manual', reason: values.reason,
         entries: [{ employee_id: values.employee_id, expected_version_id: expected, lines }] })
       if (alive.current) { message.success(result.message); closeManual(); setPage(1); setReload(v => v+1) }
-    } catch (e) { if (alive.current) setSubmitError(e) }
+    } catch (error) {
+      if (alive.current) setSubmitError({
+        error, title: '提交计件资料时遇到问题', fallbackMessage: checkSubmission,
+      })
+    }
     finally { if (alive.current) setBusy(false) }
   }
   function openImport() {
@@ -203,7 +214,11 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       const result = await pieceworkApi.submit({ request_id: requestId, period, source_type: 'import', reason: importReason.trim(),
         entries: imported.map(entry => ({ ...entry, lines: entry.lines.map(importedLinePayload) })) })
       if (alive.current) { message.success(result.message); closeImport(); setPage(1); setReload(v => v+1) }
-    } catch (e) { if (alive.current) setSubmitError(e) }
+    } catch (error) {
+      if (alive.current) setSubmitError({
+        error, title: '整批提交计件资料时遇到问题', fallbackMessage: checkSubmission,
+      })
+    }
     finally { if (alive.current) setBusy(false) }
   }
   async function showDetail(id: number) {
@@ -256,7 +271,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       okText="保存并提交审核" onOk={() => void saveManual()} confirmLoading={busy}
       okButtonProps={{ disabled: expected === undefined || !!baselineError || writeDisabled || !activeQuotes || quoteBusy }}
       cancelButtonProps={{ disabled: busy || quoteBusy }} closable={!busy && !quoteBusy} maskClosable={!busy && !quoteBusy} onCancel={closeManual}>
-      {!!submitError && <ErrorState error={submitError} />}
+      {!!submitError && <ErrorState {...submitError} />}
       {!!baselineError && <ErrorState error={baselineError} onRetry={() => void readBaseline(manualForm.getFieldValue('employee_id'))} />}
       {!!currentProduction?.error && <ErrorState error={currentProduction.error} onRetry={() => setProductionRetry(n => n+1)} />}
       {currentProduction?.value && !currentProduction.value.production_months.length && <Alert type="info"
@@ -302,9 +317,10 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
         <label>选择计件CSV文件<input aria-label="选择计件CSV文件" type="file" accept=".csv" disabled={busy || fileLoading}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void readFile(file) }} /></label>
         {fileLoading && <Typography.Text>正在读取文件并核对实际工作部门和单价，请稍候…</Typography.Text>}
-        {!!fileError && <ErrorState error={fileError} />}
-        {!!submitError && <ErrorState error={submitError} />}
-        {submitError instanceof ApiError && submitError.status === 409 && <Typography.Text>
+        {!!fileError && <ErrorState error={fileError} title="未能读取计件文件"
+          fallbackMessage="请核对文件内容，重新选择文件后再试。" />}
+        {!!submitError && <ErrorState {...submitError} />}
+        {submitError?.error instanceof ApiError && submitError.error.status === 409 && <Typography.Text>
           如提示生产月份或实际工作部门不明确，请补齐 CSV 对应列后重新导入。
         </Typography.Text>}
         {!!imported.length && <><Typography.Text>{fileName}：共{imported.length}位员工、{imported.reduce((n, e) => n+e.lines.length, 0)}条明细</Typography.Text>
@@ -331,7 +347,9 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       okText={reviewAction === 'approved' ? '确认通过' : '确认退回'} onOk={() => void review()} onCancel={() => setReviewOpen(false)}
       confirmLoading={busy} okButtonProps={{ disabled: !reviewReason.trim() }} cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy}>
       <Alert type="info" message={`请核对${detail?.employee_name ?? '员工'}的${detail?.period ?? ''}计件明细及合计${detail?.amount ?? ''}元。审核通过后可用于工资试算。`} />
-      {!!reviewError && <ErrorState error={reviewError} />}
+      {!!reviewError && <ErrorState error={reviewError}
+        title={reviewAction === 'approved' ? '通过计件审核时遇到问题' : '退回计件资料时遇到问题'}
+        fallbackMessage="请先查看计件资料的审核状态，确认仍待审核后再试。" />}
       <label>审核说明<Input.TextArea aria-label="审核说明" value={reviewReason} maxLength={500} disabled={busy} onChange={e => setReviewReason(e.target.value)} /></label>
     </RoleModal>
     <Modal open={!!history} title="历次计件提交" width={800} onCancel={() => setHistory(null)} footer={<Button onClick={() => setHistory(null)}>关闭</Button>}>

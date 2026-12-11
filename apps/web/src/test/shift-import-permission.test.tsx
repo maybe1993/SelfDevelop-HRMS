@@ -61,6 +61,32 @@ it('从公司的打卡文件中辨认编号、类型和时间，保留工号开�
   ]))
 })
 
+it('导入前分别说明考勤日期和打卡时间的正确格式', async () => {
+  vi.mocked(attendanceImportApi.precheck).mockResolvedValueOnce({
+    ...report, total_rows: 2, success_rows: 0, failed_rows: 2, error_summary: { DATE_INVALID: 2 },
+    errors: [
+      { row_number: 1, external_id: null, field: 'work_date', code: 'DATE_INVALID',
+        message: '日期「2026/13/03」格式无法解析', retryable: false },
+      { row_number: 2, external_id: null, field: 'punch_minute', code: 'DATE_INVALID',
+        message: '时间「28:30」格式无法解析', retryable: false },
+    ],
+  })
+
+  render(view('import', importer))
+  upload(file(Promise.resolve('员工编号,打卡类型,考勤日期,打卡时间,记录编号\n001,punch_in,2026/13/03,09:00,R1\n001,punch_in,2026-11-03,28:30,R2')))
+  fireEvent.click(await screen.findByTestId('run-precheck'))
+
+  expect(await screen.findByText('日期或时间格式错误：2 项问题')).toBeInTheDocument()
+  const dateRow = screen.getByRole('row', { name: /日期「2026\/13\/03」格式无法解析/ })
+  expect(within(dateRow).getByText('日期格式错误')).toBeInTheDocument()
+  expect(within(dateRow).getByText('请填写日期，例如 2026-10-05、2026/10/05 或 20261005')).toBeInTheDocument()
+  const timeRow = screen.getByRole('row', { name: /时间「28:30」格式无法解析/ })
+  expect(within(timeRow).getByText('打卡时间格式错误')).toBeInTheDocument()
+  expect(within(timeRow).getByText('请按小时和分钟填写打卡时间，例如 08:30 或 08:30:00')).toBeInTheDocument()
+  expect(within(timeRow).getByText('时间「28:30」格式无法解析')).toBeInTheDocument()
+  expect(attendanceImportApi.commit).not.toHaveBeenCalled()
+})
+
 it('遇到两个可能的工号列时先请管理员选择', async () => {
   render(view('import', importer))
   upload(file(Promise.resolve('员工编号,工号,打卡时间,记录编号,考勤日期\n1,02,09:00,R1,2026-11-03')))
