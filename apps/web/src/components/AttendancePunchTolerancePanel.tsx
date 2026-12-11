@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, App, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd'
 import { ApiError, api } from '../api/client'
+import type { StaffOption } from '../utils/staff-options'
 import { useCurrentPage } from '../utils/use-current-page'
 import { AttendanceWriteButton, AttendanceWriteModal, useAttendanceAccess } from './AttendanceAccess'
 import { ErrorState } from './States'
@@ -29,11 +30,20 @@ interface PanelProps {
   refreshAttempt: number
 }
 
+type EligibleEmployees = { path: string; attempt: number } & (
+  { state: 'ready'; employees: StaffOption[] } | { state: 'error'; message: string }
+)
+
 function dateStamp(value?: string) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return NaN
   const date = new Date(`${value}T00:00:00Z`)
   const stamp = date.getTime()
   return Number.isFinite(stamp) && date.toISOString().slice(0, 10) === value ? stamp : NaN
+}
+
+function eligiblePath(startDate?: string, endDate?: string) {
+  const days = (dateStamp(endDate) - dateStamp(startDate)) / 86_400_000
+  return days >= 0 && days < 366 ? `${base}/eligible-employees?start_date=${startDate}&end_date=${endDate}` : null
 }
 
 function isRule(rule: Rule | null | undefined): rule is Rule {
@@ -60,8 +70,14 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
   const [operation, setOperation] = useState<{ row: Rule; action: keyof typeof actions } | null>(null)
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [eligible, setEligible] = useState<EligibleEmployees | null>(null)
+  const [eligibleAttempt, setEligibleAttempt] = useState(0)
   const [draftForm] = Form.useForm<Draft>()
   const [actionForm] = Form.useForm<{ reason: string }>()
+  const startDate = Form.useWatch('start_date', draftForm)
+  const endDate = Form.useWatch('end_date', draftForm)
+  const employeePath = eligiblePath(startDate, endDate)
+  const eligibleSequence = useRef(0)
   const loadSequence = useRef(0)
   const writing = useRef(false)
 
@@ -85,8 +101,37 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
     return () => { loadSequence.current += 1 }
   }, [load, refreshAttempt])
 
-  const employeeNames = new Map(employees.map(employee => [employee.id, employee.name]))
-  const names = (ids: number[]) => ids.map(id => employeeNames.get(id) ?? `员工编号${id}`).join('、')
+  useEffect(() => {
+    if (!editing || !employeePath) return
+    let current = true
+    void api.get<StaffOption[]>(employeePath).then(items => {
+      if (!Array.isArray(items) || items.some(item => !item || !Number.isSafeInteger(item.id) || item.id <= 0
+        || typeof item.name !== 'string' || typeof item.employee_no !== 'string')
+        || new Set(items.map(item => item.id)).size !== items.length) throw new Error('invalid employee list')
+      if (current && eligibleSequence.current === eligibleAttempt) {
+        setEligible({ path: employeePath, attempt: eligibleAttempt, state: 'ready', employees: items })
+      }
+    }).catch(error => {
+      if (current && eligibleSequence.current === eligibleAttempt) {
+        setEligible({ path: employeePath, attempt: eligibleAttempt, state: 'error',
+          message: error instanceof ApiError ? error.message : '员工名单加载失败，请重试。' })
+      }
+    })
+    return () => { current = false }
+  }, [editing, employeePath, eligibleAttempt])
+
+  const refreshEmployees = () => setEligibleAttempt(++eligibleSequence.current)
+  const selection = eligible?.path === employeePath && eligible.attempt === eligibleAttempt ? eligible : null
+  const choices = selection?.state === 'ready' ? selection.employees : []
+  const eligibleIds = new Set(choices.map(employee => employee.id))
+  const employeeOptions = choices.map(employee => ({ value: employee.id, label: `${employee.name}（${employee.employee_no}）` }))
+  const scopedNames = new Map((candidatesReady ? employees : []).map(employee => [employee.id, employee.name]))
+  const dateNames = new Map(eligible?.state === 'ready'
+    ? eligible.employees.map(employee => [employee.id, `${employee.name}（${employee.employee_no}）`]) : [])
+  const names = (row: Rule) => row.employee_ids.map(id => {
+    const dateName = eligible?.path === eligiblePath(row.start_date, row.end_date) ? dateNames.get(id) : undefined
+    return dateName ?? scopedNames.get(id) ?? `员工编号${id}`
+  }).join('、')
   const ready = !loading && !loadError
 
   async function save(path: string, body: Draft | { reason: string }, status: Rule['status'], id?: number) {
@@ -123,7 +168,9 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
 
   async function saveDraft() {
     const draft = await draftForm.validateFields().catch(() => null)
-    if (draft && candidatesReady && access.can('write')) {
+    if (draft && selection?.state === 'ready' && selection.attempt === eligibleSequence.current
+        && selection.path === eligiblePath(draft.start_date, draft.end_date)
+        && draft.employee_ids.every(id => eligibleIds.has(id)) && access.can('write')) {
       await save(base, { ...draft, name: draft.name.trim() }, 'draft')
     }
   }
@@ -140,13 +187,13 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
     <Alert showIcon type="info"
       message="宽限只决定是否标记异常，日报仍记录实际分钟。"
       description="例如宽限 5 分钟，迟到 5 分钟仍记 5 分钟，但不标异常。迟到 8 分钟则标记异常，仍记 8 分钟。早退按同样方式处理。保存草稿后需另行启用，已有日报由考勤管理员重算后更新。" />
-    <AttendanceWriteButton type="primary" disabled={!ready || !candidatesReady || busy}
-      onClick={() => { setSaveError(''); setEditing(true) }}>新建宽限规则</AttendanceWriteButton>
+    <AttendanceWriteButton type="primary" disabled={!ready || busy}
+      onClick={() => { setSaveError(''); refreshEmployees(); setEditing(true) }}>新建宽限规则</AttendanceWriteButton>
     {loadError ? <ErrorState error={loadError} title="宽限规则加载失败" onRetry={load} /> :
       <Table<Rule> rowKey="id" size="small" loading={loading} dataSource={rows} scroll={{ x: 820 }}
         locale={{ emptyText: '暂无迟到早退宽限规则' }} columns={[
           { title: '规则名称', dataIndex: 'name' },
-          { title: '适用员工', render: (_, row) => names(row.employee_ids) },
+          { title: '适用员工', render: (_, row) => names(row) },
           { title: '适用排班日期', render: (_, row) => `${row.start_date} 至 ${row.end_date}` },
           { title: '迟到宽限', render: (_, row) => `${row.late_tolerance} 分钟` },
           { title: '早退宽限', render: (_, row) => `${row.early_tolerance} 分钟` },
@@ -159,21 +206,19 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
           } }] : []),
         ]} />}
     <AttendanceWriteModal title="新建宽限规则" open={editing} onOk={() => void saveDraft()}
-      onCancel={() => { if (!busy) setEditing(false) }} cancelText="关闭" okText="保存草稿" confirmLoading={busy}
-      okButtonProps={{ disabled: !ready || !candidatesReady }}>
+      onCancel={() => { if (!busy) { refreshEmployees(); setEditing(false) } }}
+      cancelText="关闭" okText="保存草稿" confirmLoading={busy}
+      okButtonProps={{ disabled: !ready || !choices.length }}>
       {saveError && editing && <Alert type="error" showIcon message={saveError} style={{ marginBottom: 16 }} />}
       <Form form={draftForm} name="punch-tolerance-draft" layout="vertical" disabled={busy}
-        initialValues={{ late_tolerance: 0, early_tolerance: 0 }}>
+        initialValues={{ late_tolerance: 0, early_tolerance: 0 }} onValuesChange={changed => {
+          if (Object.hasOwn(changed, 'start_date') || Object.hasOwn(changed, 'end_date')) {
+            draftForm.setFieldValue('employee_ids', [])
+            refreshEmployees()
+          }
+        }}>
         <Form.Item name="name" label="规则名称" rules={[{ required: true, whitespace: true, message: '请填写规则名称。' }]}>
           <Input maxLength={64} />
-        </Form.Item>
-        <Form.Item name="employee_ids" label="适用员工" rules={[{ required: true, type: 'array', min: 1, message: '请至少选择一名员工。' }, {
-          validator: async (_, ids?: number[]) => {
-            if (ids?.some(id => !employeeNames.has(id))) throw new Error('员工名单已变化，请重新选择。')
-          },
-        }]}>
-          <Select mode="multiple" optionFilterProp="label" disabled={!candidatesReady || busy}
-            options={employees.map(employee => ({ value: employee.id, label: employee.name }))} />
         </Form.Item>
         <Form.Item name="start_date" label="排班开始日期" rules={[{ required: true, message: '请选择开始日期。' }, {
           validator: async (_, value?: string) => {
@@ -191,6 +236,19 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
               if ((end - start) / 86_400_000 >= 366) throw new Error('适用排班日期最多 366 天。')
             },
           })]}><Input type="date" /></Form.Item>
+        {selection?.state === 'error' && <Alert type="error" showIcon message={selection.message}
+          style={{ marginBottom: 16 }} action={<Button size="small" onClick={refreshEmployees}>重新加载员工名单</Button>} />}
+        <Form.Item name="employee_ids" label="适用员工"
+          extra={!employeePath ? '请先填写有效的排班起止日期。'
+            : !selection ? '正在核对这段日期可办理的员工。'
+              : selection.state === 'ready' && !choices.length ? '这段日期没有可办理的员工。' : undefined}
+          rules={[{ required: true, type: 'array', min: 1, message: '请至少选择一名员工。' }, {
+            validator: async (_, ids?: number[]) => {
+              if (ids?.some(id => !eligibleIds.has(id))) throw new Error('员工名单已变化，请重新选择。')
+            },
+          }]}>
+          <Select mode="multiple" optionFilterProp="label" disabled={!choices.length || busy} options={employeeOptions} />
+        </Form.Item>
         <Form.Item name="late_tolerance" label="迟到宽限（分钟）" rules={minutesRules}>
           <InputNumber controls={false} style={{ width: '100%' }} />
         </Form.Item>
@@ -204,7 +262,7 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
       cancelText="关闭" okText={operation?.action === 'deactivate' ? '确认停用' : '确认启用'} confirmLoading={busy}
       okButtonProps={{ disabled: !ready }}>
       {operation && <Typography.Paragraph>
-        {operation.row.name}，{names(operation.row.employee_ids)}，{operation.row.start_date} 至 {operation.row.end_date}
+        {operation.row.name}，{names(operation.row)}，{operation.row.start_date} 至 {operation.row.end_date}
       </Typography.Paragraph>}
       {saveError && operation && <Alert type="error" showIcon message={saveError} style={{ marginBottom: 16 }} />}
       <Form form={actionForm} name="punch-tolerance-action" layout="vertical" disabled={busy}>

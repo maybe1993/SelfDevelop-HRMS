@@ -220,7 +220,7 @@ async def my_attendance_summary(
     rows,pending = await status(db, [emp.id], start, end)
     rows = sorted(rows, key=lambda row: row.work_date)
     from app.services.exempt_attendance_result import display
-    from app.services.attendance_punctuality import presentation
+    from app.services.attendance_punctuality import measured_totals, presentation
     from app.services.payroll_overtime_compensation import verified_compensation_views
     compensation_views = await verified_compensation_views(db, rows)
     attendance_values=[display(r) for r in rows]
@@ -231,7 +231,7 @@ async def my_attendance_summary(
     )
     late_minutes = sum(r['late_minutes'] or 0 for r in attendance_values)
     early_minutes = sum(r['early_leave_minutes'] or 0 for r in attendance_values)
-    measured_late = [r.actual_late_minutes for r in rows if r.actual_late_minutes is not None]
+    days = [presentation(row) for row in rows]
     absent_days = sum(1 for r in attendance_values if r['is_absent'])
     missing = sum(1 for r in attendance_values if r['is_missing_punch'])
     worked_days = sum(1 for r in attendance_values if (r['actual_minutes'] or 0) > 0)
@@ -256,7 +256,7 @@ async def my_attendance_summary(
             "missing_punch_days": missing,
             "late_minutes": late_minutes,
             "early_leave_minutes": early_minutes,
-            "actual_late_minutes": sum(measured_late) if measured_late else None,
+            **measured_totals(days),
             "ot_hours": round(ot_minutes / 60, 1),
         },
         "days": [{
@@ -265,7 +265,7 @@ async def my_attendance_summary(
             "work_date": r.work_date.isoformat(),
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
-            **presentation(r),
+            **punctuality,
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
             "trip_message": "单列记录，尚未并入出勤与工资" if r.trip_minutes is not None else None,
@@ -278,7 +278,7 @@ async def my_attendance_summary(
             "is_absent": r.is_absent,
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
-        } for r in rows],
+        } for r, punctuality in zip(rows, days)],
     }
 
 
@@ -344,19 +344,23 @@ async def my_makeup_hints(db: DbSession, principal: CurrentPrincipal) -> dict:
         changes = await events(db, [employee.id], start, today)
         inputs, _, assignments, outings, trips = await signatures(db, [employee.id], start, today, with_assignments=True,with_outing=True,with_trip=True)
         from app.services.attendance_punctuality import display_punctuality
+        from app.services.exempt_attendance_result import payload as effective_attendance
         for row in rows:
             if row_status(row, changes, inputs, assignments, outings, trips):
                 pending = True
                 continue
-            punctuality = display_punctuality(row)
-            if row.is_missing_punch or punctuality['late_abnormal'] or punctuality['early_leave_abnormal']:
+            value = effective_attendance(row)
+            punctuality = display_punctuality(row, value)
+            attendance = value or {'is_missing_punch': row.is_missing_punch,
+                                   'late_minutes': row.late_minutes, 'early_leave_minutes': row.early_leave_minutes}
+            if attendance['is_missing_punch'] or punctuality['late_abnormal'] or punctuality['early_leave_abnormal']:
                 late = punctuality['actual_late_minutes']
                 early = punctuality['actual_early_leave_minutes']
                 days.append({"work_date": row.work_date.isoformat(),
-                             "missing_punch": row.is_missing_punch,
-                             "late_minutes": (late if late is not None else row.late_minutes)
+                             "missing_punch": attendance['is_missing_punch'],
+                             "late_minutes": (late if late is not None else attendance['late_minutes'])
                              if punctuality['late_abnormal'] else 0,
-                             "early_leave_minutes": (early if early is not None else row.early_leave_minutes)
+                             "early_leave_minutes": (early if early is not None else attendance['early_leave_minutes'])
                              if punctuality['early_leave_abnormal'] else 0})
     return {**hidden, "visible": True, "start": start.isoformat(), "end": today.isoformat(),
             "pending": pending, "days": days}

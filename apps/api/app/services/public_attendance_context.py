@@ -183,5 +183,8 @@ async def evaluate_version(db,version,bindings,*,keys=None,closing_review=False)
         instances=[row_values(r) for r in sorted(by_instance.values(),key=lambda r:r.id)],
         leave_effects=[row_values(r) for r in leave_effects],public_effects=[row_values(r) for r in public_effects],
         exemptions=sorted([[eid,str(day),v['token']] for (eid,day),v in exemptions.items()]),
-        values=sorted([[eid,str(day),v] for (eid,day),v in values.items()])))
+        # 员工宽限已单独进入对应日期的考勤签名。这里是整套公出方案共用的来源，
+        # 不应因为某个人一日的宽限变化让其他人的已锁日报失效。
+        values=sorted([[eid,str(day),{k: value for k,value in v.items() if k != 'alert_tolerances'}]
+                       for (eid,day),v in values.items()])))
     return values,sources_digest

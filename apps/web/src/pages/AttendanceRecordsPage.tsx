@@ -413,7 +413,7 @@ export default function AttendanceRecordsPage() {
               items={[
                 { key: 'shift', label: '班次', children: detail.record.shift_name ?? '-' },
                 { key: 'dept', label: '部门', children: detail.record.department_name ?? '-' },
-                ...(detail.record.raw_attendance ? [{ key: 'raw', label: '原打卡工时与异常', children: `${formatDuration(detail.record.raw_attendance.actual_minutes)}；${attendanceExceptionText(detail.record.raw_attendance)}。原卡保留；新工资试算采用已启用方案处理后的出勤，已锁定工资不改。` }] : []),
+                ...(detail.record.raw_attendance ? [{ key: 'raw', label: '原打卡工时与异常', children: `${formatDuration(detail.record.raw_attendance.actual_minutes)}；${attendanceExceptionText(detail.record.raw_attendance, detail.record.raw_punctuality)}。原卡保留；新工资试算采用已启用方案处理后的出勤，已锁定工资不改。` }] : []),
                 { key: 'std', label: '标准工时', children: formatDuration(detail.record.standard_minutes) },
                 { key: 'act', label: '考勤出勤', children: formatDuration(detail.record.actual_minutes) },
                 { key: 'punctuality', label: '实际迟到／早退', children: actualPunctualityText(detail.record) },

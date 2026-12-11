@@ -1174,6 +1174,11 @@ async def monthly_report(
                 needs_refresh=str(exc)
         else:
             needs_refresh=await month_status(db,s,start,end)
+        loaded_snapshot = getattr(s, 'input_snapshot', None)
+        punctuality = verified
+        if punctuality is None and isinstance(loaded_snapshot, dict):
+            saved = loaded_snapshot.get('punctuality')
+            punctuality = saved if isinstance(saved, dict) else None
         items.append({
             "uses_daily_closing": verified is not None,
             "stored_summary_available": s.employee_id in present,
@@ -1191,6 +1196,8 @@ async def monthly_report(
             "holiday_ot_minutes": s.holiday_ot_minutes,
             "late_minutes": s.late_minutes,
             "early_leave_minutes": s.early_leave_minutes,
+            "actual_late_minutes": (punctuality or {}).get('actual_late_minutes'),
+            "actual_early_leave_minutes": (punctuality or {}).get('actual_early_leave_minutes'),
             "absent_days": float(s.absent_days),
             "missing_punch_days": s.missing_punch_days,
             "leave_days_by_type": (

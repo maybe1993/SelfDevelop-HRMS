@@ -21,7 +21,7 @@ from app.core.login_access import current_login
 from app.services.employee_access import employee_access
 from app.services.scheduling import required_schedule_gaps
 from app.services.leave_work_minutes import leave_minutes_for_shift, split_work_break, work_intervals
-from app.services.attendance_punctuality import observed, presentation
+from app.services.attendance_punctuality import display_punctuality, presentation
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.models.attendance import (
     AttendanceImportBatch,
@@ -691,7 +691,6 @@ async def recalculate(
         from app.services.exempt_attendance_result import calculate as exempt_calculate
         exemption = exempt_results.get((emp.id, day))
         exempt_result,exempt_basis=exempt_calculate(result, exemption)
-        actual_late, actual_early = observed(result, public_results.get((emp.id, day)), exemption)
         stmt = pg_insert(DailyAttendance).values(
             public_result=public_result,public_basis=public_basis,
             exempt_result=exempt_result,exempt_basis=exempt_basis,
@@ -717,8 +716,8 @@ async def recalculate(
             holiday_ot_minutes=result.holiday_ot_minutes,
             late_minutes=result.late_minutes,
             early_leave_minutes=result.early_minutes,
-            actual_late_minutes=actual_late,
-            actual_early_leave_minutes=actual_early,
+            actual_late_minutes=result.actual_late_minutes,
+            actual_early_leave_minutes=result.actual_early_leave_minutes,
             is_absent=result.absent,
             is_missing_punch=result.missing_punch,
             exceptions=",".join(result.exception_flags) or None,
@@ -881,9 +880,9 @@ async def list_all_records(
         cond.append(or_(
             func.coalesce(value['is_absent'].as_boolean(), DailyAttendance.is_absent),
             func.coalesce(value['is_missing_punch'].as_boolean(), DailyAttendance.is_missing_punch),
-            and_(DailyAttendance.actual_late_minutes.is_(None),
+            and_(DailyAttendance.actual_late_minutes.is_(None), DailyAttendance.actual_early_leave_minutes.is_(None),
                  func.coalesce(value['late_minutes'].as_integer(), DailyAttendance.late_minutes) > 0),
-            and_(DailyAttendance.actual_early_leave_minutes.is_(None),
+            and_(DailyAttendance.actual_late_minutes.is_(None), DailyAttendance.actual_early_leave_minutes.is_(None),
                  func.coalesce(value['early_leave_minutes'].as_integer(), DailyAttendance.early_leave_minutes) > 0),
             case((value.is_not(None), func.coalesce(value['exceptions'].as_string(), '')),
                  else_=func.coalesce(DailyAttendance.exceptions, '')) != '',
@@ -1097,6 +1096,7 @@ async def daily_record_detail(
             "standard_minutes": r.standard_minutes,
             "actual_minutes": r.actual_minutes,
             **presentation(r),
+            "raw_punctuality": display_punctuality(r),
             "outing_minutes": r.outing_minutes,
             "trip_minutes": r.trip_minutes,
             "workday_ot_minutes": r.workday_ot_minutes,

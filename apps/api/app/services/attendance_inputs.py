@@ -183,6 +183,10 @@ async def month_snapshot(db, employee_id, start, end):
     from app.services.public_attendance_result import month_summary as public_summary
     value=public_summary(rows)
     if value is not None:result['public_summary_digest']=digest(value)
+    from app.services.attendance_punctuality import measured_totals, presentation
+    punctuality = measured_totals([presentation(row) for row in rows])
+    if punctuality:
+        result['punctuality'] = punctuality
     return result
 
 

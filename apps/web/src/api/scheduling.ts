@@ -100,6 +100,7 @@ export interface DailyAttendance extends DailyPunctuality {
 
 /** W11：全员考勤记录行 */
 export interface RecordRow extends DailyPunctuality {
+  raw_punctuality?: DailyPunctuality
   attendance_result?: import('../utils/attendance').ExemptAttendanceResult | null
   raw_attendance?: import('../utils/attendance').ExemptAttendanceResult
   outing_minutes?: number | null
@@ -367,6 +368,8 @@ export interface MonthlyReportRow {
   holiday_ot_minutes: number
   late_minutes: number
   early_leave_minutes: number
+  actual_late_minutes?: number | null
+  actual_early_leave_minutes?: number | null
   absent_days: number
   missing_punch_days: number
   leave_days_by_type: Record<string, number>

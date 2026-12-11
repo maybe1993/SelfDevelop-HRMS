@@ -10,6 +10,7 @@ from app.models.attendance import (AttendanceSpecial, OutingRule, PunchRecord, D
 from app.models.approval import FlowInstance, PublicOutingApprovalEffect
 from app.models.public_attendance import PublicAttendanceVersion, PublicAttendanceEvent
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
+from app.models.attendance_punch_tolerance import AttendancePunchTolerance, AttendancePunchToleranceEmployee
 from app.models.day_policy import AttendanceDayVersion
 from app.services import public_outing_versions as reviews
 from app.services.public_attendance_execution import context
@@ -112,6 +113,35 @@ async def test_outing_and_trip_coexist_union_cancel_and_source_refresh(public_ca
     good(await s.client.post(f'/api/v1/attendance/public-outing-records/{rec.id}/cancel',json={'reason':'合成取消'}))
     assert (await status(s.db,[s.eid],D,D))[1];assert (await rows(s))[0].public_result['actual_minutes']==300
     good(await s.precalc());assert (await rows(s))[0].public_result['actual_minutes']==120
+
+
+@pytest.mark.asyncio
+async def test_personal_tolerance_does_not_change_unrelated_days_in_shared_public_basis(public_calc):
+    from app.services.attendance_inputs import signatures
+
+    s = public_calc
+    following_day = date(2026, 11, 3)
+    await enabled(s)
+    good(await s.precalc())
+    before, _ = await signatures(s.db, [s.eid], D, following_day)
+    rule = AttendancePunchTolerance(name='单日迟到宽限', start_date=D, end_date=D,
+        late_tolerance=5, early_tolerance=5, status='active', created_by=s.actor,
+        employees=[AttendancePunchToleranceEmployee(employee_id=s.eid)])
+    s.db.add(rule)
+    await s.db.flush()
+    try:
+        contexts = await context(s.db, [s.eid], D, following_day)
+        assert contexts[s.eid, D]['alert_tolerances'] == [5, 5]
+        assert 'alert_tolerances' not in contexts[s.eid, following_day]
+        after, _ = await signatures(s.db, [s.eid], D, following_day)
+        assert after[s.eid, D] != before[s.eid, D]
+        assert after[s.eid, following_day] == before[s.eid, following_day]
+        assert set((await status(s.db, [s.eid], D, following_day))[1]) == {(s.eid, D)}
+    finally:
+        await s.db.execute(delete(AttendancePunchToleranceEmployee).where(
+            AttendancePunchToleranceEmployee.rule_id == rule.id))
+        await s.db.execute(delete(AttendancePunchTolerance).where(AttendancePunchTolerance.id == rule.id))
+        await s.db.commit()
 
 
 @pytest.mark.asyncio

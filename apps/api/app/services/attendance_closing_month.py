@@ -14,6 +14,7 @@ async def current(db, employee_id, start, end):
     rows=(await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==employee_id,
         DailyAttendance.work_date.between(start,end)).execution_options(populate_existing=True))).all()
     from app.models.system import Employee
+    from app.services.attendance_punctuality import measured_totals, presentation
     from app.services.employment_cutoffs import filter_work_rows, work_range
     person = await db.get(Employee,employee_id)
     rows = await filter_work_rows(db, rows)
@@ -38,4 +39,5 @@ async def current(db, employee_id, start, end):
         holiday_ot_minutes=totals.holiday_ot_minutes,late_minutes=totals.late_minutes,
         early_leave_minutes=totals.early_leave_minutes,absent_days=float(totals.absent_days),
         missing_punch_days=totals.missing_punch_days,leave_days_by_type=leave_days,
-        confirmed_absent_minutes=closed['absent_minutes'],confirmed_days=closed['days'])
+        confirmed_absent_minutes=closed['absent_minutes'],confirmed_days=closed['days'],
+        **measured_totals([presentation(row) for row in rows]))

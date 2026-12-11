@@ -190,9 +190,12 @@ export function attendanceDisplay<T extends object>(row: T & DailyPunctuality & 
 }
 
 /** 原始异常须同时核对结构字段，旧字符串可能没有缺卡标签。 */
-export function attendanceExceptionText(row: ExemptAttendanceResult): string {
-  const keys = [...(row.exceptions?.split(',') ?? []), ...(row.is_absent ? ['absent'] : []), ...(row.is_missing_punch ? ['missing_punch'] : []), ...(row.late_minutes > 0 ? ['late'] : []), ...(row.early_leave_minutes > 0 ? ['early'] : [])]
-  return parseExceptions([...new Set(keys)].join(',')).map(t => t.text).join('、') || '无异常'
+export function attendanceExceptionText(row: ExemptAttendanceResult, punctuality?: DailyPunctuality): string {
+  const { late, early } = punctualityAbnormalities({ ...row, ...punctuality })
+  const keys = [...(row.exceptions?.split(',') ?? []), ...(row.is_absent ? ['absent'] : []),
+    ...(row.is_missing_punch ? ['missing_punch'] : [])]
+  return dailyExceptionTags({ exceptions: keys.join(','), late_abnormal: late || punctuality?.late_abnormal,
+    early_leave_abnormal: early || punctuality?.early_leave_abnormal }).map(t => t.text).join('、') || '无异常'
 }
 
 export function punchTimeText(clock: string, zone?: string, instant?: string): string {

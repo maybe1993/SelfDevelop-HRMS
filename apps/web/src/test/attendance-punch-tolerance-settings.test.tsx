@@ -1,11 +1,12 @@
 import { App } from 'antd'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
 import AttendanceSettingsPage from '../pages/AttendanceSettingsPage'
 import { attendanceTestWriter } from './attendanceTestRender'
 
 const base = '/v1/attendance/settings/punch-tolerances'
+const eligible = (start: string, end: string) => `${base}/eligible-employees?start_date=${start}&end_date=${end}`
 const staff = [
   { id: 11, employee_no: 'E011', name: '合成员工甲' },
   { id: 23, employee_no: 'E023', name: '合成员工乙' },
@@ -35,9 +36,15 @@ function change(dialog: ReturnType<typeof within>, name: string, value: string) 
   fireEvent.change(dialog.getByLabelText(name), { target: { value } })
 }
 
-async function chooseEmployees(dialog: ReturnType<typeof within>) {
-  fireEvent.mouseDown(dialog.getByLabelText('适用员工'))
-  for (const person of staff) {
+async function openEmployeeOptions(dialog: ReturnType<typeof within>) {
+  const input = dialog.getByLabelText('适用员工')
+  await waitFor(() => expect(input).toBeEnabled())
+  fireEvent.mouseDown(input)
+}
+
+async function chooseEmployees(dialog: ReturnType<typeof within>, people = staff) {
+  await openEmployeeOptions(dialog)
+  for (const person of people) {
     fireEvent.click(await screen.findByText(`${person.name}（${person.employee_no}）`, { selector: '.ant-select-item-option-content' }))
   }
 }
@@ -45,6 +52,7 @@ async function chooseEmployees(dialog: ReturnType<typeof within>) {
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async path => {
     if (path === base) return [rule]
+    if (path.startsWith(`${base}/eligible-employees?`)) return staff
     if (path.startsWith('/v1/staff-options/attendance?')) return { total: staff.length, items: staff }
     if (path.endsWith('/capabilities')) return { version: 1, items: [] }
     return []
@@ -79,28 +87,36 @@ it('没有考勤查看权限时不显示页签或读取宽限规则', async () =
 })
 
 it('明确选人，校验起止日期和分钟数后保存草稿，失败保留输入', async () => {
-  vi.mocked(api.get).mockImplementation(async path => path.startsWith('/v1/staff-options/attendance?')
-    ? { total: staff.length, items: staff } : path.endsWith('/capabilities') ? { version: 1, items: [] } : [])
+  const otherGet = vi.mocked(api.get).getMockImplementation()!
+  vi.mocked(api.get).mockImplementation(async path => path === base ? [] : otherGet(path))
   vi.mocked(api.post)
     .mockRejectedValueOnce(new ApiError(409, { code: 'CONFLICT', message: '当前日期已有宽限规则，请核对。' }))
     .mockResolvedValueOnce(rule)
   render(settings())
   await openTab()
   const dialog = await openDraft()
+  const submitButton = dialog.getByRole('button', { name: '保存草稿' })
+  expect(dialog.getByLabelText('适用员工')).toBeDisabled()
   change(dialog, '规则名称', draft.name)
   change(dialog, '排班开始日期', draft.start_date)
+  expect(api.get).not.toHaveBeenCalledWith(eligible(draft.start_date, ''))
   change(dialog, '排班结束日期', '2027-01-02')
+  expect(submitButton).toBeDisabled()
+  expect(api.get).not.toHaveBeenCalledWith(eligible(draft.start_date, '2027-01-02'))
+  await dialog.findByText('适用排班日期最多 366 天。')
+
+  change(dialog, '排班结束日期', draft.end_date)
+  await waitFor(() => expect(submitButton).toBeEnabled())
+  expect(api.get).toHaveBeenCalledWith(eligible(draft.start_date, draft.end_date))
   change(dialog, '迟到宽限（分钟）', '5.5')
   change(dialog, '早退宽限（分钟）', '1441')
-  const submit = () => fireEvent.click(dialog.getByRole('button', { name: '保存草稿' }))
+  const submit = () => fireEvent.click(submitButton)
   submit()
   await dialog.findByText('请至少选择一名员工。')
-  expect(dialog.getByText('适用排班日期最多 366 天。')).toBeInTheDocument()
-  expect(dialog.getAllByText('请输入 0 至 1440 之间的整数。')).toHaveLength(2)
+  await waitFor(() => expect(dialog.getAllByText('请输入 0 至 1440 之间的整数。')).toHaveLength(2))
   expect(api.post).not.toHaveBeenCalled()
 
   await chooseEmployees(dialog)
-  change(dialog, '排班结束日期', draft.end_date)
   change(dialog, '迟到宽限（分钟）', String(draft.late_tolerance))
   change(dialog, '早退宽限（分钟）', String(draft.early_tolerance))
   submit()
@@ -115,6 +131,70 @@ it('明确选人，校验起止日期和分钟数后保存草稿，失败保留�
   expect(api.post).toHaveBeenCalledTimes(2)
   expect(api.post).toHaveBeenLastCalledWith(base, draft)
   expect(await screen.findByRole('row', { name: /节后班次宽限.*草稿/ })).toBeInTheDocument()
+})
+
+it('日期变化后重新选择员工，旧名单晚到也只能保存新日期的员工', async () => {
+  const capture = vi.mocked(api.get).getMockImplementation()!
+  const borrowed = { id: 41, employee_no: 'E041', name: '新日期借入员工' }
+  const oldEnd = '2026-02-01'
+  const pendingEnd = '2026-02-02'
+  const newEnd = '2026-02-03'
+  let finishPending!: (people: typeof staff) => void
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path === eligible(draft.start_date, oldEnd)) return staff.slice(0, 1)
+    if (path === eligible(draft.start_date, pendingEnd)) return new Promise(resolve => { finishPending = resolve })
+    if (path === eligible(draft.start_date, newEnd)) return [borrowed]
+    return capture(path)
+  })
+  const saved = { ...draft, end_date: newEnd, employee_ids: [borrowed.id], late_tolerance: 0, early_tolerance: 0 }
+  vi.mocked(api.post).mockResolvedValue({ ...saved, id: 9, status: 'draft' })
+
+  render(settings())
+  await openTab()
+  const dialog = await openDraft()
+  change(dialog, '规则名称', saved.name)
+  change(dialog, '排班开始日期', draft.start_date)
+  change(dialog, '排班结束日期', oldEnd)
+  await chooseEmployees(dialog, staff.slice(0, 1))
+  expect(dialog.getByText('合成员工甲（E011）')).toBeInTheDocument()
+
+  change(dialog, '排班结束日期', pendingEnd)
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith(eligible(draft.start_date, pendingEnd)))
+  expect(dialog.getByLabelText('适用员工')).toBeDisabled()
+  expect(dialog.getByRole('button', { name: '保存草稿' })).toBeDisabled()
+  expect(dialog.queryByText('合成员工甲（E011）')).not.toBeInTheDocument()
+
+  change(dialog, '排班结束日期', newEnd)
+  await waitFor(() => expect(dialog.getByLabelText('适用员工')).toBeEnabled())
+  await act(async () => { finishPending(staff) })
+  await openEmployeeOptions(dialog)
+  expect(screen.queryByText('合成员工甲（E011）', { selector: '.ant-select-item-option-content' })).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByText('新日期借入员工（E041）', { selector: '.ant-select-item-option-content' }))
+  fireEvent.click(dialog.getByRole('button', { name: '保存草稿' }))
+  await screen.findByText('草稿已保存，可以另行启用。')
+  expect(api.post).toHaveBeenCalledWith(base, saved)
+  expect(await screen.findByRole('row', { name: /新日期借入员工（E041）/ })).toBeInTheDocument()
+})
+
+it('按日期核对员工失败时停用选人和保存，重试仍保留日期和名称', async () => {
+  const capture = vi.mocked(api.get).getMockImplementation()!
+  const lookup = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(staff)
+  vi.mocked(api.get).mockImplementation(async path => path === eligible(draft.start_date, draft.end_date) ? lookup() : capture(path))
+  render(settings())
+  await openTab()
+  const dialog = await openDraft()
+  change(dialog, '规则名称', draft.name)
+  change(dialog, '排班开始日期', draft.start_date)
+  change(dialog, '排班结束日期', draft.end_date)
+  await dialog.findByText('员工名单加载失败，请重试。')
+  expect(dialog.getByLabelText('适用员工')).toBeDisabled()
+  expect(dialog.getByRole('button', { name: '保存草稿' })).toBeDisabled()
+  expect(api.post).not.toHaveBeenCalled()
+  fireEvent.click(dialog.getByRole('button', { name: '重新加载员工名单' }))
+  await chooseEmployees(dialog)
+  expect(lookup).toHaveBeenCalledTimes(2)
+  expect(dialog.getByLabelText('规则名称')).toHaveValue(draft.name)
+  expect(dialog.getByLabelText('排班结束日期')).toHaveValue(draft.end_date)
 })
 
 it('草稿另行启用，停用保留记录，启停失败时原因继续可编辑', async () => {

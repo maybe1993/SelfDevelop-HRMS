@@ -25,25 +25,28 @@ def exempt_minutes(coverage, policy):
     return late, early
 
 
-def observed(result, public=None, exemption=None):
-    if public:
-        return public_minutes(public['day'])
-    if exemption:
-        return exempt_minutes(exemption['coverage'], exemption['policy'])
-    return result.actual_late_minutes, result.actual_early_leave_minutes
-
-
 def display_punctuality(row, value=None):
-    value = value or {}
     late = getattr(row, 'actual_late_minutes', None)
     early = getattr(row, 'actual_early_leave_minutes', None)
+    current_result = late is not None or early is not None
+    if current_result and value is not None:
+        if value is getattr(row, 'closing_result', None):
+            source = row.closing_basis['evidence']['source']
+            if source.get('elapsed_attendance') is None:
+                late, early = public_minutes(source)
+        elif value is getattr(row, 'public_result', None):
+            late, early = public_minutes(row.public_basis['day'])
+        elif value is getattr(row, 'exempt_result', None):
+            basis = row.exempt_basis
+            late, early = exempt_minutes(basis['coverage'], basis['parameters'])
+    value = value or {}
     flags = set((value.get('exceptions', row.exceptions) or '').split(','))
     return dict(
         actual_late_minutes=late,
         actual_early_leave_minutes=early,
-        late_abnormal='late' in flags or (late is None and value.get('late_minutes', row.late_minutes) > 0),
+        late_abnormal='late' in flags or (not current_result and value.get('late_minutes', row.late_minutes) > 0),
         early_leave_abnormal=bool({'early', 'early_leave'} & flags)
-        or (early is None and value.get('early_leave_minutes', row.early_leave_minutes) > 0),
+        or (not current_result and value.get('early_leave_minutes', row.early_leave_minutes) > 0),
     )
 
 
@@ -51,3 +54,12 @@ def presentation(row):
     from app.services.exempt_attendance_result import payload
     value = payload(row)
     return dict(attendance_result=value, **display_punctuality(row, value))
+
+
+def measured_totals(days):
+    totals = {}
+    for field in ('actual_late_minutes', 'actual_early_leave_minutes'):
+        minutes_recorded = [day[field] for day in days if day[field] is not None]
+        if minutes_recorded:
+            totals[field] = sum(minutes_recorded)
+    return totals
