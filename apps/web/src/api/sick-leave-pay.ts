@@ -49,6 +49,7 @@ export interface SickLeaveReviewDay {
 }
 
 export interface SickLeaveDraft {
+  can_review?: boolean
   status: 'pending' | 'applied'
   quote_ref: string
   reason: string | null

@@ -129,3 +129,17 @@ it('金额隐藏时即使原响应带病假资料，也不展示核对入口', a
   expect(screen.queryByRole('button', { name: /查看病假工资|核对病假工资/ })).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
 })
+
+it('锁定后可回看实际采用的核对说明，无法重新保存', async () => {
+  const recorded = { date, attendance_ref: 'shift-1', duration_mode: 'none' as const, duration_days: null,
+    duration_ref: null, already_paid: '10.00', paid_ref: '原基本工资已计入部分病假工资', item_codes: ['BASE'] }
+  draft = { ...quote, status: 'applied', days: [quote.days[0]], review: { id: 48, days: [recorded] },
+    result: { target_pay: '25.00', already_paid: '10.00', adjustment: '15.00' } }
+  detailStatus = 'locked'
+  render(view(person, 'locked'))
+  fireEvent.click(screen.getByRole('button', { name: '核对工资明细' }))
+  fireEvent.click(await screen.findByRole('button', { name: '查看病假工资' }))
+  const ui = within(await screen.findByRole('dialog', { name: '合成测试员工的病假工资' }))
+  expect(ui.getByText(/原基本工资已计入部分病假工资/)).toBeInTheDocument()
+  expect(ui.queryByRole('button', { name: '保存病假核对' })).not.toBeInTheDocument()
+})

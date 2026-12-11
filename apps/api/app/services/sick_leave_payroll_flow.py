@@ -144,16 +144,17 @@ def detail_view(detail, review=None):
         return None
     quote = raw['quote']
     shown_review = None
-    if review is not None:
+    if review is not None and review.detail_id == detail.id:
         same_quote = review.quote_ref == quote['quote_ref']
         days = [{key: value for key, value in row.items() if key not in ('day', 'source_item_codes')}
                 | {'date': row['day'], 'item_codes': row['source_item_codes']} for row in review.reviewed_days]
         shown_review = dict(id=review.id, days=days if same_quote else [])
     calculation = raw['calculation']['calculation'] if raw['calculation'] is not None else None
     status = raw['status']
-    if review is not None and review.id != raw['review_id']:
+    if detail.status == 'draft' and review is not None and review.id != raw['review_id']:
         status, calculation = 'pending', None
     return dict(status=status, quote_ref=quote['quote_ref'], reason=quote['reason'] or raw.get('review_issue'),
+        can_review=quote['reason'] is None,
         days=[{key: day[key] for key in ('date', 'attendance_ref', 'scheduled_minutes', 'sick_minutes', 'duration_mode')}
               for day in quote['days']], items=quote['original']['items'], review=shown_review,
         result={key: calculation[key] for key in ('target_pay', 'already_paid', 'adjustment')} if calculation else None)

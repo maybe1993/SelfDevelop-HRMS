@@ -1606,7 +1606,14 @@ async def get_detail(
     from app.services.sick_leave_payroll_review import latest_review
     sick_leave = None
     if detail.sick_leave_pay_basis is not None and field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible':
-        review = await latest_review(db, detail.id) if detail.status == 'draft' else None
+        from app.models.sick_leave_payroll_review import SickLeavePayrollReview
+        adopted_id = detail.sick_leave_pay_basis['review_id']
+        if detail.status == 'draft':
+            review = await latest_review(db, detail.id)
+        elif adopted_id is not None:
+            review = await db.get(SickLeavePayrollReview, adopted_id)
+        else:
+            review = None
         sick_leave = sick_leave_detail_view(detail, review)
 
     return payroll_management_view({
@@ -2025,6 +2032,12 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
             latest = select(Review).where(Review.detail_id.in_(review_ids)).distinct(Review.detail_id) \
                 .order_by(Review.detail_id, Review.version.desc())
             sick_reviews = {row.detail_id: row for row in (await db.scalars(latest)).all()}
+    elif visible_amount:
+        adopted_ids = {d.sick_leave_pay_basis['review_id'] for d, _, _ in rows if d.sick_leave_pay_basis is not None}
+        adopted_ids.discard(None)
+        if adopted_ids:
+            sick_reviews = {row.detail_id: row for row in
+                            (await db.scalars(select(Review).where(Review.id.in_(adopted_ids)))).all()}
     messages = {}
     if task.status == TASK_CALCULATED:
         # 同一次分页查看使用整份任务的提示，翻页期间发生参保变更也会要求刷新。

@@ -261,6 +261,8 @@ async def test_approved_half_day_only_adds_or_deducts_reviewed_difference_and_lo
     assert login.status_code == 200
     reread = await read_statement(independent, detail_id)
     assert reread['status'] == 'locked'
+    assert reread['sick_leave']['review']['id'] == checked['id']
+    assert reread['sick_leave']['review']['days'][0]['paid_ref'] == payload['days'][0]['paid_ref']
     assert (reread['gross_pay'], reread['tax'], amounts(reread)) == (
         reviewed['gross_pay'], reviewed['tax'], amounts(reviewed),
     )
@@ -315,6 +317,11 @@ async def test_only_sick_leave_assessor_with_full_amount_permission_can_save(sic
         restricted = await role_login(sample, permissions, field_policy)
         denied = await restricted.post(url, json=payload)
         assert denied.status_code == 403, denied.text
+        if not field_policy:
+            hidden = await restricted.get(f'{ROOT}/details/{detail_id}')
+            assert hidden.status_code == 200 and 'sick_leave' not in hidden.json()
+            hidden_batch = await restricted.get(f'{ROOT}/tasks/{sample.tids[0]}/details')
+            assert hidden_batch.status_code == 200 and 'sick_leave' not in hidden_batch.json()['items'][0]
     independent, login = await sample.login(is_admin=True)
     assert login.status_code == 200
     assert (await read_statement(independent, detail_id))['sick_leave']['review'] is None

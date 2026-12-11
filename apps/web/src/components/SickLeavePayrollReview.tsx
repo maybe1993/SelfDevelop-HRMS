@@ -30,7 +30,7 @@ const durationReference = [{ required: true, whitespace: true, message: '请填�
 
 export function sickLeaveStatus(value: SickLeaveDraft) {
   if (value.status === 'applied') return '本次明细已采用'
-  return value.review ? '已有核对记录，请重新试算' : '待核对'
+  return value.review?.days.length ? '已有核对记录，请重新试算' : '待核对'
 }
 
 function reviewFields(value: SickLeaveDraft): ReviewFields[] {
@@ -66,7 +66,7 @@ export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, clo
   const sending = useRef(false)
   const visible = access.can('payroll:read') && access.canView('payroll:view_amount', 'payroll')
   const mayEdit = visible && isDraft && access.can(SICK_LEAVE_ASSESS)
-  const ready = draft.quote_ref.trim() !== '' && draft.days.length > 0
+  const ready = draft.can_review !== false && draft.quote_ref.trim() !== '' && draft.days.length > 0
     && draft.days.every(day => day.duration_mode !== null && day.attendance_ref.trim() !== '')
   const income = draft.items.filter(item => item.type === 'income')
 
@@ -119,7 +119,9 @@ export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, clo
       {error && <Alert type="error" showIcon message={error} />}
       <Form form={form} layout="vertical" initialValues={{ days: reviewFields(draft) }} onFinish={values => void submit(values)}
         disabled={busy || needsRead}>
-        {draft.days.map((day, index) => <Card key={day.date} size="small" title={day.date}>
+        {draft.days.map((day, index) => {
+          const recorded = draft.review?.days.find(row => row.date === day.date)
+          return <Card key={day.date} size="small" title={day.date}>
           <p>排班 {day.scheduled_minutes} 分钟，病假 {day.sick_minutes} 分钟。{day.duration_mode === null
             ? '病假时长口径待核对。' : `时长口径为${durationNames[day.duration_mode]}。`}</p>
           {mayEdit && ready ? <>
@@ -147,8 +149,11 @@ export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, clo
                 value: item.code, label: `${item.name}（${item.code}，${item.amount} 元）`,
               }))} />
             </Form.Item>
-          </> : null}
-        </Card>)}
+          </> : recorded && <>
+            <p>原工资已计入 {recorded.already_paid} 元。{recorded.paid_ref}</p>
+            {recorded.duration_days !== null && <p>核对时长 {recorded.duration_days} 天。{recorded.duration_ref}</p>}
+          </>}
+        </Card>})}
       </Form>
     </Space>
   </Modal>
