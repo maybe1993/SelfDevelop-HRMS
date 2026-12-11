@@ -1,0 +1,73 @@
+--- a/apps/api/tests/test_payroll_day_count_methods.py
++++ b/apps/api/tests/test_payroll_day_count_methods.py
+@@ -21,0 +22,27 @@
++
++
++async def payroll_snapshot(client, task_id, employee_id):
++    tasks = await client.get(f'{ROOT}/payroll/tasks', params={'period': MONTH})
++    assert tasks.status_code == 200, tasks.text
++    task, = [row for row in tasks.json() if row['id'] == task_id]
++    assert task['whole_task_visible'] and task['employee_count'] == 1
++
++    response = await client.get(f'{ROOT}/payroll/tasks/{task_id}/details')
++    assert response.status_code == 200, response.text
++    details = response.json()
++    assert details['task_id'] == task_id and details['total'] == 1
++    row, = details['items']
++    assert row['employee_id'] == employee_id
++
++    response = await client.get(f"{ROOT}/payroll/details/{row['id']}")
++    assert response.status_code == 200, response.text
++    statement = response.json()
++    assert statement['id'] == row['id'] and statement['employee_id'] == employee_id
++    assert statement['gross_pay'] == row['gross_pay'] != '***'
++    return task, details['items'], statement
++
++
++def without_attendance_refresh(status):
++    # 日历变更会更新重算提示，工资任务和明细的其余字段应保持。
++    return {key: value for key, value in status.items()
++            if key not in ('attendance_needs_refresh', 'attendance_message')}
+@@ -47,0 +75 @@
++        payroll_client = s.a
+@@ -67,2 +95,5 @@
+-            reader = await role_login(s, ['payroll:write'], {'payroll:view_amount': {'payroll': 'visible'}})
+-            calendars = await reader.get(path)
++            payroll_client = await role_login(
++                s, ['payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock'],
++                {'payroll:view_amount': {'payroll': 'visible'}},
++            )
++            calendars = await payroll_client.get(path)
+@@ -75 +106 @@
+-        result = await s.a.post(f'{ROOT}/payroll/schemes', json=dict(
++        result = await payroll_client.post(f'{ROOT}/payroll/schemes', json=dict(
+@@ -82 +113 @@
+-        result = await s.a.post(scheme_path + '/items', json={
++        result = await payroll_client.post(scheme_path + '/items', json={
+@@ -85 +116 @@
+-        result = await s.a.post(scheme_path + '/publish', json={})
++        result = await payroll_client.post(scheme_path + '/publish', json={})
+@@ -87 +118 @@
+-        result = await s.a.post(f'{ROOT}/payroll/calculate', json={
++        result = await payroll_client.post(f'{ROOT}/payroll/calculate', json={
+@@ -105,0 +137,4 @@
++            original_task, original_rows, original_statement = await payroll_snapshot(payroll_client, task_id, s.eid)
++            assert original_task['status'] == 'calculated' and original_task['locked_at'] is None
++            assert original_statement['status'] == 'draft'
++            assert original_statement['salary_rate_explanation']['day_count'] == expected
+@@ -109 +144 @@
+-            rejected = await lock(s, task_id)
++            rejected = await payroll_client.post(f'{ROOT}/payroll/tasks/{task_id}/lock', json={})
+@@ -110,0 +146,12 @@
++            assert rejected.json()['code'] == 'PAYROLL_ATTENDANCE_CHANGED'
++
++            # 换一个客户端重新登录同一普通薪资专员，独立读取原任务及工资单。
++            verifier, login = await s.login()
++            assert verifier is not payroll_client and login.status_code == 200
++            me = await verifier.get(f'{ROOT}/auth/me')
++            assert me.status_code == 200 and me.json()['user_id'] == s.uid and not me.json()['is_super']
++            task, rows, statement = await payroll_snapshot(verifier, task_id, s.eid)
++            assert task['attendance_needs_refresh'] and '折算天数' in task['attendance_message']
++            assert without_attendance_refresh(task) == without_attendance_refresh(original_task)
++            assert rows == original_rows
++            assert without_attendance_refresh(statement) == without_attendance_refresh(original_statement)

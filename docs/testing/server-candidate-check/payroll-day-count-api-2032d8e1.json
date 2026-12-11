@@ -61,6 +61,40 @@
     "independent_sign_in_readback_after_rejected_lock_covered_in_this_job": false,
     "salary_specialist_calendar_list_checked_with_and_without_visible_amount_permission": true,
     "employee_calendar_days_payslip_readback_verified": true,
-    "explanation": "两种环境由主代理核对服务器终态，Astra 独立核对同一源码的断言和口径。锁定拒绝后使用新的数据库会话核对原记录，另补独立登录的网页接口回读。"
+    "explanation": "两种设置的服务器终态由主代理核对，Astra 独立核对同一源码的断言和口径。专项使用新的数据库会话读回记录。另做独立登录补验，其回执见下。"
+  },
+  "supplemental_independent_sign_in": {
+    "status": "PASS",
+    "server_job": "payroll-day-count-independent-readback-2032d8e1-r2",
+    "verification_sha256": "15e935103a226ca80b7ce541e9262dd60472001ecca5997cd2c64808d4e95c74",
+    "environment_verification_sha256": "9740ff3dbe6f06b460c4e13ef31fbbb666749594f79c00954b78390897231715",
+    "test_log_sha256": "c1818c1538cf96124b7a51106e31014691469d87a28f1ce010e0053380eaf8ab",
+    "mounted_test_sha256": "ea32cb37e1de5ac9f870aee8b920c4f07c4f0fe4144f61eda167348dfce18dce",
+    "reproducible_case_patch": "payroll-day-count-independent-readback-2032d8e1.patch",
+    "patch_sha256": "02929d64ad4cd4264347a99a73c1387eaef383b81b983d4d5fbf146c97ad1e38",
+    "runner_exit": 0,
+    "tests_passed_by_setting": {
+      "development": 1,
+      "production": 1
+    },
+    "regular_salary_specialist_created_and_trialled_workdays_scheme": true,
+    "lock_rejected_after_work_calendar_change": true,
+    "lock_rejection_code": "PAYROLL_ATTENDANCE_CHANGED",
+    "fresh_independent_login_read_task_and_both_detail_views": true,
+    "only_attendance_refresh_fields_changed": true,
+    "wage_amounts_tax_and_original_records_preserved": true,
+    "used_same_application_image_as_targeted_tests": true,
+    "tested_source_unchanged": true,
+    "isolated_test_resources_cleaned": true,
+    "formal_runtime_metadata_unchanged": true,
+    "earlier_setup_failure": {
+      "server_job": "payroll-day-count-independent-readback-2032d8e1-r1",
+      "runner_exit": 1,
+      "container_init_exit": 125,
+      "business_tests_started": false,
+      "verification_sha256": "859b3547959ebabe60812eeb7464a2b4993e79f81478a7c2128c46e648ea13e9",
+      "test_log_sha256": "a813e5fc3debc051c2da6cfd19c04fae8b58dbc9841487cf200887deb525d78c",
+      "explanation": "挂载位置在只读目录下且文件名不存在，容器在准备时停止。复验改为挂载到现有文件名。两轮使用的用例和镜像相同。"
+    }
   }
 }
