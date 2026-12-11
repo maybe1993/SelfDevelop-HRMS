@@ -2,6 +2,7 @@
 import asyncio
 from datetime import date, timedelta
 from decimal import Decimal
+from hashlib import sha256
 
 import pytest
 import pytest_asyncio
@@ -145,9 +146,10 @@ async def test_same_shift_shows_actual_minutes_and_only_flags_above_each_employe
             for day, lateness in zip(days, (8, 5)):
                 db.add(ShiftSchedule(employee_id=employee, work_date=day, shift_id=shift_id))
                 for side, minute in [('punch_in', 540 + lateness), ('punch_out', 1073)]:
+                    external_id = f'{prefix}-{employee}-{day}-{side}'
                     db.add(PunchRecord(employee_id=employee, work_date=day, punch_type=side,
                                        punch_minute=minute, source_system='tolerance_test',
-                                       external_id=f'{prefix}-{employee}-{day}-{side}'))
+                                       external_id=external_id, content_hash=sha256(external_id.encode()).hexdigest()))
     dates = dict(start_date=FIRST.isoformat(), end_date=second_day.isoformat())
     try:
         first = await draft(s.admin, [one], end=second_day)

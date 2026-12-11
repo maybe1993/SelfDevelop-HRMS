@@ -1,0 +1,59 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_SYNTHETIC_API_AND_INTERNAL_PROXY",
+  "old_revision": "281486724738fcf35129c052b934b3d84d87b248",
+  "candidate_revision": "916fe00870eb5364910be0135d824e40b2e4bf95",
+  "candidate_manifest_sha256": "4d9cdfbceec65813c675b6c04a5a76a774aa9d18f4ba34a414a76db190a0f36e",
+  "attempts": [
+    {
+      "directory": "rollback-916fe008-a-r1",
+      "status": "NEEDS_REVIEW",
+      "summary": "旧版种子导入了旧镜像没有的数据库工具，未开始业务演练。",
+      "receipt_sha256": "12cf5af7fd2aa8e526313237e6b9e98d5598f05d1b297d8668356a022f27fcb3"
+    },
+    {
+      "directory": "rollback-916fe008-a-r2",
+      "status": "NEEDS_REVIEW",
+      "summary": "旧版种子已保存。核对合成库摘要时，查询缺少表别名，未开始切换探测。",
+      "receipt_sha256": "c5c4d5cb8c3b550b47d2574cd77408c4e41b296bc0fdc35cec51b7b286c20938"
+    },
+    {
+      "directory": "rollback-916fe008-a-r3",
+      "status": "PASS",
+      "runner_sha256": "566dc25d64f939310e80d2f25f0bad172f1cb77119127c06546d6d41b35a14fd",
+      "receipt_sha256": "a62a96da1b8b1edf1b4540a346906b2a334ccc4d30b25ccea38f6624790dec70",
+      "candidate_login_http": 503,
+      "candidate_upload_http": 503,
+      "failed_candidate_readiness_http": 502,
+      "synthetic_database_rows_and_sequences_unchanged": true,
+      "old_admin_roster_and_employee_application_reread_match": true
+    },
+    {
+      "directory": "rollback-916fe008-b-r1",
+      "status": "NEEDS_REVIEW",
+      "summary": "候选正常拒绝未配置完整身份证件查看权限的合成管理员打开整份档案附件。未执行附件保存。",
+      "receipt_sha256": "cc20bbd871f84dd1e41f728433373a8bdd48cb1fddd2ca1f4fd3be3ea0725cf3"
+    },
+    {
+      "directory": "rollback-916fe008-b-r2",
+      "status": "PASS",
+      "runner_sha256": "2adae4244a481c34a25a96b6b443c700aedb8e025ef721964757e03448597f76",
+      "receipt_sha256": "95bb342b844caca5f7e273e7d53e219c792b7c2a2332318f542b736ffac58b7c",
+      "candidate_upload_http": 201,
+      "failed_candidate_readiness_http": 502,
+      "synthetic_candidate_backup_sha256": "f6682ba2e94b0d59e8903951b1e7404be93315a55301f3e6879466a151492dee",
+      "synthetic_candidate_backup_bytes": 726537,
+      "restored_attachment_sha256": "4c416da825bfb63bd0bbc6b9c6b27f2714109668443679c6cdb0568f44128152",
+      "restored_attachment_bytes": 69,
+      "original_and_restored_attachment_id_match": true,
+      "retry_http": 200,
+      "retry_added_rows": 0,
+      "old_admin_roster_and_employee_application_reread_match": true
+    }
+  ],
+  "all_test_resources_cleaned": true,
+  "daily_containers_images_ports_and_start_times_unchanged": true,
+  "formal_database_or_session_used": false,
+  "formal_release_executed": false,
+  "safari_exercised": false
+}
