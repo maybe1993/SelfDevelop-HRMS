@@ -13,6 +13,8 @@
 
 12 月 11 日，修复版 `916fe008` 的整套检查已在服务器启动，后台与独立网页共用 1,121 份源码文件的同一清单。发布中断修复已通过 20 项保护测试和实际中断复验，考勤周期的部门管理员发布、更正及部门只读角色回看在两种设置各通过 3 项。整套、Safari 实操、正式切换和业务验收仍分别跟进。 [中断复验](../testing/server-candidate-check/term-drill-recheck-20261211.json) · [考勤周期角色](../testing/permissions/attendance-period-department-role-20261211.json)
 
+后续修正首页探测误读访问日志的问题，正常首页和模拟 HTTP 503 已分别复验。工资明细新增逐日加班倍率回看，含不达起算要求的 0 分钟，两种后台设置各通过 10 项。计件、考勤导入、工资明细和共用提示的 4 份网页专项共 62 项及网页构建通过。新候选 `dff9ade5` 的 1,121 份源码清单已在服务器核对，`916fe008` 的原整套作业继续留存。 [首页探测](../testing/server-candidate-check/web-runtime-probe-20261211.json) · [工资读回](../testing/payroll-overtime-compensation/management-readback-20261211.json) · [网页专项](../testing/plain-language/payroll-and-import-web-20261211.json)
+
 ## 12 月 4 日服务器检查和计件定价
 
 | 项目 | 当前结果 | 还需完成 |

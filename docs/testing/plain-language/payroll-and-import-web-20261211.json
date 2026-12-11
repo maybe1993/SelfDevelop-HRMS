@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_EXPLANATION_PIECEWORK_AND_ATTENDANCE_IMPORT_TARGETED_WEB",
+  "server_directory": "/opt/hrms-release-backups/payroll-and-wording-20261211-r1",
+  "baseline_revision": "916fe00870eb5364910be0135d824e40b2e4bf95",
+  "baseline_web_builder": "sha256:bb7fd67975608a43ac01ea0d44cbde9e3d1f389345c6fddcd4ae790d78eb0600",
+  "candidate_revision": "dff9ade506eb3e2a5c8e1c5248670611f1ae026b",
+  "web_exit_code": 0,
+  "web_build": "PASS",
+  "test_results": {
+    "src/test/shift-import-permission.test.tsx": 29,
+    "src/test/piecework-page.test.tsx": 18,
+    "src/test/components.test.tsx": 13,
+    "src/test/salary-rate-explanation.test.tsx": 2
+  },
+  "tests_passed": 62,
+  "tested_web_changed_files_match_candidate": 8,
+  "checked": [
+    "考勤导入把日期和打卡时间的错误分开说明，原错误码、行号和返回说明保留。",
+    "计件录入、文件导入及审核失败说明具体操作，并保留原错误和已填写内容。",
+    "工资管理中的加班费倍率、调休比例和查看权限分别核对。"
+  ],
+  "raw_web_log_sha256": "f58adce28ee58cc36d3848f4c4a571c918b2a69f0dfb3aada040be1289df81d7",
+  "temporary_container_cleaned": true,
+  "full_suite_passed": false,
+  "safari_exercised": false,
+  "production_deployed": false
+}
