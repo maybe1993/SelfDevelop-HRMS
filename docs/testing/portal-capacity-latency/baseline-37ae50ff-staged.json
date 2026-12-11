@@ -1,0 +1,24 @@
+{
+  "status": "STAGED_NOT_RUN",
+  "scope": "SAME_VERSION_NORMAL_CONFIGURATION_REQUEST_LIST_CAPACITY",
+  "revision": "37ae50ff16c38a4e57e31719fc9c726e4bcc4040",
+  "source_manifest_sha256": "a94ca5bb5384921fe1b94f67e7dc127a495f124b3a40b2fa2608c8af479efb2d",
+  "package_sha256": "97cc8ab35256917b83826314df9fc70083fc74621529c91ea7d23916d46ed4db",
+  "archive_and_all_files_verified_on_server": true,
+  "runs": [
+    {
+      "server_job": "uat02-37ae50ff-baseline-c20-r1",
+      "concurrency": 20
+    },
+    {
+      "server_job": "uat02-37ae50ff-baseline-c200-r1",
+      "concurrency": 200
+    }
+  ],
+  "planned_reads_each_mode": 800,
+  "exclusive_target_http_p95_ms_each_mode": 500,
+  "requires_audited_same_revision_runtime_images": true,
+  "uses_same_server_lock_as_full_run": true,
+  "http_p95_ms": null,
+  "safari_and_month_attendance_measurements_completed": false
+}

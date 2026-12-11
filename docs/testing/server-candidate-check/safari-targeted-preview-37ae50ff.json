@@ -1,0 +1,31 @@
+{
+  "status": "READY_AND_CLOSED",
+  "scope": "ISOLATED_SYNTHETIC_SAFARI_TARGETED_PREVIEW",
+  "revision": "37ae50ff16c38a4e57e31719fc9c726e4bcc4040",
+  "source_manifest_sha256": "a94ca5bb5384921fe1b94f67e7dc127a495f124b3a40b2fa2608c8af479efb2d",
+  "image_revision": "bf68d1ab44d5cfdba617a1292cbf268aabc3cb78",
+  "candidate_image_source_delta": [
+    "infra/nginx/hrms.conf"
+  ],
+  "database_schema": "0104_punch_tolerance",
+  "api_image": "sha256:6457a8f54e7646164e09a7aae2de20f05cc31d7e5d4ce97ff567788ad5e21e4e",
+  "web_image": "sha256:3046e16d49dfa3990a9e723a967f16e2e26db91ecdcdc20eb419a05820caf5c6",
+  "web_targeted_tests": 52,
+  "server_preview_batch": "safari-37ae50ff-r2",
+  "first_preflight": {
+    "status": "NEEDS_REVIEW",
+    "reason": "上传包保留本地的文件所有者，预览脚本在创建资源前拒绝启动。重试使用服务器执行账号作为所有者。",
+    "resources_created": false
+  },
+  "server_ready_receipt_sha256": "97a95551bfc315e1f867dd9f704f2ae4da2b21c9904c5242b59d7afd3464886d",
+  "server_closed_receipt_sha256": "4d38b2a037715610e0bd1eaa143f4ddd4f9554300bc064015105f5ecc23145cb",
+  "server_candidate_home_and_asset_hashes_verified": 5,
+  "local_ssh_forward_only_then_removed": true,
+  "browser_attempt": "尝试打开独立窗口时 Safari 前台变更。自动审核拒绝重新读取，因为前台曾是与人事测试无关的私人业务页面。",
+  "browser_login_or_business_actions_completed": false,
+  "formal_runtime_metadata_unchanged": true,
+  "cleanup_verified": true,
+  "temporary_credentials_removed": true,
+  "full_suite": false,
+  "production_release_gate": false
+}
