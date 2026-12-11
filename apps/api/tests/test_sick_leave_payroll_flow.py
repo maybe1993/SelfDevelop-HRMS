@@ -328,3 +328,26 @@ async def test_only_sick_leave_assessor_with_full_amount_permission_can_save(sic
     assert await stored_state(sample, detail_id) == before
     specialist = await role_login(sample, REVIEW_GRANTS, VISIBLE)
     await save_review(specialist, detail_id, payload)
+
+
+def test_daily_original_pay_claims_do_not_count_the_same_income_twice():
+    from app.services.sick_leave_pay import SickLeavePayConfigError
+    from app.services.sick_leave_payroll_flow import validate_review
+
+    days = [dict(date=f'2026-11-0{day}', attendance_ref=str(day) * 64, duration_mode='none') for day in range(1, 4)]
+    quote = dict(reason=None, days=days,
+        original={'items': [{'code': 'BASE', 'amount': '100.00'}, {'code': 'ALLOWANCE', 'amount': '100.00'}]})
+
+    def reviewed(day, codes, amount):
+        return dict(day=day['date'], attendance_ref=day['attendance_ref'], duration_mode='none', duration_days=None,
+                    duration_ref=None, paid_ref='核对工资明细', already_paid=amount, source_item_codes=codes)
+
+    blocked = [reviewed(days[0], ['BASE'], '80.00'), reviewed(days[1], ['BASE'], '80.00'),
+               reviewed(days[2], ['ALLOWANCE'], '0.00')]
+    with pytest.raises(SickLeavePayConfigError, match='重复使用了同一笔原工资'):
+        validate_review(quote, blocked)
+
+    # The first date can use either item. The second date can only use BASE.
+    covered = [reviewed(days[0], ['ALLOWANCE', 'BASE'], '80.00'),
+               reviewed(days[1], ['BASE'], '80.00'), reviewed(days[2], ['ALLOWANCE'], '40.00')]
+    assert [day.already_paid for day in validate_review(quote, covered)] == [Decimal(80), Decimal(80), Decimal(40)]

@@ -1,4 +1,5 @@
 """Draft, review and finalization of a single sick-leave salary adjustment."""
+from collections import defaultdict, deque
 from datetime import date
 from decimal import Decimal
 
@@ -57,6 +58,48 @@ def original_reference(before, fields):
                for item in before.items if item.item_type == 'income' and item.amount > 0])
 
 
+def _can_allocate_original_items(items, claimed):
+    """Check that the amounts can be covered by the selected items without using any income twice."""
+    source, sink = ('source', None), ('sink', None)
+    residual = defaultdict(dict)
+
+    def connect(start, end, capacity):
+        residual[start][end] = capacity
+        residual[end][start] = Decimal(0)
+
+    for index, (codes, amount) in enumerate(claimed.items()):
+        for code in sorted(codes):
+            item = ('item', code)
+            if sink not in residual[item]:
+                connect(item, sink, items[code])
+            connect(('claim', index), item, amount)
+        connect(source, ('claim', index), amount)
+    remaining = sum(claimed.values(), Decimal(0))
+    while remaining > 0:
+        queue = deque([source])
+        parents = {source: None}
+        while queue and sink not in parents:
+            start = queue.popleft()
+            for end, capacity in residual[start].items():
+                if capacity > 0 and end not in parents:
+                    parents[end] = start
+                    queue.append(end)
+        if sink not in parents:
+            return False
+        path = []
+        end = sink
+        while end != source:
+            start = parents[end]
+            path.append((start, end))
+            end = start
+        used = min(residual[start][end] for start, end in path)
+        for start, end in path:
+            residual[start][end] -= used
+            residual[end][start] += used
+        remaining -= used
+    return True
+
+
 def validate_review(quote, rows):
     if quote['reason']:
         raise SickLeavePayConfigError(quote['reason'])
@@ -64,8 +107,7 @@ def validate_review(quote, rows):
     if len({row['day'] for row in rows}) != len(rows) or set(days) != {row['day'] for row in rows}:
         raise SickLeavePayConfigError('请逐日核对病假，核对日期须与当前病假日期一致。')
     items = {item['code']: Decimal(item['amount']) for item in quote['original']['items']}
-    used = set()
-    total = Decimal(0)
+    claimed = defaultdict(Decimal)
     result = []
     for row in rows:
         day = days[row['day']]
@@ -81,13 +123,13 @@ def validate_review(quote, rows):
                 raise SickLeavePayConfigError(f'{row["day"]}不按时长分档，请清空时长及其依据。')
         elif row['duration_days'] is None or not row['duration_ref']:
             raise SickLeavePayConfigError(f'{row["day"]}请填写已核对的病假时长及依据。')
-        used.update(codes)
-        total += amount
+        if amount:
+            claimed[frozenset(codes)] += amount
         result.append(ReviewedSickLeavePayDay(date.fromisoformat(row['day']), row['attendance_ref'],
             row['duration_mode'], Decimal(row['duration_days']) if row['duration_days'] is not None else None,
             row['duration_ref'], amount, row['paid_ref']))
-    if total > sum((items[key] for key in used), Decimal(0)):
-        raise SickLeavePayConfigError('各日已计入病假工资的合计超过原工资项目金额，请核对是否重复计算。')
+    if not _can_allocate_original_items(items, claimed):
+        raise SickLeavePayConfigError('多日核对所引用的原工资项目金额不足，请核对是否重复使用了同一笔原工资。')
     return tuple(result)
 
 
