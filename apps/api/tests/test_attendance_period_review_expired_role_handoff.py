@@ -162,10 +162,13 @@ async def test_expired_feedback_handoff_to_company_manager_locks_only_one_employ
         body = {'revision_id': corrected['revision_id'], 'response_id': None,
                 'action': 'lock', 'reason': '更正版截止后按人锁定'}
         assert (await department.post(f'{MANAGE}/{review_id}/decision', json=body)).status_code == 404
-        assert ok(await worker.get(f'{OWN}/{review_id}/history')) == [current, old]
-        assert await sample_locks(company) == []
+        worker_after_denial = await login('worker')
+        company_after_denial = await login('company')
+        assert ok(await worker_after_denial.get(f'{OWN}/{review_id}/history')) == [current, old]
+        assert await due_states(company_after_denial) == {review_id: 'overdue', other_review_id: 'overdue'}
+        assert await sample_locks(company_after_denial) == []
         assert await daily_records() == before_lock
-        locked = ok(await company.post(f'{MANAGE}/{review_id}/decision', json=body))
+        locked = ok(await company_after_denial.post(f'{MANAGE}/{review_id}/decision', json=body))
 
         verifier, response = await s.login(is_admin=True)
         ok(response)
