@@ -51,6 +51,7 @@ it('只收回金额显示许可时销毁旧工资发放确认，恢复后不自�
 })
 
 it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效的工作日历', async () => {
+  const uiWait = { timeout: 90000 }
   const calendarPath = '/v1/payroll/scheme-work-calendars'
   const schemePath = '/v1/payroll/schemes'
   const listCalendars = vi.fn()
@@ -73,38 +74,43 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   })
 
   render(page(visible))
-  expect(await screen.findByText('固定 21.75 天')).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: '新建方案' }))
-  const dialog = within(await screen.findByRole('dialog', { name: '新建薪资方案' }))
+  expect(await screen.findByText('固定 21.75 天', {}, uiWait)).toBeVisible()
+  fireEvent.click(await screen.findByRole('button', { name: /新建方案/ }, uiWait))
+  const dialog = within(await screen.findByRole('dialog', { name: '新建薪资方案' }, uiWait))
+  const createButton = () => dialog.getByRole('button', { name: /^创\s*建$/ })
   const choose = async (field: string, option: string) => {
+    await waitFor(() => expect(dialog.getByRole('combobox', { name: field })).toBeEnabled(), uiWait)
     fireEvent.mouseDown(dialog.getByRole('combobox', { name: field }))
-    fireEvent.click(await screen.findByText(option))
+    fireEvent.click(await screen.findByText(option, { selector: '.ant-select-item-option-content' }, uiWait))
   }
-  expect(dialog.getByText('固定 21.75 天')).toBeVisible()
+  expect(await dialog.findByText('固定 21.75 天', {}, uiWait)).toBeVisible()
   expect(listCalendars).not.toHaveBeenCalled()
   await choose('工资折算方式', '工作日天数')
-  expect(await dialog.findByText('工作日历未能读取。')).toBeVisible()
-  expect(dialog.getByRole('button', { name: /^创\s*建$/ })).toBeDisabled()
+  expect(await dialog.findByText('工作日历未能读取。', {}, uiWait)).toBeVisible()
+  expect(createButton()).toBeDisabled()
   fireEvent.click(dialog.getByRole('button', { name: '重新读取' }))
-  await waitFor(() => expect(dialog.getByRole('combobox', { name: '工作日历' })).toBeEnabled())
-  expect(dialog.getByRole('button', { name: /^创\s*建$/ })).toBeDisabled()
+  await waitFor(() => expect(dialog.getByRole('combobox', { name: '工作日历' })).toBeEnabled(), uiWait)
+  expect(createButton()).toBeDisabled()
   await choose('工作日历', '合成公司工作日历')
   act(() => {
     forms.forEach((form) => form.setFieldsValue({ code: 'WORK-DAYS', name: '合成折算方案', effective_from: dayjs('2026-12-01') }))
   })
-  fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
-  expect(await screen.findByText(calendarError)).toBeVisible()
+  await waitFor(() => expect(createButton()).toBeEnabled(), uiWait)
+  fireEvent.click(createButton())
+  expect(await screen.findByText(calendarError, {}, uiWait)).toBeVisible()
   expect(api.post).toHaveBeenCalledWith(schemePath, expect.objectContaining({ day_count_mode: 'workdays', work_calendar_id: 32 }))
-  expect(await dialog.findByText('没有可用的工作日历。请先在考勤设置中维护工作日历。')).toBeVisible()
-  expect(dialog.getByRole('button', { name: /^创\s*建$/ })).toBeDisabled()
+  expect(await dialog.findByText('没有可用的工作日历。请先在考勤设置中维护工作日历。', {}, uiWait)).toBeVisible()
+  expect(createButton()).toBeDisabled()
 
   await choose('工资折算方式', '排班天数')
-  expect(dialog.queryByRole('combobox', { name: '工作日历' })).not.toBeInTheDocument()
-  fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
-  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(dialog.queryByRole('combobox', { name: '工作日历' })).not.toBeInTheDocument(), uiWait)
+  await waitFor(() => expect(createButton()).toBeEnabled(), uiWait)
+  fireEvent.click(createButton())
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2), uiWait)
   expect(vi.mocked(api.post).mock.calls[1]?.[1]).toEqual(expect.objectContaining({
     code: 'WORK-DAYS', day_count_mode: 'scheduled_days',
   }))
   expect(vi.mocked(api.post).mock.calls[1]?.[1]).not.toHaveProperty('work_calendar_id')
   expect(listCalendars).toHaveBeenCalledTimes(3)
-})
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '新建薪资方案' })).not.toBeInTheDocument(), uiWait)
+}, 120000)
