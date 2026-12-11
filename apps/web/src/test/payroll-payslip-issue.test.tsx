@@ -131,3 +131,17 @@ it('同一薪资专员只能从已锁定且全批可见的工资打开银行代�
   expect(requests).toHaveLength(1)
   expect(requests[0].split('?')[0]).toBe('/v1/payroll/tasks/32/bank-exports')
 })
+
+it('病假工资依据尚未核对时指向原明细和重新试算，任务保持可核对', async () => {
+  status = 'calculated'
+  vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, {
+    code: 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', message: '病假工资尚待核对。',
+  }))
+  page([...read, 'payroll:lock'])
+  fireEvent.click(await screen.findByRole('button', { name: /^锁\s*定$/ }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '确认锁定' }))
+  expect(await screen.findByText(/用原方案、月份和人员重新试算后再锁定/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '核对工资明细' })).toBeInTheDocument()
+  expect(screen.queryByText('已锁定')).not.toBeInTheDocument()
+  expect(api.post).toHaveBeenCalledExactlyOnceWith('/v1/payroll/tasks/22/lock')
+})

@@ -231,11 +231,13 @@ def _day_basis(source, sick, other, inputs, employee_id, day):
     }
 
 
-async def load_sick_leave_pay_attendance(db, *, employee_id: int, start: date, end: date) -> SickLeaveAttendance:
+async def load_sick_leave_pay_attendance(db, *, employee_id: int, start: date, end: date,
+                                         source=None) -> SickLeaveAttendance:
     """Call under the existing payroll attendance source lock for both calculation and replay."""
     if end < start:
         raise SickLeavePayConfigError('工资采用的考勤日期顺序不正确，请由薪资专员核对。')
-    source = await daily_timezone_leaves.load(db, [employee_id], start, end)
+    if source is None:
+        source = await daily_timezone_leaves.load(db, [employee_id], start, end)
     sick = _sick_records(source, employee_id, start, end)
     basis = {'version': POLICY, 'employee_id': employee_id, 'start': start.isoformat(), 'end': end.isoformat(), 'days': []}
     days = []

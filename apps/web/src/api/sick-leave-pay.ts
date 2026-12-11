@@ -29,6 +29,35 @@ export interface Assessment extends Version {
   source: string
 }
 
+export interface SickLeaveQuoteDay {
+  date: string
+  attendance_ref: string
+  scheduled_minutes: number
+  sick_minutes: number
+  duration_mode: DurationMode | null
+}
+
+export interface SickLeaveReviewDay {
+  date: string
+  attendance_ref: string
+  duration_mode: DurationMode
+  duration_days: string | null
+  duration_ref: string | null
+  already_paid: string
+  paid_ref: string
+  item_codes: string[]
+}
+
+export interface SickLeaveDraft {
+  status: 'pending' | 'applied'
+  quote_ref: string
+  reason: string | null
+  days: SickLeaveQuoteDay[]
+  items: { code: string; name: string; amount: string; type: string }[]
+  review: { id: number; days: SickLeaveReviewDay[] } | null
+  result: { target_pay: string; already_paid: string; adjustment: string } | null
+}
+
 type RuleInput = Omit<Rule, 'id' | 'version'> & { expected_version_id: number | null }
 type AssessmentInput = Omit<Assessment, 'id' | 'version' | 'employee_id'> & { expected_version_id: number | null }
 const assessments = (employee: number) => `${path}/employees/${employee}/assessments`
@@ -45,6 +74,11 @@ function confirmSavedVersion<T extends Version>(result: T | null | undefined,
 }
 
 export const sickLeavePayApi = {
+  savePayrollReview: (detail: number, input: {
+    quote_ref: string
+    expected_version_id: number | null
+    days: SickLeaveReviewDay[]
+  }) => api.post<{ id: number; version: number; quote_ref: string }>(`/v1/payroll/details/${detail}/sick-leave-review`, input),
   regions: (offset: number) => api.get<Page<Region>>(`${path}/regions?offset=${offset}&limit=100`),
   rules: (region: string, offset: number) =>
     api.get<Page<Rule>>(`${path}/rules?policy_code=${encodeURIComponent(region)}&offset=${offset}&limit=25`),

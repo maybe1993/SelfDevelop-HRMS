@@ -1,0 +1,159 @@
+"""Draft, review and finalization of a single sick-leave salary adjustment."""
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from app.models.payroll import PayrollDetailItem
+from app.services.absence_payroll import configuration
+from app.services.payroll_calc import PayrollRuleError, sick_leave_adjustment_item
+from app.services.rule_versions import digest
+from app.services.sick_leave_pay import SickLeavePayConfigError, load_employee_assessment, load_region_rule
+from app.services.sick_leave_pay_attendance import load_sick_leave_pay_attendance
+from app.services.sick_leave_pay_region import load_sick_leave_region
+from app.services.sick_leave_payroll_basis import ReviewedSickLeavePayDay, build_sick_leave_payroll_basis
+from app.services.sick_leave_payroll_review import latest_review
+
+
+REVIEW_REQUIRED = '请在这份工资的明细中核对病假工资，再重新试算后锁定。'
+REVIEW_STALE = '病假工资采用的资料或核定已变化，请重新试算后再锁定。'
+
+
+async def _rule_sources(db, employee_id, attendance):
+    days, issues = [], []
+    for day in attendance.days:
+        identity = dict(date=day.sick_day.isoformat(), attendance_ref=day.attendance_ref,
+                        scheduled_minutes=day.scheduled_minutes, sick_minutes=day.sick_minutes,
+                        duration_mode=None, region=None, rule_id=None, assessment_id=None)
+        try:
+            region = await load_sick_leave_region(db, employee_id, day.sick_day)
+            rule = await load_region_rule(db, region.policy_code, day.sick_day)
+            identity.update(duration_mode=rule.duration_mode, rule_id=rule.id,
+                region=[region.policy_code, region.policy_id, region.policy_effective_from.isoformat(),
+                        region.employee_insurance_id, region.monthly_change_id])
+            identity['assessment_id'] = (await load_employee_assessment(db, employee_id, day.sick_day)).id
+        except SickLeavePayConfigError as exc:
+            issues.append(f'{day.sick_day}：{exc}')
+        days.append(identity)
+    return days, issues
+
+
+async def build_quote(db, *, employee_id, scheme_id, period, attendance, day_count, items, original):
+    days, issues = await _rule_sources(db, employee_id, attendance)
+    item = sick_leave_adjustment_item(items)
+    if item is None:
+        issues.append('请先在该工资方案中将病假工资差额单列为允许负数的收入项目。')
+    content = dict(employee_id=employee_id, scheme_id=scheme_id, period=period,
+        attendance_digest=attendance.basis['digest'], day_count=day_count, original=original,
+        salary_item_digest=digest(configuration(items)), days=days, item_code=item.code if item else None,
+        reason=' '.join(issues[:3]) if issues else None)
+    return dict(content, quote_ref=digest(content))
+
+
+def original_reference(before, fields):
+    # Use the original scheme run with a zero difference, including statistical dependencies.
+    return dict(field_digest=digest({key: str(value) for key, value in fields.items()}),
+        items=[dict(code=item.code, name=item.name, amount=str(item.amount), type=item.item_type)
+               for item in before.items if item.item_type == 'income' and item.amount > 0])
+
+
+def validate_review(quote, rows):
+    if quote['reason']:
+        raise SickLeavePayConfigError(quote['reason'])
+    days = {day['date']: day for day in quote['days']}
+    if len({row['day'] for row in rows}) != len(rows) or set(days) != {row['day'] for row in rows}:
+        raise SickLeavePayConfigError('请逐日核对病假，核对日期须与当前病假日期一致。')
+    items = {item['code']: Decimal(item['amount']) for item in quote['original']['items']}
+    used = set()
+    total = Decimal(0)
+    result = []
+    for row in rows:
+        day = days[row['day']]
+        if row['attendance_ref'] != day['attendance_ref'] or row['duration_mode'] != day['duration_mode']:
+            raise SickLeavePayConfigError(f'{row["day"]}的病假依据或时长算法已变化，请重新试算后核对。')
+        codes = set(row['source_item_codes'])
+        amount = Decimal(row['already_paid'])
+        if (len(codes) != len(row['source_item_codes']) or not codes <= items.keys()
+                or amount < 0 or amount > sum((items[key] for key in codes), Decimal(0))):
+            raise SickLeavePayConfigError(f'{row["day"]}的已计入金额须对应原工资项目，不能超过对应项目的金额。')
+        if row['duration_mode'] == 'none':
+            if row['duration_days'] is not None or row['duration_ref'] is not None:
+                raise SickLeavePayConfigError(f'{row["day"]}不按时长分档，请清空时长及其依据。')
+        elif row['duration_days'] is None or not row['duration_ref']:
+            raise SickLeavePayConfigError(f'{row["day"]}请填写已核对的病假时长及依据。')
+        used.update(codes)
+        total += amount
+        result.append(ReviewedSickLeavePayDay(date.fromisoformat(row['day']), row['attendance_ref'],
+            row['duration_mode'], Decimal(row['duration_days']) if row['duration_days'] is not None else None,
+            row['duration_ref'], amount, row['paid_ref']))
+    if total > sum((items[key] for key in used), Decimal(0)):
+        raise SickLeavePayConfigError('各日已计入病假工资的合计超过原工资项目金额，请核对是否重复计算。')
+    return tuple(result)
+
+
+async def apply_review(db, quote, attendance, reviewed_days):
+    reviewed = validate_review(quote, reviewed_days)
+    return await build_sick_leave_payroll_basis(db, employee_id=quote['employee_id'], scheme_id=quote['scheme_id'],
+        pay_month=quote['period'], day_count_basis=quote['day_count'], attendance=attendance, reviewed_days=reviewed)
+
+
+async def prepare_basis(db, *, employee_id, scheme_id, period, detail_id, attendance,
+                        day_count, items, original):
+    quote = await build_quote(db, employee_id=employee_id, scheme_id=scheme_id, period=period,
+                              attendance=attendance, day_count=day_count, items=items, original=original)
+    outcome = dict(status='pending', quote=quote, review_id=None, calculation=None)
+    review = await latest_review(db, detail_id) if detail_id is not None else None
+    if not quote['reason'] and review is not None and review.quote_ref == quote['quote_ref']:
+        try:
+            outcome.update(status='applied', review_id=review.id,
+                           calculation=await apply_review(db, quote, attendance, review.reviewed_days))
+        except SickLeavePayConfigError as exc:
+            outcome['review_issue'] = str(exc)
+    return outcome
+
+
+def difference(basis):
+    return Decimal(basis['calculation']['calculation']['adjustment']) if basis and basis['calculation'] else Decimal(0)
+
+
+async def validate_for_lock(db, task, detail, items, window, source_bundle, day_count):
+    raw = detail.sick_leave_pay_basis
+    attendance = await load_sick_leave_pay_attendance(db, employee_id=detail.employee_id,
+        start=window.start, end=window.end, source=source_bundle)
+    if not attendance.days and raw is None:
+        return
+    if raw is None or raw.get('status') != 'applied':
+        raise SickLeavePayConfigError(REVIEW_REQUIRED)
+    old = raw['quote']
+    current = await build_quote(db, employee_id=detail.employee_id, scheme_id=task.scheme_id, period=task.period,
+        attendance=attendance, day_count=day_count, items=items, original=old['original'])
+    review = await latest_review(db, detail.id)
+    if (current != old or review is None or review.id != raw['review_id']
+            or review.quote_ref != current['quote_ref']
+            or await apply_review(db, current, attendance, review.reviewed_days) != raw['calculation']):
+        raise SickLeavePayConfigError(REVIEW_STALE)
+    stored = (await db.scalars(select(PayrollDetailItem).where(PayrollDetailItem.detail_id == detail.id,
+                PayrollDetailItem.item_code == current['item_code']))).all()
+    if len(stored) != 1 or stored[0].amount != difference(raw) or stored[0].item_type != 'income':
+        raise SickLeavePayConfigError('病假工资差额与试算的工资项目不一致，请重新试算。')
+
+
+def detail_view(detail, review=None):
+    raw = detail.sick_leave_pay_basis
+    if raw is None:
+        return None
+    quote = raw['quote']
+    shown_review = None
+    if review is not None:
+        same_quote = review.quote_ref == quote['quote_ref']
+        days = [{key: value for key, value in row.items() if key not in ('day', 'source_item_codes')}
+                | {'date': row['day'], 'item_codes': row['source_item_codes']} for row in review.reviewed_days]
+        shown_review = dict(id=review.id, days=days if same_quote else [])
+    calculation = raw['calculation']['calculation'] if raw['calculation'] is not None else None
+    status = raw['status']
+    if review is not None and review.id != raw['review_id']:
+        status, calculation = 'pending', None
+    return dict(status=status, quote_ref=quote['quote_ref'], reason=quote['reason'] or raw.get('review_issue'),
+        days=[{key: day[key] for key in ('date', 'attendance_ref', 'scheduled_minutes', 'sick_minutes', 'duration_mode')}
+              for day in quote['days']], items=quote['original']['items'], review=shown_review,
+        result={key: calculation[key] for key in ('target_pay', 'already_paid', 'adjustment')} if calculation else None)

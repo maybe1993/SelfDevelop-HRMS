@@ -1,0 +1,323 @@
+"""服务器隔离库核对已批准病假从试算、人工核定到工资锁定。"""
+
+from decimal import Decimal
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import delete, select
+
+from app.models.approval import ApprovalBusinessEffect, FlowInstance, FlowTemplate, FlowTemplateVersion
+from app.models.attendance import LeaveRecord
+from app.models.insurance import EmployeeInsurance, SiPolicy
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, SalaryItem, TaxLedger
+from app.models.sick_leave_pay import SickLeavePayAssessment, SickLeavePayBand, SickLeavePayRule
+from app.models.sick_leave_payroll_review import SickLeavePayrollReview
+from tests.test_insurance_piecework_visibility import role_login
+from tests.test_sick_leave_pay_attendance import DAY, _approval
+from tests.test_payroll_transactions import accounts, payroll_transactions  # noqa: F401
+
+
+ROOT = '/api/v1/payroll'
+VISIBLE = {'payroll:view_amount': {'payroll': 'visible'}}
+REVIEW_GRANTS = ['payroll:read', 'payroll:sick_leave_assess']
+
+
+def region_rule(policy_code, *, percent='50', previous=None):
+    return dict(
+        policy_code=policy_code, effective_from='2026-11-01', duration_mode='none',
+        bands=[
+            dict(service_from_months=0, service_to_months=36, pay_percent='20'),
+            dict(service_from_months=36, pay_percent=percent),
+        ],
+        reason='隔离样本核对三年工龄的支付比例', expected_version_id=previous,
+    )
+
+
+@pytest_asyncio.fixture
+async def sick_payroll(payroll_transactions):
+    sample = payroll_transactions
+    row, effect, inst = _approval(1, employee_id=sample.eid)
+    row.pop('id')
+    inst.pop('id')
+    template_id = version_id = instance_id = leave_id = policy_code = None
+    try:
+        async with sample.factory.begin() as db:
+            policy_code = await db.scalar(select(SiPolicy.code).join(
+                EmployeeInsurance, EmployeeInsurance.policy_id == SiPolicy.id,
+            ).where(EmployeeInsurance.employee_id == sample.eid))
+            assert policy_code
+            template = await db.scalar(select(FlowTemplate).where(FlowTemplate.business_type == 'leave'))
+            if template is None:
+                template = FlowTemplate(business_type='leave', name='合成病假工资凭据', status='published')
+                db.add(template)
+                await db.flush()
+                template_id = template.id
+            version = await db.scalar(select(FlowTemplateVersion).where(
+                FlowTemplateVersion.template_id == template.id,
+            ).order_by(FlowTemplateVersion.version.desc()).limit(1))
+            if version is None:
+                version = FlowTemplateVersion(template_id=template.id, version=1, published=True,
+                    definition={'nodes': [{'id': 'end', 'type': 'end'}]}, variables=[])
+                db.add(version)
+                await db.flush()
+                version_id = version.id
+            approved = FlowInstance(**inst, template_version_id=version.id, applicant_id=sample.aid)
+            db.add(approved)
+            await db.flush()
+            instance_id = approved.id
+            stored = LeaveRecord(**(row | {'approval_instance_id': instance_id}))
+            db.add(stored)
+            await db.flush()
+            leave_id = stored.id
+            db.add(ApprovalBusinessEffect(**(effect | {'instance_id': instance_id, 'leave_record_id': leave_id})))
+            db.add(SalaryItem(scheme_id=sample.schemes[0], code='SICKPAY', name='病假工资差额',
+                formula='sick_leave_adjustment', item_type='income', allow_negative=True, taxable=True))
+
+        attendance = await sample.a.post('/api/v1/attendance/calculate', json={
+            'start_date': str(DAY), 'end_date': str(DAY), 'employee_ids': [sample.eid], 'use_schedule': True,
+        })
+        assert attendance.status_code == 200, attendance.text
+        rule = await sample.a.post(f'{ROOT}/sick-leave/rules', json=region_rule(policy_code))
+        assert rule.status_code == 201, rule.text
+        assessment = await sample.a.post(f'{ROOT}/sick-leave/employees/{sample.eid}/assessments', json={
+            'effective_from': '2026-11-01', 'service_months': 36, 'monthly_base': '2175.00',
+            'source': '隔离样本已核对三年工龄和病假基数', 'reason': '试算核对', 'expected_version_id': None,
+        })
+        assert assessment.status_code == 201, assessment.text
+        sample.sick_rule = rule.json()
+        sample.sick_assessment_id = assessment.json()['id']
+        sample.sick_policy_code = policy_code
+        sample.sick_leave_id = leave_id
+        sample.sick_approval_id = instance_id
+        sample.sick_approval_hash = effect['payload_hash']
+        yield sample
+    finally:
+        async with sample.factory.begin() as db:
+            if policy_code is not None:
+                rule_ids = select(SickLeavePayRule.id).where(SickLeavePayRule.policy_code == policy_code)
+                await db.execute(delete(SickLeavePayBand).where(SickLeavePayBand.rule_id.in_(rule_ids)))
+                await db.execute(delete(SickLeavePayRule).where(SickLeavePayRule.policy_code == policy_code))
+            await db.execute(delete(SickLeavePayAssessment).where(SickLeavePayAssessment.employee_id == sample.eid))
+            if instance_id is not None:
+                await db.execute(delete(ApprovalBusinessEffect).where(ApprovalBusinessEffect.instance_id == instance_id))
+            if leave_id is not None:
+                await db.execute(delete(LeaveRecord).where(LeaveRecord.id == leave_id))
+            if instance_id is not None:
+                await db.execute(delete(FlowInstance).where(FlowInstance.id == instance_id))
+            if version_id is not None:
+                await db.execute(delete(FlowTemplateVersion).where(FlowTemplateVersion.id == version_id))
+            if template_id is not None:
+                await db.execute(delete(FlowTemplate).where(FlowTemplate.id == template_id))
+
+
+async def read_statement(client, detail_id):
+    response = await client.get(f'{ROOT}/details/{detail_id}')
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert {'quote_ref', 'days', 'items', 'review', 'result'} <= data['sick_leave'].keys()
+    return data
+
+
+async def trial(sample, client=None):
+    response = await (client if client is not None else sample.a).post(f'{ROOT}/calculate', json={
+        'period': '2026-11', 'scheme_id': sample.schemes[0], 'employee_ids': [sample.eid],
+    })
+    assert response.status_code == 200, response.text
+    assert response.json()['task_id'] == sample.tids[0]
+    async with sample.factory() as db:
+        detail_id = await db.scalar(select(PayrollDetail.id).where(
+            PayrollDetail.task_id == sample.tids[0], PayrollDetail.employee_id == sample.eid,
+        ))
+    assert detail_id is not None
+    return detail_id
+
+
+def review_payload(data, paid, previous=None):
+    quote = data['sick_leave']
+    day, = quote['days']
+    assert day['date'] == str(DAY)
+    assert (day['sick_minutes'], day['scheduled_minutes']) == (240, 480)
+    assert day['attendance_ref']
+    assert quote['quote_ref']
+    return dict(quote_ref=quote['quote_ref'], expected_version_id=previous, days=[dict(
+        date=day['date'], attendance_ref=day['attendance_ref'], duration_mode='none',
+        duration_days=None, duration_ref=None, already_paid=paid,
+        paid_ref='核对原工资中基本工资已经计入的病假金额', item_codes=['BASE'],
+    )])
+
+
+async def save_review(client, detail_id, payload, *, version=1):
+    response = await client.post(f'{ROOT}/details/{detail_id}/sick-leave-review', json=payload)
+    assert response.status_code == 201, response.text
+    result = response.json()
+    assert result['id'] and result['version'] == version and result['quote_ref'] == payload['quote_ref']
+    return result
+
+
+async def lock(sample, client=None):
+    return await (client if client is not None else sample.a).post(f'{ROOT}/tasks/{sample.tids[0]}/lock', json={})
+
+
+def amounts(data):
+    return [(item['code'], Decimal(item['amount'])) for item in data['items']]
+
+
+async def stored_state(sample, detail_id):
+    async with sample.factory() as db:
+        detail = await db.get(PayrollDetail, detail_id)
+        task = await db.get(PayrollTask, detail.task_id)
+        items = (await db.execute(select(PayrollDetailItem.item_code, PayrollDetailItem.amount).where(
+            PayrollDetailItem.detail_id == detail_id,
+        ).order_by(PayrollDetailItem.item_code))).all()
+        ledger = await db.scalar(select(TaxLedger).where(TaxLedger.employee_id == sample.eid))
+        reviews = (await db.execute(select(SickLeavePayrollReview.id, SickLeavePayrollReview.version,
+            SickLeavePayrollReview.quote_ref, SickLeavePayrollReview.reviewed_days).where(
+            SickLeavePayrollReview.detail_id == detail_id,
+        ).order_by(SickLeavePayrollReview.version))).all()
+        approval = await db.get(FlowInstance, sample.sick_approval_id)
+        leave = await db.get(LeaveRecord, sample.sick_leave_id)
+        proof = await db.scalar(select(ApprovalBusinessEffect.payload_hash).where(
+            ApprovalBusinessEffect.leave_record_id == sample.sick_leave_id,
+        ))
+        return dict(
+            status=(task.status, detail.status),
+            wages=(detail.gross_pay, detail.taxable_income, detail.tax, detail.net_pay),
+            tax_snapshot=detail.tax_snapshot,
+            sick_basis=detail.sick_leave_pay_basis,
+            items=items,
+            reviews=reviews,
+            ledger=(ledger.version, ledger.cumulative_income, ledger.cumulative_tax_paid) if ledger else None,
+            evidence=(approval.status, leave.status, leave.approval_instance_id, proof),
+        )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('already_paid, adjustment', [('10', Decimal('15')), ('30', Decimal('-5'))])
+async def test_approved_half_day_only_adds_or_deducts_reviewed_difference_and_locks_once(
+    sick_payroll, already_paid, adjustment,
+):
+    sample = sick_payroll
+    detail_id = await trial(sample)
+    original = await read_statement(sample.a, detail_id)
+    assert original['sick_leave']['status'] == 'pending'
+    assert dict(amounts(original)) == {'BASE': Decimal('100000'), 'SIHF': Decimal('600'), 'SICKPAY': Decimal('0')}
+    assert original['sick_leave']['review'] is None and original['sick_leave']['result'] is None
+    before = await stored_state(sample, detail_id)
+    assert before['ledger'] is None
+    denied = await lock(sample)
+    assert denied.status_code == 409, denied.text
+    assert denied.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
+    assert await stored_state(sample, detail_id) == before
+
+    specialist = await role_login(sample, REVIEW_GRANTS, VISIBLE)
+    payload = review_payload(await read_statement(specialist, detail_id), already_paid)
+    checked = await save_review(specialist, detail_id, payload)
+    waiting = await read_statement(specialist, detail_id)
+    assert waiting['sick_leave']['status'] == 'pending' and waiting['sick_leave']['result'] is None
+    assert waiting['sick_leave']['review']['id'] == checked['id']
+    assert amounts(waiting) == amounts(original)
+    assert await trial(sample) == detail_id
+    reviewed = await read_statement(specialist, detail_id)
+    assert reviewed['sick_leave']['status'] == 'applied'
+    result = reviewed['sick_leave']['result']
+    assert Decimal(result['target_pay']) == Decimal('25')
+    assert Decimal(result['already_paid']) == Decimal(already_paid)
+    assert Decimal(result['adjustment']) == adjustment
+    assert dict(amounts(reviewed)) == dict(amounts(original)) | {'SICKPAY': adjustment}
+    assert Decimal(reviewed['gross_pay']) == Decimal(original['gross_pay']) + adjustment
+    expected_tax = Decimal(original['tax']) + adjustment * Decimal('0.10')
+    assert Decimal(reviewed['tax']) == expected_tax
+
+    before_retry = await stored_state(sample, detail_id)
+    assert before_retry['ledger'] is None
+    assert [row.version for row in before_retry['reviews']] == [1]
+    basis = before_retry['sick_basis']['calculation']
+    line, = basis['calculation']['days']
+    assert (line['rule_id'], line['assessment_id'], line['service_months']) == (
+        sample.sick_rule['id'], sample.sick_assessment_id, 36,
+    )
+    assert (Decimal(line['daily_base']), Decimal(line['pay_ratio'])) == (Decimal('100'), Decimal('0.50'))
+    day, = basis['attendance']['days']
+    approval, = day['leaves']
+    assert (approval['leave_record_id'], approval['approval_instance_id'], approval['payload_hash']) == (
+        sample.sick_leave_id, sample.sick_approval_id, sample.sick_approval_hash,
+    )
+    assert await trial(sample) == detail_id
+    assert await stored_state(sample, detail_id) == before_retry
+    accepted = await lock(sample)
+    assert accepted.status_code == 200, accepted.text
+    locked = await stored_state(sample, detail_id)
+    assert locked['status'] == ('locked', 'locked')
+    assert locked['ledger'] == (1, Decimal(reviewed['gross_pay']), expected_tax)
+    assert locked['evidence'] == ('approved', 'approved', sample.sick_approval_id, sample.sick_approval_hash)
+
+    replay = await lock(sample, sample.b)
+    assert replay.status_code == 200 and replay.json()['idempotent'] is True
+    rejected = await specialist.post(f'{ROOT}/details/{detail_id}/sick-leave-review',
+        json=payload | {'expected_version_id': checked['id']})
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_CHANGED'
+    independent, login = await sample.login(is_admin=True)
+    assert login.status_code == 200
+    reread = await read_statement(independent, detail_id)
+    assert reread['status'] == 'locked'
+    assert (reread['gross_pay'], reread['tax'], amounts(reread)) == (
+        reviewed['gross_pay'], reviewed['tax'], amounts(reviewed),
+    )
+    assert await stored_state(sample, detail_id) == locked
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('change', ['review', 'region_rule'])
+async def test_saved_review_or_changed_rule_requires_new_trial_before_lock(sick_payroll, change):
+    sample = sick_payroll
+    detail_id = await trial(sample)
+    specialist = await role_login(sample, REVIEW_GRANTS, VISIBLE)
+    initial = await read_statement(specialist, detail_id)
+    review = await save_review(specialist, detail_id, review_payload(initial, '10'))
+    assert await trial(sample) == detail_id
+    calculated = await read_statement(sample.a, detail_id)
+    assert (await stored_state(sample, detail_id))['ledger'] is None
+
+    if change == 'review':
+        current = await read_statement(specialist, detail_id)
+        corrected = await save_review(specialist, detail_id, review_payload(current, '30', review['id']), version=2)
+        assert corrected['id'] != review['id']
+    else:
+        response = await sample.a.post(f'{ROOT}/sick-leave/rules',
+            json=region_rule(sample.sick_policy_code, percent='60', previous=sample.sick_rule['id']))
+        assert response.status_code == 201, response.text
+        assert response.json()['version'] == 2
+
+    before_lock = await stored_state(sample, detail_id)
+    denied = await lock(sample)
+    assert denied.status_code == 409, denied.text
+    assert denied.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
+    independent, login = await sample.login(is_admin=True)
+    assert login.status_code == 200
+    reread = await read_statement(independent, detail_id)
+    assert (reread['status'], reread['gross_pay'], reread['tax'], amounts(reread)) == (
+        'draft', calculated['gross_pay'], calculated['tax'], amounts(calculated),
+    )
+    assert await stored_state(sample, detail_id) == before_lock
+
+
+@pytest.mark.asyncio
+async def test_only_sick_leave_assessor_with_full_amount_permission_can_save(sick_payroll):
+    sample = sick_payroll
+    detail_id = await trial(sample)
+    initial = await read_statement(sample.a, detail_id)
+    payload = review_payload(initial, '10')
+    before = await stored_state(sample, detail_id)
+    url = f'{ROOT}/details/{detail_id}/sick-leave-review'
+
+    for permissions, field_policy in ((['payroll:read'], VISIBLE), (REVIEW_GRANTS, {})):
+        restricted = await role_login(sample, permissions, field_policy)
+        denied = await restricted.post(url, json=payload)
+        assert denied.status_code == 403, denied.text
+    independent, login = await sample.login(is_admin=True)
+    assert login.status_code == 200
+    assert (await read_statement(independent, detail_id))['sick_leave']['review'] is None
+    assert await stored_state(sample, detail_id) == before
+    specialist = await role_login(sample, REVIEW_GRANTS, VISIBLE)
+    await save_review(specialist, detail_id, payload)
