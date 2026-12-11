@@ -35,7 +35,17 @@ async def test_period_marker_message_uses_same_capability_and_preserves_state(sa
         await s.db.refresh(row);assert row.locked is expected
 
 
-def test_final_missing_card_description_uses_existing_lock_and_preserves_final_wages():
+def test_capability_descriptions_match_attendance_workflows():
     assert '最终考勤结账功能暂未提供' not in notice('outing')
     assert '期间锁定' in notice('outing') and '普通锁定只保留现有结果' in notice('outing')
-    assert '已锁定工资走调整单' in notice('period')
+    period = notice('period')
+    assert '已锁定工资走调整单' in period
+    assert '发送周期摘要' in period and '可确认或提出异议' in period
+    assert '自动锁定、员工确认和锁定通知选项仅保存设置' in period
+    alert = notice('alert')
+    assert '已提供员工本人缺卡提醒' in alert and '次日向员工本人发送一次站内提醒' in alert
+    assert '自定义的提醒规则仅保存设置' in alert
+    comprehensive = notice('comprehensiveHours')
+    assert '确认结转或按方案结清' in comprehensive
+    assert '可转调休或计入加班费' in comprehensive and '用调休抵扣' in comprehensive
+    assert '同一份确认只能计入一份锁定工资单' in comprehensive

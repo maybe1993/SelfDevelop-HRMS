@@ -612,12 +612,12 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
     { title: '周期名称', dataIndex: 'name', width: 150 },
     { title: '起止', key: 'range', width: 160,
       render: (_, r) => `每月${r.start_day}号 至 ${r.end_day > 31 ? `次月${r.end_day - 31}号` : `${r.end_day}号`}` },
-    { title: '计划锁定方式', dataIndex: 'lock_mode', width: 110,
+    { title: '锁定方式设置', dataIndex: 'lock_mode', width: 150,
       render: (v: string, r) => (v === 'auto'
-        ? <Tag color="orange">自动锁定{r.auto_lock_days ? `（${r.auto_lock_days}天）` : ''}</Tag>
+        ? <Tag color="orange">自动锁定（仅保存）{r.auto_lock_days ? ` ${r.auto_lock_days}天` : ''}</Tag>
         : <Tag>手动锁定</Tag>) },
-    { title: '员工确认', dataIndex: 'require_confirm', width: 90,
-      render: (v: boolean) => (v ? <Tag color="green">需要</Tag> : <Tag>不需要</Tag>) },
+    { title: '员工确认设置', dataIndex: 'require_confirm', width: 120,
+      render: (v: boolean) => (v ? <Tag>需要（仅保存）</Tag> : <Tag>不需要</Tag>) },
     { title: '计划限制', dataIndex: 'lock_restrict', width: 100,
       render: (v: boolean, r) => (v
         ? <Tag color="red">禁{r.locked_types ?? '全部'}</Tag> : '—') },
@@ -639,8 +639,8 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
       render: (v: string) => ALERT_TARGET[v] ?? v },
     { title: '提醒类型', dataIndex: 'alert_type', width: 100,
       render: (v: string) => ({ attendance: '出勤异常', missed_punch: '漏卡', schedule_forget: '排班遗忘' }[v] ?? v) },
-    { title: '提醒时点', dataIndex: 'alert_time', width: 90,
-      render: (v: string | null) => v ?? '考勤完成后' },
+    { title: '设定时间', dataIndex: 'alert_time', width: 90,
+      render: (v: string | null) => v ?? '未填写' },
     { title: '周期', dataIndex: 'cycle', width: 80,
       render: (v: string) => ({ day: '按日', week: '按周', month: '按月' }[v] ?? v) },
     { title: '提醒日', key: 'days', width: 140,
@@ -651,8 +651,8 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
       render: (v: string) => ALERT_SCOPE[v] ?? v },
     { title: '提醒方式', dataIndex: 'channels', width: 100,
       render: (v: string) => (v === 'app,email' ? '站内+邮件' : v === 'email' ? '邮件' : '站内') },
-    { title: '状态', dataIndex: 'enabled', width: 90,
-      render: (v: boolean) => (v ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
+    { title: '状态设置', dataIndex: 'enabled', width: 110,
+      render: (v: boolean) => (v ? <Tag>启用（仅保存）</Tag> : <Tag>停用</Tag>) },
     { title: '操作', key: 'act', width: 80, render: (_, r) => editBtn('alert', r as unknown as Record<string, unknown>) },
   ]
 
@@ -693,18 +693,13 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
         ? `固定 ${r.standard_hours ?? '—'} 小时` : '按排班') },
     { title: '计划生效月', dataIndex: 'effective_month', width: 100,
       render: (v: string | null) => v ?? '—' },
-    { title: '超时结转', key: 'ot', width: 180,
-      render: (_, r) => {
-        const mode = { to_salary: '全部转薪资', to_comp: '全部转调休',
-          split: `限${r.split_salary_hours ?? '—'}h转薪资/${r.split_comp_hours ?? '—'}h转调休` }[r.overtime_out_mode]
-        const settle = { current: '当期结算', previous: '结算上期',
-          before_n: `前${r.settle_n ?? 'N'}期结算` }[r.settle_mode]
-        return `${settle}·${mode}`
-      } },
+    { title: '超出工时处理', key: 'ot', width: 180,
+      render: (_, r) => ({ to_salary: '全部计入加班费', to_comp: '全部转调休',
+        split: `最多 ${r.split_salary_hours ?? '—'} 小时计入加班费、${r.split_comp_hours ?? '—'} 小时转调休` }[r.overtime_out_mode]) },
     { title: '不足工时', dataIndex: 'under_hours_mode', width: 120,
-      render: (v: string, r) => ({
-        ignore: '不处理', comp_offset: '调休抵扣', comp_offset_overdraft: '调休抵扣（透支）',
-        defer: `挂账${r.defer_max_hours ? ` ≤${r.defer_max_hours}h` : ''}`,
+      render: (v: string) => ({
+        ignore: '不处理', comp_offset: '用调休抵扣', comp_offset_overdraft: '用调休抵扣（按规定透支）',
+        defer: '结转下期',
       }[v] ?? v) },
     { title: '状态', dataIndex: 'status', width: 90,
       render: (v: string) => (v === 'active' ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
@@ -905,7 +900,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
                 <>
                   <Space style={{ marginBottom: 12 }}>{addBtn('alert', '创建提醒规则')}</Space>
                   <Table rowKey="id" size="small" columns={alertCols} dataSource={alertRules} pagination={false}
-                    locale={{ emptyText: '还没有异常提醒规则——可定时提醒员工/直属领导/部门负责人/排班专员' }} />
+                    locale={{ emptyText: '还没有自定义提醒规则。员工缺卡提醒按本页说明发送。' }} />
                 </>
               ),
             },
@@ -933,7 +928,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
                 <>
                   <Space style={{ marginBottom: 12 }}>{addBtn('comprehensiveHours', '创建综合工时规则')}</Space>
                   <Table rowKey="id" size="small" columns={compHoursCols} dataSource={comprehensiveHours} pagination={false}
-                    locale={{ emptyText: '还没有综合工时规则。请先保存适用人员、周期和工时设置；是否参与计算以本页说明为准。' }} />
+                    locale={{ emptyText: '还没有综合工时规则。请先设置适用人员、周期和标准工时，启用后可按员工核对。' }} />
                   <ComprehensiveHoursPreview canConfirm={attendanceAccess.can('write')} canChooseSalaryMonth={canChooseSalaryMonth} rules={comprehensiveHours} employees={employees} peopleReady={employeeCandidatesState === 'ready'} />
                 </>
               ),
@@ -1279,24 +1274,25 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
               <Form.Item noStyle shouldUpdate={(p, c2) => p.lock_mode !== c2.lock_mode}>
                 {({ getFieldValue }) => (
                   <>
-                    <Form.Item name="lock_mode" label="月报锁定方式">
+                    <Form.Item name="lock_mode" label="月报锁定方式设置">
                       <Select options={[
                         { value: 'manual', label: '手动锁定' },
-                        { value: 'auto', label: '自动锁定' },
+                        { value: 'auto', label: '自动锁定（仅保存）' },
                       ]} />
                     </Form.Item>
                     {getFieldValue('lock_mode') === 'auto' && (
-                      <Form.Item name="auto_lock_days" label="周期结束后 N 天自动锁定">
+                      <Form.Item name="auto_lock_days" label="预设自动锁定天数（仅保存）">
                         <InputNumber min={1} max={60} style={{ width: '100%' }} />
                       </Form.Item>
                     )}
                   </>
                 )}
               </Form.Item>
-              <Form.Item name="require_confirm" label="月报需员工确认" valuePropName="checked">
+              <Form.Item name="require_confirm" label="月报需员工确认（仅保存）" valuePropName="checked"
+                extra="请到“期间锁定 → 员工周期确认”发送周期摘要。">
                 <Switch />
               </Form.Item>
-              <Form.Item name="notify_employee" label="锁定月报时给员工发送通知" valuePropName="checked">
+              <Form.Item name="notify_employee" label="锁定月报时通知员工（仅保存）" valuePropName="checked">
                 <Switch />
               </Form.Item>
               <Form.Item name="pending_doc_action" label="锁定后进行中的考勤单据">
@@ -1345,7 +1341,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
                 ]} />
               </Form.Item>
               <Form.Item name="alert_time" label="提醒时间点"
-                extra="格式 HH:MM；留空 = 当天考勤完成后">
+                extra="按小时和分钟填写，例如 18:30。此时间仅保存。">
                 <Input placeholder="18:30" />
               </Form.Item>
               <Form.Item noStyle shouldUpdate={(p, c2) => p.cycle !== c2.cycle}>
@@ -1489,12 +1485,12 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
               <Form.Item noStyle shouldUpdate={(p, c2) => p.settle_mode !== c2.settle_mode}>
                 {({ getFieldValue }) => (
                   <>
-                    <Form.Item name="settle_mode" label="转薪资结算周期"
-                      extra="每周期结算超时工时的方式">
+                    <Form.Item name="settle_mode" label="结算周期设置（仅保存）"
+                      extra="请在本页按员工和月份预览，周期结束后确认结转或结清。">
                       <Select options={[
-                        { value: 'current', label: '每周期结算当前周期超时工时' },
-                        { value: 'previous', label: '每周期结算上个周期超时工时' },
-                        { value: 'before_n', label: '每周期结算前 N 个周期超时工时' },
+                        { value: 'current', label: '当前周期' },
+                        { value: 'previous', label: '上一周期' },
+                        { value: 'before_n', label: '前 N 个周期' },
                       ]} />
                     </Form.Item>
                     {getFieldValue('settle_mode') === 'before_n' && (
@@ -1508,19 +1504,19 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
               <Form.Item noStyle shouldUpdate={(p, c2) => p.overtime_out_mode !== c2.overtime_out_mode}>
                 {({ getFieldValue }) => (
                   <>
-                    <Form.Item name="overtime_out_mode" label="累计超时工时">
+                    <Form.Item name="overtime_out_mode" label="超出工时处理">
                       <Select options={[
-                        { value: 'to_salary', label: '全部转薪资' },
+                        { value: 'to_salary', label: '全部计入加班费' },
                         { value: 'to_comp', label: '全部转调休' },
                         { value: 'split', label: '限额拆分（剩余结转下周期）' },
                       ]} />
                     </Form.Item>
                     {getFieldValue('overtime_out_mode') === 'split' && (
                       <>
-                        <Form.Item name="split_salary_hours" label="限最多 N 小时优先转薪资">
+                        <Form.Item name="split_salary_hours" label="优先计入加班费的小时上限">
                           <InputNumber min={0} max={2000} style={{ width: '100%' }} />
                         </Form.Item>
-                        <Form.Item name="split_comp_hours" label="限最多 N 小时转调休">
+                        <Form.Item name="split_comp_hours" label="转调休的小时上限">
                           <InputNumber min={0} max={2000} style={{ width: '100%' }} />
                         </Form.Item>
                       </>
@@ -1534,26 +1530,27 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
                     <Form.Item name="under_hours_mode" label="不足工时">
                       <Select options={[
                         { value: 'ignore', label: '不处理' },
-                        { value: 'defer', label: '挂账（最多 N 小时）' },
+                        { value: 'defer', label: '结转下期' },
                         { value: 'comp_offset', label: '调休额度抵扣（不足结转下期）' },
-                        { value: 'comp_offset_overdraft', label: '调休额度抵扣（不足仍透支）' },
+                        { value: 'comp_offset_overdraft', label: '调休额度抵扣（按假别规则透支，余量结转）' },
                       ]} />
                     </Form.Item>
                     {getFieldValue('under_hours_mode') === 'defer' && (
-                      <Form.Item name="defer_max_hours" label="最多可挂账（小时）">
+                      <Form.Item name="defer_max_hours" label="结转小时上限（仅保存）">
                         <InputNumber min={0} max={2000} style={{ width: '100%' }} />
                       </Form.Item>
                     )}
                   </>
                 )}
               </Form.Item>
-              <Form.Item name="day_hours_ratio" label="折算比例：一天折算为 N 小时"
-                extra="用于加班报表-累计调休结余时长">
+              <Form.Item name="day_hours_ratio" label="每日折算小时数（仅保存）"
+                extra="实际调休抵扣按调休假别规则核对。">
                 <InputNumber min={1} max={24} step={0.5} style={{ width: '100%' }} />
               </Form.Item>
-              <Form.Item name="holiday_hours_mode" label="节假日工时归属">
+              <Form.Item name="holiday_hours_mode" label="节假日工时归属"
+                extra="选按自然日核对时，遇到周期边界的跨夜记录，需先核对工时来源。">
                 <Select options={[
-                  { value: 'natural_day', label: '工时按自然日拆分' },
+                  { value: 'natural_day', label: '按自然日核对工时' },
                   { value: 'schedule_day', label: '工时归属于排班日' },
                 ]} />
               </Form.Item>
