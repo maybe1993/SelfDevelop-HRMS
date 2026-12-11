@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, App, Button, Form, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Form, Input, Select, Space, Table, Tag, Typography } from 'antd'
 import { ApiError, api } from '../api/client'
 import type { StaffOption } from '../utils/staff-options'
 import { useCurrentPage } from '../utils/use-current-page'
@@ -23,6 +23,11 @@ interface Draft {
 interface Rule extends Draft {
   id: number
   status: keyof typeof statuses
+}
+
+type DraftFields = Omit<Draft, 'late_tolerance' | 'early_tolerance'> & {
+  late_tolerance: string
+  early_tolerance: string
 }
 
 interface PanelProps {
@@ -59,10 +64,15 @@ function isRule(rule: Rule | null | undefined): rule is Rule {
     && Object.hasOwn(statuses, rule.status)
 }
 
-const minutesRules = [
-  { required: true, message: '请填写宽限分钟数。' },
-  { type: 'integer' as const, min: 0, max: 1440, message: '请输入 0 至 1440 之间的整数。' },
-]
+function minutesError(value?: string) {
+  if (!value) return '请填写宽限分钟数。'
+  if (!/^\d+$/.test(value) || Number(value) > 1440) return '请输入 0 至 1440 之间的整数。'
+}
+
+function employeeError(ids: number[] | undefined, eligibleIds: ReadonlySet<number>) {
+  if (!ids?.length) return '请至少选择一名员工。'
+  if (ids.some(id => !eligibleIds.has(id))) return '员工名单已变化，请重新选择。'
+}
 
 export function AttendancePunchTolerancePanel({ employees, candidatesReady, refreshAttempt }: PanelProps) {
   const isCurrentPage = useCurrentPage()
@@ -79,9 +89,12 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
   const [saveError, setSaveError] = useState('')
   const [eligible, setEligible] = useState<EligibleEmployees | null>(null)
   const [eligibleAttempt, setEligibleAttempt] = useState(0)
-  const [draftForm] = Form.useForm<Draft>()
+  const [draftForm] = Form.useForm<DraftFields>()
   const startDate = Form.useWatch('start_date', draftForm)
   const endDate = Form.useWatch('end_date', draftForm)
+  const selectedIds = Form.useWatch('employee_ids', draftForm)
+  const lateError = minutesError(Form.useWatch('late_tolerance', draftForm))
+  const earlyError = minutesError(Form.useWatch('early_tolerance', draftForm))
   const employeePath = eligiblePath(startDate, endDate)
   const days = rangeDays(startDate, endDate)
   const rangeError = days < 1 ? '结束日期不能早于开始日期。'
@@ -133,6 +146,7 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
   const selection = eligible?.path === employeePath && eligible.attempt === eligibleAttempt ? eligible : null
   const choices = selection?.state === 'ready' ? selection.employees : []
   const eligibleIds = new Set(choices.map(employee => employee.id))
+  const selectionError = choices.length ? employeeError(selectedIds, eligibleIds) : undefined
   const employeeOptions = choices.map(employee => ({ value: employee.id, label: `${employee.name}（${employee.employee_no}）` }))
   const scopedNames = new Map((candidatesReady ? employees : []).map(employee => [employee.id, employee.name]))
   const dateNames = new Map(eligible?.state === 'ready'
@@ -180,8 +194,10 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
     const draft = await draftForm.validateFields().catch(() => null)
     if (draft && selection?.state === 'ready' && selection.attempt === eligibleSequence.current
         && selection.path === eligiblePath(draft.start_date, draft.end_date)
-        && draft.employee_ids.every(id => eligibleIds.has(id)) && access.can('write')) {
-      await save(base, { ...draft, name: draft.name.trim() }, 'draft')
+        && !employeeError(draft.employee_ids, eligibleIds) && !minutesError(draft.late_tolerance)
+        && !minutesError(draft.early_tolerance) && access.can('write')) {
+      await save(base, { ...draft, name: draft.name.trim(), late_tolerance: Number(draft.late_tolerance),
+        early_tolerance: Number(draft.early_tolerance) }, 'draft')
     }
   }
 
@@ -221,10 +237,10 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
     <AttendanceWriteModal title="新建宽限规则" open={editing} onOk={() => void saveDraft()}
       onCancel={() => { if (!busy) { refreshEmployees(); setEditing(false) } }}
       cancelText="关闭" okText="保存草稿" confirmLoading={busy}
-      okButtonProps={{ disabled: !ready || !choices.length }}>
+      okButtonProps={{ disabled: !ready || !choices.length || !!(selectionError || lateError || earlyError) }}>
       {saveError && editing && <Alert type="error" showIcon message={saveError} style={{ marginBottom: 16 }} />}
       <Form form={draftForm} name="punch-tolerance-draft" layout="vertical" disabled={busy}
-        initialValues={{ late_tolerance: 0, early_tolerance: 0 }} onValuesChange={changed => {
+        initialValues={{ late_tolerance: '0', early_tolerance: '0' }} onValuesChange={changed => {
           if (Object.hasOwn(changed, 'start_date') || Object.hasOwn(changed, 'end_date')) {
             draftForm.setFieldValue('employee_ids', [])
             refreshEmployees()
@@ -247,22 +263,20 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
           }]}><Input type="date" /></Form.Item>
         {selection?.state === 'error' && <Alert type="error" showIcon message={selection.message}
           style={{ marginBottom: 16 }} action={<Button size="small" onClick={refreshEmployees}>重新加载员工名单</Button>} />}
-        <Form.Item name="employee_ids" label="适用员工"
+        <Form.Item name="employee_ids" label="适用员工" required
+          validateStatus={selectionError ? 'error' : undefined} help={selectionError}
           extra={!employeePath ? '请先填写有效的排班起止日期。'
             : !selection ? '正在核对这段日期可办理的员工。'
-              : selection.state === 'ready' && !choices.length ? '这段日期没有可办理的员工。' : undefined}
-          rules={[{ required: true, type: 'array', min: 1, message: '请至少选择一名员工。' }, {
-            validator: async (_, ids?: number[]) => {
-              if (ids?.some(id => !eligibleIds.has(id))) throw new Error('员工名单已变化，请重新选择。')
-            },
-          }]}>
+              : selection.state === 'ready' && !choices.length ? '这段日期没有可办理的员工。' : undefined}>
           <Select mode="multiple" optionFilterProp="label" disabled={!choices.length || busy} options={employeeOptions} />
         </Form.Item>
-        <Form.Item name="late_tolerance" label="迟到宽限（分钟）" rules={minutesRules}>
-          <InputNumber controls={false} style={{ width: '100%' }} />
+        <Form.Item name="late_tolerance" label="迟到宽限（分钟）" required
+          validateStatus={lateError ? 'error' : undefined} help={lateError}>
+          <Input inputMode="numeric" />
         </Form.Item>
-        <Form.Item name="early_tolerance" label="早退宽限（分钟）" rules={minutesRules}>
-          <InputNumber controls={false} style={{ width: '100%' }} />
+        <Form.Item name="early_tolerance" label="早退宽限（分钟）" required
+          validateStatus={earlyError ? 'error' : undefined} help={earlyError}>
+          <Input inputMode="numeric" />
         </Form.Item>
       </Form>
     </AttendanceWriteModal>

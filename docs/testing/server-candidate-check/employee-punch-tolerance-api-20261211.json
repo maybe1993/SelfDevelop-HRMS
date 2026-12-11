@@ -1,8 +1,8 @@
 {
   "status": "PASS",
   "scope": "EMPLOYEE_PUNCH_TOLERANCE_TARGETED_API_AND_ISOLATED_UPGRADE",
-  "integrated_application_revision": "fd19e6b700f9fec52965efb217e3ab6c7f687161",
-  "integrated_manifest_sha256": "a9c2f7347a933e31dd3430c335e72f0d85f3d40ccbbef92d7e8c7782dc8085a8",
+  "integrated_application_revision": "678da41abe4dd223c73ca5c992b7bba3a0c5c242",
+  "integrated_manifest_sha256": "958c0119e55246d35fc731b67ad237d5d0b32ecd54bf952c466b6437ba787ec8",
   "same_backend_sources_and_migrations_as_integrated_revision": 430,
   "initial_api_attempt": {
     "revision": "507375d15c63f4e0a1981acb309da0781fe9edfd",
@@ -30,6 +30,22 @@
     "locking_performed_through_attendance_interface": true,
     "seeded_locked_payroll_detail_reread_through_payroll_interface": true,
     "log_sha256": "cfb6f8843493f39abab919bc067d20f594cd776421f15498c7200fc4c162da8f"
+  },
+  "payroll_revocation_and_makeup_hint_recheck": {
+    "revision": "d83d357d61c5fb9b765e53223bfb141e4c0c0dbf",
+    "source_manifest_sha256": "95be061eae27d1435d73e4acaae444ad93b579fef2181e1222a9f5d297f2b4b7",
+    "api_image": "sha256:97769124f1251437f0672d3429173f0af54dd02a5b2145c48000f714cde3110a",
+    "development_passed": 4,
+    "production_passed": 4,
+    "synthetic_payroll_engine_amounts_before_and_after": {
+      "gross": "99970.00",
+      "tax": "6917.00",
+      "net": "92453.00"
+    },
+    "confirmed_role_revocation_while_waiting_for_source_or_employee_lock": true,
+    "approved_outing_reduced_effective_lateness_and_removed_only_that_makeup_hint": true,
+    "log_sha256": "7e5895c3c7490b7b6ed8daaa3bb757554ff2b5e4013c420eb51b0a4e3366c1cb",
+    "receipt_sha256": "459bd03dc9d0d3c2cfedc9214534370038563de5dfe5a7127e264661c171da60"
   },
   "isolated_upgrade": {
     "application_revision": "b5681983280a5b2bbd19842123b33691c9fcf82f",
