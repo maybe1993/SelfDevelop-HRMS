@@ -5,7 +5,7 @@
   "source_manifest_sha256": "a41d00c08311c31ed7f1da9bdbd0578a66e21758f2258c1c9698d3f0d24e27bd",
   "source_file_count": 1138,
   "api_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
-  "api_audit_sha256": "ce235995a989e77f6a7ea6d36852481307251a0b68765bb3e8ebba4a15da9b82",
+  "api_audit_sha256": "ce235995a989e77f6a7ea6d36852481307251a0b68765bb3e8ebba9a1e99e381",
   "source_schema": "0091_attendance_period_review",
   "target_schema": "0105_payroll_day_count",
   "source_backup_snapshot_time_utc": "2026-12-10T16:47:05.245439+00:00",
