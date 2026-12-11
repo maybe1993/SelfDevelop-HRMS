@@ -1,0 +1,121 @@
+"""验证普通角色办理病假工资规则和人员核定，逐次读取保存结果。"""
+from datetime import date
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import delete, select
+
+from app.api.sick_leave_pay import ASSESS, RULES
+from app.models.insurance import SiPolicy
+from app.models.sick_leave_pay import SickLeavePayAssessment, SickLeavePayBand, SickLeavePayRule
+from tests.rbac_client import patch_role
+from tests.test_contract_directory_read_real_role import accounts, contract_directory_reads  # noqa: F401
+from tests.test_insurance_piecework_visibility import role_login
+
+
+ROOT = '/api/v1/payroll/sick-leave'
+VISIBLE = {'payroll:view_amount': {'payroll': 'visible'}}
+pytestmark = pytest.mark.asyncio
+
+
+async def test_region_rule_needs_company_scope_and_same_day_changes_keep_versions(contract_directory_reads):
+    case = contract_directory_reads
+    code = f'SICK-{uuid4().hex[:18]}'
+    async with case.factory.begin() as db:
+        db.add(SiPolicy(code=code, name='演示参保地', effective_from=date(2026, 1, 1)))
+    url = f'{ROOT}/rules'
+    payload = dict(policy_code=code, effective_from='2026-11-01', duration_mode='continuous',
+                   bands=[dict(service_from_months=0, duration_to_days='5', pay_percent='50'),
+                          dict(service_from_months=0, duration_from_days='5', pay_percent='72.125')],
+                   reason='保存示例支付比例', expected_version_id=None)
+    try:
+        assert (await patch_role(case.a, case.rid, {'data_scope_type': 'dept'})).status_code == 200
+        department = await role_login(case, ['payroll:read', RULES], {})
+        assert (await department.get(f'{ROOT}/regions')).status_code == 403
+        assert (await department.post(url, json=payload)).status_code == 403
+
+        assert (await patch_role(case.a, case.rid, {'data_scope_type': 'company'})).status_code == 200
+        role = await role_login(case, ['payroll:read', RULES], {})
+        params = {'policy_code': code}
+        assert (await role.get(url, params=params)).json()['items'] == []
+        saved = await role.post(url, json=payload)
+        assert saved.status_code == 201, saved.text
+        original = saved.json()
+        assert saved.headers['cache-control'] == 'private, no-store'
+        assert [row['pay_percent'] for row in original['bands']] == ['50', '72.125']
+        assert original['actor_id'] == case.uid
+
+        denied_stale = await role.post(url, json=payload)
+        assert denied_stale.status_code == 409
+        corrected = payload | dict(expected_version_id=original['id'], duration_mode='none',
+            bands=[dict(service_from_months=0, pay_percent='60')], reason='更正为不分时长档')
+        second = await role.post(url, json=corrected)
+        assert second.status_code == 201, second.text
+        assert second.json()['version'] == 2
+        independently, response = await case.login()
+        assert response.status_code == 200
+        assert independently.cookies['session_id'] != role.cookies['session_id']
+        recovered = await independently.get(url, params=params)
+        assert recovered.status_code == 200
+        assert recovered.json() == {'items': [second.json(), original], 'has_more': False}
+        first_page = (await independently.get(url, params=params | {'limit': 1})).json()
+        assert first_page == {'items': [second.json()], 'has_more': True}
+        next_page = (await independently.get(url, params=params | {'limit': 1, 'offset': 1})).json()
+        assert next_page == {'items': [original], 'has_more': False}
+        regions = await independently.get(f'{ROOT}/regions')
+        assert regions.status_code == 200
+        assert any(item == {'code': code, 'name': '演示参保地'} for item in regions.json()['items'])
+    finally:
+        async with case.factory.begin() as db:
+            ids = select(SickLeavePayRule.id).where(SickLeavePayRule.policy_code == code)
+            await db.execute(delete(SickLeavePayBand).where(SickLeavePayBand.rule_id.in_(ids)))
+            await db.execute(delete(SickLeavePayRule).where(SickLeavePayRule.policy_code == code))
+            await db.execute(delete(SiPolicy).where(SiPolicy.code == code))
+
+
+async def test_employee_assessment_requires_amount_permission_and_respects_department(contract_directory_reads):
+    case = contract_directory_reads
+    own_department, outside = case.cd_people
+    own_url = f'{ROOT}/employees/{own_department}/assessments'
+    outside_url = f'{ROOT}/employees/{outside}/assessments'
+    payload = dict(effective_from='2026-11-01', service_months=36, monthly_base='7200.00',
+                   source='已核对工龄和病假工资基数', reason='申请生效', expected_version_id=None)
+    try:
+        assert (await patch_role(case.a, case.rid, {'data_scope_type': 'dept'})).status_code == 200
+        only_read = await role_login(case, ['payroll:read'], VISIBLE)
+        assert (await only_read.get(own_url)).status_code == 403
+        hidden = await role_login(case, ['payroll:read', ASSESS], {})
+        assert (await hidden.get(own_url)).status_code == 403
+        assert (await hidden.post(own_url, json=payload)).status_code == 403
+
+        specialist = await role_login(case, ['payroll:read', ASSESS], VISIBLE)
+        assert (await specialist.get(own_url)).json()['items'] == []
+        assert (await specialist.get(outside_url)).status_code == 404
+        assert (await specialist.post(outside_url, json=payload)).status_code == 404
+        created = await specialist.post(own_url, json=payload)
+        assert created.status_code == 201, created.text
+        original = created.json()
+        assert original['monthly_base'] == '7200.00' and original['version'] == 1
+        assert original['actor_id'] == case.uid
+        assert (await specialist.post(own_url, json=payload)).status_code == 409
+
+        changed = await specialist.post(own_url, json=payload | dict(monthly_base='7500.00',
+            reason='补充核定资料后更正', expected_version_id=original['id']))
+        assert changed.status_code == 201, changed.text
+        assert changed.json()['version'] == 2
+        independently, response = await case.login()
+        assert response.status_code == 200
+        assert independently.cookies['session_id'] != specialist.cookies['session_id']
+        history = await independently.get(own_url)
+        assert history.status_code == 200
+        assert history.json() == {'items': [changed.json(), original], 'has_more': False}
+        outside_history = (await case.a.get(outside_url)).json()
+        assert outside_history == {'items': [], 'has_more': False}
+        assert (await patch_role(case.a, case.rid, {'permission_codes': ['payroll:read']})).status_code == 200
+        denied = await specialist.post(own_url, json=payload | {'expected_version_id': changed.json()['id']})
+        assert denied.status_code in (401, 403)
+        assert (await case.a.get(own_url)).json() == history.json()
+    finally:
+        async with case.factory.begin() as db:
+            await db.execute(delete(SickLeavePayAssessment).where(
+                SickLeavePayAssessment.employee_id.in_(case.cd_people)))
