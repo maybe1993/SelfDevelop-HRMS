@@ -21,6 +21,7 @@
 新备妥可逐项签认的桌面网页验收表，沿用原 AC-01 至 AC-09 和 U1–U10，并记录各版证据、公司样本与签认栏。 [网页交付验收表](web-acceptance-gate-4-checklist.md)
 
 - 当前后端候选两种设置各通过 19 项普通角色检查。已核对的 437 个登记入口与实际角色用例分别记录。 [角色专项](../testing/permissions/current-role-checks-2032d8e1.json) · [入口清单](../testing/permissions/current-api-route-inventory-2032d8e1.json)
+- 个人宽限和三次迟到的演示试算在两种后台设置下各通过 13 项。更改异常宽限后，三次实际迟到时长记录及原试算金额保持。另核对了部门权限、撤权后的独立登录和已有锁定工资。 [服务器回执](../testing/payroll-demo-reconciliation/pay-g03-and-punch-tolerance-2032d8e1.json)
 - 前版整套测试第一组通过 4,584 项。原容器达到内存上限后频繁换内存，调整后原运行进入第二组。新版整套仍在服务器排队。 [服务器进展](../testing/server-candidate-check/older-full-916fe008-resource-adjustment-20261211.json)
 - 0105 的 Safari 合成脚本已在服务器核验，尚未启动测试站。主分支和交付开发分支的可追溯历史未发现指定凭据特征。 [Safari 准备](../testing/server-candidate-check/safari-0105-staged-68930b38.json) · [Git 核对范围](../testing/server-candidate-check/git-credential-pattern-history-20261211.json)
 

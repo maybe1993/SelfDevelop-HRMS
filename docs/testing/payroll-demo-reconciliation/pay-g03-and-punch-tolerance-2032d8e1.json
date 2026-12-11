@@ -1,0 +1,72 @@
+{
+  "status": "PASS",
+  "scope": "CURRENT_PUNCH_TOLERANCE_ROLES_AND_PAY_G03",
+  "source_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "source_manifest_sha256": "a41d00c08311c31ed7f1da9bdbd0578a66e21758f2258c1c9698d3f0d24e27bd",
+  "api_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
+  "server_job": "current-tolerance-g03-2032d8e1-r1",
+  "verification_sha256": "63fdf862f1bed3863334fc7a3f496ff7d87f369a0206c1163fb167513e55839a",
+  "test_environment_sha256": "ae3bcccec9054ba642552d3013dde9392d5782da4febaf194f00c07abf65d124",
+  "test_log_sha256": "a9482ab3ab9462b823d627909497d0f5ed15eaf4526d73759763eb69d92176bf",
+  "mounted_test_sha256": "2e9a135fdf480d737f7ca43145a98dc0826c50e5675d4c62a3d708769a41577f",
+  "reproducible_case_patch": "pay-g03-three-late-arrivals-2032d8e1.patch",
+  "patch_sha256": "b611ebd3a67e41b038c5f7d86a6acbeab084380159f1c258f1c4e13f4d1e3c9d",
+  "runner_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 13,
+    "production": 13
+  },
+  "test_selection": [
+    "test_punch_tolerance_payroll_amount.py::test_pay_g03_three_late_arrivals_keep_payroll_minutes_after_personal_tolerance",
+    "test_attendance_punch_tolerance.py",
+    "test_punch_tolerance_permission_wait.py",
+    "test_punch_tolerance_secondment.py",
+    "test_punch_tolerance_effective_hints.py"
+  ],
+  "synthetic_pay_g03": {
+    "actual_late_minutes_by_day": [
+      5,
+      8,
+      11
+    ],
+    "actual_late_minutes_total": 24,
+    "standard_shift_grace_minutes": 5,
+    "employee_rule_grace_minutes": 8,
+    "late_abnormal_before": [
+      false,
+      true,
+      true
+    ],
+    "late_abnormal_after": [
+      false,
+      false,
+      true
+    ],
+    "payroll_formula_late_minutes_by_day": [
+      0,
+      3,
+      6
+    ],
+    "payroll_formula_late_minutes_total": 9,
+    "synthetic_monthly_salary": "100000.00",
+    "synthetic_per_minute_deduction": "10.00",
+    "draft_gross_before": "99910.00",
+    "draft_gross_after": "99910.00",
+    "same_payroll_task_and_dailies": true,
+    "original_punches_unchanged": true,
+    "tax_amount_and_salary_lock_asserted_by_this_mounted_example": false
+  },
+  "source_and_mounted_test_unchanged": true,
+  "isolated_test_resources_cleaned": true,
+  "formal_runtime_metadata_unchanged": true,
+  "company_late_deduction_policy_verified": false,
+  "full_web_delivery_completed_by_this_job": false,
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "scope": "三天迟到的实际时间、异常及试算金额，借调期间的角色范围、撤权后独立登录的回读，以及考勤或工资锁定后的阻止结果。",
+    "candidate_quota_only_and_company_deduction_not_inferred": true,
+    "locked_attendance_and_payroll_transitions_rejected_combinations": 4,
+    "payroll_lock_control_original_net_preserved": "3100.01",
+    "revocation_checked_by_fresh_login": true
+  }
+}
