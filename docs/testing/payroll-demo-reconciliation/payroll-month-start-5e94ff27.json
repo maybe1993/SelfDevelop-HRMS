@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_EMPLOYEE_MONTH_START_AND_LOCK_PRESERVATION",
+  "source_revision": "5e94ff27b45d0bfa88b6edbca5a1852b26968ac4",
+  "server_job": "month-start-5e94ff27-api-r1",
+  "source_manifest_sha256": "cea131a3d372b226ad3e944d4db44dcfcc85ca3c6cc17d3d72b5751123235790",
+  "source_files": 1143,
+  "api_image": "sha256:b0ce39521e5c66fdaa3b52046056888603d5700a1d2a3f6e57f5b03153ed97d9",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 18,
+    "production": 18
+  },
+  "files": [
+    "test_payroll_month_start.py",
+    "test_payroll_transactions.py",
+    "test_payroll_attendance_period_flow.py"
+  ],
+  "empty_database_migration": [
+    "0105_payroll_day_count",
+    "0106_payroll_month_start",
+    "0105_payroll_day_count",
+    "0106_payroll_month_start"
+  ],
+  "verification_sha256": "f31519117c441eb94064de6cbaa57c1150e16ab949cecfdf3e68e291c05513aa",
+  "audit_sha256": "172394f349f2212d31763ef66caa7c3ecb10e93c7fa6e194959b72da61f0298b",
+  "test_log_sha256": "144018b7da85f07f3ccd1f2f0c44c2ebed0cc5c44be3aca00742b4af2d8a6c49",
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "scope_limit": "使用合成资料，验证试算记录、失败回滚、现有工资锁定和跨月考勤回归。未验证历史旧库回填数量、同员工重开、重开与下月试算竞争、重算结清、Safari 或正式发布。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "employee_month_across_schemes_reviewed": true,
+    "test_detects_started_record_after_deleting_draft": true,
+    "transaction_rollback_and_locked_task_guard_reviewed": true,
+    "notes": [
+      "旧库从尚存工资明细回填，升级前已删除的草稿无可核对的记录。",
+      "未来重开入口须沿用同一员工锁，并在提交前读回下月试算记录。"
+    ]
+  }
+}

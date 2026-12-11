@@ -39,7 +39,7 @@
 | **AC-06** 越权访问被拒，含数据权限和字段级权限 | 用普通角色核对本人、其他员工、本部门、部门外、全公司及只读的读取、保存和导出。核对工资金额、账号、证件等字段及整份原件。撤权或缩小范围后重试，拒绝保存后由有权账号重新登录核对原记录、待办及锁定工资。 | 已有合同原件 0083 Safari 和档案附件等角色专项。`fba37dfe` 清点 431 个入口。当前候选登记 437 个入口，两种服务器设置各通过 19 项普通角色与锁定资料检查，并已独立复核。其余角色矩阵、Safari 和正式角色读回待收齐。[角色证据](../testing/permissions/normal-business-role-results.md) · [本版专项](../testing/permissions/current-role-checks-2032d8e1.json) · [合同原件独立站](../testing/contract-originals-and-roster/README.md) | 待签认 |
 | **AC-07** 服务器容器化部署成功且不影响既有业务 `new-api` | 在服务器用 Docker 部署。切换前后核对 `new-api` 持续可用、HRMS 健康与首页、旧数据和原权限、后台及数据库未单独对外开放。发布当日停写后备份，确认失败阻断、回退及恢复。切换后由管理员和员工分别登录只读核对。 | 0091 有正式切换和只读。历史 W0 记录过 Docker 重启导致既有业务短暂中断。新版已做副本升级和独立失败、回退演练。本次候选正式切换、实际 `new-api` 前后核查及公司认可的备份位置、保留期、可接受数据损失和恢复时间仍待取证。[历史部署记录](../reviews/w0-delivery.md) · [失败演练](../testing/server-candidate-check/isolated-failure-drill-20261211.json) · [回退演练](../testing/server-candidate-check/rollback-synthetic-916fe008-20261211.json) | 待签认 |
 | **AC-08** 仓库无任何凭据 | 检查最终交付提交、仓库历史中曾推送的内容及交付镜像。发现曾暴露凭据时核对处置和旧凭据失效，仅保存去敏回执。另按安全要求核对发布时的访问日志、错误日志和备份目录权限。 | `64d7ba57` 曾核对 4,125 个已跟踪文件的指定特征。正式旧入口有 8 条请求参数被标记为疑似凭据，已归为非 API 网页请求。新版隔离检查用 7 条合成请求验证访问日志保护。已对照 GitHub 主分支及交付开发分支，检查两条分支可追溯的 1,776 个提交、8,909 份去重文件内容，未检出指定的 9 类凭据特征。最终交付点、其他凭据格式、正式日志及既有凭据处置仍待核对。[SEC-05 记录](web-delivery-open-items-2026-12-04.md#页面权限和基础资料) · [去敏日志回执](../testing/server-candidate-check/formal-access-log-review-20261211.json) · [两条分支核对范围](../testing/server-candidate-check/git-credential-pattern-history-20261211.json) | 待签认 |
-| **AC-09** 易用性指标 U1–U10 达标 | 按下表在电脑 Safari 和可比服务器资源下实测，记录点击数、用时、出错提示及页面表现。HR 和员工用各自实际职责试用、反馈并复验。 | 已有建档、导入、调薪、提示和大表的部分网页专项。历史候选 `a055a582` 本人申请分页 20 人、200 人档的 P95 分别为 595.883 ms、1,667.282 ms，均超目标。最新候选只有两档测试准备回执。已选定 U6 的 50 条错误提示和可重复步骤，并记录缺少下一步的文字。当前同版电脑 Safari、U1–U10 完整实测及多人操作待验。 [50 条提示抽查表](../testing/plain-language/u6-desktop-error-samples.md)[易用性标准](../design/frontend-page-design.md#9-可用性与性能验收标准可测) · [历史并发回执](../testing/portal-capacity-latency/asgi-matrix-20261210/README.md) · [新版并发准备](../testing/portal-capacity-latency/baseline-68930b38-staged.json) | 待签认 |
+| **AC-09** 易用性指标 U1–U10 达标 | 按下表在电脑 Safari 和可比服务器资源下实测，记录点击数、用时、出错提示及页面表现。HR 和员工用各自实际职责试用、反馈并复验。 | 已有建档、导入、调薪、提示和大表的部分网页专项。历史候选 `a055a582` 本人申请分页 20 人、200 人档的 P95 分别为 595.883 ms、1,667.282 ms，均超目标。最新版的两档并发检查已准备。U6 已整理 50 条样本和可重复步骤，相关页面共 85 项服务器检查通过。当前同版电脑 Safari、U1–U10 完整实测及多人操作待验。 [50 条提示抽查表](../testing/plain-language/u6-desktop-error-samples.md) · [服务器网页专项](../testing/plain-language/desktop-u6-web-a7a69108.json) · [易用性标准](../design/frontend-page-design.md#9-可用性与性能验收标准可测) · [历史并发回执](../testing/portal-capacity-latency/asgi-matrix-20261210/README.md) · [新版并发准备](../testing/portal-capacity-latency/baseline-a7a69108-staged.json) | 待签认 |
 
 ## AC-09 实测登记
 
@@ -52,7 +52,7 @@
 | U3 | 完成一次月度算薪并发放 ≤ 12 次点击 | 待填 |
 | U4 | 找到给某员工调薪的入口 ≤ 2 次点击 | 待填 |
 | U5 | 配置一条考勤规则 ≤ 5 分钟，含实时预览验证 | 待填 |
-| U6 | 抽样 50 条错误提示，100% 说明下一步怎么办 | 待填 |
+| U6 | 抽样 50 条错误提示，100% 说明下一步怎么办 | 相关页面服务器检查 85 项通过。50 条样本还需在电脑 Safari 逐条实测。 |
 | U7 | 100% 页面正确区分首次无数据、筛选无结果、加载中和出错 | 待填 |
 | U8 | 列表首屏 < 2 秒，在 4 vCPU 服务器实测 | 待填 |
 | U9 | 列表查询接口 P95 < 500 毫秒 | 待复测。历史候选超过目标 |

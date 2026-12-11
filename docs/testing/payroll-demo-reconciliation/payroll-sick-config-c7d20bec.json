@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_CONFIG_AND_PAYROLL_MONTH_START",
+  "source_revision": "c7d20bec11f51af0530022fc8a36ba59b5679ec6",
+  "server_job": "sick-pay-config-c7d20bec-api-r1",
+  "source_manifest_sha256": "e19891a6cf5f5f9003971fa2936511b39c9e590adce22c03eed64ef9d9cef26d",
+  "source_files": 1147,
+  "api_image": "sha256:b03ae2c5bf922e14b3b141af5c844ba637d8b44cb25b5e1c5715cb4d729567da",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 7,
+    "production": 7
+  },
+  "tests_per_setting": {
+    "test_sick_leave_pay_config.py": 4,
+    "test_payroll_month_start.py": 3
+  },
+  "empty_database_migration": [
+    "0106_payroll_month_start",
+    "0107_sick_leave_pay",
+    "0106_payroll_month_start",
+    "0107_sick_leave_pay"
+  ],
+  "verification_sha256": "14d167b5b79520b2a628775d3ff11b99fd0d4b45780effaadbaf67a78ee79e12",
+  "audit_sha256": "b5324b2cbc7159983a0bcb59848893a06ff7b45dd5b7d50c912698a14def6ef6",
+  "test_log_sha256": "825c3692d7f2afb25e89b384af1a5072170a3852f977cbe20f80d085070f07c6",
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "scope_limit": "使用合成资料，覆盖规则保存、版本选择、匹配和工资月开始记录。未验证病假实际试算、真实角色、旧库资料迁移、工资锁定、Safari 或正式发布。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "matching_rule_and_effective_dates_reviewed": true,
+    "calculator_and_payroll_lock_changed_by_this_commit": false,
+    "notes": [
+      "保存服务检查工龄和时长区间是否交叠，后续录入和导入应共用该校验。",
+      "后续页面应明确比例单位，例如 50% 保存为 0.50。",
+      "实际参保地、审批病假、连续或累计时长由后续算薪入口核对。"
+    ]
+  }
+}
