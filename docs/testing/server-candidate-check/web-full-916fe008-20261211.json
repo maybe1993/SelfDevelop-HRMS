@@ -1,0 +1,34 @@
+{
+  "scope": "HISTORICAL_WEB_ONLY_AND_RUNTIME_PROBE_RECHECK",
+  "source_revision": "916fe00870eb5364910be0135d824e40b2e4bf95",
+  "source_manifest_sha256": "4d9cdfbceec65813c675b6c04a5a76a774aa9d18f4ba34a414a76db190a0f36e",
+  "runtime_image": "sha256:7bec8ba60a48bf62403e28c8ebf83ad6e550f78b7651f59befeb9473dd2d26a3",
+  "original": {
+    "server_job": "web-only-916fe008-r1",
+    "release_check_status": "FAIL",
+    "runner_exit": 1,
+    "failed_stage": "web-runtime-probe",
+    "receipt_sha256": "a1edb909598c079675d710bb23e5732b84b66743e884da7cf05d95f520ffd184",
+    "test_files": 138,
+    "passed": 1128,
+    "failed": 0,
+    "pending": 0,
+    "vitest_sha256": "2f2e0758165828a24087aa37a4a71c2beceee1273f31b944cbcc533d39d21054",
+    "test_log_sha256": "29a530d7df2c8844dc7131c0302ef80718f7069c5d94be4871339980dddca0ed",
+    "original_probe_stdout_sha256": "6adf0206ff1b5f558eda4b937a36e196afd07ab8caf2e21cc57f5c61c3d5b14d",
+    "failure_explanation": "旧探测的首项是访问日志，实际返回的首页摘要在下一行，且与发布镜像内首页一致。"
+  },
+  "recheck": {
+    "status": "PASS",
+    "server_job": "web-runtime-recheck-916fe008-r1",
+    "runtime_probe_exit": 0,
+    "receipt_sha256": "eb0b4cd4a61756952d5b932ef2d98875e631d384e4dc8059fd6ada872293923f",
+    "index_sha256": "118aa078052ee8d0f1581bc7b6336daa13c7ee420c858943a61b5bf4f80cfd12",
+    "built_tested_and_runtime_files_equal": 5,
+    "original_failure_receipt_unchanged": true,
+    "temporary_resources_cleaned": true,
+    "changes_to_production": false
+  },
+  "integrated_release_gate_verified": false,
+  "latest_candidate_complete": false
+}
