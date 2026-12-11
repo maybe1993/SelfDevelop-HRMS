@@ -148,6 +148,9 @@ def _sealed_tax_income(detail: PayrollDetail) -> Decimal:
             raise ValueError('封存旷工考勤依据无效')
         minutes = closed.get('absent_minutes', 0) if closed is not None else 0
         if absence is not None:
+            if (not isinstance(absence, dict) or not isinstance(absence.get('fields'), dict)
+                    or not isinstance(absence.get('restored_fields'), dict)):
+                raise ValueError('封存旷工工资项目缺失或格式不一致')
             rebuilt = prepare_absence(
                 [SalaryItem(**item) for item in absence['items']],
                 {key: Decimal(value) for key, value in absence['fields'].items()},

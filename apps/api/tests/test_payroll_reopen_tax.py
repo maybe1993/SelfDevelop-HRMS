@@ -199,6 +199,14 @@ async def test_sealed_absence_tax_uses_deduction_once(wage_closed):
     assert checked.status == 'direct'
     assert checked.current_ledger.values['cumulative_income'] == Decimal('20750')
     assert checked.current_ledger.values['cumulative_tax_paid'] == Decimal('472.50')
+    sealed = deepcopy(row.absence_payroll_basis)
+    for field, damaged in [('fields', None), ('restored_fields', [])]:
+        row.absence_payroll_basis = sealed | {field: damaged}
+        await s.db.flush()
+        checked = await check_payroll_reopen_tax(s.db, row.id)
+        assert checked.status == 'manual_review'
+    row.absence_payroll_basis = sealed
+    await s.db.flush()
 
 
 @pytest.mark.asyncio
