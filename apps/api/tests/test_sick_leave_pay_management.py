@@ -1,13 +1,15 @@
 """验证普通角色办理病假工资规则和人员核定，逐次读取保存结果。"""
+import asyncio
 from datetime import date
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.api.sick_leave_pay import ASSESS, RULES
 from app.models.insurance import SiPolicy
 from app.models.sick_leave_pay import SickLeavePayAssessment, SickLeavePayBand, SickLeavePayRule
+from app.services.attendance_freshness import lock_sources
 from tests.rbac_client import patch_role
 from tests.test_contract_directory_read_real_role import accounts, contract_directory_reads  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
@@ -119,3 +121,54 @@ async def test_employee_assessment_requires_amount_permission_and_respects_depar
         async with case.factory.begin() as db:
             await db.execute(delete(SickLeavePayAssessment).where(
                 SickLeavePayAssessment.employee_id.in_(case.cd_people)))
+
+
+@pytest.mark.parametrize('permission_change', [
+    {'permission_codes': ['payroll:read']},
+    {'field_visibility': {}, 'expected_field_visibility': VISIBLE},
+])
+async def test_waiting_assessment_rechecks_current_role_before_creating_a_version(
+    contract_directory_reads, permission_change,
+):
+    case = contract_directory_reads
+    employee_id = case.cd_people[0]
+    url = f'{ROOT}/employees/{employee_id}/assessments'
+    payload = dict(effective_from='2026-11-01', service_months=36, monthly_base='7200.00',
+                   source='隔离测试核对已确认的工龄及金额', reason='需要重新核对', expected_version_id=None)
+    assert (await patch_role(case.a, case.rid, {'data_scope_type': 'dept'})).status_code == 200
+    specialist = await role_login(case, ['payroll:read', ASSESS], VISIBLE)
+    assert (await specialist.get(url)).json() == {'items': [], 'has_more': False}
+
+    async def observe_wait(holder_pid):
+        while True:
+            async with case.factory() as observer:
+                waiter = await observer.scalar(text(
+                    'SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() '
+                    "AND wait_event_type = 'Lock' AND :holder = ANY(pg_blocking_pids(pid)))"
+                ), {'holder': holder_pid})
+            if waiter:
+                return
+            await asyncio.sleep(.02)
+
+    request = None
+    try:
+        async with case.factory.begin() as holder:
+            await lock_sources(holder)
+            holder_pid = await holder.scalar(text('SELECT pg_backend_pid()'))
+            request = asyncio.create_task(specialist.post(url, json=payload))
+            await asyncio.wait_for(observe_wait(holder_pid), timeout=15)
+            changed = await patch_role(case.a, case.rid, permission_change)
+            assert changed.status_code == 200, changed.text
+        reply = await asyncio.wait_for(request, timeout=15)
+        assert reply.status_code in (401, 403)
+        independent, response = await case.login(is_admin=True)
+        assert response.status_code == 200
+        assert independent.cookies['session_id'] != specialist.cookies['session_id']
+        recovered = await independent.get(url)
+        assert recovered.status_code == 200
+        assert recovered.json() == {'items': [], 'has_more': False}
+    finally:
+        if request is not None and not request.done():
+            await asyncio.gather(request, return_exceptions=True)
+        async with case.factory.begin() as db:
+            await db.execute(delete(SickLeavePayAssessment).where(SickLeavePayAssessment.employee_id == employee_id))
