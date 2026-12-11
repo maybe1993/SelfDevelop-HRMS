@@ -134,6 +134,23 @@ class PayrollTask(Base, TimestampMixin):
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class PayrollMonthStart(Base):
+    """员工的该工资月曾成功试算，独立于方案、任务和草稿的存续。"""
+
+    __tablename__ = "payroll_month_start"
+    __table_args__ = (
+        CheckConstraint(
+            "period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND left(period, 4) <> '0000'",
+            name="valid_period",
+        ),
+    )
+
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), primary_key=True,
+    )
+    period: Mapped[str] = mapped_column(String(7), primary_key=True)
+
+
 class PayrollDetail(Base, TimestampMixin):
     """工资单主表（每人每月一行）。"""
 
@@ -171,6 +188,7 @@ class PayrollDetail(Base, TimestampMixin):
     piecework_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     comprehensive_hours_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     annual_payroll_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    sick_leave_pay_basis: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     tax_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     # 调整后指向原单（P3：不覆盖，只追加）

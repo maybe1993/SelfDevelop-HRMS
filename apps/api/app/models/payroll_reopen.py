@@ -1,0 +1,38 @@
+"""逐人修订档案与原工资明细的历史关联。"""
+
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base
+
+
+class PayrollReopenRevision(Base):
+    """每个原锁定明细可登记一次修订，人员及工资月份以原明细为准。"""
+
+    __tablename__ = 'payroll_reopen_revision'
+    __table_args__ = (
+        UniqueConstraint('original_detail_id', name='uq_payroll_reopen_original_detail'),
+        UniqueConstraint('replacement_detail_id', name='uq_payroll_reopen_replacement_detail'),
+        UniqueConstraint('actor_user_id', 'request_key', name='uq_payroll_reopen_actor_request'),
+        CheckConstraint('revision_no >= 2', name='revision_number'),
+        CheckConstraint("review_status = 'pending_review' AND replacement_detail_id IS NULL",
+                        name='pending_original_only'),
+        CheckConstraint("btrim(reason) <> '' AND btrim(request_key) <> ''", name='nonempty_request'),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    original_detail_id: Mapped[int] = mapped_column(
+        ForeignKey('payroll_detail.id', name='fk_payroll_reopen_original_detail', ondelete='RESTRICT'),
+    )
+    replacement_detail_id: Mapped[int | None] = mapped_column(
+        ForeignKey('payroll_detail.id', name='fk_payroll_reopen_replacement_detail', ondelete='RESTRICT'),
+    )
+    revision_no: Mapped[int] = mapped_column()
+    review_status: Mapped[str] = mapped_column(String(24), server_default='pending_review')
+    request_key: Mapped[str] = mapped_column(String(160))
+    reason: Mapped[str] = mapped_column(String(300))
+    actor_user_id: Mapped[int] = mapped_column()
+    actor_login: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

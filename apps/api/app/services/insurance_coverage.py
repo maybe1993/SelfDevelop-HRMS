@@ -26,21 +26,29 @@ def month_end(period):
     return date(year, month, calendar.monthrange(year, month)[1])
 
 
-async def coverage_data(db, employee_ids, on_date):
+async def coverage_sources(db, employee_ids, on_date):
     ids = set(employee_ids)
     legacy = defaultdict(list)
+    selected = defaultdict(dict)
     if not ids:
-        return {}
+        return legacy, selected
     for row in (await db.scalars(select(EmployeeInsurance).where(EmployeeInsurance.employee_id.in_(ids),
             EmployeeInsurance.status == 'active', EmployeeInsurance.effective_from <= on_date,
             EmployeeInsurance.effective_to.is_(None) | (EmployeeInsurance.effective_to > on_date)))).all():
         legacy[row.employee_id].append(row)
-    selected = defaultdict(dict)
     query = (select(Change.employee_id, Component).join(Component, Component.change_id == Change.id)
              .where(Change.employee_id.in_(ids), Change.effective_month <= on_date.isoformat()[:7])
              .order_by(Change.effective_month, Change.id))
     for eid, component in (await db.execute(query)).all():
         selected[eid][component.component] = component
+    return legacy, selected
+
+
+async def coverage_data(db, employee_ids, on_date):
+    ids = set(employee_ids)
+    if not ids:
+        return {}
+    legacy, selected = await coverage_sources(db, ids, on_date)
     policies = {p.id:p for p in (await db.scalars(select(SiPolicy).order_by(SiPolicy.id))).all()}
     policies_by_code = defaultdict(list)
     for policy in policies.values():

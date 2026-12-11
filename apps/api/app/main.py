@@ -273,6 +273,8 @@ from app.api.payroll_bank import router as payroll_bank_router
 app.include_router(payroll_bank_router)
 from app.api.payroll_tax import router as payroll_tax_router
 app.include_router(payroll_tax_router)
+from app.api.sick_leave_pay import router as sick_leave_pay_router
+app.include_router(sick_leave_pay_router)
 app.include_router(insurance_router)
 app.include_router(insurance_changes_router)
 app.include_router(supplemental_coverage_router)

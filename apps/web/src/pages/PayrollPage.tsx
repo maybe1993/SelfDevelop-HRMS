@@ -441,8 +441,12 @@ function PayrollContent() {
           toast.success(res.message)
           await load()
         } catch (e) {
-          const rejected = e instanceof ApiError && e.status >= 400 && e.status < 500 && !isWriteResultUnconfirmed(e)
-          toast.error(rejected ? e.message : '暂时无法确认工资是否锁定。请刷新算薪记录，确认仍未锁定后再试。')
+          if (e instanceof ApiError && e.code === 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED') {
+            toast.error(`${e.message} 请在工资明细核对病假工资，用原方案、月份和人员重新试算后再锁定。`)
+          } else {
+            const rejected = e instanceof ApiError && e.status >= 400 && e.status < 500 && !isWriteResultUnconfirmed(e)
+            toast.error(rejected ? e.message : '暂时无法确认工资是否锁定。请刷新算薪记录，确认仍未锁定后再试。')
+          }
         } finally {
           setBusy(false)
         }

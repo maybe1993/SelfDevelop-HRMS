@@ -14,15 +14,18 @@ import AnnualRecoveryReview from '../components/AnnualRecoveryReview'
 import AnnualNativeSources from '../components/AnnualNativeSources'
 import AnnualOpeningReviews from '../components/AnnualOpeningReviews'
 import LegacyPayrollDocumentLinks from '../components/LegacyPayrollDocumentLinks'
+import { SickLeaveEmployeeAssessment, SickLeaveRegionSettings, SICK_LEAVE_ASSESS, SICK_LEAVE_RULE_MANAGE } from '../components/SickLeavePaySettings'
 
 export default function SalaryProfilesPage({ user }: { user?: CurrentUser | null }) {
   return <RoleAccessProvider user={user} read="payroll:read" permission="salary:write" writeField={{ code: 'payroll:view_amount', context: 'payroll', permissions: ['salary:write', 'payroll:adjust'] }}>
-    <SalaryProfilesContent />
+    <SalaryProfilesContent companyScope={user?.is_super === true || user?.data_scope_unrestricted === true} />
   </RoleAccessProvider>
 }
-function SalaryProfilesContent() {
+function SalaryProfilesContent({ companyScope }: { companyScope: boolean }) {
   const access = useRoleAccess(), { message } = App.useApp()
   const visible = access.canView('payroll:view_amount', 'payroll')
+  const canManageSickLeaveRules = companyScope && access.can(SICK_LEAVE_RULE_MANAGE)
+  const canAssessSickLeave = visible && access.can(SICK_LEAVE_ASSESS)
   const [people, setPeople] = useState<StaffOption[]>([]), [peopleLoading, setPeopleLoading] = useState(true), [peopleError, setPeopleError] = useState<unknown>(null)
   const [employee, setEmployee] = useState<number>(), [rows, setRows] = useState<SalaryProfile[]>([])
   const [loading, setLoading] = useState(false), [error, setError] = useState<unknown>(null), [reload, setReload] = useState(0)
@@ -53,6 +56,7 @@ function SalaryProfilesContent() {
   const money = (value: string | null) => !visible ? '***' : value === null ? '未填写' : value
   return <Space direction="vertical" style={{ width: '100%' }} size="middle">
     <PageHeader title="薪资档案" description="按员工保存带生效日期的工资设置，旧档案保留。这里只修改工资依据，不会自动改动已锁定的工资。" />
+    {canManageSickLeaveRules && <SickLeaveRegionSettings />}
     {!visible && <Alert type="info" showIcon message="当前角色可以查看档案日期和状态，工资金额及计算方式已隐藏。修改前需由管理员开通完整的工资内容显示权限。" />}
     {peopleError ? <ErrorState error={peopleError} onRetry={() => setPeopleReload(n => n + 1)} /> : <Card>
       <Space wrap><Select aria-label="选择员工" showSearch optionFilterProp="label" placeholder="请选择员工" style={{ minWidth: 260 }} loading={peopleLoading}
@@ -80,6 +84,7 @@ function SalaryProfilesContent() {
           </Space> },
         ]} />}
     </Card>}
+    {employee && canAssessSickLeave && <SickLeaveEmployeeAssessment key={employee} employee={employee} />}
     {employee && visible && basisProfile?.employee_id === employee && <SalaryContractBasis key={basisProfile.id} employee={employee} profile={basisProfile}
       close={() => setBasisProfile(undefined)} selectRoot={id => {
         const original = rows.find(r => r.id === id)

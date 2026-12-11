@@ -16,6 +16,7 @@ from app.services.expr import ExpressionError, evaluate, evaluate_expression, pa
 
 # 金额上限：|x| < 10,000,000（设计文档 §4.4 第 7 条）
 MAX_SALARY_AMOUNT = Decimal("10000000")
+SICK_LEAVE_ADJUSTMENT = 'sick_leave_adjustment'
 
 
 class PayrollRuleError(Exception):
@@ -83,6 +84,7 @@ FIELD_SPECS: dict[str, str] = {
     "annual_recovery_refund": "年度多收款本期退还",
     "annual_monthly_basis": "年度方案日常计薪月基数",
     "piecework_pay": "已审核计件金额",
+    SICK_LEAVE_ADJUSTMENT: "病假工资差额",
     # 其他
     "attendance_factor": "出勤折算系数",
 }
@@ -277,6 +279,25 @@ def comprehensive_hours_item(items: list[SalaryItem]) -> SalaryItem | None:
     return item
 
 
+def sick_leave_adjustment_item(items: list[SalaryItem]) -> SalaryItem | None:
+    if not any(SICK_LEAVE_ADJUSTMENT in item.formula for item in items):
+        return None
+    references = {item.code: collect_references(item.formula) for item in items}
+    direct = [item for item in items if SICK_LEAVE_ADJUSTMENT in references[item.code]]
+    if not direct:
+        return None
+    item = direct[0]
+    if (len(direct) != 1 or item.item_type != 'income' or not item.allow_negative
+            or item.formula.strip() != SICK_LEAVE_ADJUSTMENT):
+        raise PayrollRuleError('请将病假工资差额单列为允许负数的收入项目，公式直接选择病假工资差额。')
+    affected = {item.code}
+    for _ in items:
+        affected.update(code for code, names in references.items() if names & affected)
+    if any(row.code in affected and row.code != item.code and row.item_type != 'statistical' for row in items):
+        raise PayrollRuleError('其他计薪项目又使用了病假工资差额，请将合计项目改为仅统计，避免重复补扣。')
+    return item
+
+
 def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
     """校验依赖图并返回**拓扑序**。
 
@@ -292,6 +313,7 @@ def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
 
     piecework_item(items)
     comprehensive_hours_item(items)
+    sick_leave_adjustment_item(items)
 
     # Kahn 拓扑排序。依赖只包含**薪资项之间**的引用——
     # 字段是外部输入，不构成项间依赖。

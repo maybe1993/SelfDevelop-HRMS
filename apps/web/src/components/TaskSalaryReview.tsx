@@ -10,8 +10,13 @@ import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
 import { PayrollAdjustmentDialog } from './PayrollAdjustmentDialog'
 import { VirtualizedTable } from './VirtualizedTable'
+import { SickLeavePayrollReview, sickLeaveStatus } from './SickLeavePayrollReview'
+import { SICK_LEAVE_ASSESS } from './SickLeavePaySettings'
+import type { SickLeaveDraft } from '../api/sick-leave-pay'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
   payslip_issued?: boolean
+  status?: string
+  sick_leave?: SickLeaveDraft | null
   attendance_period?: SalaryAttendancePeriod | null
   insurance_needs_refresh?: boolean; insurance_message?: string | null
   salary_rate_explanation?: SalaryRateBasis | null; annual_explanation?: AnnualExplanation | null; items: { name: string; amount: string; item_type: string }[] }
@@ -35,6 +40,9 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
   const mayIssue = task.status === 'locked' && visible && access.can('payroll:issue_payslip')
   const mayAdjust = task.status === 'locked' && visible && access.can('payroll:adjust')
   const [adjusting, setAdjusting] = useState<Row | null>(null)
+  const [sickLeaveRow, setSickLeaveRow] = useState<Row | null>(null)
+  const canAssessSickLeave = access.can('payroll:read') && access.can(SICK_LEAVE_ASSESS)
+  const isDraft = (row: Row) => task.status === 'calculated' && row.status === 'draft'
   const [recipient, setRecipient] = useState<Row | null>(null)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState<{ type: 'success' | 'info' | 'error'; text: string } | null>(null)
@@ -76,7 +84,7 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
     setRecipient(null)
     await load(page, true)
   }
-  function close() { serial.current++; setRecipient(null); setAdjusting(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
+  function close() { serial.current++; setRecipient(null); setAdjusting(null); setSickLeaveRow(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
   const amount = (v: string) => visible ? v : '***'
   return <>
     <Button type="link" size="small" onClick={() => void load(1, true)}>核对工资明细</Button>
@@ -89,6 +97,15 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
         columns={[{ title: '工号', dataIndex: 'employee_no' }, { title: '员工', dataIndex: 'employee_name' },
           { title: '应发（元）', render: (_, r) => amount(r.gross_pay) }, { title: '个税（元）', render: (_, r) => amount(r.tax) },
           { title: '实发含调整（元）', render: (_, r) => amount(r.final_net_pay) },
+          ...(visible && rows.some(row => row.sick_leave) ? [{ title: '病假工资', render: (_: unknown, row: Row) => {
+            if (!row.sick_leave) return '—'
+            return <Space direction="vertical" size={0}>
+              <span>{sickLeaveStatus(row.sick_leave)}</span>
+              <Button type="link" size="small" disabled={loading} onClick={() => setSickLeaveRow(row)}>
+                {canAssessSickLeave && isDraft(row) ? '核对病假工资' : '查看病假工资'}
+              </Button>
+            </Space>
+          } }] : []),
           ...(mayAdjust ? [{ title: '工资调整', render: (_: unknown, r: Row) =>
             <Button size="small" disabled={loading} onClick={() => setAdjusting(r)}>办理工资调整</Button> }] : []),
           ...(mayIssue ? [{ title: '工资条', render: (_: unknown, r: Row) => {
@@ -105,6 +122,15 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           <SalaryItems row={row} visible={visible} />
         </Space> }} />}
     </Modal>
+    {open && visible && sickLeaveRow?.sick_leave &&
+      <SickLeavePayrollReview key={sickLeaveRow.id} detailId={sickLeaveRow.id}
+        employee={sickLeaveRow.employee_name} draft={sickLeaveRow.sick_leave} isDraft={isDraft(sickLeaveRow)}
+        close={() => setSickLeaveRow(null)} readAgain={() => { setSickLeaveRow(null); void load(page, true) }}
+        saved={() => {
+          setSickLeaveRow(null)
+          setNotice({ type: 'success', text: '病假核对已保存。请返回算薪页，用原方案、月份和人员重新试算。' })
+          void load(page, true)
+        }} />}
     {open && mayAdjust && adjusting && <PayrollAdjustmentDialog key={adjusting.id} detailId={adjusting.id}
       name={adjusting.employee_name} employeeNo={adjusting.employee_no} period={task.period}
       close={() => setAdjusting(null)} saved={() => { setAdjusting(null); setNotice({type: 'success', text: '工资调整已登记，请核对调整后的实发金额。'}); void load(page, true) }} />}

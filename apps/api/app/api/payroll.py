@@ -61,6 +61,7 @@ from app.services.payroll_contribution_basis import (
     review_messages as contribution_messages, snapshot as contribution_snapshot,
 )
 from app.services.payroll_day_count import resolve_day_count
+from app.services.payroll_insurance import PayrollBasisError
 from app.services.payroll_inputs import (
     aggregate_attendance,
     period_bounds,
@@ -125,6 +126,32 @@ class AdjustmentRequest(BaseModel):
     adjust_type: str = Field(pattern="^(supplement|reversal|correction)$")
     amount: Decimal
     reason: str = Field(min_length=1, max_length=500)
+
+
+class SickLeaveReviewDayRequest(BaseModel):
+    date: date
+    attendance_ref: str = Field(pattern=r'^[0-9a-f]{64}$')
+    duration_mode: Literal['none', 'continuous', 'calendar_year']
+    duration_days: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=6)
+    duration_ref: str | None = Field(default=None, max_length=500)
+    already_paid: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    paid_ref: str = Field(min_length=1, max_length=500)
+    item_codes: list[str] = Field(max_length=100)
+
+    def review_values(self):
+        from app.services.sick_leave_pay import SickLeavePayConfigError
+        if not self.paid_ref.strip():
+            raise SickLeavePayConfigError('请填写原工资已计入金额的核对依据。')
+        return dict(day=self.date.isoformat(), attendance_ref=self.attendance_ref, duration_mode=self.duration_mode,
+            duration_days=str(self.duration_days.normalize()) if self.duration_days is not None else None,
+            duration_ref=(self.duration_ref or '').strip() or None, already_paid=format(self.already_paid, '.2f'),
+            paid_ref=self.paid_ref.strip(), source_item_codes=self.item_codes)
+
+
+class SickLeaveReviewRequest(BaseModel):
+    quote_ref: str = Field(pattern=r'^[0-9a-f]{64}$')
+    expected_version_id: int | None = Field(gt=0, strict=True)
+    days: list[SickLeaveReviewDayRequest] = Field(min_length=1, max_length=1000)
 
 
 # ---------- 方案与薪资项 ----------
@@ -566,6 +593,9 @@ def _variable_catalog() -> list[dict]:
         "计件资料": [
             ("piecework_pay", "已审核计件金额"),
         ],
+        "病假工资": [
+            ("sick_leave_adjustment", "病假工资差额"),
+        ],
         "社保公积金": [
             ("si_employee", "社保个人合计"), ("hf_employee", "公积金个人合计"),
             ("si_employer", "社保单位合计"), ("hf_employer", "公积金单位合计"),
@@ -808,6 +838,7 @@ async def calculate(
     key = idempotency_key(scheme.id, payload.period, "v1")
     from app.services.attendance_freshness import lock_payroll_key, lock_employees
     from app.services.payroll_employment import checked_snapshot
+    from app.services.payroll_month_start import record_payroll_month_starts
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     await lock_payroll_key(db, key)
@@ -853,8 +884,9 @@ async def calculate(
 
     if task.status not in (TASK_DRAFT, TASK_CALCULATED):
         raise NotFound('该任务已作废，不能重新试算')
-    existing_ids = set((await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id==task.id))).scalars())
-    if existing_ids and existing_ids != {e.id for e in employees}:
+    existing_details = dict((await db.execute(select(PayrollDetail.employee_id, PayrollDetail.id)
+                            .where(PayrollDetail.task_id == task.id))).all())
+    if existing_details and existing_details.keys() != {e.id for e in employees}:
         raise NotFound('该任务已有不同的员工范围，请按原范围重新试算，本次未覆盖工资')
     # 取薪资档案（年薪逐人配置）
     profiles = (
@@ -916,8 +948,12 @@ async def calculate(
         )
 
     attendance_snapshots = {emp.id: await checked_snapshot(db, emp.id, windows[emp.id].start, windows[emp.id].end) for emp in employees}
+    from app.services import daily_timezone_leaves
+    from app.services.sick_leave_pay import SickLeavePayConfigError
+    from app.services.sick_leave_payroll_flow import difference, load_unsettled_attendance, original_reference, prepare_basis
+    leave_sources = await daily_timezone_leaves.load(db, list(windows), min(w.start for w in windows.values()),
+                                                    max(w.end for w in windows.values()))
     from app.services.payroll_overtime_compensation import check_records as check_overtime_records
-    from app.services.payroll_insurance import PayrollBasisError
     try:
         await check_overtime_records(db, [row for employee in employees for row in att_map[employee.id]])
     except PayrollBasisError as exc:
@@ -963,6 +999,8 @@ async def calculate(
     total_net = Decimal("0")
     total_tax = Decimal("0")
     computed = 0
+    sick_leave_pending_count = 0
+    sick_leave_already_accounted_count = 0
     calendar_cache = {}
 
     for emp in employees:
@@ -1006,6 +1044,26 @@ async def calculate(
         except PayrollBasisError as exc:
             raise NotFound(str(exc)) from exc
 
+        sick_basis = None
+        try:
+            sick_attendance = await load_unsettled_attendance(db, employee_id=emp.id,
+                start=window.start, end=window.end, source=leave_sources)
+            if sick_attendance.basis.get('covered_by_locked_payroll'):
+                sick_leave_already_accounted_count += 1
+            if sick_attendance.days:
+                before = run_payroll(calc_items, fields, tax=None, allow_intermediate_negative_net=annual_ctx is not None)
+                sick_basis = await prepare_basis(db, employee_id=emp.id, scheme_id=scheme.id, period=payload.period,
+                    detail_id=existing_details.get(emp.id), attendance=sick_attendance, day_count=day_count_basis,
+                    items=calc_items, original=original_reference(before, fields))
+                fields['sick_leave_adjustment'] = difference(sick_basis)
+                if sick_basis['status'] == 'pending':
+                    sick_leave_pending_count += 1
+        except (SickLeavePayConfigError, PayrollRuleError, PayrollBasisError) as exc:
+            message = f'员工「{emp.name}」：{exc}'
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', message, 409) from None
+
         from app.services.payroll_tax_settlement import calculate as calculate_tax, TaxSettlementError
         try:
             from app.services.absence_payroll import prepare as prepare_absence, apply_taxable
@@ -1017,6 +1075,7 @@ async def calculate(
             restored_fields.update(contribution_fields)
             restored_fields['piecework_pay'] = fields['piecework_pay']
             restored_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
+            restored_fields['sick_leave_adjustment'] = fields['sick_leave_adjustment']
             restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis, explicit_period=window.basis is not None, attendance_restoration='absence')
             annual_basis=None
             if annual_ctx is not None:
@@ -1028,6 +1087,7 @@ async def calculate(
                 normal_fields.update(contribution_fields)
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 normal_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
+                normal_fields['sick_leave_adjustment'] = fields['sick_leave_adjustment']
                 summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
                     apply_segments(fields_for(normal_fields,annual_ctx),rate_basis,explicit_period=window.basis is not None,attendance_restoration='normal'),attendance_snapshots[emp.id],annual_ctx)
             else:
@@ -1038,6 +1098,8 @@ async def calculate(
                 summary = run_payroll(calc_items, fields, tax=month_tax)
                 summary = apply_taxable(summary,absence_basis)
             verify_amount(summary, comprehensive_hours_basis)
+            if sick_basis and sick_basis['status'] == 'applied' and (summary.net_pay < 0 or summary.gross_pay < 0):
+                raise PayrollRuleError('病假工资扣减后金额为负，请先核对原工资和病假差额。')
         except (PayrollRuleError, TaxSettlementError, AnnualPaymentError) as e:
             error_message=f"员工「{emp.name}」算薪失败：{e}"
             await db.rollback()
@@ -1051,6 +1113,7 @@ async def calculate(
             insurance_basis=contribution_snapshot(payload.period, contribution),
             attendance_period_basis=window.basis, salary_rate_basis=rate_basis, attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
+            sick_leave_pay_basis=sick_basis,
             piecework_payroll_basis=piecework_basis, comprehensive_hours_basis=comprehensive_hours_basis,
             annual_payroll_basis=annual_basis,
             gross_pay=summary.gross_pay, si_employee=summary.si_employee,
@@ -1065,6 +1128,7 @@ async def calculate(
                 "salary_rate_basis": stmt_detail.excluded.salary_rate_basis,
                 "attendance_snapshot": stmt_detail.excluded.attendance_snapshot,
                 "absence_payroll_basis": stmt_detail.excluded.absence_payroll_basis,
+                "sick_leave_pay_basis": stmt_detail.excluded.sick_leave_pay_basis,
                 "piecework_payroll_basis": stmt_detail.excluded.piecework_payroll_basis,
                 "comprehensive_hours_basis": stmt_detail.excluded.comprehensive_hours_basis,
                 "annual_payroll_basis": stmt_detail.excluded.annual_payroll_basis,
@@ -1127,6 +1191,7 @@ async def calculate(
         ensure_ascii=False,
     )
 
+    await record_payroll_month_starts(db, task.id)
     await db.commit()
 
     return {
@@ -1136,10 +1201,15 @@ async def calculate(
         "employee_count": computed,
         "total_net": str(total_net),
         "total_tax": str(total_tax),
+        "sick_leave_pending_count": sick_leave_pending_count,
+        "sick_leave_already_accounted_count": sick_leave_already_accounted_count,
         "reused_task": reused,
         "message": (
             f"已为 {computed} 名员工完成 {payload.period} 试算。"
-            f"可反复重新试算，结果不会重复累加；确认无误后再锁定。"
+            + (f"有 {sick_leave_pending_count} 人的病假工资待核对，请打开工资明细核对后重新试算。"
+               if sick_leave_pending_count else "可反复重新试算，结果不会重复累加；确认无误后再锁定。")
+            + (f"有 {sick_leave_already_accounted_count} 人的病假时段已在其他锁定工资采用，本次只核对剩余时段。"
+               if sick_leave_already_accounted_count else "")
         ),
     }
 
@@ -1219,6 +1289,12 @@ async def lock_task(
     except ValueError as exc:
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_ATTENDANCE_CHANGED', str(exc), status=409) from None
+    from app.services import daily_timezone_leaves
+    from app.services.sick_leave_pay import SickLeavePayConfigError
+    from app.services.sick_leave_payroll_flow import record_locked_adoption, validate_for_lock as validate_sick_leave
+
+    leave_sources = await daily_timezone_leaves.load(db, ids, min(w.start for w in windows.values()),
+                                                   max(w.end for w in windows.values()))
     calendar_cache = {}
     for detail in details:
         try:
@@ -1234,6 +1310,18 @@ async def lock_task(
             await db.rollback()
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_ATTENDANCE_CHANGED', message, status=409)
+        try:
+            window = windows[detail.employee_id]
+            sick_day_count = None
+            if detail.sick_leave_pay_basis is not None:
+                employee = await db.get(Employee, detail.employee_id)
+                sick_day_count = await resolve_day_count(db, scheme=scheme, employee=employee,
+                    start=window.start, end=window.end, calendar_cache=calendar_cache)
+            await validate_sick_leave(db, task, detail, piecework_items, window, leave_sources, sick_day_count)
+        except (SickLeavePayConfigError, PayrollRuleError, PayrollBasisError) as exc:
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', str(exc), status=409) from None
         from app.services.absence_payroll import validate as validate_absence
         from app.services.payroll_tax_settlement import TaxSettlementError
         try:
@@ -1268,6 +1356,13 @@ async def lock_task(
         await db.rollback()
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_TAX_CHANGED', str(exc), status=409)
+
+    try:
+        record_locked_adoption(task, details)
+    except SickLeavePayConfigError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', str(exc), status=409) from None
 
     from app.services.comprehensive_hours_payroll import consume as consume_comprehensive_hours
     try:
@@ -1414,6 +1509,78 @@ async def _draft_refresh_message(db, task, details):
     return None
 
 
+@router.post('/payroll/details/{detail_id}/sick-leave-review', status_code=201)
+async def review_sick_leave(detail_id: int, payload: SickLeaveReviewRequest, request: Request,
+                            db: DbSession, principal: CurrentPrincipal) -> dict:
+    from app.api.auth import ApiError
+    from app.core.login_access import current_login
+    from app.services.attendance_freshness import lock_employees, lock_payroll_key, lock_sources
+    from app.services.payroll_employment import detail_status
+    from app.services.sick_leave_pay import SickLeavePayConfigError
+    from app.services.sick_leave_payroll_flow import apply_review, build_quote, load_unsettled_attendance
+    from app.services.sick_leave_payroll_review import SickLeavePayrollReviewConflict, save_review
+
+    for code in ('payroll:read', 'payroll:sick_leave_assess'):
+        if not principal.has_permission(code):
+            raise Forbidden(code)
+    require_visible(principal, 'payroll:view_amount', 'payroll')
+    access = await employee_access(db, principal)
+    missing = '工资单不存在或无权访问'
+    detail = await access.record(db, PayrollDetail, detail_id, missing)
+    await require_whole_payroll(db, access, detail)
+    task = await db.get(PayrollTask, detail.task_id)
+    if task is None:
+        raise NotFound(missing)
+    await lock_sources(db)
+    await lock_payroll_key(db, task.idempotency_key)
+    employees = {eid for eid in (detail.employee_id, principal.employee_id) if eid is not None}
+    await lock_employees(db, employees, no_key=True)
+    if principal.session_version is not None:
+        await current_login(request, db, lock=True)
+    task = await db.get(PayrollTask, task.id, populate_existing=True)
+    detail = await db.get(PayrollDetail, detail_id, populate_existing=True)
+    if detail is None or task is None:
+        raise NotFound(missing)
+    access = await employee_access(db, principal)
+    await access.require_ids(db, [detail.employee_id], missing)
+    await require_whole_payroll(db, access, detail)
+    try:
+        if task.status != TASK_CALCULATED or detail.status != 'draft' or detail.sick_leave_pay_basis is None:
+            raise SickLeavePayrollReviewConflict('这份工资已锁定或没有可核对的病假工资，请重新打开工资任务。')
+        old = detail.sick_leave_pay_basis['quote']
+        if old['quote_ref'] != payload.quote_ref:
+            raise SickLeavePayrollReviewConflict('本次病假工资依据已变化，请重新打开工资明细后核对。')
+        scheme = await db.get(SalaryScheme, task.scheme_id, populate_existing=True)
+        window = (await attendance_windows(db, [detail.employee_id], task.period))[detail.employee_id]
+        start, end = period_bounds(task.period)
+        message = await detail_status(db, detail, start, end, window, scheme=scheme)
+        if message:
+            raise SickLeavePayrollReviewConflict(message)
+        person = await db.get(Employee, detail.employee_id)
+        day_count = await resolve_day_count(db, scheme=scheme, employee=person, start=window.start, end=window.end)
+        attendance = await load_unsettled_attendance(db, employee_id=person.id, start=window.start, end=window.end)
+        rows = (await db.scalars(select(SalaryItem).where(SalaryItem.scheme_id == task.scheme_id))).all()
+        items = [CalcItem(code=row.code, name=row.name, formula=row.formula, item_type=row.item_type,
+                         calc_order=row.calc_order, taxable=row.taxable, allow_negative=row.allow_negative) for row in rows]
+        quote = await build_quote(db, employee_id=person.id, scheme_id=task.scheme_id, period=task.period,
+            attendance=attendance, day_count=day_count, items=items, original=old['original'])
+        if quote != old:
+            raise SickLeavePayrollReviewConflict('病假、参保地或工资设置已变化，请重新试算后核对。')
+        reviewed_days = [row.review_values() for row in payload.days]
+        await apply_review(db, quote, attendance, reviewed_days)
+        review = await save_review(db, detail_id=detail_id, quote_ref=payload.quote_ref, reviewed_days=reviewed_days,
+                                   actor_id=principal.user_id, expected_version_id=payload.expected_version_id)
+    except SickLeavePayrollReviewConflict as exc:
+        await db.rollback()
+        raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_CHANGED', str(exc), 409) from None
+    except (SickLeavePayConfigError, PayrollRuleError, PayrollBasisError, ValueError) as exc:
+        await db.rollback()
+        raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', str(exc), 409) from None
+    result = dict(id=review.id, version=review.version, quote_ref=review.quote_ref)
+    await db.commit()
+    return result
+
+
 @router.get("/payroll/details/{detail_id}", response_model=dict)
 async def get_detail(
     detail_id: int, db: DbSession, principal: CurrentPrincipal
@@ -1447,6 +1614,19 @@ async def get_detail(
         task = await db.get(PayrollTask, detail.task_id)
         if task and task.status == TASK_CALCULATED:
             refresh_message = await _draft_refresh_message(db, task, [detail])
+    from app.services.sick_leave_payroll_flow import detail_view as sick_leave_detail_view
+    from app.services.sick_leave_payroll_review import latest_review
+    sick_leave = None
+    if detail.sick_leave_pay_basis is not None and field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible':
+        from app.models.sick_leave_payroll_review import SickLeavePayrollReview
+        adopted_id = detail.sick_leave_pay_basis['review_id']
+        if detail.status == 'draft':
+            review = await latest_review(db, detail.id)
+        elif adopted_id is not None:
+            review = await db.get(SickLeavePayrollReview, adopted_id)
+        else:
+            review = None
+        sick_leave = sick_leave_detail_view(detail, review)
 
     return payroll_management_view({
         "attendance_needs_refresh": bool(refresh_message),
@@ -1467,6 +1647,7 @@ async def get_detail(
         "salary_rate_explanation": salary_management_explanation(
             detail, include_overtime=field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'),
         "annual_explanation": annual_explanation(detail),
+        **({'sick_leave': sick_leave} if sick_leave is not None else {}),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(final_net),
         "items": [
@@ -1849,6 +2030,26 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
     issued_count = await db.scalar(select(func.count(PayslipIssue.id)).join(PayrollDetail,
         PayrollDetail.id == PayslipIssue.detail_id).where(PayrollDetail.task_id == task_id))
     from app.services.annual_payment_ledger import signed
+    from app.models.sick_leave_payroll_review import SickLeavePayrollReview as Review
+    from app.services.sick_leave_payroll_flow import detail_view as sick_leave_detail_view
+    visible_amount = field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'
+    sick_reviews = {}
+    review_token = None
+    if visible_amount and task.status == TASK_CALCULATED:
+        review_token = tuple((await db.execute(select(func.count(Review.id), func.max(Review.id))
+                             .join(PayrollDetail, Review.detail_id == PayrollDetail.id)
+                             .where(PayrollDetail.task_id == task_id))).one())
+        review_ids = [d.id for d, _, _ in rows if d.status == 'draft' and d.sick_leave_pay_basis is not None]
+        if review_ids:
+            latest = select(Review).where(Review.detail_id.in_(review_ids)).distinct(Review.detail_id) \
+                .order_by(Review.detail_id, Review.version.desc())
+            sick_reviews = {row.detail_id: row for row in (await db.scalars(latest)).all()}
+    elif visible_amount:
+        adopted_ids = {d.sick_leave_pay_basis['review_id'] for d, _, _ in rows if d.sick_leave_pay_basis is not None}
+        adopted_ids.discard(None)
+        if adopted_ids:
+            sick_reviews = {row.detail_id: row for row in
+                            (await db.scalars(select(Review).where(Review.id.in_(adopted_ids)))).all()}
     messages = {}
     if task.status == TASK_CALCULATED:
         # 同一次分页查看使用整份任务的提示，翻页期间发生参保变更也会要求刷新。
@@ -1858,19 +2059,21 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
         messages = await contribution_messages(db, task, details, end)
     token=signed(dict(task=task.id,status=task.status,updated_at=str(task.updated_at),rule_snapshot=task.rule_snapshot,
         total_net=str(task.total_net),total_tax=str(task.total_tax),count=total,adjustments=[count,last],
-        insurance_reviews=messages, issued_count=issued_count))
+        insurance_reviews=messages, issued_count=issued_count, sick_leave_reviews=review_token))
     values=[]
-    include_overtime = field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'
     for detail,employee,payslip_issued in rows:
         adjustments=[r.amount for r in adjustment_rows if r.detail_id==detail.id]
+        sick_leave = (sick_leave_detail_view(detail, sick_reviews.get(detail.id))
+                      if visible_amount and detail.sick_leave_pay_basis is not None else None)
         values.append(dict(id=detail.id,employee_id=employee.id,employee_no=employee.employee_no,employee_name=employee.name,
             insurance_needs_refresh=employee.id in messages,insurance_message=messages.get(employee.id),
             period=detail.period,status=detail.status,gross_pay=str(detail.gross_pay),tax=str(detail.tax),net_pay=str(detail.net_pay),
             final_net_pay=str(net_after_adjustments(detail.net_pay,adjustments)),annual_explanation=annual_explanation(detail),
             attendance_period=statement_dates(detail),
-            salary_rate_explanation=salary_management_explanation(detail, include_overtime=include_overtime),
+            salary_rate_explanation=salary_management_explanation(detail, include_overtime=visible_amount),
             payslip_issued=payslip_issued,
-            items=[dict(name=r.item_name,amount=str(r.amount),item_type=r.item_type) for r in item_rows if r.detail_id==detail.id]))
+            items=[dict(name=r.item_name,amount=str(r.amount),item_type=r.item_type) for r in item_rows if r.detail_id==detail.id],
+            **({'sick_leave': sick_leave} if sick_leave is not None else {})))
     return payroll_management_view(dict(task_id=task_id,total=total,read_token=token,items=values),principal)
 
 
