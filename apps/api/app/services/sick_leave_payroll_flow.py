@@ -9,6 +9,7 @@ from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask
 from app.services.absence_payroll import configuration
 from app.services.leave_work_minutes import union_intervals
 from app.services.overtime_intervals import subtract
+from app.services.payroll_attendance_periods import saved_window
 from app.services.payroll_calc import PayrollRuleError, sick_leave_adjustment_item
 from app.services.rule_versions import digest
 from app.services.sick_leave_pay import SickLeavePayConfigError, load_employee_assessment, load_region_rule
@@ -23,7 +24,7 @@ REVIEW_STALE = '病假工资采用的资料或核定已变化，请重新试算�
 LOCKED_REVIEW_REQUIRED = '有一份已锁定工资的病假记录无法核对，请由薪资专员核对原工资后再试算。'
 
 
-def _locked_attendance_rows(basis, employee_id, scheme_id, period):
+def _locked_attendance_rows(basis, employee_id, scheme_id, period, window):
     try:
         if basis['status'] != 'applied':
             raise ValueError
@@ -34,6 +35,7 @@ def _locked_attendance_rows(basis, employee_id, scheme_id, period):
             if proof['digest'] != digest({key: value for key, value in proof.items() if key != 'digest'}):
                 raise ValueError
         if (attendance['employee_id'] != employee_id
+                or (attendance['start'], attendance['end']) != (window.start.isoformat(), window.end.isoformat())
                 or (calculation['employee_id'], calculation['scheme_id'], calculation['pay_month'])
                     != (employee_id, scheme_id, period)):
             raise ValueError
@@ -70,20 +72,25 @@ async def load_unsettled_attendance(db, *, employee_id, start, end, source=None)
     if not attendance.days:
         return attendance
     locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis,
-                                     PayrollTask.scheme_id, PayrollTask.period)
+                                     PayrollTask.scheme_id, PayrollTask.period, PayrollDetail.attendance_period_basis)
               .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
               .where(PayrollDetail.employee_id == employee_id, PayrollTask.status == 'locked',
-                     PayrollDetail.status.in_(('locked', 'adjusted')))
+                     PayrollDetail.status.in_(('locked', 'adjusted')), PayrollDetail.sick_leave_pay_basis.is_not(None))
               .order_by(PayrollDetail.id))).all()
     if not locked:
         return attendance
     days_with_pay = {day.sick_day.isoformat() for day in attendance.days}
     by_day = defaultdict(list)
-    for detail_id, basis, scheme_id, period in locked:
-        if basis is not None:
-            days = _locked_attendance_rows(basis, employee_id, scheme_id, period)
-            for day_key in days_with_pay & days.keys():
-                by_day[day_key].append((detail_id, days[day_key]))
+    for detail_id, basis, scheme_id, period, attendance_period in locked:
+        try:
+            window = saved_window(period, attendance_period)
+        except ValueError:
+            raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
+        if window.end < start or window.start > end:
+            continue
+        days = _locked_attendance_rows(basis, employee_id, scheme_id, period, window)
+        for day_key in days_with_pay & days.keys():
+            by_day[day_key].append((detail_id, days[day_key]))
 
     remaining, proofs, covered = [], [], []
     for original in attendance.basis['days']:

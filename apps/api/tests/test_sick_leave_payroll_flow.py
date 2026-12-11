@@ -483,3 +483,20 @@ async def test_locked_payroll_leaves_only_the_unpaid_part_of_a_day(sick_payroll,
     assert day['sick_work_segments'] == [[840, 900]]
     assert day['earlier_payroll'][0][0] == detail_id
     assert await stored_state(sample, detail_id) == before
+
+    later = DAY.replace(month=12)
+    day, = attendance['days']
+    day['date'] = later.isoformat()
+    new_source = SickLeaveAttendance((SickLeaveAttendanceDay(later, 480, 300, 'new-approval'),), attendance)
+    async with sample.factory.begin() as db:
+        detail = await db.get(PayrollDetail, detail_id)
+        detail.sick_leave_pay_basis = {'status': 'applied'}
+    try:
+        async with sample.factory() as db:
+            different_period = await flow.load_unsettled_attendance(db, employee_id=sample.eid,
+                start=later.replace(day=1), end=later.replace(day=31))
+        assert different_period == new_source
+    finally:
+        async with sample.factory.begin() as db:
+            detail = await db.get(PayrollDetail, detail_id)
+            detail.sick_leave_pay_basis = before['sick_basis']
