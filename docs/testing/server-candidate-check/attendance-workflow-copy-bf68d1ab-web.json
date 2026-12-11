@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "ATTENDANCE_ACTUAL_WORKFLOW_LABELS",
+  "source_revision": "bf68d1ab44d5cfdba617a1292cbf268aabc3cb78",
+  "source_manifest_sha256": "00fc462be6a34dc35a13ef715227c82eb5d6dc1031ed39166a0b7a152f93829d",
+  "source_files": 1135,
+  "server_job": "attendance-copy-bf68d1ab-web-r1",
+  "runner_exit": 0,
+  "build_exit": 0,
+  "test_exit": 0,
+  "tests": 52,
+  "files": {
+    "src/test/attendance-punch-tolerance-settings.test.tsx": 9,
+    "src/test/settings-write-permission.test.tsx": 30,
+    "src/test/comprehensive-hours-preview.test.tsx": 4,
+    "src/test/attendance-period-reviews.test.tsx": 2,
+    "src/test/employee-reminders.test.tsx": 2,
+    "src/test/attendance-capabilities.test.tsx": 5
+  },
+  "build_image": "sha256:456f4c350dcf9df8d367becbddf4fc256849a6e32bd10f993b88445da3ad0628",
+  "runtime_image": "sha256:3046e16d49dfa3990a9e723a967f16e2e26db91ecdcdc20eb419a05820caf5c6",
+  "five_built_and_runtime_assets_match": true,
+  "source_files_unchanged": true,
+  "formal_and_demo_runtime_unchanged": true,
+  "build_image_removed_after_check": true,
+  "runtime_image_still_present": true,
+  "server_receipt_sha256": "494f0827274d7a61219d82dc1c456bccf7f7e4fca96ecbec9bb2a829215bea37",
+  "runtime_audit_sha256": "b0e2dd6da6727a5c8d231b4a537aa40e18a78093b5db4c717eefd0dc10df377c",
+  "test_log_sha256": "eba214a4f24b6cc089acf56e7fc0ef6f6a673c5441501450197f52163dfc2812",
+  "full_suite": false,
+  "safari_exercised": false
+}

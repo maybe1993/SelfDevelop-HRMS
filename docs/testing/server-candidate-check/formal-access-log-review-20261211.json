@@ -22,7 +22,14 @@
     "proxy_credential_shape_matches_in_request_query": 8,
     "proxy_matches_in_referrer_or_user_agent": 0,
     "credential_authenticity_or_validity_checked": false,
-    "raw_values_or_logs_exported": false
+    "raw_values_or_logs_exported": false,
+    "followup_query_context": {
+      "sample_lines": 2456,
+      "matches": 8,
+      "all_matches_in_non_api_web_paths_returning_200": true,
+      "no_matches_in_app_login_or_session_api_in_this_sample": true,
+      "matched_values_decoded_exported_or_reused": false
+    }
   },
   "candidate_revision": "bf68d1ab44d5cfdba617a1292cbf268aabc3cb78",
   "candidate_source_manifest_sha256": "00fc462be6a34dc35a13ef715227c82eb5d6dc1031ed39166a0b7a152f93829d",
