@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_REBUILD_READ_ONLY_TAX_CHECK",
+  "source_revision": "bd207626baada966864872adc27bb716086f8310",
+  "server_job": "verified-reopen-tax-bd207626-api-r1",
+  "source_manifest_sha256": "adcb7c5f943f26cc6e2af7c0b050cf78f78543b57522e23bf3ee62de1dd3dd24",
+  "source_files": 1176,
+  "api_image": "sha256:cb35b247680ba32e46760840e77c213b1ca3e5b9033d3986c16688d827f5f992",
+  "tests_passed_by_setting": {
+    "development": 38,
+    "production": 38
+  },
+  "verification_sha256": "5646951188d05b63414181963b259e6659e89b3ec1584c58140c8bff9790341b",
+  "audit_sha256": "a0d6730f2ed93a0327cc25efdfc9d68d88579d17ee6ea6e5661e8e0f3b25d9d3",
+  "log_sha256": "d16a2158328397a34fda2d47f739cd904ea80219345ff8169e6bc47b56c15490",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "review_model": "GPT-6.2 Astra Medium",
+  "additional_case": "已锁旷工工资资料的项目字段为空，或原考勤前的项目字段成了列表时，返回待人工核对。原工资、累计及资格不改。",
+  "scope_limit": "复算六项属于重开前核对。后续月份逐月重算、实际重开、冲回、重新锁定及付款待核对仍待实现，原工资仍有效。"
+}

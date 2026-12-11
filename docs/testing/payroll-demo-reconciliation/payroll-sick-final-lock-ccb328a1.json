@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_FINAL_LOCK_ROLES_AND_NO_DOUBLE_CREDIT",
+  "source_revision": "ccb328a1fb6c70d1dd04bdde34f07d6bdf85ded6",
+  "server_job": "verified-sick-pay-ccb328a1-api-r1",
+  "source_manifest_sha256": "ffdcb959e3575296b865278d14bed9662e2cc7c36b3307a415176437478f3664",
+  "source_files": 1177,
+  "api_image": "sha256:ba4d3eef246068c952d8ded0b492624d61e7bbf15609a7985e5db64a3f556c67",
+  "tests_passed_by_setting": {
+    "development": 24,
+    "production": 24
+  },
+  "verification_sha256": "920538e38444912910e3d66fa826c9075234f7e878470191c5cbc469899336b6",
+  "audit_sha256": "a73983791e979b42328e1e18f17e600b5cf14340e0f48ebef44d790b1740d4c8",
+  "log_sha256": "45bdb6b401651600b9c6d9290424b17017acccfc1030e24896cb2190b672d806",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "empty_database_migration": [
+    "0108_payroll_reopen_revision",
+    "0109_sick_leave_payroll_review",
+    "0108_payroll_reopen_revision",
+    "0109_sick_leave_payroll_review"
+  ],
+  "cases": [
+    "已锁工资即使病假差额为零也在批次记录核对版本。清空第一份病假依据后，第二份工资的试算和锁定拒绝，独立账号复查原草稿与台账无变化。",
+    "本部门可核对、外部门拒绝、同部门只读回查、只会试算的角色不得锁定。",
+    "此前通过的两份方案并发、补扣、部分重叠、原工资和个税保护在本版复跑。"
+  ],
+  "review_model": "GPT-6.2 Astra Medium",
+  "scope_limit": "使用合成资料。此前测试版的零差额旧工资没有补建额外记录。已通过的新版锁定用例未单独注入采用记录写入之后的故障，仍依照共用事务提交。Web 专项、整套、Safari、正式发布与业务验收分开记录。"
+}
