@@ -11,6 +11,13 @@ import { api } from './client'
 import type { PieceworkExplanation } from './piecework'
 import type { AnnualExplanation } from '../components/AnnualPayExplanation'
 
+export type SalaryDayCountMode = 'fixed_21_75' | 'calendar_days' | 'workdays' | 'scheduled_days'
+
+export interface SchemeWorkCalendar {
+  id: number
+  name: string
+}
+
 export interface SalaryScheme {
   id: number
   code: string
@@ -19,6 +26,9 @@ export interface SalaryScheme {
   status: string
   effective_from: string
   description: string | null
+  day_count_mode?: SalaryDayCountMode
+  work_calendar_id?: number | null
+  work_calendar_name?: string | null
 }
 
 export interface SalaryItem {
@@ -94,11 +104,14 @@ export interface MyPayslipDetail extends MyPayslip {
 export const payrollApi = {
   /* ---- 方案 ---- */
   listSchemes: () => api.get<SalaryScheme[]>('/v1/payroll/schemes'),
+  listSchemeWorkCalendars: () => api.get<SchemeWorkCalendar[]>('/v1/payroll/scheme-work-calendars'),
   createScheme: (body: {
     code: string
     name: string
     effective_from: string
     description?: string
+    day_count_mode: SalaryDayCountMode
+    work_calendar_id?: number
   }) => api.post<SalaryScheme>('/v1/payroll/schemes', body),
   listItems: (schemeId: number) =>
     api.get<SalaryItem[]>(`/v1/payroll/schemes/${schemeId}/items`),

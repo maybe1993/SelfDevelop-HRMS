@@ -2,7 +2,7 @@ import SecondmentPayrollPanel from '../components/SecondmentPayrollPanel'
 import { useCurrentPage } from '../utils/use-current-page'
 import { BankExportButton } from '../components/PayrollBank'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
-import type { CurrentUser } from '../api/client'
+import { ApiError, type CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 import PayrollTaxPanel from '../components/PayrollTaxPanel'
 import TaskSalaryReview from '../components/TaskSalaryReview'
@@ -29,8 +29,10 @@ import type { ColumnsType } from 'antd/es/table'
 import {
   payrollApi,
   type PayrollTask,
+  type SalaryDayCountMode,
   type SalaryItem,
   type SalaryScheme,
+  type SchemeWorkCalendar,
   type ValidateProblem,
   type VariableGroup,
 } from '../api/payroll'
@@ -39,6 +41,19 @@ import {
 } from '../components/States'
 
 const { Text } = Typography
+
+const DEFAULT_DAY_COUNT_MODE: SalaryDayCountMode = 'fixed_21_75'
+const DAY_COUNT_LABELS: Record<SalaryDayCountMode, string> = {
+  fixed_21_75: '固定 21.75 天',
+  calendar_days: '自然天数',
+  workdays: '工作日天数',
+  scheduled_days: '排班天数',
+}
+
+type SchemeFormValues = Record<string, unknown> & {
+  day_count_mode: SalaryDayCountMode
+  work_calendar_id?: number
+}
 
 const STATUS_TAG: Record<string, { color: string; label: string }> = {
   draft: { color: 'default', label: '草稿' },
@@ -75,6 +90,7 @@ function PayrollContent() {
   const access = useRoleAccess()
   const amountsVisible = access.canView('payroll:view_amount', 'payroll')
   const canCalculate = access.can('payroll:calculate')
+  const canCreateScheme = access.can()
   const [people, setPeople] = useState<StaffOption[]>([])
   const [employeeIds, setEmployeeIds] = useState<number[]>([])
   const [peopleError, setPeopleError] = useState(false)
@@ -94,6 +110,8 @@ function PayrollContent() {
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [schemeModal, setSchemeModal] = useState(false)
+  const [workCalendars, setWorkCalendars] = useState<SchemeWorkCalendar[] | null>()
+  const [calendarReload, setCalendarReload] = useState(0)
   const [itemModal, setItemModal] = useState(false)
   const [editingItem, setEditingItem] = useState<SalaryItem | null>(null)
   const [variables, setVariables] = useState<VariableGroup[]>([])
@@ -102,9 +120,32 @@ function PayrollContent() {
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
   })
-  const [schemeForm] = Form.useForm()
+  const [schemeForm] = Form.useForm<SchemeFormValues>()
+  const needsWorkCalendar = Form.useWatch('day_count_mode', schemeForm) === 'workdays'
+  const workCalendarId = Form.useWatch('work_calendar_id', schemeForm)
+  const workCalendarAvailable = workCalendars?.some((calendar) => calendar.id === workCalendarId) ?? false
+  const calendarMessage = workCalendars === null ? '工作日历未能读取。'
+    : workCalendars?.length === 0 ? '没有可用的工作日历。请先在考勤设置中维护工作日历。'
+      : workCalendars && workCalendarId != null && !workCalendarAvailable ? '所选工作日历已不可用，请重新选择。' : ''
   const [itemForm] = Form.useForm()
   const { message: toast } = App.useApp()
+
+  useEffect(() => {
+    setWorkCalendars(undefined)
+    if (!schemeModal || !canCreateScheme || !needsWorkCalendar) return
+    let current = true
+    payrollApi.listSchemeWorkCalendars().then((calendars) => {
+      if (current) setWorkCalendars(calendars)
+    }).catch(() => {
+      if (current) setWorkCalendars(null)
+    })
+    return () => { current = false }
+  }, [schemeModal, canCreateScheme, needsWorkCalendar, calendarReload])
+
+  const reloadWorkCalendars = () => {
+    setWorkCalendars(undefined)
+    setCalendarReload((reload) => reload + 1)
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -147,8 +188,13 @@ function PayrollContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const createScheme = async (values: Record<string, unknown>) => {
-    if (!isCurrentPage()) return
+  const createScheme = async (values: SchemeFormValues) => {
+    if (!isCurrentPage() || !canCreateScheme) return
+    const dayCountMode = values.day_count_mode
+    const calendar = dayCountMode === 'workdays'
+      ? workCalendars?.find((option) => option.id === values.work_calendar_id)
+      : undefined
+    if (dayCountMode === 'workdays' && !calendar) return
     setBusy(true)
     try {
       const d = values.effective_from as unknown as {
@@ -161,6 +207,8 @@ function PayrollContent() {
           ? d.format('YYYY-MM-DD')
           : String(values.effective_from),
         description: values.description ? String(values.description) : undefined,
+        day_count_mode: dayCountMode,
+        ...(calendar ? { work_calendar_id: calendar.id } : {}),
       })
       toast.success('方案已创建（草稿）。下一步：添加薪资项。')
       setSchemeModal(false)
@@ -168,6 +216,10 @@ function PayrollContent() {
       setSelected(null) // 让 load 重新选中新方案
       await load()
     } catch (e) {
+      if (dayCountMode === 'workdays' && e instanceof ApiError && e.code === 'PAYROLL_WORK_CALENDAR_UNAVAILABLE') {
+        schemeForm.setFieldValue('work_calendar_id', undefined)
+        reloadWorkCalendars()
+      }
       toast.error(e instanceof Error ? e.message : '创建失败')
     } finally {
       setBusy(false)
@@ -582,6 +634,12 @@ function PayrollContent() {
               <Descriptions.Item label="生效日期">
                 {selected.effective_from}
               </Descriptions.Item>
+              <Descriptions.Item label="工资折算方式">
+                {DAY_COUNT_LABELS[selected.day_count_mode ?? DEFAULT_DAY_COUNT_MODE] ?? '请核对方案'}
+              </Descriptions.Item>
+              {selected.day_count_mode === 'workdays' && <Descriptions.Item label="工作日历">
+                {selected.work_calendar_name || (selected.work_calendar_id ? `日历编号 ${selected.work_calendar_id}` : '请核对方案')}
+              </Descriptions.Item>}
             </Descriptions>
             <Table
               rowKey="id"
@@ -661,12 +719,17 @@ function PayrollContent() {
       <RoleModal
         title="新建薪资方案"
         open={schemeModal}
-        onCancel={() => setSchemeModal(false)}
+        onCancel={() => {
+          schemeForm.resetFields(['day_count_mode', 'work_calendar_id'])
+          setSchemeModal(false)
+        }}
         onOk={() => schemeForm.submit()}
+        okButtonProps={{ disabled: needsWorkCalendar && !workCalendarAvailable }}
         confirmLoading={busy}
         okText="创建"
       >
-        <Form form={schemeForm} layout="vertical" onFinish={createScheme}>
+        <Form form={schemeForm} layout="vertical" onFinish={createScheme}
+          initialValues={{ day_count_mode: DEFAULT_DAY_COUNT_MODE }}>
           <Form.Item
             name="code"
             label="方案编码"
@@ -691,6 +754,21 @@ function PayrollContent() {
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
+          <Form.Item name="day_count_mode" label="工资折算方式"
+            extra="自然天数、工作日天数和排班天数按本次考勤起止日期计算。"
+            rules={[{ required: true, message: '请选择工资折算方式' }]}>
+            <Select disabled={busy} options={Object.entries(DAY_COUNT_LABELS).map(([value, label]) => ({ value, label }))} />
+          </Form.Item>
+          {needsWorkCalendar && <>
+            <Form.Item name="work_calendar_id" label="工作日历" preserve={false}
+              extra="按所选工作日历计算，包含已维护的节假日和调休。"
+              rules={[{ required: true, message: '请选择工作日历' }]}>
+              <Select loading={workCalendars === undefined} disabled={busy || !workCalendars?.length}
+                placeholder="请选择工作日历" options={workCalendars?.map(({ id, name }) => ({ value: id, label: name }))} />
+            </Form.Item>
+            {calendarMessage && <Alert showIcon type="warning" message={calendarMessage}
+              action={<RoleButton size="small" disabled={busy} onClick={reloadWorkCalendars}>重新读取</RoleButton>} />}
+          </>}
           <Form.Item name="description" label="描述（可选）">
             <Input.TextArea rows={2} />
           </Form.Item>

@@ -3,6 +3,7 @@ from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from app.core.employment_dates import employment_day
 from app.models.system import Employee
+from app.services.payroll_basis import STANDARD_WORKDAYS
 from app.services.rule_versions import digest
 
 POLICY = 'payroll-last-pay-date-v1'
@@ -68,14 +69,17 @@ def continue_salary_fields(fields, employee, start, end):
     return result
 
 
-def period_fields(profile, attendance, period, employee, window):
+def period_fields(profile, attendance, period, employee, window, *, day_count: Decimal = STANDARD_WORKDAYS):
     from app.services.payroll_inputs import build_payroll_fields
     from app.services.payroll_dst_attendance import fixed_minutes
     from app.services.payroll_insurance import Workload, proration_factor
     start, end = window.start, window.end
     context = employment_context(employee, start, end)
     employed = context['pay_work_calendar_days']
-    fields = build_payroll_fields(profile=profile, attendance=attendance, period=period, employed_days=employed)
+    fields = build_payroll_fields(
+        profile=profile, attendance=attendance, period=period, employed_days=employed,
+        standard_workdays=day_count, monthly_salary_days=day_count,
+    )
     if window.basis is not None:
         calendar_days = (end - start).days + 1
         fields['calendar_days'] = Decimal(calendar_days)
@@ -112,7 +116,7 @@ async def checked_snapshot(db, *args):
         raise ApiError('ATTENDANCE_NOT_CURRENT', str(exc), status=409) from None
 
 
-async def detail_status(db, detail, start, end, window):
+async def detail_status(db, detail, start, end, window, *, scheme=None, calendar_cache=None):
     if detail.attendance_period_basis != window.basis:
         return '这名员工本期工资采用的考勤期间已变化，请重新试算后再锁定。'
     message = await attendance_detail_status(db, detail, window.start, window.end)
@@ -124,7 +128,7 @@ async def detail_status(db, detail, start, end, window):
         await ensure_payroll_sources(db, employee, start, end, task_id=detail.task_id, attendance_dates=(window.start, window.end))
     except ValueError as exc:
         return str(exc)
-    return await rate_status(db, detail, window.start, window.end)
+    return await rate_status(db, detail, window.start, window.end, scheme=scheme, calendar_cache=calendar_cache)
 
 
 async def attendance_detail_status(db, detail, start, end):

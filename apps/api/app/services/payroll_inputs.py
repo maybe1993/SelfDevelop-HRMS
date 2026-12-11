@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from app.services.payroll_basis import OVERTIME_MULTIPLIERS
+from app.services.payroll_basis import DAILY_WORK_HOURS, MONTHLY_SALARY_DAYS, OVERTIME_MULTIPLIERS, STANDARD_WORKDAYS
 from app.services.payroll_overtime_compensation import compensation
 from app.services.payroll_insurance import (
     PayrollBasisError, Workload, daily_rate, hourly_rate, overtime_pay,
@@ -131,9 +131,9 @@ def build_payroll_fields(
     profile,
     attendance: MonthlyAttendance,
     period: str,
-    standard_workdays: Decimal = Decimal("21.75"),
-    daily_work_hours: Decimal = Decimal("8"),
-    monthly_salary_days: Decimal = Decimal("21.75"),
+    standard_workdays: Decimal = STANDARD_WORKDAYS,
+    daily_work_hours: Decimal = DAILY_WORK_HOURS,
+    monthly_salary_days: Decimal = MONTHLY_SALARY_DAYS,
     si_employee: Decimal = Decimal("0"),
     hf_employee: Decimal = Decimal("0"),
     employed_days: int | None = None,

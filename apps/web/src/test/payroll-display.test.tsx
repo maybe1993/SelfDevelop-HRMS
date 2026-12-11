@@ -1,7 +1,8 @@
-import { App } from 'antd'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { App, Form, type FormInstance } from 'antd'
+import dayjs from 'dayjs'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 import PayrollPage from '../pages/PayrollPage'
 
 const permissions = ['payroll:read','payroll:write','payroll:calculate','payroll:lock','payroll:adjust','payroll:issue_payslip']
@@ -47,4 +48,63 @@ it('只收回金额显示许可时销毁旧工资发放确认，恢复后不自�
   amountsHidden = false;view.rerender(page(visible))
   await screen.findByRole('button', {name:'发放工资条'}, {timeout:90000})
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
+})
+
+it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效的工作日历', async () => {
+  const calendarPath = '/v1/payroll/scheme-work-calendars'
+  const schemePath = '/v1/payroll/schemes'
+  const listCalendars = vi.fn()
+    .mockRejectedValueOnce(new Error('暂未读取'))
+    .mockResolvedValueOnce([{ id: 32, name: '合成公司工作日历' }])
+    .mockResolvedValueOnce([])
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  get.mockImplementation((path) => path === calendarPath ? listCalendars() : originalGet(path))
+  const calendarError = '这份工作日历已不可用，请重新选择。'
+  vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, {
+    code: 'PAYROLL_WORK_CALENDAR_UNAVAILABLE', message: calendarError,
+  }))
+  const originalUseForm = Form.useForm
+  const forms = new Set<FormInstance>()
+  vi.spyOn(Form, 'useForm').mockImplementation((form) => {
+    const result = originalUseForm(form)
+    forms.add(result[0])
+    return result
+  })
+
+  render(page(visible))
+  expect(await screen.findByText('固定 21.75 天')).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: '新建方案' }))
+  const dialog = within(await screen.findByRole('dialog', { name: '新建薪资方案' }))
+  const choose = async (field: string, option: string) => {
+    fireEvent.mouseDown(dialog.getByRole('combobox', { name: field }))
+    fireEvent.click(await screen.findByText(option))
+  }
+  expect(dialog.getByText('固定 21.75 天')).toBeVisible()
+  expect(listCalendars).not.toHaveBeenCalled()
+  await choose('工资折算方式', '工作日天数')
+  expect(await dialog.findByText('工作日历未能读取。')).toBeVisible()
+  expect(dialog.getByRole('button', { name: /^创\s*建$/ })).toBeDisabled()
+  fireEvent.click(dialog.getByRole('button', { name: '重新读取' }))
+  await waitFor(() => expect(dialog.getByRole('combobox', { name: '工作日历' })).toBeEnabled())
+  expect(dialog.getByRole('button', { name: /^创\s*建$/ })).toBeDisabled()
+  await choose('工作日历', '合成公司工作日历')
+  act(() => {
+    forms.forEach((form) => form.setFieldsValue({ code: 'WORK-DAYS', name: '合成折算方案', effective_from: dayjs('2026-12-01') }))
+  })
+  fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
+  expect(await screen.findByText(calendarError)).toBeVisible()
+  expect(api.post).toHaveBeenCalledWith(schemePath, expect.objectContaining({ day_count_mode: 'workdays', work_calendar_id: 32 }))
+  expect(await dialog.findByText('没有可用的工作日历。请先在考勤设置中维护工作日历。')).toBeVisible()
+  expect(dialog.getByRole('button', { name: /^创\s*建$/ })).toBeDisabled()
+
+  await choose('工资折算方式', '排班天数')
+  expect(dialog.queryByRole('combobox', { name: '工作日历' })).not.toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+  expect(vi.mocked(api.post).mock.calls[1]?.[1]).toEqual(expect.objectContaining({
+    code: 'WORK-DAYS', day_count_mode: 'scheduled_days',
+  }))
+  expect(vi.mocked(api.post).mock.calls[1]?.[1]).not.toHaveProperty('work_calendar_id')
+  expect(listCalendars).toHaveBeenCalledTimes(3)
 })

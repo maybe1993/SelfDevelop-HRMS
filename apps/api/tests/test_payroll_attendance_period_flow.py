@@ -10,7 +10,7 @@ from sqlalchemy import delete, select
 
 from app.models.attendance import AttendancePeriod, AttendanceShift, DailyAttendance, PunchRecord, ShiftSchedule
 from app.models.hr import SalaryProfile
-from app.models.payroll import PayrollDetail, PayrollDetailItem, PayslipIssue, SalaryItem
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayslipIssue, SalaryItem, SalaryScheme
 from app.models.payroll_attendance_period import PayrollAttendancePeriod
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee
@@ -123,9 +123,14 @@ async def amounts(s, task):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('prorated_scheme', [False, True])
-async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(period_case, prorated_scheme):
+@pytest.mark.parametrize('prorated_scheme,day_count_mode', [
+    pytest.param(False, 'fixed_21_75', id='False'),
+    pytest.param(True, 'fixed_21_75', id='True'),
+    pytest.param(False, 'scheduled_days', id='scheduled_days'),
+])
+async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(period_case, prorated_scheme, day_count_mode):
     s, pid = period_case
+    scheduled = day_count_mode == 'scheduled_days'
     async with s.factory() as db:
         employee = await db.get(Employee, s.eid)
         employee.status = 'left'
@@ -135,6 +140,9 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
         db.add(SalaryItem(scheme_id=s.schemes[0], code='MONTHLY', name='月薪标准', formula='ROUND((base_salary), 2)',
                           item_type='statistical'))
         line.formula = 'MONTHLY * attendance_factor' if prorated_scheme else 'ROUND(MONTHLY, 2) - hourly_rate * absent_minutes / 60'
+        if scheduled:
+            scheme = await db.get(SalaryScheme, s.schemes[0])
+            scheme.day_count_mode = day_count_mode
         await db.commit()
     assert (await assign(s, pid, NOV, '2026-10-26', '2026-11-25')).status_code == 200
     assert (await assign(s, pid, DEC, '2026-11-26', '2026-12-25')).status_code == 200
@@ -148,8 +156,9 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
     first = await amounts(s, s.tids[0])
     assert first['window']['start_date'] == '2026-10-26' and first['attendance']['days'] == 31
     assert first['lines']['BASE'] == Decimal('11506.45')  # (8700×21 + 17400×10) ÷31
-    assert first['lines']['OT'] == Decimal('225')         # 10月26日75元，11月16日150元
-    assert first['gross'] == Decimal('11731.45')
+    first_overtime = Decimal('157.86') if scheduled else Decimal('225')  # 两天各一小时，按31或21.75天折算时薪
+    assert first['lines']['OT'] == first_overtime
+    assert first['gross'] == Decimal('11506.45') + first_overtime
     assert first['tax_basis']['period'] == first['insurance']['period'] == NOV
     assert (await trial(s, NOV)).status_code == 200
     assert await amounts(s, s.tids[0]) == first
@@ -163,14 +172,22 @@ async def test_shifted_windows_keep_two_pay_months_and_settle_departure_once(per
     assert tail['window']['start_date'] == '2026-11-26' and tail['attendance']['days'] == 5
     assert [(Decimal(r['monthly']), r['workdays']) for r in tail['rates']['segments']] == [
         (Decimal('17400'), 1), (Decimal('26100'), 2)]
-    assert tail['lines']['OT'] == Decimal('375')          # 11月26日150元，30日225元
+    tail_overtime = Decimal('2718.75') if scheduled else Decimal('375')  # 两天各一小时，按3或21.75天折算时薪
+    assert tail['lines']['OT'] == tail_overtime
     expected = Decimal('3867.44') if prorated_scheme else Decimal('3200')  # 23200×0.1667 或 800×1＋1200×2
-    assert tail['lines']['BASE'] == expected and tail['gross'] == expected + Decimal('375')
+    assert tail['lines']['BASE'] == expected and tail['gross'] == expected + tail_overtime
     review = await s.a.get(f'{ROOT}/payroll/tasks/{tail_task}/details')
     assert review.status_code == 200
     tail_row, = review.json()['items']
     assert tail_row['attendance_period'] == {'start_date': '2026-11-26', 'end_date': '2026-12-25'}
     assert tail_row['salary_rate_explanation']['workdays'] == 3
+    if scheduled:
+        basis = tail['rates']['day_count_basis']
+        assert (basis['mode'], basis['days'], basis['start_date'], basis['end_date']) == (
+            'scheduled_days', '3', '2026-11-26', '2026-12-25')
+        explanation = tail_row['salary_rate_explanation']['day_count']
+        assert (explanation['mode'], explanation['days']) == ('scheduled_days', '3')
+        assert Decimal(tail['rates']['fixed_tail_pay']) == Decimal('3200')
     assert tail['tax_basis']['period'] == tail['insurance']['period'] == DEC
     assert tail['tax_basis']['employment']['months'] == 2  # 10月、11月在职
     assert (await trial(s, DEC)).status_code == 200

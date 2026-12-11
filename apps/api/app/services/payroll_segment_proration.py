@@ -1,6 +1,8 @@
 """按排班日当时的月薪标准折算，不改变显式时薪、日薪扣款或统计金额。"""
 from decimal import Decimal
 
+from app.services.payroll_basis import STANDARD_WORKDAYS
+
 
 POLICY = 'salary-on-attendance-date-v1'
 AMOUNT = '_segmented_attendance_pay'
@@ -34,11 +36,13 @@ def payment_parts(fields, proof, *, restoration='actual'):
         raise ValueError('工资出勤分段的核对方式无法识别。')
     lost = sum((Decimal(row['monthly'])*(ONE-Decimal(row[restoration])) for row in rows),ZERO)
     mode = proof.get('mode','whole')
+    day_count = (fields or {}).get('standard_workdays', STANDARD_WORKDAYS)
     if mode == 'tail':
-        return sum((Decimal(row['monthly']) for row in rows),ZERO)/Decimal('21.75'),lost/Decimal('21.75')
+        base = sum((Decimal(row['monthly']) for row in rows), ZERO) / STANDARD_WORKDAYS
+        return base, lost / STANDARD_WORKDAYS
     if mode == 'partial':
         base = sum((Decimal(part['monthly'])*part['days'] for part in proof['calendar_segments']),ZERO)/proof['calendar_days']
-        return base,lost/Decimal('21.75')
+        return base, lost / day_count
     if mode != 'whole': raise ValueError('工资出勤分段的计薪期间无法识别。')
     return sum((Decimal(row['monthly']) for row in rows),ZERO)/Decimal(len(rows)),lost/Decimal(len(rows))
 

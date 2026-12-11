@@ -33,6 +33,11 @@ class SalaryScheme(Base, TimestampMixin):
     __tablename__ = "salary_scheme"
     __table_args__ = (
         UniqueConstraint("code", "version", name="uq_salary_scheme_code_version"),
+        CheckConstraint(
+            "(day_count_mode = 'workdays' AND work_calendar_id IS NOT NULL) OR "
+            "(day_count_mode IN ('fixed_21_75', 'calendar_days', 'scheduled_days') AND work_calendar_id IS NULL)",
+            name="day_count_calendar",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -43,6 +48,12 @@ class SalaryScheme(Base, TimestampMixin):
     # draft草稿 / published已发布 / disabled已停用
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", server_default="draft")
     effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    day_count_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="fixed_21_75", server_default="fixed_21_75",
+    )
+    work_calendar_id: Mapped[int | None] = mapped_column(
+        ForeignKey("work_calendar.id", ondelete="RESTRICT"),
+    )
 
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 

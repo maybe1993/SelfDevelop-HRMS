@@ -12,7 +12,8 @@ from app.services.payroll_employment import attendance_rows, last_pay_day
 from app.services.payroll_inputs import aggregate_attendance
 from app.services.payroll_dst_attendance import POLICY as FIXED_ATTENDANCE_POLICY
 from app.services.payroll_segment_proration import POLICY as DAY_SALARY_POLICY, AMOUNT, REVIEW, GROSS, DEDUCTION, FORMULA_ROUNDING, daily_part, payment_parts
-from app.services.payroll_basis import OVERTIME_MULTIPLIERS
+from app.services.payroll_basis import OVERTIME_MULTIPLIERS, STANDARD_WORKDAYS
+from app.services.payroll_day_count import resolve_day_count
 from app.services.payroll_overtime_compensation import SCENES, check_records, compensation, decimal_ratio
 from app.services.payroll_insurance import PayrollBasisError, daily_rate, hourly_rate, q2
 
@@ -27,7 +28,7 @@ def reference_rate(profile):
     return rate
 
 
-def salary_basis(employee, profiles, rows, start, end, *, pay_month=None):
+def salary_basis(employee, profiles, rows, start, end, *, pay_month=None, day_count_basis=None):
     window_start, window_end = start, end
     pay_end = last_pay_day(employee)
     fixed_tail = (pay_month is not None and pay_end is not None and start <= pay_end <= end
@@ -83,6 +84,8 @@ def salary_basis(employee, profiles, rows, start, end, *, pay_month=None):
             segment[kind+'_ot'] += getattr(daily,kind+'_ot_minutes')
     result = {'version': 1, 'through': end.isoformat(), 'segments': periods,
               'overtime_days': daily_compensations}
+    if day_count_basis:
+        result['day_count_basis'] = day_count_basis
     if fixed_days:
         result['fixed_salary_attendance'] = dict(policy=FIXED_ATTENDANCE_POLICY, days=fixed_days)
     if proration_days and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in periods):
@@ -101,7 +104,7 @@ def salary_basis(employee, profiles, rows, start, end, *, pay_month=None):
     if fixed_tail and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or
                           not Decimal(s['annual'] or 0)) for s in periods):
         total = sum(Decimal(s['monthly']) * s['workdays'] for s in periods)
-        result['fixed_tail_pay'] = str(q2(total / Decimal('21.75')))
+        result['fixed_tail_pay'] = str(q2(total / STANDARD_WORKDAYS))
     if choices:
         result['overtime_compensation'] = choices
     return result
@@ -195,16 +198,26 @@ def apply_segments(fields, basis, *, explicit_period=False, attendance_restorati
 
 def explanation(detail):
     basis = detail.salary_rate_basis
+    if not isinstance(basis, dict):
+        return None
+    day_count = basis.get('day_count_basis')
+    extra = {}
+    if isinstance(day_count, dict):
+        extra['day_count'] = {key: day_count[key] for key in ('mode', 'days', 'start_date', 'end_date')}
+        if 'fixed_tail_pay' in basis:
+            extra['fixed_tail_day_count'] = str(STANDARD_WORKDAYS)
     plan = basis.get('day_salary_proration') if isinstance(basis,dict) else None
     notice = isinstance(plan,dict) and plan.get('policy') == DAY_SALARY_POLICY
-    if not isinstance(basis, dict) or len(basis.get('segments', [])) < 2:
-        return {'attendance_proration':'by_effective_date','segments':[]} if notice else None
+    if notice:
+        extra['attendance_proration'] = 'by_effective_date'
+    if len(basis.get('segments', [])) < 2:
+        return {**extra, 'segments': []} if extra else None
     segments = basis['segments']
     if any(s['monthly'] is None or (not Decimal(s['monthly']) and Decimal(s['annual'] or 0)) for s in segments):
-        return None
+        return {**extra, 'segments': []} if day_count else None
     days = sum(s['workdays'] for s in segments)
     if not days:
-        return None
+        return {**extra, 'segments': []} if day_count else None
     weighted = q2(sum(Decimal(s['monthly']) * s['workdays'] for s in segments) / days)
     public = []
     for index, segment in enumerate(segments):
@@ -213,9 +226,7 @@ def explanation(detail):
             end = (date.fromisoformat(segments[index+1]['start']) - timedelta(days=1)).isoformat()
         public.append({'start': segment['start'], 'end': end, 'monthly': segment['monthly'],
                        'workdays': segment['workdays']})
-    result = {'workdays': days, 'weighted_monthly': str(weighted), 'segments': public}
-    if notice: result['attendance_proration'] = 'by_effective_date'
-    return result
+    return {**extra, 'workdays': days, 'weighted_monthly': str(weighted), 'segments': public}
 
 
 def management_explanation(detail, *, include_overtime):
@@ -260,7 +271,7 @@ async def disputed_basis(db, employee_id, basis):
     return bool(await disputed_profile_ids(db, employee_id, used))
 
 
-async def rate_status(db, detail, start, end):
+async def rate_status(db, detail, start, end, *, scheme=None, calendar_cache=None):
     if getattr(detail,'status',None) in ('locked','adjusted'):
         return None
     employee = await db.get(Employee,detail.employee_id)
@@ -268,9 +279,18 @@ async def rate_status(db, detail, start, end):
         SalaryProfile.status=='active',SalaryProfile.effective_from<=end))).all()
     rows = (await db.scalars(select(DailyAttendance).where(DailyAttendance.employee_id==detail.employee_id,
         DailyAttendance.work_date.between(start,end)))).all()
+    saved = detail.salary_rate_basis if isinstance(detail.salary_rate_basis, dict) else {}
     try:
         await check_records(db, attendance_rows(employee, rows))
-        current = salary_basis(employee, profiles, rows, start, end, pay_month=detail.period if detail.attendance_period_basis is not None else None)
+        day_count_basis = await resolve_day_count(
+            db, scheme=scheme, employee=employee, start=start, end=end, calendar_cache=calendar_cache,
+        )
+        # 旧的固定方式草稿没有单独记录折算天数，复核时沿用原来的记录格式。
+        if day_count_basis['mode'] == 'fixed_21_75' and 'day_count_basis' not in saved:
+            day_count_basis = None
+        current = salary_basis(employee, profiles, rows, start, end,
+                               pay_month=detail.period if detail.attendance_period_basis is not None else None,
+                               day_count_basis=day_count_basis)
         rates = used_overtime_rates(current)
         if any(len(values) > 1 for values in rates.values()):
             from app.models.payroll import PayrollTask, SalaryItem
@@ -281,7 +301,8 @@ async def rate_status(db, detail, start, end):
         return str(error)
     if await disputed_basis(db, detail.employee_id, current):
         return '本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。'
-    saved = detail.salary_rate_basis if isinstance(detail.salary_rate_basis,dict) else {}
+    if saved.get('day_count_basis') != (current or {}).get('day_count_basis'):
+        return '本期工资的折算天数或原依据已变化，请重新试算后再锁定。'
     current_plan = (current or {}).get('day_salary_proration')
     saved_plan = saved.get('day_salary_proration')
     rounding_changed = (bool(current_plan and current_plan.get('preserve_formula_rounding'))

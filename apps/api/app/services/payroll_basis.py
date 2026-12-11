@@ -15,8 +15,8 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 # --- 折算基准 ---
-STANDARD_WORKDAYS = Decimal("21.75")      # 月工作日：日薪折算用
-MONTHLY_SALARY_DAYS = Decimal("21.75")    # 月计薪天数：加班费基数（法定）
+STANDARD_WORKDAYS = Decimal("21.75")      # 日薪、时薪和加班费共用的月工作日
+MONTHLY_SALARY_DAYS = STANDARD_WORKDAYS  # 保留公式字段原有名称及含义
 DAILY_WORK_HOURS = Decimal("8")           # 日标准工时
 
 # --- 加班倍率（用户确认）---

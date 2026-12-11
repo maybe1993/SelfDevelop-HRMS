@@ -17,6 +17,7 @@ import json
 from datetime import date, datetime, timezone
 from dataclasses import replace
 from decimal import Decimal
+from typing import Literal
 from app.core.employment_dates import employment_day
 from app.services.payroll_employment import (
     attendance_rows as payroll_attendance_rows, employment_context, ensure_payroll_sources,
@@ -40,7 +41,7 @@ from app.services.payroll_rate_segments import explanation as salary_rate_explan
 from app.services.payroll_rate_segments import management_explanation as salary_management_explanation
 from app.services.piecework import explanation as piecework_explanation
 from app.services.secondment import has_split_windows, require_whole_payroll, split_payroll_predicate
-from app.models.attendance import DailyAttendance
+from app.models.attendance import DailyAttendance, WorkCalendar
 from app.models.hr import SalaryProfile
 from app.models.payroll import (
     PayrollAdjustment,
@@ -59,6 +60,7 @@ from app.services.payroll_contribution_basis import (
     payroll_amounts, review_message as contribution_review,
     review_messages as contribution_messages, snapshot as contribution_snapshot,
 )
+from app.services.payroll_day_count import resolve_day_count
 from app.services.payroll_inputs import (
     aggregate_attendance,
     period_bounds,
@@ -130,20 +132,34 @@ class AdjustmentRequest(BaseModel):
 async def list_schemes(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
     if not principal.has_permission("payroll:read"):
         raise Forbidden("payroll:read")
-    rows = (
-        await db.execute(
-            select(SalaryScheme).order_by(SalaryScheme.code, SalaryScheme.version)
-        )
-    ).scalars().all()
+    rows = (await db.execute(
+        select(SalaryScheme, WorkCalendar.name)
+        .outerjoin(WorkCalendar, WorkCalendar.id == SalaryScheme.work_calendar_id)
+        .order_by(SalaryScheme.code, SalaryScheme.version)
+    )).all()
     return payroll_management_view([
         {
             "id": s.id, "code": s.code, "name": s.name, "version": s.version,
             "status": s.status,
             "effective_from": s.effective_from.isoformat(),
             "description": s.description,
+            "day_count_mode": s.day_count_mode,
+            "work_calendar_id": s.work_calendar_id,
+            "work_calendar_name": calendar_name,
         }
-        for s in rows
+        for s, calendar_name in rows
     ], principal)
+
+
+@router.get("/payroll/scheme-work-calendars", response_model=list[dict])
+async def scheme_work_calendars(db: DbSession, principal: CurrentPrincipal) -> list[dict]:
+    if not principal.has_permission("payroll:write"):
+        raise Forbidden("payroll:write")
+    require_visible(principal, 'payroll:view_amount', 'payroll')
+    rows = (await db.execute(
+        select(WorkCalendar.id, WorkCalendar.name).order_by(WorkCalendar.name, WorkCalendar.id)
+    )).all()
+    return [{"id": row.id, "name": row.name} for row in rows]
 
 
 @router.get("/payroll/schemes/{scheme_id}/items", response_model=list[dict])
@@ -356,6 +372,8 @@ class SchemeCreate(BaseModel):
     version: str = Field(default="v1", max_length=16)
     effective_from: date
     description: str | None = Field(default=None, max_length=500)
+    day_count_mode: Literal["fixed_21_75", "calendar_days", "workdays", "scheduled_days"] = "fixed_21_75"
+    work_calendar_id: int | None = Field(default=None, gt=0)
 
 
 class SalaryItemCreate(BaseModel):
@@ -379,6 +397,20 @@ async def create_scheme(
         raise Forbidden("payroll:write")
     require_visible(principal, 'payroll:view_amount', 'payroll')
 
+    calendar_name = None
+    if payload.day_count_mode == "workdays":
+        from app.api.auth import ApiError
+        if payload.work_calendar_id is None:
+            raise ApiError("PAYROLL_WORK_CALENDAR_REQUIRED", "选工作日天数时，请为这个薪资方案选择一份工作日历。", 422)
+        calendar_name = await db.scalar(
+            select(WorkCalendar.name).where(WorkCalendar.id == payload.work_calendar_id).with_for_update(key_share=True, read=True)
+        )
+        if calendar_name is None:
+            raise ApiError("PAYROLL_WORK_CALENDAR_UNAVAILABLE", "这份工作日历已不可用，请重新选择。", 409)
+    elif payload.work_calendar_id is not None:
+        from app.api.auth import ApiError
+        raise ApiError("PAYROLL_WORK_CALENDAR_REQUIRED", "只有选择工作日天数时才需要工作日历。", 422)
+
     exists = (
         await db.execute(
             select(SalaryScheme).where(
@@ -394,6 +426,7 @@ async def create_scheme(
         code=payload.code, name=payload.name, version=payload.version,
         status="draft", effective_from=payload.effective_from,
         description=payload.description,
+        day_count_mode=payload.day_count_mode, work_calendar_id=payload.work_calendar_id,
     )
     db.add(scheme)
     await _recheck_payroll_management_write(request, db, principal)
@@ -402,6 +435,8 @@ async def create_scheme(
     return {
         "id": scheme.id, "code": scheme.code, "name": scheme.name,
         "status": scheme.status,
+        "day_count_mode": scheme.day_count_mode, "work_calendar_id": scheme.work_calendar_id,
+        "work_calendar_name": calendar_name,
         "message": "方案已创建（草稿）。配置薪资项并校验通过后即可发布。",
     }
 
@@ -928,6 +963,7 @@ async def calculate(
     total_net = Decimal("0")
     total_tax = Decimal("0")
     computed = 0
+    calendar_cache = {}
 
     for emp in employees:
         prof = profile_map[emp.id]
@@ -937,7 +973,18 @@ async def calculate(
             raise NotFound(f'员工「{emp.name}」的考勤依据待核对：{exc}') from None
 
         window = windows[emp.id]
-        fields = period_fields(prof, agg, payload.period, emp, window)
+        try:
+            day_count_basis = await resolve_day_count(
+                db, scheme=scheme, employee=emp, start=window.start, end=window.end,
+                calendar_cache=calendar_cache,
+            )
+        except PayrollBasisError as exc:
+            message = f'员工「{emp.name}」：{exc}'
+            await db.rollback()
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_DAY_COUNT_REVIEW_REQUIRED', message, 409) from None
+        day_count = Decimal(day_count_basis['days'])
+        fields = period_fields(prof, agg, payload.period, emp, window, day_count=day_count)
         comprehensive_hours_basis = hours_proofs[emp.id]
         fields['comprehensive_overtime_minutes'] = Decimal(comprehensive_hours_basis['salary_minutes']) if comprehensive_hours_basis else Decimal(0)
         piecework_basis = piecework_bases.get(emp.id)
@@ -950,7 +997,8 @@ async def calculate(
         from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, salary_basis, used_overtime_rates
         try:
             rate_basis = salary_basis(emp, histories[emp.id], att_map[emp.id], window.start, window.end,
-                                      pay_month=payload.period if window.basis is not None else None)
+                                      pay_month=payload.period if window.basis is not None else None,
+                                      day_count_basis=day_count_basis)
             check_formula_rates(emp, used_overtime_rates(rate_basis), calc_items)
             if await disputed_basis(db,emp.id,rate_basis):
                 raise PayrollBasisError('本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。')
@@ -965,7 +1013,7 @@ async def calculate(
                 fixed_salary=agg.fixed_salary.restored('absence') if agg.fixed_salary is not None else None,
                 absent_minutes=0,absent_days=Decimal(agg.absent_days)-agg.confirmed_absent_days,
                 confirmed_absent_days=Decimal(0))
-            restored_fields = period_fields(prof, restored_attendance, payload.period, emp, window)
+            restored_fields = period_fields(prof, restored_attendance, payload.period, emp, window, day_count=day_count)
             restored_fields.update(contribution_fields)
             restored_fields['piecework_pay'] = fields['piecework_pay']
             restored_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
@@ -976,7 +1024,7 @@ async def calculate(
                 normal_attendance=replace(agg,actual_minutes=min(agg.standard_minutes,agg.actual_minutes+extra),
                     fixed_salary=agg.fixed_salary.restored('all') if agg.fixed_salary is not None else None,
                     absent_minutes=0,absent_days=Decimal(0),confirmed_absent_days=Decimal(0),leave_minutes=0,late_minutes=0,early_leave_minutes=0)
-                normal_fields = period_fields(prof, normal_attendance, payload.period, emp, window)
+                normal_fields = period_fields(prof, normal_attendance, payload.period, emp, window, day_count=day_count)
                 normal_fields.update(contribution_fields)
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 normal_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
@@ -1159,6 +1207,7 @@ async def lock_task(
         await db.execute(select(PayrollDetail).where(PayrollDetail.task_id == task.id))
     ).scalars().all()
 
+    scheme = await db.get(SalaryScheme, task.scheme_id, populate_existing=True)
     start,end = period_bounds(task.period)
     from app.services.piecework import validate_payroll_basis as validate_piecework, PieceworkError
     current_items = (await db.scalars(select(SalaryItem).where(SalaryItem.scheme_id == task.scheme_id)
@@ -1170,6 +1219,7 @@ async def lock_task(
     except ValueError as exc:
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_ATTENDANCE_CHANGED', str(exc), status=409) from None
+    calendar_cache = {}
     for detail in details:
         try:
             await validate_piecework(db, task, detail, piecework_items)
@@ -1177,7 +1227,9 @@ async def lock_task(
             await db.rollback()
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_PIECEWORK_CHANGED', str(exc), status=409) from None
-        message = await detail_status(db, detail, start, end, windows[detail.employee_id])
+        message = await detail_status(
+            db, detail, start, end, windows[detail.employee_id], scheme=scheme, calendar_cache=calendar_cache,
+        )
         if message:
             await db.rollback()
             from app.api.auth import ApiError
@@ -1340,6 +1392,7 @@ async def _draft_refresh_message(db, task, details):
     from app.services.payroll_tax_settlement import TaxSettlementError
 
     start, end = period_bounds(task.period)
+    scheme = await db.get(SalaryScheme, task.scheme_id)
     message = await contribution_review(db, task, details, end)
     if message:
         return message
@@ -1347,8 +1400,11 @@ async def _draft_refresh_message(db, task, details):
         windows = await attendance_windows(db, [d.employee_id for d in details], task.period)
     except ValueError as exc:
         return str(exc)
+    calendar_cache = {}
     for detail in details:
-        message = await detail_status(db, detail, start, end, windows[detail.employee_id])
+        message = await detail_status(
+            db, detail, start, end, windows[detail.employee_id], scheme=scheme, calendar_cache=calendar_cache,
+        )
         if message:
             return message
         try:

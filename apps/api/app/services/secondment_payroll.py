@@ -11,7 +11,7 @@ from app.models.secondment import SecondmentPayrollAllocation
 from app.models.system import Employee
 from app.services.attendance_freshness import AttendanceInputError
 from app.services.expr import ExpressionError
-from app.services.payroll_basis import OVERTIME_MULTIPLIERS
+from app.services.payroll_basis import DAILY_WORK_HOURS, OVERTIME_MULTIPLIERS, STANDARD_WORKDAYS
 from app.services.payroll_calc import collect_references
 from app.services.payroll_employment import snapshot
 from app.services.payroll_inputs import aggregate_attendance
@@ -47,6 +47,15 @@ def apportion(amount, weights):
     return result
 
 
+def _saved_workdays(basis):
+    if 'day_count_basis' not in basis:
+        return STANDARD_WORKDAYS
+    days = Decimal(basis['day_count_basis']['days'])
+    if not days.is_finite() or days <= ZERO:
+        raise PayrollBasisError('原工资的折算天数无法核对，请先核对原工资依据。')
+    return days
+
+
 def _fixed_weights(basis, ranges, daily, *, attendance_ratio=False):
     from app.services.payroll_dst_attendance import POLICY
     from app.services.payroll_segment_proration import POLICY as DAY_POLICY
@@ -60,7 +69,9 @@ def _fixed_weights(basis, ranges, daily, *, attendance_ratio=False):
         return None
     if attendance_ratio and isinstance(daily_policy,dict):
         totals = [ZERO for _ in ranges]
-        if daily_policy.get('mode') == 'partial':
+        partial = daily_policy.get('mode') == 'partial'
+        if partial:
+            day_count = _saved_workdays(basis)
             for part in daily_policy['calendar_segments']:
                 start,end = date.fromisoformat(part['start']),date.fromisoformat(part['end'])
                 covered = 0
@@ -73,8 +84,8 @@ def _fixed_weights(basis, ranges, daily, *, attendance_ratio=False):
             day = date.fromisoformat(part['day'])
             ix = next((i for i,section in enumerate(ranges) if section.start_date <= day <= section.end_date),None)
             if ix is None: return None
-            if daily_policy.get('mode') == 'partial':
-                totals[ix] -= Decimal(part['monthly'])*(1-Decimal(part['actual']))/Decimal('21.75')
+            if partial:
+                totals[ix] -= Decimal(part['monthly']) * (1 - Decimal(part['actual'])) / day_count
             else:
                 totals[ix] += Decimal(part['monthly'])*Decimal(part['actual'])
         return totals if all(value >= 0 for value in totals) else None
@@ -93,6 +104,7 @@ def _fixed_weights(basis, ranges, daily, *, attendance_ratio=False):
 def _overtime_pay(amount, basis, ranges, scenes):
     if not isinstance(basis.get('overtime_days'), list):
         return None
+    day_count = _saved_workdays(basis)
     rate_segments = [(date.fromisoformat(item['start']), item) for item in basis['segments']]
     choices = {(item['day'], item['scene']): item for item in basis.get('overtime_compensation', [])}
     totals = [ZERO for _ in ranges]
@@ -110,7 +122,8 @@ def _overtime_pay(amount, basis, ranges, scenes):
             rate = next(segment for start, segment in reversed(rate_segments) if day >= start)
             choice = choices.get((row['day'], scene))
             ratio = Decimal(choice['ratio']) if choice else OVERTIME_MULTIPLIERS[scene]
-            weights[ix] += hourly_rate(Decimal(rate['reference']), Decimal('21.75'), Decimal('8')) * row['effective_minutes'] * ratio / 60
+            hourly = hourly_rate(Decimal(rate['reference']), day_count, DAILY_WORK_HOURS)
+            weights[ix] += hourly * row['effective_minutes'] * ratio / 60
             minutes += row['effective_minutes']
         if minutes != sum(segment[scene + '_ot'] for _, segment in rate_segments):
             return None
