@@ -1,0 +1,62 @@
+{
+  "scope": "HISTORICAL_IMAGE_20_EMPLOYEE_DATABASE_TIMING",
+  "server_directory": "/opt/hrms-release-backups/uat02-db-timing-a055a582-r1",
+  "runner_exit": 0,
+  "phase": "COMPLETE",
+  "calibration": "PASS",
+  "measurement": "PASS",
+  "performance_status": "OVER_LIMIT",
+  "http_p95_target_ms_exclusive": 500,
+  "concurrent_employees_per_batch": 20,
+  "matrix_business_data_unchanged": true,
+  "temporary_resources_cleaned": true,
+  "versions": {
+    "baseline": {
+      "revision": "50ce0d5f1abb380a8ffcca08ccfa44a6eaa0e20f",
+      "reads": 800,
+      "failed": 0,
+      "http_p95_ms": 591.023,
+      "slowest_40_application_interval_p50_ms": 545.862,
+      "slowest_40_pool_queue_p50_ms": 0,
+      "slowest_40_pool_queue_p95_ms": 0,
+      "slowest_40_checkout_excluding_queue_p50_ms": 340.609,
+      "slowest_40_checkout_excluding_queue_p95_ms": 594.284,
+      "slowest_40_cursor_excluding_checkout_p50_ms": 60.045,
+      "slowest_40_other_p50_ms": 34.764
+    },
+    "candidate": {
+      "revision": "a055a582d4cc32b6336457d35b35a6b9c1b95c62",
+      "reads": 800,
+      "failed": 0,
+      "http_p95_ms": 611.992,
+      "slowest_40_application_interval_p50_ms": 605.362,
+      "slowest_40_pool_queue_p50_ms": 0,
+      "slowest_40_pool_queue_p95_ms": 0,
+      "slowest_40_checkout_excluding_queue_p50_ms": 370.094,
+      "slowest_40_checkout_excluding_queue_p95_ms": 502.555,
+      "slowest_40_cursor_excluding_checkout_p50_ms": 36.671,
+      "slowest_40_other_p50_ms": 100.035
+    }
+  },
+  "matrix_cpu_deltas": {
+    "host_cpu_count": 4,
+    "postgres": {"cpu_limit": 1.0, "periods": 440, "throttled_periods": 64, "throttled_usec": 7211148},
+    "driver": {"cpu_limit": 0.5, "periods": 321, "throttled_periods": 13, "throttled_usec": 607841},
+    "api_a_new_throttled_periods": 0,
+    "api_b_new_throttled_periods": 0,
+    "proxy_a_new_throttled_periods": 0,
+    "proxy_b_new_throttled_periods": 0
+  },
+  "raw_file_sha256": {
+    "performance.json": "29d0cdf79c8d2dfce143f05edcf09f4a8674bfd55063b09039f2523cfc678ad4",
+    "calibration-verdict.json": "041dff8cee4c14767a03435eb9f84a05152b2dc00e322d74a702b6f6944a4bdf",
+    "db-performance-a.json": "018766b687110a8093818706e88e37830b713f33b955240bb87be52e731e45f6",
+    "db-performance-b.json": "65483444a26e4dbefa97d189d25010ba1f1739fcf83c8b194c02bbd8b752feb4",
+    "matrix/c20/cpu-before.json": "e69976201f5fbad13a0723d2fbc0fcfdc28fda196b731d94857087bbff4143d1",
+    "matrix/c20/cpu-after.json": "0c3580ceba7f72a3eb740536cc2fb188508b66ff4f606d8c17d630bb360af99e",
+    "matrix-database-readback.json": "d31b0448fcf514d3f4553e170e9a544b99542a42758bbe34cb68fe35785f76cd",
+    "cleanup.json": "2e5f74e4ec3385f144a990827604443479d321cc686313dbdbc5d414bddcbec0"
+  },
+  "completed_at_utc": "2026-12-11T11:38:29.145459+00:00",
+  "latest_candidate_performance_acceptance": false
+}
