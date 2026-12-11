@@ -1,0 +1,51 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_CALCULATION_REGION_AND_REOPEN_ELIGIBILITY",
+  "source_revision": "45e2ea72b39d920c925585e7219bc5809e8330c0",
+  "server_job": "sick-pay-reopen-45e2ea72-api-r1",
+  "source_manifest_sha256": "58d1ad22a0d53dd242aa9c0c426bd9d75eb96e89d0e18359718f66e7be788e68",
+  "source_files": 1153,
+  "api_image": "sha256:62142cf40ee47a8034b9a66221803a0a86ef32ae7bfecdd3e052f219883a3ece",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 38,
+    "production": 38
+  },
+  "tests_per_setting": {
+    "test_sick_leave_pay_calculation.py": 14,
+    "test_sick_leave_pay_region.py": 3,
+    "test_payroll_reopen_eligibility.py": 6,
+    "test_sick_leave_pay_config.py": 4,
+    "test_payroll_month_start.py": 3,
+    "test_insurance_payroll_months.py": 8
+  },
+  "empty_database_migration": [
+    "0106_payroll_month_start",
+    "0107_sick_leave_pay",
+    "0106_payroll_month_start",
+    "0107_sick_leave_pay"
+  ],
+  "verification_sha256": "bdb7a4367fb32bead3f54c02f3a4f4fac4c5eeaeede397aace8a7e95fc798cf4",
+  "audit_sha256": "65dd517a30935f7ac2bd392138956cc4b720fb6e9600367f76aca79c4f39055b",
+  "test_log_sha256": "a0b3914d41cebef70befe4e91157206884b07093df84a568d9eb2ca86ad9bb6c",
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "scope_limit": "使用合成资料。病假差额由已核对的分日资料计算，重开资格当前只供系统内部核对。两项还需接入正常工资流程，验证实际过账、锁定、独立登录回读和 Safari。未发布到正式系统。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "existing_insurance_amount_rules_unchanged": true,
+    "example_half_day_target": "16.67",
+    "example_existing_amount": "5.00",
+    "example_difference": "11.67",
+    "internal_preview_uses_authenticated_non_superuser": true,
+    "rows_outside_scope_excluded_before_next_month_lookup": true,
+    "actual_payroll_settlement_tested": false,
+    "actual_reopen_write_tested": false,
+    "notes": [
+      "病假差额仍需接上由服务器核对的审批、排班和原工资金额来源，并和工资结果一起保存。",
+      "工资重开尚需专门权限，并在锁定员工后再次核对下月状态。",
+      "银行代发文件只证明曾导出，实际付款由薪资专员另行核对。"
+    ]
+  }
+}
