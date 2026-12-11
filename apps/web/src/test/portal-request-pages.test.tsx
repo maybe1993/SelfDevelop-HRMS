@@ -2,7 +2,7 @@ import { App } from 'antd'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import PortalPage from '../pages/PortalPage'
-import { api, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 import { portalApi, type MyRequest } from '../api/portal'
 
 const user=(id=3):CurrentUser=>({user_id:id,username:'合成员工',employee_id:id,roles:['custom-role'],permissions:['portal:access']})
@@ -101,4 +101,34 @@ it.each(['contract', 'salary_adjust'])('旧%s只保留详情和办理记录，�
  expect(old.queryByRole('button',{name:'重新提交'})).not.toBeInTheDocument()
  const current=within(screen.getByText('现行申请').closest('tr')!)
  expect(current.getByRole('button',{name:'重新提交'})).toBeVisible()
+})
+
+it.each([
+  new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: '暂时无法确认操作结果。' }),
+  new ApiError(200, { code: 'INCOMPLETE_RESPONSE', message: '没有收到完整内容。' }),
+  new ApiError(503, { code: 'SERVICE_UNAVAILABLE', message: '服务暂不可用。' }),
+  undefined,
+])('申请结果未确认时先提示核对原记录，重试仍沿用原请求编号（%#）', async error => {
+  vi.spyOn(portalApi, 'trainingCatalog').mockResolvedValue([{
+    plan_id: 18, title: '合成审批培训', course_name: '合成课程', description: null, training_date: '2026-12-20',
+    location: '合成教室', duration_hours: '2.00', capacity: 10, enrolled: 2, seats_left: 5, enrolled_by_me: false,
+    approval_required: true, reservation_status: null,
+  }])
+  const submit = vi.spyOn(portalApi, 'createRequest').mockRejectedValueOnce(error)
+    .mockResolvedValueOnce({ instance_id: 124, status: 'pending', message: '已提交' })
+  await open()
+  fireEvent.click(screen.getByRole('tab', { name: '培训工作台' }))
+  fireEvent.click(await screen.findByRole('button', { name: '申请参加' }))
+  const dialog = within(await screen.findByRole('dialog', { name: '发起申请' }))
+  fireEvent.change(dialog.getByLabelText('说明（可选）'), { target: { value: '合成培训说明' } })
+  fireEvent.click(dialog.getByRole('button', { name: /^提\s*交$/ }))
+
+  expect(await screen.findByText(/到“我的申请”核对。找不到这次申请，再回到当前表单重试/)).toBeVisible()
+  expect(dialog.getByLabelText('说明（可选）')).toHaveValue('合成培训说明')
+  expect(submit).toHaveBeenCalledTimes(1)
+
+  fireEvent.click(dialog.getByRole('button', { name: /^提\s*交$/ }))
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2))
+  expect(submit.mock.calls[0][0].request_id).toBeTruthy()
+  expect(submit.mock.calls[1][0]).toEqual(submit.mock.calls[0][0])
 })

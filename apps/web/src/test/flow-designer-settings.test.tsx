@@ -1,3 +1,4 @@
+import { App } from 'antd'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
@@ -85,6 +86,27 @@ it('原有复杂公式原样显示，修改数字时保留分组', () => {
   render(<FlowConditionInput fields={fields} value={'(days > 2 and days < 12) or (days + 0) == 1'} onChange={change} />)
   fireEvent.change(screen.getAllByLabelText('比较值')[0], { target: { value: '5' } })
   expect(change).toHaveBeenLastCalledWith('(days > 5 and days < 12) or (days + 0) == 1')
+})
+
+it('审批人员名单读取失败时说明应先保存，再重新打开这份流程', async () => {
+  const record = { id: 4, name: '演示审批', status: 'draft', business_type_label: '请假',
+    definition: { config: { routing_version: 2 }, nodes: [] },
+    draft_token: 'a'.repeat(64), condition_fields: [], versions: [{ published: false }] }
+  const options = vi.fn().mockRejectedValueOnce(new Error('名单读取失败'))
+    .mockResolvedValue({ users: [], roles: [], positions: [] })
+  vi.spyOn(api, 'get').mockImplementation(async path => {
+    if (path === '/v1/flow/templates') return [record] as never
+    if (path === '/v1/flow/templates/4') return record as never
+    if (path === '/v1/flow/designer-options') return options()
+    return [] as never
+  })
+  render(<App><FlowConfigPage user={{ user_id: 1, username: '配置', roles: ['custom'], permissions: ['flow:read', 'flow:write'] } as CurrentUser} /></App>)
+  fireEvent.click(await screen.findByRole('button', { name: /设\s*计/ }))
+  expect(await screen.findByText('审批人员名单未能读取。若已修改，请先保存草稿，再关闭并重新打开这份流程设计。')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /close/i }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: /设\s*计/ }))
+  await waitFor(() => expect(options).toHaveBeenCalledTimes(2))
 })
 
 it('仅发布已经保存和检查的同一份草稿，旧流程升级须明确选择', async () => {

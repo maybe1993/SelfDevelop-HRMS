@@ -35,11 +35,11 @@ it('授权下载读取受控二进制响应，保留通用文件名且不缓存�
   expect(fetcher).toHaveBeenCalledWith(`/api/v1/payroll/source-documents/${ID}/download`, expect.objectContaining({ method: 'GET', credentials: 'same-origin', cache: 'no-store' }))
 })
 
-it('登记响应没有读完整时提示回读本次凭据，不当作确定未保存', async () => {
+it('登记结果没有读完整时提示重试本次登记并查找原结果', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => { throw new SyntaxError('incomplete response') } } as unknown as Response))
   await expect(registerDocument(new File(['合成工资'], '原工资.csv'), ID)).rejects.toMatchObject({
     code: 'PAYROLL_DOCUMENT_RESPONSE_INCOMPLETE', status: 409,
-    message: '本次登记凭据未完整返回，请点击“重试本次登记”核对结果。',
+    message: '暂时无法确认登记结果。请点击“重试本次登记”，系统会查找这次登记结果。',
   })
 })
 

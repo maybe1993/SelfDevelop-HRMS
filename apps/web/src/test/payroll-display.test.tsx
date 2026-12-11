@@ -101,7 +101,7 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   fireEvent.click(createButton())
   expect(await screen.findByText(calendarError, {}, uiWait)).toBeInTheDocument()
   expect(api.post).toHaveBeenCalledWith(schemePath, expect.objectContaining({ day_count_mode: 'workdays', work_calendar_id: 32 }))
-  expect(await dialog.findByText('没有可用的工作日历。请先在考勤设置中维护工作日历。', {}, uiWait)).toBeInTheDocument()
+  expect(await dialog.findByText('没有可用的工作日历。请联系考勤管理员在考勤设置中维护，再点“重新读取”。', {}, uiWait)).toBeInTheDocument()
   expect(createButton()).toBeDisabled()
 
   await choose('工资折算方式', '排班天数')

@@ -35,7 +35,7 @@ export async function registerDocument(file: File, key: string) {
     return receipt(await api.upload<DocumentReceipt>(base, form))
   } catch (error) {
     if (error instanceof ApiError && !['INCOMPLETE_RESPONSE', 'PAYROLL_DOCUMENT_RESPONSE_INCOMPLETE'].includes(error.code)) throw error
-    throw documentError('本次登记凭据未完整返回，请点击“重试本次登记”核对结果。')
+    throw documentError('暂时无法确认登记结果。请点击“重试本次登记”，系统会查找这次登记结果。')
   }
 }
 export async function readDocumentRows(id: string, sheet: number, start: number, end: number): Promise<DocumentRows> {

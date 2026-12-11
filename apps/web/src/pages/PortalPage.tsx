@@ -69,7 +69,7 @@ import { PersonnelRequestFields } from '../components/PersonnelRequestFields'
 import { ResignationDateFields } from '../components/ResignationDateFields'
 import { ApprovalTaskActions } from '../components/ApprovalTaskActions'
 import { ApprovalContent } from '../components/ApprovalContent'
-import type { CurrentUser } from '../api/client'
+import { isWriteResultUnconfirmed, type CurrentUser } from '../api/client'
 
 const { Text, Title } = Typography
 
@@ -502,7 +502,10 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
       setEditSource(null)
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '提交失败')
+      const message = e instanceof Error && e.message.trim() && !isWriteResultUnconfirmed(e)
+        ? e.message
+        : '暂时无法确认本次申请是否提交。请在另一个标签页打开员工中心，到“我的申请”核对。找不到这次申请，再回到当前表单重试。'
+      toast.error(message)
     } finally {
       submitting.current = false
       setBusy(false)

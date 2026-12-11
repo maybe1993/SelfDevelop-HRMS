@@ -51,7 +51,7 @@ export default function LoginPage({ onSuccess }: { onSuccess: (u: CurrentUser) =
       if (e instanceof ApiError) {
         setError(e.message)
         if (e.code === 'ACCOUNT_LOCKED') {
-          setLockHint('账号已被临时锁定以防止暴力破解，请稍后再试，或联系管理员解锁。')
+          setLockHint('请按提示等待后再登录。如果仍无法登录，请联系系统管理员协助。')
         }
         // 字段级错误回填
         const fields = Object.entries(e.fieldErrors)

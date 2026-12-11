@@ -119,7 +119,7 @@ def verify_release(state, api_image, web_image):
 
 
 class CandidateCheck:
-    def __init__(self, source, state, tag):
+    def __init__(self, source, state, tag, *, api_test_memory='768m'):
         self.source, self.state, self.tag = source.resolve(), state.resolve(), tag
         self.work = self.state / 'candidate-attempt'
         self.interrupt_signal = None
@@ -127,6 +127,7 @@ class CandidateCheck:
         self.containers = []
         self.networks = []
         self.stage = 'prepare'
+        self.api_test_memory = api_test_memory
         self.record = {'status': 'RUNNING', 'tag': tag, 'started_at_utc': self.now(),
                        'automatic_activation': False}
         self.env = dict(os.environ, DOCKER_BUILDKIT='0')
@@ -332,11 +333,12 @@ class CandidateCheck:
             '/infra/tests/test_candidate_check.py', '-q', '-p', 'no:cacheprovider'])
         self.record['orchestrator_protection_tests'] = True
         self.stage = 'api-full'
+        self.record['api_test_memory'] = self.api_test_memory
         self.containers += [self.names + suffix for suffix in ('-api', '-pg', '-redis')]
         self.networks.append(self.names + '-net')
         self.run(['bash', 'infra/scripts/run-tests.sh'], env=dict(self.env, DEPLOY_DIR=str(self.source),
             API_IMAGE=api, POSTGRES_IMAGE=pg, REDIS_IMAGE=redis, TEST_RUN_KEY=self.names,
-            TEST_REPORT=str(self.work / 'api-tests.json'), API_TEST_CPUS='1', API_TEST_MEMORY='768m'))
+            TEST_REPORT=str(self.work / 'api-tests.json'), API_TEST_CPUS='1', API_TEST_MEMORY=self.api_test_memory))
         api_report = json.loads((self.work / 'api-tests.json').read_text())
         require(api_report.get('status') == 'PASS' and api_report.get('image') == api
                 and api_report.get('modes') == ['development', 'production']
@@ -422,6 +424,8 @@ def main():
     check.add_argument('--source', type=Path, required=True)
     check.add_argument('--state', type=Path, required=True)
     check.add_argument('--tag', required=True)
+    check.add_argument('--api-test-memory', choices=('768m', '2g'), default='768m',
+                       help='隔离后台测试容器的内存上限')
     gate = commands.add_parser('verify-release')
     gate.add_argument('--state', type=Path, required=True)
     gate.add_argument('--api-image', required=True)
@@ -439,7 +443,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise CheckError('另一候选检查正在运行，请等它结束') from None
-        runner = CandidateCheck(args.source, args.state, args.tag)
+        runner = CandidateCheck(args.source, args.state, args.tag, api_test_memory=args.api_test_memory)
 
         signal.signal(signal.SIGINT, runner.interrupted)
         signal.signal(signal.SIGTERM, runner.interrupted)

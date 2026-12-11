@@ -2,7 +2,7 @@ import SecondmentPayrollPanel from '../components/SecondmentPayrollPanel'
 import { useCurrentPage } from '../utils/use-current-page'
 import { BankExportButton } from '../components/PayrollBank'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
-import { ApiError, type CurrentUser } from '../api/client'
+import { ApiError, isWriteResultUnconfirmed, type CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 import PayrollTaxPanel from '../components/PayrollTaxPanel'
 import TaskSalaryReview from '../components/TaskSalaryReview'
@@ -125,7 +125,7 @@ function PayrollContent() {
   const workCalendarId = Form.useWatch('work_calendar_id', schemeForm)
   const workCalendarAvailable = workCalendars?.some((calendar) => calendar.id === workCalendarId) ?? false
   const calendarMessage = workCalendars === null ? '工作日历未能读取。'
-    : workCalendars?.length === 0 ? '没有可用的工作日历。请先在考勤设置中维护工作日历。'
+    : workCalendars?.length === 0 ? '没有可用的工作日历。请联系考勤管理员在考勤设置中维护，再点“重新读取”。'
       : workCalendars && workCalendarId != null && !workCalendarAvailable ? '所选工作日历已不可用，请重新选择。' : ''
   const [itemForm] = Form.useForm()
   const { message: toast } = App.useApp()
@@ -441,7 +441,8 @@ function PayrollContent() {
           toast.success(res.message)
           await load()
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : '锁定失败')
+          const rejected = e instanceof ApiError && e.status >= 400 && e.status < 500 && !isWriteResultUnconfirmed(e)
+          toast.error(rejected ? e.message : '暂时无法确认工资是否锁定。请刷新算薪记录，确认仍未锁定后再试。')
         } finally {
           setBusy(false)
         }
@@ -604,7 +605,7 @@ function PayrollContent() {
             )}
           </>
         )}
-        <RoleButton permission="payroll:read" icon={<ReloadOutlined />} onClick={load} />
+        <RoleButton permission="payroll:read" aria-label="刷新算薪记录" title="刷新算薪记录" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
       {problems && problems.length > 0 && (
@@ -735,7 +736,7 @@ function PayrollContent() {
             label="方案编码"
             rules={[
               { required: true, message: '请输入编码' },
-              { pattern: /^[A-Za-z0-9_-]+$/, message: '仅限字母数字与 - _' },
+              { pattern: /^[A-Za-z0-9_-]+$/, message: '方案编码只能用英文字母、数字、短横线（-）和下划线（_）。' },
             ]}
           >
             <Input placeholder="如 MONTHLY-STD" />

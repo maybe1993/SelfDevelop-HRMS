@@ -66,7 +66,7 @@ export default function EmployeesPage() {
     } catch (e) {
       setError(e)
       if (e instanceof Error && 'status' in e && (e as { status: number }).status === 403) {
-        message.error('无权查看员工列表')
+        message.error('无权查看员工列表。请联系系统管理员核对员工查看权限和人员范围。')
       }
     } finally {
       setLoading(false)

@@ -2,7 +2,7 @@ import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 import PayrollPage from '../pages/PayrollPage'
 
 const user=(permissions:string[]):CurrentUser=>({user_id:7,username:'合成自定义薪资账号',employee_id:3,roles:['custom'],permissions,field_visibility:{'payroll:view_amount':{payroll:'visible'}}})
@@ -62,6 +62,24 @@ it('发放失败保留工资记录，明确再次发放后显示此前已发人�
 it('锁定确认也使用该条记录的月份，不使用当前试算月份',async()=>{
  status='calculated';page([...read,'payroll:lock']);fireEvent.click(await screen.findByRole('button',{name:/^锁\s*定$/}))
  expect(await screen.findByRole('dialog')).toHaveAccessibleName('锁定 2026-10 的工资？')
+})
+
+it('无法确认锁定结果时提示先刷新，已锁定的任务不会再次提交', async () => {
+  status = 'calculated'
+  vi.mocked(api.post).mockImplementationOnce(async () => {
+    status = 'locked'
+    throw new ApiError(200, { code: 'INCOMPLETE_RESPONSE', message: '暂时无法确认操作结果。' })
+  })
+  page([...read, 'payroll:lock'])
+  fireEvent.click(await screen.findByRole('button', { name: /^锁\s*定$/ }))
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '确认锁定' }))
+
+  expect(await screen.findByText('暂时无法确认工资是否锁定。请刷新算薪记录，确认仍未锁定后再试。')).toBeInTheDocument()
+  expect(api.post).toHaveBeenCalledExactlyOnceWith('/v1/payroll/tasks/22/lock')
+  fireEvent.click(screen.getByRole('button', { name: '刷新算薪记录' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^锁\s*定$/ })).not.toBeInTheDocument())
+  expect(await screen.findAllByText('已锁定')).not.toHaveLength(0)
+  expect(api.post).toHaveBeenCalledTimes(1)
 })
 
 it('整批工资可见时显示锁定账号，旧记录明确标记，部分可见时隐藏', async () => {

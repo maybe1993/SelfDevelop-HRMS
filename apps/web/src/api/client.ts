@@ -35,6 +35,11 @@ export class ApiError extends Error {
   }
 }
 
+export function isWriteResultUnconfirmed(error: unknown): boolean {
+  return error instanceof ApiError &&
+    (error.status === 0 || error.status === 408 || error.status >= 500 || error.code === 'INCOMPLETE_RESPONSE')
+}
+
 /** 读取 CSRF cookie（非 HttpOnly，供双提交）。 */
 export function getCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(^|;\\s*)${name}=([^;]*)`))

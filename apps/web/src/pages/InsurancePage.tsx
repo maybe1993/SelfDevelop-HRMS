@@ -3,7 +3,7 @@ import { MonthlyInsuranceChanges } from '../components/MonthlyInsuranceChanges'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { canViewField } from '../utils/role-access'
-import type { CurrentUser } from '../api/client'
+import { isWriteResultUnconfirmed, type CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm } from '../components/RoleAccess'
 /**
  * 社保福利页（HR 端）：参保地政策 → 员工参保 → 月度预览。
@@ -185,7 +185,8 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
       policyForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '保存失败')
+      toast.error(e instanceof Error && e.message.trim() && !isWriteResultUnconfirmed(e) ? e.message
+        : '暂时无法确认参保政策是否已保存。请先在“参保地政策”列表按政策名称和生效日期核对，确认这次变更未保存后再试。')
     } finally {
       setBusy(false)
     }

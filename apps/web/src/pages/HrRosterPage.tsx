@@ -3,7 +3,6 @@ import { PersonnelAttachments } from '../components/PersonnelAttachments'
 import { SalaryProfileEditor } from '../components/SalaryProfileEditor'
 import { directResignationNote, resignationDateNote, resignationDateText } from '../components/ResignationDateFields'
 import { useCurrentPage } from '../utils/use-current-page'
-import type { CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 人事花名册页（增强版）。
@@ -30,7 +29,7 @@ import {
   ACTION_META, STATUS_META, availableActions, contractUrgency, hrApi,
   type EmployeeDetail, type ExpiringContract, type LifecycleAction, type RosterItem,
 } from '../api/hr'
-import { orgApi } from '../api/client'
+import { isWriteResultUnconfirmed, orgApi, type CurrentUser } from '../api/client'
 import {
   ErrorState, LoadingSkeleton, NoResultEmpty, PageHeader, confirmDanger,
 } from '../components/States'
@@ -434,7 +433,10 @@ function HrRosterContent({ identityVisible }: { identityVisible: boolean }) {
       hireForm.resetFields()
       await load()
     } catch (e) {
-      if (isCurrentPage()) message.error(e instanceof Error ? e.message : '入职失败')
+      if (isCurrentPage()) {
+        message.error(e instanceof Error && e.message.trim() && !isWriteResultUnconfirmed(e) ? e.message
+          : '暂时无法确认入职档案是否已保存。请先在花名册核对该员工的档案，确认未保存后再试。')
+      }
     } finally {
       hireSaving.current = false
       if (isCurrentPage()) setHireBusy(false)

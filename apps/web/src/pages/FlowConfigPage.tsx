@@ -159,7 +159,11 @@ function DesignerDrawer({
           const options = await api.get<{users: UserOption[]; roles:{id:number;name:string}[];positions:{id:number;name:string}[]}>('/v1/flow/designer-options')
           if (!alive() || currentId.current !== templateId) return
           setUserOptions(options.users); setRoleOptions(options.roles); setPositionOptions(options.positions)
-        } catch { if (!alive() || currentId.current !== templateId) return; setUserOptions([]); setRoleOptions([]); setPositionOptions([]); toast.error('审批人员选项未读完整，请关闭后重试。') }
+        } catch {
+          if (!alive() || currentId.current !== templateId) return
+          setUserOptions([]); setRoleOptions([]); setPositionOptions([])
+          toast.error('审批人员名单未能读取。若已修改，请先保存草稿，再关闭并重新打开这份流程设计。')
+        }
       })()
     }
   }, [templateId, load])
@@ -516,7 +520,7 @@ function DesignerDrawer({
                             <Space key={field.key} align="baseline" style={{ display: 'flex', marginTop: 6 }} wrap>
                               <Form.Item
                                 name={[field.name, 'expr']}
-                                rules={[{ required: true, message: '请填写完整的分支条件。' }]}
+                                rules={[{ required: true, message: '请选择判断项目和比较方式，并填写比较值。使用条件公式时，请补齐公式。' }]}
                                 style={{ marginBottom: 0 }}
                               >
                                 <FlowConditionInput fields={detail?.condition_fields ?? []} />

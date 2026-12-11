@@ -2,7 +2,7 @@ import { ContractReminders } from '../components/ContractReminders'
 import { ContractAttachments } from '../components/ContractAttachments'
 import { ContractHistory } from '../components/ContractHistory'
 import { useCurrentPage } from '../utils/use-current-page'
-import type { CurrentUser } from '../api/client'
+import { isWriteResultUnconfirmed, type CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 人事合同管理页（W11 用户反馈①）。
@@ -148,7 +148,8 @@ function ContractManageContent({ user }: { user?: CurrentUser | null }) {
       createForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '创建失败')
+      toast.error(e instanceof Error && e.message.trim() && !isWriteResultUnconfirmed(e) ? e.message
+        : '暂时无法确认新合同是否已保存。请先在人事合同管理页按合同编号核对，确认未保存后再试。')
     } finally {
       setBusy(false)
     }
