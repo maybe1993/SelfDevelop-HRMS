@@ -7,6 +7,7 @@
 | 事项 | 新增证据 | 仍需完成 |
 | --- | --- | --- |
 | PAY-01、PAY-02 | 独立开发分支已有病假基数、工龄和地区分档。两种服务器设置各通过 7 项，其中 4 项检查病假配置。记录员工每个工资月是否已开始试算的独立检查两种设置各 18 项通过。Astra 已逐项复核两批证据。 [病假配置回执](../testing/payroll-demo-reconciliation/payroll-sick-config-c7d20bec.json) · [试算记录回执](../testing/payroll-demo-reconciliation/payroll-month-start-5e94ff27.json) · 新增病假差额、按发生日取社保参保地和只读重开资格，两种设置各通过 38 项，包含已有社保对工资的回归。 [服务器回执](../testing/payroll-demo-reconciliation/payroll-sick-and-reopen-45e2ea72.json) | 接入正常算薪、重开及重新锁定，核对角色、旧资料、原工资条和付款差额。 |
+| PAY-01、PAY-02、SEC-01 | 工资设置新增地区规则和员工核定。后台同版两种设置各通过 43 项，网页 3 份检查共 49 项。另一个版本核对病假发生日、参保地及差额依据，两种设置各通过 16 项。等待中撤掉核定或金额权限，另两种设置各通过 5 项，管理员重新登录确认原记录保持。 [同版前后台](../testing/payroll-demo-reconciliation/payroll-sick-attendance-and-revision-bd8fc023.json) · [工资依据](../testing/payroll-demo-reconciliation/payroll-sick-source-basis-42014a8e.json) · [等待中撤权](../testing/payroll-demo-reconciliation/payroll-sick-waiting-role-baab245a.json) | 继续将病假差额接到正常工资试算及锁定。工资修订档案目前只登记待核对，需实现重算与款项核对。按同版补 Safari 和发布证据。 |
 | UX-01、UAT-03 | 最新候选 13 份网页文件共 85 项服务器专项通过，涉及登录、申请、花名册、合同、社保、工资和审批提示。 [网页专项](../testing/plain-language/desktop-u6-web-a7a69108.json) | 50 条样本的 Safari 实测及整套网页验收待收齐。 |
 | UAT-02、UAT-04 | 最新候选的两个测试档位和整套检查已准备。前一版的整套检查继续，后续按服务器队列启动。 [20 人和 200 人测试准备](../testing/portal-capacity-latency/baseline-a7a69108-staged.json) | 记录最新版实际完成结果，继续 Safari、正式发布和业务签认。 |
 

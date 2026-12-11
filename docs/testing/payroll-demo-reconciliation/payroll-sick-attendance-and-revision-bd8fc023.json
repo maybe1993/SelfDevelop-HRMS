@@ -1,0 +1,78 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_APPROVED_ATTENDANCE_AND_REOPEN_REVISION",
+  "source_revision": "bd8fc023a84e711a80604ff36de802b40da1909f",
+  "server_job": "verified-sick-pay-bd8fc023-api-r1",
+  "source_manifest_sha256": "a439ab6cde95bc8437f5d0e2422ce6c8c2551b9a9ba7a1c18e1dcd989ac13abf",
+  "source_files": 1164,
+  "api_image": "sha256:8c46efe2c2e4d7b94f56fe6138d4ca11ddf4455da706408f37fc7203a2e13dbc",
+  "tests_passed_by_setting": {
+    "development": 43,
+    "production": 43
+  },
+  "tests_per_setting": {
+    "test_sick_leave_pay_management.py": 2,
+    "test_sick_leave_pay_attendance.py": 15,
+    "test_payroll_reopen_revision.py": 3,
+    "test_payroll_reopen_eligibility.py": 6,
+    "test_sick_leave_pay_calculation.py": 14,
+    "test_sick_leave_pay_region.py": 3
+  },
+  "verification_sha256": "5879a2662888ac6e6f2d3981a874e585947ba12646bc55b11aeb9a2a891b3096",
+  "audit_sha256": "a8fb732dfc09c646df7d02c49b1e1e41b4d6e380fa168a5c96bbcabc2a73311f",
+  "test_log_sha256": "8c4b44295dc3ca6159cfb599eefacfaee07148268a60572a60075a9f9b77f25d",
+  "scope_limit": "病假取数使用已经批准并写入测试库的记录，之后通过正式接口重算和结账。工资修订档案由管理员通过内部服务登记，未改原锁定工资。实际重开、税费冲回、发放及 Safari 另验。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "attendance_lock_readback_minutes": [
+      480,
+      240
+    ],
+    "overseas_clock_change_uses_confirmed_local_schedule_minutes": true,
+    "concurrent_revision_registration_creates_one_record": true,
+    "confirmed_payslip_bank_export_and_adjustments_preserved": true,
+    "registered_actual_payroll_reopen": false
+  },
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "empty_database_migration": [
+    "0107_sick_leave_pay",
+    "0108_payroll_reopen_revision",
+    "0107_sick_leave_pay",
+    "0108_payroll_reopen_revision"
+  ],
+  "web": {
+    "status": "PASS",
+    "scope": "SICK_LEAVE_PAY_SALARY_SETTINGS_AND_ROLE_UI",
+    "server_job": "verified-sick-pay-bd8fc023-web-r1",
+    "source_files": 1164,
+    "runner_exit": 0,
+    "build_exit": 0,
+    "specific_test_exit": 0,
+    "tests_by_file": {
+      "src/test/salary-profiles-page.test.tsx": 12,
+      "src/test/role-system.test.tsx": 33,
+      "src/test/sick-leave-pay-settings.test.tsx": 4
+    },
+    "total_tests": 49,
+    "verification_sha256": "3b14e29817d898187c1170ecebd7144014c761827acd09d05998312a2ff99820",
+    "audit_sha256": "1c75cdd9c7c6993a173b50f8622af2fdcae890496c339591afe0841111d0ba31",
+    "test_log_sha256": "5dc09ad8b6ea6a1903da3bfedae270ca535967e81253859f70607918bac105f3",
+    "builder_image": "sha256:36f1bb74b373ecaf6cffb858969be59a3741ad620ad0b9d4f1ef550801c25cc3",
+    "runtime_image": "sha256:978b6848b4e803bf9a830d74a8fd6b7a0a43e850319e1f4b23498e0138fea7da",
+    "five_assets_independently_matched": true,
+    "source_unchanged": true,
+    "formal_app_unchanged": true,
+    "demo_app_unchanged": true,
+    "actual_browser_tested": false,
+    "independent_review": {
+      "model": "GPT-6.2 Astra Medium",
+      "scope_and_salary_visibility_reviewed": true,
+      "percentage_and_latest_version_reviewed": true,
+      "conflict_preserves_draft_and_blocks_resubmission": true,
+      "known_gap": "本次发现部分成功回执可能误报已保存，另有新版修复及专门复验，原 49 项保留。"
+    }
+  }
+}

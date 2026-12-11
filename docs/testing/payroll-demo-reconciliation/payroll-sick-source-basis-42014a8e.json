@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_ACTUAL_SOURCE_AND_ORIGINAL_PAY_BASIS",
+  "source_revision": "42014a8e7808ac43e4dd6aaea38c563872d1e7fe",
+  "server_job": "verified-sick-pay-42014a8e-api-r1",
+  "source_manifest_sha256": "b8c8fa7b063c2f6b35686971a869c17420428234741c0a8861dd1bfc1a4e4859",
+  "source_files": 1166,
+  "api_image": "sha256:45e6329b8fb313ab606d36634e05785da3038336d597c1504f13d5b68ab37b69",
+  "tests_passed_by_setting": {
+    "development": 16,
+    "production": 16
+  },
+  "tests_per_setting": {
+    "test_sick_leave_payroll_basis.py": 1,
+    "test_sick_leave_pay_attendance.py": 15
+  },
+  "verification_sha256": "cff83e994c801b13a4bc8380537c294b7cec7e187d223274c28ec89735fce2cc",
+  "audit_sha256": "bd7d38151ae5f6418a1db46900c114ad24ae97266b20c7aea75f248ee8abce24",
+  "test_log_sha256": "ccd00c98e78ba520bd0fb0d6bdedfb9e5ffcfec9a15a0e64b6efcd8b319d3f33",
+  "scope_limit": "计算服务接收事先核对的原工资已计入金额。测试核对参保地、核定和地区规则版本、工资折算期间、病假依据、应付 75 元和差额 50 元。尚未接入算薪、保存原工资核对、锁定和个税流程。",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "empty_database_migration": [
+    "0107_sick_leave_pay",
+    "0108_payroll_reopen_revision",
+    "0107_sick_leave_pay",
+    "0108_payroll_reopen_revision"
+  ],
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "assessment_rule_and_actual_region_check": true,
+    "target_pay": "75.00",
+    "reviewed_already_included": "25.00",
+    "difference": "50.00",
+    "stale_attendance_or_mismatched_dates_rejected": true,
+    "already_included_read_from_original_payroll": false,
+    "actual_payroll_lock_tested": false
+  }
+}

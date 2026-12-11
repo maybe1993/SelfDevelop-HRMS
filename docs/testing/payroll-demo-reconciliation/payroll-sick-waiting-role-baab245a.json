@@ -1,0 +1,38 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_WAITING_PERMISSION_AND_PAY_BASIS",
+  "source_revision": "baab245ad59fd1c15985a6430048e67c3a59be3c",
+  "same_application_as": "42014a8e7808ac43e4dd6aaea38c563872d1e7fe",
+  "server_job": "verified-sick-pay-baab245a-api-r1",
+  "source_manifest_sha256": "456d0dabc001177dca67b491db88bab8754b85f511e467725f3c25339a4a5952",
+  "source_files": 1166,
+  "api_image": "sha256:9270c4192f81c27c85e03c8b2b9c26ffd534f1bd3359bfe8deeae64e8f7ebfeb",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 5,
+    "production": 5
+  },
+  "tests_per_setting": {
+    "test_sick_leave_pay_management.py": 4,
+    "test_sick_leave_payroll_basis.py": 1
+  },
+  "empty_database_migration": [
+    "0107_sick_leave_pay",
+    "0108_payroll_reopen_revision",
+    "0107_sick_leave_pay",
+    "0108_payroll_reopen_revision"
+  ],
+  "verification_sha256": "3f984f1c9efee9b10a6965eae66ac5fd02c0aa5234b1183901538a542bcc9924",
+  "audit_sha256": "c2035e92cc93a50e51ce9a52d89837d1c46b687a2c3da2481e9fd3f56798864f",
+  "test_log_sha256": "293abb358a96e41f641279e1b85dfa0e3c2f3756f2c81b40b23b0edd7c699a11",
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "scope_limit": "测试账号等待考勤资料锁时撤去核定权限或完整金额权限，两种情况均未写入，另由管理员新登录回读。未验证地区规则在等待中撤权、工资实际试算或正式发布。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "database_lock_wait_observed": true,
+    "dedicated_role_and_amount_grants_tested_separately": true,
+    "independent_admin_relogin_saw_no_write": true
+  }
+}
