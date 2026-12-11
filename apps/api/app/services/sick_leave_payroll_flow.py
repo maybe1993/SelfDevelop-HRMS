@@ -3,14 +3,14 @@ from collections import defaultdict, deque
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask
 from app.services.absence_payroll import configuration
 from app.services.leave_work_minutes import union_intervals
 from app.services.overtime_intervals import subtract
 from app.services.payroll_attendance_periods import saved_window
-from app.services.payroll_calc import PayrollRuleError, sick_leave_adjustment_item
+from app.services.payroll_calc import PayrollRuleError, SICK_LEAVE_ADJUSTMENT, sick_leave_adjustment_item
 from app.services.rule_versions import digest
 from app.services.sick_leave_pay import SickLeavePayConfigError, load_employee_assessment, load_region_rule
 from app.services.sick_leave_pay_attendance import SickLeaveAttendance, SickLeaveAttendanceDay, load_sick_leave_pay_attendance
@@ -71,11 +71,16 @@ async def load_unsettled_attendance(db, *, employee_id, start, end, source=None)
     attendance = await load_sick_leave_pay_attendance(db, employee_id=employee_id, start=start, end=end, source=source)
     if not attendance.days:
         return attendance
+    has_sick_adjustment = select(PayrollDetailItem.id).where(
+        PayrollDetailItem.detail_id == PayrollDetail.id, PayrollDetailItem.amount != 0,
+        func.btrim(PayrollDetailItem.formula_used, ' \t\n\r') == SICK_LEAVE_ADJUSTMENT,
+    ).exists()
     locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis,
                                      PayrollTask.scheme_id, PayrollTask.period, PayrollDetail.attendance_period_basis)
               .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
               .where(PayrollDetail.employee_id == employee_id, PayrollTask.status == 'locked',
-                     PayrollDetail.status.in_(('locked', 'adjusted')), PayrollDetail.sick_leave_pay_basis.is_not(None))
+                     PayrollDetail.status.in_(('locked', 'adjusted')),
+                     or_(PayrollDetail.sick_leave_pay_basis.is_not(None), has_sick_adjustment))
               .order_by(PayrollDetail.id))).all()
     if not locked:
         return attendance

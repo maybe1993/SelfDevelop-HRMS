@@ -1059,9 +1059,10 @@ async def calculate(
                 if sick_basis['status'] == 'pending':
                     sick_leave_pending_count += 1
         except (SickLeavePayConfigError, PayrollRuleError, PayrollBasisError) as exc:
+            message = f'员工「{emp.name}」：{exc}'
             await db.rollback()
             from app.api.auth import ApiError
-            raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', f'员工「{emp.name}」：{exc}', 409) from None
+            raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', message, 409) from None
 
         from app.services.payroll_tax_settlement import calculate as calculate_tax, TaxSettlementError
         try:

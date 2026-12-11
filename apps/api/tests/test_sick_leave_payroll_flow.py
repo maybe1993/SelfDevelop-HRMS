@@ -357,7 +357,7 @@ def test_daily_original_pay_claims_do_not_count_the_same_income_twice():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('scenario', ['ordered', 'concurrent', 'missing_segments', 'shortened_segments'])
+@pytest.mark.parametrize('scenario', ['ordered', 'concurrent', 'missing_segments', 'shortened_segments', 'missing_basis'])
 async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(sick_payroll, scenario):
     sample = sick_payroll
     async with sample.factory.begin() as db:
@@ -400,7 +400,7 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
 
     assert (await lock(sample)).status_code == 200
     first_locked = await read_statement(sample.a, first_detail_id)
-    if scenario in ('missing_segments', 'shortened_segments'):
+    if scenario in ('missing_segments', 'shortened_segments', 'missing_basis'):
         async with sample.factory.begin() as db:
             detail = await db.get(PayrollDetail, first_detail_id)
             original_basis = deepcopy(detail.sick_leave_pay_basis)
@@ -414,7 +414,7 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
                 day['sick_work_segments'] = [[540, 600]]
                 attendance['digest'] = digest({k: v for k, v in attendance.items() if k != 'digest'})
                 recorded['digest'] = digest({k: v for k, v in recorded.items() if k != 'digest'})
-            detail.sick_leave_pay_basis = damaged
+            detail.sick_leave_pay_basis = None if scenario == 'missing_basis' else damaged
         try:
             draft = await stored_state(sample, second_detail_id)
             blocked = await sample.a.post(second_path, json={})
@@ -423,7 +423,7 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
                 'scheme_id': sample.schemes[1], 'employee_ids': [sample.eid]})
             assert failed_trial.status_code == 409, failed_trial.text
             assert failed_trial.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
-            assert '已锁定工资的病假记录无法核对' in failed_trial.text
+            assert '已锁定工资的病假记录无法核对' in failed_trial.json()['message']
             independent, login = await sample.login(is_admin=True)
             assert login.status_code == 200
             assert await read_statement(independent, second_detail_id) == before
