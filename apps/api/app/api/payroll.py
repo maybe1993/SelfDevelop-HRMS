@@ -950,8 +950,7 @@ async def calculate(
     attendance_snapshots = {emp.id: await checked_snapshot(db, emp.id, windows[emp.id].start, windows[emp.id].end) for emp in employees}
     from app.services import daily_timezone_leaves
     from app.services.sick_leave_pay import SickLeavePayConfigError
-    from app.services.sick_leave_pay_attendance import load_sick_leave_pay_attendance
-    from app.services.sick_leave_payroll_flow import difference, original_reference, prepare_basis
+    from app.services.sick_leave_payroll_flow import difference, load_unsettled_attendance, original_reference, prepare_basis
     leave_sources = await daily_timezone_leaves.load(db, list(windows), min(w.start for w in windows.values()),
                                                     max(w.end for w in windows.values()))
     from app.services.payroll_overtime_compensation import check_records as check_overtime_records
@@ -1001,6 +1000,7 @@ async def calculate(
     total_tax = Decimal("0")
     computed = 0
     sick_leave_pending_count = 0
+    sick_leave_already_accounted_count = 0
     calendar_cache = {}
 
     for emp in employees:
@@ -1046,8 +1046,10 @@ async def calculate(
 
         sick_basis = None
         try:
-            sick_attendance = await load_sick_leave_pay_attendance(db, employee_id=emp.id,
+            sick_attendance = await load_unsettled_attendance(db, employee_id=emp.id,
                 start=window.start, end=window.end, source=leave_sources)
+            if sick_attendance.basis.get('covered_by_locked_payroll'):
+                sick_leave_already_accounted_count += 1
             if sick_attendance.days:
                 before = run_payroll(calc_items, fields, tax=None, allow_intermediate_negative_net=annual_ctx is not None)
                 sick_basis = await prepare_basis(db, employee_id=emp.id, scheme_id=scheme.id, period=payload.period,
@@ -1199,11 +1201,14 @@ async def calculate(
         "total_net": str(total_net),
         "total_tax": str(total_tax),
         "sick_leave_pending_count": sick_leave_pending_count,
+        "sick_leave_already_accounted_count": sick_leave_already_accounted_count,
         "reused_task": reused,
         "message": (
             f"已为 {computed} 名员工完成 {payload.period} 试算。"
             + (f"有 {sick_leave_pending_count} 人的病假工资待核对，请打开工资明细核对后重新试算。"
                if sick_leave_pending_count else "可反复重新试算，结果不会重复累加；确认无误后再锁定。")
+            + (f"有 {sick_leave_already_accounted_count} 人的病假时段已在其他锁定工资采用，本次只核对剩余时段。"
+               if sick_leave_already_accounted_count else "")
         ),
     }
 
@@ -1504,8 +1509,7 @@ async def review_sick_leave(detail_id: int, payload: SickLeaveReviewRequest, req
     from app.services.attendance_freshness import lock_employees, lock_payroll_key, lock_sources
     from app.services.payroll_employment import detail_status
     from app.services.sick_leave_pay import SickLeavePayConfigError
-    from app.services.sick_leave_pay_attendance import load_sick_leave_pay_attendance
-    from app.services.sick_leave_payroll_flow import apply_review, build_quote
+    from app.services.sick_leave_payroll_flow import apply_review, build_quote, load_unsettled_attendance
     from app.services.sick_leave_payroll_review import SickLeavePayrollReviewConflict, save_review
 
     for code in ('payroll:read', 'payroll:sick_leave_assess'):
@@ -1546,7 +1550,7 @@ async def review_sick_leave(detail_id: int, payload: SickLeaveReviewRequest, req
             raise SickLeavePayrollReviewConflict(message)
         person = await db.get(Employee, detail.employee_id)
         day_count = await resolve_day_count(db, scheme=scheme, employee=person, start=window.start, end=window.end)
-        attendance = await load_sick_leave_pay_attendance(db, employee_id=person.id, start=window.start, end=window.end)
+        attendance = await load_unsettled_attendance(db, employee_id=person.id, start=window.start, end=window.end)
         rows = (await db.scalars(select(SalaryItem).where(SalaryItem.scheme_id == task.scheme_id))).all()
         items = [CalcItem(code=row.code, name=row.name, formula=row.formula, item_type=row.item_type,
                          calc_order=row.calc_order, taxable=row.taxable, allow_negative=row.allow_negative) for row in rows]

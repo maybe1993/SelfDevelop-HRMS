@@ -5,12 +5,14 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.models.payroll import PayrollDetailItem
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask
 from app.services.absence_payroll import configuration
+from app.services.leave_work_minutes import union_intervals
+from app.services.overtime_intervals import subtract
 from app.services.payroll_calc import PayrollRuleError, sick_leave_adjustment_item
 from app.services.rule_versions import digest
 from app.services.sick_leave_pay import SickLeavePayConfigError, load_employee_assessment, load_region_rule
-from app.services.sick_leave_pay_attendance import load_sick_leave_pay_attendance
+from app.services.sick_leave_pay_attendance import SickLeaveAttendance, SickLeaveAttendanceDay, load_sick_leave_pay_attendance
 from app.services.sick_leave_pay_region import load_sick_leave_region
 from app.services.sick_leave_payroll_basis import ReviewedSickLeavePayDay, build_sick_leave_payroll_basis
 from app.services.sick_leave_payroll_review import latest_review
@@ -18,6 +20,53 @@ from app.services.sick_leave_payroll_review import latest_review
 
 REVIEW_REQUIRED = '请在这份工资的明细中核对病假工资，再重新试算后锁定。'
 REVIEW_STALE = '病假工资采用的资料或核定已变化，请重新试算后再锁定。'
+
+
+async def load_unsettled_attendance(db, *, employee_id, start, end, source=None):
+    """Under the payroll employee lock, remove the time already adopted by locked statements."""
+    attendance = await load_sick_leave_pay_attendance(db, employee_id=employee_id, start=start, end=end, source=source)
+    if not attendance.days:
+        return attendance
+    locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis)
+              .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
+              .where(PayrollDetail.employee_id == employee_id, PayrollTask.status == 'locked',
+                     PayrollDetail.status.in_(('locked', 'adjusted')),
+                     PayrollDetail.sick_leave_pay_basis['status'].as_string() == 'applied')
+              .order_by(PayrollDetail.id))).all()
+    if not locked:
+        return attendance
+    days_with_pay = {day.sick_day.isoformat() for day in attendance.days}
+    by_day = defaultdict(list)
+    for detail_id, basis in locked:
+        for day in basis['calculation']['attendance']['days']:
+            if day['date'] in days_with_pay and day['sick_work_segments']:
+                by_day[day['date']].append((detail_id, day))
+
+    remaining, proofs, covered = [], [], []
+    for original in attendance.basis['days']:
+        row = original
+        date_key = row['date']
+        candidates = by_day.get(date_key, ())
+        if candidates:
+            if any(prior['local_timezone'] != row['local_timezone'] for _, prior in candidates):
+                raise SickLeavePayConfigError(f'{date_key}已锁定的病假采用不同的当地时区，请先核对原工资。')
+            old_segments = [tuple(seg) for _, prior in candidates for seg in prior['sick_work_segments']]
+            open_segments = subtract([tuple(seg) for seg in row['sick_work_segments']], union_intervals(old_segments))
+            minutes = sum(last - first for first, last in open_segments)
+            if minutes != row['sick_minutes']:
+                refs = [[detail_id, prior['attendance_ref']] for detail_id, prior in candidates]
+                row = dict(row, sick_minutes=minutes, sick_work_segments=[list(seg) for seg in open_segments],
+                           earlier_payroll=refs, attendance_ref=digest([row['attendance_ref'], refs, open_segments]))
+                covered.append(date_key)
+        proofs.append(row)
+        if row['sick_minutes']:
+            remaining.append(SickLeaveAttendanceDay(date.fromisoformat(date_key), row['scheduled_minutes'],
+                row['sick_minutes'], row['attendance_ref']))
+    if not covered:
+        return attendance
+    basis = dict(attendance.basis, days=proofs, covered_by_locked_payroll=covered)
+    basis.pop('digest')
+    return SickLeaveAttendance(tuple(remaining), dict(basis, digest=digest(basis)))
 
 
 async def _rule_sources(db, employee_id, attendance):
@@ -160,7 +209,7 @@ def difference(basis):
 
 async def validate_for_lock(db, task, detail, items, window, source_bundle, day_count):
     raw = detail.sick_leave_pay_basis
-    attendance = await load_sick_leave_pay_attendance(db, employee_id=detail.employee_id,
+    attendance = await load_unsettled_attendance(db, employee_id=detail.employee_id,
         start=window.start, end=window.end, source=source_bundle)
     if not attendance.days and raw is None:
         return

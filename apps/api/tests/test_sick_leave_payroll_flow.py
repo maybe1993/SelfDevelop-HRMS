@@ -351,3 +351,48 @@ def test_daily_original_pay_claims_do_not_count_the_same_income_twice():
     covered = [reviewed(days[0], ['ALLOWANCE', 'BASE'], '80.00'),
                reviewed(days[1], ['BASE'], '80.00'), reviewed(days[2], ['ALLOWANCE'], '40.00')]
     assert [day.already_paid for day in validate_review(quote, covered)] == [Decimal(80), Decimal(80), Decimal(40)]
+
+
+@pytest.mark.asyncio
+async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(sick_payroll):
+    sample = sick_payroll
+    async with sample.factory.begin() as db:
+        db.add(SalaryItem(scheme_id=sample.schemes[1], code='SICKPAY', name='病假工资差额',
+            formula='sick_leave_adjustment', item_type='income', allow_negative=True, taxable=True))
+
+    async def second_trial():
+        reply = await sample.a.post(f'{ROOT}/calculate', json={'period': '2026-11',
+            'scheme_id': sample.schemes[1], 'employee_ids': [sample.eid]})
+        assert reply.status_code == 200, reply.text
+        return reply.json()
+
+    first_detail_id = await trial(sample)
+    first_quote = await read_statement(sample.a, first_detail_id)
+    await save_review(sample.a, first_detail_id, review_payload(first_quote, '10'))
+    assert await trial(sample) == first_detail_id
+    assert (await second_trial())['sick_leave_pending_count'] == 1
+    async with sample.factory() as db:
+        second_detail_id = await db.scalar(select(PayrollDetail.id).where(
+            PayrollDetail.task_id == sample.tids[1], PayrollDetail.employee_id == sample.eid))
+    second_quote = await read_statement(sample.a, second_detail_id)
+    await save_review(sample.a, second_detail_id, review_payload(second_quote, '10'))
+    await second_trial()
+    before = await read_statement(sample.a, second_detail_id)
+    assert dict(amounts(before))['SICKPAY'] == 15
+
+    assert (await lock(sample)).status_code == 200
+    first_locked = await read_statement(sample.a, first_detail_id)
+    second_path = f'{ROOT}/tasks/{sample.tids[1]}/lock'
+    blocked = await sample.a.post(second_path, json={})
+    assert blocked.status_code == 409
+    assert blocked.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
+    assert (await read_statement(sample.a, second_detail_id))['status'] == 'draft'
+
+    recalculated = await second_trial()
+    assert recalculated['sick_leave_already_accounted_count'] == 1
+    readback = await sample.a.get(f'{ROOT}/details/{second_detail_id}')
+    assert readback.status_code == 200
+    assert 'sick_leave' not in readback.json()
+    assert dict(amounts(readback.json()))['SICKPAY'] == 0
+    assert (await sample.a.post(second_path, json={})).status_code == 200
+    assert await read_statement(sample.a, first_detail_id) == first_locked
