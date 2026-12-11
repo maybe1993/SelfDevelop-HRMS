@@ -42,5 +42,32 @@
   },
   "full_permission_matrix_completed_by_this_job": false,
   "full_regression_completed_by_this_job": false,
-  "safari_operations_completed_by_this_job": false
+  "safari_operations_completed_by_this_job": false,
+  "supplemental_hidden_salary_approval_readback": {
+    "status": "PASS",
+    "server_job": "approval-independent-readback-2032d8e1-r1",
+    "mounted_test_sha256": "0d75cce4061ffda68211310a305f8ae975026c364546adc1040af19ce01d72b0",
+    "reproducible_case_patch": "hidden-salary-approval-readback-2032d8e1.patch",
+    "patch_sha256": "119f98481b20d85fae75ac340718e0507f0f1acd793beb6a6ce90d24e26889de",
+    "verification_sha256": "1b8796e7caf5e91c9a4086b4527fa8d6adb0ad93779d0e481e076636d6e7e357",
+    "environment_verification_sha256": "6733ed56f0074164bf4b367beea1254ae368104a675c961c34372b7274395750",
+    "test_log_sha256": "f72eeb7e9de7e359a828057f4842aaac0144d0dd3610195c9bf10928fff2272f",
+    "runner_exit": 0,
+    "tests_passed_by_setting": {
+      "development": 1,
+      "production": 1
+    },
+    "manager_with_hidden_salary_cannot_approve": true,
+    "independent_login_by_authorized_super_admin_read_same_request_and_pending_node": true,
+    "original_amount_and_assigned_approver_preserved": true,
+    "original_payroll_profile_and_approval_history_preserved": true,
+    "no_salary_adjustment_effect_created": true,
+    "separate_access_audit_verified": false,
+    "same_application_image": true,
+    "source_and_temporary_test_unchanged": true,
+    "temporary_resources_cleaned": true,
+    "formal_container_metadata_unchanged": true,
+    "review_model": "GPT-6.2 Astra Medium",
+    "review_scope": "核对普通角色实际权限、拒绝响应、独立有权会话、原待办和业务审批日志及调薪副作用。访问审计另行核对。"
+  }
 }

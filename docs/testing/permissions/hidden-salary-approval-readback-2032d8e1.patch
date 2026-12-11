@@ -1,0 +1,76 @@
+--- a/apps/api/tests/test_approval_admin_handling.py
++++ b/apps/api/tests/test_approval_admin_handling.py
+@@ -1,0 +2,2 @@
++from decimal import Decimal
++
+@@ -5,0 +8 @@
++from app.models.salary_adjust_effect import SalaryAdjustApprovalEffect
+@@ -16 +19 @@
+-from tests.test_salary_adjust_business_flow import basis, salary_case, submit
++from tests.test_salary_adjust_business_flow import basis, profiles, salary_case, submit
+@@ -19 +22 @@
+-from tests.training_approval_fixtures import flow_state, training_flow_case
++from tests.training_approval_fixtures import flow_state, same, training_flow_case
+@@ -164,2 +167,3 @@
+-    created = await submit(s, {**await basis(s), "new_amount":"11543.21"})
+-    assert created.status_code == 201
++    requested_amount = "11543.21"
++    created = await submit(s, {**await basis(s), "new_amount": requested_amount})
++    assert created.status_code == 201 and created.json()["status"] == "pending"
+@@ -166,0 +171,10 @@
++    path = f"{BASE}/{iid}"
++    original_view = await s.admin.get(path)
++    assert original_view.status_code == 200
++    before = original_view.json()
++    original_node, = before["pending_nodes"]
++    assert before["status"] == "pending" and original_node["assignee_id"] == s.tf_reviewer_id
++    assert Decimal(str(original_node["form"]["new_amount"])) == Decimal(requested_amount)
++    original_workflow = await protected_workflow(s, iid)
++    original_profiles = await profiles(s)
++
+@@ -172,2 +186,5 @@
+-    view = await manager.get(f"{BASE}/{iid}")
+-    assert view.status_code == 200 and "11543.21" not in view.text
++    me = await manager.get("/api/v1/auth/me")
++    assert me.status_code == 200 and not me.json()["is_super"]
++    assert me.json()["user_id"] == s.uid and set(me.json()["permissions"]) == {PERMISSION}
++    view = await manager.get(path)
++    assert view.status_code == 200 and requested_amount not in view.text
+@@ -175,3 +192,7 @@
+-    assert data["content_hidden"] and not data["pending_nodes"][0]["allowed_actions"]
+-    assert (await admin_action(s, iid, data["pending_nodes"][0]["id"], "approve", client=manager)).status_code == 403
+-    people = await manager.get(f"{BASE}/{iid}/assignees")
++    hidden_node, = data["pending_nodes"]
++    assert data["content_hidden"] and not hidden_node["allowed_actions"]
++    assert hidden_node["id"] == original_node["id"] and hidden_node["form"]["new_amount"] == "***"
++    denied = await admin_action(s, iid, hidden_node["id"], "approve", client=manager)
++    assert denied.status_code == 403
++    assert denied.json()["code"] == "FORBIDDEN" and denied.json()["permission"] == "payroll:view_amount"
++    people = await manager.get(f"{path}/assignees")
+@@ -178,0 +200,26 @@
++
++    # 换一个客户端真实登录已有超管账号，独立读取同一申请的原金额和待办。
++    verifier, reply = await s.login(is_admin=True)
++    assert reply.status_code == 200 and verifier is not s.admin and verifier is not manager
++    me = await verifier.get("/api/v1/auth/me")
++    assert me.status_code == 200 and me.json()["user_id"] == s.aid and me.json()["is_super"]
++    response = await verifier.get(path)
++    assert response.status_code == 200
++    after = response.json()
++    pending_node, = after["pending_nodes"]
++    assert after["id"] == iid and after["status"] == "pending" and not after["content_hidden"]
++    assert pending_node["id"] == original_node["id"] and pending_node["assignee_id"] == s.tf_reviewer_id
++    assert Decimal(str(pending_node["form"]["new_amount"])) == Decimal(requested_amount)
++    listing = await verifier.get(BASE, params={"status": "pending", "page_size": 100})
++    assert listing.status_code == 200
++    listed, = [row for row in listing.json()["items"] if row["id"] == iid]
++    assert listed["status"] == "pending" and [node["id"] for node in listed["pending_nodes"]] == [original_node["id"]]
++    same(after["form"], before["form"], "申请内容发生变化")
++    same(after["pending_nodes"], before["pending_nodes"], "原待办发生变化")
++    same(after["timeline"], before["timeline"], "审批操作时间线发生变化")
++
++    # 只核对该单的审批业务日志，不把独立的访问审计计作审批操作。
++    same(await protected_workflow(s, iid), original_workflow, "审批实例、原待办或该单操作日志发生变化")
++    same(await profiles(s), original_profiles, "原薪资档案发生变化")
++    async with s.factory() as db:
++        assert await db.get(SalaryAdjustApprovalEffect, iid) is None
