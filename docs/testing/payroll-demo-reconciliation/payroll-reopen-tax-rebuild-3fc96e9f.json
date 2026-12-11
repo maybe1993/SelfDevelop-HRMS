@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_REBUILD_READ_ONLY_TAX_CHECK",
+  "source_revision": "3fc96e9f01e59243ff3b92c609efc4158bd732c1",
+  "server_job": "verified-reopen-tax-3fc96e9f-api-r1",
+  "source_manifest_sha256": "9c27a81e452f4a31e614ad2c5cd4664660a3e036529aa1e640dd51e57a9723c9",
+  "source_files": 1176,
+  "api_image": "sha256:2562fc3a0b52597dfcf02772ccd22228daef5a4dfcaf12e30f81682a155752d9",
+  "tests_passed_by_setting": {
+    "development": 38,
+    "production": 38
+  },
+  "verification_sha256": "a5b46864a8068000d643698e0a87807b4c75b36864a7381d7233b3f747f5d998",
+  "audit_sha256": "f7cc1152367431a67364acabc3c39bfaef623f009ec95e1cbdefb97cd008b7ba",
+  "log_sha256": "e1f3e6e146ea6a832564711be62c579fe538844f696cd9dae391431666f65c86",
+  "cases": [
+    "按已锁工资和当时的资料实际重算六项个税累计。分别改动原快照和现台账的同一数字，仍可查出不一致。",
+    "归档的旷工扣款检查覆盖非零金额。年度工资检查覆盖零额扣款和封存内容异常。",
+    "复查与本税年现账对应的最后一笔已锁工资，发现后续依赖即提示继续核对，尚未逐月重建。"
+  ],
+  "scope_limit": "只读预核对，实际反冲、重算、重新锁定以及付款仍未接入。原工资和台账不变。缺损旷工字段的增强另按 bd207626 的复验记录。",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "test_resources_cleaned": true
+}

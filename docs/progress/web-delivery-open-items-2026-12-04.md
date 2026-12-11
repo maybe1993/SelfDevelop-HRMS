@@ -6,8 +6,8 @@
 
 | 事项 | 新增证据 | 仍需完成 |
 | --- | --- | --- |
-| PAY-01、PAY-02、SEC-01 | 病假核对已接入工资草稿、试算和锁定。半天应付 25 元，原工资已计入 10 元时只补 15 元，已计入 30 元时只扣 5 元。后台两种设置各通过 16 项，网页 8 项。 [病假试算与锁定回执](../testing/payroll-demo-reconciliation/payroll-sick-trial-and-lock-8c4a890d.json) | 旧病假时段缺损、部分重叠和两个方案同时锁定正在服务器复验。整套检查、Safari 和公司实际工资核对待做。 |
-| PAY-02 | 重开前可按人核对原工资封存的个税依据，区分可按原记录重建、需要核对后续月份和资料有缺。两种设置各通过 14 项。 [重开个税预核对回执](../testing/payroll-demo-reconciliation/payroll-reopen-tax-readiness-dd82b4b5.json) | 继续做逐人实际重开、个税冲回、重算和付款差额核对。 |
+| PAY-01、PAY-02、SEC-01 | 病假核对已接入工资草稿、试算和锁定。半天应付 25 元，原工资已计入 10 元时只补 15 元，已计入 30 元时只扣 5 元。后台两种设置各通过 16 项，网页 8 项。 [病假试算与锁定回执](../testing/payroll-demo-reconciliation/payroll-sick-trial-and-lock-8c4a890d.json) | 旧病假时段缺损、部分重叠和两个方案同时锁定已补验，两种设置各 21 项。[普通部门角色](../testing/payroll-demo-reconciliation/payroll-sick-ordinary-roles-1c18aa67.json)两种设置各 2 项通过。整套检查、Safari 和公司实际工资核对待做。 [旧资料和并发复验](../testing/payroll-demo-reconciliation/payroll-sick-locked-sources-dc96317e.json) |
+| PAY-02 | 重开前可按人核对原工资封存的个税依据，区分可按原记录重建、需要核对后续月份和资料有缺。两种设置各通过 14 项。另按原工资复算六项累计，两种设置各 38 项通过。 [原工资复算回执](../testing/payroll-demo-reconciliation/payroll-reopen-tax-rebuild-3fc96e9f.json) · [重开个税预核对回执](../testing/payroll-demo-reconciliation/payroll-reopen-tax-readiness-dd82b4b5.json) | 继续做逐人实际重开、个税冲回、重算和付款差额核对。 |
 | PAY-01、PAY-02 | 独立开发分支已有病假基数、工龄和地区分档。两种服务器设置各通过 7 项，其中 4 项检查病假配置。记录员工每个工资月是否已开始试算的独立检查两种设置各 18 项通过。Astra 已逐项复核两批证据。 [病假配置回执](../testing/payroll-demo-reconciliation/payroll-sick-config-c7d20bec.json) · [试算记录回执](../testing/payroll-demo-reconciliation/payroll-month-start-5e94ff27.json) · 新增病假差额、按发生日取社保参保地和只读重开资格，两种设置各通过 38 项，包含已有社保对工资的回归。 [服务器回执](../testing/payroll-demo-reconciliation/payroll-sick-and-reopen-45e2ea72.json) | 接入正常算薪、重开及重新锁定，核对角色、旧资料、原工资条和付款差额。 |
 | PAY-01、PAY-02、SEC-01 | 工资设置新增地区规则和员工核定。后台同版两种设置各通过 43 项，网页 3 份检查共 49 项。另一个版本核对病假发生日、参保地及差额依据，两种设置各通过 16 项。等待中撤掉核定或金额权限，另两种设置各通过 5 项，管理员重新登录确认原记录保持。 [同版前后台](../testing/payroll-demo-reconciliation/payroll-sick-attendance-and-revision-bd8fc023.json) · [工资依据](../testing/payroll-demo-reconciliation/payroll-sick-source-basis-42014a8e.json) · [等待中撤权](../testing/payroll-demo-reconciliation/payroll-sick-waiting-role-baab245a.json) · 回执不完整时的误报已修正并单独通过 5 项。 [网页复验](../testing/payroll-demo-reconciliation/payroll-sick-save-confirmation-bafefa58.json) | 继续将病假差额接到正常工资试算及锁定。工资修订档案目前只登记待核对，需实现重算与款项核对。按同版补 Safari 和发布证据。 |
 | UX-01、UAT-03 | 最新候选 13 份网页文件共 85 项服务器专项通过，涉及登录、申请、花名册、合同、社保、工资和审批提示。 [网页专项](../testing/plain-language/desktop-u6-web-a7a69108.json) | 50 条样本的 Safari 实测及整套网页验收待收齐。 |
@@ -33,7 +33,7 @@
 
 - 当前后端候选两种设置各通过 19 项普通角色检查。已核对的 437 个登记入口与实际角色用例分别记录。 [角色专项](../testing/permissions/current-role-checks-2032d8e1.json) · [入口清单](../testing/permissions/current-api-route-inventory-2032d8e1.json)
 - 个人宽限和三次迟到的演示试算在两种后台设置下各通过 13 项。更改异常宽限后，三次实际迟到时长记录及原试算金额保持。另核对了部门权限、撤权后的独立登录和已有锁定工资。 [服务器回执](../testing/payroll-demo-reconciliation/pay-g03-and-punch-tolerance-2032d8e1.json)
-- 前版整套测试第一组通过 4,584 项。原容器达到内存上限后频繁换内存，调整后原运行进入第二组。新版整套仍在服务器排队。 [服务器进展](../testing/server-candidate-check/older-full-916fe008-resource-adjustment-20261211.json)
+- 前版两组完整后台测试各通过 4,584 项。旧版整套作业还在收尾，新候选已在服务器排队，等待相关专项和已有完整任务。 [原资源调整](../testing/server-candidate-check/older-full-916fe008-resource-adjustment-20261211.json) · [两组后台结果](../testing/server-candidate-check/916fe008-backend-two-settings-20261212.json)
 - 0105 的 Safari 合成脚本已在服务器核验，尚未启动测试站。主分支和交付开发分支的可追溯历史未发现指定凭据特征。 [Safari 准备](../testing/server-candidate-check/safari-0105-staged-68930b38.json) · [Git 核对范围](../testing/server-candidate-check/git-credential-pattern-history-20261211.json)
 
 ## 网页提示与新确认的工资规则

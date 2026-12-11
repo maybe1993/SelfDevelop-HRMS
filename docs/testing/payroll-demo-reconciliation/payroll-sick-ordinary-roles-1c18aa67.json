@@ -1,0 +1,25 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_ORDINARY_DEPARTMENT_ROLES",
+  "source_revision": "1c18aa6782c39f172527705f85651efdda6f5568",
+  "server_job": "verified-sick-role-1c18aa67-api-r1",
+  "source_manifest_sha256": "7c85a168242ff901994cf4ed65714964d98520309eac49847289a2d9128832e9",
+  "source_files": 1177,
+  "api_image": "sha256:9d9499cc6b395b716d6fa980623e5272b61cc6cec8a9e707a1b2e7c400d4f9e5",
+  "tests_passed_by_setting": {
+    "development": 2,
+    "production": 2
+  },
+  "verification_sha256": "b5699dfc52f2f423c77dfa4e3f45bb59d61a883a15c0c3e67aad5a68f766608f",
+  "audit_sha256": "591abe3adf6afdd827c08c46e550f8cbba26f2f33ae986d49ff4a975dd5a66c9",
+  "log_sha256": "ca24384e14e22b04876fced91616c6180824b13e7248d0839569a2dc3dc1d1da",
+  "cases": [
+    "部门薪资专员可以核对同部门员工。外部门账号读取明细、读取批次和保存均被拒绝。同部门的另一个只读账号能回看原核定版本和金额。",
+    "有试算权限而没有锁定权限的普通账号可以试算，锁定前后均不能代办锁定。独立登录确认原工资和个税保持，获授权的薪资专员成功锁定。"
+  ],
+  "scope_limit": "实际登录用合成账号。此回执仅为新增角色专项。仍需统一 Safari 和全站角色验收。",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "test_resources_cleaned": true
+}

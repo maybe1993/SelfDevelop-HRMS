@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "OLDER_CANDIDATE_FULL_BACKEND_BOTH_SETTINGS",
+  "source_revision": "916fe008",
+  "server_job": "combined-916fe008-r1",
+  "source_files": 1121,
+  "source_manifest_sha256": "4d9cdfbceec65813c675b6c04a5a76a774aa9d18f4ba34a414a76db190a0f36e",
+  "test_log_sha256_at_readback": "6099a7ac7f433671a65a144fe7871eeddee2701e0919d51723e9bc3219f70167",
+  "tests_passed_by_setting": {
+    "development": 4584,
+    "production": 4584
+  },
+  "warnings_by_setting": {
+    "development": 2,
+    "production": 2
+  },
+  "scope_limit": "只登记旧候选两组完整后台由测试进程输出的结果。完整作业仍在收尾，自动切换关闭。网页同源曾独立复验，旧版结果不得作为新版整套或正式发布证据。"
+}

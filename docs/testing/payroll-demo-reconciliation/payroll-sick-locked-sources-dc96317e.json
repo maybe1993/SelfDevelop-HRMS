@@ -1,0 +1,53 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_FINAL_LOCK_AND_NO_DOUBLE_CREDIT",
+  "source_revision": "dc96317e129b62531b04cbd8f7585338b1d3d90f",
+  "server_job": "verified-sick-pay-dc96317e-api-r1",
+  "source_manifest_sha256": "bd78c81f6ffc79224f56ceb6952eb3f7d2fcf6754dfdee6c0b6123160b5deb3d",
+  "source_files": 1176,
+  "api_image": "sha256:5f878a029e05770dbd816e290c2088b2413eab3842a360dd8d5325af84965c7a",
+  "tests_passed_by_setting": {
+    "development": 21,
+    "production": 21
+  },
+  "verification_sha256": "e0445532120c39ced217346323f57faa93b243d06ad05dfbe1a02885b0952244",
+  "audit_sha256": "3d3f1a402c6bc458121038811c7f07565873cdaa118dab8b7592e8a2b7f4b5ab",
+  "log_sha256": "ae7410d4842b70b6d0c8839e29e11323ae06357bd52cd596f9b6f42a6513255a",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "temporary_resources_cleaned": true,
+  "empty_database_migration": [
+    "0108_payroll_reopen_revision",
+    "0109_sick_leave_payroll_review",
+    "0108_payroll_reopen_revision",
+    "0109_sick_leave_payroll_review"
+  ],
+  "cases": [
+    "同时发出两份实际锁定请求，只锁定一份并新增一次个税累计。另一份仍为草稿。用例未采集数据库等待链。",
+    "移除或缩短已锁工资时段，或整份病假依据缺失但原工资仍有非零病假差额，重算和锁定均要求先核对。独立登录读回原草稿和保留的工资、税费。",
+    "已锁 240 分钟，另一段来源提供重叠的 300 分钟时只剩 60 分钟。用例采用实际已锁工资与替换的考勤来源，在计算服务核对。无关历史月份资料缺失不阻止本期。"
+  ],
+  "earlier_failures": [
+    {
+      "source_revision": "aae972aa37bd6b79e05e30d51beb82dca247f7be",
+      "job": "verified-sick-pay-aae972aa-api-r1",
+      "passed": 18,
+      "failed": 2,
+      "second_setting_started": false,
+      "runner_exit": 1,
+      "log_sha256": "1ece84dd16c8cff5a4df2ea4c7a88cbfba9fc6aec976437b9830158d1093c389"
+    },
+    {
+      "source_revision": "38c5edb3b83b5a4adf6bb0755d11a4fe8bbe4e51",
+      "job": "verified-sick-pay-38c5edb3-api-r1",
+      "passed": 18,
+      "failed": 2,
+      "second_setting_started": false,
+      "runner_exit": 1,
+      "log_sha256": "4f93a7b3003bc0d27b88fabc73d9e817daaa6d4ce4861d41b564b17f8cd9a6ec"
+    }
+  ],
+  "earlier_failure_reason": "两版的锁定请求都按业务规则拒绝。试算回退后读取员工姓名报错，未返回可见提示；新版本在回退前保存提示所需内容。",
+  "scope_limit": "使用合成演示资料。非零病假差额可辅助发现整份病假资料丢失。全列丢失且原差额为零时，单凭工资金额无法识别。同期完整测试、Safari、发布和真实工资验收另行取证。"
+}
