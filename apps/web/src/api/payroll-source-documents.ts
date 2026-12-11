@@ -31,8 +31,12 @@ export async function registerDocument(file: File, key: string) {
   if (!/\.(csv|xlsx|xls)$/i.test(file.name)) throw documentError('请选择CSV或Excel（xlsx、xls）原工资文件。', 'PAYROLL_DOCUMENT_FILE_INVALID')
   if (!documentId(key)) throw documentError('本次登记编号未准备好，请重新选择文件。', 'PAYROLL_DOCUMENT_FILE_INVALID')
   const form = new FormData(); form.append('file', file); form.append('request_key', key)
-  try { return receipt(await api.upload<DocumentReceipt>(base, form)) }
-  catch (error) { if (error instanceof ApiError) throw error; throw documentError() }
+  try {
+    return receipt(await api.upload<DocumentReceipt>(base, form))
+  } catch (error) {
+    if (error instanceof ApiError && !['INCOMPLETE_RESPONSE', 'PAYROLL_DOCUMENT_RESPONSE_INCOMPLETE'].includes(error.code)) throw error
+    throw documentError('本次登记凭据未完整返回，请点击“重试本次登记”核对结果。')
+  }
 }
 export async function readDocumentRows(id: string, sheet: number, start: number, end: number): Promise<DocumentRows> {
   if (!documentId(id) || ![sheet, start, end].every(Number.isSafeInteger) || sheet < 0 || start < 1 || end < start || end - start >= 500) throw documentError('请填写正确的表格序号和行号，一次最多查看500行。', 'PAYROLL_DOCUMENT_RANGE_INVALID')

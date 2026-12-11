@@ -324,6 +324,8 @@ from tests.test_overtime_transactions import overtime_transactions,observe_wait
 
 @pytest.mark.asyncio
 async def test_cap_independent_transactions_wait_and_do_not_overbook(overtime_transactions,monkeypatch):
+ from app.services import overtime_cap_preview
+ monkeypatch.setattr(overtime_cap_preview,'now',lambda:datetime(2026,12,6,12,tzinfo=ZoneInfo('Asia/Shanghai')))
  import asyncio
  from sqlalchemy import text
  from app.models.system import User

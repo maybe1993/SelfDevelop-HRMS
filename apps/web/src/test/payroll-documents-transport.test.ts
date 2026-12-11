@@ -39,6 +39,7 @@ it('登记响应没有读完整时提示回读本次凭据，不当作确定未�
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 201, json: async () => { throw new SyntaxError('incomplete response') } } as unknown as Response))
   await expect(registerDocument(new File(['合成工资'], '原工资.csv'), ID)).rejects.toMatchObject({
     code: 'PAYROLL_DOCUMENT_RESPONSE_INCOMPLETE', status: 409,
+    message: '本次登记凭据未完整返回，请点击“重试本次登记”核对结果。',
   })
 })
 

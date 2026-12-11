@@ -1,7 +1,7 @@
 import { TrainingLearningCourseResources, TrainingLearningEnrollmentPanel, TrainingLearningPlanPolicyPanel } from '../components/TrainingLearningPanels'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
-import type { CurrentUser } from '../api/client'
+import { ApiError, type CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 /**
  * 培训管理页：课程 → 计划 → 报名 → 题库 → 组卷。
@@ -35,6 +35,13 @@ import {
 type TrainingPlan = TrainingPlanList
 
 const { Text } = Typography
+
+function trainingSaveError(error: unknown, fallback: string) {
+  if (error instanceof ApiError && !['NETWORK_UNAVAILABLE', 'INCOMPLETE_RESPONSE', 'SERVICE_UNAVAILABLE'].includes(error.code)) {
+    return error.message
+  }
+  return fallback
+}
 
 const KINDS = [
   { value: 'single', label: '单选题', hasOptions: true },
@@ -165,7 +172,7 @@ function TrainingContent() {
       courseForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '保存失败')
+      toast.error(trainingSaveError(e, '暂时无法确认课程是否保存。请先核对课程记录，确认未保存后再试。'))
     } finally {
       setBusy(false)
     }
@@ -224,7 +231,7 @@ function TrainingContent() {
       planForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '保存失败')
+      toast.error(trainingSaveError(e, '暂时无法确认培训计划是否保存。请先核对计划记录，确认未保存后再试。'))
     } finally {
       setBusy(false)
     }
@@ -455,7 +462,7 @@ function TrainingContent() {
       questionForm.resetFields()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '保存失败')
+      toast.error(trainingSaveError(e, '暂时无法确认题目是否保存。请先核对题库记录，确认未保存后再试。'))
     } finally {
       setBusy(false)
     }
@@ -534,8 +541,8 @@ function TrainingContent() {
     if (!editingPaper) return
     setBusy(true)
     try {
-      const values = await paperEditForm.validateFields()
-      if (!isCurrentPage()) return
+      const values = await paperEditForm.validateFields().catch(() => null)
+      if (!values || !isCurrentPage()) return
       const ids = (values.question_ids as { value: number }[] | undefined ?? [])
         .map((x) => Number(x.value))
       if (ids.length === 0) {
@@ -552,7 +559,7 @@ function TrainingContent() {
       setEditingPaperQuestions([])
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '保存失败')
+      toast.error(trainingSaveError(e, '暂时无法确认试卷修改是否保存。请先核对试卷内容，确认未保存后再试。'))
     } finally {
       setBusy(false)
     }

@@ -2,7 +2,7 @@ import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, type CurrentUser } from '../api/client'
+import { api, ApiError, type CurrentUser } from '../api/client'
 import { portalApi, type TrainingCatalogItem } from '../api/portal'
 import { trainingApi, type TrainingPlanList } from '../api/training'
 import PortalPage from '../pages/PortalPage'
@@ -60,6 +60,35 @@ it('HR修改计划明确保存审批方式，旧计划仍显示直接报名', as
   fireEvent.click(screen.getByRole('radio', { name: '需要审批' }))
   fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }))
   await waitFor(() => expect(trainingApi.updatePlan).toHaveBeenCalledWith(18, expect.objectContaining({ approval_required: true })))
+})
+
+it('培训计划保存失败时保留表单，重试时显示具体原因', async () => {
+  const reason = '还有待审批的报名，请先处理这些申请，再更改报名方式。'
+  const fallback = '暂时无法确认培训计划是否保存。请先核对计划记录，确认未保存后再试。'
+  const updatePlan = vi.mocked(trainingApi.updatePlan)
+  updatePlan.mockRejectedValueOnce(new ApiError(0, {
+    code: 'NETWORK_UNAVAILABLE', message: '暂时无法确认操作结果。请先刷新并查看记录，确认操作尚未完成后再试。',
+  })).mockRejectedValueOnce(new ApiError(409, {
+    code: 'TRAINING_RESERVATION_CONFLICT', message: reason,
+  }))
+  const row = await management()
+  fireEvent.click(within(row).getByRole('button', { name: '编辑' }))
+  const dialog = await screen.findByRole('dialog', { name: '修改计划：合成计划' })
+  const form = within(dialog)
+  const title = '调整后的培训计划'
+  fireEvent.change(form.getByLabelText('计划标题'), { target: { value: title } })
+  fireEvent.click(form.getByRole('radio', { name: '需要审批' }))
+  fireEvent.click(form.getByRole('button', { name: /^保\s*存$/ }))
+  expect(await screen.findByText(fallback)).toBeVisible()
+  expect(dialog).toBeVisible()
+  expect(form.getByLabelText('计划标题')).toHaveValue(title)
+
+  fireEvent.click(form.getByRole('button', { name: /^保\s*存$/ }))
+  expect(await screen.findByText(reason)).toBeVisible()
+  expect(updatePlan).toHaveBeenCalledTimes(2)
+  expect(updatePlan).toHaveBeenNthCalledWith(2, 18, expect.objectContaining({ title, approval_required: true }))
+  expect(dialog).toBeVisible()
+  expect(form.getByLabelText('计划标题')).toHaveValue(title)
 })
 
 it('HR只读角色可看范围内报名与预留人数，不显示计划编辑操作', async () => {
