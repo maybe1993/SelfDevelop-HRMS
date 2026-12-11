@@ -385,7 +385,8 @@ class CandidateCheck:
             '--cpus', '0.5', '--memory', '128m', '--pids-limit', '64', '--security-opt', 'no-new-privileges',
             '--tmpfs', '/var/cache/nginx:rw,nosuid,size=16m', '--tmpfs', '/var/run:rw,nosuid,size=4m',
             '--tmpfs', '/tmp:rw,nosuid,size=16m', '--entrypoint', 'sh', web, '-ec',
-            "nginx -t; nginx; trap 'nginx -s quit' EXIT; wget -qO /tmp/index.html http://127.0.0.1/; sha256sum /tmp/index.html"],
+            "nginx -t >&2; nginx >&2; trap 'nginx -s quit >&2' EXIT; "
+            "wget -qO /tmp/index.html http://127.0.0.1/; sha256sum /tmp/index.html"],
             output=self.work / 'web-runtime-index.sha256')
         require((self.work / 'web-runtime-index.sha256').read_text().split()[0] == tested_dist['index.html'],
                 '网页运行镜像实际返回的首页与已测试首页不同')

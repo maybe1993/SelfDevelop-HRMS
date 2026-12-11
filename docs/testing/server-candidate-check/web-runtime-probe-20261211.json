@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "HISTORICAL_WEB_RUNTIME_PROBE_POSITIVE_AND_HTTP_503",
+  "runtime_image": "sha256:c65d87357dcb7d525fb006e4b84c5c9263670d03be1c975f950473b7b16e4864",
+  "historical_index_sha256": "cfe8c178ac77fab0c3a0a9157273f57b19d3672040c2104e789d6189bf0744f0",
+  "original": {
+    "server_directory": "/opt/hrms-release-backups/web-runtime-health-drill-20261211-r1",
+    "status": "FAIL",
+    "runner_exit_code": 1,
+    "original_homepage_probe_exit_code": 0,
+    "actual_index_sha256": "cfe8c178ac77fab0c3a0a9157273f57b19d3672040c2104e789d6189bf0744f0",
+    "detail": "实际首页返回正常，原探测的标准输出先写入了访问日志。已有校验会把第一项当成首页摘要，导致校验失败。",
+    "receipt_sha256": "8c4f0279b2cb69cd6981fe5985668211aaa060400de255becc69cd1a6c54376b"
+  },
+  "adjusted": {
+    "server_directory": "/opt/hrms-release-backups/web-runtime-health-drill-20261211-r2",
+    "status": "PASS",
+    "runner_exit_code": 0,
+    "healthy_probe_exit_code": 0,
+    "healthy_index_matches": true,
+    "fault_http_status": 503,
+    "fault_nginx_configuration_valid": true,
+    "fault_probe_exit_code": 1,
+    "source_file_sha256": "42b31e131e6913bd22f9f03525062b4c1884d69b81e995e2d65220e402593e42",
+    "receipt_sha256": "0cec2d046037ed2acd3c3558be7be5b981b146fdd4083cb2fa84676629d917be"
+  },
+  "temporary_resources_cleaned": true,
+  "formal_containers_unchanged": true,
+  "integrated_release_gate_tested": false,
+  "automatic_activation": false
+}

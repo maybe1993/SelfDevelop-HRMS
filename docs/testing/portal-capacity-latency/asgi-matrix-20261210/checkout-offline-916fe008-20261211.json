@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "OFFLINE_HOOK_INSTALLATION_NO_DATABASE_NO_LOAD",
+  "server_directory": "/opt/hrms-release-backups/uat02-db-checkout-split-916fe008-r1",
+  "candidate_revision": "916fe00870eb5364910be0135d824e40b2e4bf95",
+  "candidate_api_image": "sha256:bf291662a73e671e7c1fc1cd66dd11ba98ccf75fea03e2be217cfe3a0287dbd8",
+  "source_manifest_sha256": "4d9cdfbceec65813c675b6c04a5a76a774aa9d18f4ba34a414a76db190a0f36e",
+  "probe_sha256": "3f8b392c160e80657051588553d2128255730a70f617807447071b79ea40a1f5",
+  "r1": {
+    "status": "FAIL",
+    "stage": "SETTINGS_VALIDATION",
+    "detail": "三项测试占位配置遗漏，尚未构建连接池。",
+    "record_sha256": "992d56905c7abf3503627da5947523c9c161736fc303203a0675a9a59d87b6b3"
+  },
+  "r2": {
+    "status": "PASS",
+    "control_exit_code": 0,
+    "candidate_exit_code": 0,
+    "health_check_connection_creation_and_connection_acquisition_hooks_installed": true,
+    "no_database_connections": true,
+    "temporary_containers_cleaned": true,
+    "record_sha256": "2d0b88b80c32999d24d8003ac2c9da64ba1935cf46e74188ddd08c753017e90f"
+  },
+  "calibration_executed": false,
+  "performance_acceptance": false
+}
