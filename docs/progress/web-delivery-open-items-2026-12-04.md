@@ -25,6 +25,12 @@
 - 前版整套测试第一组通过 4,584 项。原容器达到内存上限后频繁换内存，调整后原运行进入第二组。新版整套仍在服务器排队。 [服务器进展](../testing/server-candidate-check/older-full-916fe008-resource-adjustment-20261211.json)
 - 0105 的 Safari 合成脚本已在服务器核验，尚未启动测试站。主分支和交付开发分支的可追溯历史未发现指定凭据特征。 [Safari 准备](../testing/server-candidate-check/safari-0105-staged-68930b38.json) · [Git 核对范围](../testing/server-candidate-check/git-credential-pattern-history-20261211.json)
 
+## 网页提示与新确认的工资规则
+
+- 网页提示修正通过服务器 13 份用例共 85 项。申请、入职、合同、参保和工资锁定结果不明确时，页面指向原业务记录；明确拒绝继续显示具体原因。新版整套替换尚未启动的排队候选，前版整套原进程继续。 [网页及排队回执](../testing/plain-language/desktop-u6-web-a7a69108.json) · [Safari 准备](../testing/server-candidate-check/safari-0105-staged-a7a69108.json) · [并发准备](../testing/portal-capacity-latency/baseline-a7a69108-staged.json)
+- 薪资专员按病假当天参保地取规则。工龄和基数由薪资专员核定，HR 可按单次连续、自然年累计或不按时长分档。按净排班内的病假占比折算，原方案已经计入时只处理差额。已锁工资按人重开，只处理下月尚未开始试算的员工；保留原付款和工资条，新金额由薪资专员核对。两项已进入独立工作区开发。 [病假工资方案](../design/sick-leave-pay-2026-12-11.md) · [按人重开方案](../design/payroll-reopen-by-employee-2026-12-11.md)
+- 同版工资锁定、税务累计和调整单补验在服务器两种设置各通过 12 项，其中实测了重复锁定只累计一次。已锁成功后再重开仍在实现。 [工资补验](../testing/payroll-demo-reconciliation/payroll-golden-tax-lock-2032d8e1.json)
+
 ## 交付基线与优先事项
 
 - **已发布与待发布。** 正式入口的最新归档是 `28148672` / `0091`，8080 沿用原业务库，18091 已停。发布回执中的 Safari 只读操作是管理员查看花名册、员工查看本人申请。`28148672` 后台完整首组 4,245 项通过、9 项失败。`bc72e759` 首组 4,261 项通过、12 项失败，后者的 12 项在 `eef31ca3` 两设置专项通过。`35fb7e9d` 的完整检查有启动记录，冻结点未见同版最终回执。`0091→0100` 的恢复升级是在副本上完成，原 159 张业务表、670 条记录逐字段一致。待交付版在发布前仍须核对同一冻结版本的完整结果、Safari 操作、升级和发布后读回。 [正式切换记录](../testing/single-site-cleanup/README.md) · [完整检查记录](project-todo.md#12-月-4-日服务器检查和计件定价) · [升级回执](../testing/server-candidate-check/0091-to-0100/migration-verification.json)

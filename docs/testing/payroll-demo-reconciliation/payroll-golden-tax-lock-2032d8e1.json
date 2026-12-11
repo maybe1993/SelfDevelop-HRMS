@@ -1,0 +1,45 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_GOLDEN_TAX_LOCK_AND_ADJUSTMENT_CONTROLS",
+  "source_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "server_job": "current-payroll-golden-2032d8e1-r1",
+  "source_manifest_sha256": "a41d00c08311c31ed7f1da9bdbd0578a66e21758f2258c1c9698d3f0d24e27bd",
+  "api_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
+  "runner_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 12,
+    "production": 12
+  },
+  "expected_nodes": [
+    "test_payroll_transactions.py::test_same_task_parallel_lock_accumulates_once",
+    "test_payroll_transactions.py::test_failure_after_tax_write_rolls_back_entire_lock_then_retry",
+    "test_payroll_adjustment_form.py::test_two_adjustments_based_on_same_read_apply_once",
+    "test_payroll_tax_pipeline.py::test_actual_payroll_calculation_uses_tax_engine_without_writing_ledger",
+    "test_payroll_tax_pipeline.py::test_new_tax_input_refuses_old_draft_then_retrial_keeps_history",
+    "test_insurance_payroll_months.py::test_missing_other_component_never_counts_as_stopped",
+    "test_payroll_tax.py::TestCumulativeMethod::test_two_months_accumulate",
+    "test_payroll_basis.py::TestAbsentDeduction::test_two_day_absence_deducts_two_days",
+    "test_payroll_inputs.py::TestBuildFields::test_different_annual_different_pay"
+  ],
+  "environment_receipt_sha256": "e4064c7b282151b23aa82c9a1b30907f04142ad93a4ddb9d6270fa4bde3451aa",
+  "verification_sha256": "235c747c934cc354dc3954adcd92822e6e4958d6e1b2244a1e887a30a31d8df7",
+  "test_log_sha256": "f1a31c73be82616889fcf734b5e768c71051636a57195db4dbed66befac10de8",
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "formal_container_metadata_unchanged": true,
+  "same_api_source_as_web_copy_candidate": "a7a6910896a3c0faf1bc4898411dcfe1e3f12be4",
+  "scope_limit": "只覆盖所列用例与锁定提交前失败的回滚。未验证重开已经锁定的工资，也未验证真实公司工资、所有工资验收标准或整套发布。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "pay_g17_same_task_duplicate_lock_accumulates_tax_once": true,
+    "pay_g18_precommit_failure_and_retry_cases": 4,
+    "pay_g18_already_locked_payroll_reopen_tested": false,
+    "pay_g19_net_pay_adjustment_original_amount_and_tax_preserved_after_addition": true,
+    "paid_payslip_shows_both_adjustments": true,
+    "pay_g15_missing_one_insurance_component_blocks_lock": true,
+    "pay_g14_two_month_cumulative_formula_tested": true,
+    "pay_g14_two_actual_payroll_months_locked_by_this_test": false,
+    "pay_g21_different_annual_salary_values_produce_distinct_salary_fields": true,
+    "pay_g21_exact_year_end_settlement_tested": false
+  }
+}

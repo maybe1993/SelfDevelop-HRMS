@@ -1,0 +1,22 @@
+{
+  "status": "STAGED_NOT_RUN",
+  "scope": "SAME_VERSION_NORMAL_CONFIGURATION_REQUEST_LIST_CAPACITY",
+  "revision": "a7a6910896a3c0faf1bc4898411dcfe1e3f12be4",
+  "source_manifest_sha256": "12796807431fbebd9d0f44b6e59da85303c9947f6a90559e9ac7b922c860246d",
+  "requires_runtime_images_from": "combined-a7a69108-r1",
+  "package_sha256": "a2d05b8b42d757f1060ebbaefb34dd47857299b0c30f3184e06df357eb1849e2",
+  "script_manifest_sha256": "cf628b94666ac1e32298e98824f5ed17743fe81185bc6855a55f72435159e411",
+  "runner_sha256": "b6d358d2678f68bc0f5fa2d206d8b1aed1e1925da4d4a66e51e6c68ba8e2fd09",
+  "package_and_scripts_verified_on_server": true,
+  "database_redis_nginx_dependencies_present_verified": true,
+  "candidate_full_api_test_memory": "2g",
+  "performance_test_api_limit_mb": 768,
+  "planned_concurrency": [
+    20,
+    200
+  ],
+  "planned_reads_each_mode": 800,
+  "p95_target_ms_exclusive": 500,
+  "full_suite_and_idle_window_required": true,
+  "http_p95_ms": null
+}

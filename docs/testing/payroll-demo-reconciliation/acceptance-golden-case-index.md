@@ -3,8 +3,8 @@
 ## 优先补验的三个案例
 
 1. **PAY-G03 月薪迟到 3 次。** 同一固定月薪员工一月三次迟到，分别取低于、等于和超过已确认的阈值。三次迟到的合成试算已补，个人宽限变化后原扣减分钟和试算金额保持。公司实际扣减公式及锁定回读待用公司样本核对。
-2. **PAY-G10 病假。** 由公司提供参保地 A、工龄 3 年适用的支付规则及相邻工龄档。提交并批准病假，核对采用的政策版本、计薪基数、支付比例与锁定金额。比例以公司确认规则为准。
-3. **PAY-G18 重开及反冲。** 先请业务负责人核实原设计的已锁工资重开仍适用的条件。若保留该流程，按已确认的角色和状态，锁定含个税的工资，重开后读回反冲的收入、扣除、已缴税和计件结算状态，再试算并锁定，确认只累计一次。
+2. **PAY-G10 病假。** 已确认按发生当天的参保地取规则，由薪资专员核定工龄和病假工资基数。按 HR 维护的生效规则核对已批准病假及工资结果，资料不齐时提示补齐再锁定。实际比例由公司维护。
+3. **PAY-G18 重开及反冲。** 只重开下月工资尚未开始试算的员工。以一批中部分员工符合条件的案例核对原记录、个税和计件，重算后由薪资专员另行核对付款，保留原工资条和原付款记录。
 
 原预期来自[工资引擎 §10](../../design/payroll-engine.md#10-黄金用例回归测试基线)。`2032d8e1` 的两个服务器设置各 105 项，主回执只列 8 份测试文件。表内“有，部分”表示所链文件纳入该专项，实际断言只覆盖原案例的一部分。“无”表示该专项未列出对应文件，或未找到对应的可执行断言。旧证据按各自版本记录，原 AC-04 仍待逐项验收。[本版专项及独立回读回执](../server-candidate-check/payroll-day-count-api-2032d8e1.json)
 
@@ -29,11 +29,20 @@
 | PAY-G15 无社保规则，报错阻断，金额不静默按 0。 | `test_missing_other_component_never_counts_as_stopped` 断言只登记一项停缴且另一项缺依据时被拒，工资原记录保留。为另一项明确登记停缴后才可按零锁定。[断言](../../../apps/api/tests/test_insurance_payroll_months.py#L162-L179) | 无。 | [f681df6 专项](../insurance-monthly-payroll/wages-server-2.json)列该文件。两项均缺规则及原案阻断的同版证据待补。 |
 | PAY-G16 幂等重算。相同幂等键不产生第二张工资单。 | `test_shifted_windows_keep_two_pay_months_and_settle_departure_once` 两期分别重复试算，按原任务读取的金额、时段和依据一致，锁定后旧期仍保持。[断言](../../../apps/api/tests/test_payroll_attendance_period_flow.py#L157-L199) | 有，部分。 | 现有断言回读原任务。待在同键顺序和并发重试中逐次核对返回任务和明细 ID，并查库确认行数为一。 |
 | PAY-G17 重复锁定，台账不二次累加。 | `test_same_task_parallel_lock_accumulates_once` 断言一笔并发请求重复，累计收入、扣除和税只记一次。专项内的 `test_real_specialist_uses_daily_dst_fraction_without_changing_old_locked_payroll` 对照重复锁定前后快照一致。[并发台账](../../../apps/api/tests/test_payroll_transactions.py#L141-L153) · [本版锁定回读](../../../apps/api/tests/test_payroll_dst_real_role.py#L208-L212) | 有，部分。重复锁定与快照覆盖，专门的并发台账文件未列。 | [684ce64 并发回执](../settings-reference-scope/r5/payroll-concurrency-verification.json)有各设置 7 项及只累计一次的证据。本版并发与台账版本对照待补。 |
-| PAY-G18 重开后重算，台账已反冲，税额正确。 | `test_failure_after_tax_write_rolls_back_entire_lock_then_retry` 断言锁定途中失败会撤销税写入，重试后按预期累加。[事务断言](../../../apps/api/tests/test_payroll_transactions.py#L190-L212) | 无。 | [684ce64](../settings-reference-scope/r5/payroll-concurrency-verification.json)覆盖锁定事务失败和重试。当前试算入口拒绝覆盖已锁任务，并引导使用调整单。已成功锁定后重开、反冲台账及重新锁定尚无等值证据，应按优先补验项明确业务范围。[当前试算保护](../../../apps/api/app/api/payroll.py#L847-L852) |
+| PAY-G18 重开后重算，台账已反冲，税额正确。 | `test_failure_after_tax_write_rolls_back_entire_lock_then_retry` 断言锁定途中失败会撤销税写入，重试后按预期累加。[事务断言](../../../apps/api/tests/test_payroll_transactions.py#L190-L212) | 无。 | [684ce64](../settings-reference-scope/r5/payroll-concurrency-verification.json)覆盖锁定事务失败和重试。当前试算入口拒绝覆盖已锁任务，并引导使用调整单。已成功锁定后重开、冲回台账及重新锁定仍待实现和测试，按下文新确认范围验收。[当前试算保护](../../../apps/api/app/api/payroll.py#L847-L852) |
 | PAY-G19 锁定后补发生成调整单，原单不被覆盖，税务影响正确。 | `test_two_adjustments_based_on_same_read_apply_once` 断言补发只追加一次、原金额和台账保持。`test_adjustments_are_separate_original_records_and_do_not_reduce_gross_annual_sources` 核对调整保留为独立来源。[调整与税台账](../../../apps/api/tests/test_payroll_adjustment_form.py#L12-L33) · [本版原件回读](../../../apps/api/tests/test_annual_opening_native_sources.py#L97-L115) | 有，部分。名单内覆盖独立来源及原记录，补发并发文件未列。 | [bf68d1ab 演示专项](server-bf68d1ab.json)的两笔仅调整实发，旧税保持。原设计要求涉及计税变化的补发如何记入税台账，仍须按公司规则另验。 |
 | PAY-G20 规则版本变更后重算历史，使用历史规则快照，结果可解释。 | `test_original_formula_is_read_without_current_scheme_items_or_profile_inference` 修改当前公式后读取的原工资来源保持。`test_specialist_adopts_multiplier_only_on_its_effective_day_and_keeps_locked_amount` 核对版本、生效日和旧锁定额。[历史读取](../../../apps/api/tests/test_annual_opening_native_sources.py#L225-L236) · [生效日与锁定](../../../apps/api/tests/test_payroll_overtime_compensation.py#L150-L184) | 有，部分。已覆盖历史读回和锁定保护。 | 待用一份经确认允许重算的历史样本，主动更换规则后执行历史试算，对照采用的旧规则版本、金额和解释。 |
 | PAY-G21 A 年薪 24 万、B 年薪 36 万，同方案下月发金额分别正确。 | `TestBuildFields::test_annual_converted_to_monthly` 断言 24 万对应月薪 20,000。`TestBuildFields::test_different_annual_different_pay` 用 24 万和 36 万断言两者结果不同。[断言](../../../apps/api/tests/test_payroll_inputs.py#L131-L154) | 无。 | 需在同一方案中核对两人的精确月发金额、各自发放比例及锁定结果。 |
 | PAY-G22 折算月工作日可配置。改为 22 天后，全系统日薪/时薪重算结果随之变化且历史快照不变。 | `test_pay_definition_uses_employee_attendance_window` 核对四种来源、十天工资与生效范围，日历变化拒绝过期试算锁定。`test_shifted_windows_keep_two_pay_months_and_settle_departure_once` 核对固定尾款 3,200 元、加班随方案变化以及旧期锁定金额保持。[四种方式](../../../apps/api/tests/test_payroll_day_count_methods.py#L25-L31) · [失效与读回](../../../apps/api/tests/test_payroll_day_count_methods.py#L92-L125) · [尾款与旧期](../../../apps/api/tests/test_payroll_attendance_period_flow.py#L157-L199) | 有，按现行规则覆盖所列样本。原全局 22 天断言未见回执。 | 实际按下节现行口径验收。待同版补齐四种方式对日薪、时薪、加班和首末月缺勤的逐项对照，并核对另一方案和已锁工资。 |
+
+## 同版工资锁定和个税补验
+
+服务器两种设置各通过 12 项，Astra 已逐项核对范围。G17 的并发重复锁定只累计一次，随后重试仍保留原锁定记录。G19 的补发竞争只写入一次，原金额与个税保持，另行冲回后员工可在工资条核到两条调整。G15 缺一项社保或公积金依据时拒绝锁定；两月个税累计、两天缺勤折算及不同年薪结果各有计算断言。G18 另外核对了锁定提交前失败的四种情况及重试。已成功锁定后重开及冲回仍待实现和验证。 [服务器补验](payroll-golden-tax-lock-2032d8e1.json)
+
+## 新确认的两项工资规则
+
+- **PAY-G10 病假工资。** 审批通过后已有原假别、实际时段和审批编号，排班规则也能算出应采用的净请假时间。当前工资只汇总各类请假时间，尚缺病假基数、工龄及地区比例的可配置依据。已确认按员工发生病假当天的参保地匹配规则，由薪资专员核定工龄和基数。支付比例须由 HR 按地区、工龄和生效日期维护，实际比例和有效范围由公司办理时提供。 [原请假记录](../../../apps/api/app/services/approval_completion.py) · [工资采用的考勤资料](../../../apps/api/app/services/payroll_inputs.py) · [待确认事项](../../requirements/open-questions.md)
+- **PAY-G18 已锁工资更正。** 当前已有按调整单更正并保留原工资和个税的做法。已确认保留重开例外，只能重开下月工资尚未开始试算的员工。原工资条和付款记录继续保留，重算后由薪资专员另行核对付款。此前锁定失败后的事务回滚记录继续保留。 [后续业务决定](../../design/attendance-payroll-decisions-2026-11-28.md) · [当前试算保护](../../../apps/api/app/api/payroll.py#L847-L852)
 
 ## PAY-G22 的现行验收口径
 

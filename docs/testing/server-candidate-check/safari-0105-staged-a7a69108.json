@@ -1,0 +1,19 @@
+{
+  "status": "STAGED_NOT_STARTED",
+  "scope": "SYNTHETIC_SAFARI_DESKTOP_WORKFLOW_PACKAGE",
+  "server_directory": "safari-a7a69108-r1",
+  "api_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "web_revision": "a7a6910896a3c0faf1bc4898411dcfe1e3f12be4",
+  "web_source_manifest_sha256": "12796807431fbebd9d0f44b6e59da85303c9947f6a90559e9ac7b922c860246d",
+  "web_runtime_image": "sha256:e1aba65d00b26147191341eed5590b1ce389db1ea5ed32069eeff201ee2fe48a",
+  "web_builder_image": "sha256:e7f2b43c2e5a7bce9129c06fd1bcc03c19c99db0200ee77e8eb161127a7b270d",
+  "web_tests_receipt_sha256": "1f6ce00616f30be9bc3c6210ae3c527f50c06b7d9f0f100b33ddc5df52f1d4b5",
+  "web_audit_sha256": "d7f490bfcb02dea156534b992e69c36a7e7951007221ae70c18fe1ece7435a1d",
+  "package_sha256": "95c8c79114eec215457d3b3952f0430b38ff0c777113b28a71041e5cc5d66d0a",
+  "script_manifest_sha256": "a839c0740b4f742811a636d20f41e28fcf03d42759efee1773c81be88606df5d",
+  "source_difference_record_sha256": "2967b6d645a6bc8b7e48022bed3140aa7edd270188a099cc04b56b1d6e72aa4a",
+  "package_verified_on_server": true,
+  "test_users_generated": false,
+  "preview_port_opened": false,
+  "safari_business_operations_completed": false
+}
