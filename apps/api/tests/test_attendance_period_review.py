@@ -10,6 +10,7 @@ from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.attendance_period_review import (
     AttendancePeriodDecision, AttendancePeriodResponse, AttendancePeriodReview, AttendancePeriodRevision,
 )
+from app.models.system import Employee
 from app.services import attendance_period_review as service
 from app.services.employment_cutoffs import shanghai_today
 from tests.rbac_client import patch_role, patch_user
@@ -283,3 +284,89 @@ async def test_company_attendance_manager_publishes_and_locks_with_department_hi
         assert (other_after, due_after) == (other_before, due_before)
     finally:
         await cleanup_period_reviews(s, s.cd_people, shift_ids)
+
+
+@pytest.mark.asyncio
+async def test_department_manager_publishes_and_corrects_with_read_only_history(contract_directory_reads):
+    s = contract_directory_reads
+    employee = s.cd_people[0]
+    today = shanghai_today()
+    work_date = str(today - timedelta(days=3))
+    write_permissions = ['attendance:read', 'attendance:write']
+    shift_ids = []
+
+    async def department_login(permissions):
+        ok(await patch_user(s.a, s.uid, {'employee_id': colleague.id}))
+        client = await role_login(s, permissions, {})
+        me = ok(await client.get('/api/v1/auth/me'))
+        assert me['user_id'] == s.uid and me['employee_id'] == colleague.id != employee
+        assert set(me['permissions']) == set(permissions)
+        assert not me['data_scope_unrestricted']
+        return client
+
+    async def assign_shift(minutes):
+        shift_id = ok(await s.a.post('/api/v1/attendance/shifts', json={
+            'code': uuid4().hex[:12], 'name': f'周期部门角色演示{minutes}分钟班',
+            'start_minute': 480, 'end_minute': 480 + minutes, 'punch_required': False,
+        }), 201)['id']
+        shift_ids.append(shift_id)
+        ok(await s.a.post('/api/v1/attendance/schedule/assign', json={'items': [
+            {'employee_id': employee, 'work_date': work_date, 'shift_id': shift_id},
+        ]}))
+        ok(await s.a.post('/api/v1/attendance/calculate', json={
+            'employee_ids': [employee], 'start_date': work_date, 'end_date': work_date,
+        }))
+
+    async def publish(client, reason, expected_revision_id=None):
+        return ok(await client.post(f'{MANAGE}/publish', json={
+            'employee_id': employee, 'start_date': work_date, 'end_date': work_date,
+            'deadline': str(today + timedelta(days=1)), 'reason': reason,
+            'request_id': str(uuid4()), 'expected_revision_id': expected_revision_id,
+        }))
+
+    async with s.factory.begin() as db:
+        colleague = Employee(employee_no=f'{s.cd_prefix}-ATT', name='同部门考勤合成员工',
+                             department_id=s.cd_departments[0], status='active')
+        db.add(colleague)
+        await db.flush()
+        s.cd_people.append(colleague.id)
+
+    try:
+        ok(await patch_role(s.a, s.rid, {'data_scope_type': 'dept'}))
+        await assign_shift(480)
+        manager = await department_login(write_permissions)
+        original = await publish(manager, '发布同部门员工考勤摘要')
+        assert original['employee_id'] == employee and original['published_by'] == s.uid
+        assert original['previous_revision_id'] is None and original['state'] == 'waiting'
+        assert original['summary']['actual_minutes'] == 480
+
+        ok(await patch_user(s.a, s.uid, {'employee_id': employee}))
+        worker = await role_login(s, ['portal:access'], {})
+        comment = '请核对四小时班次'
+        feedback = ok(await worker.post(f'{OWN}/{original["id"]}/respond', json={
+            'revision_id': original['revision_id'], 'action': 'feedback', 'comment': comment,
+        }))
+        assert feedback['state'] == 'feedback'
+        assert feedback['response']['comment'] == comment
+
+        await assign_shift(240)
+        manager = await department_login(write_permissions)
+        corrected = await publish(manager, '按员工反馈更正同部门班次', original['revision_id'])
+        assert corrected['id'] == original['id']
+        assert corrected['previous_revision_id'] == original['revision_id']
+        assert corrected['summary']['actual_minutes'] == 240
+
+        reader = await department_login(['attendance:read'])
+        current, superseded = ok(await reader.get(f'{MANAGE}/{original["id"]}/history'))
+        assert [row['employee_id'] for row in (current, superseded)] == [employee, employee]
+        assert [row['published_by'] for row in (current, superseded)] == [s.uid, s.uid]
+        assert current['revision_id'] == corrected['revision_id'] != original['revision_id']
+        assert current['previous_revision_id'] == superseded['revision_id'] == original['revision_id']
+        assert current['state'] == 'waiting' and current['response'] is None
+        assert [row['summary']['actual_minutes'] for row in (current, superseded)] == [240, 480]
+        assert [row['superseded'] for row in (current, superseded)] == [False, True]
+        assert superseded['response'] == feedback['response']
+        assert current['decision'] is None and superseded['decision'] is None
+        assert all(employee not in row['employee_ids'] for row in ok(await s.a.get(LOCKS)))
+    finally:
+        await cleanup_period_reviews(s, [employee], shift_ids)

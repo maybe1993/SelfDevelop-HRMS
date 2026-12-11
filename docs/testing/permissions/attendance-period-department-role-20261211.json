@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "scope": "ATTENDANCE_PERIOD_DEPARTMENT_ROLE_TARGETED",
+  "server_directory": "/opt/hrms-release-backups/attendance-period-role-20261211-r1",
+  "api_revision": "fba37dfeb00b1640d82173c4b51fd5bcc9df3b2e",
+  "api_image": "sha256:b2feb73880fd0be208d6613c99c69abf376686f803ba9f5a29a1d1b23d376d48",
+  "test_file": "apps/api/tests/test_attendance_period_review.py",
+  "test_file_sha256": "5a11db4b579de3bff0cf5d89e89ccb4c24cf8c744a79dd61643aae3e096ec4e9",
+  "new_case": "test_department_manager_publishes_and_corrects_with_read_only_history",
+  "checked": [
+    "普通部门考勤管理员为同部门另一人发布 480 分钟的考勤摘要",
+    "员工反馈后，部门考勤管理员发布 240 分钟的更正版",
+    "部门只读账号登录读回原反馈、新旧两版及版本关系，更正版待员工确认",
+    "新旧两版均未生成锁定记录"
+  ],
+  "development": {"exit_code": 0, "tests_passed": 3, "log_sha256": "52c523b4b9c349a7e42e03bf7b8dbdcd4bad72780a1f5e1ed17b9847a47853b6"},
+  "production": {"exit_code": 0, "tests_passed": 3, "log_sha256": "ea4dc6691990c44baaa09d5ffc662004b9c7b04e7b508260dc9efc4ccb2785e2"},
+  "temporary_resources_cleaned": true,
+  "safari_exercised": false,
+  "release_ready": false
+}
