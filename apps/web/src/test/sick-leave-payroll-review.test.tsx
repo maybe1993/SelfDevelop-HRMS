@@ -1,13 +1,11 @@
 import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, type CurrentUser } from '../api/client'
 import type { SickLeaveDraft } from '../api/sick-leave-pay'
 import { RoleAccessProvider } from '../components/RoleAccess'
 import TaskSalaryReview from '../components/TaskSalaryReview'
-
-configure({ asyncUtilTimeout: 90000 })
 
 const detailId = 21
 const path = `/v1/payroll/details/${detailId}/sick-leave-review`
@@ -52,7 +50,15 @@ function view(user = person, status = 'calculated') {
 async function openReview() {
   fireEvent.click(screen.getByRole('button', { name: '核对工资明细' }))
   fireEvent.click(await screen.findByRole('button', { name: '核对病假工资' }))
-  return within(await screen.findByRole('dialog', { name: '合成测试员工的病假工资' }))
+  return reviewDialog()
+}
+
+async function reviewDialog() {
+  // The test build gives both Ant Design dialogs the same generated title ID.
+  const title = await screen.findByText('合成测试员工的病假工资', { selector: '.ant-modal-title' })
+  const dialog = title.closest<HTMLElement>('[role="dialog"]')
+  if (!dialog) throw new Error('没有找到这个病假工资窗口。')
+  return within(dialog)
 }
 
 it('逐日保留考勤引用，明确填写零，并在正数时要求选择原收入项目', async () => {
@@ -117,7 +123,7 @@ it.each([
   render(view(user, taskStatus))
   fireEvent.click(screen.getByRole('button', { name: '核对工资明细' }))
   fireEvent.click(await screen.findByRole('button', { name: '查看病假工资' }))
-  const ui = within(await screen.findByRole('dialog', { name: '合成测试员工的病假工资' }))
+  const ui = await reviewDialog()
   expect(ui.queryByRole('button', { name: '保存病假核对' })).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
 })
@@ -139,7 +145,7 @@ it('锁定后可回看实际采用的核对说明，无法重新保存', async (
   render(view(person, 'locked'))
   fireEvent.click(screen.getByRole('button', { name: '核对工资明细' }))
   fireEvent.click(await screen.findByRole('button', { name: '查看病假工资' }))
-  const ui = within(await screen.findByRole('dialog', { name: '合成测试员工的病假工资' }))
+  const ui = await reviewDialog()
   expect(ui.getByText(/原基本工资已计入部分病假工资/)).toBeInTheDocument()
   expect(ui.queryByRole('button', { name: '保存病假核对' })).not.toBeInTheDocument()
 })
