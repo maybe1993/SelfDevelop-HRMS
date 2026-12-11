@@ -1,0 +1,82 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_TRIAL_REVIEW_FINAL_LOCK_AND_DESKTOP_WEB",
+  "backend": {
+    "source_revision": "a262af1e702d6cf178ed9095395716fdc6c8de52",
+    "server_job": "verified-sick-pay-a262af1e-api-r1",
+    "source_manifest_sha256": "36bb8bb7220240e8536b8111736581749ec2b2e67ffdf5e5d7d1a93cc7f4872c",
+    "source_files": 1176,
+    "api_image": "sha256:208ddc6ba2cf413a35bc48e34b6294f169ad3b203901841119d2c35b91e67a01",
+    "tests_passed_by_setting": {
+      "development": 16,
+      "production": 16
+    },
+    "verification_sha256": "5b5c19a6da77d6f7f1e67eee6e24410f00cd9509fe99dd12c7297873096e95cf",
+    "audit_sha256": "bf27a101ed05dd14a9f58837cb140f1bb6c63308cc718375bd427f40ff2d658b",
+    "log_sha256": "ab6e2030fe086e12fa14f515b9320ce7d962e941e7bc1b3005470e8237f66884",
+    "runner_exit": 0,
+    "targeted_exit": 0,
+    "source_unchanged": true,
+    "test_resources_cleaned": true,
+    "empty_database_migration": [
+      "0108_payroll_reopen_revision",
+      "0109_sick_leave_payroll_review",
+      "0108_payroll_reopen_revision",
+      "0109_sick_leave_payroll_review"
+    ]
+  },
+  "web": {
+    "source_revision": "8c4a890d5004625574c43267904e8843e14ef355",
+    "server_job": "verified-sick-pay-8c4a890d-web-r1",
+    "source_manifest_sha256": "65a0fa5bd6047b1a4429648d0424689ce1d69ab3ea86c5e00f67237d79bc10f8",
+    "runtime_image": "sha256:00da789b9c719cf1c5c9f9bf1cf0498777bb5858a1311de0cd7d26119c4fc796",
+    "tests_passed": 8,
+    "build_exit": 0,
+    "runner_exit": 0,
+    "targeted_exit": 0,
+    "verification_sha256": "eebfaf0e59a2f76476f1c2a04885004b1fb265e2fd88cc32bc4f1eac16d845c5",
+    "audit_sha256": "f952ce50e7867fd58c50845b35107cb0281a70ae374ba55580a16b827efb1234",
+    "log_sha256": "e48b0b235ff2ea4fa3379cff14dcf14b9829c5d94db805b0596af47c5301684a",
+    "five_artifacts_equal": true,
+    "source_unchanged": true
+  },
+  "revisions_differ_only_in": [
+    "apps/web/src/components/SickLeavePayrollReview.tsx",
+    "apps/web/src/test/sick-leave-payroll-review.test.tsx"
+  ],
+  "earlier_web_results": [
+    {
+      "source_revision": "e2e877f1b2cee597909ddde343cc12e0bcc6ec4f",
+      "passed": 30,
+      "failed": 6,
+      "reason": "测试环境给嵌套窗口生成相同的标题编号。"
+    },
+    {
+      "source_revision": "d1fd5ae5fe1c80750fa9d76a7d67a5b8f8c11ffc",
+      "passed": 30,
+      "failed": 7,
+      "reason": "增加已锁只读回查后，同一窗口定位问题仍在。"
+    },
+    {
+      "source_revision": "a538cfbca39afd363a410ff4d3e9b085a985719c",
+      "passed": 7,
+      "failed": 1,
+      "reason": "定位窗口已修，仍缺按具体日期显示的必选收入项目提示。"
+    }
+  ],
+  "earlier_compatibility": {
+    "source_revision": "d1fd5ae5fe1c80750fa9d76a7d67a5b8f8c11ffc",
+    "tests_passed_by_setting": {
+      "development": 47,
+      "production": 47
+    },
+    "verification_sha256": "f526c9f854b28cec06ce4abc25f2580ecc626f308b02a0a3c170ad12e9039aa9",
+    "scope": "在较早版本检查年度工资、旷工计算、工资折算，成绩独立记录。"
+  },
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "verified": "半天应付 25 元，已计入 10 元只补 15 元，已计入 30 元只扣 5 元。拒绝后由独立账号回读，待核对草稿和已锁工资及个税均符合预期。第二份已试算的工资必须重新排除同一段已付病假。",
+    "follow_up": "旧锁定依据缺失、部分时段重叠、两个请求同时锁定仍须用更新后的版本复核。"
+  },
+  "scope_limit": "使用合成演示资料。未做此版整套测试、真实 Safari 实操、正式发布或公司实际工资验收。"
+}

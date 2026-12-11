@@ -1,0 +1,34 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_TAX_READINESS_AND_REVISION",
+  "case_id": "PAY-G18",
+  "source_revision": "dd82b4b54c70d2ad06ba4d070e76fee8bd1497f0",
+  "server_job": "verified-sick-pay-dd82b4b5-api-r1",
+  "source_manifest_sha256": "57fd63432a9432b0442091e0187f1c9d3f1eacd7ea18f4a59f3bfec0c0c2308b",
+  "api_image": "sha256:b29299b204a9a7e981b972c3c78a56057d35b01c3fb76a424b04a2b5ec0671c0",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 14,
+    "production": 14
+  },
+  "tests_per_setting": {
+    "test_payroll_reopen_tax.py": 11,
+    "test_payroll_reopen_revision.py": 3
+  },
+  "verification_sha256": "08842f80d6e0d7a650e4487ffd63f71605e9adf1c4421db2c51193cf6adb42cc",
+  "audit_sha256": "35fb0d133a32e5812edc519b4ac6d723ec9e180aeae41fa78a92ef8d9772fca8",
+  "test_log_sha256": "54b18faa408eade423294f9f217e25072c0d0fed17f926300ca0005e62572627",
+  "readiness_outcomes": {
+    "direct": "本税年最后一期已锁工资的封存记录和当前累计一致时，可报告具备直接重建的条件。",
+    "replay_required": "本税年已有后续月份锁定的工资时，保留当前台账，按月核对和重放后续月份。",
+    "manual_review": "原工资或累计依据不全、不一致，或无法厘清同月多个锁定批次时，请薪资专员人工核对。"
+  },
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "employee_lock_wait_confirmed_by_independent_connection": true,
+    "employee_lock_wait_sqlstate": "55P03",
+    "original_payroll_and_tax_ledger_unchanged": true
+  },
+  "scope_limit": "本版覆盖原工资个税的只读预核对及按人修订登记。实际重开、写入个税冲回、按月重算、重新锁定、计件处理和发放核对仍需验证。"
+}
