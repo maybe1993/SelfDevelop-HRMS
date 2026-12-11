@@ -72,7 +72,8 @@
       "scope_and_salary_visibility_reviewed": true,
       "percentage_and_latest_version_reviewed": true,
       "conflict_preserves_draft_and_blocks_resubmission": true,
-      "known_gap": "本次发现部分成功回执可能误报已保存，另有新版修复及专门复验，原 49 项保留。"
+      "known_gap": "本次发现部分成功回执可能误报已保存，另有新版修复及专门复验，原 49 项保留。",
+      "later_fix_evidence": "payroll-sick-save-confirmation-bafefa58.json"
     }
   }
 }

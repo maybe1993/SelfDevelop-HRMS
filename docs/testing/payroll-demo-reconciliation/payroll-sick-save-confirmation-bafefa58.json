@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "scope": "SICK_LEAVE_PAY_SAVE_CONFIRMATION_UI",
+  "source_revision": "bafefa5861bf6e107e47a7e44b2173ef5bb353a9",
+  "server_job": "verified-sick-pay-bafefa58-web-r1",
+  "source_manifest_sha256": "6e07dc7c73ffce71c70ec2efedcbf673a3bb0268f6ac04969e8163aa139daa3f",
+  "source_files": 1166,
+  "runner_exit": 0,
+  "web_build_exit": 0,
+  "web_specific_exit": 0,
+  "tests_by_file": {
+    "src/test/sick-leave-pay-settings.test.tsx": 5
+  },
+  "total_tests": 5,
+  "verification_sha256": "a50da498d5a65237b3966c6080e87078482051198ae96a950c6a847509e9120e",
+  "audit_sha256": "64ef580d73a10fc9442c0c9794ede90df0bd3658418dc30357efefa2c52c08e4",
+  "test_log_sha256": "df4d51aded48be3369d7de102acb401df7e4388152b09fd37aded9f3bd30b941",
+  "builder_image": "sha256:2fae5f40d2c34e4b230c8330c8ed52897085985a85f5e32463f0928c84699183",
+  "runtime_image": "sha256:cedb6c0e8dec57f64976f3eea093ab4509275d84236e440ace5af7dd612e92ea",
+  "five_assets_matched": true,
+  "source_unchanged": true,
+  "formal_app_unchanged": true,
+  "demo_app_unchanged": true,
+  "scope_limit": "覆盖病假设置网页。回执缺版本时不显示已保存，重新读取并保留输入，旧表单不再提交。独立于前版网页 49 项，Safari、整套回归和算薪写入另验。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "incomplete_receipt_reported_as_unconfirmed": true,
+    "retained_form_values": true,
+    "no_repeat_write": true,
+    "independent_api_reread": true,
+    "notes": "正常反例验证只发送一次请求和完整参数。成功提示仍沿用原流程，未另做专项断言。"
+  }
+}
