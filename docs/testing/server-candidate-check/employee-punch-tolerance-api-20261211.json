@@ -1,0 +1,51 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_PUNCH_TOLERANCE_TARGETED_API_AND_ISOLATED_UPGRADE",
+  "integrated_application_revision": "fd19e6b700f9fec52965efb217e3ab6c7f687161",
+  "integrated_manifest_sha256": "a9c2f7347a933e31dd3430c335e72f0d85f3d40ccbbef92d7e8c7782dc8085a8",
+  "same_backend_sources_and_migrations_as_integrated_revision": 430,
+  "initial_api_attempt": {
+    "revision": "507375d15c63f4e0a1981acb309da0781fe9edfd",
+    "development_passed": 151,
+    "development_failed": 1,
+    "production_ran": false,
+    "failure": "同班样本的合成打卡缺少必填的内容指纹，未进入重算业务步骤。",
+    "log_sha256": "83944f30ce6c2341a294a68cf847023a429a2d94b3acb82301531ab7965b12d8"
+  },
+  "rule_recheck": {
+    "revision": "b5681983280a5b2bbd19842123b33691c9fcf82f",
+    "source_manifest_sha256": "581a8070de3a479b04efa310116a80885e2e216f6074e6c911bb79a28a667ac5",
+    "api_image": "sha256:546228f868e2372192d6e1d14ce40ec96972c4377617ab220d43e1a6a3018664",
+    "development_passed": 9,
+    "production_passed": 9,
+    "log_sha256": "4d226b52f601fa1ffe301ed837f2a7c4af6a7701608b63c3322881f20a60a759",
+    "receipt_sha256": "02fe37d22ec3633704e19e5ce644d20884966edb2bbc11d621212347b0ca66fb"
+  },
+  "separate_locked_public_attendance_recheck": {
+    "revision": "dba3cec34536b8061ab16764cd0450281a944abd",
+    "source_manifest_sha256": "b0d366dbe21e56a508c69b463eb3697c2566a9d3f238c0d50905196d19a21b0c",
+    "api_image": "sha256:bd90f0d8dab1141167bcc97c6aaa8f439f064cb0cdd3d9d708017f003ab03706",
+    "development_passed": 1,
+    "production_passed": 1,
+    "locking_performed_through_attendance_interface": true,
+    "seeded_locked_payroll_detail_reread_through_payroll_interface": true,
+    "log_sha256": "cfb6f8843493f39abab919bc067d20f594cd776421f15498c7200fc4c162da8f"
+  },
+  "isolated_upgrade": {
+    "application_revision": "b5681983280a5b2bbd19842123b33691c9fcf82f",
+    "from_schema": "0091_attendance_period_review",
+    "to_schema": "0104_punch_tolerance",
+    "old_business_tables_and_old_rows_preserved": [159, 678],
+    "locked_payroll_detail_rows_preserved": 3,
+    "old_daily_attendance_rows_preserved": 213,
+    "old_daily_rows_with_filled_new_actual_minutes": 0,
+    "new_rules_and_employee_membership_rows": [0, 0],
+    "migration_receipt_sha256": "7d228446d7e311167b5aa0dc774f9acc7506842469fc32cbd7305aa9572bc473",
+    "cleanup_receipt_sha256": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+    "terminal_receipt_sha256": "4be492dde6f70c0581505935c2ec8f68593d0e23fa40a994cda2062548a79c86"
+  },
+  "temporary_resources_cleaned": true,
+  "full_integrated_suite": "PENDING",
+  "safari_exercised": false,
+  "production_deployed": false
+}
