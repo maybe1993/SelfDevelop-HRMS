@@ -95,6 +95,7 @@ from .legacy_payroll import (LegacyPayrollEmployee, LegacyPayrollEmployeeVersion
 from .annual_opening_review import AnnualOpeningReview
 from .training_performance import PerformancePeriod, PerformanceOtherScore
 from .payroll_bank import PayrollBankAccount, PayrollBankExport, PayrollBankExportLine
+from .payroll_reopen import PayrollReopenRevision
 from .payroll_source_document import PayrollSourceBlob, PayrollSourceDocument
 from .legacy_payroll_document import LegacyPayrollDocumentLink, LegacyPayrollDocumentCell
 from .personnel_effect import PersonnelApprovalEffect
