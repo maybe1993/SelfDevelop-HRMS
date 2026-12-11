@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "scope": "EMPLOYEE_PUNCH_TOLERANCE_TARGETED_WEB",
+  "integrated_revision": "278f577f8a0a56cd6f4ffa26fdf92882f1e4d907",
+  "integrated_manifest_sha256": "0dc72b8676c9c167c10940280cafb3f73160cadcae12cb93c5cb98ef8019422c",
+  "earlier_attempts": [
+    {
+      "revision": "507375d15c63f4e0a1981acb309da0781fe9edfd",
+      "passed": 118,
+      "failed": 2,
+      "finding": "日期过长和空白启停原因的提示未显示。",
+      "log_sha256": "fff4d2b8103ea360fd35ce388aefac7131df1c9356afd806bc5011038cd6990a"
+    },
+    {
+      "revision": "fd19e6b700f9fec52965efb217e3ab6c7f687161",
+      "passed": 8,
+      "failed": 1,
+      "finding": "日期提示文字已找到，检查早于弹窗动画结束。",
+      "log_sha256": "e0fe6bc53e67c9e57e978fc298022d2099fcae4805b4b6d5396d52421c401ffd"
+    },
+    {
+      "revision": "678da41abe4dd223c73ca5c992b7bba3a0c5c242",
+      "failed": 1,
+      "not_selected": 8,
+      "finding": "日期提示复验通过。用例继续检查后发现，尚未选择员工时需要显示明确的提示。",
+      "log_sha256": "779615ffaf8c1c05e533465d7a9e725908918e91fde3212cdc3641616d1f93e1"
+    }
+  ],
+  "settings_recheck": {
+    "revision": "278f577f8a0a56cd6f4ffa26fdf92882f1e4d907",
+    "passed": 9,
+    "builder_image": "sha256:fa19683b3ede3005872a182480ca8a3d6ff8b69f6927a0fd7fc4fb156c590848",
+    "runtime_image": "sha256:b12b1bcd9b7cb7457e7b0d995d951ad8aa73a4f334646c5a13f127c92f3051ee",
+    "five_runtime_assets_match_test_build": true,
+    "log_sha256": "1b2015495dc4453c4b1382c44c4fa7464f50db5b3de6b4acb47e43e2a7ca1608",
+    "receipt_sha256": "4fba0050ee7a50790b8eb1df582e2d992339daa20474383b9b97b67725faccfe"
+  },
+  "separate_monthly_report_recheck": {
+    "revision": "dba3cec34536b8061ab16764cd0450281a944abd",
+    "passed": 32,
+    "five_runtime_assets_match_test_build": true,
+    "log_sha256": "e6db916a941e06572eb1bf3afa4d2b3bf45b2f83362ed7ed61bf7783310a595e",
+    "receipt_sha256": "17e448fde717bf3ed972ae8c45b4f012674ece25ad1e1d10db92e310d0e1d41a"
+  },
+  "full_integrated_suite": "PENDING",
+  "safari_exercised": false,
+  "production_deployed": false
+}

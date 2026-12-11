@@ -1,8 +1,8 @@
 {
   "status": "PASS",
   "scope": "EMPLOYEE_PUNCH_TOLERANCE_TARGETED_API_AND_ISOLATED_UPGRADE",
-  "integrated_application_revision": "678da41abe4dd223c73ca5c992b7bba3a0c5c242",
-  "integrated_manifest_sha256": "958c0119e55246d35fc731b67ad237d5d0b32ecd54bf952c466b6437ba787ec8",
+  "integrated_application_revision": "278f577f8a0a56cd6f4ffa26fdf92882f1e4d907",
+  "integrated_manifest_sha256": "0dc72b8676c9c167c10940280cafb3f73160cadcae12cb93c5cb98ef8019422c",
   "same_backend_sources_and_migrations_as_integrated_revision": 430,
   "initial_api_attempt": {
     "revision": "507375d15c63f4e0a1981acb309da0781fe9edfd",

@@ -6,7 +6,7 @@
 
 | 原编号 | 新增证据 | 仍需完成 |
 | --- | --- | --- |
-| RULE-01 | 已接按员工和排班日期设置宽限。宽限 5 分钟时，迟到 5 分钟照实记录，迟到 8 分钟记 8 分钟并标异常。后台两种设置各通过 9 项规则与范围检查、1 项跨员工锁定检查、4 项工资实算、撤权与补卡组合检查。历史数据库副本已升级并核对旧日报及工资。[办理说明](../operations/attendance-punch-tolerance-2026-12-11.md) · [服务器后台和升级](../testing/server-candidate-check/employee-punch-tolerance-api-20261211.json) | 收齐网页复验，并做整合版完整检查和 Safari 实操。 |
+| RULE-01 | 已接按员工和排班日期设置宽限。宽限 5 分钟时，迟到 5 分钟照实记录，迟到 8 分钟记 8 分钟并标异常。后台两种设置各通过 9 项规则与范围检查、1 项跨员工锁定检查、4 项工资实算、撤权与补卡组合检查。网页设置 9 项、月报 32 项分别通过。历史数据库副本已升级并核对旧日报及工资。[办理说明](../operations/attendance-punch-tolerance-2026-12-11.md) · [服务器后台和升级](../testing/server-candidate-check/employee-punch-tolerance-api-20261211.json) · [网页复验](../testing/server-candidate-check/employee-punch-tolerance-web-20261211.json) | 做整合版完整检查和 Safari 实操。 |
 | FLOW-01 | 管理员退回提示说明并行步骤会重审、没有前一步时交回申请人。服务器后台两种设置各 3 项、页面 10 项通过。[退回专项](../testing/approval-handling/return-wording-20261211.json) | 继续整合版的 Safari 审批实操及发布核对。 |
 | PAY-01 | 有工资金额查看权限的薪资专员可回看工资已记录的逐日加班倍率和调休比例。服务器核对了不足起算时间的 0 分钟、锁定后回读、金额权限以及原工资条说明。[工资明细检查](../testing/payroll-overtime-compensation/management-readback-20261211.json) | 在同版完成整套检查和 Safari 实操。其余可配置工资参数由公司明确。 |
 | PERIOD-02、SEC-01 | 部门考勤管理员可在本部门发布考勤摘要，收到反馈后更正。部门只读角色独立登录读回新旧版本，后台两种设置各通过 3 项。[部门角色回执](../testing/permissions/attendance-period-department-role-20261211.json) | 继续检查其他待核角色，并完成员工确认、到期名单和按人锁定的同版浏览器实操。 |
