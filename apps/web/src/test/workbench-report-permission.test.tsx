@@ -60,6 +60,16 @@ it('重算权限独立于维护权限，明确确认后只提交一次',async()=
 it('有各自权限时月报和年假分别正常提交',async()=>{
  render(view('report',all));await screen.findByText('合成月报');fireEvent.click(screen.getByRole('button',{name:/生成\/刷新月报/}));await waitFor(()=>expect(schedulingApi.generateMonthlyReport).toHaveBeenCalledTimes(1));fireEvent.click(screen.getByText('假期额度'));await screen.findByText('合成额度');fireEvent.click(screen.getByRole('button',{name:/按司龄计算年假额度/}));await waitFor(()=>expect(schedulingApi.calcAnnualQuota).toHaveBeenCalledTimes(1))
 })
+it('月报区分有实际记录的时长和旧统计', async () => {
+ vi.mocked(schedulingApi.monthlyReport).mockResolvedValue({
+  period: '2026-11', items: [{...monthRow, late_minutes: 7, early_leave_minutes: 2, actual_late_minutes: 0}],
+ })
+ render(view('report', reader))
+ await screen.findByText('合成月报')
+ expect(screen.getByRole('columnheader', {name: '已记录的实际迟到'})).toBeInTheDocument()
+ expect(screen.getByTitle('原统计 7 分钟')).toHaveTextContent('0 分钟')
+ expect(screen.getByText('2 分钟（原统计）')).toBeInTheDocument()
+})
 it('工作台资料读取失败时重算仍禁用',async()=>{
  vi.mocked(schedulingApi.listDaily).mockRejectedValue(new Error('合成断网'));render(view('workbench',calculator));await screen.findByText('本月考勤资料未完整读取');expect(recalcButton()).toBeDisabled()
 })

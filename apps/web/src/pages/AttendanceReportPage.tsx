@@ -142,12 +142,14 @@ function AttendanceReportPageContent({ canReadPeriod }: { canReadPeriod: boolean
       render: (_, r) => fmtMin(r.restday_ot_minutes) },
     { title: '节假日加班', key: 'hot', width: 100, align: 'right',
       render: (_, r) => fmtMin(r.holiday_ot_minutes) },
-    { title: '迟到时长', key: 'late', width: 110, align: 'right',
+    { title: '已记录的实际迟到', key: 'late', width: 140, align: 'right',
       render: (_, r) => r.actual_late_minutes == null
-        ? <Text type="secondary">{fmtMin(r.late_minutes)}（原统计）</Text> : fmtMin(r.actual_late_minutes) },
-    { title: '早退时长', key: 'early', width: 110, align: 'right',
+        ? <Text type="secondary">{r.late_minutes} 分钟（原统计）</Text>
+        : <Text title={`原统计 ${r.late_minutes} 分钟`}>{r.actual_late_minutes} 分钟</Text> },
+    { title: '已记录的实际早退', key: 'early', width: 140, align: 'right',
       render: (_, r) => r.actual_early_leave_minutes == null
-        ? <Text type="secondary">{fmtMin(r.early_leave_minutes)}（原统计）</Text> : fmtMin(r.actual_early_leave_minutes) },
+        ? <Text type="secondary">{r.early_leave_minutes} 分钟（原统计）</Text>
+        : <Text title={`原统计 ${r.early_leave_minutes} 分钟`}>{r.actual_early_leave_minutes} 分钟</Text> },
     { title: '旷工(天)', dataIndex: 'absent_days', width: 80, align: 'right',
       render: (v: number) => (v > 0 ? <Text type="danger">{v}</Text> : '-') },
     { title: '缺卡(天)', dataIndex: 'missing_punch_days', width: 80, align: 'right',
