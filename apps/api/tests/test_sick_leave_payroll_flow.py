@@ -3,6 +3,7 @@
 import asyncio
 from copy import deepcopy
 from decimal import Decimal
+import json
 
 import pytest
 import pytest_asyncio
@@ -357,7 +358,9 @@ def test_daily_original_pay_claims_do_not_count_the_same_income_twice():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('scenario', ['ordered', 'concurrent', 'missing_segments', 'shortened_segments', 'missing_basis'])
+@pytest.mark.parametrize('scenario', [
+    'ordered', 'concurrent', 'missing_segments', 'shortened_segments', 'missing_basis', 'zero_difference_missing_basis',
+])
 async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(sick_payroll, scenario):
     sample = sick_payroll
     async with sample.factory.begin() as db:
@@ -372,7 +375,8 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
 
     first_detail_id = await trial(sample)
     first_quote = await read_statement(sample.a, first_detail_id)
-    await save_review(sample.a, first_detail_id, review_payload(first_quote, '10'))
+    original_paid = '25' if scenario == 'zero_difference_missing_basis' else '10'
+    first_review = await save_review(sample.a, first_detail_id, review_payload(first_quote, original_paid))
     assert await trial(sample) == first_detail_id
     assert (await second_trial())['sick_leave_pending_count'] == 1
     async with sample.factory() as db:
@@ -400,9 +404,13 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
 
     assert (await lock(sample)).status_code == 200
     first_locked = await read_statement(sample.a, first_detail_id)
-    if scenario in ('missing_segments', 'shortened_segments', 'missing_basis'):
+    if scenario in ('missing_segments', 'shortened_segments', 'missing_basis', 'zero_difference_missing_basis'):
         async with sample.factory.begin() as db:
             detail = await db.get(PayrollDetail, first_detail_id)
+            task = await db.get(PayrollTask, detail.task_id)
+            assert json.loads(task.rule_snapshot)['sick_leave_adopted_reviews'] == {str(first_detail_id): first_review['id']}
+            if scenario == 'zero_difference_missing_basis':
+                assert dict(amounts(first_locked))['SICKPAY'] == 0
             original_basis = deepcopy(detail.sick_leave_pay_basis)
             damaged = deepcopy(original_basis)
             recorded = damaged['calculation']
@@ -414,7 +422,7 @@ async def test_other_locked_payroll_claims_the_same_approved_minutes_only_once(s
                 day['sick_work_segments'] = [[540, 600]]
                 attendance['digest'] = digest({k: v for k, v in attendance.items() if k != 'digest'})
                 recorded['digest'] = digest({k: v for k, v in recorded.items() if k != 'digest'})
-            detail.sick_leave_pay_basis = None if scenario == 'missing_basis' else damaged
+            detail.sick_leave_pay_basis = None if scenario.endswith('missing_basis') else damaged
         try:
             draft = await stored_state(sample, second_detail_id)
             blocked = await sample.a.post(second_path, json={})

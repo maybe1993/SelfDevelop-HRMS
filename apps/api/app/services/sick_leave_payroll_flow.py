@@ -2,6 +2,7 @@
 from collections import defaultdict, deque
 from datetime import date
 from decimal import Decimal
+import json
 
 from sqlalchemy import func, or_, select
 
@@ -22,6 +23,22 @@ from app.services.sick_leave_payroll_review import latest_review
 REVIEW_REQUIRED = '请在这份工资的明细中核对病假工资，再重新试算后锁定。'
 REVIEW_STALE = '病假工资采用的资料或核定已变化，请重新试算后再锁定。'
 LOCKED_REVIEW_REQUIRED = '有一份已锁定工资的病假记录无法核对，请由薪资专员核对原工资后再试算。'
+ADOPTED_REVIEWS = 'sick_leave_adopted_reviews'
+
+
+def record_locked_adoption(task, details):
+    """Keep the adopted review ID in the separate batch record, including zero differences."""
+    adopted = {str(detail.id): detail.sick_leave_pay_basis['review_id']
+               for detail in details if detail.sick_leave_pay_basis is not None}
+    if not adopted:
+        return
+    try:
+        snapshot = json.loads(task.rule_snapshot)
+        if not isinstance(snapshot, dict):
+            raise ValueError
+    except (TypeError, ValueError):
+        raise SickLeavePayConfigError('这批工资的试算记录无法核对，请重新试算后再锁定。') from None
+    task.rule_snapshot = json.dumps({**snapshot, ADOPTED_REVIEWS: adopted}, ensure_ascii=False)
 
 
 def _locked_attendance_rows(basis, employee_id, scheme_id, period, window):
@@ -75,23 +92,34 @@ async def load_unsettled_attendance(db, *, employee_id, start, end, source=None)
         PayrollDetailItem.detail_id == PayrollDetail.id, PayrollDetailItem.amount != 0,
         func.btrim(PayrollDetailItem.formula_used, ' \t\n\r') == SICK_LEAVE_ADJUSTMENT,
     ).exists()
+    has_adoption_list = PayrollTask.rule_snapshot.contains(f'"{ADOPTED_REVIEWS}"', autoescape=True)
     locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis,
-                                     PayrollTask.scheme_id, PayrollTask.period, PayrollDetail.attendance_period_basis)
+                                     PayrollTask.scheme_id, PayrollTask.period, PayrollDetail.attendance_period_basis,
+                                     PayrollTask.rule_snapshot, has_sick_adjustment)
               .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
               .where(PayrollDetail.employee_id == employee_id, PayrollTask.status == 'locked',
                      PayrollDetail.status.in_(('locked', 'adjusted')),
-                     or_(PayrollDetail.sick_leave_pay_basis.is_not(None), has_sick_adjustment))
+                     or_(PayrollDetail.sick_leave_pay_basis.is_not(None), has_sick_adjustment, has_adoption_list))
               .order_by(PayrollDetail.id))).all()
     if not locked:
         return attendance
     days_with_pay = {day.sick_day.isoformat() for day in attendance.days}
     by_day = defaultdict(list)
-    for detail_id, basis, scheme_id, period, attendance_period in locked:
+    for detail_id, basis, scheme_id, period, attendance_period, batch_basis, has_amount in locked:
         try:
             window = saved_window(period, attendance_period)
         except ValueError:
             raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
         if window.end < start or window.start > end:
+            continue
+        if batch_basis is not None and f'"{ADOPTED_REVIEWS}"' in batch_basis:
+            try:
+                adoption = json.loads(batch_basis).get(ADOPTED_REVIEWS, {}).get(str(detail_id))
+                if adoption is not None and (basis is None or adoption != basis.get('review_id')):
+                    raise ValueError
+            except (AttributeError, TypeError, ValueError):
+                raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
+        if basis is None and not has_amount:
             continue
         days = _locked_attendance_rows(basis, employee_id, scheme_id, period, window)
         for day_key in days_with_pay & days.keys():

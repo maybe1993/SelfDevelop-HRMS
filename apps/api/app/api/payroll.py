@@ -1291,7 +1291,7 @@ async def lock_task(
         raise ApiError('PAYROLL_ATTENDANCE_CHANGED', str(exc), status=409) from None
     from app.services import daily_timezone_leaves
     from app.services.sick_leave_pay import SickLeavePayConfigError
-    from app.services.sick_leave_payroll_flow import validate_for_lock as validate_sick_leave
+    from app.services.sick_leave_payroll_flow import record_locked_adoption, validate_for_lock as validate_sick_leave
 
     leave_sources = await daily_timezone_leaves.load(db, ids, min(w.start for w in windows.values()),
                                                    max(w.end for w in windows.values()))
@@ -1356,6 +1356,13 @@ async def lock_task(
         await db.rollback()
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_TAX_CHANGED', str(exc), status=409)
+
+    try:
+        record_locked_adoption(task, details)
+    except SickLeavePayConfigError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', str(exc), status=409) from None
 
     from app.services.comprehensive_hours_payroll import consume as consume_comprehensive_hours
     try:
