@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "scope": "SICK_PAY_MANAGEMENT_AND_ROLE_SCOPE",
+  "source_revision": "12f89b4a25743f265511406e9005238e5de1ae70",
+  "server_job": "sick-pay-management-12f89b4a-api-r1",
+  "source_manifest_sha256": "84d814ef74e58883d8baaf7632c19b33154d774856680e9027435f6569099d5c",
+  "source_files": 1155,
+  "api_image": "sha256:c47ba7ff916b362253714b3fa705b557950e80497cdc459edab425bc91ce33ca",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 12,
+    "production": 12
+  },
+  "tests_per_setting": {
+    "test_sick_leave_pay_management.py": 2,
+    "test_sick_leave_pay_config.py": 4,
+    "test_payroll_reopen_eligibility.py": 6
+  },
+  "empty_database_migration": [
+    "0106_payroll_month_start",
+    "0107_sick_leave_pay",
+    "0106_payroll_month_start",
+    "0107_sick_leave_pay"
+  ],
+  "verification_sha256": "f0bc1403e1c8e20be9bd665aff05027c1376d910e5de8f6c44dade83db1b02bf",
+  "audit_sha256": "56745a921dd2c08d5942664bad78869ee8c4855622d81e886e1e2e62437e8187",
+  "test_log_sha256": "b402f160bba0444ea361500ba06ebb4691eb1026da68109c9830a56014950000",
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "scope_limit": "合成资料。普通角色分别办理全公司地区规则和人员核定。覆盖同日更正留痕、金额显示权限、部门范围、保存冲突与新登录回读。自动计薪、等待期间撤权、网页和正式发布需另外验证。",
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "company_only_policy_configuration": true,
+    "scoped_employee_assessment_requires_complete_amount_view": true,
+    "original_and_corrected_record_visible_on_separate_login": true,
+    "concurrent_revocation_during_write_tested": false,
+    "notes": [
+      "例如输入 72.125 代表 72.125%。地区规则维护人不必能查看个人工资。",
+      "允许为历史或未来的参保地设置规则。计算时仍须核对病假发生日参保政策是否有效。"
+    ]
+  }
+}
