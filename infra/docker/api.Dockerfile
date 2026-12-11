@@ -77,7 +77,8 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsS http://localhost:8000/healthz || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 应用已记录路由、状态和耗时，关闭服务器重复输出的原始请求地址。
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
 
 ARG SOURCE_REVISION=unknown
 ARG SOURCE_MANIFEST_SHA256=unknown

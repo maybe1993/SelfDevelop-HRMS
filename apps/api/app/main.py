@@ -65,6 +65,10 @@ app = FastAPI(
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
+def request_route(request: Request) -> str:
+    return getattr(request.scope.get("route"), "path", "<unmatched>")
+
+
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     """注入 request_id，记录耗时，输出结构化访问日志。"""
@@ -80,7 +84,7 @@ async def request_context(request: Request, call_next):
             "请求处理失败",
             extra={
                 "request_id": request_id,
-                "path": request.url.path,
+                "path": request_route(request),
                 "method": request.method,
                 "duration_ms": round(duration, 2),
             },
@@ -98,7 +102,7 @@ async def request_context(request: Request, call_next):
         "请求完成",
         extra={
             "request_id": request_id,
-            "path": request.url.path,
+            "path": request_route(request),
             "method": request.method,
             "status_code": response.status_code,
             "duration_ms": round(duration, 2),
