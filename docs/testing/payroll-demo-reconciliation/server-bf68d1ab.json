@@ -1,0 +1,67 @@
+{
+  "status": "PASS",
+  "scope": "TARGETED_SYNTHETIC_ATTENDANCE_AND_PAYROLL",
+  "source_revision": "bf68d1ab44d5cfdba617a1292cbf268aabc3cb78",
+  "source_manifest_sha256": "00fc462be6a34dc35a13ef715227c82eb5d6dc1031ed39166a0b7a152f93829d",
+  "source_count": 1135,
+  "api_image": "sha256:6457a8f54e7646164e09a7aae2de20f05cc31d7e5d4ce97ff567788ad5e21e4e",
+  "audit_receipt_sha256": "cc653be24ad63daceda50249b33d43fed4c0c7780bac9809dfa0e53cb4e29dfd",
+  "server_receipt_sha256": "2fe5e4386763937fc309ffbc6868befb7660cd02ab675c604db5dd6667bc4a76",
+  "log_sha256": "30626087b8b81cacbff0c01e8e44e2fb23923a1c48d4149664ba814a15da9b82",
+  "server_job": "webpay-bf68d1ab-api-r1",
+  "exit_code": 0,
+  "runs": [
+    {
+      "app_env": "development",
+      "passed": 61,
+      "test_seconds": 221.24
+    },
+    {
+      "app_env": "production",
+      "passed": 61,
+      "test_seconds": 230.94
+    }
+  ],
+  "files": [
+    "test_attendance_capabilities.py",
+    "test_comprehensive_hours_preview.py",
+    "test_attendance_period_review.py",
+    "test_missing_punch_reminders.py",
+    "test_missing_punch_late_schedule.py",
+    "test_demo_payroll_reconciliation.py",
+    "test_attendance_period_review_expired_role_handoff.py",
+    "test_app_wiring.py",
+    "test_logging_redaction.py"
+  ],
+  "mixed_salary": {
+    "period": "2026-11",
+    "actual_work_hours": 164,
+    "hourly_pay": "5740.00",
+    "reviewed_piecework_pay": "4400.00",
+    "gross_pay": "10140.00",
+    "employee_social_insurance": "500.00",
+    "employee_housing_fund": "100.00",
+    "tax": "136.20",
+    "locked_net_pay": "9403.80",
+    "adjustments_net_only": [
+      "15.00",
+      "-1.25"
+    ],
+    "final_net_pay": "9417.55",
+    "locked_basis_original_values_and_tax_ledger_unchanged": true,
+    "issued_receipt_acknowledged_and_reloaded_from_database": true,
+    "other_employee_identity_access_denied": true
+  },
+  "empty_database_upgrade_round_trip": true,
+  "source_fingerprints_unchanged": true,
+  "temporary_resources_cleaned": true,
+  "full_suite": false,
+  "company_payroll_validation": false,
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "locked_amounts_and_original_tax_ledger_verified": true,
+    "adjustment_and_issue_actor": "Isolated super administrator. Management readback used a separate session of the same account.",
+    "employee_actor": "A non-super account with portal:access. Rebound to another synthetic employee and signed in again for the rejection checks.",
+    "ordinary_payroll_specialist_and_other_employee_acknowledgment_rejection_in_scope": false
+  }
+}
