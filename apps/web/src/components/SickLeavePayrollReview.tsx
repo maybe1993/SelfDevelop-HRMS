@@ -72,20 +72,26 @@ export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, clo
 
   async function submit({ days }: { days: ReviewFields[] }) {
     if (!alive() || !mayEdit || !ready || needsRead || sending.current) return
+    setError('')
     const payload: SickLeaveReviewDay[] = []
     for (const [index, day] of draft.days.entries()) {
       const value = days[index]
       if (!value?.already_paid || !value.paid_ref?.trim() || day.duration_mode === null) return
+      const itemCodes = positive(value.already_paid) ? value.item_codes ?? [] : []
+      if (positive(value.already_paid) && !itemCodes.length) {
+        setError(`${day.date}：已计入金额大于 0 时，请选择对应的原收入项目。`)
+        return
+      }
       payload.push({
         date: day.date, attendance_ref: day.attendance_ref, duration_mode: day.duration_mode,
         duration_days: day.duration_mode === 'none' ? null : value.duration_days ?? null,
         duration_ref: day.duration_mode === 'none' ? null : value.duration_ref?.trim() ?? null,
         already_paid: value.already_paid, paid_ref: value.paid_ref.trim(),
-        item_codes: positive(value.already_paid) ? value.item_codes ?? [] : [],
+        item_codes: itemCodes,
       })
     }
     sending.current = true
-    setBusy(true); setError('')
+    setBusy(true)
     try {
       await sickLeavePayApi.savePayrollReview(detailId, {
         quote_ref: draft.quote_ref, expected_version_id: draft.review?.id ?? null, days: payload,
@@ -141,10 +147,7 @@ export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, clo
               <Input.TextArea maxLength={500} />
             </Form.Item>
             <Form.Item name={['days', index, 'item_codes']} label={`${day.date} 原收入项目`}
-              dependencies={[['days', index, 'already_paid']]} rules={[({ getFieldValue }) => ({
-                validator: (_, value?: string[]) => positive(getFieldValue(['days', index, 'already_paid'])) && !value?.length
-                  ? Promise.reject(new Error('已计入金额大于 0 时，请选择对应的原收入项目。')) : Promise.resolve(),
-              })]} extra="已计入金额大于 0 时，选择原工资收入项目作为依据。">
+              extra="已计入金额大于 0 时，选择原工资收入项目作为依据。">
               <Select mode="multiple" options={income.map(item => ({
                 value: item.code, label: `${item.name}（${item.code}，${item.amount} 元）`,
               }))} />
