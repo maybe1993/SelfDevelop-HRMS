@@ -1,0 +1,27 @@
+{
+  "status": "STAGED_NOT_RUN",
+  "scope": "SAME_VERSION_NORMAL_CONFIGURATION_REQUEST_LIST_CAPACITY",
+  "revision": "68930b3881806667cbbdf10992eeb2facf7c49f3",
+  "source_manifest_sha256": "52c2cd78275b7531770c3b5cd4c35565dc17680276610d2cef1eedaf674e63ce",
+  "requires_runtime_images_from": "combined-68930b38-r1",
+  "package_sha256": "f7e62909f3beddd648539160837bd18d33337e55e81fa2fc60b09c6b4fde223b",
+  "script_manifest_sha256": "c30930a50cb3b82e292437a6ae629430d04648cdf97a547918af3eb30870d58f",
+  "runner_sha256": "453aa2ce8a7e9d4ac92443f00d1a73a5a71c672124d02cb7ac1756a6b340c038",
+  "package_and_script_hashes_verified_on_server": true,
+  "host_online_cpus_checked": 4,
+  "runs": [
+    {
+      "server_job": "uat02-68930b38-baseline-c20-r1",
+      "concurrency": 20
+    },
+    {
+      "server_job": "uat02-68930b38-baseline-c200-r1",
+      "concurrency": 200
+    }
+  ],
+  "planned_reads_each_mode": 800,
+  "target_http_p95_ms_exclusive": 500,
+  "uses_same_server_lock_as_full_run": true,
+  "http_p95_ms": null,
+  "safari_and_month_attendance_measurements_completed": false
+}

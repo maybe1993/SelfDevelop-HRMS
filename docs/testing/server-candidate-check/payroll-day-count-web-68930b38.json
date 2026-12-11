@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "scope": "SALARY_SCHEME_DAY_COUNT_WEB_TARGETED_RECHECK",
+  "source_revision": "68930b3881806667cbbdf10992eeb2facf7c49f3",
+  "source_manifest_sha256": "52c2cd78275b7531770c3b5cd4c35565dc17680276610d2cef1eedaf674e63ce",
+  "source_files_verified_before_and_after": 1138,
+  "same_application_code_as_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "server_job": "payroll-day-count-68930b38-web-r1",
+  "runner_exit": 0,
+  "web_build_exit": 0,
+  "focused_tests_exit": 0,
+  "test_file": "src/test/payroll-display.test.tsx",
+  "test_file_sha256": "47708109233276a9c6e38511c1787e3b1c75a7f77292117df4bba0ec831988d4",
+  "tests_passed": 3,
+  "web_test_log_sha256": "4d8304524c530f73cb806450cec82b94ba5829234e71e57b6a17ebc6cdda5c2e",
+  "web_tests_receipt_sha256": "b4f99718c32216d421d1bffd9237715ec67880c51f53bc86d2226df42f1e4912",
+  "web_audit_sha256": "e06101b49dfa15b4eab0976b84a4fdaeada0501d6851edb14c81451bd7737e0e",
+  "runtime_image": "sha256:1bc5371647ecbc11a7947d5fd6d511b2e4d5dca321f906484ad827fe2f8ff07b",
+  "built_and_runtime_files_matched": 5,
+  "earlier_runs": [
+    {
+      "server_job": "payroll-day-count-2032d8e1-web-r1",
+      "runner_exit": 1,
+      "passed": 25,
+      "failed": 1,
+      "failure_explanation": "用例按完整按钮名称查找，未匹配到带加号图标的新建按钮。",
+      "raw_test_log_sha256": "b779af57ee81c5394ca02b3021d00d6e985ee9e9abfabfa6465d3b147dacc088"
+    },
+    {
+      "server_job": "payroll-day-count-8cd9d796-web-r1",
+      "runner_exit": 1,
+      "passed": 2,
+      "failed": 1,
+      "failure_explanation": "用例对组件关闭时匹配到的文字断言可见；复验直接检查当前选中项及表单值。",
+      "raw_test_log_sha256": "7508515bb48721dbc0ff7fb92344c91c79afc82708d8fe60479c40b7f57f8679"
+    }
+  ],
+  "formal_unchanged": true,
+  "demo_unchanged": true,
+  "full_regression_completed_by_this_job": false,
+  "payroll_amounts_verified_by_this_job": false,
+  "safari_operations_completed_by_this_job": false
+}

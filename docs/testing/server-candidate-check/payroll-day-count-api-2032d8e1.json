@@ -1,0 +1,66 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_DAY_COUNT_SCHEMES_ROLES_AND_PRESERVATION",
+  "source_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "source_manifest_sha256": "a41d00c08311c31ed7f1da9bdbd0578a66e21758f2258c1c9698d3f0d24e27bd",
+  "source_files_verified_before_and_after": 1138,
+  "api_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
+  "api_audit_sha256": "ce235995a989e77f6a7ea6d36852481307251a0b68765bb3e8ebba9a1e99e381",
+  "server_job": "webpay-2032d8e1-api-r1",
+  "runner_exit": 0,
+  "targeted_tests_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 105,
+    "production": 105
+  },
+  "test_files": [
+    "test_payroll_day_count_methods.py",
+    "test_payroll_attendance_period_flow.py",
+    "test_salary_proration_on_date.py",
+    "test_payroll_dst_real_role.py",
+    "test_payroll_overtime_compensation.py",
+    "test_annual_opening_native_sources.py",
+    "test_secondments.py",
+    "test_payroll_field_visibility.py"
+  ],
+  "api_log_sha256": "333f54a4c74bab449895d35fb908a629f9446ee91189578491f39502b57eb40d",
+  "verification_receipt_sha256": "9e37de98167be0b9c3d0c82bd2b6a51d09aa6bd3b54c8940c3c15c288058ec0f",
+  "empty_database_upgrade_0104_to_0105_and_back_then_head": true,
+  "temporary_resources_cleaned": true,
+  "full_regression_completed_by_this_job": false,
+  "safari_operations_completed_by_this_job": false,
+  "production_switched": false,
+  "independent_review": {
+    "status": "PASS",
+    "model": "GPT-6.2 Astra Medium",
+    "scope": "工资算式、角色实际读取和锁定拒绝后的记录核对。",
+    "day_count_example": {
+      "monthly_salary": "21750.00",
+      "attendance_from": "2026-10-26",
+      "attendance_to": "2026-11-25",
+      "fixed_21_75": {
+        "divisor": "21.75",
+        "ten_days_gross": "10000.00"
+      },
+      "calendar_days": {
+        "divisor": "31",
+        "ten_days_gross": "7016.10"
+      },
+      "workdays": {
+        "divisor": "29",
+        "ten_days_gross": "7500.00"
+      },
+      "scheduled_days": {
+        "divisor": "30",
+        "ten_days_gross": "7250.00"
+      }
+    },
+    "scheduled_days_example_fixed_resignation_tail_pay": "3200.00",
+    "scheduled_days_example_overtime": "2718.75",
+    "rejected_after_calendar_changed_and_database_records_preserved": true,
+    "independent_sign_in_readback_after_rejected_lock_covered_in_this_job": false,
+    "salary_specialist_calendar_list_checked_with_and_without_visible_amount_permission": true,
+    "employee_calendar_days_payslip_readback_verified": true,
+    "explanation": "两种环境由主代理核对服务器终态，Astra 独立核对同一源码的断言和口径。锁定拒绝后使用新的数据库会话核对原记录，另补独立登录的网页接口回读。"
+  }
+}
