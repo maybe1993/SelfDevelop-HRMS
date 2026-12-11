@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "scope": "CURRENT_APPLICATION_ROLE_AND_LOCKED_RECORD_CHECKS",
+  "source_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "web_candidate_with_same_business_code": "68930b3881806667cbbdf10992eeb2facf7c49f3",
+  "server_job": "current-roles-2032d8e1-r1",
+  "source_manifest_sha256": "a41d00c08311c31ed7f1da9bdbd0578a66e21758f2258c1c9698d3f0d24e27bd",
+  "api_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
+  "runner_exit": 0,
+  "tests_passed_by_setting": {
+    "development": 19,
+    "production": 19
+  },
+  "verification_sha256": "b9be386c4661e08ccb665a267489bd7e423e2c04e08d7e3c790592d405c24330",
+  "environment_verification_sha256": "fd7871ea9fb8e90dbbe285aa76dadf9b68d06af88c93d0da694e5a54d8fd4e11",
+  "test_log_sha256": "9f3035b543cbd4d0f9303bc8557a39a66400d0906644b19124493d3358c7ae65",
+  "source_files_checked": 1138,
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "formal_container_metadata_unchanged": true,
+  "test_nodes": [
+    "test_personnel_attachments.py::test_department_hr_files_are_saved_for_the_selected_colleague",
+    "test_personnel_attachments.py::test_hr_permissions_prevent_metadata_bytes_and_upload_by_scope",
+    "test_contract_attachments.py::test_hr_missing_any_full_permission_cannot_see_filename_or_bytes",
+    "test_payroll_bank_exports.py::test_export_only_role_can_download_locked_whole_batch_and_read_history",
+    "test_payroll_bank_exports.py::test_hidden_amount_bank_and_partial_scope_cannot_export",
+    "test_approval_admin_handling.py::test_manager_can_see_only_in_scope_and_cannot_act_on_hidden_salary",
+    "test_attendance_period_review_expired_role_handoff.py::test_expired_feedback_handoff_to_company_manager_locks_only_one_employee",
+    "test_normal_role_inbox_transfer.py::test_manager_uses_listed_reviewer_and_employee_receives_notice_and_copy",
+    "test_training_learning_real_role.py::test_department_training_manager_only_changes_enrollments_in_scope",
+    "test_training_learning_real_role.py::test_only_company_training_writer_can_save_plan_learning_policy",
+    "test_normal_role_staff_operations.py::test_payroll_specialist_locks_and_adjusts_preserving_original"
+  ],
+  "review_model": "GPT-6.2 Astra Medium",
+  "review_notes": {
+    "personnel_and_contract_attachments": "部门 HR 可在本部门办理；员工仅下载向本人开放的附件。原件缺少任何一项必需权限即拒绝。综合用例用独立公司只读角色回查，单项限制另以数据库核对。",
+    "bank_exports": "有权角色整批导出并另行登录读取历史；金额、账号字段或整批人员范围缺失时拦截。拒绝后的导出记录由数据库核对。",
+    "approval": "调薪金额不可见时，无可办理操作并拒绝批准。另一个场景完成真实角色转交、审批、抄送及已读核对。调薪拒绝后的待办和时间线回读此前未覆盖。",
+    "attendance_lock": "部门角色被拒后，员工和公司考勤管理员重新登录核对原历史、待办和锁定清单。公司考勤管理员只锁一人，另一人仍待处理。",
+    "training": "部门培训管理员只能办理范围内学习任务，只有获授权的公司角色才可更新规则。拒绝改规则后由另一有权会话核对。",
+    "payroll_lock_and_adjustment": "普通薪资专员成功锁定和登记补发，另用新数据库会话核对原应发、实发、个税和快照保持。"
+  },
+  "full_permission_matrix_completed_by_this_job": false,
+  "full_regression_completed_by_this_job": false,
+  "safari_operations_completed_by_this_job": false
+}

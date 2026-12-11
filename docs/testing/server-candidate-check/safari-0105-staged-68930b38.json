@@ -1,0 +1,26 @@
+{
+  "scope": "SYNTHETIC_SAFARI_DESKTOP_WORKFLOW_PACKAGE",
+  "status": "STAGED_NOT_STARTED",
+  "server_directory": "safari-68930b38-r1",
+  "api_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "api_manifest_sha256": "a41d00c08311c31ed7f1da9bdbd0578a66e21758f2258c1c9698d3f0d24e27bd",
+  "api_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
+  "web_revision": "68930b3881806667cbbdf10992eeb2facf7c49f3",
+  "web_manifest_sha256": "52c2cd78275b7531770c3b5cd4c35565dc17680276610d2cef1eedaf674e63ce",
+  "web_image": "sha256:1bc5371647ecbc11a7947d5fd6d511b2e4d5dca321f906484ad827fe2f8ff07b",
+  "package_sha256": "8aedcb852976f37d560e6b7924622bd01e1e2c452e04092382512c3024ff2528",
+  "script_manifest_sha256": "f9972669992d64eb301a81155f311db4151fc622745ef7ab6bc53738a2ded368",
+  "script_sha256": "abe475610d430c1e562d1dfe0fc5e77156d86a0a82f7d71651ba3e7b08562602",
+  "package_and_scripts_verified_on_server": true,
+  "candidate_test_port_unused_after_staging": true,
+  "test_users_generated": false,
+  "safari_sign_in_or_business_actions_performed": false,
+  "full_regression_completed_by_this_step": false,
+  "scenarios": [
+    "工资四种折算",
+    "跨月三天固定离职尾款",
+    "工作日历变化后拒绝锁定及独立登录回读",
+    "培训预留、撤回与报名",
+    "海外补卡退回和重提"
+  ]
+}

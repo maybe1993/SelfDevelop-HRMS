@@ -1,0 +1,49 @@
+{
+  "scope": "REGISTERED_V1_METHOD_AND_PATH_IN_ISOLATED_APPLICATION_IMAGE",
+  "source_revision": "2032d8e1c5d6345f8ad4fe24653953231136b361",
+  "source_manifest_sha256": "a41d00c08311c31ed7f1da9bdbd0578a66e21758f2258c1c9698d3f0d24e27bd",
+  "api_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
+  "server_container_network": "none",
+  "published_ports": 0,
+  "http_requests_made": 0,
+  "application_server_started": false,
+  "registered_v1_routes": 437,
+  "by_method": {
+    "DELETE": 12,
+    "GET": 206,
+    "PATCH": 6,
+    "POST": 182,
+    "PUT": 31
+  },
+  "registered_v1_route_method_path_set_sha256": "6a34a04087f3112673762bb1090fbc5fb4d80f3bcac0a29fc57de85f37802ce8",
+  "previously_counted_revision": "fba37dfe",
+  "previous_static_count": 431,
+  "new_business_routes_readback": [
+    [
+      "GET",
+      "/api/v1/attendance/settings/punch-tolerances"
+    ],
+    [
+      "GET",
+      "/api/v1/attendance/settings/punch-tolerances/eligible-employees"
+    ],
+    [
+      "GET",
+      "/api/v1/payroll/scheme-work-calendars"
+    ],
+    [
+      "POST",
+      "/api/v1/attendance/settings/punch-tolerances"
+    ],
+    [
+      "POST",
+      "/api/v1/attendance/settings/punch-tolerances/{rule_id}/activate"
+    ],
+    [
+      "POST",
+      "/api/v1/attendance/settings/punch-tolerances/{rule_id}/deactivate"
+    ]
+  ],
+  "no_permissions_inferred_from_route_inventory": true,
+  "live_production_checked": false
+}

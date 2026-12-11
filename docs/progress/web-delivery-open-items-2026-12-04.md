@@ -18,6 +18,12 @@
 | UX-01、HOURS-01、PERIOD-02、OPS-02 | 考勤设置已说明综合工时可结转或结清、员工确认入口，以及仍缺卡时本人何时收到提醒。后台两种设置各 61 项的专项包含这三类规则。网页 6 个文件共 52 项通过，覆盖宽限、只读与维护、综合工时、考勤确认、站内提醒和说明展示。[后台回执](../testing/payroll-demo-reconciliation/server-bf68d1ab.json) · [网页回执](../testing/server-candidate-check/attendance-workflow-copy-bf68d1ab-web.json) | 同版完整测试、Safari 和正式切换待核对。 |
 | UX-01、UAT-02、UAT-03 | 计件和考勤导入提示、工资明细和共用提示的网页专项共 62 项通过。20 人数据库补测发现，历史候选的慢请求主要集中在取得可用连接的阶段，排队耗时未表现出同样的问题。[网页专项](../testing/plain-language/payroll-and-import-web-20261211.json) · [速度补测](../testing/portal-capacity-latency/asgi-matrix-20261210/db-timing-20261211.json) | 两人低负载检查已在服务器备妥，待已有整套测试完成后，先区分健康检查与新建连接，再按待办复测速度。新版服务器已备妥 20 人及 200 人两档本人申请读取。待同版镜像和服务器窗口就绪时分别实测。隔离预览已核对数据库和五份网页文件，Safari 的前台切到其他业务后自动审核拒绝继续，预览已关闭，登录和办理待实操。[新版并发准备](../testing/portal-capacity-latency/baseline-68930b38-staged.json) · [预览和收尾](../testing/server-candidate-check/safari-targeted-preview-37ae50ff.json) · [前一版预览](../testing/server-candidate-check/safari-targeted-preview-278f577f.json) |
 
+新备妥可逐项签认的桌面网页验收表，沿用原 AC-01 至 AC-09 和 U1–U10，并记录各版证据、公司样本与签认栏。 [网页交付验收表](web-acceptance-gate-4-checklist.md)
+
+- 当前后端候选两种设置各通过 19 项普通角色检查。已核对的 437 个登记入口与实际角色用例分别记录。 [角色专项](../testing/permissions/current-role-checks-2032d8e1.json) · [入口清单](../testing/permissions/current-api-route-inventory-2032d8e1.json)
+- 前版整套测试第一组通过 4,584 项。原容器达到内存上限后频繁换内存，调整后原运行进入第二组。新版整套仍在服务器排队。 [服务器进展](../testing/server-candidate-check/older-full-916fe008-resource-adjustment-20261211.json)
+- 0105 的 Safari 合成脚本已在服务器核验，尚未启动测试站。主分支和交付开发分支的可追溯历史未发现指定凭据特征。 [Safari 准备](../testing/server-candidate-check/safari-0105-staged-68930b38.json) · [Git 核对范围](../testing/server-candidate-check/git-credential-pattern-history-20261211.json)
+
 ## 交付基线与优先事项
 
 - **已发布与待发布。** 正式入口的最新归档是 `28148672` / `0091`，8080 沿用原业务库，18091 已停。发布回执中的 Safari 只读操作是管理员查看花名册、员工查看本人申请。`28148672` 后台完整首组 4,245 项通过、9 项失败。`bc72e759` 首组 4,261 项通过、12 项失败，后者的 12 项在 `eef31ca3` 两设置专项通过。`35fb7e9d` 的完整检查有启动记录，冻结点未见同版最终回执。`0091→0100` 的恢复升级是在副本上完成，原 159 张业务表、670 条记录逐字段一致。待交付版在发布前仍须核对同一冻结版本的完整结果、Safari 操作、升级和发布后读回。 [正式切换记录](../testing/single-site-cleanup/README.md) · [完整检查记录](project-todo.md#12-月-4-日服务器检查和计件定价) · [升级回执](../testing/server-candidate-check/0091-to-0100/migration-verification.json)
